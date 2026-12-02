@@ -1,0 +1,482 @@
+{
+  "id": "L17",
+  "track": "basic",
+  "title": "迭代器与生成器",
+  "tagline": "学会用 yield 一次交一个值，几个 G 的文件也能只占几 MB 内存读完。",
+  "minutes": 22,
+  "xp": 30,
+  "goals": [
+    "看懂 iter() 和 next()，知道 for 循环背后到底做了什么",
+    "用 yield 写出能一个一个交值的生成器函数",
+    "用生成器表达式串出一条流水线，逐行处理大文件而不爆内存"
+  ],
+  "prereq": "先完成第 16 课",
+  "sections": [
+    {
+      "title": "可迭代对象与迭代器：for 循环背后的取货员",
+      "body": [
+        "我们已经用过很多次 for 循环了：for x in [1, 2, 3]: 这样写，列表里的元素就会被一个一个取出来。凡是能这样被 for 一个个取出来的东西，都有一个正式的名字，叫可迭代对象（iterable）——人话就是「可以一个一个往外拿的东西」。列表、字符串、字典、文件，全都是可迭代对象。",
+        "可迭代对象本身只是一个仓库。真正负责取货的，是一个叫迭代器（iterator）的东西。它像一个记住了自己走到哪儿的取货员：你每喊一声 next，它就递出下一个元素，同时把位置往后挪一格。用 iter(仓库) 就能把这个取货员请出来。",
+        "这个取货员有两个脾气。第一，只能往前走，不能回头，也不会自己重置。第二，取到没货了还继续取，Python 会抛一个叫 StopIteration 的错误，意思是「没有下一个了」。如果不想让它报错，可以给 next 配一个默认值：next(it, \"没有了\")，取空时就把这句话还给你。",
+        "所以 for 循环其实是个很贴心的助手：它先帮你 iter() 请出取货员，然后一遍遍 next() 取货，取到 StopIteration 就安静地结束循环。你写的 for 是简化版，背后就是这两步。理解这一点，后面的生成器就顺理成章了。"
+      ],
+      "points": [
+        "能被 for 一个个取出来的东西叫可迭代对象，列表、字符串、字典、文件都是",
+        "iter(对象) 得到迭代器，next(迭代器) 取出下一个值",
+        "迭代器只往前走，取完就空，再取会抛 StopIteration",
+        "next(it, 默认值) 可以在取空时返回默认值，而不报错"
+      ],
+      "demo": {
+        "caption": "demo1.py",
+        "code": "numbers = [1, 2, 3]\nit = iter(numbers)\nprint(next(it))\nprint(next(it))\nprint(next(it))\nprint(next(it, \"没有了\"))",
+        "output": "1\n2\n3\n没有了"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "word = \"Python\"\nit = iter(word)\nprint(next(it))\nprint(next(it))",
+          "expected": "P\ny",
+          "hint": "字符串也是可迭代对象，iter 之后一个一个取字符。",
+          "explain": "iter(word) 请出的取货员按顺序吐出字符串里的字符，第一次 next 给 P，第二次给 y，各打印一行。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "numbers = [10, 20, 30]\nit = iter(numbers)\nprint(next(it))\nprint(next(it, \"空了\"))\nprint(next(it, \"空了\"))\nprint(next(it, \"空了\"))",
+          "expected": "10\n20\n30\n空了",
+          "hint": "列表三个元素，一共取了四次。",
+          "explain": "前三次取到 10、20、30；第四次已经没货，因为 next 带了默认值 \"空了\"，所以不报错，直接返回这串字。"
+        },
+        {
+          "type": "choice",
+          "q": "关于迭代器，下面哪种说法是对的？",
+          "code": "",
+          "options": [
+            {
+              "text": "列表本身就是迭代器，因为它能用在 for 循环里",
+              "why": "列表是可迭代对象没错，但它不是迭代器：它没有记位置的取货员，必须先 iter() 才得到迭代器。"
+            },
+            {
+              "text": "迭代器可以用 next() 一个一个取值，取完之后再取会报 StopIteration",
+              "why": "对。next() 每调用一次就交出一个值并往后挪，没有下一个时抛 StopIteration。"
+            },
+            {
+              "text": "迭代器取空以后再 for 一遍，还能从头再取一遍",
+              "why": "迭代器只能往前走，不会自己重置。取空就是空了，想再走一遍要重新 iter()。"
+            },
+            {
+              "text": "iter() 会把列表复制一份，原来的列表就被清空了",
+              "why": "iter() 不复制也不清空，原列表一个元素都不会少，只是多了一个记着位置的东西。"
+            }
+          ],
+          "answer": 1,
+          "explain": "迭代器 = 会记位置的取货员：next 取一个往前走一格，取完抛 StopIteration，而且不能回头、不会自动重置。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让程序第一次打印 1。",
+          "code": "numbers = [1, 2, 3]\nit = ____(numbers)\nprint(next(it))",
+          "accept": [
+            "iter"
+          ],
+          "hint": "要先把列表变成迭代器，才有 next 可用。",
+          "explain": "iter(numbers) 请出取货员，next(it) 才能取到第一个元素 1。如果直接 next(numbers)，会报 TypeError，因为列表本身不是迭代器。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码想打印列表的第一个元素，但它报错了。请改好它。",
+          "code": "numbers = [1, 2, 3]\nit = iter(numbers)\nprint(it.next())",
+          "good": "numbers = [1, 2, 3]\nit = iter(numbers)\nprint(next(it))",
+          "explain": "Python 3 里取下一个值用的是内置函数 next(it)，不是 it.next() 这种写法，所以会报 AttributeError：'list_iterator' object has no attribute 'next'。把 it.next() 改成 next(it) 就好了。"
+        }
+      ]
+    },
+    {
+      "title": "yield 生成器：算一个，给一个",
+      "body": [
+        "普通函数用 return 交结果。可 return 有个死规矩：一执行，函数立刻结束，一次只能交一个东西。有时候我们想要的是另一种脾气——「先交一个，然后停住，下次再接着往下算」。比如一次交一行文件内容，或者一次算一个斐波那契数。这就是生成器（generator）。",
+        "写法简单到只需要换一个词：把 return 换成 yield（人话：让出）。函数里只要出现了 yield，它就不再是普通函数，而是生成器函数。调用它不会立刻执行里面的代码，而是先给你一个生成器对象，相当于把材料备好了，火还没开。",
+        "第一次 next() 时，函数才真正开始跑；跑到 yield 那一行，把手里的值交出去，然后暂停在原地——注意，这时函数里的变量都还留着，位置也还在。下一次 next() 从暂停的地方继续往下跑，跑到下一个 yield 再停。跑到函数结尾，同样抛 StopIteration。",
+        "因为生成器本身就是可迭代对象，所以可以直接丢进 for 循环。for 会一直 next 到没有为止，并且替你接住 StopIteration，你不用自己写 try。这是生成器最常见的用法。"
+      ],
+      "points": [
+        "函数里有 yield 就是生成器函数，调用它得到生成器对象，不会立刻执行函数体",
+        "next() 让生成器从上次暂停的地方继续跑，跑到下一个 yield 交出值并暂停",
+        "暂停期间，函数里的局部变量一直保留着",
+        "生成器可以直接用 for 循环遍历，结束时 Python 自动处理 StopIteration"
+      ],
+      "demo": {
+        "caption": "demo2.py",
+        "code": "def count_up(n):\n    i = 1\n    while i <= n:\n        yield i\n        i = i + 1\n\nfor x in count_up(3):\n    print(x)",
+        "output": "1\n2\n3"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "def nums():\n    yield 1\n    yield 2\n    yield 3\n\ntotal = 0\nfor x in nums():\n    total = total + x\nprint(total)",
+          "expected": "6",
+          "hint": "for 会把三个值依次取出来，累加到 total 上。",
+          "explain": "nums() 返回一个生成器，for 一遍遍 next，依次拿到 1、2、3，total 从 0 加到 6，最后打印 6。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "def hello():\n    yield \"你好\"\n    yield \"再见\"\n\ng = hello()\nprint(next(g))\nprint(next(g))",
+          "expected": "你好\n再见",
+          "hint": "创建生成器时不会执行函数体，第一次 next 才开始。",
+          "explain": "hello() 只是得到生成器；第一次 next 跑到第一行 yield，交出 \"你好\"；第二次 next 从暂停处继续，交出 \"再见\"。所以两行依次打印。"
+        },
+        {
+          "type": "choice",
+          "q": "函数里写了 yield 之后，下面哪种说法是对的？",
+          "code": "",
+          "options": [
+            {
+              "text": "这个函数变成了生成器函数，调用它不会立刻执行函数体，而是得到一个生成器",
+              "why": "对。调用生成器函数只是把材料备好，第一次 next（或者 for）才开始真正执行。"
+            },
+            {
+              "text": "调用这个函数时，所有 yield 的值会一次算完并放进一个列表",
+              "why": "不会。生成器是算一个给一个，它不会预先算完，也不会替你存成列表。"
+            },
+            {
+              "text": "yield 和 return 完全一样，只是换了个名字",
+              "why": "不一样。return 一执行函数立刻结束，只能交一次；yield 交出值以后会停在原地，下次还能接着往下跑。"
+            },
+            {
+              "text": "生成器函数里必须写一个 return，否则运行时报错",
+              "why": "不需要。函数跑到最后一个 yield 之后再被 next，Python 会自己抛 StopIteration 表示结束，不写 return 完全合法。"
+            }
+          ],
+          "answer": 0,
+          "explain": "判断标准只有一条：函数体里出现 yield，它就是生成器函数；调用得到生成器，执行是「按需开火」的。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让循环依次打印 3、2、1（每行一个）。",
+          "code": "def count_down(n):\n    while n > 0:\n        ____ n\n        n = n - 1\n\nfor x in count_down(3):\n    print(x)",
+          "accept": [
+            "yield"
+          ],
+          "hint": "要交出 n 的值，并且让函数暂停在这里，等下次继续。",
+          "explain": "yield n 把当前的 n 交出去并暂停；`n = n - 1` 要等下一次 next 才执行。所以依次交出 3、2、1。如果写 print(n)，虽然也会显示，但函数没有交出任何值，for 循环一次都转不起来；如果写 return n，第一次就结束了。"
+        },
+        {
+          "type": "fix",
+          "q": "下面代码想打印生成器的第一个值，但报错了。请改好它。",
+          "code": "def nums():\n    yield 1\n    yield 2\n\ng = nums()\nprint(g[0])",
+          "good": "def nums():\n    yield 1\n    yield 2\n\ng = nums()\nprint(next(g))",
+          "explain": "生成器不是列表，不能用 g[0] 这种下标取第几个元素，所以报 TypeError：'generator' object is not subscriptable。生成器只支持一个个往后取，用 next(g) 就够了。"
+        }
+      ]
+    },
+    {
+      "title": "惰性求值与内存：不用的就不算",
+      "body": [
+        "为什么需要生成器？最实在的理由是内存。列表要把所有元素先算好、全部塞进内存；如果是一千万行日志，列表就得同时装下这一千万份数据，机器很容易被撑爆。生成器是懒的：你要一个它才算一个，手里同时只握着一个值，所以内存占用几乎不随数据量增长。这种「用到才算」的思路，叫惰性求值。",
+        "代价也很明确：生成器只能走一遍。走完就空了，再 for 一遍什么也拿不到；它也不支持用 g[0] 取第几个元素，不支持 len(g)，因为它压根不知道后面还有多少。所以需要反复遍历、需要按下标取值、需要知道长度的场合，还是老老实实用列表。",
+        "还有一点特别容易看错：创建生成器时，函数体里的代码一行都不会执行。generator = 某生成器函数() 只是「备好料」，第一次 next 才「开火」。所以写在 yield 前后的 print，什么时候出现，完全取决于你什么时候取货。"
+      ],
+      "points": [
+        "列表一次算出全部，占内存；生成器算一个给一个，内存占用小",
+        "惰性求值：不用到就不算，特别适合大文件、大数据流",
+        "生成器只能走一遍，不支持下标，也没有 len()",
+        "创建生成器时不执行函数体，第一次 next 才开始"
+      ],
+      "demo": {
+        "caption": "demo3.py",
+        "code": "def steps():\n    print(\"开始干活\")\n    yield 1\n    print(\"干到一半\")\n    yield 2\n    print(\"全部干完\")\n\ng = steps()\nprint(\"刚创建，还没开始\")\nprint(next(g))\nprint(next(g))\nprint(next(g, \"结束\"))",
+        "output": "刚创建，还没开始\n开始干活\n1\n干到一半\n2\n全部干完\n结束"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "def gen():\n    print(\"A\")\n    yield 1\n    print(\"B\")\n    yield 2\n\ng = gen()\nprint(\"先创建\")\nprint(next(g))",
+          "expected": "先创建\nA\n1",
+          "hint": "注意看清楚：哪些行是在 next 之前就执行的。",
+          "explain": "gen() 只是创建生成器，函数体一行都没跑；所以先打印 先创建。第一次 next 才开火：先打印 A，再交出 1。因此输出是 先创建、A、1 三行。"
+        },
+        {
+          "type": "choice",
+          "q": "下面哪种情况最适合用生成器，而不是列表？",
+          "code": "",
+          "options": [
+            {
+              "text": "同一份数据要反复遍历好几次，每次都从头来",
+              "why": "这种情况该用列表。生成器只能走一遍，第二遍就空了。"
+            },
+            {
+              "text": "数据量很大，一次只需要处理其中一条",
+              "why": "对。生成器手里同时只有一个值，内存占用几乎不随数据量增长，正适合大文件、大数据流。"
+            },
+            {
+              "text": "需要用 g[0] 按位置取出第几个元素",
+              "why": "生成器不支持下标，这种需求得用列表。"
+            },
+            {
+              "text": "需要马上知道一共有多少个元素",
+              "why": "生成器没有 len()，它自己也不知道后面还剩多少，这种情况用列表或先把数量统计出来。"
+            }
+          ],
+          "answer": 1,
+          "explain": "记住取舍：要反复遍历、要下标、要长度 → 列表；数据大到装不下、只要顺着处理一遍 → 生成器。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？（注意：它不会真的把一百万个数字都算出来）",
+          "code": "def numbers(n):\n    i = 1\n    while i <= n:\n        yield i\n        i = i + 1\n\ng = numbers(1000000)\nprint(next(g))\nprint(next(g))\nprint(next(g))",
+          "expected": "1\n2\n3",
+          "hint": "只调用了三次 next，就只会算三个数。",
+          "explain": "创建生成器时循环一次都没跑。三次 next 让循环走三步，交出 1、2、3，然后停在原地——剩下九十九万多个数字一个都没算，所以又快又不占内存。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让 read_all 一次只交出一行，而不是先把整个文件读进内存。",
+          "code": "def read_all(path):\n    with open(path, \"r\", encoding=\"utf-8\") as f:\n        for line in f:\n            ____ line",
+          "accept": [
+            "yield"
+          ],
+          "hint": "要变成生成器，靠的就是这个关键字。",
+          "explain": "yield line 让函数每读一行就交出一行并暂停，内存里同时只有一行。如果写 print(line)，函数就不交值，就不是生成器了；如果写 return line，第一行就结束函数，而且后面的行再也不会被读到。"
+        },
+        {
+          "type": "fix",
+          "q": "下面代码想数一数生成器里有几个值，但运行时报错了。请改成能正常打印 2 的写法。",
+          "code": "def numbers():\n    yield 1\n    yield 2\n\ng = numbers()\nprint(len(g))",
+          "good": "def numbers():\n    yield 1\n    yield 2\n\ntotal = 0\nfor x in numbers():\n    total = total + 1\nprint(total)",
+          "explain": "生成器没有 len()，报 TypeError：object of type 'generator' has no len()。因为它不是预先装好的容器，它自己也不知道还剩多少，只能一边取一边数，所以用 for 循环配一个计数器。"
+        }
+      ]
+    },
+    {
+      "title": "生成器表达式：把方括号换成圆括号",
+      "body": [
+        "上一课我们学过列表推导式：[n * n for n in numbers]。一行就能写完循环，很好用。但它会立刻把所有结果算出来，做成一个真正的列表。如果 numbers 有一千万个元素，这个列表就要装一千万份结果。",
+        "把方括号换成圆括号，就得到生成器表达式：(n * n for n in numbers)。看起来只差一对括号，意思差得很远——它不产出列表，只产出一个随用随算的取货员。用到第几个才算到第几个。",
+        "生成器表达式最舒服的用法，是直接喂给 sum、max 这类函数：sum(n * n for n in numbers) 只占用一个值的内存，就把总和算出来了，中间那层临时列表根本不需要存在。注意它和列表推导式一样只走一遍：一旦被 for 或者 sum 用完，就空了。",
+        "什么时候用哪个？结果要反复用、要按下标取、要传给别的函数再改——用列表推导式；只是顺手算一遍、数据大到装不下——用生成器表达式。"
+      ],
+      "points": [
+        "(表达式 for 变量 in 可迭代对象) 是生成器表达式，同样是算一个给一个",
+        "列表推导式立刻产出整个列表，生成器表达式只产出一个取货员",
+        "生成器表达式适合直接交给 sum、max 这类函数，省掉一层中间列表",
+        "生成器表达式走一遍就空，不能重复使用"
+      ],
+      "demo": {
+        "caption": "demo4.py",
+        "code": "numbers = [1, 2, 3, 4, 5, 6]\nit = (n * n for n in numbers)\nprint(next(it))\nprint(next(it))\nprint(sum(it))",
+        "output": "1\n4\n86"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "numbers = [1, 2, 3, 4]\nit = (n * 2 for n in numbers)\ntotal = 0\nfor x in it:\n    total = total + x\nprint(total)",
+          "expected": "20",
+          "hint": "生成器表达式也能直接放进 for 循环。",
+          "explain": "(n * 2 for n in numbers) 是一个生成器表达式，for 依次取到 2、4、6、8，累加起来打印 20。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上显示什么？",
+          "code": "words = [\"a\", \"bb\", \"ccc\"]\nit = (len(w) for w in words)\nprint(next(it))\nprint(sum(it))",
+          "expected": "1\n5",
+          "hint": "sum 会把剩下的值全部加起来。",
+          "explain": "第一次 next 取到第一个长度 1；接着 sum 把剩下的 2 和 3 全部取完相加，得到 5。所以第二行是 5，不是 6。"
+        },
+        {
+          "type": "choice",
+          "q": "[n * n for n in numbers] 和 (n * n for n in numbers) 的区别是什么？",
+          "code": "",
+          "options": [
+            {
+              "text": "前者立刻把所有平方算好放进内存，后者算一个给一个",
+              "why": "说反了。方括号那个才是立刻全算完的列表推导式。"
+            },
+            {
+              "text": "两者完全一样，只是括号写法不同",
+              "why": "不一样。括号不同，产出的东西也不同：一个是列表，一个是生成器，内存占用和能不能重复使用都不同。"
+            },
+            {
+              "text": "前者是列表推导式，一次算出整个列表；后者是生成器表达式，用到才算",
+              "why": "对。方括号产出列表，圆括号产出生成器；元素多的时候，后者的内存优势非常明显。"
+            },
+            {
+              "text": "后者只能写在 print 里面，不能用在 for 循环里",
+              "why": "生成器是标准的可迭代对象，可以放进 for，也可以交给 sum、max 这些函数，用法不受限。"
+            }
+          ],
+          "answer": 2,
+          "explain": "只差一对括号，差别在「什么时候算」：方括号当场算完存成列表，圆括号只给你一个随用随算的取货员。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让它打印 55。",
+          "code": "numbers = [1, 2, 3, 4, 5]\ntotal = 0\nfor n in (n * n ____ n in numbers):\n    total = total + n\nprint(total)",
+          "accept": [
+            "for"
+          ],
+          "hint": "生成器表达式的写法和列表推导式一模一样，只是括号不同。",
+          "explain": "生成器表达式的结构是 (表达式 for 变量 in 可迭代对象)。这里少了 for，补上以后依次取到 1、4、9、16、25，加起来就是 55。"
+        },
+        {
+          "type": "fix",
+          "q": "作者想让两次输出都是 9，但第二次打印的是 0。请改好它。",
+          "code": "numbers = [1, 2, 3]\nit = (n + 1 for n in numbers)\nprint(sum(it))\nprint(sum(it))",
+          "good": "numbers = [1, 2, 3]\nit = (n + 1 for n in numbers)\nprint(sum(it))\nprint(sum(n + 1 for n in numbers))",
+          "explain": "生成器只能走一遍：第一次 sum(it) 已经把 2、3、4 全部取光，it 就空了，第二次 sum(it) 对空生成器求和得到 0。想再算一次，必须重新给一个新的生成器表达式。"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上显示什么？",
+      "code": "info = {\"a\": 1, \"b\": 2}\nit = iter(info)\nprint(next(it))\nprint(next(it))",
+      "expected": "a\nb",
+      "hint": "字典可迭代出来的是什么？想想 for k in 字典。",
+      "explain": "字典默认按顺序交出键，所以取到的是 \"a\" 和 \"b\"，跟值 1、2 没关系。要取值得用 info[key]。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上显示什么？",
+      "code": "def gen():\n    yield \"一\"\n    yield \"二\"\n\nfor x in gen():\n    print(x)",
+      "expected": "一\n二",
+      "hint": "for 会自动处理结束，不用自己捕获 StopIteration。",
+      "explain": "for 一次次 next，取到 \"一\"、\"二\" 打印两行；再 next 时抛 StopIteration，for 接住它并安静地结束循环，所以不会看到报错信息。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上显示什么？",
+      "code": "numbers = [1, 2, 3, 4]\nit = (n * 10 for n in numbers)\nprint(next(it))\nprint(next(it))\nprint(next(it, \"没有了\"))",
+      "expected": "10\n20\n30",
+      "hint": "一共只有四个元素，这里取了三次。",
+      "explain": "前两次取到 10、20；第三次取到 30，还没到空，所以默认值 \"没有了\" 根本用不上。输出三行：10、20、30。"
+    },
+    {
+      "type": "choice",
+      "q": "要处理一个 5 GB 的日志文件，每次只看一行，哪种写法最省内存？",
+      "code": "",
+      "options": [
+        {
+          "text": "用 f.readlines() 把所有行读成列表，再 for 循环",
+          "why": "readlines() 会把 5 GB 全部塞进内存，机器很可能直接卡死。"
+        },
+        {
+          "text": "用 for line in f: 逐行处理",
+          "why": "对。文件本身就是可迭代对象，for 一次只在内存里放一行，再配上生成器就能一路流水线处理下去。"
+        },
+        {
+          "text": "用 f.read() 读成一个长字符串，再 split(\"\\n\")",
+          "why": "read() 同样一次读完全部内容，split 还会再复制一份，内存比 readlines 更吃紧。"
+        },
+        {
+          "text": "先把文件复制成几份，分几次读",
+          "why": "复制只会多占磁盘和内存，而且没有解决「一次要把整个文件装进内存」的问题。"
+        }
+      ],
+      "answer": 1,
+      "explain": "省内存的关键不是「怎么分类」，而是「一次装多少」：逐行 for 循环 + 生成器，内存里始终只有一行。"
+    },
+    {
+      "type": "fill",
+      "q": "补全代码，让 only_even 只交出偶数。",
+      "code": "def only_even(numbers):\n    for n in numbers:\n        if n % 2 == 0:\n            ____ n",
+      "accept": [
+        "yield"
+      ],
+      "hint": "交一个值然后继续循环，用哪个关键字？",
+      "explain": "yield n 交出一个偶数并暂停，下一次 next 从暂停处继续 for 循环，去找下一个偶数。用 return 的话，第一次遇到偶数函数就整个结束了。"
+    },
+    {
+      "type": "fix",
+      "q": "下面代码想依次打印 1、2、3，但它直接报错了。请改好它。",
+      "code": "def count_up(n):\n    i = 1\n    while i <= n:\n        return i\n        i = i + 1\n\nfor x in count_up(3):\n    print(x)",
+      "good": "def count_up(n):\n    i = 1\n    while i <= n:\n        yield i\n        i = i + 1\n\nfor x in count_up(3):\n    print(x)",
+      "explain": "return 一执行函数就彻底结束：第一轮循环就把 1 返回出去，后面的 i = i + 1 根本轮不到执行，函数交出来的是普通整数 1，不是生成器，所以 for 循环直接报 TypeError：'int' object is not iterable。把 return 换成 yield，函数才会在交出 1 之后暂停，下次 next 接着把 i 加一并继续循环，依次交出 1、2、3。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上显示什么？",
+      "code": "def nums():\n    yield 1\n    yield 2\n\ng = nums()\nprint(sum(g))\nprint(sum(g))",
+      "expected": "3\n0",
+      "hint": "第二次 sum 面对的已经不是原来那个生成器了。",
+      "explain": "第一次 sum 把 1 和 2 全部取完，g 变成空生成器；第二次 sum 对它求和，什么也取不到，结果是 0。这正是「生成器只能走一遍」的直接后果。"
+    },
+    {
+      "type": "choice",
+      "q": "关于 yield 和 return，下面哪种说法是对的？",
+      "code": "",
+      "options": [
+        {
+          "text": "一个函数里可以有多个 yield，每次交出一个值后暂停，等下一次调用继续",
+          "why": "对。这就是生成器能「批量地、一个一个地」给值的原理。"
+        },
+        {
+          "text": "一个函数里可以有多个 return，每次返回一个值后暂停",
+          "why": "return 不会暂停。它一执行函数立刻结束，写在它后面的代码永远不会被执行。"
+        },
+        {
+          "text": "yield 交出去的值会自动存进一个列表，最后可以整体取回",
+          "why": "不会。生成器不保存已经交出的值，交出去就过去了，想留着自己 append 到列表里。"
+        },
+        {
+          "text": "生成器函数被调用时，函数体会立刻从头执行到尾",
+          "why": "调用只是创建生成器，函数体要等第一次 next（或 for 第一次取）才开始执行。"
+        }
+      ],
+      "answer": 0,
+      "explain": "一句话记住：return 交完就走人，yield 交完在原地等你。"
+    },
+    {
+      "type": "fill",
+      "q": "补全代码，数一数这条流水线一共交出了多少行（最后应该打印 3）。",
+      "code": "def read_lines():\n    yield \"第一行\"\n    yield \"第二行\"\n    yield \"第三行\"\n\ncount = 0\nfor line in read_lines():\n    count = ____ + 1\nprint(count)",
+      "accept": [
+        "count"
+      ],
+      "hint": "每读到一行，就把计数器加一。",
+      "explain": "生成器一行一行交货，循环每转一圈说明又交出一行，所以让 count 自己加一，最后打印 3。若写成 line + 1 会直接报错：line 是字符串，不能和数字相加。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上显示什么？",
+      "code": "words = [\"Python\", \"很好用\"]\nit = (w + \"!\" for w in words)\nfor x in it:\n    print(x)",
+      "expected": "Python!\n很好用!",
+      "hint": "每个词后面都会被加上一个感叹号。",
+      "explain": "生成器表达式对每个词做 w + \"!\"，for 依次取出两个结果并各打印一行：Python! 和 很好用!。"
+    }
+  ],
+  "project": {
+    "name": "大文件流水线：逐行读、过滤、清洗、统计",
+    "brief": "把三个生成器首尾相接，串成一条流水线：逐行读文件、丢掉空行和注释、压平多余空格、最后统计每个词出现几次。整条流水线在内存里同时只放一行，所以文件多大都不怕。",
+    "requirements": [
+      "写一个生成器 read_lines(path)，用 for line in f 逐行交出内容，一次只交一行",
+      "写一个生成器 keep_lines(lines)，丢掉空行和以 # 开头的注释行",
+      "写一个生成器 clean_lines(lines)，去掉行首行尾空白、把中间多个空格压成一个、统一转小写",
+      "写一个普通函数 count_words(lines)，消费整条流水线，返回词频字典并按顺序打印"
+    ],
+    "steps": [
+      "先写几行 open(..., \"w\") 生成 big_log.txt，当作测试用的大文件替身",
+      "写 read_lines(path)：with open 打开文件，for line in f 里 yield line",
+      "写 keep_lines 和 clean_lines：各自接收上一段的结果，处理完再 yield 出去",
+      "把三段串成 pipeline = clean_lines(keep_lines(read_lines(路径)))，交给 count_words 统计并打印"
+    ],
+    "starter": "# 大文件流水线：逐行读 -> 过滤 -> 清洗 -> 统计\n\n# 第 1 步：造一份测试数据（正式用时换成真正的日志文件即可）\nwith open(\"big_log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"Python  很好用\\n\")\n    f.write(\"\\n\")\n    f.write(\"# 这是注释，跳过\\n\")\n    f.write(\"  迭代器 让内存省下来  \\n\")\n    f.write(\"生成器 让内存省下来\\n\")\n    f.write(\"# 再一行注释\\n\")\n    f.write(\"函数 把重复的打包\\n\")\n\n# 第 2 步：逐行读，一次只交出一行\ndef read_lines(path):\n    # TODO: 打开文件，for line in f 逐行 yield\n    pass\n\n# 第 3 步：过滤掉空行和以 # 开头的注释行\ndef keep_lines(lines):\n    # TODO: 对每一行 strip() 后判断，跳过的就不 yield\n    pass\n\n# 第 4 步：清洗（压平空格 + 转小写）\ndef clean_lines(lines):\n    # TODO: \" \".join(text.split()) 压平空格，再 .lower()\n    pass\n\n# 第 5 步：统计词频\ndef count_words(lines):\n    # TODO: 用字典数每个词出现的次数，返回字典\n    pass\n\npipeline = clean_lines(keep_lines(read_lines(\"big_log.txt\")))\ncounts = count_words(pipeline)\nfor word in counts:\n    print(word, counts[word])\n",
+    "solution": "# 大文件流水线：逐行读 -> 过滤 -> 清洗 -> 统计\n\n# 第 1 步：造一份测试数据（正式用时换成真正的日志文件即可）\nwith open(\"big_log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"Python  很好用\\n\")\n    f.write(\"\\n\")\n    f.write(\"# 这是注释，跳过\\n\")\n    f.write(\"  迭代器 让内存省下来  \\n\")\n    f.write(\"生成器 让内存省下来\\n\")\n    f.write(\"# 再一行注释\\n\")\n    f.write(\"函数 把重复的打包\\n\")\n\n# 第 2 步：逐行读，一次只在内存里放一行\ndef read_lines(path):\n    with open(path, \"r\", encoding=\"utf-8\") as f:\n        for line in f:\n            yield line\n\n# 第 3 步：过滤掉空行和注释行\ndef keep_lines(lines):\n    for line in lines:\n        text = line.strip()\n        if text == \"\":\n            continue\n        if text.startswith(\"#\"):\n            continue\n        yield text\n\n# 第 4 步：清洗，把中间多个空格压成一个，并统一转小写\ndef clean_lines(lines):\n    for text in lines:\n        words = text.split()\n        joined = \" \".join(words)\n        yield joined.lower()\n\n# 第 5 步：统计词频，这一步是普通函数，因为它要交出最终结果\ndef count_words(lines):\n    counts = {}\n    for text in lines:\n        for word in text.split():\n            if word in counts:\n                counts[word] = counts[word] + 1\n            else:\n                counts[word] = 1\n    return counts\n\npipeline = clean_lines(keep_lines(read_lines(\"big_log.txt\")))\ncounts = count_words(pipeline)\nfor word in counts:\n    print(word, counts[word])\n",
+    "acceptance": [
+      "运行后按顺序打印每个词和它的次数，其中「让内存省下来」是 2 次",
+      "空行和以 # 开头的注释行没有进入统计结果",
+      "清洗后每个词的英文都是小写、词与词之间只有一个空格",
+      "代码里没有出现 readlines() 或 read()，全程逐行处理"
+    ],
+    "extend": [
+      "再写一个生成器 row_lengths(lines)，交出每一行有多少个词，用 sum 算出全文件总词数",
+      "用一层 for 循环找出出现次数最多的那个词（先设一个最大次数变量，边遍历字典边比较）"
+    ]
+  }
+}

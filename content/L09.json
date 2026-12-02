@@ -1,0 +1,490 @@
+{
+  "id": "L09",
+  "track": "basic",
+  "title": "文件读写：让程序有记忆",
+  "tagline": "关掉程序，数据还在——把结果存进文件，下次打开还认得。",
+  "minutes": 20,
+  "xp": 25,
+  "goals": [
+    "会用 open 配合 with 打开一个文件，并安全地关掉它",
+    "会用 read 和 readlines 把文件内容读回程序里",
+    "会用 w 和 a 两种模式把内容写进文件，知道它们的区别",
+    "能读懂 CSV 的一行格式，逐行切分并算出合计"
+  ],
+  "prereq": "先完成第 8 课",
+  "sections": [
+    {
+      "title": "打开文件：open 与 with",
+      "body": [
+        "前 8 课我们程序里的数据都活不过程序关掉那一刻。变量存在内存里，程序一结束，内存就被清空。想让它记住东西，就得把内容写进硬盘上的文件，下次再读回来。",
+        "读写文件的第一步是「打开」它，用函数 open()。open() 至少要知道两件事：打开哪个文件，以及打开来干什么。第二件事叫「模式」，写成一段文字放在第二个位置，最常用的三种是 \\\"r\\\"（只读）、\\\"w\\\"（写入，先把文件清空）、\\\"a\\\"（追加，写在末尾）。不写模式时默认是 \\\"r\\\"。",
+        "open() 会给你一个「文件对象」，我们习惯给它起名叫 f。你可以把它想成一根握着文件的把手：后面的读和写都要通过这根把手来完成，而不是直接对文件名动手。",
+        "拿到把手要用完就还。标准写法是 with open(...) as f: ，翻译成人话是：借用这个文件，下面缩进的那几行代码用完它，一旦离开这个缩进块，Python 会自动帮你关闭文件。不关闭的文件，你写进去的内容有可能还停在内存里，没真正落到硬盘上。",
+        "最后一个常带的参数是 encoding=\\\"utf-8\\\"。它告诉 Python 用哪种方式把中文变成硬盘上的字节，也就是「编码」。写中文文件时请养成带上它的习惯，否则换台电脑打开可能变成一串看不懂的乱码。",
+        "如果 \\\"a\\\" 或 \\\"w\\\" 打开的文件原本不存在，Python 会直接帮你建一个空文件，不会报错。这一点在后面的记账本里会用到。"
+      ],
+      "points": [
+        "open(文件名, 模式, encoding=\"utf-8\") 是打开文件的标准姿势",
+        "\"r\" 只读、\"w\" 清空后写、\"a\" 追加到末尾；不写模式默认 \"r\"",
+        "with ... as f: 让文件在离开缩进块时自动关闭",
+        "写中文文件带上 encoding=\"utf-8\"，避免乱码",
+        "文件不存在时，\"w\" 和 \"a\" 会自动新建一个空文件"
+      ],
+      "demo": {
+        "caption": "demo1.py",
+        "code": "with open(\"hello.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"你好，文件！\")\n\nwith open(\"hello.txt\", \"r\", encoding=\"utf-8\") as f:\n    content = f.read()\n\nprint(content)",
+        "output": "你好，文件！"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面这段代码会在屏幕上显示什么？",
+          "code": "with open(\"a.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"Python\")\n\nwith open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    print(f.read())",
+          "expected": "Python",
+          "hint": "f.write() 只是把文字放进文件，并不会显示；显示出来的是 print。",
+          "explain": "第一段用 \"w\" 把 Python 写进 a.txt，但没有打印任何东西。第二段用 \"r\" 把文件里的内容读回成一段文字，交给 print 才真正显示出来。所以屏幕上只有一行：Python。"
+        },
+        {
+          "type": "choice",
+          "q": "关于下面这段代码里的 with，哪一句说得最准确？",
+          "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    text = f.read()",
+          "options": [
+            {
+              "text": "借用文件，离开 with 的缩进块时自动帮我们关闭文件",
+              "why": "这就是 with 存在的意义：不用自己记着关文件，也不会忘了关。"
+            },
+            {
+              "text": "with 会自动把文件内容打印到屏幕上",
+              "why": "with 只负责打开和关闭，显示要靠 print。这段代码里没有任何 print，所以什么都不会显示。"
+            },
+            {
+              "text": "with 让文件变成只读，不能写",
+              "why": "能不能写是模式 \"r\" 决定的，跟 with 无关。换成 \"w\" 照样在 with 里能写。"
+            },
+            {
+              "text": "with 可以省略文件名，Python 会自己找",
+              "why": "文件从哪来必须靠文件名指路，with 没有替你猜文件的能力。省略文件名会直接报错。"
+            }
+          ],
+          "answer": 0,
+          "explain": "with 的两个作用：一是把 open() 的结果绑定给 f，二是在缩进块结束时自动关闭文件。它不碰文件里写了什么，也不决定能不能写——那是模式的事。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让程序以只读方式打开 a.txt（读不到就说明没打开对）。",
+          "code": "with open(\"a.txt\", ____, encoding=\"utf-8\") as f:\n    text = f.read()\nprint(\"读到\", len(text), \"个字\")",
+          "accept": [
+            "\"r\"",
+            "'r'"
+          ],
+          "hint": "只读模式的字母是 r，它是一段文字，所以要加引号。",
+          "explain": "模式参数要写成带引号的文字，所以答案是 \"r\"。直接写 r 会被当成变量名，Python 会说这个名字没定义。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码一运行就报错，提示 not writable。哪里用错了？",
+          "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    f.write(\"新内容\")",
+          "good": "with open(\"a.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"新内容\")",
+          "explain": "\"r\" 是只读模式，只读的文件对象不能写，Python 会抛出 io.UnsupportedOperation: not writable。想往里写，模式要改成 \"w\"（清空重写）或 \"a\"（追加）。"
+        },
+        {
+          "type": "predict",
+          "q": "brand_new.txt 这个文件之前从来没存在过，运行后会显示什么？",
+          "code": "with open(\"brand_new.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"hi\")\nprint(\"完成\")",
+          "expected": "完成",
+          "hint": "w 模式遇到不存在的文件不会报错，它顺手帮你建一个。",
+          "explain": "用 \"w\" 或 \"a\" 打开一个不存在的文件时，Python 会自动新建一个空文件，然后照常写入，所以不会报错。这一段没有任何 print，屏幕上只显示最后那行 完成；同时你的文件夹里多出一个 brand_new.txt。"
+        }
+      ]
+    },
+    {
+      "title": "读文件：read 与 readlines",
+      "body": [
+        "文件打开之后，读它有两个常用方法。f.read() 把整个文件当成一大段文字交给你，换行符 \\n 也留在文字里面。f.readlines() 则把文件按行拆开，返回一个列表，每个元素是文件里的一行文字，并且每行末尾的 \\n 也一起留着。",
+        "为什么行尾的 \\n 会留在元素里？因为 \n 本身就是一行文字的一部分，Python 只是老实照搬。所以读到的第一行可能是 \"苹果\\n\" 而不是 \"苹果\"，打印列表时你会看到它显示成 '苹果\\n'，那个反斜杠加 n 是一个真实存在的换行符。",
+        "有了列表，第 5 课学的 len() 就能数出文件有几行：len(lines)。第 6 课学的循环也能直接一行行走：for line in lines: 。你会发现 CSV、日志、成绩单，几乎所有数据文件都是「一行一条记录」，所以这种读法值得练熟。",
+        "有一个坑要提前说：同一个文件句柄读过一次，读的位置就跑到末尾了。如果你先 f.read()，再 f.readlines()，第二次会得到空列表 []。想再读一遍，请重新 open 一次。",
+        "把读到的内容存进变量，with 块结束之后依然能用。文件关了，但变量里的文字和列表还留在内存里，这一点可以放心。"
+      ],
+      "points": [
+        "f.read() 返回一整段文字，换行符 \n 也在其中",
+        "f.readlines() 返回列表，一行一个元素，元素末尾带 \n",
+        "len(lines) 数出文件一共几行",
+        "for line in lines: 逐行处理，是最常用的套路",
+        "同一个句柄只能从头读到尾，再读要重新 open"
+      ],
+      "demo": {
+        "caption": "demo2.py",
+        "code": "with open(\"fruit.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"苹果\\n香蕉\\n橘子\")\n\nwith open(\"fruit.txt\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.readlines()\n\nprint(lines)\nprint(len(lines))",
+        "output": "['苹果\\n', '香蕉\\n', '橘子']\n3"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会显示什么？注意文件里一共三行。",
+          "code": "with open(\"num.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"一\\n二\\n三\")\n\nwith open(\"num.txt\", \"r\", encoding=\"utf-8\") as f:\n    text = f.read()\nprint(text)",
+          "expected": "一\n二\n三",
+          "hint": "read() 把整个文件当成一段文字，里面的换行符会照原样显示成换行。",
+          "explain": "f.read() 返回的是一整段文字，内容是 一\\n二\\n三。print 把这段文字原样输出，其中的 \\n 就变成了换行，于是屏幕上出现三行。"
+        },
+        {
+          "type": "predict",
+          "q": "这段代码打印出来的数字是几？",
+          "code": "with open(\"num.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"一\\n二\\n三\")\n\nwith open(\"num.txt\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.readlines()\nprint(len(lines))",
+          "expected": "3",
+          "hint": "文件里写了几个换行，就有几条切出来的行。",
+          "explain": "写进去的内容是 一\\n二\\n三，也就是「一换行二换行三」：第一行后面有换行、第二行后面有换行、第三行没有。readlines 把它切成 3 个元素，len 就是 3。"
+        },
+        {
+          "type": "choice",
+          "q": "执行 lines = f.readlines() 之后，lines 是什么？",
+          "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.readlines()",
+          "options": [
+            {
+              "text": "一个列表，每个元素是文件里的一行文字",
+              "why": "readlines 的 lines 就是「行们」，返回的正是这个列表。"
+            },
+            {
+              "text": "一个字符串，里面装着整个文件的内容",
+              "why": "返回整段字符串的是 read()。readlines() 会先按行切开，再装进列表。"
+            },
+            {
+              "text": "一个数字，表示文件一共有几行",
+              "why": "行数要用 len(lines) 去数。readlines 本身给的是列表，不是数字。"
+            },
+            {
+              "text": "一个字典，键是行号，值是那一行",
+              "why": "字典要你自己用花括号建。readlines 只给列表，行号就是你用下标 0、1、2 取的位置。"
+            }
+          ],
+          "answer": 0,
+          "explain": "read() 给一段文字，readlines() 给一个列表。记住这点：想数行、想逐行处理，就用 readlines；想一次性处理整段文字，就用 read。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让 lines 变成「每一行文字组成的列表」。",
+          "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.____()\nprint(len(lines))",
+          "accept": [
+            "readlines"
+          ],
+          "hint": "「读」是 read，「行们」是 lines，两个拼在一起。",
+          "explain": "方法名是 readlines，注意中间没有下划线也没有空格。写完括号别落下，方法名后面必须跟一对空括号才表示「调用它」。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码想先读完文件、再在大屏幕上显示，结果报错 I/O operation on closed file。怎么改？",
+          "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    text = f.read()\nprint(f.read())",
+          "good": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    text = f.read()\nprint(text)",
+          "explain": "with 缩进块一结束，文件就自动关闭了。文件关掉之后的 f 不能再读写，只能用之前读出来的变量。另外就算文件没关，第二次读也已经到了末尾，只会读到空字符串。正确做法是把内容先存进 text，再 print(text)。"
+        }
+      ]
+    },
+    {
+      "title": "写文件：w 覆盖 与 a 追加",
+      "body": [
+        "写文件用 f.write(一段文字)，它不会自动帮你换行。想让下一次 write 的内容出现在新的一行，得自己在文字末尾加上 \\n，写 f.write(\"第一条\\n\") 这样。",
+        "两种写模式的区别是这一课最关键的细节。\"w\" 打开文件的一瞬间就把文件清空成 0 字节，你之前辛辛苦苦写进去的内容全部消失，然后从开头写。\"a\" 则不动原有内容，把新内容接在文件末尾，a 是 append（追加）的首字母。",
+        "这条区别决定了你该用哪个：要重新生成一份完整数据（比如第一次创建文件、要覆盖旧版本），用 \"w\"；要在已有数据后面补一条新记录（比如每天都往账本里加一笔），用 \"a\"。用错一次，历史数据就没了。",
+        "同一个文件可以分多次 open 写，也可以用两个 with 块分别写。程序里常见的节奏是：用 \"a\" 追加写几条，最后再用 \"r\" 打开读回来检查一下。",
+        "还有一个小提醒：f.write() 只接受文字，写数字要先把它变成文字，比如 f.write(\"共\" + \"5\" + \"笔\")，直接塞一个数字进去会报 TypeError。"
+      ],
+      "points": [
+        "\"w\" 一打开就清空文件，从头写",
+        "\"a\" 保留原内容，新内容接在末尾",
+        "write() 不会自动换行，需要自己加 \\n",
+        "write() 只接受文字，数字要先转成文字",
+        "写数据记录通常用 \"a\"，才不会被覆盖"
+      ],
+      "demo": {
+        "caption": "demo3.py",
+        "code": "with open(\"log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"第一条\\n\")\n\nwith open(\"log.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"第二条\")\n\nwith open(\"log.txt\", \"r\", encoding=\"utf-8\") as f:\n    print(f.read())",
+        "output": "第一条\n第二条"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "两次都用 \"w\" 打开同一个文件，最后读出什么？",
+          "code": "with open(\"t.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"A\\n\")\n\nwith open(\"t.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"B\")\n\nwith open(\"t.txt\", \"r\", encoding=\"utf-8\") as f:\n    print(f.read())",
+          "expected": "B",
+          "hint": "第二个 \"w\" 打开文件时，第一个 A 已经不在文件里了。",
+          "explain": "第一次写进 A\\n。第二次用 \"w\" 打开时文件被立刻清空，A 消失了，然后写进 B。所以最后读到的只有 B。想保留 A，第二次必须用 \"a\"。"
+        },
+        {
+          "type": "predict",
+          "q": "两次追加之后，屏幕上会显示几行、分别是什么？",
+          "code": "with open(\"t.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"A\\n\")\n\nwith open(\"t.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"B\")\n\nwith open(\"t.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"C\")\n\nwith open(\"t.txt\", \"r\", encoding=\"utf-8\") as f:\n    print(f.read())",
+          "expected": "A\nBC",
+          "hint": "写 B 的时候文件末尾没有换行符，C 会紧贴在 B 后面。",
+          "explain": "文件内容依次变成 A\\n、A\\nB、A\\nBC。注意 B 后面没写 \\n，所以追加的 C 紧跟在 B 后面，两行显示为 A 和 BC。想让它单独一行，第二条要写成 f.write(\"B\\n\")。"
+        },
+        {
+          "type": "choice",
+          "q": "你的记账程序每次运行都要往 records.csv 里加一笔新记录，原来那些记录必须保留。第二次运行时文件里已经有旧记录了，这时打开文件该用哪个模式？",
+          "code": "with open(\"records.csv\", ____, encoding=\"utf-8\") as f:\n    f.write(\"3月3日,公交,-2\\n\")",
+          "options": [
+            {
+              "text": "\"a\"，追加模式，新内容写在末尾，旧记录全留着",
+              "why": "账本只会越记越长，这正是追加模式的用途。"
+            },
+            {
+              "text": "\"w\"，写模式，也会保留原来的内容",
+              "why": "\"w\" 一打开就把文件清空，旧记录会全部消失，等于每次运行都把账本撕掉重写。"
+            },
+            {
+              "text": "\"r\"，只读模式就能写进去",
+              "why": "只读模式不能写，执行到 f.write 会报 not writable 的错误。"
+            },
+            {
+              "text": "什么都不写，open 只给文件名就行",
+              "why": "省略模式时默认是 \"r\"，也就是只读，写不进去；而且读模式遇到不存在的文件还会报错。"
+            }
+          ],
+          "answer": 0,
+          "explain": "「加一条」的场景一律用 \"a\"。判断口诀：要让历史数据活下去，用 a；要重新做一份干净的数据，用 w。"
+        },
+        {
+          "type": "fill",
+          "q": "想在文件原有内容的后面接着写一条，不要覆盖。补全模式。",
+          "code": "with open(\"log.txt\", ____, encoding=\"utf-8\") as f:\n    f.write(\"新的一条\\n\")",
+          "accept": [
+            "\"a\"",
+            "'a'"
+          ],
+          "hint": "追加的英文是 append，首字母是 a。要加引号。",
+          "explain": "答案是 \"a\"。它让新内容写在文件末尾，原来的内容一个字都不动。写成 \"w\" 就会把老内容清空。"
+        },
+        {
+          "type": "fix",
+          "q": "这位同学想留下两条记录，结果文件里只剩第二次写的那一条。问题出在哪个模式上？",
+          "code": "with open(\"log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"第一次\\n\")\n\nwith open(\"log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"第二次\\n\")",
+          "good": "with open(\"log.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"第一次\\n\")\n\nwith open(\"log.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"第二次\\n\")",
+          "explain": "第二次用 \"w\" 打开时，文件被立刻清空，第一次的记录就没了。凡是「在已有记录后面加一条」，第二次及以后都应该用 \"a\"。"
+        }
+      ]
+    },
+    {
+      "title": "CSV：一行一条记录",
+      "body": [
+        "CSV 的全称是 comma-separated values，意思是用逗号隔开的值。它没有一个神秘的格式，本质就是一行一条记录、字段之间用英文逗号分隔的纯文本文件，用记事本就能看、用 Excel 也能打开。",
+        "例如一行 3月1日,早饭,-8 表示一笔记录有三个字段：日期是 3月1日，项目是 早饭，金额是 -8。约定用负数表示花出去的钱、正数表示收入，这样把所有金额加起来，就是余额。",
+        "读的时候怎么把一行拆回三个字段？用字符串方法 split(\",\")。它的意思是：把这段文字每遇到逗号就切一刀，切成若干段，返回一个列表。这是本课新登场的方法，写法就是 文字.split(\"。\") 里的逗号要写英文半角，写中文的「，」一刀也切不开。",
+        "切出来的每一段都是字符串，就算它长得像数字也一样。想拿它算账，得先用 int() 把文字变成整数。int(\"-8\\n\") 会得到 -8，因为 int() 会自动忽略前后的空白和换行，这点很方便。",
+        "整套流程就是本课的主干：写的时候用 f.write(日期 + \",\" + 项目 + \",\" + 金额 + \"\\n\") 拼一行；读的时候用 readlines 逐行取出，再用 split(\",\") 切回三段，最后累加第三个字段。下面的 demo 就是它的迷你版。"
+      ],
+      "points": [
+        "CSV 就是一行一条记录、字段用英文逗号隔开的纯文本",
+        "line.split(\",\") 按逗号切开，返回字段组成的列表",
+        "切出来的字段都是字符串，算账前要用 int() 转换",
+        "int() 会自动忽略字段末尾残留的 \\n",
+        "逐行读 + split + 累加，是处理记录文件的标准套路"
+      ],
+      "demo": {
+        "caption": "demo4.py",
+        "code": "with open(\"records.csv\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"3月1日,早饭,-8\\n\")\n    f.write(\"3月2日,稿费,300\")\n\nwith open(\"records.csv\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.readlines()\n\nfor line in lines:\n    print(line.split(\",\"))\n\ntotal = 0\nfor line in lines:\n    parts = line.split(\",\")\n    total = total + int(parts[2])\n\nprint(\"合计\", total, \"元\")",
+        "output": "['3月1日', '早饭', '-8\\n']\n['3月2日', '稿费', '300']\n合计 292 元"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "这段代码会打印出什么？",
+          "code": "line = \"3月5日,打车,-25\"\nparts = line.split(\",\")\nprint(parts[1])",
+          "expected": "打车",
+          "hint": "下标从 0 开始数：0 是日期，1 是项目。",
+          "explain": "split 把这一行切成 ['3月5日', '打车', '-25'] 三段。parts[1] 取第二个元素，也就是项目字段 打车。"
+        },
+        {
+          "type": "predict",
+          "q": "这段代码打印的数字是几？",
+          "code": "line = \"苹果,3,5\"\nparts = line.split(\",\")\nprint(len(parts))",
+          "expected": "3",
+          "hint": "数一数这一行里有几个逗号，切完之后会多出一段。",
+          "explain": "两个逗号把文字切成三段：苹果、3、5。列表长度是 3，所以 len(parts) 是 3。规律是：n 个逗号切出 n+1 段。"
+        },
+        {
+          "type": "choice",
+          "q": "CSV 里一行写成 3月1日,早饭,-8，这里的逗号是干什么用的？",
+          "code": "",
+          "options": [
+            {
+              "text": "把一条记录里的几个字段隔开，读的时候按逗号切回几段",
+              "why": "这就是分隔符的作用，也解释了 split 为什么用逗号。"
+            },
+            {
+              "text": "只是好看，读的时候会被忽略掉",
+              "why": "如果忽略逗号，整行就是一段文字，你没法知道哪段是日期、哪段是金额，账就没法算了。"
+            },
+            {
+              "text": "Python 会自动把逗号变成换行",
+              "why": "逗号不会变成换行。文件里的换行是靠 \\n 表示的，和逗号是两件不同的事。"
+            },
+            {
+              "text": "逗号表示这一行是注释，不算数据",
+              "why": "文件里的文字全是数据，不会被当成注释。注释符号 # 只在你写的代码里起作用。"
+            }
+          ],
+          "answer": 0,
+          "explain": "CSV 靠逗号分工：逗号左边是上一个字段，右边是下一个字段。正因为写的时候用了逗号，读的时候才能用 split(\",\") 精确切回来。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，把这一行切成三段，并打印第一段。",
+          "code": "line = \"3月1日,早饭,-8\"\nparts = line.____(\",\")\nprint(parts[0])",
+          "accept": [
+            "split"
+          ],
+          "hint": "「切开」这个方法的名字是 split，意思是分开。",
+          "explain": "答案 split。括号里的 \",\" 是刀口的位置：每遇到一个逗号切一刀。写完输出 parts[0] 会显示 3月1日。"
+        },
+        {
+          "type": "fix",
+          "q": "想把金额累加到合计里，运行却报 TypeError: unsupported operand type(s)。哪里错了？",
+          "code": "total = 0\nline = \"3月1日,早饭,-8\"\nparts = line.split(\",\")\ntotal = total + parts[2]\nprint(total)",
+          "good": "total = 0\nline = \"3月1日,早饭,-8\"\nparts = line.split(\",\")\ntotal = total + int(parts[2])\nprint(total)",
+          "explain": "split 切出来的每一段都是字符串，parts[2] 是文字 \"-8\" 而不是数字 -8。文字不能和数字相加，所以要先 int(parts[2]) 把它变成整数。改完输出 -8。"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "type": "predict",
+      "q": "这段代码打印出来的数字是几？",
+      "code": "with open(\"d.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"1\\n2\\n3\")\n\nwith open(\"d.txt\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.readlines()\nprint(len(lines))",
+      "expected": "3",
+      "hint": "文件里有两处换行，加上最后没有换行的那一行。",
+      "explain": "内容是 1、2、3 三行，readlines 返回三个元素的列表，len 是 3。顺带记住：最后一行就算没有 \\n，也照样算一行。"
+    },
+    {
+      "type": "predict",
+      "q": "先写后追加，最后屏幕上显示什么？",
+      "code": "with open(\"n.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"甲\\n乙\")\n\nwith open(\"n.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"丙\")\n\nwith open(\"n.txt\", \"r\", encoding=\"utf-8\") as f:\n    print(f.read())",
+      "expected": "甲\n乙丙",
+      "hint": "追加的内容接在文件末尾，而末尾当时是「乙」，后面没有换行。",
+      "explain": "文件先变成 甲\\n乙，追加 丙 之后是 甲\\n乙丙。print 原样输出，所以第一行是 甲，第二行是 乙丙。想让丙单独一行，追加时要写 f.write(\"\\n丙\")。"
+    },
+    {
+      "type": "choice",
+      "q": "想把整个文件当成一整段文字拿回来（不要列表），应该用哪个？",
+      "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    data = ____",
+      "options": [
+        {
+          "text": "f.read()",
+          "why": "read() 返回一整段字符串，换行符也包在里面，正是要的东西。"
+        },
+        {
+          "text": "f.readlines()",
+          "why": "readlines() 返回的是列表，想要整段文字还得自己把元素拼起来，多绕一步。"
+        },
+        {
+          "text": "f.write()",
+          "why": "write 是往里写，不是读，而且它必须给参数，空括号会报错。"
+        },
+        {
+          "text": "f.open()",
+          "why": "文件对象没有 open 这个方法。打开文件的动作是用 open() 函数做的，不是用 f 做的。"
+        }
+      ],
+      "answer": 0,
+      "explain": "一句话区分：read 给整段文字，readlines 给列表。选择哪一个，看你后面要「当文字处理」还是「逐行处理」。"
+    },
+    {
+      "type": "fill",
+      "q": "补全参数名，让程序用 UTF-8 读写中文文件，避免乱码。",
+      "code": "with open(\"records.csv\", \"a\", ____=\"utf-8\") as f:\n    f.write(\"3月3日,公交,-2\\n\")",
+      "accept": [
+        "encoding"
+      ],
+      "hint": "这个参数名就是「编码」的英文，第 1 节刚见过。",
+      "explain": "参数名是 encoding。它告诉 Python 用哪种方式把中文转成硬盘上的字节。写中文文件时几乎每次都要带上它。"
+    },
+    {
+      "type": "fix",
+      "q": "这段代码想切出三段，结果却打印 1。是哪里出了错？",
+      "code": "line = \"3月1日，早饭，-8\"\nparts = line.split(\",\")\nprint(len(parts))",
+      "good": "line = \"3月1日,早饭,-8\"\nparts = line.split(\",\")\nprint(len(parts))",
+      "explain": "数据里用的是中文全角逗号「，」，而 split 的刀口写的是英文半角逗号 ,，两个是不同的字符，一刀也切不动，整行只算一段所以输出 1。写数据文件时字段之间必须用英文逗号。"
+    },
+    {
+      "type": "choice",
+      "q": "文件里原来有 10 行记录，执行下面这行打开文件后，那 10 行会怎么样？",
+      "code": "f = open(\"records.csv\", \"w\", encoding=\"utf-8\")",
+      "options": [
+        {
+          "text": "立刻全部消失，文件被清空成 0 字节",
+          "why": "\"w\" 的规则就是打开即清空，这一步发生在你写任何内容之前，所以旧数据救不回来。"
+        },
+        {
+          "text": "原样保留，新内容接在后面",
+          "why": "接在后面的是 \"a\" 追加模式。用 \"w\" 打开就已经清空了，不存在「保留」。"
+        },
+        {
+          "text": "内容保留，但变成只读，写不进去",
+          "why": "只读是 \"r\" 的事。\"w\" 是可写的，代价是先把内容清掉。"
+        },
+        {
+          "text": "变成 10 行数据再加一行空行",
+          "why": "没有任何「加空行」的动作，\"w\" 就是直接清空重写，不会留下旧内容。"
+        }
+      ],
+      "answer": 0,
+      "explain": "这是本课最容易踩坑的一处：只要见到 \"w\"，就该想到「旧内容没了」。所以要往账本里加记录，永远用 \"a\"。"
+    },
+    {
+      "type": "fix",
+      "q": "这段代码一运行就报 SyntaxError，少了一个符号。补上它。",
+      "code": "with open(\"records.csv\", \"a\", encoding=\"utf-8\") as f\n    f.write(\"3月4日,水果,-12\\n\")",
+      "good": "with open(\"records.csv\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"3月4日,水果,-12\\n\")",
+      "explain": "with 那一行的结尾必须有英文冒号 :，它告诉 Python「下面缩进的那几行属于这个 with 块」。少了冒号，Python 读不懂结构，就报 SyntaxError。冒号也必须是英文半角。"
+    },
+    {
+      "type": "fill",
+      "q": "补全一个函数名，让程序打印出文件一共有多少行。",
+      "code": "with open(\"a.txt\", \"r\", encoding=\"utf-8\") as f:\n    lines = f.readlines()\nprint(____(lines))",
+      "accept": [
+        "len"
+      ],
+      "hint": "数一个列表里有多少个元素，第 5 课学过这个函数。",
+      "explain": "答案 len。len(lines) 返回列表的长度，也就是文件的行数。它和 CSV 处理常一起出现：先知道有几行，再决定怎么循环。"
+    },
+    {
+      "type": "predict",
+      "q": "这段代码会打印出什么？",
+      "code": "line = \"面包,6\"\nparts = line.split(\",\")\nprint(parts[0] + \"花了\" + parts[1] + \"元\")",
+      "expected": "面包花了6元",
+      "hint": "split 之后每一段都是文字，文字之间可以直接用加号接起来。",
+      "explain": "parts 是 ['面包', '6']，两段都是字符串，所以能用 + 直接拼接，得到 面包花了6元。如果这两个是数字，加号就会变成做加法，那是另一回事。"
+    }
+  ],
+  "project": {
+    "name": "记账本",
+    "brief": "做一个能长期使用的命令行记账本：每记一笔就把记录追加到 records.csv，随时可以列出全部流水并算出余额。做完它，你的程序第一次拥有了「记忆」，关掉再打开，账还在。",
+    "requirements": [
+      "启动后显示菜单：1 记一笔、2 看流水、3 退出，并按用户的选择执行",
+      "记一笔时依次输入日期、项目、金额（收入写正数、支出写负数），用追加模式写入 records.csv，不覆盖旧记录",
+      "看流水时逐行读出 records.csv，用 split 切出三个字段，打印每一笔，最后打印一共几笔和合计余额",
+      "选 3 能正常退出；文件不存在时程序不报错，而是自动建一个空账本",
+      "每一行严格按 日期,项目,金额 的顺序，字段之间用英文逗号，行末有换行符"
+    ],
+    "steps": [
+      "第 1 步：先用 open 以 \"a\" 模式打开 records.csv 并写一个空字符串，让文件无论存在与否都先准备好。",
+      "第 2 步：用 while True 加 break 搭出菜单循环：print 三个选项，用 input(\"请选择：\") 拿到用户的输入。input 会先显示提示、再等你敲一行字按回车，并把敲的内容当文字返回。",
+      "第 3 步：实现「记一笔」。用 input 分别问日期、项目和金额，把三段用 + 和 \",\" 拼成一行，末尾补 \\n，再用 \"a\" 模式写进文件。",
+      "第 4 步：实现「看流水」。用 \"r\" 模式 readlines 读出所有行，for 循环逐行 split(\",\")，用 int(parts[2]) 取金额累加，同时用 counter 数笔数，循环结束后一起打印。",
+      "第 5 步：连续记三笔（含一笔收入和两笔支出），退出程序，重新运行再选 2，检查旧记录是否都还在、余额是否算对。"
+    ],
+    "starter": "FILE = \"records.csv\"\n\n# 用 a 模式打开并写空字符串：文件不存在就建一个空的，已存在也不会被清空\nwith open(FILE, \"a\", encoding=\"utf-8\") as f:\n    f.write(\"\")\n\nwhile True:\n    print(\"1 记一笔\")\n    print(\"2 看流水\")\n    print(\"3 退出\")\n    choice = input(\"请选择：\")\n\n    if choice == \"1\":\n        # 在这里问日期、项目、金额，拼成一行追加写进 FILE\n        pass\n    elif choice == \"2\":\n        # 在这里读出所有行，逐行切三段，累加金额\n        pass\n    elif choice == \"3\":\n        print(\"再见\")\n        break",
+    "solution": "FILE = \"records.csv\"\n\n# 用 a 模式打开并写空字符串：文件不存在就建一个空的，已存在也不会被清空\nwith open(FILE, \"a\", encoding=\"utf-8\") as f:\n    f.write(\"\")\n\nwhile True:\n    print(\"1 记一笔\")\n    print(\"2 看流水\")\n    print(\"3 退出\")\n    choice = input(\"请选择：\")\n\n    if choice == \"1\":\n        day = input(\"日期：\")\n        item = input(\"项目：\")\n        money = input(\"金额（收入写正数，支出写负数）：\")\n        with open(FILE, \"a\", encoding=\"utf-8\") as f:\n            f.write(day + \",\" + item + \",\" + money + \"\\n\")\n        print(\"已记下\")\n    elif choice == \"2\":\n        with open(FILE, \"r\", encoding=\"utf-8\") as f:\n            lines = f.readlines()\n        total = 0\n        count = 0\n        for line in lines:\n            parts = line.split(\",\")\n            if len(parts) == 3:\n                money = int(parts[2])\n                print(parts[0], parts[1], money)\n                total = total + money\n                count = count + 1\n        print(\"一共\", count, \"笔，余额\", total, \"元\")\n    elif choice == \"3\":\n        print(\"再见\")\n        break\n    else:\n        print(\"请输入 1、2 或 3\")",
+    "acceptance": [
+      "记三笔后退出程序，重新运行选 2，三笔记录全都还在（说明写的是 a 模式，没有覆盖）",
+      "记一笔收入 300、一笔支出 -8，余额显示 292",
+      "用记事本打开 records.csv，能看到一行一条记录、字段之间是英文逗号",
+      "records.csv 不存在时第一次运行程序不报错，选 2 显示 一共 0 笔，余额 0 元",
+      "输入 1、2、3 以外的内容时程序不崩溃，回到菜单"
+    ],
+    "extend": [
+      "在「看流水」里分别统计两个小计：所有正数的和（收入）、所有负数的和（支出），打印 收入 300 元 / 支出 -14 元 / 净额 286 元。",
+      "让「记一笔」先检查用户敲的金额是不是纯数字（可以借助第 8 课的字符串处理和条件判断），不合法就提示重来，不写进文件。",
+      "给每一行加第四个字段「备注」，读的时候照样切四段；只写了三个字段的旧记录也要能正常显示，不能报错。"
+    ]
+  }
+}

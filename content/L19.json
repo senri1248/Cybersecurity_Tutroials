@@ -1,0 +1,388 @@
+{
+  "id": "L19",
+  "track": "basic",
+  "title": "异常进阶：自定义你的错误",
+  "tagline": "给错误起上自己的名字，让程序报错时直接说出业务规则。",
+  "minutes": 22,
+  "xp": 30,
+  "goals": [
+    "写出自己的异常类，并用 raise 把它抛出去",
+    "用父类和子类给错误分家族，一次接住一整类问题",
+    "用 raise ... from ... 保留错误的原始原因，并分清 assert 和 raise 各管什么",
+    "做一个能汇总全部错误的年龄 / 邮箱 / 金额校验器"
+  ],
+  "prereq": "先完成第 18 课《装饰器与闭包》",
+  "sections": [
+    {
+      "title": "给错误起个自己的名字",
+      "body": [
+        "前面学过 try 和 except，能接住 ValueError、ZeroDivisionError 这些 Python 自带的错误。它们的名字说的是「机器出了什么毛病」：转换失败、除以零。",
+        "可真实程序里还有另一类问题：年龄填了 -5、金额超过上限、邮箱里没有 @。这些不是 Python 的毛病，而是我们自己定的规矩没被满足。用 ValueError 去报「年龄不能是负数」，看代码的人还得点进去读注释，才知道是哪条规矩坏了。",
+        "自定义异常就是给这类错误起一个自己的名字：写一个类，类名就是错误名，括号里写 Exception。Exception 是 Python 里所有错误的总称，继承它就等于对外宣布「我这个新名字，也算一种错误」。",
+        "名字起好之后，用 raise 把错误扔出去。raise 的意思是「主动犯错」：程序立刻停在这个函数里，不再往下执行，然后一层层往外找，看有没有 except 能接住它。括号里的那句话会跟着错误一起走，被接住时能打印出来。",
+        "类里面那个 pass 是「这里先空着」的占位写法。异常类通常不需要装任何内容，一个 pass 就够了。"
+      ],
+      "points": [
+        "自定义异常 = 一个继承 Exception 的类，类名就是错误名",
+        "raise 主动抛出错误，当前函数立刻停止执行",
+        "raise 的对象后面可以带一句话，说明到底违反了哪条规矩",
+        "类里暂时不写东西，用 pass 占位"
+      ],
+      "demo": {
+        "caption": "demo1.py",
+        "code": "class AgeError(Exception):\n    pass\n\n\ndef check_age(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数\")\n    return \"年龄合法：\" + str(age)\n\n\nprint(check_age(20))\ntry:\n    print(check_age(-3))\nexcept AgeError as e:\n    print(\"抓到自定义错误：\", e)\n",
+        "output": "年龄合法：20\n抓到自定义错误： 年龄不能是负数"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面这段代码会打印出什么？",
+          "code": "class ScoreError(Exception):\n    pass\n\n\ndef check(score):\n    if score > 100:\n        raise ScoreError(\"分数超过 100\")\n    return \"记录成功\"\n\n\ntry:\n    print(check(100))\n    print(check(120))\nexcept ScoreError as e:\n    print(\"出错：\", e)\n",
+          "expected": "记录成功\n出错： 分数超过 100",
+          "hint": "第二个 print 还没来得及执行，错误就先被扔出来了。",
+          "explain": "check(100) 正常返回，打印「记录成功」。接着执行 check(120)，一进函数就因为 120 > 100 执行 raise，函数当场停下，return 和外面的 print 都轮不到，错误一路冒上去被 except ScoreError 接住，所以只多打印一行出错信息。"
+        },
+        {
+          "type": "choice",
+          "q": "class AgeError(Exception): pass 这三行到底做了什么？",
+          "code": "class AgeError(Exception):\n    pass\n",
+          "options": [
+            {
+              "text": "定义了一个新的错误类型，名字叫 AgeError，以后可以 raise 它",
+              "why": "对。Exception 是所有错误的总称，继承它等于宣布「我也是一种错误」，pass 只是占位，不写任何内容。"
+            },
+            {
+              "text": "立刻抛出一个年龄错误",
+              "why": "没有 raise 就什么都不会抛。这一行只是登记一个名字，程序照常往下走。"
+            },
+            {
+              "text": "让程序从此忽略所有错误",
+              "why": "让程序跳过错误是 try / except 干的事，而且必须写对要接的异常类；定义类本身不会吞掉任何错误。"
+            },
+            {
+              "text": "把 Exception 改名成 AgeError",
+              "why": "原来的 Exception 还好好的，名字没变，只是多了一个继承它的新类。"
+            }
+          ],
+          "answer": 0,
+          "explain": "这三行只在做一件事：注册一个新错误名字。真正把错误扔出去要靠后面的 raise AgeError(...)。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让密码太短时抛出 PassError。",
+          "code": "class PassError(Exception):\n    pass\n\n\ndef check(password):\n    if len(password) < 6:\n        ____ PassError(\"密码长度不足 6 位\")\n    return \"密码合格\"\n",
+          "accept": [
+            "raise"
+          ],
+          "hint": "抛出一个错误，要用哪个关键字？",
+          "explain": "填 raise。raise 后面跟一个错误对象，这里就是 PassError(\"密码长度不足 6 位\")；只写类名 PassError 也能运行，但带上括号里那句话，接住的人才知道错在哪。"
+        },
+        {
+          "type": "fix",
+          "q": "下面代码想接住年龄错误，却直接崩掉了。找出问题并改对。",
+          "code": "class AgeError(Exception):\n    pass\n\n\ndef check_age(age):\n    if age < 0:\n        raise \"年龄不能是负数\"\n    return \"年龄合法\"\n\n\ntry:\n    print(check_age(-1))\nexcept AgeError as e:\n    print(\"出错：\", e)\n",
+          "good": "class AgeError(Exception):\n    pass\n\n\ndef check_age(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数\")\n    return \"年龄合法\"\n\n\ntry:\n    print(check_age(-1))\nexcept AgeError as e:\n    print(\"出错：\", e)\n",
+          "explain": "raise 后面必须跟一个错误对象（继承 Exception 的实例），不能直接跟一句话。写 raise \"年龄不能是负数\" 会抛出 TypeError，而 except AgeError 接的是 AgeError，接不住 TypeError，程序就崩了。改成 raise AgeError(\"年龄不能是负数\") 之后，输出是「出错： 年龄不能是负数」。"
+        },
+        {
+          "type": "predict",
+          "q": "杯子最多装 500 毫升。下面代码会打印什么？",
+          "code": "class CupError(Exception):\n    pass\n\n\ndef pour(ml):\n    if ml > 500:\n        raise CupError(\"杯子装不下\")\n    print(\"倒进\", ml, \"毫升\")\n\n\npour(300)\ntry:\n    pour(800)\nexcept CupError as e:\n    print(\"停：\", e)\n",
+          "expected": "倒进 300 毫升\n停： 杯子装不下",
+          "hint": "print 里用逗号隔开的几段，输出时中间会多一个空格。",
+          "explain": "pour(300) 没超过 500，正常打印「倒进 300 毫升」。pour(800) 在检查那一步就 raise 了，后面那行 print 不会执行，所以只输出 except 里的一句话。「停：」和 e 之间那个空格是逗号带来的。"
+        }
+      ]
+    },
+    {
+      "title": "错误也分家族：层级与异常链",
+      "body": [
+        "如果一个表单要做三种校验，每种都定义一个孤零零的错误类，上层的代码就得写一串 except，一个都漏不得。更好的做法是把它们组织成一个家族：先定义一个父类 FormError，让 AgeError、EmailError 都继承它。",
+        "继承的意思是「子类自动拥有父类的全部身份」。AgeError 继承 FormError 之后，它既是 AgeError，也是 FormError。所以 except FormError 一次就能接住这个家族里所有的错误，而 except AgeError 只接年龄那一种。",
+        "反过来不成立：except AgeError 接不住 FormError 本身。父类范围宽、子类范围窄，所以写 except 的时候要「具体的写前面，笼统的写后面」，否则具体那个分支永远轮不到。",
+        "异常链解决另一个麻烦：错误在底层发生（比如 int 转换失败），你想在最上层换成一句更好懂的业务说明，但又不想把原始原因弄丢。写法是 raise 新错误 from 原错误，Python 报错时会把原始错误一起挂上去。",
+        "接住之后原始原因不会消失：用 raise ... from ... 之后，Python 报错时会先打印原始错误，再接一句「The above exception was the direct cause of the following exception（上面那个错误是下面这个的直接原因）」，最后才是你新抛的那个错误。读 traceback 时从上往下看，最底下的才是你最后抛的，中间那句是在告诉你因果。"
+      ],
+      "points": [
+        "子类继承父类后，except 父类能一次接住整族子类错误",
+        "except 的书写顺序：具体的异常类在前，父类在后",
+        "raise 新错误 from 原错误，把原始原因保留下来",
+        "自定义异常也可以选择继承 ValueError 等内置异常，由你按场景决定"
+      ],
+      "demo": {
+        "caption": "demo2.py",
+        "code": "class FormError(Exception):\n    pass\n\n\nclass NameTooShort(FormError):\n    pass\n\n\nclass AgeOutOfRange(FormError):\n    pass\n\n\ndef check(name, age):\n    if len(name) < 2:\n        raise NameTooShort(\"名字太短\")\n    if age < 0 or age > 150:\n        raise AgeOutOfRange(\"年龄超出范围\")\n\n\ncases = [(\"小明\", 20), (\"小\", 20), (\"小明\", 200)]\nfor name, age in cases:\n    try:\n        check(name, age)\n        print(name, \"通过\")\n    except FormError as e:\n        print(\"表单错误：\", e)\n\n\nprint(\"---- 带原因的转换 ----\")\n\n\nclass DataError(Exception):\n    pass\n\n\ndef to_int(text):\n    try:\n        return int(text)\n    except ValueError as e:\n        raise DataError(\"这一格应该填整数：\" + text) from e\n\n\ntry:\n    print(to_int(\"12\"))\n    print(to_int(\"十二\"))\nexcept DataError as e:\n    print(\"转换失败：\", e)\n",
+        "output": "小明 通过\n表单错误： 名字太短\n表单错误： 年龄超出范围\n---- 带原因的转换 ----\n12\n转换失败： 这一格应该填整数：十二"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "AgeError 继承 FormError。下面代码会打印哪一行？",
+          "code": "class FormError(Exception):\n    pass\n\n\nclass AgeError(FormError):\n    pass\n\n\ndef check(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数\")\n    print(\"通过\")\n\n\ntry:\n    check(-1)\nexcept FormError as e:\n    print(\"父类接住了：\", e)\n",
+          "expected": "父类接住了： 年龄不能是负数",
+          "hint": "子类也是父类的一种。",
+          "explain": "except FormError 匹配的范围包含它的所有子类，AgeError 正是 FormError 的子类，所以这个错误被父类接住了，打印那句说明。父类范围宽，正好用来兜住一整族错误。"
+        },
+        {
+          "type": "choice",
+          "q": "下面代码会输出什么？",
+          "code": "class FormError(Exception):\n    pass\n\n\nclass AgeError(FormError):\n    pass\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept FormError:\n    print(\"A\")\nexcept AgeError:\n    print(\"B\")\n",
+          "options": [
+            {
+              "text": "A",
+              "why": "对。Python 从上往下找第一个匹配的 except，FormError 已经能接住 AgeError，所以走到 A 就结束了。"
+            },
+            {
+              "text": "B",
+              "why": "错。第二个 except AgeError 永远轮不到，因为上面的 FormError 先匹配上了。"
+            },
+            {
+              "text": "什么都不打印",
+              "why": "错。错误确实被接住了，接住之后就会执行那个 except 里的 print。"
+            },
+            {
+              "text": "报错，说 except 顺序不对",
+              "why": "错。Python 不会因为你把父类写在前面就报错，它只是安静地按顺序匹配，于是子类分支变成永远走不到的死代码。"
+            }
+          ],
+          "answer": 0,
+          "explain": "接住之后不会继续往下匹配，所以只打印 A。把两个 except 的顺序对调，具体在前、笼统在后，才符合真实意图。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，把「转换失败」换成一句业务说明，同时保留原始原因。",
+          "code": "class DataError(Exception):\n    pass\n\n\ndef to_int(text):\n    try:\n        return int(text)\n    except ValueError as e:\n        raise DataError(\"需要整数：\" + text) ____ e\n",
+          "accept": [
+            "from"
+          ],
+          "hint": "raise 后面要接原错误，中间用哪个关键字？",
+          "explain": "填 from。raise DataError(...) from e 的意思是「我抛出这个新错误，而它是由 e 引起的」，报错信息里会把原始错误一起挂出来，排查时不会丢掉根本原因。"
+        },
+        {
+          "type": "fix",
+          "q": "这个函数自定义了 AgeError，但 except 接不住，程序直接崩了。找出问题并改对。",
+          "code": "class AgeError(Exception):\n    pass\n\n\ndef check_age(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数\")\n    return \"年龄合法\"\n\n\ntry:\n    print(check_age(-1))\nexcept ValueError as e:\n    print(\"年龄错误：\", e)\n",
+          "good": "class AgeError(Exception):\n    pass\n\n\ndef check_age(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数\")\n    return \"年龄合法\"\n\n\ntry:\n    print(check_age(-1))\nexcept AgeError as e:\n    print(\"年龄错误：\", e)\n",
+          "explain": "AgeError 继承的是 Exception，不是 ValueError，两者没有父子关系，所以 except ValueError 接不住它，程序会直接报 Traceback 然后退出。把 except 改成 except AgeError 就对了。反过来，如果确实希望它也能被 ValueError 接住，定义类的时候写 class AgeError(ValueError) 就行。"
+        },
+        {
+          "type": "predict",
+          "q": "三层继承：AgeError 继承 InputError，InputError 继承 AppError。下面代码打印什么？",
+          "code": "class AppError(Exception):\n    pass\n\n\nclass InputError(AppError):\n    pass\n\n\nclass AgeError(InputError):\n    pass\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept InputError as e:\n    print(\"输入有问题：\", e)\nexcept AppError as e:\n    print(\"程序有问题：\", e)\n",
+          "expected": "输入有问题： 年龄不能是负数",
+          "hint": "从上往下，第一个能匹配的 except 就拦住了。",
+          "explain": "AgeError 也是 InputError，所以按顺序先匹配上第一个 except，打印「输入有问题」。第二个分支不会执行，这正说明顺序决定谁先接住错误。"
+        }
+      ]
+    },
+    {
+      "title": "assert：只检查绝不该发生的事",
+      "body": [
+        "assert（断言）是一句很短的检查：assert 条件, \"说明\"。条件为真的时候它什么都不做、直接跳过；条件为假的时候它抛出一个 AssertionError，并把后面那句说明带上。",
+        "它和 raise 的区别在用途。assert 是写给写代码的人自己看的：这个函数要求列表不能为空、这个参数必须是偶数。它检查的是程序内部的假设，也就是「如果这里为假，那说明我的代码写错了」。",
+        "用户输入不属于这种假设。用户随时会填 -1、填一个「abc」，这不是代码写错，而是本来就该发生的正常情况。这类检查必须用 raise 加自定义异常，因为它需要永远生效。",
+        "边界就在这里：用 python -O 运行程序时（-O 表示优化模式），Python 会把所有 assert 整行跳过。拿 assert 校验用户输入，换个运行方式，校验就全没了，垃圾数据会一路流进数据库。",
+        "一句人话总结：assert 检查「我的代码有没有写错」，raise 检查「用户给的东西对不对」。"
+      ],
+      "points": [
+        "assert 条件, \"说明\"：条件为假就抛 AssertionError，并带上说明",
+        "适合检查函数内部的假设（参数不能为空、必须是偶数）",
+        "不适合校验用户输入，因为 python -O 会把 assert 全部跳过",
+        "必须永远生效的检查，用 raise 加自定义异常"
+      ],
+      "demo": {
+        "caption": "demo3.py",
+        "code": "def average(numbers):\n    assert len(numbers) > 0, \"列表不能为空\"\n    total = 0\n    for n in numbers:\n        total = total + n\n    return total / len(numbers)\n\n\nprint(average([80, 90, 100]))\ntry:\n    print(average([]))\nexcept AssertionError as e:\n    print(\"断言失败：\", e)\n",
+        "output": "90.0\n断言失败： 列表不能为空"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "def half(n):\n    assert n % 2 == 0, \"必须是偶数\"\n    return n // 2\n\n\nprint(half(10))\ntry:\n    print(half(7))\nexcept AssertionError as e:\n    print(\"断言失败：\", e)\n",
+          "expected": "5\n断言失败： 必须是偶数",
+          "hint": "10 是偶数，7 不是；// 是整除。",
+          "explain": "half(10) 通过断言，10 // 2 得 5。half(7) 时 7 % 2 等于 1，条件为假，立刻抛 AssertionError，带着「必须是偶数」，被 except 接住打印出来。"
+        },
+        {
+          "type": "choice",
+          "q": "关于 assert 和 raise 的分工，哪种说法是对的？",
+          "options": [
+            {
+              "text": "用户填的年龄要校验，用 raise 加自定义异常；assert 只用来检查程序内部不该发生的情况",
+              "why": "对。用户输入是正常业务情况，检查必须永远生效；assert 会被 python -O 整体跳过，只适合自查代码。"
+            },
+            {
+              "text": "所有校验都写 assert 最省事",
+              "why": "错。省的是几行字，代价是 python -O 一跑校验全消失，脏数据会直接进到后面。"
+            },
+            {
+              "text": "assert 条件为假时会跳过那一行，继续往下执行",
+              "why": "错。条件为假会抛出 AssertionError，程序当场中断，除非外面有 except 接住。"
+            },
+            {
+              "text": "assert 后面不写说明文字就没法用",
+              "why": "错。说明是可以省略的，只写 assert 条件 也能运行，只是报错时看不出原因，所以建议写上。"
+            }
+          ],
+          "answer": 0,
+          "explain": "记住分工：assert 管「我的代码」，raise 管「用户的数据」。要先保证校验永远生效，再谈写起来省不省事。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让空列表一进来就报「列表不能为空」。",
+          "code": "def average(numbers):\n    ____ len(numbers) > 0, \"列表不能为空\"\n    total = 0\n    for n in numbers:\n        total = total + n\n    return total / len(numbers)\n",
+          "accept": [
+            "assert"
+          ],
+          "hint": "这是本课最后一个知识点，五个字母的英文关键字。",
+          "explain": "填 assert。格式是 assert 条件, \"说明\"，中间用英文逗号隔开；条件为假时抛出 AssertionError，说明文字会跟着走。"
+        },
+        {
+          "type": "fix",
+          "q": "这个检查写错了：明明年龄是 -1，函数却返回「年龄合法」。找出问题并改对。",
+          "code": "def check_age(age):\n    if age < 0:\n        assert \"年龄不能是负数\"\n    return \"年龄合法\"\n\n\nprint(check_age(-1))\n",
+          "good": "def check_age(age):\n    assert age >= 0, \"年龄不能是负数\"\n    return \"年龄合法\"\n\n\ntry:\n    print(check_age(-1))\nexcept AssertionError as e:\n    print(\"出错：\", e)\n",
+          "explain": "assert 后面必须是「条件」，不能只写一句话。非空字符串在 Python 里永远算真，所以这行 assert 等于什么都没检查，函数直接返回「年龄合法」，错误数据被放过去了。改写成 assert age >= 0, \"年龄不能是负数\"，条件为假就抛 AssertionError。注意：真实项目里校验用户填的年龄，应该用 raise 加自定义异常，assert 只适合演示和内部自查。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "def check_list(numbers):\n    assert len(numbers) > 0, \"列表不能为空\"\n    print(\"一共\", len(numbers), \"个数\")\n\n\ncheck_list([1, 2, 3])\ntry:\n    check_list([])\nexcept AssertionError as e:\n    print(\"停住：\", e)\n",
+          "expected": "一共 3 个数\n停住： 列表不能为空",
+          "hint": "空列表的 len 是 0，0 > 0 为假。",
+          "explain": "第一次传三个元素，断言通过，打印「一共 3 个数」。第二次传空列表，0 > 0 为假，断言在 print 之前就抛错，所以只打印 except 里那句「停住： 列表不能为空」。"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "type": "predict",
+      "q": "校验器遇到负数价格就跳过。下面代码会打印什么？",
+      "code": "class PriceError(Exception):\n    pass\n\n\nprices = [12, -3, 8]\n\n\ndef check(price):\n    if price < 0:\n        raise PriceError(\"价格不能是负数\")\n    return price\n\n\ntotal = 0\nfor p in prices:\n    try:\n        total = total + check(p)\n    except PriceError as e:\n        print(\"跳过：\", e)\nprint(\"合计\", total)\n",
+      "expected": "跳过： 价格不能是负数\n合计 20",
+      "hint": "被跳过的那一项不会加进合计。",
+      "explain": "12 加进去变成 12，8 加进去变成 20。-3 那一次 check 在相加之前就抛错了，被 except 接住后只打印一行提示，total 一点没变。所以合计是 20，而不是 17，也不是 29。"
+    },
+    {
+      "type": "choice",
+      "q": "什么时候值得专门定义一个自定义异常？",
+      "options": [
+        {
+          "text": "错误要说出业务规则（比如金额超过上限 100000），并且上层代码需要单独区分处理时",
+          "why": "对。名字本身就能说明违反了什么规矩，上层也能用 except 精确接住某一类业务错误。"
+        },
+        {
+          "text": "任何时候都该自定义，内置异常一个都不用",
+          "why": "错。int(\"abc\") 这类错误本来就该抛 ValueError，重复造一套只会让代码更难懂。"
+        },
+        {
+          "text": "自定义异常只是换个名字，没有实际作用",
+          "why": "错。名字能直接说明规则，还可以靠父子类分层，让上层一次接住一整族错误，这两点内置异常给不了。"
+        },
+        {
+          "text": "把错误信息写长一点，用哪种异常都一样",
+          "why": "错。信息是写给人看的文字，except 匹配靠的是异常类的类型；信息再长，上层也无法按类型区分处理。"
+        }
+      ],
+      "answer": 0,
+      "explain": "判断标准有两条：这条规则是不是我们自己的业务规则；上层是不是需要单独接住它。两条都满足，就值得起个名字。"
+    },
+    {
+      "type": "fill",
+      "q": "补全代码，用一个父类一次接住 AgeError。",
+      "code": "class FormError(Exception):\n    pass\n\n\nclass AgeError(FormError):\n    pass\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept ____ as e:\n    print(\"表单错误：\", e)\n",
+      "accept": [
+        "FormError",
+        "Exception"
+      ],
+      "hint": "填这个家族的总称。",
+      "explain": "填 FormError：它是 AgeError 的父类，能接住整族错误，范围又刚好。填 Exception 也能运行，但那是所有错误的总称，会把不相干的错误一起揽下来，实际项目里优先写更窄的那个父类。"
+    },
+    {
+      "type": "fix",
+      "q": "这段代码连运行都跑不起来，报 SyntaxError。找出问题并改对。",
+      "code": "class AgeError(Exception)\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept AgeError as e:\n    print(\"出错：\", e)\n",
+      "good": "class AgeError(Exception):\n    pass\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept AgeError as e:\n    print(\"出错：\", e)\n",
+      "explain": "类定义那一行少了一个冒号。Python 的类定义是「一行以冒号结尾，下面缩进一块」的写法，冒号丢了，整份文件在读取阶段就报 SyntaxError，后面的 try 根本没机会执行。补上冒号，类里放一个 pass 占位就好。"
+    },
+    {
+      "type": "choice",
+      "q": "数据校验器为什么要把所有错误先收进列表、最后统一打印，而不是遇到第一个错误就停下？",
+      "options": [
+        {
+          "text": "用户能一次拿到全部要改的地方，不用改一个报一个、来回好几次",
+          "why": "对。校验的目的是让人一次性改完，逐条报错会让填表体验变得很难受，这是汇总报告的价值。"
+        },
+        {
+          "text": "因为 Python 的 raise 只能抛一次，抛完后面就不能再抛了",
+          "why": "错。一个错误被 try / except 接住之后，程序会继续往下走，后面完全可以继续校验、继续 raise。"
+        },
+        {
+          "text": "因为列表比异常跑得快",
+          "why": "错。这不是速度问题，而是用户看到的信息全不全的问题，跟快慢没关系。"
+        },
+        {
+          "text": "因为一个 try 能接住后面所有的错误",
+          "why": "错。一个 try 一次只接住一个错误；要接住多个，就写多个 try，或者把校验放进循环里。"
+        }
+      ],
+      "answer": 0,
+      "explain": "关键在用户体验：把每个 try 都写成「出错就记下来，继续查下一项」，最后一次性报全，比一个个试错高效得多。"
+    },
+    {
+      "type": "predict",
+      "q": "两个 except 分别接不同的错误。下面代码打印什么？",
+      "code": "class CheckError(Exception):\n    pass\n\n\nclass AgeError(CheckError):\n    pass\n\n\ndef run(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数\")\n    if age > 150:\n        raise CheckError(\"年龄太大\")\n    return \"通过:\" + str(age)\n\n\nfor age in [20, -1, 200]:\n    try:\n        print(run(age))\n    except AgeError as e:\n        print(\"年龄错误：\", e)\n    except CheckError as e:\n        print(\"校验错误：\", e)\n",
+      "expected": "通过:20\n年龄错误： 年龄不能是负数\n校验错误： 年龄太大",
+      "hint": "注意 except 的顺序：AgeError 在前，CheckError 在后。",
+      "explain": "20 正常通过，打印「通过:20」。-1 抛 AgeError，先匹配前面的 except，打印「年龄错误」。200 抛的是 CheckError 本身，不是子类，所以跳过 AgeError 分支、被后面的 except 接住，打印「校验错误」。"
+    },
+    {
+      "type": "fill",
+      "q": "补全代码，把错误文字收进列表。",
+      "code": "class CheckError(Exception):\n    pass\n\n\nerrors = []\ntry:\n    raise CheckError(\"邮箱缺少 @\")\nexcept CheckError as e:\n    errors.____(str(e))\nprint(errors)\n",
+      "accept": [
+        "append"
+      ],
+      "hint": "往列表末尾加一个元素，用哪个方法？",
+      "explain": "填 append。str(e) 把异常对象转成那句人话，append 再把它加到列表末尾，最后 print(errors) 得到 ['邮箱缺少 @']，这就是汇总报告的数据来源。"
+    },
+    {
+      "type": "fix",
+      "q": "代码想打印「年龄错误」，结果打印成了「表单错误」。找出问题并改对。",
+      "code": "class FormError(Exception):\n    pass\n\n\nclass AgeError(FormError):\n    pass\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept FormError as e:\n    print(\"表单错误：\", e)\nexcept AgeError as e:\n    print(\"年龄错误：\", e)\n",
+      "good": "class FormError(Exception):\n    pass\n\n\nclass AgeError(FormError):\n    pass\n\n\ntry:\n    raise AgeError(\"年龄不能是负数\")\nexcept AgeError as e:\n    print(\"年龄错误：\", e)\nexcept FormError as e:\n    print(\"表单错误：\", e)\n",
+      "explain": "两个 except 的顺序反了。Python 从上往下找第一个匹配的异常类，FormError 是 AgeError 的父类，能接住它，于是先被拦下，打印「表单错误」，下面那个 except AgeError 成了永远走不到的死代码。把具体类挪到前面就好了。"
+    }
+  ],
+  "project": {
+    "name": "数据校验器：一次报全所有问题",
+    "brief": "给一份用户数据做三项检查：年龄、邮箱、金额。任何一项不合法就抛出自定义异常，但校验器不崩，而是把所有错误收集起来，最后打印一份汇总报告。这是真实表单和后台导入程序里最常见的写法。",
+    "requirements": [
+      "定义异常家族：父类 CheckError，加三个子类 AgeError、EmailError、MoneyError",
+      "年龄校验：小于 0 或大于 150 报错；邮箱校验：缺少 @ 或缺少点号报错；金额校验：小于等于 0 或超过 100000 报错",
+      "check_all 里分别调用三个校验函数，每一项都用 try / except 接住自己的错误，不让程序中断",
+      "最后打印汇总报告：全部通过时打印「全部通过」，否则打印错误条数和每一条错误"
+    ],
+    "steps": [
+      "先写出异常家族：一个父类 CheckError，三个子类继承它，类里都用 pass 占位",
+      "单独写三个校验函数 check_age、check_email、check_money，合法时返回一句说明，不合法时 raise 对应的错误，括号里带上具体数值",
+      "写 check_all：准备一个空列表 errors，三个 try 各接一种错误，接住就把「年龄：…」这样的文字 append 进 errors",
+      "最后统一打印报告：先打印分隔行，再按 errors 的长度决定打印「全部通过」还是逐条列出，并用三个不同数据各跑一次检查效果"
+    ],
+    "starter": "class CheckError(Exception):\n    pass\n\n\nclass AgeError(CheckError):\n    pass\n\n\n# 在这里补上 EmailError 和 MoneyError\n\n\ndef check_age(age):\n    # 小于 0 或大于 150 时，raise AgeError，括号里带上具体数值\n    return \"\"\n\n\ndef check_email(email):\n    # 缺少 @ 或缺少点号时，raise EmailError\n    return \"\"\n\n\ndef check_money(money):\n    # 小于等于 0 或超过 100000 时，raise MoneyError\n    return \"\"\n\n\ndef check_all(age, email, money):\n    errors = []\n    # 三个 try / except：接住错误就把说明 append 进 errors\n    print(\"---- 汇总报告 ----\")\n    # 根据 errors 打印结果\n\n\ncheck_all(20, \"xiaoming@example.com\", 99.5)\nprint()\ncheck_all(-5, \"xiaoming.example.com\", 200000)\nprint()\ncheck_all(0, \"a@b\", 10)\n",
+    "solution": "class CheckError(Exception):\n    pass\n\n\nclass AgeError(CheckError):\n    pass\n\n\nclass EmailError(CheckError):\n    pass\n\n\nclass MoneyError(CheckError):\n    pass\n\n\ndef check_age(age):\n    if age < 0:\n        raise AgeError(\"年龄不能是负数：\" + str(age))\n    if age > 150:\n        raise AgeError(\"年龄不能超过 150：\" + str(age))\n    return \"年龄 \" + str(age) + \" 正常\"\n\n\ndef check_email(email):\n    if \"@\" not in email:\n        raise EmailError(\"邮箱缺少 @：\" + email)\n    if \".\" not in email:\n        raise EmailError(\"邮箱缺少点：\" + email)\n    return \"邮箱 \" + email + \" 正常\"\n\n\ndef check_money(money):\n    if money <= 0:\n        raise MoneyError(\"金额必须大于 0：\" + str(money))\n    if money > 100000:\n        raise MoneyError(\"金额超过上限 100000：\" + str(money))\n    return \"金额 \" + str(money) + \" 正常\"\n\n\ndef check_all(age, email, money):\n    errors = []\n    try:\n        print(check_age(age))\n    except AgeError as e:\n        errors.append(\"年龄：\" + str(e))\n    try:\n        print(check_email(email))\n    except EmailError as e:\n        errors.append(\"邮箱：\" + str(e))\n    try:\n        print(check_money(money))\n    except MoneyError as e:\n        errors.append(\"金额：\" + str(e))\n\n    print(\"---- 汇总报告 ----\")\n    if len(errors) == 0:\n        print(\"全部通过\")\n        return True\n    print(\"共发现\", len(errors), \"处错误：\")\n    for item in errors:\n        print(\"- \" + item)\n    return False\n\n\ncheck_all(20, \"xiaoming@example.com\", 99.5)\nprint()\ncheck_all(-5, \"xiaoming.example.com\", 200000)\nprint()\ncheck_all(0, \"a@b\", 10)\n",
+    "acceptance": [
+      "三组测试数据跑完不崩，第三组（0 岁、a@b、10 元）只报 1 处错误：邮箱缺少点号",
+      "每一项错误信息里都能看到具体数值或原始输入，不是笼统的一句「校验失败」",
+      "汇总报告先打印分隔行，再打印「全部通过」或「共发现 N 处错误：」，然后逐条列出",
+      "三个子类都继承 CheckError，把 check_all 里的 except 换成 except CheckError 也能全部接住"
+    ],
+    "extend": [
+      "给 check_all 加第四个参数 phone，新增 PhoneError，并保证手机号不是 11 位数字时报错，其余逻辑不用改",
+      "让 check_all 返回错误条数，主程序根据返回值打印退出提示，比如 0 条就打印「可以提交」"
+    ]
+  }
+}

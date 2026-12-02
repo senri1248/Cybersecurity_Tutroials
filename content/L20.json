@@ -1,0 +1,500 @@
+{
+  "id": "L20",
+  "track": "basic",
+  "title": "正则表达式：从文本里捞东西",
+  "tagline": "用一条「描述形状」的规则，从一堆乱七八糟的文本里把时间、IP、状态码一次捞出来。",
+  "minutes": 30,
+  "xp": 40,
+  "goals": [
+    "用 \\d、\\w、[A-Z] 这类符号写出一条「我要什么样子的文字」的规则",
+    "用 +、*、{2,4} 和 ? 控制「要几个」，并且分清贪心与见好就收",
+    "用分组配 findall / search / sub，把一行日志拆成干净的数据"
+  ],
+  "prereq": "先完成第 19 课《异常进阶：自定义你的错误》",
+  "sections": [
+    {
+      "title": "正则是什么：把「长什么样」写成一条规则",
+      "body": [
+        "前面几课我们靠 split、replace、startswith 处理文字。文本格式一乱，这些方法就累人了：一行日志里时间是几个字符、IP 有几个点、后面还有路径和状态码，你总不能一层层切。",
+        "正则表达式（regular expression，常简称 re）换了个思路：不写「怎么切」，而是写一条「描述形状」的规则。你说「四个数字，一个横杠，两个数字，一个横杠，再两个数字」，它就去文本里把所有符合这个形状的片段抓出来。一段模式，顶一百行手工切分，说的就是这个意思。",
+        "规则里的特殊符号叫元字符，它们不是文字本身，而是模板里的占位符。最常用的四个：\\d 表示一位数字，\\w 表示一位「单词字符」（字母、数字、下划线，中文也算在内），\\s 表示一个空白（空格或换行），. 表示任意一个字符（换行除外）。",
+        "方括号叫字符类，意思是「从这堆里任挑一个」：[abc] 是 a 或 b 或 c；[a-z] 是任意小写字母；[0-9] 和 \\d 完全等价。方括号里开头写 ^ 表示「不要这些」：[^0-9] 就是「非数字的任意一个字符」。另外 ^ 和 $ 单独使用时表示位置：^ 是一行开头，$ 是一行结尾，它们自己不吃掉任何字符。",
+        "Python 用 re 模块做这件事。最顺手的是 re.findall(规则, 文本)：它返回一个列表，装着所有匹配到的片段。写规则时前面加个 r（比如 r\"\\d\"），叫原始字符串，作用是让反斜杠保持原样交给正则引擎，别被 Python 先当成转义符吃掉——这一课后面会看到不加 r 掉进坑里的样子。"
+      ],
+      "points": [
+        "re.findall(规则, 文本) 返回所有匹配片段组成的列表",
+        "\\d 数字、\\w 单词字符、\\s 空白、. 任意字符",
+        "[abc] 任挑一个、[a-z] 范围、[^...] 排除",
+        "规则前加 r，反斜杠才不会被 Python 提前处理"
+      ],
+      "demo": {
+        "caption": "demo1.py",
+        "code": "import re\n\ntext = \"订单 A102 已发货，电话 13800001111\"\nprint(re.findall(r\"\\d\", text))\nprint(re.findall(r\"\\d+\", text))\nprint(re.findall(r\"[A-Z]\\d+\", text))",
+        "output": "['1', '0', '2', '1', '3', '8', '0', '0', '0', '0', '1', '1', '1', '1']\n['102', '13800001111']\n['A102']"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\nprint(re.findall(r\"\\d\", \"a1b2c3\"))",
+          "expected": "['1', '2', '3']",
+          "hint": "\\d 一次只负责一个字符。",
+          "explain": "\\d 的意思是「任意一位数字」，所以 findall 把文本里的数字一个一个挑出来，装进列表：'1'、'2'、'3'。字母不匹配，就被跳过了。"
+        },
+        {
+          "type": "choice",
+          "q": "下面哪个规则能把 13800001111 整段手机号抓住，而不是拆成一个个字符？",
+          "code": "",
+          "options": [
+            {
+              "text": "r\"\\d+\"",
+              "why": "对。\\d 是一位数字，加号表示「前面这个东西再来一次或多次」，连在一起的数字就被当成一整块抓走。"
+            },
+            {
+              "text": "r\"\\d\"",
+              "why": "只匹配单个数字，findall 会把 13800001111 拆成 11 个单独的字符，结果是一长串 '1'、'3'、'8'……"
+            },
+            {
+              "text": "r\"\\w+\"",
+              "why": "\\w 除了数字还包括字母、下划线和中文，会把不该抓的文字一起吞进来。"
+            },
+            {
+              "text": "r\"[0-9]\"",
+              "why": "[0-9] 和 \\d 是一个意思，仍然只有一位，没有量词就抓不住整段。"
+            }
+          ],
+          "answer": 0,
+          "explain": "单个元字符只管一个字符，要它「多来几个」必须加量词。+ 就是「一个或多个」，所以 \\d+ 才能把连续的数字合成一项。"
+        },
+        {
+          "type": "fill",
+          "q": "补全规则，让它只挑出数字，输出 ['1', '2']。",
+          "code": "import re\nprint(re.findall(r\"____\", \"A1B2\"))",
+          "accept": [
+            "\\d"
+          ],
+          "hint": "「一位数字」的简写，两个字符。",
+          "explain": "填 \\d，它表示任意一位数字。答案写符号本身就行，不用再加引号——引号代码里已经有了。A1B2 里有两个数字，各匹配一次，得到 ['1', '2']。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\nprint(re.findall(r\"[^\\d]\", \"a1b2\"))",
+          "expected": "['a', 'b']",
+          "hint": "方括号里的 ^ 表示「除了」。",
+          "explain": "[^\\d] 读作「不是数字的任意一个字符」。所以字母 a 和 b 被挑出来，两个数字被排除掉。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码想找出独立的单词 cat，结果却打印了一个空列表 []。错在哪？",
+          "code": "import re\ntext = \"cat category cat\"\nprint(re.findall(\"\\bcat\\b\", text))",
+          "good": "import re\ntext = \"cat category cat\"\nprint(re.findall(r\"\\bcat\\b\", text))",
+          "explain": "字符串的引号前面少了 r。没有 r 时，Python 会先把 \"\\b\" 当成「退格符」（就是键盘上的 Backspace）处理掉，正则拿到的其实是退格符，而不是 \\b 表示的「单词边界」，于是什么都匹配不上。加上 r 前缀（r\"\\bcat\\b\"），反斜杠才原样交给正则引擎，输出变成 ['cat', 'cat']——category 里虽然有 cat，但后面跟着字母，不算单词边界。"
+        }
+      ]
+    },
+    {
+      "title": "量词：要几个，以及贪心还是见好就收",
+      "body": [
+        "上一个知识点里 \\d 只管一位数字，可现实里的数字有长有短。控制「要几个」的符号叫量词：+ 是一个或多个，* 是零个或多个，? 是零个或一个，{n} 是正好 n 个，{n,m} 是 n 到 m 个。",
+        "+ 和 * 只差一点，但差得很关键：+ 要求至少出现一次，* 允许一次都不出现。所以在没有任何 a 的文本里，a* 依然能「匹配成功」，只是匹配到的是个空字符串——这是新手最容易被搞糊涂的地方。",
+        "再看一个词：贪心。默认情况下量词是贪心的，意思是能多拿就多拿。规则 <.+> 会从第一个 < 开始，一路吃到这段文本里最后一个 >，中间全算自己的。",
+        "在量词后面再加一个 ?，它就变成非贪婪（也说不贪心）：能少拿就少拿，够用马上停。<.+?> 会一次只吃一个标签，遇到第一个 > 就交差。想把「一排标签」逐个取出来，靠的就是这个问号。"
+      ],
+      "points": [
+        "+ 一个以上、* 零个以上、? 零个或一个",
+        "{2,4} 表示 2 到 4 个，{4,2} 会直接报错",
+        "默认贪心：能多拿就多拿",
+        "量词后加 ? 变成非贪婪：够用就停"
+      ],
+      "demo": {
+        "caption": "demo2.py",
+        "code": "import re\n\nhtml = \"<b>加粗</b><i>斜体</i>\"\nprint(re.findall(r\"<.+>\", html))\nprint(re.findall(r\"<.+?>\", html))",
+        "output": "['<b>加粗</b><i>斜体</i>']\n['<b>', '</b>', '<i>', '</i>']"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\nprint(re.findall(r\"a+\", \"caaab aa\"))",
+          "expected": "['aaa', 'aa']",
+          "hint": "加号把连续的一串 a 当成一整块。",
+          "explain": "a+ 表示一个或多个 a。文本里第一段是三个连着的 a，第二段是两个，中间隔着 b 和空格，所以各成一整项：['aaa', 'aa']。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\nprint(re.findall(r\"\\d{2,3}\", \"1 22 333 4444\"))",
+          "expected": "['22', '333', '444']",
+          "hint": "先尽量取 3 位，取不满 2 位的就不算。",
+          "explain": "规则要求 2 到 3 个数字。开头的 1 只有一位，不够，跳过；22 正好两位，留下；333 三位，留下；4444 有四位，贪心先拿走前三位 444，剩下一个 4 不够两位，就丢了。所以结果是 ['22', '333', '444']。"
+        },
+        {
+          "type": "choice",
+          "q": "下面哪个量词表示「零个或多个」？",
+          "code": "",
+          "options": [
+            {
+              "text": "r\"a*\"",
+              "why": "对。星号允许一次都不出现，所以 a* 连没有 a 的地方也能匹配，只是拿到空字符串。"
+            },
+            {
+              "text": "r\"a+\"",
+              "why": "加号要求至少出现一次，遇到没有 a 的地方就匹配不上。"
+            },
+            {
+              "text": "r\"a?\"",
+              "why": "问号是最多一个，也就是「零个或一个」，不是多个。"
+            },
+            {
+              "text": "r\"a{2,}\"",
+              "why": "大括号里逗号后面不写上限，意思是「至少两个、上不封顶」，也不是零个。"
+            }
+          ],
+          "answer": 0,
+          "explain": "记住这把阶梯：? 零或一，* 零或多，+ 一或多，{n,m} 说了算。要「零个也行」只能用 *。"
+        },
+        {
+          "type": "fill",
+          "q": "下面代码想逐个取出 b 标签，输出 ['<b>', '</b>']。补全方括号处的那个符号。",
+          "code": "import re\nhtml = \"<b>一</b>\"\nprint(re.findall(r\"<.+____>\", html))",
+          "accept": [
+            "?"
+          ],
+          "hint": "把贪心改成非贪婪，只需要一个符号。",
+          "explain": "填 ?，写成 r\"<.+?>\"。加上问号后，.+ 吃到第一个 > 就停手，于是先匹配到 '<b>'，再匹配到 '</b>'；不加问号的话，.+ 会把中间的一起吞掉，只得到一整块 '<b>一</b>'。"
+        },
+        {
+          "type": "fix",
+          "q": "想从 '<b>一</b><b>二</b>' 里分别取两段加粗内容，结果却得到一个整块 '<b>一</b><b>二</b>'。请修好它。",
+          "code": "import re\nhtml = \"<b>一</b><b>二</b>\"\nprint(re.findall(r\"<b>.*</b>\", html))",
+          "good": "import re\nhtml = \"<b>一</b><b>二</b>\"\nprint(re.findall(r\"<b>.*?</b>\", html))",
+          "explain": "问题在 .* 太贪心：它从第一个 <b> 出发，一路吃到这段文字里最后一个 </b>，把两组标签连成的整块都算作一个匹配。在 * 后面补一个问号变成 .*?，就是非贪婪，够用就停，于是分别得到 '<b>一</b>' 和 '<b>二</b>'。"
+        }
+      ]
+    },
+    {
+      "title": "分组、search、sub：抓出来，还要拆开和替换",
+      "body": [
+        "圆括号在正则里叫分组。它有两个作用：一是把一段规则圈成一个整体，让量词作用到整组身上，比如 r\"(ab)+\" 是「ab 连着出现」；二是把圈住的那一小段单独记下来，方便之后按编号取。",
+        "一旦规则里有分组，findall 的返回形状就变了：只有一个分组时，它返回分组内容组成的列表；有多个分组时，它返回一堆元组（tuple）。元组和列表一样能用 [0]、[1] 按下标取值，区别是元组建好就不能改。比如规则 r\"(\\w+):(\\d+)\" 跑一遍，得到的就是 [('张三', '18'), ('李四', '20')] 这样的元组列表。",
+        "re.search(规则, 文本) 只找第一个匹配，找到就返回一个匹配对象，找不到返回 None。匹配对象上，.group(0) 是整段匹配到的文字，.group(1) 是第一个分组的内容，.group(2) 是第二个，以此类推。",
+        "re.sub(规则, 替换内容, 文本) 负责替换，返回替换好的新字符串。替换内容里可以用 \\1、\\2 引用第几个分组抓到的东西——手机号中间四位打码、日期改格式，都用这一招。",
+        "最后要记住一个安全习惯：search 找不到时返回的是 None，None 上没有 group 方法，硬取就会抛 AttributeError。所以取 .group() 之前先判断一下 if m is None。"
+      ],
+      "points": [
+        "( ) 圈出一个分组，.group(1) 取第一个分组的内容",
+        "有多个分组时，findall 返回元组列表",
+        "search 只找第一个，找不到返回 None，取值前必须先判断",
+        "sub 做替换，替换文字里的 \\1 \\2 引用分组"
+      ],
+      "demo": {
+        "caption": "demo3.py",
+        "code": "import re\n\nlog = \"2024-05-01 12:30:45 ERROR 服务器超时\"\nm = re.search(r\"(\\d{4})-(\\d{2})-(\\d{2})\", log)\nprint(m.group(0))\nprint(m.group(1))\nprint(m.group(2), m.group(3))\nprint(re.sub(r\"\\d\", \"*\", log))",
+        "output": "2024-05-01\n2024\n05 01\n****-**-** **:**:** ERROR 服务器超时"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\ntext = \"张三:18 李四:20\"\nprint(re.findall(r\"(\\w+):(\\d+)\", text))",
+          "expected": "[('张三', '18'), ('李四', '20')]",
+          "hint": "有两个分组，findall 返回的是元组。",
+          "explain": "规则里有两个分组，一条匹配里就装着两件战利品，所以 findall 返回元组组成的列表。注意元组里的顺序就是分组在规则里出现的顺序：名字在前，年龄在后。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\nm = re.search(r\"\\d+\", \"我没有数字\")\nprint(m)",
+          "expected": "None",
+          "hint": "找不到的时候，search 不会报错，而是返回一个特别的值。",
+          "explain": "这段文字里一个数字也没有，search 找不到匹配就返回 None。程序没有崩，但下面如果直接写 m.group() 就会抛 AttributeError，所以下一步该做的是先判断 m 是不是 None。"
+        },
+        {
+          "type": "choice",
+          "q": "关于 re.search 和 re.findall，下面哪种说法是对的？",
+          "code": "",
+          "options": [
+            {
+              "text": "search 只返回第一个匹配（找不到返回 None），findall 返回所有匹配组成的列表",
+              "why": "对。search 重点在「有没有、第一个是什么」，findall 重点在「全都有哪些」。"
+            },
+            {
+              "text": "search 返回所有匹配的列表，findall 只返回第一个",
+              "why": "说反了。名字里的 all 就是「全部」，search 才只盯第一个。"
+            },
+            {
+              "text": "两个完全一样，只是名字不同",
+              "why": "不一样：search 返回的是匹配对象（要 .group() 取文字），findall 直接返回列表或元组列表。"
+            },
+            {
+              "text": "search 只能用来匹配数字",
+              "why": "能匹配什么由你写的规则决定，跟用哪个函数无关。"
+            }
+          ],
+          "answer": 0,
+          "explain": "一句话分工：只想知道「有没有 / 第一个是谁」用 search；想把所有符合条件的片段一网打尽用 findall。"
+        },
+        {
+          "type": "fill",
+          "q": "补全替换内容，把手机号中间四位换成 ****，输出 138****1111。",
+          "code": "import re\nprint(re.sub(r\"(\\d{3})\\d{4}(\\d{4})\", r\"____\", \"13800001111\"))",
+          "accept": [
+            "\\1****\\2"
+          ],
+          "hint": "用 \\1 和 \\2 引用第 1、第 2 个分组，中间写四个星号。",
+          "explain": "填 \\1****\\2。规则把前三位和后四位各圈成一个分组，中间四位没圈，于是被整体替换掉。替换文字里 \\1 取回 138、\\2 取回 1111，拼上四个星号正好是 138****1111。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码想「找不到数字就提示一句」，可它直接崩了。修好它。",
+          "code": "import re\nm = re.search(r\"(\\d+)\", \"abc\")\nprint(m.group(1))",
+          "good": "import re\nm = re.search(r\"(\\d+)\", \"abc\")\nif m is None:\n    print(\"没有找到数字\")\nelse:\n    print(m.group(1))",
+          "explain": "报错是 AttributeError: 'NoneType' object has no attribute 'group'。因为 abc 里没有数字，search 返回 None，而 None 上根本没有 group 方法。修法是先判断：m is None 时走提示分支，只有真的找到了才去取 .group(1)。"
+        }
+      ]
+    },
+    {
+      "title": "re.compile 与实战：一条规则用到底",
+      "body": [
+        "如果同一条规则要用很多次（比如处理一万行日志），可以先把它编译成一个模式对象：pattern = re.compile(规则)。规则只解析一次，之后反复调 pattern.findall()、pattern.search()、pattern.sub()，用法和 re 模块上的同名函数一模一样。",
+        "编译的第二个好处是代码好读：那一长串符号只出现一次，函数里处处用 pattern，别人一眼就知道「这里用的是同一条规则」。",
+        "实战里最常见的一个坑是 match 和 search 的分工：re.match 只从字符串的第 0 个字符开始对齐，开头对不上就判定失败；re.search 会在整段文字里到处找。日志行开头是时间，你想直接抓末尾的状态码，就得用 search。",
+        "最后补一个元字符：\\S 是 \\s 的反面，表示「不是空白的任意一个字符」。在日志里，接口路径不带空格，所以 \\S+ 正好能把 /api/order 这样一整段路径抓下来。把它和前面的拼起来：时间用 (\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})，IP 用 (\\d+\\.\\d+\\.\\d+\\.\\d+)，剩下的用 (\\w+) 抓方法、用 (\\S+) 抓路径，一条规则就能把一行日志拆成五段。"
+      ],
+      "points": [
+        "re.compile(规则) 得到模式对象，反复调用更快、代码更集中",
+        "match 只从开头对齐，search 在整段里找",
+        "\\S+ 抓一整段不带空格的文字，适合路径和网址"
+      ],
+      "demo": {
+        "caption": "demo4.py",
+        "code": "import re\n\npattern = re.compile(r\"(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) (\\w+) (\\d{3}) (\\S+)\")\nline = \"2024-05-01 12:30:45 ERROR 500 /api/order\"\nm = pattern.search(line)\nprint(m.group(1))\nprint(m.group(2))\nprint(m.group(3))\nprint(m.group(4))",
+        "output": "2024-05-01 12:30:45\nERROR\n500\n/api/order"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\np = re.compile(r\"(\\w+)@(\\w+)\\.com\")\nprint(p.findall(\"联系 zhang@qq.com 或 li@163.com\"))",
+          "expected": "[('zhang', 'qq'), ('li', '163')]",
+          "hint": "两个分组，返回元组列表。",
+          "explain": "p 是编译好的模式对象，p.findall 和 re.findall 返回的东西完全一样：两个分组，所以每条匹配是一个元组。注意规则里的 \\. 是转义过的点，只匹配真正的句号。"
+        },
+        {
+          "type": "choice",
+          "q": "把规则 re.compile 成模式对象，主要好处是什么？",
+          "code": "",
+          "options": [
+            {
+              "text": "规则只解析一次就能反复使用，代码里也不用到处重复那串符号",
+              "why": "对。省下重复解析，也让那一长串规则在代码里只出现一次，好维护。"
+            },
+            {
+              "text": "compile 会检查你要处理的文字里有没有错别字",
+              "why": "它只看规则本身，不看你后来喂进去的数据，文字内容它一概不管。"
+            },
+            {
+              "text": "只有编译过的对象才能做替换",
+              "why": "模块级的 re.sub 一样能替换，compile 不是必要条件。"
+            },
+            {
+              "text": "编译之后这个对象就不能再用了",
+              "why": "恰恰相反，编译就是为了反复用。想换规则就再 compile 一条新的。"
+            }
+          ],
+          "answer": 0,
+          "explain": "compile 不改变匹配结果，它改变的是「这条规则被解析几次」。规则复杂、数据又多的时候，这个差别就有了。"
+        },
+        {
+          "type": "fill",
+          "q": "补全方法名，让模式对象把文本里所有数字取出来，输出 ['1', '22']。",
+          "code": "import re\np = re.compile(r\"\\d+\")\nprint(p.____(\"a1b22\"))",
+          "accept": [
+            "findall"
+          ],
+          "hint": "要「所有匹配」，用取全部的哪个方法。",
+          "explain": "填 findall。模式对象上的方法和 re 模块上的同名函数是一一对应的：p.findall 拿全部，p.search 拿第一个，p.sub 做替换。"
+        },
+        {
+          "type": "predict",
+          "q": "下面代码会打印什么？",
+          "code": "import re\np = re.compile(r\"\\s+\")\nprint(p.sub(\" \", \"GET     /api/order\"))",
+          "expected": "GET /api/order",
+          "hint": "\\s+ 会抓住一整段连续的空白。",
+          "explain": "GET 和路径之间有五个空格，\\s+ 把它们当成一整段空白抓住，用一个空格替换掉，输出就变成 GET /api/order。整理日志里的多余空格，这行代码就够了。"
+        },
+        {
+          "type": "fix",
+          "q": "想从 'ERROR 500' 里取出状态码 500，结果打印出 None。请修好它。",
+          "code": "import re\nline = \"ERROR 500\"\np = re.compile(r\"\\d+\")\nprint(p.match(line))",
+          "good": "import re\nline = \"ERROR 500\"\np = re.compile(r\"\\d+\")\nm = p.search(line)\nif m is None:\n    print(\"没找到\")\nelse:\n    print(m.group())",
+          "explain": "match 只从字符串开头对齐，line 的第一个字符是 E 不是数字，于是直接判定不匹配、返回 None。换个函数就行：search 会在整段文字里找，找到 500 就返回匹配对象，再用 .group() 取出文字。这次顺手加上了 None 判断，这样日志里混进没有状态码的行也不会崩。"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "type": "predict",
+      "q": "下面代码会打印什么？",
+      "code": "import re\nprint(re.findall(r\"\\d+\", \"a12b3\"))",
+      "expected": "['12', '3']",
+      "hint": "\\d+ 会把连着的数字合成一项。",
+      "explain": "1 和 2 是连着的，被 \\d+ 合成一项 '12'；后面那个 3 单独一项。字母不匹配，被跳过。"
+    },
+    {
+      "type": "choice",
+      "q": "要匹配「至少两位、最多四位的数字」，规则该怎么写？",
+      "code": "",
+      "options": [
+        {
+          "text": "r\"\\d{2,4}\"",
+          "why": "对。大括号里小的写前面、大的写后面：2 到 4 位。"
+        },
+        {
+          "text": "r\"\\d{4,2}\"",
+          "why": "最小值写成了 4、最大值写成了 2，Python 会直接报 min repeat greater than max repeat 的错误。"
+        },
+        {
+          "text": "r\"\\d[2,4]\"",
+          "why": "这样读起来是「一位数字，后面跟 2、4 或逗号中的一个字符」，方括号是字符类，不是数量范围。"
+        },
+        {
+          "text": "r\"\\d{2}+\"",
+          "why": "这是「两位数字」再重复一次以上，也就是至少四位，而且得是 2 的倍数长度。"
+        }
+      ],
+      "answer": 0,
+      "explain": "数量范围必须写在 {} 里，而且从小写到大。方括号 [] 管的是「哪个字符」，大括号 {} 管的是「几个」，两者别混。"
+    },
+    {
+      "type": "fill",
+      "q": "补全规则，让它匹配 3.14 这样的数字（输出 ['3.14', '2.5']）。",
+      "code": "import re\nprint(re.findall(r\"\\d+____\\d+\", \"3.14 和 2.5 和 7\"))",
+      "accept": [
+        "\\."
+      ],
+      "hint": "小数点本身在正则里有特殊含义，得转义。",
+      "explain": "填 \\. 。在正则里裸写的 . 意思是「任意一个字符」，3x14 也会被匹配上；加上反斜杠写成 \\. 才是「真的那个点」。另外 7 只有一段数字，没有点，所以不在结果里。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会打印什么？（注意结果两头的空格）",
+      "code": "import re\nprint(re.sub(r\"\\s+\", \" \", \"  a   b  \"))",
+      "expected": " a b ",
+      "hint": "开头的两个空格、结尾的两个空格也算「连续空白」。",
+      "explain": "\\s+ 把每一段连续空白都压缩成一个空格。开头两个空格变成开头一个空格，中间三个变成一个，结尾两个变成结尾一个，所以输出是「空格 a 空格 b 空格」，两头各留了一个空格。"
+    },
+    {
+      "type": "choice",
+      "q": "规则前面那个 r（比如 r\"\\d\"）到底做了什么？",
+      "code": "",
+      "options": [
+        {
+          "text": "让字符串里的反斜杠不被 Python 提前转义，原样交给正则引擎",
+          "why": "对。这就是原始字符串的全部作用，它保证 \\d、\\b 这类写法活到正则手里。"
+        },
+        {
+          "text": "让字符串里的中文能正常显示",
+          "why": "中文显示跟 r 无关，Python 3 的字符串本来就是 Unicode。"
+        },
+        {
+          "text": "让正则匹配得更快",
+          "why": "r 只影响字符串怎么写出来，不影响匹配速度。"
+        },
+        {
+          "text": "表示这是一个正则表达式对象",
+          "why": "r\"\\d\" 得到的还是普通字符串，不是模式对象；要变成模式对象得用 re.compile。"
+        }
+      ],
+      "answer": 0,
+      "explain": "没有 r，Python 会先处理一遍转义：\"\\d\" 里没有这种转义所以还留着，但 \"\\b\" 会变成退格符，正则就彻底认不出来了。养成写 r 的习惯最省事。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会打印什么？",
+      "code": "import re\nprint(re.findall(r\"(a)(b)\", \"abab\"))",
+      "expected": "[('a', 'b'), ('a', 'b')]",
+      "hint": "两个分组 = 每条匹配一个二元组。",
+      "explain": "文本里 ab 出现了两次，每次匹配被两个分组拆成 ('a', 'b')，所以结果是一个装着两个相同元组的列表。如果没有这对括号，结果会是 ['ab', 'ab']。"
+    },
+    {
+      "type": "fix",
+      "q": "这段代码想从 '1x2x3x4 和 10.0.0.5' 里只取出真正的 IP，却把 '1x2x3x4' 也抓了进去。修好它。",
+      "code": "import re\nprint(re.findall(r\"\\d+.\\d+.\\d+.\\d+\", \"1x2x3x4 和 10.0.0.5\"))",
+      "good": "import re\nprint(re.findall(r\"\\d+\\.\\d+\\.\\d+\\.\\d+\", \"1x2x3x4 和 10.0.0.5\"))",
+      "explain": "规则里的 . 没有转义，它表示「任意一个字符」，于是 x 也符合条件，1x2x3x4 就被当成一个 IP 抓走了。每个点都写成 \\. ，只认真正的句号，结果就只剩 ['10.0.0.5']。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会打印什么？",
+      "code": "import re\nm = re.search(r\"(\\w+)@(\\w+)\", \"用户 a@b 登录\")\nprint(m.group(1), m.group(2))",
+      "expected": "a b",
+      "hint": "group(1) 是 @ 前面那一组，group(2) 是后面那一组。",
+      "explain": "search 在整行里找到了 a@b 这一小段，第一个分组是 a，第二个是 b，用逗号隔开打印出来就是 a b（中间一个空格）。"
+    },
+    {
+      "type": "choice",
+      "q": "规则里带了分组时，re.findall 返回的是什么？",
+      "code": "",
+      "options": [
+        {
+          "text": "有多个分组时返回元组列表，一个分组时返回分组内容的列表",
+          "why": "对。分组几个，每条匹配就给几件东西；多了就打包成元组。"
+        },
+        {
+          "text": "永远返回整段匹配文字组成的列表",
+          "why": "那是不带分组时的行为。一旦有括号，findall 只把括号里的内容给你。"
+        },
+        {
+          "text": "返回匹配对象，要用 .group() 才能取文字",
+          "why": "返回匹配对象的是 search 和 match，不是 findall。"
+        },
+        {
+          "text": "有分组时会返回 None",
+          "why": "找不到匹配才返回空列表 []（注意 findall 找不到给的是空列表，不是 None）。"
+        }
+      ],
+      "answer": 0,
+      "explain": "分组让 findall 交出的东西更精细：你想要哪几段，就圈哪几段。这也是「先把一行拆成字段」最常用的写法。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会打印什么？",
+      "code": "import re\nprint(re.sub(r\"(\\d+)\", r\"[\\1]\", \"a1b22\"))",
+      "expected": "a[1]b[22]",
+      "hint": "替换文字里的 \\1 会被换回抓到的数字。",
+      "explain": "规则抓到了 1 和 22 两段数字，替换文字 r\"[\\1]\" 里的 \\1 每次换回当前那一段，所以 1 变成 [1]，22 变成 [22]，字母原样保留，结果是 a[1]b[22]。"
+    }
+  ],
+  "project": {
+    "name": "日志提取工具",
+    "brief": "写一个小工具，把几行服务器日志一条条拆成「时间 / IP / 方法 / 接口 / 状态码」，再统计哪个接口出错最多。这件事用 split 也能做，但格式一乱就散架；用正则是一条规则吃到底。",
+    "requirements": [
+      "用一条带 5 个分组的正则，一次抓住时间、IP、方法、接口路径、状态码",
+      "每行解析成一个字典，解析不出来的行要跳过，不能让程序崩",
+      "统计所有状态码大于等于 400 的请求，按接口路径计数",
+      "最后打印：一共几条日志、出错最多的接口和它的出错次数"
+    ],
+    "steps": [
+      "先把 6 行日志原样写成列表 log_lines，肉眼确认每行都是「时间 IP 方法 路径 状态码」五段，段与段之间是空格。",
+      "用 re.compile 写规则，先只对一个 line 做 search，把 group(1) 到 group(5) 各打印一次，确认五段都抓对了再往下写。",
+      "写 parse_line(一行) 函数：匹配到就返回字典，m is None 就返回 None。",
+      "主循环把字典收进列表，只对 status >= 400 的接口计数，最后用一次循环找出次数最多的那个接口。"
+    ],
+    "starter": "import re\n\nlog_lines = [\n    \"2024-05-01 08:00:01 10.0.0.5 GET /api/order 200\",\n    \"2024-05-01 08:00:09 10.0.0.7 POST /api/order 500\",\n    \"2024-05-01 08:01:12 10.0.0.5 GET /api/user 200\",\n    \"2024-05-01 08:02:30 10.0.0.9 GET /api/order 404\",\n    \"2024-05-01 08:03:44 10.0.0.7 POST /api/pay 500\",\n    \"2024-05-01 08:04:02 10.0.0.5 GET /api/order 502\",\n]\n\n# 第一步 补全规则，让它有 5 个分组\npattern = re.compile(r\"____\")\n\n\ndef parse_line(line):\n    m = pattern.search(line)\n    if m is None:\n        return None\n    # 第二步 把 5 个分组装进字典返回\n    return ____\n\n\ndef main():\n    records = []\n    for line in log_lines:\n        record = parse_line(line)\n        if record is not None:\n            records.append(record)\n\n    print(\"一共解析出 \" + str(len(records)) + \" 条日志\")\n\n    # 第三步 统计 status >= 400 的接口\n    error_count = {}\n\n    print(error_count)\n\n    # 第四步 找出出错次数最多的接口\n    worst_path = \"\"\n    worst_count = 0\n\n    print(\"出错最多的接口是 \" + worst_path + \"，共 \" + str(worst_count) + \" 次\")\n\n\nmain()",
+    "solution": "import re\n\nlog_lines = [\n    \"2024-05-01 08:00:01 10.0.0.5 GET /api/order 200\",\n    \"2024-05-01 08:00:09 10.0.0.7 POST /api/order 500\",\n    \"2024-05-01 08:01:12 10.0.0.5 GET /api/user 200\",\n    \"2024-05-01 08:02:30 10.0.0.9 GET /api/order 404\",\n    \"2024-05-01 08:03:44 10.0.0.7 POST /api/pay 500\",\n    \"2024-05-01 08:04:02 10.0.0.5 GET /api/order 502\",\n]\n\npattern = re.compile(r\"(\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}) (\\d+\\.\\d+\\.\\d+\\.\\d+) (\\w+) (\\S+) (\\d{3})\")\n\n\ndef parse_line(line):\n    m = pattern.search(line)\n    if m is None:\n        return None\n    return {\n        \"time\": m.group(1),\n        \"ip\": m.group(2),\n        \"method\": m.group(3),\n        \"path\": m.group(4),\n        \"status\": int(m.group(5)),\n    }\n\n\ndef main():\n    records = []\n    for line in log_lines:\n        record = parse_line(line)\n        if record is not None:\n            records.append(record)\n\n    print(\"一共解析出 \" + str(len(records)) + \" 条日志\")\n    shown = 0\n    for record in records:\n        if shown < 2:\n            print(record[\"time\"] + \" \" + record[\"ip\"] + \" \" + record[\"path\"] + \" \" + str(record[\"status\"]))\n            shown = shown + 1\n\n    error_count = {}\n    for record in records:\n        if record[\"status\"] >= 400:\n            path = record[\"path\"]\n            if path in error_count:\n                error_count[path] = error_count[path] + 1\n            else:\n                error_count[path] = 1\n    print(error_count)\n\n    worst_path = \"\"\n    worst_count = 0\n    for path in error_count:\n        if error_count[path] > worst_count:\n            worst_path = path\n            worst_count = error_count[path]\n    print(\"出错最多的接口是 \" + worst_path + \"，共 \" + str(worst_count) + \" 次\")\n\n\nmain()",
+    "acceptance": [
+      "运行后第一行是：一共解析出 6 条日志",
+      "打印出的字典是 {'/api/order': 3, '/api/pay': 1}，两个接口的次数都对",
+      "最后一行是：出错最多的接口是 /api/order，共 3 次",
+      "往 log_lines 里插一行「这是一行坏掉的日志」，程序跳过它继续跑，计数结果不变、不报错"
+    ],
+    "extend": [
+      "把 log_lines 换成用 open(\"access.log\", encoding=\"utf-8\") 配合 with 逐行读取，让工具能真的吃日志文件",
+      "再加一段统计：每个 IP 各出现几次，打印成一张小表",
+      "用 re.sub 把输出里的 IP 中间两段换成 **，做一份脱敏后的报表"
+    ]
+  }
+}

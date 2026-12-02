@@ -1,0 +1,433 @@
+{
+  "id": "L22",
+  "track": "basic",
+  "title": "中级综合项目：记账 App（OOP 版）",
+  "tagline": "用类把账本写成三层，存进 JSON 文件，下次打开数据还在，坏输入也崩不了。",
+  "minutes": 45,
+  "xp": 60,
+  "goals": [
+    "把记账程序拆成数据层、业务层、界面层，知道每一层该管什么",
+    "用类描述账目和账户，并用 JSON 把账本写进硬盘、下次启动自动读回",
+    "给坏金额和坏账本文件加兜底，用 assert 写几条测试验证算得对"
+  ],
+  "prereq": "先完成第 21 课《标准库进阶：少写代码多办事》",
+  "sections": [
+    {
+      "title": "先分层，再动手：数据层、业务层、界面层",
+      "body": [
+        "写小脚本时，所有代码塞进一个文件也能跑。可账本一旦变长，你就会发现改一处、崩三处。工程上的通行做法叫分层：把程序按职责切成几块，每块只管一件事，块与块之间只通过函数调用打交道。",
+        "记账 App 切三层。数据层只负责「存和取」：账目放在哪里、怎么读进来、怎么存出去。业务层只负责「算」：合计多少、每个分类多少、每个月多少。界面层只负责「说话」：读用户输入、把结果 print 出来。",
+        "分层最直接的好处是可替换。今天用命令行当界面，明天想换成网页，只要新界面还调用那几个业务层函数，账本逻辑一行都不用改。而且业务层只接收参数、返回结果，不自己 print，这样它才能被反复使用。"
+      ],
+      "points": [
+        "数据层管存取，业务层管计算，界面层管输入输出。",
+        "业务层函数只接收参数、return 结果，把显示留给界面层。",
+        "层与层之间靠函数调用连接，界面层不许跳过业务层直接改数据。"
+      ],
+      "demo": {
+        "caption": "demo1.py",
+        "code": "records = []\n\n\ndef add_record(name, amount):\n    records.append({\"name\": name, \"amount\": amount})\n\n\ndef all_records():\n    return records\n\n\ndef total():\n    result = 0\n    for item in all_records():\n        result = result + item[\"amount\"]\n    return result\n\n\ndef show():\n    print(\"共 \" + str(len(all_records())) + \" 笔，合计 \" + str(total()) + \" 元\")\n\n\nadd_record(\"早饭\", 12)\nadd_record(\"地铁\", 6)\nshow()",
+        "output": "共 2 笔，合计 18 元"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面这段代码运行后，屏幕上会显示哪两行？",
+          "code": "records = []\n\n\ndef add(name, amount):\n    records.append({\"name\": name, \"amount\": amount})\n\n\nadd(\"早饭\", 10)\nadd(\"午饭\", 20)\nprint(len(records))\nprint(records[1][\"name\"])",
+          "expected": "2\n午饭",
+          "hint": "列表下标从 0 开始，第二笔账是下标 1。",
+          "explain": "add 被调用两次，records 里就有两个字典，所以 len 是 2。records[1] 取的是第二笔账那个字典，再按键 \"name\" 取值，就是 午饭。"
+        },
+        {
+          "type": "choice",
+          "q": "按照三层分工，下面哪一层应该负责把账目写进 JSON 文件？",
+          "code": "",
+          "options": [
+            {
+              "text": "A 数据层",
+              "why": "对。它专门管「存和取」，读文件、写文件都是它的活，业务层根本不需要知道数据存在哪里。"
+            },
+            {
+              "text": "B 业务层",
+              "why": "错。业务层只做计算：合计、分类统计、按月汇总。它一旦开始写文件，就同时背上了两个职责，以后想换存储方式要改的地方会翻倍。"
+            },
+            {
+              "text": "C 界面层",
+              "why": "错。界面层只负责读输入和 print 结果。让它直接写文件等于跳层，换界面时这些逻辑会散落在各个界面代码里。"
+            }
+          ],
+          "answer": 0,
+          "explain": "分层的核心是「谁的数据谁管」。账目怎么落地存储属于数据层；业务层只接收数据、算结果；界面层只跟人打交道。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让程序打印出 12。",
+          "code": "def total(items):\n    result = 0\n    for item in items:\n        result = result + item[\"____\"]\n    return result\n\n\nprint(total([{\"name\": \"a\", \"amount\": 5}, {\"name\": \"b\", \"amount\": 7}]))",
+          "accept": [
+            "amount"
+          ],
+          "hint": "想一想每笔账里，金额是存在哪个键下面。",
+          "explain": "每笔账的金额存在键 \"amount\" 里。循环把 5 和 7 累加到 result，最后 return 12，再由 print 打印出来。"
+        },
+        {
+          "type": "fix",
+          "q": "下面的业务层函数只把结果打印出来，导致调用者拿不到合计值。请改成正确的写法，让程序能打印 15。",
+          "code": "def total(items):\n    result = 0\n    for item in items:\n        result = result + item[\"amount\"]\n    print(result)\n\n\nitems = [{\"name\": \"a\", \"amount\": 5}]\nprint(total(items) + 10)",
+          "good": "def total(items):\n    result = 0\n    for item in items:\n        result = result + item[\"amount\"]\n    return result\n\n\nitems = [{\"name\": \"a\", \"amount\": 5}]\nprint(total(items) + 10)",
+          "explain": "原代码里 total 没有 return，Python 就认为它返回 None，于是 None + 10 抛 TypeError。业务层函数的职责是算完 return 结果，把「显示」留给界面层，这正是分层的意义。"
+        }
+      ]
+    },
+    {
+      "title": "OOP 建模：用类描述账目和账户",
+      "body": [
+        "上一课学了类与对象，正好拿来描述账本里的东西：一笔账是一个对象，一个账户也是一个对象。建模的意思是，先想清楚「这个东西有哪些数据、能做哪些动作」，再把它写成 class。",
+        "写类时三件事最关键。__init__ 在创建对象时把数据装到 self 上，这就是属性。__str__ 决定 print 这个对象时显示什么。__repr__ 决定它被放进列表、被整列打印时显示什么。__str__ 和 __repr__ 都是魔术方法：你不用手动调用，Python 会在特定时机自动调用。",
+        "一个对象里装着另一组同类对象，这种关系叫组合。Account 里放一个 entries 列表，列表里放 Entry，好处是「这个账户花了多少」只要遍历自己的列表，不用去翻全局变量，也不会和别人串账。"
+      ],
+      "points": [
+        "类 = 数据（属性）+ 动作（方法），属性必须写在 self. 上。",
+        "__init__ 装数据，__str__ 管 print 显示，__repr__ 管在列表里的显示。",
+        "用组合表达「一个账户里有很多笔账」：Account.entries 里放 Entry 对象。"
+      ],
+      "demo": {
+        "caption": "demo2.py",
+        "code": "class Entry:\n    def __init__(self, name, amount, category):\n        self.name = name\n        self.amount = amount\n        self.category = category\n\n    def __repr__(self):\n        return \"Entry(\" + self.name + \", \" + str(self.amount) + \")\"\n\n\nclass Account:\n    def __init__(self, owner):\n        self.owner = owner\n        self.entries = []\n\n    def add(self, entry):\n        self.entries.append(entry)\n\n    def total(self):\n        result = 0\n        for e in self.entries:\n            result = result + e.amount\n        return result\n\n\nacc = Account(\"小明\")\nacc.add(Entry(\"午饭\", 25, \"吃饭\"))\nacc.add(Entry(\"打车\", 30, \"交通\"))\nprint(acc.owner + \" 共花了 \" + str(acc.total()) + \" 元\")\nprint(acc.entries)",
+        "output": "小明 共花了 55 元\n[Entry(午饭, 25), Entry(打车, 30)]"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码运行后显示哪三行？",
+          "code": "class Entry:\n    def __init__(self, name, amount):\n        self.name = name\n        self.amount = amount\n\n    def __str__(self):\n        return self.name + \" 花了 \" + str(self.amount) + \" 元\"\n\n\ne = Entry(\"咖啡\", 18)\nprint(e)\nprint(e.name)\nprint(e.amount)",
+          "expected": "咖啡 花了 18 元\n咖啡\n18",
+          "hint": "print 一个对象时，Python 会自动去找它的 __str__。",
+          "explain": "print(e) 时 Python 自动调用 __str__，把返回的那串文字打印出来；e.name 和 e.amount 是对象身上的属性，直接取出来就是原值，所以后两行分别是 咖啡 和 18。"
+        },
+        {
+          "type": "choice",
+          "q": "想让 print(e) 显示一句你自己写的介绍，应该定义哪个方法？",
+          "code": "class Entry:\n    def __init__(self, name):\n        self.name = name\n\n    # 这里缺一个方法\n\n\ne = Entry(\"咖啡\")\nprint(e)",
+          "options": [
+            {
+              "text": "A __init__",
+              "why": "错。__init__ 只在创建对象时执行一次，负责把数据装进去，它不负责决定 print 显示什么。"
+            },
+            {
+              "text": "B __str__",
+              "why": "对。print 一个对象时，Python 会自动调用它的 __str__，用返回的字符串作为显示内容。"
+            },
+            {
+              "text": "C __del__",
+              "why": "错。__del__ 是对象被回收时才调用的，和显示无关，依赖它反而让行为难以预测。"
+            },
+            {
+              "text": "D __name__",
+              "why": "错。__name__ 是模块或函数的名字变量，不是对象显示用的魔术方法，写了也不会被 print 调用。"
+            }
+          ],
+          "answer": 1,
+          "explain": "__str__ 就是「打印我时说什么」这个约定。注意它必须返回字符串，所以数字部分要包一层 str()，不能直接加进去。"
+        },
+        {
+          "type": "fill",
+          "q": "补全 Account 的初始化，让每个账户都拥有自己的一份空账目列表，最后打印出 1。",
+          "code": "class Account:\n    def __init__(self, owner):\n        self.owner = owner\n        self.entries = ____\n\n\nacc = Account(\"小明\")\nacc.entries.append(10)\nprint(len(acc.entries))",
+          "accept": [
+            "[]"
+          ],
+          "hint": "要放一个空列表进去，方括号用的是英文半角。",
+          "explain": "每个账户都要有属于自己的一份列表，所以初始化成空列表 []。如果把它写成类属性共享，两个账户的账目就会串在一起，这是新手最常踩的坑。"
+        },
+        {
+          "type": "fix",
+          "q": "创建对象后取 e.amount 会报 AttributeError，找出问题并改正。",
+          "code": "class Entry:\n    def __init__(self, name, amount):\n        self.name = name\n        amount = amount\n\n\ne = Entry(\"咖啡\", 18)\nprint(e.amount)",
+          "good": "class Entry:\n    def __init__(self, name, amount):\n        self.name = name\n        self.amount = amount\n\n\ne = Entry(\"咖啡\", 18)\nprint(e.amount)",
+          "explain": "第二行少写了 self.。不加 self. 的 amount 只是函数里的局部变量，函数一返回就消失了，对象身上根本没有这个属性，所以取值时报 AttributeError。属性一定写成 self.属性名 = 值。"
+        }
+      ]
+    },
+    {
+      "title": "JSON 持久化：把账本写进硬盘再读回来",
+      "body": [
+        "程序一关，内存里的对象就没了。要让账本活下来，得把对象变成文字写进文件，下次再变回对象。前者叫序列化（把对象转成能存的文字），后者叫反序列化（把文字转回对象）。",
+        "JSON 就是这样一种文字格式，标准库 json 直接支持。json.dumps 把字典变成 JSON 文字，json.loads 把 JSON 文字变回字典，两者处理的是字符串；json.dump 和 json.load 处理的是已经打开的文件。名字后面的 s 就是 string 的意思。",
+        "有个绕不过去的限制：json 只认识字典、列表、字符串、数字、布尔和 None，它不认识你自己写的 Entry 对象。所以规矩是两步：存之前用 to_dict() 把对象降成字典，读回来再用一个转换函数升回对象。这样存一轮、读一轮，数据形状保持不变。",
+        "还有个小开关：json.dumps 默认 ensure_ascii=True，会把中文变成转义码，写进文件人根本读不懂。加上 ensure_ascii=False，中文就原样落盘。"
+      ],
+      "points": [
+        "对象 → 字典 → JSON 文字 → 文件；读回来反着走一遍。",
+        "json.dumps/loads 处理字符串，json.dump/load 处理文件。",
+        "存对象前先 to_dict()，读回来再用函数升回对象；中文加 ensure_ascii=False。"
+      ],
+      "demo": {
+        "caption": "demo3.py",
+        "code": "import json\n\n\nclass Entry:\n    def __init__(self, name, amount):\n        self.name = name\n        self.amount = amount\n\n    def to_dict(self):\n        return {\"name\": self.name, \"amount\": self.amount}\n\n\ndef entry_from_dict(data):\n    return Entry(data[\"name\"], data[\"amount\"])\n\n\ne = Entry(\"咖啡\", 18)\ntext = json.dumps(e.to_dict(), ensure_ascii=False)\nprint(text)\ne2 = entry_from_dict(json.loads(text))\nprint(e2.name + \" \" + str(e2.amount))",
+        "output": "{\"name\": \"咖啡\", \"amount\": 18}\n咖啡 18"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码打印出来的那一行是什么？",
+          "code": "import json\n\ndata = {\"name\": \"咖啡\", \"amount\": 18}\nprint(json.dumps(data, ensure_ascii=False))",
+          "expected": "{\"name\": \"咖啡\", \"amount\": 18}",
+          "hint": "JSON 的键和值之间是冒号加一个空格，两项之间是逗号加一个空格。",
+          "explain": "json.dumps 把字典变成 JSON 文字，外面是花括号，键值之间用冒号加空格，多个键之间用逗号加空格。ensure_ascii=False 让中文原样输出，不变成转义码。"
+        },
+        {
+          "type": "choice",
+          "q": "json.loads(text) 拿回来的数据是什么类型？",
+          "code": "import json\n\ntext = '{\"name\": \"咖啡\", \"amount\": 18}'\ndata = json.loads(text)\nprint(type(data))",
+          "options": [
+            {
+              "text": "A 字符串 str",
+              "why": "错。text 本身是字符串，但 loads 的作用就是把它解析开，返回的不再是那串原始文字。"
+            },
+            {
+              "text": "B 字典 dict",
+              "why": "对。JSON 里花括号包起来的「键: 值」结构，读回来就是 dict，所以要用 data[\"name\"] 取值。"
+            },
+            {
+              "text": "C 自定义的 Entry 对象",
+              "why": "错。json 不认识你自己写的类，它只会返回内置的 dict、list、str、int 这些类型，Entry 要你自己用转换函数造出来。"
+            },
+            {
+              "text": "D 列表 list",
+              "why": "错。JSON 里最外层是方括号才是列表，这段文字最外层是花括号，所以是字典。"
+            }
+          ],
+          "answer": 1,
+          "explain": "记住对应关系：JSON 的花括号对应 Python 的字典，方括号对应列表，文字对应字符串，数字对应 int 或 float。loads 只做这层对应转换。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，把 JSON 文字解析成字典，最后打印 咖啡。",
+          "code": "import json\n\ntext = '{\"name\": \"咖啡\", \"amount\": 18}'\ndata = json.____(text)\nprint(data[\"name\"])",
+          "accept": [
+            "loads"
+          ],
+          "hint": "这里的输入是一段字符串，不是打开的文件。",
+          "explain": "loads 末尾的 s 指 string，专门处理字符串；load 则接收已经打开的文件对象。喂错了会报类型错误。"
+        },
+        {
+          "type": "fix",
+          "q": "运行时报 TypeError: list indices must be integers，请改好它，让程序打印 咖啡。",
+          "code": "import json\n\ntext = '[{\"name\": \"咖啡\", \"amount\": 18}]'\ndata = json.loads(text)\nprint(data[\"name\"])",
+          "good": "import json\n\ntext = '[{\"name\": \"咖啡\", \"amount\": 18}]'\ndata = json.loads(text)\nprint(data[0][\"name\"])",
+          "explain": "外层是方括号，说明这个 JSON 是一个列表，列表里装着一本字典。列表只能按数字下标取元素，所以要先用 data[0] 取出那本字典，再按键 \"name\" 取值。看到报错说 list indices，就说明你把列表当字典用了。"
+        }
+      ]
+    },
+    {
+      "title": "异常兜底与测试：坏数据不许搞崩程序",
+      "body": [
+        "真实用户的输入永远比你想象的野：金额打成 abc、账本文件被人用记事本改坏一行、硬盘写到一半没权限。兜底的意思不是让错误消失，而是出错时给出人话提示、并且程序还活着。",
+        "三道防线。第一道在入口：parse_amount 这类函数只放合法数字进来，别的统统 raise 自定义的 BadAmountError。第二道在文件读写处：读不出来就当作空账本，让程序从零开始。第三道在单条记录处：一条坏记录不该毁掉整本账，跳过它继续读剩下的。",
+        "兜底之外还要测试。assert 后面跟一个条件，条件成立就什么都不做，不成立就抛 AssertionError。拿几条你心算得出的数据跑一遍，就知道业务层到底算得对不对，这比盯着屏幕看半天靠谱。"
+      ],
+      "points": [
+        "兜底 = 出错时给提示并继续跑，而不是假装没出错。",
+        "校验放在数据入口（raise），try/except 放在最可能失败的地方（文件、网络）。",
+        "assert 条件不成立就抛 AssertionError，用已知答案的几条数据验证计算结果。"
+      ],
+      "demo": {
+        "caption": "demo4.py",
+        "code": "class BadAmountError(Exception):\n    pass\n\n\ndef parse_amount(text):\n    try:\n        value = int(text)\n    except ValueError:\n        raise BadAmountError(\"金额必须是整数：\" + text)\n    if value <= 0:\n        raise BadAmountError(\"金额必须大于 0：\" + text)\n    return value\n\n\ndef total(amounts):\n    result = 0\n    for n in amounts:\n        result = result + n\n    return result\n\n\nfor text in [\"25\", \"abc\", \"-3\"]:\n    try:\n        print(text + \" -> \" + str(parse_amount(text)))\n    except BadAmountError as err:\n        print(\"跳过：\" + str(err))\n\nassert total([10, 20, 30]) == 60\nprint(\"测试通过\")",
+        "output": "25 -> 25\n跳过：金额必须是整数：abc\n跳过：金额必须大于 0：-3\n测试通过"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会打印哪两行？",
+          "code": "class BadAmountError(Exception):\n    pass\n\n\ndef parse(text):\n    try:\n        return int(text)\n    except ValueError:\n        raise BadAmountError(\"不是整数\")\n\n\ntry:\n    print(parse(\"12\"))\n    print(parse(\"abc\"))\nexcept BadAmountError as err:\n    print(\"出错了：\" + str(err))",
+          "expected": "12\n出错了：不是整数",
+          "hint": "第一句成功之后，第二句才出错；出错后 try 里剩下的语句不再执行。",
+          "explain": "parse(\"12\") 成功返回 12，先打印。第二次 int(\"abc\") 抛 ValueError，被转成 BadAmountError 抛出，外层 except 接住并打印提示。第二个 print 里的内容再也没有被打印出来。"
+        },
+        {
+          "type": "choice",
+          "q": "自定义异常写成 class BadAmountError(Exception)，为什么要继承 Exception？",
+          "code": "class BadAmountError(Exception):\n    pass",
+          "options": [
+            {
+              "text": "A 为了让 print 能把它输出出来",
+              "why": "错。能不能 print 和继承谁没关系，str(err) 取的是你 raise 时写进去的消息。"
+            },
+            {
+              "text": "B 为了能被 except Exception 或 except BadAmountError 捕获",
+              "why": "对。except 只认异常类的继承关系，你的类不是 Exception 的后代，except 就接不住它。"
+            },
+            {
+              "text": "C 为了让异常自动带上一句中文提示",
+              "why": "错。提示文字必须你在 raise 的时候自己写进去，继承不会自动产生任何内容。"
+            },
+            {
+              "text": "D 为了让程序运行得更快",
+              "why": "错。继承跟运行速度无关，它决定的是这个类型的身份，也就是「它属于异常家族」。"
+            }
+          ],
+          "answer": 1,
+          "explain": "Exception 是所有常规异常的祖先。继承它，你的错误类型才算「异常家族的一员」，raise 和 except 才认得它。pass 表示这个类暂时不需要额外内容，只借一个名字。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让输入不是数字时打印 不是数字。",
+          "code": "try:\n    value = int(\"abc\")\n____ ValueError:\n    print(\"不是数字\")",
+          "accept": [
+            "except"
+          ],
+          "hint": "try 之后的那个关键字是什么？",
+          "explain": "try 里的代码出错后，Python 会去找类型匹配的 except 分支。int(\"abc\") 抛的是 ValueError，所以写 except ValueError 就能接住并执行下面的 print。"
+        },
+        {
+          "type": "fix",
+          "q": "读取一个可能不存在的账本文件，现在一跑就崩。请加兜底，让文件不存在时返回空字符串，最后打印出 0。",
+          "code": "def load(path):\n    f = open(path, \"r\", encoding=\"utf-8\")\n    text = f.read()\n    f.close()\n    return text\n\n\ntext = load(\"没有这个文件.json\")\nprint(len(text))",
+          "good": "def load(path):\n    try:\n        f = open(path, \"r\", encoding=\"utf-8\")\n        text = f.read()\n        f.close()\n        return text\n    except FileNotFoundError:\n        return \"\"\n\n\ntext = load(\"没有这个文件.json\")\nprint(len(text))",
+          "explain": "文件不存在时 open 抛 FileNotFoundError，没有 except 就会一路把程序带走。把可能失败的那几行包进 try，用 except 接住并返回空字符串，len 就是 0。第一次运行账本文件不存在是常态，这个兜底必须有。"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "type": "predict",
+      "q": "下面代码打印什么？",
+      "code": "class Counter:\n    def __init__(self):\n        self.value = 0\n\n    def add(self, n):\n        self.value = self.value + n\n\n\nc = Counter()\nc.add(3)\nc.add(4)\nprint(c.value)",
+      "expected": "7",
+      "hint": "self.value 是这个对象自己的属性，两次 add 会累加。",
+      "explain": "创建对象时 self.value 被设成 0。每次 add 都把参数加到 self.value 上再存回去，两次之后就是 0 + 3 + 4 = 7。注意属性存在对象身上，不同对象的 value 互不影响。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码打印哪两行？",
+      "code": "class Entry:\n    def __init__(self, name, amount):\n        self.name = name\n        self.amount = amount\n\n    def label(self):\n        return self.name\n\n\nclass FoodEntry(Entry):\n    def label(self):\n        return \"吃饭：\" + self.name\n\n\ne = FoodEntry(\"面条\", 15)\nprint(e.label())\nprint(e.amount)",
+      "expected": "吃饭：面条\n15",
+      "hint": "子类没有写 __init__，会沿用父类的 __init__。",
+      "explain": "FoodEntry 继承 Entry，自己没写 __init__，所以创建对象时走父类那份，name 和 amount 都装好了。label 被子类重写，调用时走子类版本，因此输出前面多了「吃饭：」，而 e.amount 照常是 15。"
+    },
+    {
+      "type": "choice",
+      "q": "要把账本存到硬盘上，下次打开程序还能读回来，哪种做法最合适？",
+      "code": "",
+      "options": [
+        {
+          "text": "A 用 print 把账目打印到屏幕上",
+          "why": "错。屏幕上的字程序读不回来，窗口一关就没了，这不叫存储。"
+        },
+        {
+          "text": "B 用 json.dumps 把账目变成文字，写进文件",
+          "why": "对。文字能落盘，下次读出来再 json.loads 就能还原结构，标准库自带，不用装东西。"
+        },
+        {
+          "text": "C 把账目留在内存的列表里",
+          "why": "错。列表只活在程序运行期间，进程一结束就被清空，等于没存。"
+        },
+        {
+          "text": "D 在代码里写死几笔示例账目",
+          "why": "错。写死的数据不是用户记的账，用户改一次就要动代码，这根本不算持久化。"
+        }
+      ],
+      "answer": 1,
+      "explain": "持久化就是让数据离开内存活下来。JSON 文件既能被 Python 原样读回，也能用记事本打开看，最适合这一阶段的项目。"
+    },
+    {
+      "type": "fill",
+      "q": "补全按月汇总函数，让最后打印 10。",
+      "code": "def month_total(entries, month):\n    result = 0\n    for e in entries:\n        if e[\"month\"] == ____:\n            result = result + e[\"amount\"]\n    return result\n\n\nentries = [{\"month\": \"2024-01\", \"amount\": 10}, {\"month\": \"2024-02\", \"amount\": 20}]\nprint(month_total(entries, \"2024-01\"))",
+      "accept": [
+        "month"
+      ],
+      "hint": "只有月份等于参数 month 的那笔账才累加。",
+      "explain": "参数 month 是要统计的那个月。第一笔的 \"2024-01\" 等于它，累加 10；第二笔是 \"2024-02\"，被 if 挡掉，所以结果是 10。"
+    },
+    {
+      "type": "fix",
+      "q": "下面代码打印时，中文会变成转义码而不是汉字。请改正它，让屏幕上直接显示花括号里的 咖啡。",
+      "code": "import json\n\nprint(json.dumps({\"name\": \"咖啡\"}))",
+      "good": "import json\n\nprint(json.dumps({\"name\": \"咖啡\"}, ensure_ascii=False))",
+      "explain": "json.dumps 默认 ensure_ascii=True，会把所有非 ASCII 字符转成转义码，所以中文显示成看不懂的编码。加上 ensure_ascii=False，中文就原样输出，存进文件后也能直接用记事本读。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码打印出来的字典是什么？",
+      "code": "entries = [{\"category\": \"吃饭\", \"amount\": 12}, {\"category\": \"交通\", \"amount\": 6}, {\"category\": \"吃饭\", \"amount\": 8}]\nstat = {}\nfor e in entries:\n    c = e[\"category\"]\n    if c not in stat:\n        stat[c] = 0\n    stat[c] = stat[c] + e[\"amount\"]\nprint(stat)",
+      "expected": "{'吃饭': 20, '交通': 6}",
+      "hint": "第一次遇到某个分类要先建键置 0，之后才能累加。",
+      "explain": "第一次遇到「吃饭」时字典里没有这个键，先置 0 再加 12；接着「交通」建键加 6；第二次遇到「吃饭」时键已存在，直接累加 8 得 20。字典按插入顺序显示，所以「吃饭」在前。"
+    },
+    {
+      "type": "choice",
+      "q": "这行测试代码 assert total([10, 20, 30]) == 60 的作用是什么？",
+      "code": "assert total([10, 20, 30]) == 60",
+      "options": [
+        {
+          "text": "A 如果计算结果不等于 60，就抛 AssertionError 提醒你",
+          "why": "对。assert 是「我确信这里应该是这样」，一旦不成立就立刻报错，能第一时间发现算错了。"
+        },
+        {
+          "text": "B 把 total 的结果强制改成 60",
+          "why": "错。assert 只做判断，不会修改任何数据，改数据要靠赋值。"
+        },
+        {
+          "text": "C 把 60 打印到屏幕上",
+          "why": "错。assert 成功时什么也不输出，只有失败时才抛异常，它的价值在「安静通过」。"
+        },
+        {
+          "text": "D 在程序崩溃时自动跳过这一行",
+          "why": "错。assert 是被动检查，条件不成立它就是抛异常的那个，不负责兜底。"
+        }
+      ],
+      "answer": 0,
+      "explain": "assert 是最轻量的测试手段：条件成立什么都不做，不成立立刻抛 AssertionError。用几条心算得出的数据跑一遍，业务层算得对不对马上就知道。"
+    },
+    {
+      "type": "fill",
+      "q": "补全自定义异常，让它能被 except BadAmountError 捕获。",
+      "code": "class BadAmountError(____):\n    pass\n\n\ntry:\n    raise BadAmountError(\"金额不对\")\nexcept BadAmountError as err:\n    print(\"接住了：\" + str(err))",
+      "accept": [
+        "Exception"
+      ],
+      "hint": "自定义异常要继承 Python 里所有常规异常的祖先。",
+      "explain": "自定义异常必须继承 Exception（或它的子类），才会被 except 认作异常家族成员，raise 才能抛出、except 才能接住。这里会打印 接住了：金额不对。"
+    },
+    {
+      "type": "fix",
+      "q": "这段分类统计一跑就报 KeyError，请改好它，让它打印 {'吃饭': 12}。",
+      "code": "entries = [{\"category\": \"吃饭\", \"amount\": 12}]\nstat = {}\nfor e in entries:\n    stat[e[\"category\"]] = stat[e[\"category\"]] + e[\"amount\"]\nprint(stat)",
+      "good": "entries = [{\"category\": \"吃饭\", \"amount\": 12}]\nstat = {}\nfor e in entries:\n    c = e[\"category\"]\n    if c not in stat:\n        stat[c] = 0\n    stat[c] = stat[c] + e[\"amount\"]\nprint(stat)",
+      "explain": "第一次遇到某个分类时字典里还没有这个键，直接 stat[...] + e[\"amount\"] 等于拿一个不存在的值做加法，于是抛 KeyError。先判断 c not in stat 再置 0，之后的累加才安全。"
+    }
+  ],
+  "project": {
+    "name": "个人记账 App（OOP 版）",
+    "brief": "把这一课的四块内容拼成一个真能用的小账本：多账户、分类统计、按月汇总，数据落在 JSON 文件里，坏输入和坏文件都不会让它崩。做完你就有了第一个「关掉再打开、数据还在」的完整程序。",
+    "requirements": [
+      "支持多个账户，每笔账记录账户名、分类、金额、月份四个字段。",
+      "能按账户查看明细和合计，能按分类统计、按月汇总。",
+      "账目以 JSON 格式保存到 ledger.json，下次启动自动读回；文件不存在或内容损坏时当作空账本继续运行。",
+      "金额输入非法（不是整数、小于等于 0）时给出中文提示并让用户继续操作，程序不崩。",
+      "用一个 assert 测试至少验证一次合计结果是否正确。"
+    ],
+    "steps": [
+      "再写数据模型：Entry 类装四个字段，写 to_dict() 把对象降成字典，再写 entry_from_dict() 把字典升回对象（缺字段会抛 KeyError，交给 load 接住后跳过）。",
+      "再写数据层 Ledger 类：load() 读 ledger.json 并逐条还原，坏记录跳过；save() 把全部账目写成 JSON 文本再写入文件；add() 记一笔。",
+      "接着写业务层三个纯计算函数：sum_amount 合计、stat_by_category 分类统计、stat_by_month 按月汇总，它们只接收列表、返回结果，不 print。",
+      "最后写界面层 main()：while True 菜单循环，选项分发到上面的函数，用 try/except BadAmountError 兜住坏金额，用 continue 让循环继续。"
+    ],
+    "starter": "import json\nimport os\n\nLEDGER_FILE = \"ledger.json\"\n\n\nclass BadAmountError(Exception):\n    pass\n\n\nclass Entry:\n    def __init__(self, account, category, amount, month):\n        self.account = account\n        self.category = category\n        self.amount = amount\n        self.month = month\n\n    def to_dict(self):\n        # 把对象变成字典 让 json 能认识\n        return {}\n\n    def __str__(self):\n        return self.month + \" \" + self.account + \" \" + self.category + \" \" + str(self.amount) + \" 元\"\n\n\nclass Ledger:\n    def __init__(self, path):\n        self.path = path\n        self.entries = []\n        self.load()\n\n    def load(self):\n        # 文件不存在就当作空账本 读不出来也当作空账本\n        pass\n\n    def save(self):\n        # 把所有账目写成 JSON 文本再写进文件\n        pass\n\n    def add(self, account, category, text, month):\n        # text 是用户输入的字符串 要先校验\n        self.entries.append(Entry(account, category, 0, month))\n\n    def of_account(self, account):\n        result = []\n        # 只留下 account 等于参数的那些账目\n        return result\n\n\ndef main():\n    ledger = Ledger(LEDGER_FILE)\n    while True:\n        print(\"1 记一笔  2 看账户  3 分类统计  4 按月汇总  5 退出\")\n        choice = input(\"请选择：\")\n        # 在这里分发到各个功能\n        if choice == \"5\":\n            print(\"再见\")\n            break\n\n\nif __name__ == \"__main__\":\n    main()",
+    "solution": "import json\nimport os\n\nLEDGER_FILE = \"ledger.json\"\n\n\nclass BadAmountError(Exception):\n    pass\n\n\nclass Entry:\n    def __init__(self, account, category, amount, month):\n        self.account = account\n        self.category = category\n        self.amount = amount\n        self.month = month\n\n    def to_dict(self):\n        return {\"account\": self.account, \"category\": self.category,\n                \"amount\": self.amount, \"month\": self.month}\n\n    def __str__(self):\n        return self.month + \" \" + self.account + \" \" + self.category + \" \" + str(self.amount) + \" 元\"\n\n\ndef entry_from_dict(data):\n    return Entry(data[\"account\"], data[\"category\"], data[\"amount\"], data[\"month\"])\n\n\ndef parse_amount(text):\n    try:\n        value = int(text)\n    except ValueError:\n        raise BadAmountError(\"金额必须是整数：\" + text)\n    if value <= 0:\n        raise BadAmountError(\"金额必须大于 0：\" + text)\n    return value\n\n\ndef sum_amount(entries):\n    result = 0\n    for e in entries:\n        result = result + e.amount\n    return result\n\n\ndef stat_by_category(entries):\n    stat = {}\n    for e in entries:\n        if e.category not in stat:\n            stat[e.category] = 0\n        stat[e.category] = stat[e.category] + e.amount\n    return stat\n\n\ndef stat_by_month(entries):\n    stat = {}\n    for e in entries:\n        if e.month not in stat:\n            stat[e.month] = 0\n        stat[e.month] = stat[e.month] + e.amount\n    return stat\n\n\nclass Ledger:\n    def __init__(self, path):\n        self.path = path\n        self.entries = []\n        self.load()\n\n    def load(self):\n        if not os.path.exists(self.path):\n            return\n        try:\n            f = open(self.path, \"r\", encoding=\"utf-8\")\n            text = f.read()\n            f.close()\n        except OSError:\n            print(\"账本文件打不开，先当作空账本\")\n            return\n        try:\n            raw = json.loads(text)\n        except ValueError:\n            print(\"账本内容坏了，先当作空账本\")\n            return\n        for item in raw:\n            try:\n                self.entries.append(entry_from_dict(item))\n            except (KeyError, TypeError):\n                print(\"跳过一条坏记录\")\n\n    def save(self):\n        data = []\n        for e in self.entries:\n            data.append(e.to_dict())\n        text = json.dumps(data, ensure_ascii=False, indent=2)\n        try:\n            f = open(self.path, \"w\", encoding=\"utf-8\")\n            f.write(text)\n            f.close()\n            return True\n        except OSError:\n            return False\n\n    def add(self, account, category, text, month):\n        self.entries.append(Entry(account, category, parse_amount(text), month))\n\n    def of_account(self, account):\n        result = []\n        for e in self.entries:\n            if e.account == account:\n                result.append(e)\n        return result\n\n\ndef show_stat(title, stat):\n    print(title)\n    for name in stat:\n        print(\"  \" + name + \"：\" + str(stat[name]) + \" 元\")\n\n\ndef main():\n    ledger = Ledger(LEDGER_FILE)\n    while True:\n        print(\"1 记一笔  2 看账户  3 分类统计  4 按月汇总  5 退出\")\n        choice = input(\"请选择：\")\n        if choice == \"1\":\n            account = input(\"账户名：\")\n            category = input(\"分类：\")\n            amount = input(\"金额：\")\n            month = input(\"月份（如 2024-06）：\")\n            try:\n                ledger.add(account, category, amount, month)\n            except BadAmountError as err:\n                print(\"没记上：\" + str(err))\n                continue\n            if ledger.save():\n                print(\"已记一笔，已保存到 \" + LEDGER_FILE)\n            else:\n                print(\"已记在内存里，但写文件失败，请检查文件有没有被占用\")\n        elif choice == \"2\":\n            account = input(\"账户名：\")\n            items = ledger.of_account(account)\n            if len(items) == 0:\n                print(\"这个账户还没有账目\")\n            for e in items:\n                print(e)\n            print(\"合计 \" + str(sum_amount(items)) + \" 元\")\n        elif choice == \"3\":\n            show_stat(\"分类统计\", stat_by_category(ledger.entries))\n        elif choice == \"4\":\n            show_stat(\"按月汇总\", stat_by_month(ledger.entries))\n        elif choice == \"5\":\n            print(\"再见\")\n            break\n        else:\n            print(\"没有这个选项，请重新输入\")\n\n\nif __name__ == \"__main__\":\n    main()",
+    "acceptance": [
+      "删除 ledger.json 后启动不报错，记两笔账退出再进，账目还在，且 ledger.json 里能看到中文而不是转义码。",
+      "金额输入 abc 或 0 或 -5 时只打印一句中文提示，菜单继续可用，账户列表没有被写进脏数据。",
+      "给「小明」记 3 笔账、给「小红」记 1 笔账，查「小明」只显示自己那 3 笔，合计等于这三笔之和。",
+      "手动把 ledger.json 改成一段坏文本或塞进一条缺字段的记录，重启后程序仍能启动并打印跳过提示。"
+    ],
+    "extend": [
+      "给 Entry 加一个 __eq__，让「账户名、分类、金额、月份都相同」的两笔账判定为相等，再写一个去重函数。",
+      "把金额改成以「分」为单位的整数存储，界面显示时再除 100，观察并解释为什么这样能避免小数误差。",
+      "加一个「预算」功能：给每个月设一个上限，按月汇总超过上限时打印醒目提示，并把这条预算也存进 JSON。"
+    ]
+  }
+}

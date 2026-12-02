@@ -1,0 +1,448 @@
+{
+  "id": "L18",
+  "track": "basic",
+  "title": "装饰器与闭包",
+  "tagline": "学会给现成的函数穿一件外衣，不改一行原代码就多出计时、缓存这些本事。",
+  "minutes": 25,
+  "xp": 30,
+  "goals": [
+    "理解函数和数字一样是可以传来传去的值",
+    "用闭包做出「记得住东西」的函数，并会用 nonlocal",
+    "看懂 @ 背后发生了什么，亲手写 @timer 与 @cache 两个装饰器"
+  ],
+  "prereq": "先完成第 17 课《迭代器与生成器》",
+  "sections": [
+    {
+      "title": "函数也是一等对象：能赋值、能传递、能返回",
+      "body": [
+        "前面十几课你已经很熟练地用 def 定义函数、用函数名加括号调用它。这一课要换个视角看它：在 Python 眼里，函数不只是「一段能跑的代码」，它和数字 3、字符串「你好」一样，是程序里一个实实在在的值。这种待遇有个正式名字，叫一等对象。",
+        "一等对象的意思是：别的值能做的事，函数也能做。可以把它赋给一个变量，比如 say = greet，之后 say() 和 greet() 效果完全一样。可以把它放进列表：steps = [one, two]，再用 for 一个个取出来运行。可以把它当参数传给另一个函数，比如 run_twice(greet)，让 run_twice 决定什么时候调用它。也可以从函数里 return 出来。",
+        "这里有个必须分清的差别：greet 是一个函数对象，greet() 是「现在立刻跑一遍」。不带括号的函数名是一个可以被传递的值，带了括号才是执行。这一课后面的所有魔法，都建立在这个差别上。",
+        "小提示：print(greet.__name__) 能打印出函数的名字。函数对象身上还挂着一些这样的小信息，等会儿讲 functools.wraps 时会再用到它。"
+      ],
+      "points": [
+        "不带括号的函数名 = 函数本身这个值；带括号 = 立刻执行一次。",
+        "函数可以赋给变量、放进列表、当参数传入、被 return 返回。",
+        "当参数传进去的是函数本身，接收方要在自己的函数体里加括号才会执行它。",
+        "函数的 __name__ 属性存着它定义时的名字。"
+      ],
+      "demo": {
+        "caption": "demo1.py",
+        "code": "def greet():\n    print(\"你好，欢迎上课！\")\n\nsay = greet\nsay()\n\ndef run_twice(action):\n    action()\n    action()\n\nrun_twice(greet)",
+        "output": "你好，欢迎上课！\n你好，欢迎上课！\n你好，欢迎上课！"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上打印什么？",
+          "code": "def hello():\n    print(\"hi\")\n\nf = hello\nf()\nprint(hello.__name__)\nprint(f.__name__)",
+          "expected": "hi\nhello\nhello",
+          "hint": "f 只是 hello 的第二个名字，指向同一个函数；__name__ 记的是定义时写下的名字。",
+          "explain": "f = hello 没有复制函数体，只是让 f 和 hello 指向同一个函数对象，所以 f() 打印 hi。__name__ 里存的是当初用 def 定义时写下的名字 hello，多起一个名字不会把它改掉，所以两行都打印 hello。"
+        },
+        {
+          "type": "choice",
+          "q": "下面关于「函数是一等对象」，哪个说法是对的？",
+          "code": "",
+          "options": [
+            {
+              "text": "A 函数必须先赋值给变量，才能被调用",
+              "why": "错。用 def 定义完，函数名本身就是可以调用的名字，赋值只是多起一个别名。"
+            },
+            {
+              "text": "B 函数可以当作参数传给另一个函数",
+              "why": "对。传进去的是函数本身（不带括号），对方可以在自己的函数体里加括号调用它。"
+            },
+            {
+              "text": "C 函数名后面不加括号，函数就会立刻执行",
+              "why": "反了。加括号才是执行，不加括号只是拿到这个函数本身。"
+            },
+            {
+              "text": "D 一个函数被调用一次之后就不能再用了",
+              "why": "错。函数可以反复调用，每次调用都是从函数体第一行重新执行一遍。"
+            }
+          ],
+          "answer": 1,
+          "explain": "一等对象指的是函数能像数字、字符串那样被赋值、被放进容器、被当参数传、被 return 返回。装饰器正是靠「函数可以作为参数传进去、也可以作为结果返回出来」这两点才成立。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让两个函数依次被调用，先打印 一，再打印 二。",
+          "code": "def one():\n    print(\"一\")\n\ndef two():\n    print(\"二\")\n\nsteps = [one, two]\nfor step in ____:\n    step()",
+          "accept": [
+            "steps"
+          ],
+          "hint": "循环要遍历那个装着两个函数的列表。",
+          "explain": "steps 这个列表里装的是两个函数对象。for 每轮取出一个交给 step，step() 就把刚取到的那一个函数执行一遍：第一轮取到 one，第二轮取到 two。填 steps，不要写成 steps()——steps 是列表，列表不能加括号调用。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码想打印 加油！，可是运行后什么都没输出，也没报错。哪里写错了？",
+          "code": "def cheer(word):\n    print(word + \"！\")\n\ncheer",
+          "good": "def cheer(word):\n    print(word + \"！\")\n\ncheer(\"加油\")",
+          "explain": "最后一行只写了函数名 cheer，忘了加括号。不加括号只是把函数对象取出来看了一眼，并不会执行函数体，而且它是一句合法的表达式，所以既不报错也不打印——这种「静悄悄什么都没发生」的错最难发现。加上括号并把要打印的词传进去，写成 cheer(\"加油\")，才会真正调用函数。"
+        }
+      ]
+    },
+    {
+      "title": "闭包：函数会记住它出生时看到的东西",
+      "body": [
+        "先说作用域。作用域就是一个变量在哪些地方能被看见。在函数里用 = 新建的变量是这个函数的局部变量，函数一结束，外面就看不见它了。这一点你在学函数的时候已经体会过。",
+        "现在看一个反常的现象：在一个函数里再定义一个函数，内层函数用到了外层的变量；外层函数把内层函数 return 出去之后，按说外层的局部变量早该消失了，可内层函数一被调用，还是能读到那个变量。这种「内层函数 + 它记住的外层变量」的组合，就叫闭包。",
+        "打个比方：闭包就是一个背着书包出门的函数，书包里装着它出生时看到的那些变量。make_counter() 每次被调用，都会新开一个 count，然后造出一个记住了这个 count 的 step 交给你。你调用两次 make_counter()，就得到两个各自背着自己书包的函数，一个加自己的数，另一个完全不受影响。",
+        "如果内层函数想给外层的变量重新赋值，比如写 count = count + 1，只写这一句会报错。原因是等号让 Python 以为你要在内层新建一个名叫 count 的局部变量，可它右边又用到了这个还没赋值的变量。这时要在内层函数开头写一句 nonlocal count，意思是：这个 count 不是我新建的，是外面那一层的，我要改的就是它。"
+      ],
+      "points": [
+        "函数内部用 = 新建的变量是局部变量，出了函数就不存在。",
+        "内层函数用着外层的变量、外层又把这个内层函数 return 出去，就形成了闭包。",
+        "每调用一次外层函数，都会得到一份新的、独立的外层变量。",
+        "要在内层给外层变量重新赋值，先在函数里写 nonlocal 变量名。"
+      ],
+      "demo": {
+        "caption": "demo2.py",
+        "code": "def make_counter():\n    count = 0\n\n    def step():\n        nonlocal count\n        count = count + 1\n        return count\n\n    return step\n\nc1 = make_counter()\nc2 = make_counter()\nprint(c1())\nprint(c1())\nprint(c2())",
+        "output": "1\n2\n1"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上打印什么？",
+          "code": "def make_adder(n):\n    def add(x):\n        return x + n\n    return add\n\nadd5 = make_adder(5)\nprint(add5(10))\nprint(add5(1))",
+          "expected": "15\n6",
+          "hint": "make_adder(5) 造出来的那个 add 会一直记得 n 是 5。",
+          "explain": "make_adder(5) 把 n 设成 5，然后返回内层函数 add。add 是闭包，它记住了这个 n=5，所以后面 add5(10) 算的是 10 加 5 等于 15，add5(1) 算的是 1 加 5 等于 6。参数 n 明明是 make_adder 的局部变量，却因为闭包还活着。"
+        },
+        {
+          "type": "choice",
+          "q": "下面哪一句最准确地说明了闭包？",
+          "code": "",
+          "options": [
+            {
+              "text": "A 闭包就是在一个函数里再定义一个函数，没有别的条件",
+              "why": "只说对了一半。光套一层函数还不算闭包，内层函数还必须用着外层的变量，并且外层把它交出去。"
+            },
+            {
+              "text": "B 内层函数记住了外层函数的变量，即使外层函数已经结束，这些变量还能用",
+              "why": "对。闭包的关键就是「内层函数 + 它记住的外层变量」这样一对组合。"
+            },
+            {
+              "text": "C 闭包必须写 global 才能成立",
+              "why": "错。global 用来改全局变量，和闭包没关系；改外层函数的变量要用 nonlocal。"
+            },
+            {
+              "text": "D 闭包只能写在装饰器里面",
+              "why": "错。装饰器是闭包最常见的用法，但闭包本身到处都能用，比如造计数器、造加法器。"
+            }
+          ],
+          "answer": 1,
+          "explain": "闭包 = 内层函数 + 它记住的外层变量。外层函数即使已经 return 结束，那些被记住的变量也不会消失，它们跟着内层函数一起被带出来了。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让累加器能真的把数字加进 total，输出 10 和 15。",
+          "code": "def make_total():\n    total = 0\n\n    def add(n):\n        ____ total\n        total = total + n\n        return total\n\n    return add\n\nt = make_total()\nprint(t(10))\nprint(t(5))",
+          "accept": [
+            "nonlocal"
+          ],
+          "hint": "要让内层函数改的是外层的 total，得先声明一句。",
+          "explain": "内层函数里写了 total = total + n，等号会让 Python 认为 total 是 add 自己的局部变量，于是报错。在 add 里先写 nonlocal total，声明「我要改的是外层 make_total 里的那个 total」，赋值就能正常进行：第一次 0 加 10 得 10，第二次 10 加 5 得 15。"
+        },
+        {
+          "type": "fix",
+          "q": "这段闭包代码一运行就报错。找出问题并改正，让两次打印分别是 1 和 2。",
+          "code": "def make_counter():\n    count = 0\n\n    def step():\n        count = count + 1\n        return count\n\n    return step\n\nc = make_counter()\nprint(c())",
+          "good": "def make_counter():\n    count = 0\n\n    def step():\n        nonlocal count\n        count = count + 1\n        return count\n\n    return step\n\nc = make_counter()\nprint(c())\nprint(c())",
+          "explain": "报错信息是 UnboundLocalError，意思是「用到了一个还没被赋值的局部变量」。原因在于 step 里出现了 count = 这样的赋值，Python 就认定 count 是 step 自己的局部变量；可执行到 count + 1 时这个局部变量还不存在，于是出错。在 step 开头加一句 nonlocal count，告诉 Python 我用的是外层 make_counter 的 count，问题就解决了，两次调用会依次返回 1 和 2。"
+        }
+      ]
+    },
+    {
+      "title": "@ 装饰器：不改原函数，给它加一层外衣",
+      "body": [
+        "把前两节拼起来，就是装饰器：它是一个函数，专门接收一个函数、返回一个新函数。新函数里先干点额外的事，再调用原来那个函数。原来的函数一个字都不用改。",
+        "手写版长这样：hello2 = shout(hello)。shout 收到 hello，在里面造一个 wrapper（可以理解成外衣），wrapper 里先打印开始、再调用 hello、最后打印结束，然后把 wrapper 交出去。从这以后 hello2 指的就是这件外衣。",
+        "Python 给这种写法配了一个简写，就是在函数定义上方写 @shout。那个 @ 本身没有任何魔力，它是语法糖——意思是「写起来更短、效果完全一样」的写法。在 def hello 上面写 @shout，和写完整个函数后加一句 hello = shout(hello) 完全等价。这次替换发生在 def 执行完的那一刻，不是每次调用时发生。",
+        "两个绕不开的细节。第一，装饰器要能包住任何函数，事先并不知道对方要几个参数，所以外衣写成 wrapper(*args, **kwargs)：把外面传进来的位置参数打包进 args，把带名字的参数打包进 kwargs，再原样交给 func。第二，要写 @functools.wraps(func)（先 import functools）。不写它，hello.__name__ 会变成 wrapper，报错信息和帮助文档里也全是 wrapper，调试时根本看不出是谁出了问题；写上它，函数的名字和说明会被照原样搬到外衣身上。",
+        "还有一条最容易忘：外衣里要 return func(...) 的结果。少了这个 return，原本会返回值的函数被装饰之后就会变成返回 None。"
+      ],
+      "points": [
+        "装饰器 = 接收一个函数、返回一个新函数的函数，原函数代码不改。",
+        "@deco 等价于写 func = deco(func)，替换在定义时立刻发生。",
+        "外衣用 wrapper(*args, **kwargs) 接住参数，再原样转交给 func。",
+        "外衣上要加 @functools.wraps(func)，否则名字会变成 wrapper。",
+        "外衣里要 return func(...)，否则原函数的返回值会丢掉。"
+      ],
+      "demo": {
+        "caption": "demo3.py",
+        "code": "import functools\n\ndef shout(func):\n    @functools.wraps(func)\n    def wrapper(*args, **kwargs):\n        print(\"=== 开始 ===\")\n        result = func(*args, **kwargs)\n        print(\"=== 结束 ===\")\n        return result\n    return wrapper\n\n@shout\ndef hello(name):\n    print(\"你好，\" + name)\n    return \"完成\"\n\nprint(hello(\"小明\"))\nprint(hello.__name__)",
+        "output": "=== 开始 ===\n你好，小明\n=== 结束 ===\n完成\nhello"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上打印什么？",
+          "code": "def add_one(func):\n    def wrapper():\n        return func() + 1\n    return wrapper\n\n@add_one\ndef get():\n    return 10\n\nprint(get())",
+          "expected": "11",
+          "hint": "@add_one 让 get 变成了 wrapper，wrapper 里会调用原来的 get 再加工。",
+          "explain": "@add_one 把原来的 get 换成 wrapper。调用 get() 时实际执行的是 wrapper()，它先调用原函数拿到 10，再加 1 返回 11。注意 wrapper 里写了 return，才能把加工后的结果交出来；如果只写 func() + 1 而没有 return，print 出来的会是 None。"
+        },
+        {
+          "type": "choice",
+          "q": "在函数定义上方写 @deco，等价于下面哪一句？",
+          "code": "def deco(func):\n    def wrapper():\n        return func()\n    return wrapper\n\n@deco\ndef work():\n    return \"干活\"",
+          "options": [
+            {
+              "text": "A work = deco(work)",
+              "why": "对。deco 收到原函数 work，返回新函数 wrapper，再把这个新函数赋回 work 这个名字。"
+            },
+            {
+              "text": "B deco = work(deco)",
+              "why": "顺序反了。被装饰的是 work，装饰器是 deco，应该是 deco 收到 work。"
+            },
+            {
+              "text": "C work = deco()",
+              "why": "括号里什么都没传，deco 收不到原函数，调用时还会因为缺参数报错。"
+            },
+            {
+              "text": "D 每调用一次 work 就执行一次 deco",
+              "why": "错。装饰只在 def 那一刻发生一次，之后 work 这个名字指的一直是已经包好的 wrapper。"
+            }
+          ],
+          "answer": 0,
+          "explain": "@ 是语法糖，语义就是「把下面的函数当参数交给装饰器，再把装饰器的返回值赋回原来的名字」。所以 @deco 等价于 work = deco(work)，替换在定义时就完成了。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让被装饰的函数还保留原来的名字和说明。",
+          "code": "import functools\n\ndef log(func):\n    @functools.____(func)\n    def wrapper():\n        print(\"调用了一次\")\n        return func()\n    return wrapper\n\n@log\ndef hi():\n    print(\"hi\")\n\nhi()",
+          "accept": [
+            "wraps"
+          ],
+          "hint": "functools 里那个专门用来「照抄名字和说明」的工具。",
+          "explain": "functools.wraps 是一个装饰器，专门把原函数的名字、说明文档等信息照抄到 wrapper 上。写上 @functools.wraps(func) 之后，print(hi.__name__) 看到的还是 hi；不写的话会变成 wrapper，看报错时容易一头雾水。这段代码的运行结果是先打印 调用了一次，再打印 hi。"
+        },
+        {
+          "type": "fix",
+          "q": "这段代码想用装饰器让 hi 执行两次，但一运行就报错。问题出在哪里？",
+          "code": "def twice(func):\n    def wrapper():\n        func()\n        func()\n\n@twice\ndef hi():\n    print(\"hi\")\n\nhi()",
+          "good": "def twice(func):\n    def wrapper():\n        func()\n        func()\n    return wrapper\n\n@twice\ndef hi():\n    print(\"hi\")\n\nhi()",
+          "explain": "报错是 TypeError: 'NoneType' object is not callable。因为 twice 只是定义并调用了内层函数，没有把 wrapper 交出来，函数默认返回 None。于是 @twice 把 hi 换成了 None，再写 hi() 就等于 None()，Python 说「None 不能被调用」。补上 return wrapper，hi 才是那件包好的外衣，运行后打印两行 hi。"
+        }
+      ]
+    },
+    {
+      "title": "带参数的装饰器，和两个真能用的装饰器",
+      "body": [
+        "有的装饰器自己也想收参数，比如 @repeat(3) 希望重复三遍。注意 @ 后面带了括号，括号里有 3，这个 3 得有人接。于是结构变成三层：最外层 repeat(times) 收装饰器自己的参数；中间层 deco(func) 收被装饰的函数；最内层 wrapper 才是真正替换上去、以后会被调用的那个函数。",
+        "到底该写两层还是三层？看 @ 后面有没有括号就知道：没括号用两层，有括号就用三层，多出来的一层专门负责接住括号里的参数。写的时候容易漏掉某一层的 return，一漏就会在调用时冒出 NoneType 之类的错误。",
+        "计时装饰器 @timer 的思路很直白：调用前记一下现在几点，调用完再记一次，两个时间相减就是耗时。time.time() 返回当前时间，单位是秒，用之前要 import time。它必须把原函数的结果 return 出去，否则被装饰的函数全都变成返回 None。",
+        "缓存装饰器 @cache 的思路是：准备一个字典当仓库，把参数当钥匙。每次调用先看这把钥匙在不在字典里，在就直接把上次存的结果交出去，压根不再算一遍；不在就老老实实算一次，再把结果存进字典。字典查东西几乎不花时间，所以同一个参数第二次进来会快得多——很多框架提速用的就是这一招。",
+        "两个一起用时要留意顺序。把 @timer 写在 @cache 上面，等于 timer(cache(func))：最上面那层最先开始计时，也最后收尾，所以它的计时里包含了缓存判断的时间。缓存命中那一次，计时打印出来的数字会明显变小，这正好能证明缓存真的生效了。"
+      ],
+      "points": [
+        "@deco 没括号是两层函数；@deco(参数) 有括号是三层函数。",
+        "@timer 用两次 time.time() 相减算耗时，用之前 import time。",
+        "@timer 里要 return 原函数的结果，否则被装饰的函数都返回 None。",
+        "@cache 用字典存「参数 → 结果」，命中就直接返回，跳过计算。",
+        "多个装饰器叠加时，写在最上面的那层在最外面，最先开始、最后结束。"
+      ],
+      "demo": {
+        "caption": "demo4.py",
+        "code": "import functools\n\ndef repeat(times):\n    def deco(func):\n        @functools.wraps(func)\n        def wrapper():\n            for i in range(times):\n                func()\n        return wrapper\n    return deco\n\n@repeat(3)\ndef cheer():\n    print(\"加油！\")\n\ncheer()",
+        "output": "加油！\n加油！\n加油！"
+      },
+      "exercises": [
+        {
+          "type": "predict",
+          "q": "下面代码会在屏幕上打印什么？",
+          "code": "def repeat(times):\n    def deco(func):\n        def wrapper():\n            for i in range(times):\n                func()\n        return wrapper\n    return deco\n\n@repeat(2)\ndef hi():\n    print(\"hi\")\n\nhi()",
+          "expected": "hi\nhi",
+          "hint": "@repeat(2) 里的 2 被最外层收走，循环就按这个次数跑。",
+          "explain": "调用 repeat(2)，times 就是 2，它返回中间那层 deco。deco 收到 hi，返回 wrapper，于是 hi 这个名字指向 wrapper。调用 hi() 时，wrapper 里的 for 循环按 times=2 跑两遍，每遍调用一次原来的 hi，因此打印两行 hi。"
+        },
+        {
+          "type": "choice",
+          "q": "带参数的装饰器为什么要写成三层函数？",
+          "code": "",
+          "options": [
+            {
+              "text": "A 因为 Python 规定装饰器必须有三层，少一层就是语法错误",
+              "why": "没有这条规定。两层、三层都是合法代码，层数取决于你需要收集几批信息。"
+            },
+            {
+              "text": "B 最外层收装饰器自己的参数，中间层收被装饰的函数，最内层是真正替换上去的新函数",
+              "why": "对。@repeat(3) 里的 3 被最外层接住，被装饰的函数被中间层接住，最后交出来的才是新函数。"
+            },
+            {
+              "text": "C 三层只是为了代码好看，用两层也能实现完全一样的效果",
+              "why": "错。少一层就没有地方存放 @ 括号里的参数，@repeat(3) 的 3 无处可放。"
+            },
+            {
+              "text": "D 最内层必须返回 None，否则装饰器不生效",
+              "why": "错。最内层的返回值就是调用原函数时拿到的结果，返回 None 会让调用方什么都拿不到。"
+            }
+          ],
+          "answer": 1,
+          "explain": "装饰器要经过两次「收东西」：先收自己的参数，再收被装饰的函数。所以是三层：外层收参数、中间层收函数、最内层当替身。对应的写法里，三层都必须有 return，少一个就会在调用时报 NoneType 之类的错误。"
+        },
+        {
+          "type": "fill",
+          "q": "补全代码，让同一个参数第二次调用时直接拿到上次存好的结果。",
+          "code": "import functools\n\ndef cache(func):\n    store = {}\n\n    @functools.wraps(func)\n    def wrapper(n):\n        if n in ____:\n            return store[n]\n        result = func(n)\n        store[n] = result\n        return result\n    return wrapper\n\n@cache\ndef slow_square(n):\n    print(\"算一次\")\n    return n * n\n\nprint(slow_square(4))\nprint(slow_square(4))",
+          "accept": [
+            "store"
+          ],
+          "hint": "要查的是那个当仓库用的字典。",
+          "explain": "缓存的关键就是先用 if 判断参数是否已经在仓库里。这里判断 n in store，表示「这个参数之前算过没有」。第一次调用时 store 里没有 4，于是真的算一遍，把 16 存进 store[4]，之后打印 算一次 和 16；第二次调用发现 4 已经在 store 里，直接返回 16，所以不会再打印 算一次，只打印 16。"
+        },
+        {
+          "type": "fix",
+          "q": "下面这段代码想重复打印两行 hi，但运行时报了 TypeError。问题出在哪一行？",
+          "code": "def repeat(times):\n    def deco(func):\n        def wrapper():\n            for i in range(times):\n                func()\n        return wrapper\n    return deco\n\n@repeat\ndef hi():\n    print(\"hi\")\n\nhi()",
+          "good": "def repeat(times):\n    def deco(func):\n        def wrapper():\n            for i in range(times):\n                func()\n        return wrapper\n    return deco\n\n@repeat(2)\ndef hi():\n    print(\"hi\")\n\nhi()",
+          "explain": "@repeat 少写了一对括号。Python 会把下面的 hi 函数当成 times 参数传给 repeat，于是 hi 变成的是中间那层 deco；再调用 hi() 时，deco 还需要一个 func 参数，就报 TypeError 说缺少位置参数 func。凡是 @ 后面要带参数的装饰器，括号绝不能省，改成 @repeat(2) 就正常了。"
+        }
+      ]
+    }
+  ],
+  "review": [
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上打印什么？",
+      "code": "def deco(func):\n    def wrapper():\n        print(\"前\")\n        func()\n        print(\"后\")\n    return wrapper\n\n@deco\ndef work():\n    print(\"干活\")\n\nwork()",
+      "expected": "前\n干活\n后",
+      "hint": "按 wrapper 里的顺序一行行看：先打印前，再调用原函数，最后打印后。",
+      "explain": "@deco 之后 work 指的是 wrapper。调用 work() 就是执行 wrapper：先打印 前，接着 func() 执行原来的 work，打印 干活，然后回到 wrapper 继续打印 后。这就是「原函数没改一行，却多出了前后两条打印」的直观效果。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上打印什么？",
+      "code": "def make_box():\n    items = []\n    def add(x):\n        items.append(x)\n        return len(items)\n    return add\n\nbox = make_box()\nprint(box(\"苹果\"))\nprint(box(\"香蕉\"))",
+      "expected": "1\n2",
+      "hint": "items 这个列表被闭包记住了，两次调用用的是同一个列表。",
+      "explain": "make_box 只调用了一次，所以 items 只有一个。add 是闭包，它记住的正是这同一个列表。第一次放苹果后 len 是 1，第二次放香蕉后 len 变成 2。这也说明闭包里记的是变量本身，不是某个瞬间的副本——所以列表能在两次调用之间累积内容。"
+    },
+    {
+      "type": "choice",
+      "q": "装饰器里写 @functools.wraps(func) 的作用是什么？",
+      "code": "import functools\n\ndef deco(func):\n    @functools.wraps(func)\n    def wrapper():\n        return func()\n    return wrapper\n\n@deco\ndef hello():\n    return \"hi\"\n\nprint(hello.__name__)",
+      "options": [
+        {
+          "text": "A 让装饰器执行得更快",
+          "why": "错。它只负责照搬名字、说明这些信息，不会改变程序运行的速度。"
+        },
+        {
+          "text": "B 把原函数的名字、说明文档复制到 wrapper 上，所以 hello.__name__ 仍然是 hello",
+          "why": "对。不写它的话这里会打印 wrapper，调试时就看不出是谁了。"
+        },
+        {
+          "text": "C 自动把原函数的返回值存起来，实现缓存",
+          "why": "错。存结果是缓存装饰器自己用字典做的事，wraps 不管返回值。"
+        },
+        {
+          "text": "D 让原函数不再被执行",
+          "why": "反了。真正调用原函数的，是 wrapper 里的 func()。"
+        }
+      ],
+      "answer": 1,
+      "explain": "function 对象上带着名字、说明文档等信息。不写 functools.wraps，装饰之后这些信息会变成 wrapper 的，报错和文档里就看不出原本是谁。写上它，相当于让外衣冒充原函数的名字。"
+    },
+    {
+      "type": "fill",
+      "q": "补全代码，让 @timer 真正生效，输出先是 开始，再是 任务。",
+      "code": "def timer(func):\n    def wrapper():\n        print(\"开始\")\n        func()\n\n    ____ wrapper\n\n@timer\ndef job():\n    print(\"任务\")\n\njob()",
+      "accept": [
+        "return"
+      ],
+      "hint": "装饰器要把包好的外衣交出去，用哪个关键字？",
+      "explain": "装饰器的最后一步必须把 wrapper 交出去，所以是 return wrapper。少了这句 return，timer 返回的是 None，@timer 就把 job 变成 None，调用 job() 会立刻报 NoneType 错误。"
+    },
+    {
+      "type": "fix",
+      "q": "这段代码不报错，但从来不打印 任务。为什么？请改好它。",
+      "code": "def deco(func):\n    def wrapper():\n        print(\"开始\")\n        print(\"结束\")\n    return wrapper\n\n@deco\ndef job():\n    print(\"任务\")\n\njob()",
+      "good": "def deco(func):\n    def wrapper():\n        print(\"开始\")\n        func()\n        print(\"结束\")\n    return wrapper\n\n@deco\ndef job():\n    print(\"任务\")\n\njob()",
+      "explain": "wrapper 里少了 func() 这一句。装饰之后 job 指向的是 wrapper，而 wrapper 从头到尾没有调用过原来的 job，所以原函数里的 print(\"任务\") 永远不会执行。程序不报错，只打印了 开始 和 结束——装饰器最常见的「静默失败」就是这样：外衣穿上了，里面的人却没被叫出来。"
+    },
+    {
+      "type": "choice",
+      "q": "用字典实现的 @cache 为什么能让程序变快？",
+      "code": "",
+      "options": [
+        {
+          "text": "A 因为它把函数里的循环改写成了更快的写法",
+          "why": "错。原函数的代码一个字都没动，cache 只决定「要不要调用它」。"
+        },
+        {
+          "text": "B 因为相同参数第二次进来时，直接从字典取出上次算好的结果，不再重新计算",
+          "why": "对。省下的是整段计算的时间，算得越慢的函数，省得越多。"
+        },
+        {
+          "text": "C 因为它让 CPU 跑在更高的频率上",
+          "why": "错。装饰器只是普通的 Python 代码，碰不到硬件频率。"
+        },
+        {
+          "text": "D 因为它把 Python 函数编译成了 C 语言",
+          "why": "错。没有这种事，装饰之后的函数仍然是 Python 代码，由解释器执行。"
+        }
+      ],
+      "answer": 1,
+      "explain": "缓存的思想就一句话：算过的不再算。参数当钥匙去字典里查，查到就直接返回，查不到才算并存进去。所以第一次调用省不了时间，从第二次开始才快——这也是测试缓存效果时必须调用两次的原因。"
+    },
+    {
+      "type": "predict",
+      "q": "两个装饰器叠在一起，下面代码会在屏幕上打印什么？",
+      "code": "def a(func):\n    def wrapper():\n        print(\"a\")\n        func()\n    return wrapper\n\ndef b(func):\n    def wrapper():\n        print(\"b\")\n        func()\n    return wrapper\n\n@a\n@b\ndef job():\n    print(\"job\")\n\njob()",
+      "expected": "a\nb\njob",
+      "hint": "先看离 def 最近的那个 @b，再往外一层套 @a。",
+      "explain": "离函数最近的 @b 先包上去：job 变成 b 的外衣。接着 @a 再包一层，等于 a(b(job))。调用时最外层的 a 先执行，打印 a，然后调用里面的 b 的外衣，打印 b，最后才是真正的 job，打印 job。所以越靠近 def 的装饰器越靠里，越晚执行。"
+    },
+    {
+      "type": "fill",
+      "q": "补全代码，让这个装饰器既能包装不带参数的函数，也能包装带参数的函数。",
+      "code": "def log(func):\n    def wrapper(____):\n        print(\"调用了一次\")\n        return func(*args)\n    return wrapper\n\n@log\ndef greet(name):\n    print(\"你好，\" + name)\n\ngreet(\"小明\")",
+      "accept": [
+        "*args"
+      ],
+      "hint": "要接住「任意多个位置参数」，前面加个星号。",
+      "explain": "wrapper(*args) 的意思是：把外面传进来的位置参数全部打包收进 args，然后 func(*args) 再把这些参数原样摊开交给原函数。这样无论原函数要一个参数还是三个参数，装饰器都不用改。运行结果是先打印 调用了一次，再打印 你好，小明。"
+    },
+    {
+      "type": "predict",
+      "q": "下面代码会在屏幕上打印什么？",
+      "code": "def make_greeter(word):\n    def greet(name):\n        return word + \"，\" + name\n    return greet\n\nhi = make_greeter(\"你好\")\nprint(hi(\"小明\"))\nprint(hi(\"小红\"))",
+      "expected": "你好，小明\n你好，小红",
+      "hint": "word 被闭包记住了，两次调用只换 name。",
+      "explain": "make_greeter(\"你好\") 记住的 word 一直是 你好，返回的 greet 是闭包。之后每次调用 hi 只需要提供 name，拼出来的句子前半段固定是 你好，后半段跟着参数变，所以分别打印 你好，小明 和 你好，小红。"
+    }
+  ],
+  "project": {
+    "name": "给函数穿外衣：@timer 与 @cache 加速度测试",
+    "brief": "这一课的项目要亲手写两个真正有用的装饰器：一个负责测出函数花了多少时间，一个负责把算过的结果记住。做完你会亲眼看到同一段慢代码第二次跑起来快了上百倍，也就明白了为什么很多框架一上来就要加一层缓存。",
+    "requirements": [
+      "写一个 timer 装饰器：调用前后各取一次 time.time()，打印「函数名 耗时 x 秒」，并把原函数的结果 return 出去",
+      "写一个 cache 装饰器：用字典记住「参数 → 结果」，第二次相同参数直接返回，并打印一句命中提示",
+      "两个装饰器都要用 functools.wraps 保住原函数的名字和说明",
+      "准备一个故意很慢的 slow_sum(n)，循环里用 time.sleep(0.2) 拖时间，然后对比有缓存与没缓存的耗时"
+    ],
+    "steps": [
+      "先写 timer：记下开始时间，调用 func 拿到结果，再取结束时间相减，打印耗时后 return 结果",
+      "再写 cache：在外层函数里建一个空字典 store，wrapper 里先判断参数是否已经在 store 里",
+      "写 slow_sum(n)：循环累加 0 到 n-1，每轮 time.sleep(0.2)，让它慢得肉眼可见",
+      "先跑 timer(slow_sum) 两遍看没缓存的耗时，再跑 timer(cache(slow_sum)) 三遍，对比打印出来的秒数"
+    ],
+    "starter": "import time\nimport functools\n\n# 第一步：把 timer 里的 return func 换成真正的计时版\ndef timer(func):\n    return func\n\n# 第二步：把 cache 里的 return func 换成用字典记住结果的版本\ndef cache(func):\n    return func\n\ndef slow_sum(n):\n    total = 0\n    for i in range(n):\n        total = total + i\n        time.sleep(0.2)\n    return total\n\nprint(\"只有计时，没有缓存：\")\nprint(timer(slow_sum)(3))\nprint(timer(slow_sum)(3))\n\nprint(\"计时 + 缓存：\")\nfast_sum = timer(cache(slow_sum))\nprint(fast_sum(3))\nprint(fast_sum(3))",
+    "solution": "import time\nimport functools\n\ndef timer(func):\n    @functools.wraps(func)\n    def wrapper(*args):\n        start = time.time()\n        result = func(*args)\n        used = round(time.time() - start, 3)\n        print(func.__name__ + \" 耗时 \" + str(used) + \" 秒\")\n        return result\n    return wrapper\n\ndef cache(func):\n    store = {}\n    @functools.wraps(func)\n    def wrapper(*args):\n        if args in store:\n            print(func.__name__ + \" 命中缓存，直接给结果\")\n            return store[args]\n        result = func(*args)\n        store[args] = result\n        return result\n    return wrapper\n\ndef slow_sum(n):\n    total = 0\n    for i in range(n):\n        total = total + i\n        time.sleep(0.2)\n    return total\n\nprint(\"=== 只有计时，没有缓存 ===\")\nprint(timer(slow_sum)(3))\nprint(timer(slow_sum)(3))\n\nprint(\"=== 计时 + 缓存 ===\")\nfast_sum = timer(cache(slow_sum))\nprint(fast_sum(3))\nprint(fast_sum(3))\nprint(fast_sum(3))",
+    "acceptance": [
+      "运行后能看到「slow_sum 耗时 x 秒」这样的输出，说明 timer 真的测到了时间",
+      "带缓存的那一组，第一次调用耗时约 0.6 秒，之后每次都是 0.0 秒左右，并且打印了命中缓存的提示",
+      "print(fast_sum(3)) 打印出的是真实结果 3，不是 None，说明返回值被一层层正确转交了",
+      "把 timer 里的 @functools.wraps(func) 删掉再运行，打印出来的名字会变成 wrapper，能亲眼看到 wraps 的作用"
+    ],
+    "extend": [
+      "给 cache 加一个命中计数器：每命中一次加一，最后打印「一共省下了 x 次计算」",
+      "再写一个 @retry(times) 装饰器：被装饰的函数抛异常时自动重试，最多试 times 次，用 try 和 except 判断这一轮成没成功",
+      "把 cache 的字典在程序结束时写进文件，下次启动先读回来，做成重启也还在的缓存"
+    ]
+  }
+}
