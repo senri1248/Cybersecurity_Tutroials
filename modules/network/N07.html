@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动态路由协议定位 · 网络 · 璃月实验室</title>
+<meta name="description" content="说清距离矢量和链路状态两种思路，把 RIP、OSPF、BGP 放到各自该待的位置，再看懂自治系统与 AS 号，最后能为一整个三层网络选路由方案并讲出理由。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N07" data-module="network" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 7 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>动态路由协议定位</h1>
+    <p class="tagline">说清距离矢量和链路状态两种思路，把 RIP、OSPF、BGP 放到各自该待的位置，再看懂自治系统与 AS 号，最后能为一整个三层网络选路由方案并讲出理由。</p>
+    <div class="meta-row">
+      <span class="pill">32 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：三层网络路由方案决策表</span>
+      <span class="pill">N06 已完成：知道 IP 地址、子网掩码、默认网关和路由表长什么样；会用 ping 与 traceroute 做基本连通性检查。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清距离矢量和链路状态两种思路的不同：一边靠听邻居说，一边手里有全图自己算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说出 RIP、OSPF、BGP 各自适合的场景，并解释 15 跳上限、区域、AS_PATH 这些限制是怎么来的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 ip route、traceroute、ss、dig、tcpdump 找出一条路由是谁给的、经过几跳、走的是哪个协议</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能为一个三层网络（接入、汇聚、核心、出口、分支）写出路由方案，说清哪里用静态、哪里用动态、什么时候才需要 AS 号</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>距离矢量与链路状态：两种打听路的思路</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code># 1 本机路由表: 每一行就是一条 去哪个网段 先交给谁 的记录
+ip route show
+
+# 2 距离矢量算的就是&quot;跳数&quot;, traceroute 一行就是一个跳
+traceroute -n -q 1 -m 5 8.8.8.8</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>default via 192.168.1.1 dev wlp2s0 proto dhcp metric 600
+192.168.1.0/24 dev wlp2s0 proto kernel scope link src 192.168.1.23
+traceroute to 8.8.8.8 (8.8.8.8), 5 hops max, 60 byte packets
+ 1  192.168.1.1  1.144 ms
+ 2  100.64.0.1  8.377 ms
+ 3  * 
+ 4  72.14.203.1  12.790 ms
+ 5  * </code></div>
+  </div></div>
+  
+  <p class="prose">路由器的核心工作只有一件：把一个包交给下一跳。它凭的是路由表，表里每一行的意思都是“要去某个网段，先交给谁、从哪个口出去、代价多大”。人话：路由表就是一张写着“去某地先往哪走”的便条。便条怎么来的，就是本课要讲的事。</p>
+    <p class="prose">便条有两种来源。静态路由是人手写进表里的，写完就固定不动；动态路由是路由器之间互相通告、自己学出来的。动态路由有三种基本思路，分别对应 RIP、OSPF、BGP。</p>
+    <p class="prose">第一种思路叫距离矢量（distance vector）。做法非常朴素：每个路由器只跟直连的邻居说话，说两件事——“我到某个网段还要多少跳”“这个网段我从谁那里听来的”。人话：就像在陌生城市问路，每个人只知道自己到目标的大致距离和方向，你按每个人给的距离各加一步，挑最近的那个走。</p>
+    <p class="prose">这里量的“距离”叫度量值（metric）。RIP 用跳数（hop count，经过几台路由器）当度量值，跳数越小越近。算这套账的数学方法叫 Bellman-Ford 算法，核心只有一句：我到目标的距离 = 我到邻居的距离 + 邻居说的距离，取最小的那个。</p>
+    <p class="prose">距离矢量有三个天然特点：一，每个路由器只掌握邻居告诉它的信息，看不到全网；二，必须定期把整张表抄给邻居（RIP 是每 30 秒一次），所以带宽和 CPU 是持续消耗的；三，“好消息传得快，坏消息传得慢”。</p>
+    <p class="prose">坏消息为什么慢？举个真会发生的场景。R1 去 10.0.0.0/8 是经 R2 走的。R2 那条路断了，R1 还没反应过来，R3 跑来通告“我 2 跳能到 10.0.0.0/8”——可 R3 那条路其实绕回 R1。R1 一算 2 加 1 等于 3 跳，就把条目改成 3 跳；它再把这个 3 跳告诉 R3，R3 算成 4 跳……两个邻居互相把数字往上推，一直推到 16 才停。这个过程叫计数到无穷（count to infinity），是距离矢量最难看的毛病。</p>
+    <p class="prose">对策有几件：水平分割（从哪个口学来的，就不从那个口发回去）、毒性逆转（发回去，但把距离标成不可达）、触发更新（一有变化立刻发，不等 30 秒）、抑制计时器（听到变差先压住一段时间，不轻信）。这四个名字后面在 RIP 那节还会再讲。</p>
+    <p class="prose">第二种思路是链路状态（link state）。每台路由器把自己的直连链路和状态写成一条 LSA（链路状态通告），泛洪给同一区域里的所有人；每人收齐后手里就有一张完整的网络地图，叫 LSDB（链路状态数据库），然后各自用 Dijkstra 算法（也叫 SPF，最短路径优先）算出以自己为根的最短路径树。人话：这次不是问路，是把地图发到每个人手上，自己算。</p>
+    <p class="prose">代价和收益都很清楚。要存地图、算路要 CPU、拓扑刚变化时泛洪很吵；换来的是收敛快（几秒级），而且不会被邻居的错消息带着跑，因为大家手里是同一张图。它还能分区、能分层，这是距离矢量做不到的。</p>
+    <p class="prose">还有第三种：路径矢量（path vector），BGP 用的就是它。它记的不是距离，而是“这条路由经过了哪些自治系统”，靠这份名单防环、靠策略选路，第 4 小节单独讲。</p>
+    <p class="prose">一句话分工：小网络、拓扑简单、设备老旧，用距离矢量（RIP）；单个管理域内部、要求快收敛和分层，用链路状态（OSPF）；跨组织、跨运营商，用路径矢量（BGP）。另外提醒一句：抓包观察路由更新、演练协议行为，只在自己的实验环境或明确授权的网段里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>动态路由是路由器互相通告自己学来的路由，静态路由是人手写进表里的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>距离矢量：只跟邻居说话，定期抄整张表给邻居，用跳数当度量值，算法是 Bellman-Ford</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>距离矢量的老毛病是收敛慢、会“计数到无穷”，靠水平分割、毒性逆转、触发更新缓解</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>链路状态：泛洪 LSA、人人一张 LSDB、各自跑 SPF（Dijkstra），收敛快但吃 CPU 和内存</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>路径矢量（BGP）记的是经过了哪些自治系统，用来防环和按策略选路</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>选型口诀：小网用 RIP，域内用 OSPF，跨域用 BGP</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%BB%8F%E8%BF%87%E7%AC%AC%201%20%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E5%90%8E%E8%B7%9D%E7%A6%BB%20%3D%201%0A%E7%BB%8F%E8%BF%87%E7%AC%AC%202%20%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E5%90%8E%E8%B7%9D%E7%A6%BB%20%3D%202%0A%E7%BB%8F%E8%BF%87%E7%AC%AC%203%20%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E5%90%8E%E8%B7%9D%E7%A6%BB%20%3D%203" data-explain="%E5%BE%AA%E7%8E%AF%E8%B7%91%E4%B8%89%E8%BD%AE%EF%BC%8Cdist%20%E4%BB%8E%200%20%E5%BC%80%E5%A7%8B%E6%AF%8F%E8%BD%AE%E5%8A%A0%201%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BE%9D%E6%AC%A1%E6%89%93%E5%8D%B0%201%E3%80%812%E3%80%813%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E8%B7%9D%E7%A6%BB%E7%9F%A2%E9%87%8F%E9%87%8C%E2%80%9C%E6%88%91%E5%88%B0%E7%9B%AE%E6%A0%87%E7%9A%84%E8%B7%9D%E7%A6%BB%20%3D%20%E6%88%91%E5%88%B0%E9%82%BB%E5%B1%85%E7%9A%84%E8%B7%9D%E7%A6%BB%20%2B%201%E2%80%9D%E7%9A%84%E9%82%A3%E4%B8%80%E6%AD%A5%EF%BC%9A%E6%AF%8F%E7%BB%8F%E8%BF%87%E4%B8%80%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E8%B7%B3%E6%95%B0%E5%8A%A0%E4%B8%80%E3%80%82RIP%20%E5%88%A4%E6%96%AD%E8%BF%9C%E8%BF%91%E7%9A%84%E5%94%AF%E4%B8%80%E4%BE%9D%E6%8D%AE%E5%B0%B1%E6%98%AF%E8%BF%99%E6%9D%A1%E7%B4%AF%E5%8A%A0%E5%87%BA%E6%9D%A5%E7%9A%84%E6%95%B0%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段按“每经过一台路由器加一跳”的方式记账，屏幕会打印什么？</div>
+  <pre class="ex-code"><code>dist=0
+for hop in 1 2 3; do
+  dist=$((dist + 1))
+  echo &quot;经过第 $hop 台路由器后距离 = $dist&quot;
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>dist 每轮先加 1 再打印，所以第 1 轮打印的是 1 而不是 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="192.168.1.1" data-explain="grep%20%E5%85%88%E6%8C%91%E5%87%BA%E4%BB%A5%20default%20%E5%BC%80%E5%A4%B4%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8Cawk%20%E5%86%8D%E5%8F%96%E7%AC%AC%E4%B8%89%E5%88%97%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20via%20%E5%90%8E%E9%9D%A2%E7%9A%84%E5%9C%B0%E5%9D%80%E2%80%94%E2%80%94%E4%B8%8B%E4%B8%80%E8%B7%B3%E7%BD%91%E5%85%B3%E3%80%82%E7%9C%8B%E6%87%82%E8%BF%99%E4%B8%80%E8%A1%8C%E7%9A%84%E6%84%8F%E6%80%9D%EF%BC%8C%E4%BD%A0%E5%B0%B1%E6%98%8E%E7%99%BD%E2%80%9C%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E2%80%9D%E5%85%B6%E5%AE%9E%E6%98%AF%E4%B8%80%E6%9D%A1%E5%85%9C%E5%BA%95%E8%A7%84%E5%88%99%EF%BC%9A%E5%85%B6%E5%AE%83%E6%89%80%E6%9C%89%E7%BD%91%E6%AE%B5%E9%83%BD%E4%BA%A4%E7%BB%99%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%82%E5%90%8E%E9%9D%A2%E8%AE%B2%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E6%97%B6%EF%BC%8C%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%BC%9A%E5%8F%8D%E5%A4%8D%E7%94%A8%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在一台默认网关是 192.168.1.1 的机器上，下面这条命令打印什么？</div>
+  <pre class="ex-code"><code>ip route show | grep '^default' | awk '{print $3}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>默认路由那一行长这样：default via 192.168.1.1 dev wlp2s0 proto dhcp metric 600，第二列是 via。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%EF%BC%9A%E8%B7%9D%E7%A6%BB%E7%9F%A2%E9%87%8F%E6%98%AF%E2%80%9C%E5%90%AC%E9%82%BB%E5%B1%85%E8%AF%B4%E2%80%9D%EF%BC%8C%E9%93%BE%E8%B7%AF%E7%8A%B6%E6%80%81%E6%98%AF%E2%80%9C%E8%87%AA%E5%B7%B1%E6%9C%89%E5%9B%BE%E8%87%AA%E5%B7%B1%E7%AE%97%E2%80%9D%E3%80%82%E7%94%B1%E6%AD%A4%E6%B4%BE%E7%94%9F%E5%87%BA%E4%B8%A4%E4%B8%AA%E5%90%8E%E6%9E%9C%E2%80%94%E2%80%94%E5%90%AC%E8%AF%B4%E7%9A%84%E4%BF%A1%E6%81%AF%E4%BC%9A%E6%BB%9E%E5%90%8E%E3%80%81%E4%BC%9A%E8%A2%AB%E9%82%BB%E5%B1%85%E7%9A%84%E9%94%99%E6%B6%88%E6%81%AF%E5%B8%A6%E7%9D%80%E8%B7%91%EF%BC%8C%E6%89%80%E4%BB%A5%E6%94%B6%E6%95%9B%E6%85%A2%E3%80%81%E4%BC%9A%E8%AE%A1%E6%95%B0%E5%88%B0%E6%97%A0%E7%A9%B7%EF%BC%9B%E8%87%AA%E5%B7%B1%E6%9C%89%E5%9B%BE%E5%88%99%E6%94%B6%E6%95%9B%E5%BF%AB%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E5%86%85%E5%AD%98%E5%92%8C%20CPU%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">距离矢量和链路状态，最本质的区别在哪里？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%BA%A6%E9%87%8F%E5%80%BC%E4%B8%8D%E5%90%8C%E5%8F%AA%E6%98%AF%E8%A1%A8%E9%9D%A2%E5%B7%AE%E5%88%AB%EF%BC%8CRIP%20%E7%94%A8%E8%B7%B3%E6%95%B0%E3%80%81OSPF%20%E7%94%A8%E5%B8%A6%E5%AE%BD%E6%8D%A2%E7%AE%97%E7%9A%84%E5%BC%80%E9%94%80%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%8D%E6%98%AF%E4%B8%A4%E7%A7%8D%E6%80%9D%E8%B7%AF%E7%9A%84%E5%88%86%E7%95%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>距离矢量用跳数，链路状态用带宽</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%80%E8%BE%B9%E6%98%AF%E2%80%9C%E5%90%AC%E5%88%AB%E4%BA%BA%E8%AF%B4%E2%80%9D%EF%BC%8C%E4%B8%80%E8%BE%B9%E6%98%AF%E2%80%9C%E6%88%91%E8%87%AA%E5%B7%B1%E6%9C%89%E5%9B%BE%E8%87%AA%E5%B7%B1%E7%AE%97%E2%80%9D%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%94%B6%E6%95%9B%E9%80%9F%E5%BA%A6%E3%80%81CPU%20%E4%BB%A3%E4%BB%B7%E7%9A%84%E5%B7%AE%E5%88%AB%E9%83%BD%E6%98%AF%E4%BB%8E%E8%BF%99%E6%9D%A5%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>距离矢量里每台路由器只知道邻居给的距离，链路状态里每台路由器手里都有一张完整地图，自己算路</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E9%83%BD%E8%83%BD%E8%B7%91%E5%9C%A8%E4%B8%8D%E5%90%8C%E8%A7%84%E6%A8%A1%E7%9A%84%E7%BD%91%E7%BB%9C%E4%B8%8A%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E7%BD%91%E7%BB%9C%E7%B1%BB%E5%9E%8B%E5%88%86%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>距离矢量只能用于局域网，链路状态只能用于广域网</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%93%BE%E8%B7%AF%E7%8A%B6%E6%80%81%E5%A4%A9%E7%94%9F%E6%9B%B4%E9%9A%BE%E5%87%BA%E7%8E%AF%EF%BC%8C%E4%BD%86%E9%85%8D%E7%BD%AE%E9%94%99%E3%80%81%E5%8C%BA%E5%9F%9F%E8%AE%BE%E8%AE%A1%E9%94%99%E7%85%A7%E6%A0%B7%E4%BC%9A%E5%87%BA%E9%97%AE%E9%A2%98%EF%BC%8C%E8%AF%B4%E2%80%9C%E4%B8%80%E5%AE%9A%E4%B8%8D%E5%87%BA%E7%8E%AF%E2%80%9D%E5%A4%AA%E7%BB%9D%E5%AF%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>距离矢量不防环，链路状态一定不出环</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%A1%E6%95%B0%E5%88%B0%E6%97%A0%E7%A9%B7%E7%9A%84%E6%A0%B9%E6%BA%90%E6%98%AF%E7%8E%AF%E8%B7%AF%EF%BC%9AR1%20%E7%9A%84%E8%B7%AF%E7%94%B1%E6%98%AF%E7%BB%8F%20R2%20%E7%9A%84%EF%BC%8CR2%20%E6%8C%82%E6%8E%89%E5%90%8E%20R3%20%E5%8D%B4%E6%8A%8A%E2%80%9C%E7%BB%95%E5%9B%9E%20R1%20%E7%9A%84%E9%82%A3%E6%9D%A1%E8%B7%AF%E2%80%9D%E9%80%9A%E5%91%8A%E8%BF%87%E6%9D%A5%EF%BC%8C%E4%B8%A4%E8%BE%B9%E4%BA%92%E7%9B%B8%E5%8A%A0%E4%B8%80%E8%B7%B3%EF%BC%8C%E6%95%B0%E5%AD%97%E4%B8%80%E8%B7%AF%E6%B6%A8%E5%88%B0%E4%B8%8A%E9%99%90%E3%80%82RIP%20%E6%8A%8A%2016%20%E5%AE%9A%E4%B9%89%E4%B8%BA%E4%B8%8D%E5%8F%AF%E8%BE%BE%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E8%BF%99%E4%B8%AA%E8%BF%87%E7%A8%8B%E6%9C%89%E4%B8%AA%E7%BB%88%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">距离矢量协议里“计数到无穷”到底在说什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%8D%E6%98%AF%E7%A8%8B%E5%BA%8F%E6%BA%A2%E5%87%BA%EF%BC%8C%E8%80%8C%E6%98%AF%E5%8D%8F%E8%AE%AE%E5%85%81%E8%AE%B8%E7%9A%84%E8%B7%B3%E6%95%B0%E5%8A%A0%E5%88%B0%E4%B8%8A%E9%99%90%E5%B0%B1%E5%81%9C%E6%AD%A2%EF%BC%8C%E6%98%AF%E8%AE%BE%E8%AE%A1%E5%87%BA%E6%9D%A5%E7%9A%84%E7%BB%88%E6%AD%A2%E6%9D%A1%E4%BB%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>路由器的跳数计数器溢出，数字变成了负数</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E5%B0%B1%E6%98%AF%E7%8E%AF%E8%B7%AF%E9%80%A0%E6%88%90%E7%9A%84%E5%81%87%E8%B1%A1%EF%BC%8CRIP%20%E9%87%8C%E4%B8%80%E7%9B%B4%E5%8A%A0%E5%88%B0%2016%20%E6%89%8D%E7%AE%97%E5%AE%8C%EF%BC%8C%E6%94%B6%E6%95%9B%E6%9C%9F%E9%97%B4%E6%B5%81%E9%87%8F%E5%8F%AF%E8%83%BD%E8%B5%B0%E9%94%99%E8%B7%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>两个邻居互相把一条已经断掉的路由当成“还能到”并不断把跳数往上加，直到加到不可达值才停</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8A%E9%99%90%E6%8C%87%E7%9A%84%E6%98%AF%E8%B7%AF%E5%BE%84%E8%B7%B3%E6%95%B0%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%85%A8%E7%BD%91%E8%B7%AF%E7%94%B1%E5%99%A8%E6%95%B0%E9%87%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>网络里的路由器数量超过协议能记录的上限</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B7%9D%E7%A6%BB%E7%9F%A2%E9%87%8F%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%B5%8B%E9%87%8F%E5%B8%A6%E5%AE%BD%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%AF%B4%E6%B3%95%E5%92%8C%E5%AE%83%E7%9A%84%E5%B7%A5%E4%BD%9C%E6%96%B9%E5%BC%8F%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>带宽被无限放大，导致计数溢出</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Dijkstra%22%2C%22dijkstra%22%2C%22SPF%22%2C%22spf%22%2C%22%E8%BF%AA%E6%9D%B0%E6%96%AF%E7%89%B9%E6%8B%89%22%5D" data-explain="OSPF%20%E7%9A%84%20O%20%E4%B9%8B%E5%89%8D%EF%BC%8C%E5%85%A8%E5%90%8D%20Open%20Shortest%20Path%20First%20%E9%87%8C%E7%9A%84%20Shortest%20Path%20First%20%E8%AF%B4%E7%9A%84%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E8%AE%A1%E7%AE%97%E3%80%82%E6%AF%8F%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E4%BB%8E%20LSDB%20%E8%BF%99%E5%BC%A0%E5%85%A8%E5%9B%BE%E5%87%BA%E5%8F%91%EF%BC%8C%E4%BB%A5%E8%87%AA%E5%B7%B1%E4%B8%BA%E6%A0%B9%E8%B7%91%E4%B8%80%E9%81%8D%20Dijkstra%EF%BC%8C%E5%BE%97%E5%88%B0%E5%88%B0%E6%AF%8F%E4%B8%AA%E7%BD%91%E6%AE%B5%E7%9A%84%E6%9C%80%E7%9F%AD%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%86%8D%E6%8A%8A%E7%BB%93%E6%9E%9C%E8%A3%85%E8%BF%9B%E8%B7%AF%E7%94%B1%E8%A1%A8%E3%80%82%E5%9B%A0%E4%B8%BA%E6%98%AF%E5%90%84%E7%AE%97%E5%90%84%E7%9A%84%E3%80%81%E5%9B%BE%E5%8F%88%E6%98%AF%E5%90%8C%E4%B8%80%E5%BC%A0%EF%BC%8C%E6%89%80%E4%BB%A5%E7%BB%93%E6%9E%9C%E4%B8%80%E8%87%B4%E3%80%81%E6%94%B6%E6%95%9B%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">链路状态协议把地图凑齐之后，每台路由器各自跑哪种算法算最短路？填算法名。</div>
+  <pre class="ex-code"><code># 链路状态协议的核心计算: 以自己为根求最短路径树
+# 算法名字是 ____ (也叫 SPF)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一位荷兰计算机科学家的姓氏，很多教材直接写成 SPF（Shortest Path First）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="grep%20%E7%9A%84%E7%94%A8%E6%B3%95%E6%98%AF%E2%80%9Cgrep%20%E6%A8%A1%E5%BC%8F%20%E6%96%87%E4%BB%B6%E2%80%9D%EF%BC%8C%E5%AE%83%E6%8A%8A%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%B2%20ip%20route%20show%20%E5%BD%93%E6%88%90%E4%BA%86%E6%96%87%E4%BB%B6%E5%90%8D%E5%8E%BB%E6%89%93%E5%BC%80%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20No%20such%20file%20or%20directory%E3%80%82%E8%A6%81%E6%8A%8A%E5%89%8D%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E8%BE%93%E5%87%BA%E5%96%82%E7%BB%99%20grep%EF%BC%8C%E5%BE%97%E7%94%A8%E7%AE%A1%E9%81%93%EF%BC%9Aip%20route%20show%20%E5%85%88%E6%89%A7%E8%A1%8C%EF%BC%8C%E7%BB%93%E6%9E%9C%E9%80%9A%E8%BF%87%20%7C%20%E4%BA%A4%E7%BB%99%20grep%20%E7%AD%9B%E9%80%89%E3%80%82%E8%BF%99%E4%B8%AA%E5%9D%91%E5%9C%A8%E6%8E%92%E6%9F%A5%E8%B7%AF%E7%94%B1%E6%97%B6%E7%89%B9%E5%88%AB%E5%B8%B8%E8%A7%81%E2%80%94%E2%80%94%E7%9C%8B%E5%88%B0%E2%80%9C%E6%89%BE%E4%B8%8D%E5%88%B0%E6%96%87%E4%BB%B6%E2%80%9D%E5%85%88%E6%83%B3%EF%BC%9A%E6%88%91%E6%98%AF%E4%B8%8D%E6%98%AF%E6%8A%8A%E5%91%BD%E4%BB%A4%E5%BD%93%E6%96%87%E4%BB%B6%E5%90%8D%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想从路由表里挑出默认路由，结果报错说找不到文件，请改对。</div>
+  <pre class="ex-code"><code>grep '^default' ip route show</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip route show | grep '^default' </code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>RIP：用跳数当尺子的老协议</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code># 1 RIP 用 UDP 520 收发: 本机没有 RIP 进程时不会有输出
+ss -uanp 2&gt;/dev/null | grep ':520' || echo &quot;本机没有进程在 520/udp 上收发 RIP&quot;
+
+# 2 抓两个 RIP 更新包, 看它发给谁(只在自己的实验网段/授权环境里做)
+sudo tcpdump -ni eth0 -c 2 -vv 'udp port 520' </code></pre>
+    <div class="output"><span class="label">运行结果</span><code>本机没有进程在 520/udp 上收发 RIP
+tcpdump: listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+13:04:12.551203 IP (tos 0xc0, ttl 1, id 0, offset 0, flags [none], proto UDP (17), length 132)
+    10.10.0.1.520 &gt; 224.0.0.9.520: [udp sum ok] RIPv2, Response, length: 104, routes: 4
+13:04:42.553881 IP (tos 0xc0, ttl 1, id 0, offset 0, flags [none], proto UDP (17), length 132)
+    10.10.0.1.520 &gt; 224.0.0.9.520: [udp sum ok] RIPv2, Response, length: 104, routes: 4
+2 packets captured
+2 packets received by filter
+0 packets dropped by kernel</code></div>
+  </div></div>
+  
+  <p class="prose">RIP（Routing Information Protocol，路由信息协议）是最古老的动态路由协议之一，属于距离矢量。它的规则简单到可以背下来：距离就是跳数，最多 15 跳，16 跳代表不可达；每 30 秒把整张路由表发给邻居；跑在 UDP 520 端口上。</p>
+    <p class="prose">两个版本要分清。RIPv1 是有类别的，通告里不带子网掩码，只认 A、B、C 类网的边界，而且用广播 255.255.255.255 发；RIPv2 带掩码、支持 VLSM（变长子网掩码），改用组播 224.0.0.9，还能做简单的认证。今天新装的网络不应该再选 RIPv1。</p>
+    <p class="prose">工作过程：路由器每 30 秒（更新计时器）把整张表发给邻居；邻居收到后把每条路由的跳数加 1，比自己表里更小就收下，下一跳记为发来的那台；某条路由 180 秒没再被确认（失效计时器），就先标成 16 跳不可达，但仍留在表里一段时间（抑制 180 秒），240 秒后才真正删掉。人话：先宣布“这条路废了”，再等一阵确认没人反对，才从表里划掉。</p>
+    <p class="prose">为什么是 15 跳上限？这是防环的土办法：让计数到无穷的过程有个终点，凑到 16 就算到头了。代价是整个网络直径被锁死在 15 跳以内，超过就分家。人话：这条规矩只适合小院子，院子一大就不够用。</p>
+    <p class="prose">第二个硬伤是不看带宽。10 Mbps 的老链路和 10 Gbps 的光纤，在 RIP 眼里都是 1 跳，于是它可能把流量塞进慢链路。它也不知道延迟、不知道负载，手上只有一个数字可用。</p>
+    <p class="prose">防环手段补齐：水平分割（从某个接口学到的路由，不再从这个接口通告回去）、毒性逆转（要通告回去，但把跳数写成 16）、触发更新（拓扑一变立刻发，不等 30 秒）、抑制计时器（听到某条路由变差先压住规定时间，避免误信坏消息）。四件合起来能压住大部分环路，但压不死。</p>
+    <p class="prose">还有两个现代网络受不了的点：收敛慢（30 秒一次的节奏，一次拓扑变化可能要等到分钟级才稳定）；更新量随网络规模线性增长（邻居越多，抄表越频繁）。所以它今天的位置很明确：教学、认证考试、老设备兼容、很小的分支机构。</p>
+    <p class="prose">选型判断：几台路由器、拓扑基本不变、链路速率没有悬殊差别，RIP 够用而且配置最短；一旦有几十个网段、多条不同速率的链路，或者要求秒级收敛，就该换 OSPF。</p>
+    <p class="prose">安全：RIPv2 的明文认证等于没有认证（抓包就能看到口令），要用就用 MD5 认证；而且 RIP 本身没有来源控制，任何能往 520/udp 发包的机器都能注入假路由。相关抓包与注入演练只在自己的实验网段里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>RIP 是距离矢量，度量值是跳数，最大 15 跳，16 表示不可达</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>RIPv1 有类别、用广播、不带掩码；RIPv2 带掩码、组播 224.0.0.9、可以认证</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>跑在 UDP 520 上；更新 30 秒、失效 180 秒、真正删除 240 秒</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>不看带宽只看跳数，可能把流量送进慢链路</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>防环四件套：水平分割、毒性逆转、触发更新、抑制计时器</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>适合小网络和稳定拓扑；大规模或要快收敛就换 OSPF</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1%20%E8%B7%B3%3A%20%E5%8F%AF%E8%BE%BE%0A2%20%E8%B7%B3%3A%20%E5%8F%AF%E8%BE%BE%0A15%20%E8%B7%B3%3A%20%E5%8F%AF%E8%BE%BE%0A16%20%E8%B7%B3%3A%20%E4%B8%8D%E5%8F%AF%E8%BE%BE" data-explain="RIP%20%E6%8A%8A%201%20%E5%88%B0%2015%20%E9%83%BD%E5%BD%93%E4%BD%9C%E5%90%88%E6%B3%95%E8%B7%9D%E7%A6%BB%EF%BC%8C16%20%E5%8D%95%E7%8B%AC%E5%AE%9A%E4%B9%89%E4%B8%BA%E4%B8%8D%E5%8F%AF%E8%BE%BE%EF%BC%88%E6%97%A0%E7%A9%B7%E5%A4%A7%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%2015%20%E8%B7%B3%E8%BF%98%E8%83%BD%E9%80%9A%EF%BC%8C16%20%E8%B7%B3%E5%B0%B1%E7%AD%89%E4%BA%8E%E2%80%9C%E8%BF%99%E6%9D%A1%E8%B7%AF%E6%B2%A1%E4%BA%86%E2%80%9D%E3%80%82%E8%BF%99%E6%9D%A1%E7%A1%AC%E8%A7%84%E5%88%99%E7%9B%B4%E6%8E%A5%E5%86%B3%E5%AE%9A%E4%BA%86%20RIP%20%E6%92%91%E4%B8%8D%E8%B5%B7%E5%A4%A7%E7%BD%91%E7%BB%9C%EF%BC%9A%E8%B6%85%E8%BF%87%2015%20%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%9C%A8%E5%AE%83%E7%9C%BC%E9%87%8C%E5%92%8C%E6%96%AD%E6%8E%89%E6%B2%A1%E6%9C%89%E5%8C%BA%E5%88%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段按 RIP 的跳数规则判断可达性，屏幕会打印哪四行？</div>
+  <pre class="ex-code"><code>for n in 1 2 15 16; do
+  if [ &quot;$n&quot; -le 15 ]; then s=可达; else s=不可达; fi
+  printf '%s 跳: %s\n' &quot;$n&quot; &quot;$s&quot;
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-le 是“小于等于”，15 还满足条件，16 不满足。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%82%BB%E5%B1%85%E9%80%9A%E5%91%8A%201%20%E8%B7%B3%2C%20%E8%87%AA%E5%B7%B1%E5%8A%A0%E4%B8%8A%E5%88%B0%E9%82%BB%E5%B1%85%E7%9A%84%201%20%E8%B7%B3%20%3D%202%20%E8%B7%B3" data-explain="%E8%BF%99%E5%B0%B1%E6%98%AF%20Bellman-Ford%20%E7%9A%84%E9%82%A3%E4%B8%80%E6%AD%A5%E5%8A%A0%E6%B3%95%EF%BC%9A%E9%82%BB%E5%B1%85%E8%AF%B4%201%20%E8%B7%B3%EF%BC%8C%E8%87%AA%E5%B7%B1%E5%88%B0%E9%82%BB%E5%B1%85%E4%B9%9F%E6%98%AF%201%20%E8%B7%B3%EF%BC%8C%E9%82%A3%E4%B9%88%E8%87%AA%E5%B7%B1%E5%88%B0%E7%9B%AE%E6%A0%87%E7%9A%84%E8%B7%9D%E7%A6%BB%E5%B0%B1%E6%98%AF%202%20%E8%B7%B3%E3%80%82%E6%94%B6%E5%88%B0%E7%9A%84%E6%AF%8F%E6%9D%A1%E8%B7%AF%E7%94%B1%E9%83%BD%E8%BF%99%E6%A0%B7%E5%8A%A0%E4%B8%80%E5%90%8E%E5%92%8C%E6%9C%AC%E5%9C%B0%E8%A1%A8%E6%AF%94%E8%BE%83%EF%BC%8C%E5%B0%8F%E5%B0%B1%E6%94%B6%E4%B8%8B%E3%80%81%E5%A4%A7%E5%B0%B1%E4%B8%A2%E5%BC%83%EF%BC%8C%E6%95%B4%E5%BC%A0%E8%A1%A8%E5%B0%B1%E6%98%AF%E8%BF%99%E6%A0%B7%E4%B8%80%E7%82%B9%E7%82%B9%E6%94%B6%E6%95%9B%E5%87%BA%E6%9D%A5%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">邻居通告“我到 10.20.0.0/16 要 1 跳”，本机到邻居本身是 1 跳，下面这段打印什么？</div>
+  <pre class="ex-code"><code>hop=1
+metric=$((hop + 1))
+echo &quot;邻居通告 1 跳, 自己加上到邻居的 1 跳 = $metric 跳&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>距离矢量收到通告后，第一件事就是把跳数加一。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="15%20%E8%B7%B3%E4%B8%8A%E9%99%90%E4%B8%8D%E6%98%AF%E4%B8%BA%E4%BA%86%E6%80%A7%E8%83%BD%EF%BC%8C%E8%80%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E7%BB%88%E6%AD%A2%E8%AE%A1%E6%95%B0%E5%88%B0%E6%97%A0%E7%A9%B7%EF%BC%9A%E6%B2%A1%E6%9C%89%E4%B8%8A%E9%99%90%EF%BC%8C%E7%8E%AF%E8%B7%AF%E9%87%8C%E4%B8%A4%E4%B8%AA%E9%82%BB%E5%B1%85%E4%BC%9A%E6%8A%8A%E6%95%B0%E5%AD%97%E6%97%A0%E9%99%90%E5%BE%80%E4%B8%8A%E5%8A%A0%EF%BC%9B%E6%9C%89%E4%BA%86%E2%80%9C16%20%E5%8D%B3%E4%B8%8D%E5%8F%AF%E8%BE%BE%E2%80%9D%EF%BC%8C%E5%8A%A0%E6%B3%95%E6%9C%80%E5%A4%9A%E5%81%9A%E5%88%B0%2016%20%E5%B0%B1%E7%BB%93%E6%9D%9F%E3%80%82%E4%BB%A3%E4%BB%B7%E6%98%AF%E4%BB%BB%E4%BD%95%E8%B6%85%E8%BF%87%2015%20%E8%B7%B3%E7%9A%84%E8%B7%AF%E5%BE%84%E5%9C%A8%20RIP%20%E9%87%8C%E9%83%BD%E7%AE%97%E4%B8%8D%E9%80%9A%EF%BC%8C%E8%BF%99%E7%9B%B4%E6%8E%A5%E5%86%B3%E5%AE%9A%E4%BA%86%E5%AE%83%E5%8F%AA%E8%83%BD%E5%BE%85%E5%9C%A8%E5%B0%8F%E7%BD%91%E7%BB%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">RIP 为什么把 16 跳定义为“不可达”？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%9D%A1%20RIP%20%E6%8A%A5%E6%96%87%E6%9C%80%E5%A4%9A%E8%83%BD%E5%B8%A6%2025%20%E6%9D%A1%E8%B7%AF%E7%94%B1%EF%BC%8C%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E5%92%8C%E8%B7%B3%E6%95%B0%E4%B8%8A%E9%99%90%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>因为 UDP 520 的一个报文最多只能装 16 条路由</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E6%98%AF%E4%B8%80%E4%B8%AA%E7%94%A8%E2%80%9C%E9%99%90%E5%88%B6%E8%A7%84%E6%A8%A1%E2%80%9D%E6%8D%A2%E2%80%9C%E8%83%BD%E5%81%9C%E4%B8%8B%E6%9D%A5%E2%80%9D%E7%9A%84%E6%8A%98%E4%B8%AD%EF%BC%8C%E4%B9%9F%E6%98%AF%20RIP%20%E7%AE%A1%E4%B8%8D%E4%BA%86%E5%A4%A7%E7%BD%91%E7%BB%9C%E7%9A%84%E6%A0%B9%E6%9C%AC%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>为了让计数到无穷有个尽头：环路里跳数一路加，加到 16 就强制判定不通，代价是网络直径被限制在 15 跳内</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%B2%E7%AA%81%E5%9F%9F%E6%98%AF%E4%BA%8C%E5%B1%82%E6%A6%82%E5%BF%B5%EF%BC%8C%E5%92%8C%E4%B8%89%E5%B1%82%E8%B7%AF%E7%94%B1%E5%8D%8F%E8%AE%AE%E7%9A%84%E8%B7%B3%E6%95%B0%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>因为以太网的冲突域最多只能跨 16 台设备</span>
+      </button><button class="opt" data-ok="0" data-why="16%20%E5%9C%A8%E4%BA%8C%E8%BF%9B%E5%88%B6%E9%87%8C%E6%AF%AB%E6%97%A0%E7%89%B9%E6%AE%8A%E6%80%A7%EF%BC%8C%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E7%BA%AF%E7%B2%B9%E6%98%AF%E5%8D%8F%E8%AE%AE%E8%A7%84%E5%AE%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 16 是二进制的整数上限</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%8E%AF%E8%B7%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%88%90%E5%9B%A0%E5%B0%B1%E6%98%AF%E2%80%9C%E6%8A%8A%E5%AD%A6%E6%9D%A5%E7%9A%84%E8%B7%AF%E5%8F%88%E5%8F%91%E5%9B%9E%E7%BB%99%E5%AE%83%E5%AD%A6%E6%9D%A5%E7%9A%84%E6%96%B9%E5%90%91%E2%80%9D%E3%80%82%E6%B0%B4%E5%B9%B3%E5%88%86%E5%89%B2%E7%AE%80%E5%8D%95%E7%B2%97%E6%9A%B4%E5%9C%B0%E7%A6%81%E6%AD%A2%E8%BF%99%E4%BB%B6%E4%BA%8B%EF%BC%9B%E6%AF%92%E6%80%A7%E9%80%86%E8%BD%AC%E6%98%AF%E5%AE%83%E7%9A%84%E5%8F%98%E4%BD%93%EF%BC%8C%E5%85%81%E8%AE%B8%E5%8F%91%E5%9B%9E%E5%8E%BB%E4%BD%86%E6%8A%8A%E8%B7%B3%E6%95%B0%E6%A0%87%E6%88%90%2016%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E8%BF%99%E6%9D%A1%E8%B7%AF%E5%88%AB%E4%BB%8E%E6%88%91%E8%BF%99%E5%84%BF%E8%B5%B0%E2%80%9D%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E5%8F%AA%E8%83%BD%E5%8E%8B%E4%BD%8F%E4%B8%80%E9%83%A8%E5%88%86%E7%8E%AF%E8%B7%AF%EF%BC%8C%E5%8E%8B%E4%B8%8D%E6%AD%BB%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%98%E5%BE%97%E9%85%8D%E5%90%88%E6%8A%91%E5%88%B6%E8%AE%A1%E6%97%B6%E5%99%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">水平分割（split horizon）解决的是什么问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E9%82%BB%E5%B1%85%E5%91%8A%E8%AF%89%E4%BD%A0%E7%9A%84%E8%B7%AF%E7%94%B1%E5%86%8D%E5%8E%9F%E6%A0%B7%E5%8F%91%E5%9B%9E%E7%BB%99%E5%AE%83%EF%BC%8C%E7%AD%89%E4%BA%8E%E5%9C%A8%E6%95%99%E5%AE%83%E8%B5%B0%E4%B8%80%E6%9D%A1%E7%8E%AF%E8%B7%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>从某个接口学来的路由，不再从同一个接口通告回去，避免把“绕回来的路”当成新路</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B7%B3%E6%95%B0%E7%94%B1%E8%B7%AF%E5%BE%84%E5%86%B3%E5%AE%9A%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%9C%BA%E5%88%B6%E4%BC%9A%E6%8A%8A%E5%AE%83%E2%80%9C%E9%99%8D%E4%B8%8B%E6%9D%A5%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>把跳数从 16 自动降到 15，让不通的路由重新可用</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B0%B4%E5%B9%B3%E5%88%86%E5%89%B2%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%8F%91%E6%9F%90%E4%BA%9B%E6%9D%A1%E7%9B%AE%EF%BC%8C%E7%9B%AE%E7%9A%84%E4%B8%8D%E6%98%AF%E5%8E%8B%E7%BC%A9%E6%8A%A5%E6%96%87%E3%80%82">
+        <span class="k">C</span>
+        <span>压缩路由表，减少更新报文的大小</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E6%98%AF%E8%AE%A4%E8%AF%81%EF%BC%88MD5%EF%BC%89%E8%B4%9F%E8%B4%A3%E7%9A%84%E4%BA%8B%EF%BC%8C%E5%92%8C%E6%B0%B4%E5%B9%B3%E5%88%86%E5%89%B2%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>给更新报文加密，防止别人伪造路由</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22520%22%5D" data-explain="RIP%20%E7%94%A8%20520%2Fudp%EF%BC%9A%E8%AF%B7%E6%B1%82%E5%92%8C%E5%93%8D%E5%BA%94%E9%83%BD%E5%9C%A8%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%E4%B8%8A%E3%80%82%E6%8A%93%E5%88%B0%E4%B9%8B%E5%90%8E%E4%BD%A0%E8%83%BD%E7%9C%8B%E5%88%B0%E6%BA%90%E5%9C%B0%E5%9D%80%E3%80%81%E7%9B%AE%E7%9A%84%E7%BB%84%E6%92%AD%E5%9C%B0%E5%9D%80%20224.0.0.9%EF%BC%88RIPv2%EF%BC%89%E4%BB%A5%E5%8F%8A%E6%8A%A5%E6%96%87%E9%87%8C%E7%9A%84%E8%B7%AF%E7%94%B1%E6%9D%A1%E7%9B%AE%EF%BC%8C%E8%BF%99%E6%98%AF%E7%90%86%E8%A7%A3%E2%80%9C%E5%AE%9A%E6%9C%9F%E6%8A%84%E6%95%B4%E5%BC%A0%E8%A1%A8%E2%80%9D%E6%9C%80%E7%9B%B4%E8%A7%82%E7%9A%84%E8%AF%81%E6%8D%AE%E3%80%82%E6%B3%A8%E6%84%8F%E6%8A%93%E5%8C%85%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%BD%91%E6%AE%B5%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想只抓 RIP 的更新包，横线处填 UDP 端口号。</div>
+  <pre class="ex-code"><code>sudo tcpdump -ni eth0 -c 2 'udp port ____' </code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三位数，比 BGP 的 179 大，比 RADIUS 的 1812 小。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="52%20%E5%92%8C%20520%20%E5%8F%AA%E5%B7%AE%E4%B8%80%E4%B8%AA%200%EF%BC%8Ctcpdump%20%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%AE%83%E5%8F%AA%E4%BC%9A%E5%AE%89%E9%9D%99%E5%9C%B0%E7%AD%89%E4%B8%80%E4%B8%AA%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E6%9D%A5%E7%9A%84%E5%8C%85%E2%80%94%E2%80%94%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E6%9C%80%E9%9A%BE%E6%9F%A5%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%91%BD%E4%BB%A4%E2%80%9C%E8%B7%91%E6%88%90%E5%8A%9F%E4%BA%86%E2%80%9D%E3%80%82RIP%20%E7%94%A8%E7%9A%84%E6%98%AF%20520%2Fudp%E3%80%82%E5%86%99%E6%8A%93%E5%8C%85%E8%BF%87%E6%BB%A4%E5%99%A8%E6%97%B6%EF%BC%8C%E7%AB%AF%E5%8F%A3%E5%8F%B7%E5%AF%B9%E7%9D%80%E6%96%87%E6%A1%A3%E9%80%90%E4%BD%8D%E6%A0%B8%E5%AF%B9%E4%B8%80%E9%81%8D%EF%BC%8C%E6%AF%94%E4%BA%8B%E5%90%8E%E6%80%80%E7%96%91%E7%BD%91%E7%BB%9C%E6%9B%B4%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想抓两个 RIP 更新包，却一个包都没抓到（端口写错了），请改对。</div>
+  <pre class="ex-code"><code>sudo tcpdump -ni eth0 -c 2 'udp port 52' </code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -ni eth0 -c 2 'udp port 520' </code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>OSPF：先把地图拼全，再自己算最短路</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code># 1 OSPF 不是 TCP/UDP 服务, 它直接跑在 IP 上, 协议号 89
+grep -w ospf /etc/protocols | awk '{print $1, $2}'
+
+# 2 抓两个 OSPF Hello 包, 看它发给谁(仅限自己的实验网段/授权范围)
+sudo tcpdump -ni eth0 -c 2 'ip proto 89' </code></pre>
+    <div class="output"><span class="label">运行结果</span><code>ospf 89
+tcpdump: listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+13:10:02.118402 IP 10.10.0.1 &gt; 224.0.0.5: OSPFv2, Hello, length 44
+13:10:02.518901 IP 10.10.0.2 &gt; 224.0.0.5: OSPFv2, Hello, length 44
+2 packets captured
+2 packets received by filter
+0 packets dropped by kernel</code></div>
+  </div></div>
+  
+  <p class="prose">OSPF（Open Shortest Path First，开放最短路径优先）是链路状态协议，也是企业网里最常用的域内路由协议。“开放”的意思是它不是某家厂商私有的。它直接跑在 IP 上，协议号 89，没有 TCP 也没有 UDP 端口——这一点很关键：用 ss 查不到它，抓包也不能写 port，得写 ip proto 89。</p>
+    <p class="prose">工作分三步。第一步，每台路由器发现邻居、建立邻接关系；第二步，把自己直连的链路和状态写进 LSA，泛洪给同一区域的所有人；第三步，人人收齐 LSA 组成 LSDB，各自用 Dijkstra 算法算一棵以自己为根的最短路径树，结果装进路由表。人话：先交换情报凑出一张全图，再每个人自己算怎么走到各处。</p>
+    <p class="prose">度量值叫 cost（开销），默认算法是：cost = 参考带宽 ÷ 接口带宽，参考带宽默认 100 Mbps。于是 10 Mbps 链路 cost 是 10，100 Mbps 是 1，1 Gbps 也是 1（整除取整）。千兆以上要区分快慢，就得把参考带宽改大，比如改成 10000 Mbps。</p>
+    <p class="prose">区域（area）是 OSPF 的分层手段。所有区域都必须挂在骨干区域 area 0 上；连接两个区域的路由器叫 ABR（区域边界路由器），它负责把一个区域的网段汇总后告诉另一个区域。人话：大公司按部门分区，部门内部先算清楚，只在总监那一层汇总，不必让每个人的通讯录都塞进几千条。</p>
+    <p class="prose">邻居关系有硬门槛：Hello 报文 10 秒一次（广播型网络），40 秒（4 个 Hello）收不到就认定邻居死了；两边的区域编号、Hello/Dead 间隔、认证方式必须一致，否则邻居永远建不起来。排查“OSPF 邻居起不来”，第一件事就是核对这三项。</p>
+    <p class="prose">多路访问网络（一台交换机上挂多台路由器）里还要选 DR（指定路由器）和 BDR（备份指定路由器）。组播地址 224.0.0.5 发给所有 OSPF 路由器，224.0.0.6 只发给 DR 和 BDR。目的是把 n 台两两建邻居的 n×(n-1)/2 条关系压成 n 条，省开销。</p>
+    <p class="prose">收敛：拓扑一变，受影响的路由器立刻发新的 LSA（触发更新，不用等定时器），大家重算 SPF，通常几秒内稳定。它比 RIP 快的原因不是“抄表快”，而是变化能第一时间传遍，而且每个人有自己的全图，不会被邻居的错消息带偏。</p>
+    <p class="prose">代价：LSDB 占内存、SPF 占 CPU、泛洪占带宽，区域划分不当还会把问题放大。所以 OSPF 适合“一个管理域内的企业网”，不适合几万台路由器的运营商骨干，那是 BGP 的活。</p>
+    <p class="prose">安全：OSPF 支持明文、MD5、SHA 认证。没有认证的 OSPF，任何人都能伪造 LSA 把流量引走。相关抓包和伪造演练只在自己的实验环境里做，别碰生产网。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>OSPF 是链路状态协议，直接跑在 IP 上，协议号 89，没有 TCP/UDP 端口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三步走：建邻居、泛洪 LSA 凑出 LSDB、各自跑 SPF（Dijkstra）算最短路</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>cost = 参考带宽（默认 100 Mbps）÷ 接口带宽，带宽越大 cost 越小</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>必须分区域，骨干是 area 0，ABR 负责区域之间的汇总与通告</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hello 10 秒、Dead 40 秒；区域号、计时器、认证不一致就做不成邻居</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>触发更新加上人人有全图，所以收敛比 RIP 快；代价是 CPU、内存和泛洪</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="10%20Mbps%20%E9%93%BE%E8%B7%AF%E7%9A%84%20cost%20%3D%2010%0A100%20Mbps%20%E9%93%BE%E8%B7%AF%E7%9A%84%20cost%20%3D%201" data-explain="100000000%20%E9%99%A4%E4%BB%A5%2010000000%20%E5%BE%97%2010%EF%BC%8C%E9%99%A4%E4%BB%A5%20100000000%20%E5%BE%97%201%E3%80%82%E5%B8%A6%E5%AE%BD%E8%B6%8A%E5%A4%A7%20cost%20%E8%B6%8A%E5%B0%8F%EF%BC%8COSPF%20%E6%89%8D%E4%BC%9A%E5%80%BE%E5%90%91%E8%B5%B0%E5%BF%AB%E9%93%BE%E8%B7%AF%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E6%AF%94%20RIP%20%E5%BC%BA%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9ARIP%20%E7%9C%BC%E9%87%8C%E8%BF%99%E4%B8%A4%E6%9D%A1%E9%93%BE%E8%B7%AF%E9%83%BD%E6%98%AF%201%20%E8%B7%B3%EF%BC%8C%E5%88%86%E4%B8%8D%E5%87%BA%E5%BF%AB%E6%85%A2%E3%80%82%E6%B3%A8%E6%84%8F%E5%8D%83%E5%85%86%E5%92%8C%E7%99%BE%E5%85%86%E5%9C%A8%E9%BB%98%E8%AE%A4%E5%8F%82%E8%80%83%E5%B8%A6%E5%AE%BD%E4%B8%8B%E9%83%BD%E6%98%AF%201%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%E5%8C%BA%E5%88%86%E6%9B%B4%E9%AB%98%E9%80%9F%E7%8E%87%E5%BF%85%E9%A1%BB%E8%B0%83%E5%A4%A7%E5%8F%82%E8%80%83%E5%B8%A6%E5%AE%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段按 cost = 参考带宽 ÷ 接口带宽（参考带宽取 100 Mbps）计算，会打印什么？</div>
+  <pre class="ex-code"><code>bw=10000000
+cost=$((100000000 / bw))
+echo &quot;10 Mbps 链路的 cost = $cost&quot;
+bw=100000000
+cost=$((100000000 / bw))
+echo &quot;100 Mbps 链路的 cost = $cost&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>参考带宽写成 bit/s 是 100000000；除法是整除，不保留小数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="89" data-explain="%E6%89%93%E5%87%BA%E6%9D%A5%E6%98%AF%2089%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20OSPF%20%E7%9A%84%20IP%20%E5%8D%8F%E8%AE%AE%E5%8F%B7%E3%80%82%E8%BF%99%E4%B8%80%E5%88%97%E6%95%B0%E5%AD%97%E6%98%AF%E6%8A%93%E5%8C%85%E5%92%8C%E9%98%B2%E7%81%AB%E5%A2%99%E8%A6%81%E7%94%A8%E7%9A%84%EF%BC%9Ass%20%E5%8F%AA%E5%88%97%E5%A5%97%E6%8E%A5%E5%AD%97%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BD%A0%E5%9C%A8%20ss%20%E9%87%8C%E6%B0%B8%E8%BF%9C%E6%89%BE%E4%B8%8D%E5%88%B0%20OSPF%EF%BC%9B%E7%94%A8%20tcpdump%20%E4%B9%9F%E8%A6%81%E5%86%99%20ip%20proto%2089%20%E8%80%8C%E4%B8%8D%E6%98%AF%20port%E3%80%82%E7%90%86%E8%A7%A3%E2%80%9C%E5%AE%83%E4%B8%8D%E6%98%AF%20TCP%2FUDP%20%E6%9C%8D%E5%8A%A1%E2%80%9D%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%8E%92%E6%9F%A5%20OSPF%20%E5%B0%B1%E5%B0%91%E8%B5%B0%E4%B8%80%E5%A4%A7%E6%AE%B5%E5%BC%AF%E8%B7%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台机器上 /etc/protocols 有 ospf 那一行，下面命令打印什么？</div>
+  <pre class="ex-code"><code>grep -w ospf /etc/protocols | awk '{print $2}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>/etc/protocols 的格式是“协议名 协议号 别名”，第二列就是协议号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ss%20%E6%9F%A5%E7%9A%84%E6%98%AF%E5%86%85%E6%A0%B8%E9%87%8C%E7%9A%84%E5%A5%97%E6%8E%A5%E5%AD%97%E8%A1%A8%EF%BC%8C%E5%8F%AA%E6%9C%89%20TCP%E3%80%81UDP%20%E8%BF%99%E7%B1%BB%E4%BC%A0%E8%BE%93%E5%B1%82%E5%8D%8F%E8%AE%AE%E6%89%8D%E6%9C%89%E5%A5%97%E6%8E%A5%E5%AD%97%E3%80%82OSPF%20%E7%9B%B4%E6%8E%A5%E5%9D%90%E5%9C%A8%20IP%20%E4%B9%8B%E4%B8%8A%EF%BC%88%E5%8D%8F%E8%AE%AE%E5%8F%B7%2089%EF%BC%89%EF%BC%8C%E6%97%A2%E4%B8%8D%E7%9B%91%E5%90%AC%E7%AB%AF%E5%8F%A3%E4%B9%9F%E4%B8%8D%E5%BB%BA%E8%BF%9E%E6%8E%A5%EF%BC%8C%E6%89%80%E4%BB%A5%20ss%E3%80%81netstat%20%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%AE%83%E3%80%82%E8%A6%81%E7%9C%8B%E5%AE%83%E5%8F%AA%E8%83%BD%E6%8A%93%E5%8C%85%EF%BC%9Atcpdump%20-ni%20eth0%20'ip%20proto%2089'%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么用 ss 查不到 OSPF 的监听？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="OSPF%20%E4%B8%8D%E7%94%A8%20UDP%EF%BC%9B%E8%80%8C%E4%B8%94%20ss%20%E5%8A%A0%20-u%20%E4%B9%9F%E7%85%A7%E6%A0%B7%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%AE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>因为 OSPF 用 UDP 89，而 ss 默认只看 TCP</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Ass%20%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E4%BC%A0%E8%BE%93%E5%B1%82%E7%9A%84%E5%A5%97%E6%8E%A5%E5%AD%97%EF%BC%8COSPF%20%E6%A0%B9%E6%9C%AC%E6%B2%A1%E7%BB%8F%E8%BF%87%E4%BC%A0%E8%BE%93%E5%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 OSPF 不走 TCP/UDP，它是 IP 协议号 89 的协议，而 ss 只列 TCP/UDP 的套接字</span>
+      </button><button class="opt" data-ok="0" data-why="OSPF%20%E6%98%AF%E4%B8%89%E5%B1%82%E8%B7%AF%E7%94%B1%E5%8D%8F%E8%AE%AE%EF%BC%8C%E8%B7%A8%E7%BD%91%E6%AE%B5%E5%B7%A5%E4%BD%9C%EF%BC%8C%E5%92%8C%E4%BA%8C%E5%B1%82%E4%BA%A4%E6%8D%A2%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 OSPF 是二层协议，只在交换机之间跑</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%B3%E4%BD%BF%E5%8A%A0%E4%BA%86%20sudo%EF%BC%8Css%20%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%88%97%E5%87%BA%20OSPF%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%B2%A1%E6%9C%89%E7%AB%AF%E5%8F%A3%E3%80%82">
+        <span class="k">D</span>
+        <span>因为需要 root 才能看到 OSPF 的端口</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="OSPF%20%E7%94%A8%E5%8C%BA%E5%9F%9F%E6%8A%8A%E5%A4%A7%E7%BD%91%E7%BB%9C%E5%88%87%E6%88%90%E5%87%A0%E5%9D%97%EF%BC%9A%E5%9D%97%E5%86%85%E6%B3%9B%E6%B4%AA%E3%80%81%E5%9D%97%E9%97%B4%E6%B1%87%E6%80%BB%E3%80%82area%200%20%E6%98%AF%E5%9D%97%E4%B8%8E%E5%9D%97%E4%B9%8B%E9%97%B4%E7%9A%84%E4%B8%AD%E8%BD%AC%E7%AB%99%EF%BC%8C%E9%9D%9E%E9%AA%A8%E5%B9%B2%E5%8C%BA%E5%9F%9F%E4%B9%8B%E9%97%B4%E7%9A%84%E8%B7%AF%E7%94%B1%E5%BF%85%E9%A1%BB%E7%BB%8F%E5%AE%83%E4%BC%A0%E9%80%92%E3%80%82%E6%89%80%E4%BB%A5%E8%AE%BE%E8%AE%A1%E6%97%B6%E8%A6%81%E4%B9%88%E8%AE%A9%E6%89%80%E6%9C%89%E5%8C%BA%E5%9F%9F%E7%9B%B4%E8%BF%9E%20area%200%EF%BC%8C%E8%A6%81%E4%B9%88%E7%94%A8%E8%99%9A%E9%93%BE%E8%B7%AF%E8%A1%A5%E4%B8%8A%E2%80%94%E2%80%94%E5%90%A6%E5%88%99%E4%BC%9A%E5%87%BA%E7%8E%B0%E2%80%9C%E9%82%BB%E5%B1%85%E6%AD%A3%E5%B8%B8%E4%BD%86%E6%9F%90%E4%BA%9B%E7%BD%91%E6%AE%B5%E5%AD%A6%E4%B8%8D%E5%88%B0%E2%80%9D%E7%9A%84%E6%80%AA%E7%8E%B0%E8%B1%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">OSPF 里的 area 0 是什么？为什么所有区域都要挂在它上面？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E6%98%AF%20OSPF%20%E7%9A%84%E5%88%86%E5%B1%82%E8%A7%84%E5%88%99%EF%BC%8C%E9%81%BF%E5%85%8D%E5%8C%BA%E5%9F%9F%E4%B9%8B%E9%97%B4%E4%B8%A4%E4%B8%A4%E4%BA%92%E9%80%9A%E9%80%A0%E6%88%90%E7%8E%AF%E8%B7%AF%E5%92%8C%E6%97%A0%E7%A9%B7%E7%9A%84%E6%B3%9B%E6%B4%AA%E3%80%82">
+        <span class="k">A</span>
+        <span>它是骨干区域，负责中转区域之间的路由，其它区域必须与它相连，否则区域间路由传不过去</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E6%98%AF%E9%85%8D%E7%BD%AE%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E5%92%8C%20area%200%20%E6%98%AF%E4%B8%8D%E6%98%AF%E9%AA%A8%E5%B9%B2%E5%8C%BA%E5%9F%9F%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>它是存放默认路由的特殊区域，只能有一台路由器</span>
+      </button><button class="opt" data-ok="0" data-why="OSPFv2%20%E5%92%8C%20OSPFv3%20%E9%83%BD%E6%9C%89%E9%AA%A8%E5%B9%B2%E5%8C%BA%E5%9F%9F%E7%9A%84%E6%A6%82%E5%BF%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>它只在 IPv6 的 OSPFv3 里才需要</span>
+      </button><button class="opt" data-ok="0" data-why="DR%20%E6%98%AF%E6%8E%A5%E5%8F%A3%E7%BA%A7%E5%88%AB%E7%9A%84%E9%80%89%E4%B8%BE%EF%BC%8C%E5%92%8C%E5%8C%BA%E5%9F%9F%E7%BC%96%E5%8F%B7%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>它是用来放 DR 备份的区域，普通流量不走这里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2289%22%5D" data-explain="OSPF%20%E6%98%AF%20IP%20%E5%8D%8F%E8%AE%AE%E5%8F%B7%2089%20%E7%9A%84%E5%8D%8F%E8%AE%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%87%E6%BB%A4%E5%99%A8%E5%86%99%20ip%20proto%2089%E3%80%82%E6%8A%93%E5%88%B0%20Hello%20%E6%8A%A5%E6%96%87%E8%83%BD%E7%9B%B4%E6%8E%A5%E7%9C%8B%E5%88%B0%E5%AE%83%E5%8F%91%E7%BB%99%20224.0.0.5%20%E8%BF%99%E4%B8%AA%E7%BB%84%E6%92%AD%E5%9C%B0%E5%9D%80%E3%80%81Hello%20%E9%97%B4%E9%9A%94%2010%20%E7%A7%92%E3%80%81Dead%20%E9%97%B4%E9%9A%94%2040%20%E7%A7%92%EF%BC%8C%E8%BF%99%E4%BA%9B%E6%AD%A3%E6%98%AF%E5%88%A4%E6%96%AD%E9%82%BB%E5%B1%85%E5%85%B3%E7%B3%BB%E8%83%BD%E4%B8%8D%E8%83%BD%E5%BB%BA%E8%B5%B7%E6%9D%A5%E7%9A%84%E5%85%B3%E9%94%AE%E5%AD%97%E6%AE%B5%E3%80%82%E6%8A%93%E5%8C%85%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%BD%91%E6%AE%B5%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想抓两个 OSPF 报文，横线处填 IP 协议号。</div>
+  <pre class="ex-code"><code>sudo tcpdump -ni eth0 -c 2 'ip proto ____' </code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>和 /etc/protocols 里 ospf 那一行的第二列是同一个数字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="port%2089%20%E6%98%AF%20TCP%2FUDP%20%E7%9A%84%E7%AB%AF%E5%8F%A3%E8%AF%AD%E6%B3%95%EF%BC%8C%E8%80%8C%20OSPF%20%E6%B2%A1%E6%9C%89%E7%AB%AF%E5%8F%A3%EF%BC%9A%E5%AE%83%E6%98%AF%20IP%20%E5%8D%8F%E8%AE%AE%E5%8F%B7%2089%E3%80%82tcpdump%20%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B0%B8%E8%BF%9C%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%80%E6%9D%A1%E8%BE%93%E5%87%BA%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E8%AF%AD%E6%B3%95%E5%AF%B9%E3%80%81%E8%AF%AD%E4%B9%89%E9%94%99%E2%80%9D%E7%9A%84%E8%BF%87%E6%BB%A4%E5%99%A8%E6%9C%80%E8%B4%B9%E6%97%B6%E9%97%B4%EF%BC%8C%E5%88%A4%E6%96%AD%E6%96%B9%E6%B3%95%E6%98%AF%E5%85%88%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E8%BF%99%E4%B8%AA%E5%8D%8F%E8%AE%AE%E5%88%B0%E5%BA%95%E6%9C%89%E6%B2%A1%E6%9C%89%E4%BC%A0%E8%BE%93%E5%B1%82%E7%AB%AF%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想抓 OSPF 报文，却一个都没抓到，请改对过滤器。</div>
+  <pre class="ex-code"><code>sudo tcpdump -ni eth0 -c 2 'port 89' </code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -ni eth0 -c 2 'ip proto 89' </code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>BGP 与自治系统：运营商之间的外交协议</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># 1 本机有没有 BGP 会话: 没有就是 0 行
+ss -tn state established '( sport = :179 or dport = :179 )' | wc -l
+
+# 2 1.1.1.1 属于哪个 AS / 哪个前缀
+dig +short txt 1.1.1.1.origin.asn.cymru.com
+
+# 3 13335 这个 AS 是谁的
+dig +short txt 13335.asn.cymru.com</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>0
+&quot;13335 | 1.1.1.0/24 | US | arin | 2011-08-11&quot;
+&quot;13335 | US | arin | 1999-01-04 | CLOUDFLARENET, US&quot;</code></div>
+  </div></div>
+  
+  <p class="prose">先讲自治系统（Autonomous System，AS）：一个由单一机构管理、内部跑同一套路由策略的网络，就是一个 AS。人话：一个“国家”，国内自己修路，跨国走外交。每个公网 AS 有一个编号，叫 AS 号（ASN），由区域互联网注册机构（RIR，亚太是 APNIC）分配，全世界唯一。</p>
+    <p class="prose">AS 号有范围：2 字节的 1 到 65535，其中 64512 到 65534 是私有 AS 号，只能内部用、不上公网；4 字节号段解决不够用的问题，其中 4200000000 到 4294967294 是私有。今天公网上活跃的 AS 号在七万个左右。</p>
+    <p class="prose">为什么需要 BGP（Border Gateway Protocol，边界网关协议）？因为互联网不是一张大网，而是几万个 AS 拼起来的。RIP、OSPF 都只在“自己家里”有效，谁也不会把内部拓扑交给邻居；跨 AS 需要一个只说“我这边哪些网段可达、经过哪些 AS”的协议，这就是 BGP。</p>
+    <p class="prose">BGP 是路径矢量协议。它的通告里带一份 AS_PATH 清单，记录这条路由一路经过了哪些 AS。收到通告先做一件事：如果 AS_PATH 里已经有我自己的 AS 号，说明这条路绕回我了，直接丢掉——这就是它天然的防环机制。人话：信里写着“已经路过哪些国家”，看到自己的名字就说明这封信绕回来了。</p>
+    <p class="prose">BGP 选路看策略，不看带宽。可比的项很多：Weight、LOCAL_PREF、是否本地始发、AS_PATH 长度、MED、eBGP 优于 iBGP、下一跳最近……很多运营商宁可走 AS_PATH 更长但结算更便宜的路。人话：不是最近的路，是合约上最划算的路。</p>
+    <p class="prose">两种会话：eBGP 是不同 AS 之间的（通常直连，Cisco 默认 TTL 1，不直连要配 multihop）；iBGP 是同一 AS 内部传递外部路由用的，下一跳不改变，要求全互联或者部署路由反射器（route reflector）。</p>
+    <p class="prose">工程特点：BGP 用 TCP 179 建长连接，只发增量更新（不像 RIP 每 30 秒刷全表），所以表再大也不吵；代价是配置复杂、收敛以秒到分钟计，一旦策略写错，影响范围是整个 AS。</p>
+    <p class="prose">谁需要 AS 号和 BGP？单出口接一个运营商的小公司不需要，一条静态默认路由就够了；双出口、多运营商、要自己决定进出的流量走向、或者要给客户当上游，才需要 BGP，公网 AS 号要向 RIR 申请（也可以先用运营商给的私有号过渡）。</p>
+    <p class="prose">查 AS 归属有个巧办法：Team Cymru 把 whois 数据做成了 DNS 记录。查一个 IP 属于哪个 AS，就查“IP.origin.asn.cymru.com”的 TXT 记录；查一个 AS 属于谁，就查“AS号.asn.cymru.com”。返回的格式是“AS 号 | 前缀 | 国家 | 注册机构 | 分配日期”，最后那段日期来自注册库，会随数据更新，做题不必记具体日期。</p>
+    <p class="prose">安全：BGP 的著名风险是前缀劫持——把别人的网段宣告成自己的，流量就流到这边来。缓解手段有 RPKI/ROA 校验来源、前缀过滤、max-prefix 限制。相关实验只在你自己拥有的 AS 或实验环境里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AS 是一个机构管理、内部一套路由策略的网络，公网 AS 号全球唯一，私有号段 64512 到 65534</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>BGP 是路径矢量协议，AS_PATH 里出现自己的 AS 号就丢弃，天然防环</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>BGP 按策略选路（Weight、LOCAL_PREF、AS_PATH 长度、MED 等），不是按带宽</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>eBGP 跨 AS，iBGP 在域内传外部路由，需要全互联或路由反射器</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>BGP 跑在 TCP 179 上，只发增量更新，收敛以秒到分钟计</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>单出口不需要 BGP；双出口、多运营商、要给客户当上游才需要 AS 号</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%2213335%20%7C%201.1.1.0%2F24%20%7C%20US%20%7C%20arin%20%7C%202011-08-11%22" data-explain="%E7%AC%AC%E4%B8%80%E6%AE%B5%2013335%20%E6%98%AF%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E6%89%80%E5%B1%9E%E7%9A%84%20AS%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AE%B5%201.1.1.0%2F24%20%E6%98%AF%E5%8C%85%E5%90%AB%E5%AE%83%E7%9A%84%E5%89%8D%E7%BC%80%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%98%AF%E5%9B%BD%E5%AE%B6%E3%80%81%E6%B3%A8%E5%86%8C%E6%9C%BA%E6%9E%84%E5%92%8C%E5%88%86%E9%85%8D%E6%97%A5%E6%9C%9F%E3%80%82%E7%9C%8B%E5%88%B0%2013335%20%E4%BD%A0%E5%86%8D%E6%9F%A5%20AS%20%E5%90%8D%E5%AD%97%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E8%BF%99%E6%98%AF%20Cloudflare%20%E7%9A%84%E7%BD%91%E6%AE%B5%E3%80%82%E8%BF%99%E6%9D%A1%E6%8A%80%E5%B7%A7%E5%9C%A8%E5%88%86%E6%9E%90%E9%99%8C%E7%94%9F%E6%B5%81%E9%87%8F%E3%80%81%E5%88%A4%E6%96%AD%E6%9F%90%E4%B8%AA%20IP%20%E5%BD%92%E8%B0%81%E7%AE%A1%E6%97%B6%E9%9D%9E%E5%B8%B8%E5%A5%BD%E7%94%A8%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E7%94%A8%E8%A3%85%20whois%20%E5%B7%A5%E5%85%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条查 1.1.1.1 归属的命令打印什么？（TXT 记录的内容会带引号）</div>
+  <pre class="ex-code"><code>dig +short txt 1.1.1.1.origin.asn.cymru.com</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>返回的是一整条 TXT 字符串，字段之间用竖线分隔，第一段就是 AS 号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="AS_PATH%20%E9%87%8C%E5%B7%B2%E7%BB%8F%E6%9C%89%2064510%2C%20%E4%B8%A2%E5%BC%83%E8%BF%99%E6%9D%A1%E9%80%9A%E5%91%8A" data-explain="AS_PATH%20%E9%87%8C%E5%87%BA%E7%8E%B0%E4%BA%86%E6%9C%AC%E6%9C%BA%E8%87%AA%E5%B7%B1%E7%9A%84%20AS%20%E5%8F%B7%2064510%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E6%9D%A1%E8%B7%AF%E7%94%B1%E5%B7%B2%E7%BB%8F%E7%BB%95%E8%BF%87%E4%B8%80%E5%9C%88%E5%9B%9E%E6%9D%A5%E4%BA%86%EF%BC%8C%E6%8C%89%20BGP%20%E8%A7%84%E5%88%99%E5%BF%85%E9%A1%BB%E4%B8%A2%E6%8E%89%E3%80%82%E4%B9%8B%E6%89%80%E4%BB%A5%E8%A6%81%E5%9C%A8%E4%B8%A4%E8%BE%B9%E8%A1%A5%E7%A9%BA%E6%A0%BC%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E9%81%BF%E5%85%8D%206451%20%E8%AF%AF%E5%8C%B9%E9%85%8D%2064510%20%E8%BF%99%E7%B1%BB%E2%80%9C%E9%83%A8%E5%88%86%E7%9B%B8%E5%90%8C%E2%80%9D%E7%9A%84%E6%83%85%E5%86%B5%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E8%A7%A3%E6%9E%90%E6%96%87%E6%9C%AC%E6%97%B6%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机 AS 号是 64510，收到一条 AS_PATH 是 64500 64510 64520 的通告，下面脚本打印什么？</div>
+  <pre class="ex-code"><code>path=&quot;64500 64510 64520&quot;
+me=64510
+case &quot; $path &quot; in
+  *&quot; $me &quot;*) echo &quot;AS_PATH 里已经有 $me, 丢弃这条通告&quot; ;;
+  *) echo &quot;接受这条通告&quot; ;;
+esac</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>技巧是把两边各补一个空格，这样 *&quot; $me &quot;* 才能精确匹配到完整的 AS 号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B7%AF%E5%BE%84%E7%9F%A2%E9%87%8F%E7%9A%84%E7%B2%BE%E9%AB%93%E5%B0%B1%E6%98%AF%E2%80%9C%E6%8A%8A%E8%B5%B0%E8%BF%87%E7%9A%84%E8%B7%AF%E7%BA%BF%E5%86%99%E8%BF%9B%E9%80%9A%E5%91%8A%E2%80%9D%E3%80%82%E6%AF%8F%E4%B8%AA%20AS%20%E5%BE%80%E5%A4%96%E5%8F%91%E6%97%B6%E6%8A%8A%E8%87%AA%E5%B7%B1%E7%9A%84%20AS%20%E5%8F%B7%E5%8A%A0%E5%9C%A8%20AS_PATH%20%E6%9C%80%E5%89%8D%E9%9D%A2%EF%BC%8C%E6%94%B6%E5%88%B0%E7%9A%84%E4%BA%BA%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E8%BF%99%E6%9D%A1%E8%B7%AF%E7%94%B1%E7%BB%8F%E6%B2%A1%E7%BB%8F%E8%BF%87%E8%87%AA%E5%B7%B1%E3%80%82%E8%BF%99%E6%AF%94%E8%B7%9D%E7%A6%BB%E7%9F%A2%E9%87%8F%E7%9A%84%E8%AE%A1%E6%95%B0%E5%88%B0%E6%97%A0%E7%A9%B7%E5%B9%B2%E8%84%86%E5%BE%97%E5%A4%9A%E2%80%94%E2%80%94%E4%B8%8D%E9%9C%80%E8%A6%81%E7%AD%89%E5%88%B0%E6%95%B0%E5%AD%97%E6%B6%A8%E5%88%B0%E4%B8%8A%E9%99%90%E6%89%8D%E5%8F%91%E7%8E%B0%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">BGP 靠什么机制天然防环？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="15%20%E8%B7%B3%E4%B8%8A%E9%99%90%E6%98%AF%20RIP%20%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8CBGP%20%E4%B8%8D%E6%95%B0%E8%B7%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>靠跳数上限 15，超过就丢弃</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%B7%AF%E5%BE%84%E7%9F%A2%E9%87%8F%E5%8D%8F%E8%AE%AE%E6%8A%8A%E2%80%9C%E8%B5%B0%E8%BF%87%E7%9A%84%E8%B7%AF%E7%BA%BF%E2%80%9D%E5%86%99%E8%BF%9B%E9%80%9A%E5%91%8A%EF%BC%8C%E7%BB%95%E5%9B%9E%E6%9D%A5%E7%9A%84%E8%B7%AF%E7%94%B1%E4%B8%80%E7%9C%8B%E5%B0%B1%E8%83%BD%E8%AE%A4%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>靠 AS_PATH：通告里记录经过的 AS 号，收到时发现自己的 AS 号在里面就丢弃</span>
+      </button><button class="opt" data-ok="0" data-why="TCP%20%E5%8F%AA%E4%BF%9D%E8%AF%81%E8%BF%99%E6%9D%A1%E4%BC%9A%E8%AF%9D%E7%9A%84%E6%B6%88%E6%81%AF%E5%8F%AF%E9%9D%A0%EF%BC%8C%E9%98%B2%E7%8E%AF%E6%98%AF%E8%B7%AF%E7%94%B1%E5%86%85%E5%AE%B9%E5%B1%82%E9%9D%A2%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>靠 TCP 179 的连接状态，断开就认为环路解除</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AE%A4%E8%AF%81%E9%98%B2%E7%9A%84%E6%98%AF%E4%BC%AA%E9%80%A0%E9%82%BB%E5%B1%85%E5%92%8C%E4%BC%AA%E9%80%A0%E6%8A%A5%E6%96%87%EF%BC%8C%E5%92%8C%E7%8E%AF%E8%B7%AF%E5%88%A4%E6%96%AD%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>靠 MD5 认证，验签不过就是环路</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%9A%E4%BD%A0%E8%A6%81%E4%B8%8D%E8%A6%81%E5%8F%82%E4%B8%8E%E8%B7%A8%20AS%20%E7%9A%84%E8%B7%AF%E7%94%B1%E5%86%B3%E7%AD%96%E3%80%82%E5%8D%95%E5%87%BA%E5%8F%A3%E5%B0%B1%E6%98%AF%E2%80%9C%E5%85%A8%E4%BA%A4%E7%BB%99%E8%BF%90%E8%90%A5%E5%95%86%E2%80%9D%EF%BC%8C%E9%9D%99%E6%80%81%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E6%9C%80%E7%9C%81%E4%BA%8B%E3%80%82%E4%B8%80%E6%97%A6%E6%9C%89%E7%AC%AC%E4%BA%8C%E4%B8%AA%E8%BF%90%E8%90%A5%E5%95%86%E3%80%81%E8%A6%81%E6%8C%89%E5%B8%A6%E5%AE%BD%E6%88%96%E6%88%90%E6%9C%AC%E5%88%86%E6%B5%81%E3%80%81%E8%A6%81%E5%9C%A8%E4%B8%80%E6%9D%A1%E7%BA%BF%E6%96%AD%E6%8E%89%E6%97%B6%E8%87%AA%E5%8A%A8%E5%88%87%E8%BF%87%E5%8E%BB%EF%BC%8C%E6%89%8D%E9%9C%80%E8%A6%81%20BGP%EF%BC%9B%E8%80%8C%E8%A6%81%E5%9C%A8%E5%85%AC%E7%BD%91%E7%94%A8%20BGP%20%E9%80%9A%E5%91%8A%E8%87%AA%E5%B7%B1%E7%9A%84%E7%BD%91%E6%AE%B5%EF%BC%8C%E5%B0%B1%E5%BE%97%E6%9C%89%20RIR%20%E5%88%86%E9%85%8D%E7%9A%84%E5%85%AC%E7%BD%91%20AS%20%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一家公司只有一个运营商出口，需要申请 AS 号上 BGP 吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E5%85%AC%E5%8F%B8%E9%83%BD%E5%9C%A8%E8%BF%90%E8%90%A5%E5%95%86%E5%90%8E%E9%9D%A2%E7%94%A8%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%E5%8A%A0%20NAT%EF%BC%8C%E8%BF%9E%E5%85%AC%E7%BD%91%20AS%20%E5%8F%B7%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82">
+        <span class="k">A</span>
+        <span>必须，任何连上互联网的网络都要有 AS 号</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8D%95%E5%87%BA%E5%8F%A3%E5%8F%AA%E5%85%B3%E5%BF%83%E2%80%9C%E5%87%BA%E5%8E%BB%E5%BE%80%E5%93%AA%E8%B5%B0%E2%80%9D%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E5%8F%82%E4%B8%8E%E5%85%A8%E7%90%83%E9%80%89%E8%B7%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>不需要，一条静态默认路由指向运营商就够；AS 号是在需要和别的 AS 交换路由时才要的</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E5%90%A6%E8%AE%BF%E9%97%AE%E4%BA%92%E8%81%94%E7%BD%91%E5%8F%96%E5%86%B3%E4%BA%8E%E5%9C%B0%E5%9D%80%E8%BD%AC%E6%8D%A2%E5%92%8C%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%92%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20AS%20%E5%8F%B7%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>需要，否则内部网段无法访问互联网</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%A7%81%E6%9C%89%20AS%20%E5%8F%B7%E5%8F%AA%E8%83%BD%E5%9C%A8%E5%86%85%E9%83%A8%E4%BD%BF%E7%94%A8%EF%BC%8C%E5%85%AC%E7%BD%91%E4%B8%8A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%8E%A5%E5%8F%97%E3%80%82">
+        <span class="k">D</span>
+        <span>需要，但可以随便用私有 AS 号上公网</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22179%22%5D" data-explain="BGP%20%E7%94%A8%20TCP%20179%20%E5%BB%BA%E4%B8%80%E6%9D%A1%E9%95%BF%E8%BF%9E%E6%8E%A5%EF%BC%8C%E6%89%80%E6%9C%89%E6%9B%B4%E6%96%B0%E3%80%81%E4%BF%9D%E6%B4%BB%E9%83%BD%E5%9C%A8%E8%BF%99%E6%9D%A1%E8%BF%9E%E6%8E%A5%E4%B8%8A%E8%B5%B0%EF%BC%8C%E6%89%80%E4%BB%A5%20ss%20%E9%87%8C%E7%9C%8B%E5%BE%97%E5%88%B0%E5%AE%83%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E5%AE%83%E8%B7%9F%20OSPF%20%E6%9C%80%E5%A4%A7%E7%9A%84%E4%B8%8D%E5%90%8C%EF%BC%88OSPF%20%E8%BF%9E%E7%AB%AF%E5%8F%A3%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%89%E3%80%82%E7%9C%8B%E5%88%B0%20dport%20%E6%98%AF%20179%20%E7%9A%84%E8%BF%9E%E6%8E%A5%EF%BC%8C%E5%9F%BA%E6%9C%AC%E5%8F%AF%E4%BB%A5%E7%A1%AE%E5%AE%9A%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%9C%A8%E8%B7%91%20BGP%20%E6%88%96%E8%80%85%E8%A2%AB%E5%88%AB%E7%9A%84%20AS%20%E5%B0%9D%E8%AF%95%E5%BB%BA%E7%AB%8B%20BGP%20%E4%BC%9A%E8%AF%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想列出本机和邻居建立的 BGP 会话，横线处填 BGP 用的 TCP 端口。</div>
+  <pre class="ex-code"><code>ss -tn state established '( dport = :____ )' </code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三位数，比 RIP 的 520 小，比 SSH 的 22 大。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="grep%20'%3A179'%20%E6%98%AF%E5%9C%A8%E6%95%B4%E8%A1%8C%E6%96%87%E6%9C%AC%E9%87%8C%E6%89%BE%E5%AD%90%E4%B8%B2%EF%BC%8C%E6%9C%AC%E6%9C%BA%E7%AB%AF%E5%8F%A3%2017900%E3%80%8117901%20%E8%BF%99%E4%BA%9B%E9%83%BD%E4%BC%9A%E8%A2%AB%E7%AE%97%E8%BF%9B%E6%9D%A5%EF%BC%9B%E8%80%8C%E4%B8%94%E5%AE%83%E4%B8%8D%E5%8C%BA%E5%88%86%E6%9C%AC%E5%9C%B0%E7%AB%AF%E5%8F%A3%E5%92%8C%E8%BF%9C%E7%AB%AF%E7%AB%AF%E5%8F%A3%E3%80%82ss%20%E8%87%AA%E5%B8%A6%E8%BF%87%E6%BB%A4%E8%A1%A8%E8%BE%BE%E5%BC%8F%EF%BC%9Asport%20%E6%98%AF%E6%9C%AC%E6%9C%BA%E7%AB%AF%E5%8F%A3%E3%80%81dport%20%E6%98%AF%E5%AF%B9%E6%96%B9%E7%AB%AF%E5%8F%A3%EF%BC%8C%3A179%20%E9%87%8C%E7%9A%84%E5%86%92%E5%8F%B7%E8%A1%A8%E7%A4%BA%E8%BF%99%E6%98%AF%E7%AB%AF%E5%8F%A3%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%90%8D%EF%BC%8C%E5%86%8D%E5%8A%A0%20state%20established%20%E5%8F%AA%E7%95%99%E5%B7%B2%E5%BB%BA%E7%AB%8B%E7%9A%84%E8%BF%9E%E6%8E%A5%E3%80%82%E7%94%A8%E5%B7%A5%E5%85%B7%E8%87%AA%E5%B8%A6%E7%9A%84%E8%BF%87%E6%BB%A4%EF%BC%8C%E6%AF%94%E4%BA%8B%E5%90%8E%20grep%20%E6%96%87%E6%9C%AC%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想列出 BGP 会话，但它既可能把端口 17900 这种连接也算进来，又分不清自己是被连还是主动连，请用 ss 的过滤表达式改对。</div>
+  <pre class="ex-code"><code>ss -tn | grep ':179' </code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ss -tn state established '( sport = :179 or dport = :179 )' </code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>静态路由：什么时候该人手写，三层网络怎么选</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code># 1 默认路由: 0.0.0.0/0 的意思是 其它所有网段 都交给 192.168.1.1
+ip route show default
+
+# 2 手写一条静态路由: 去 10.20.0.0/16 交给 192.168.1.1
+sudo ip route add 10.20.0.0/16 via 192.168.1.1 metric 100
+ip route show 10.20.0.0/16
+
+# 3 内核最后选了哪条路
+ip route get 10.20.5.7</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>default via 192.168.1.1 dev wlp2s0 proto dhcp metric 600
+10.20.0.0/16 via 192.168.1.1 dev wlp2s0 proto static metric 100
+10.20.5.7 via 192.168.1.1 dev wlp2s0 src 192.168.1.23 uid 1000
+    cache</code></div>
+  </div></div>
+  
+  <p class="prose">前面讲了三套动态协议，但真实网络里最常用的一条路由，恰恰是人手写的默认路由。静态路由（static route）就是人明确告诉内核：“要去这个网段，交给这个下一跳”。在 Linux 上就是一条 ip route add。</p>
+    <p class="prose">优点很实在：不占 CPU、不发报文、不抖、可预测，而且能精确控制走向（只允许走某条链路，这在安全合规里是硬要求）。排障时静态路由也是最好解释的那种——表里每一行都能对上谁写的、为什么写。</p>
+    <p class="prose">缺点同样实在：拓扑一变就得人改，改慢了就是黑洞（把流量指向一个不存在的下一跳，包静静地消失）；条目一多维护不住；没有自动故障切换——想留备份得配浮动静态路由（同一个目的网段写两条，优先级低的当备份，主路由消失才顶上）。</p>
+    <p class="prose">优先级：Cisco 设备上叫管理距离（AD，administrative distance），数值越小越可信——直连 0、静态 1、OSPF 110、RIP 120、不可信 255。Linux 里没有 AD 这个概念，它用 metric（度量值）比较同一条前缀的不同来源，数值小的优先。人话：谁的话更可信，就听更可信的那个。</p>
+    <p class="prose">该用静态的五种典型场景：一是末梢网络（只有一条出口，一条默认路由解决一切）；二是默认路由指向 ISP（小公司最常见）；三是临时调试或迁移期，先钉死一条路观察；四是安全策略要求流量必须走指定链路；五是设备太少、拓扑几年不变，动态协议的成本反而更高。</p>
+    <p class="prose">反过来说，只要出现“网段数量多”“有多条路径且要求自动切换”“拓扑经常变”这三条里的任意一条，静态路由就开始拖后腿，该上 OSPF 了。</p>
+    <p class="prose">现在把三层网络完整过一遍。接入层是二层交换机，按 VLAN 分网段，不跑路由；汇聚层放三层交换机，做各 VLAN 的网关，VLAN 之间靠直连路由（VLAN 接口本身就在表里）或少量静态路由解决；核心层跑 OSPF，把汇聚层所有网段都收进来，任何一条链路断了都能绕；出口路由器上写一条默认路由指向 ISP，内部网段在 NAT 后面根本不用对外通告。</p>
+    <p class="prose">分支和出口怎么选：小型分支只有一条线，静态默认路由足够，回程在总部写一条静态明细；大型分支或多运营商出口，就要 OSPF（域内）甚至 BGP（跨运营商）；只有当你需要和不同 AS 交换路由，或者要自己决定“从哪个运营商出去”时，才需要申请 AS 号上 BGP。</p>
+    <p class="prose">最后是两个动作习惯：改路由前先 ip route show 存一份，改完用 ip route get &lt;目标&gt; 验证内核到底选了哪条，再用 traceroute 看实际路径。这两步能把 90% 的“路由配了但不生效”当场定位。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>静态路由是人手写的固定条目，零开销、可预测、能精确控制路径</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>它不会自动适应变化，配错就是黑洞；备份要靠浮动静态路由</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>优先级：Cisco 叫管理距离 AD（直连 0、静态 1、OSPF 110、RIP 120），Linux 用 metric 比大小</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>末梢网络、单出口默认路由、临时调试、安全固定路径、超小网络，这五种该用静态</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三层网络：接入二层分 VLAN，汇聚做网关，核心跑 OSPF，出口一条默认路由指向 ISP</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>小分支用静态默认路由，多运营商或跨 AS 才需要 BGP 和 AS 号</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E8%B5%B0%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%20(metric%20100)" data-explain="%E5%90%8C%E4%B8%80%E6%9D%A1%E7%9B%AE%E7%9A%84%E7%BD%91%E6%AE%B5%E5%87%BA%E7%8E%B0%E4%B8%A4%E4%B8%AA%E6%9D%A5%E6%BA%90%E6%97%B6%EF%BC%8C%E5%86%85%E6%A0%B8%E6%AF%94%E8%BE%83%20metric%EF%BC%8C%E5%8F%96%E5%B0%8F%E7%9A%84%E9%82%A3%E6%9D%A1%E3%80%82100%20%E5%B0%8F%E4%BA%8E%20110%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B5%B0%E9%9D%99%E6%80%81%E3%80%82Cisco%20%E8%AE%BE%E5%A4%87%E4%B8%8A%E5%AF%B9%E5%BA%94%E7%9A%84%E6%98%AF%E7%AE%A1%E7%90%86%E8%B7%9D%E7%A6%BB%EF%BC%9A%E9%9D%99%E6%80%81%201%E3%80%81OSPF%20110%EF%BC%8C%E7%BB%93%E8%AE%BA%E4%B8%80%E6%A0%B7%E2%80%94%E2%80%94%E9%9D%99%E6%80%81%E6%9B%B4%E5%8F%AF%E4%BF%A1%E3%80%82%E8%BF%99%E4%B8%AA%E6%9C%BA%E5%88%B6%E5%88%9A%E5%A5%BD%E5%8F%AF%E4%BB%A5%E7%94%A8%E6%9D%A5%E5%81%9A%E5%A4%87%E4%BB%BD%EF%BC%9A%E4%B8%BB%E8%B7%AF%E7%94%B1%E7%94%A8%E9%9D%99%E6%80%81%EF%BC%8C%E5%A4%87%E4%BB%BD%E5%86%99%E4%B8%80%E6%9D%A1%20metric%20%E6%9B%B4%E5%A4%A7%E7%9A%84%EF%BC%8C%E4%B8%BB%E8%B7%AF%E7%94%B1%E4%B8%80%E6%B6%88%E5%A4%B1%E5%A4%87%E4%BB%BD%E7%AB%8B%E5%88%BB%E9%A1%B6%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一条前缀既有静态路由又有 OSPF 学来的路由，下面这段模拟内核怎么选，会打印什么？</div>
+  <pre class="ex-code"><code>static_metric=100
+ospf_metric=110
+if [ &quot;$static_metric&quot; -lt &quot;$ospf_metric&quot; ]; then
+  echo &quot;走静态路由 (metric $static_metric)&quot;
+else
+  echo &quot;走 OSPF (metric $ospf_metric)&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>数值小的优先，100 比 110 小。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="10.20.0.0%2F16%20192.168.1.1" data-explain="%E5%8F%96%E7%AC%AC%E4%B8%80%E5%88%97%E5%92%8C%E7%AC%AC%E4%B8%89%E5%88%97%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%BE%97%E5%88%B0%E2%80%9C%E5%8E%BB%E5%93%AA%E4%B8%AA%E7%BD%91%E6%AE%B5%E3%80%81%E4%BA%A4%E7%BB%99%E8%B0%81%E2%80%9D%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E6%8A%8A%E8%B7%AF%E7%94%B1%E8%A1%A8%E6%95%B4%E7%90%86%E6%88%90%E6%B8%85%E5%8D%95%E6%97%B6%E6%9C%80%E5%B8%B8%E5%86%99%E7%9A%84%20awk%E3%80%82%E6%B3%A8%E6%84%8F%E7%AC%AC%E4%BA%8C%E5%88%97%20via%20%E7%9A%84%E5%AD%98%E5%9C%A8%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E6%9D%A1%E6%98%AF%E2%80%9C%E7%BB%8F%E4%B8%8B%E4%B8%80%E8%B7%B3%E2%80%9D%E7%9A%84%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%A6%82%E6%9E%9C%E5%8F%AA%E5%86%99%20dev%20%E6%B2%A1%E6%9C%89%20via%EF%BC%8C%E9%82%A3%E6%98%AF%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E7%BB%8F%E8%BF%87%E5%88%AB%E7%9A%84%E8%B7%AF%E7%94%B1%E5%99%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">路由表里有 10.20.0.0/16 via 192.168.1.1 dev wlp2s0 proto static metric 100 这一行，下面命令打印什么？</div>
+  <pre class="ex-code"><code>ip route show 10.20.0.0/16 | awk '{print $1, $3}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一列是目的网段，第二列是 via，第三列就是下一跳地址。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%9B%9E%E5%88%B0%E4%B8%89%E5%8F%A5%E8%AF%9D%EF%BC%9A%E7%BD%91%E6%AE%B5%E5%A4%9A%E4%B8%8D%E5%A4%9A%E3%80%81%E5%8F%98%E5%8C%96%E9%A2%91%E4%B8%8D%E9%A2%91%E7%B9%81%E3%80%81%E8%A6%81%E4%B8%8D%E8%A6%81%E8%87%AA%E5%8A%A8%E5%88%87%E6%8D%A2%E3%80%82%E4%B8%89%E6%9D%A1%E9%83%BD%E6%98%AF%E2%80%9C%E4%B8%8D%E2%80%9D%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%8C%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E5%8F%8D%E8%80%8C%E6%AF%94%E5%8A%A8%E6%80%81%E5%8D%8F%E8%AE%AE%E6%9B%B4%E5%A5%BD%E2%80%94%E2%80%94%E5%AE%83%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E4%B8%80%E6%AC%A1%E5%8D%8F%E8%AE%AE%E6%8A%96%E5%8A%A8%E6%8A%8A%E8%B7%AF%E7%94%B1%E8%A1%A8%E6%90%85%E4%B9%B1%EF%BC%8C%E6%8E%92%E9%9A%9C%E6%97%B6%E4%B9%9F%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%BE%97%E6%87%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种情况最该用静态路由？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%80%E4%B8%8D%E8%AF%A5%E7%94%A8%E9%9D%99%E6%80%81%E7%9A%84%E5%9C%BA%E6%99%AF%EF%BC%9A%E6%94%B9%E4%B8%80%E6%AC%A1%E6%BC%8F%E4%B8%80%E6%AC%A1%E5%B0%B1%E6%98%AF%E9%BB%91%E6%B4%9E%EF%BC%8C%E8%BF%98%E6%B2%A1%E6%9C%89%E8%87%AA%E5%8A%A8%E5%88%87%E6%8D%A2%E3%80%82">
+        <span class="k">A</span>
+        <span>总部与两个分支之间网段经常调整，要求链路断了自动切换</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%87%BA%E5%8F%A3%E5%94%AF%E4%B8%80%E3%80%81%E6%96%B9%E5%90%91%E7%A1%AE%E5%AE%9A%EF%BC%8C%E4%B8%80%E6%9D%A1%E9%9D%99%E6%80%81%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E6%9C%80%E7%9C%81%E4%BA%8B%E4%B9%9F%E6%9C%80%E5%8F%AF%E9%9D%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>只有一条运营商出口的小网络，用一条默认路由把其它流量全交给 ISP</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20BGP%20%E7%9A%84%E9%A2%86%E5%9F%9F%EF%BC%8C%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E8%A1%A8%E8%BE%BE%E4%B8%8D%E4%BA%86%E7%AD%96%E7%95%A5%E5%92%8C%E8%B7%A8%20AS%20%E9%80%89%E8%B7%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>运营商骨干网，要按商业策略决定流量走哪个 AS</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20OSPF%20%E7%9A%84%E5%85%B8%E5%9E%8B%E5%9C%BA%E6%99%AF%EF%BC%8C%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E5%81%9A%E4%B8%8D%E5%88%B0%E8%87%AA%E5%8A%A8%E6%94%B6%E6%95%9B%E3%80%82">
+        <span class="k">D</span>
+        <span>几十个网段、多条冗余链路，要求秒级收敛</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E9%94%99%E8%B5%B7%E6%9D%A5%E6%9C%80%E5%AE%89%E9%9D%99%EF%BC%9A%E5%8C%85%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E4%B8%8B%E4%B8%80%E8%B7%B3%E6%B2%A1%E6%9C%89%E5%AF%B9%E5%BA%94%E7%BD%91%E7%BB%9C%EF%BC%8C%E6%88%96%E8%80%85%E5%AF%B9%E7%AB%AF%E6%B2%A1%E6%9C%89%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%B0%B1%E6%98%AF%E4%B8%A2%E5%8C%85%EF%BC%8C%E8%80%8C%E4%BD%A0%20ping%20%E5%88%B0%E7%9A%84%E5%8F%AA%E6%98%AF%E4%B8%80%E4%B8%AA%E8%B6%85%E6%97%B6%E3%80%82%E6%89%80%E4%BB%A5%E9%85%8D%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E5%BF%85%E9%A1%BB%E4%B8%A4%E5%A4%B4%E9%83%BD%E7%9C%8B%E2%80%94%E2%80%94%E6%AD%A3%E6%96%B9%E5%90%91%E5%86%99%E4%BA%86%EF%BC%8C%E5%9B%9E%E6%96%B9%E5%90%91%E4%B9%9F%E5%BE%97%E5%86%99%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E5%90%8E%E9%9D%A2%E5%AE%9E%E9%AA%8C%E9%87%8C%E8%A6%81%E9%AA%8C%E8%AF%81%E7%9A%84%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">静态路由最典型的坑是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%8F%91%E6%8A%A5%E6%96%87%EF%BC%8C%E4%B8%8D%E5%8D%A0%E5%B8%A6%E5%AE%BD%E3%80%82">
+        <span class="k">A</span>
+        <span>它会占用大量带宽，把链路跑满</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%B2%A1%E6%9C%89%E5%8D%8F%E8%AE%AE%E6%9D%A5%E5%8F%91%E7%8E%B0%E5%92%8C%E7%BA%A0%E6%AD%A3%EF%BC%8C%E9%94%99%E4%BA%86%E5%8F%AA%E8%83%BD%E7%AD%89%E4%BA%BA%E5%8F%91%E7%8E%B0%EF%BC%8C%E8%80%8C%E4%B8%94%E7%97%87%E7%8A%B6%E5%B8%B8%E5%B8%B8%E6%98%AF%E2%80%9C%E4%B8%A2%E5%8C%85%E4%BD%86%E4%B8%8D%E6%8A%A5%E9%94%99%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>拓扑变了没人改，或者下一跳写错，流量就被悄悄丢掉，形成黑洞</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E5%8F%AF%E4%BB%A5%E5%85%B1%E5%AD%98%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E9%80%89%E4%B8%80%E6%9D%A1%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E8%AE%BE%E5%A4%87%E9%87%8D%E5%90%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>它会和 OSPF 冲突导致设备重启</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E5%8F%AF%E4%BB%A5%E9%85%8D%E5%BE%88%E5%A4%9A%E6%9D%A1%EF%BC%8C%E9%97%AE%E9%A2%98%E6%98%AF%E5%A4%9A%E4%BA%86%E6%B2%A1%E4%BA%BA%E7%BB%B4%E6%8A%A4%E5%BE%97%E5%8A%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>它只能配一条，多了就配不上</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%220%22%5D" data-explain="0.0.0.0%2F0%20%E5%B0%B1%E6%98%AF%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%9A%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E4%B8%BA%200%EF%BC%8C%E6%84%8F%E5%91%B3%E7%9D%80%E4%B8%8D%E5%81%9A%E4%BB%BB%E4%BD%95%E9%99%90%E5%88%B6%E3%80%81%E5%8C%B9%E9%85%8D%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%E3%80%82%E6%8C%89%E6%9C%80%E9%95%BF%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E8%A7%84%E5%88%99%EF%BC%8C%E5%AE%83%E7%9A%84%E4%BC%98%E5%85%88%E7%BA%A7%E6%9C%80%E4%BD%8E%EF%BC%8C%E5%8F%AA%E5%9C%A8%E8%BF%99%E4%B8%AA%E5%8C%85%E6%B2%A1%E6%9C%89%E6%9B%B4%E7%B2%BE%E7%A1%AE%E7%9A%84%E5%8C%B9%E9%85%8D%E6%97%B6%E6%89%8D%E7%94%9F%E6%95%88%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E6%98%8E%E7%BB%86%E8%B7%AF%E7%94%B1%E6%B0%B8%E8%BF%9C%E8%B5%A2%E8%BF%87%E5%AE%83%E3%80%82%E5%87%BA%E5%8F%A3%E8%B7%AF%E7%94%B1%E5%99%A8%E4%B8%8A%E9%80%9A%E5%B8%B8%E5%B0%B1%E8%BF%99%E4%B8%80%E6%9D%A1%EF%BC%8C%E5%8A%A0%E4%B8%8A%20NAT%EF%BC%8C%E5%B0%B1%E8%83%BD%E8%AE%A9%E6%95%B4%E4%B8%AA%E5%86%85%E7%BD%91%E4%B8%8A%E7%BD%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">默认路由覆盖所有地址，横线处填前缀长度。</div>
+  <pre class="ex-code"><code># 手写一条默认路由: 去 0.0.0.0/____ 的流量交给 192.168.1.1
+sudo ip route add 0.0.0.0/____ via 192.168.1.1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>前缀长度 0 表示没有一位是固定的，也就是“任何地址”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="iproute2%20%E7%9A%84%E5%85%B3%E9%94%AE%E5%AD%97%E6%98%AF%20via%EF%BC%8C%E4%B8%8D%E6%98%AF%20Cisco%20%E8%AE%BE%E5%A4%87%E4%B8%8A%E7%9A%84%20ip%20route%20%E2%80%A6%20next-hop%20%E4%B9%9F%E4%B8%8D%E6%98%AF%20gw%20%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%EF%BC%9B%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%E9%87%8C%E4%BC%9A%E7%82%B9%E5%87%BA%20gw%20%E8%BF%99%E4%B8%AA%E8%AF%8D%E4%B8%8D%E6%98%AF%E5%AE%83%E8%83%BD%E8%AF%86%E5%88%AB%E7%9A%84%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E5%BE%80%E5%BE%80%E6%9D%A5%E8%87%AA%E2%80%9C%E6%8A%8A%20Cisco%20%E5%91%BD%E4%BB%A4%E7%9A%84%E4%B9%A0%E6%83%AF%E5%A5%97%E5%88%B0%20Linux%20%E4%B8%8A%E2%80%9D%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%B9%B3%E5%8F%B0%E7%9A%84%E5%85%B3%E9%94%AE%E5%AD%97%E5%B9%B6%E4%B8%8D%E9%80%9A%E7%94%A8%EF%BC%9ALinux%20%E7%94%A8%20via%EF%BC%8CCisco%20%E7%94%A8%20ip%20route%20%E7%9B%AE%E7%9A%84%20%E6%8E%A9%E7%A0%81%20%E4%B8%8B%E4%B8%80%E8%B7%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想在 Linux 上加静态路由，却报错说 gw 这个词不认识，请改对。</div>
+  <pre class="ex-code"><code>sudo ip route add 10.20.0.0/16 gw 192.168.1.1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip route add 10.20.0.0/16 via 192.168.1.1</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E4%B8%89%E4%B8%AA%E5%88%A4%E6%8D%AE%E4%B8%80%E8%AF%B4%E5%B0%B1%E6%B8%85%E6%A5%9A%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%E7%AE%A1%E7%90%86%E5%9F%9F%EF%BC%88%E4%B8%8D%E9%9C%80%E8%A6%81%20BGP%EF%BC%89%E3%80%81%E7%BD%91%E6%AE%B5%E5%A4%9A%E4%B8%94%E6%8B%93%E6%89%91%E4%BC%9A%E5%8F%98%EF%BC%88%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E6%92%91%E4%B8%8D%E4%BD%8F%EF%BC%89%E3%80%81%E8%A6%81%E6%B1%82%E5%BF%AB%E6%94%B6%E6%95%9B%E5%92%8C%E5%A4%9A%E8%B7%AF%E5%BE%84%EF%BC%88RIP%20%E4%B8%8D%E5%A4%9F%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E9%80%89%20OSPF%E3%80%82BGP%20%E7%95%99%E7%BB%99%E8%B7%A8%20AS%EF%BC%8CRIP%20%E7%95%99%E7%BB%99%E5%B0%8F%E7%BD%91%E7%BB%9C%EF%BC%8C%E9%9D%99%E6%80%81%E7%95%99%E7%BB%99%E6%9C%AB%E6%A2%A2%E5%92%8C%E5%87%BA%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个公司总部有 40 多个网段、核心与汇聚之间有多条冗余链路，要求链路一断就自动绕行。内部该选哪个协议，为什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="40%20%E5%A4%9A%E4%B8%AA%E7%BD%91%E6%AE%B5%E3%80%81%E5%A4%9A%E6%9D%A1%E9%93%BE%E8%B7%AF%E7%9A%84%E6%83%85%E5%86%B5%E4%B8%8B%20RIP%20%E6%94%B6%E6%95%9B%E5%A4%AA%E6%85%A2%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E5%8F%AA%E7%9C%8B%E8%B7%B3%E6%95%B0%EF%BC%8C%E4%BC%9A%E6%8A%8A%E6%B5%81%E9%87%8F%E5%A1%9E%E8%BF%9B%E6%85%A2%E9%93%BE%E8%B7%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>RIP，因为配置最简单，跳数也够用</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E6%98%AF%20OSPF%20%E7%9A%84%E6%A0%87%E5%87%86%E9%80%82%E7%94%A8%E5%9C%BA%E6%99%AF%E2%80%94%E2%80%94%E4%B8%80%E4%B8%AA%E7%AE%A1%E7%90%86%E5%9F%9F%E3%80%81%E8%A7%84%E6%A8%A1%E5%A4%A7%E3%80%81%E8%A6%81%E5%A4%9A%E8%B7%AF%E5%BE%84%E5%92%8C%E5%BF%AB%E6%94%B6%E6%95%9B%E3%80%82">
+        <span class="k">B</span>
+        <span>OSPF，因为它在单一管理域内收敛快、用 cost 反映带宽、支持多路径并能天然适应拓扑变化</span>
+      </button><button class="opt" data-ok="0" data-why="BGP%20%E6%98%AF%E8%B7%A8%20AS%20%E7%9A%84%E5%8D%8F%E8%AE%AE%EF%BC%8C%E7%94%A8%E5%9C%A8%E5%85%AC%E5%8F%B8%E5%86%85%E9%83%A8%E5%B1%9E%E4%BA%8E%E6%9D%80%E9%B8%A1%E7%94%A8%E7%89%9B%E5%88%80%EF%BC%8C%E9%85%8D%E7%BD%AE%E5%A4%8D%E6%9D%82%E4%B8%94%E6%94%B6%E6%95%9B%E6%9B%B4%E6%85%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>BGP，因为 BGP 是互联网上用的协议，最强大</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%8A%A8%E9%80%82%E5%BA%94%E9%93%BE%E8%B7%AF%E6%96%AD%E5%BC%80%EF%BC%8C%E5%A4%9A%E8%B7%AF%E5%BE%84%E5%9C%BA%E6%99%AF%E4%B8%8B%E5%8F%8D%E8%80%8C%E6%9C%80%E5%AE%B9%E6%98%93%E5%87%BA%E9%BB%91%E6%B4%9E%E3%80%82">
+        <span class="k">D</span>
+        <span>只用静态路由，因为静态最稳定</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E6%9C%80%E5%A4%9A%E8%BF%9E%E7%BB%AD%E9%94%99%E8%BF%87%206%20%E6%AC%A1%E6%9B%B4%E6%96%B0%2C%20%E9%82%BB%E5%B1%85%E6%89%8D%E4%BC%9A%E8%A2%AB%E5%88%A4%E5%A4%B1%E6%95%88" data-explain="180%20%E9%99%A4%E4%BB%A5%2030%20%E7%AD%89%E4%BA%8E%206%E3%80%82%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%AF%B4%EF%BC%8C%E4%B8%80%E6%9D%A1%E9%93%BE%E8%B7%AF%E6%96%AD%E4%BA%86%E4%B9%8B%E5%90%8E%EF%BC%8C%E9%82%BB%E5%B1%85%E6%9C%80%E5%9D%8F%E8%A6%81%E7%AD%89%206%20%E4%B8%AA%E6%9B%B4%E6%96%B0%E5%91%A8%E6%9C%9F%EF%BC%883%20%E5%88%86%E9%92%9F%EF%BC%89%E6%89%8D%E6%8A%8A%E8%B7%AF%E7%94%B1%E6%A0%87%E6%88%90%E4%B8%8D%E5%8F%AF%E8%BE%BE%EF%BC%8C%E5%86%8D%E5%8A%A0%E6%8A%91%E5%88%B6%E8%AE%A1%E6%97%B6%E5%99%A8%EF%BC%8C%E7%9C%9F%E6%AD%A3%E5%88%A0%E6%8E%89%E8%BF%98%E8%A6%81%E6%9B%B4%E4%B9%85%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9CRIP%20%E6%94%B6%E6%95%9B%E6%85%A2%E2%80%9D%E7%9A%84%E9%87%8F%E5%8C%96%E5%90%AB%E4%B9%89%E2%80%94%E2%80%94%E4%B8%8D%E6%98%AF%E6%84%9F%E8%A7%89%E6%85%A2%EF%BC%8C%E6%98%AF%E8%AE%BE%E8%AE%A1%E4%B8%8A%E5%B0%B1%E8%A6%81%E7%AD%89%E5%A5%BD%E5%87%A0%E5%88%86%E9%92%9F%EF%BC%8C%E8%80%8C%20OSPF%20%E9%80%9A%E5%B8%B8%E5%87%A0%E7%A7%92%E5%B0%B1%E7%A8%B3%E5%AE%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">RIP 每 30 秒发一次更新，180 秒收不到就判失效。下面这段打印什么？</div>
+  <pre class="ex-code"><code>interval=30
+dead=180
+echo &quot;最多连续错过 $((dead / interval)) 次更新, 邻居才会被判失效&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>180 除以 30。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2210%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%2010%E3%80%82%E5%B8%A6%E5%AE%BD%E8%B6%8A%E5%B0%8F%20cost%20%E8%B6%8A%E5%A4%A7%EF%BC%8C%E6%89%80%E4%BB%A5%20OSPF%20%E4%BC%9A%E9%81%BF%E5%BC%80%E6%85%A2%E9%93%BE%E8%B7%AF%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%83%E6%AF%94%20RIP%20%E6%9B%B4%E8%81%AA%E6%98%8E%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%88RIP%20%E7%9C%BC%E9%87%8C%E5%BF%AB%E6%85%A2%E9%83%BD%E6%98%AF%201%20%E8%B7%B3%EF%BC%89%E3%80%82%E6%B3%A8%E6%84%8F%E5%8F%82%E8%80%83%E5%B8%A6%E5%AE%BD%E6%98%AF%20100%20Mbps%20%E6%97%B6%EF%BC%8C100%20Mbps%20%E5%92%8C%201%20Gbps%20%E7%9A%84%20cost%20%E9%83%BD%E6%98%AF%201%EF%BC%8C%E8%A6%81%E5%8C%BA%E5%88%86%E5%8D%83%E5%85%86%E4%BB%A5%E4%B8%8A%E7%9A%84%E5%B7%AE%E5%BC%82%E5%BF%85%E9%A1%BB%E6%94%B9%E5%A4%A7%E5%8F%82%E8%80%83%E5%B8%A6%E5%AE%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">OSPF 默认参考带宽是 100 Mbps，10 Mbps 链路的 cost 是多少？</div>
+  <pre class="ex-code"><code># cost = 参考带宽 / 接口带宽
+echo &quot;10 Mbps 链路的 cost = ____&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>100 除以 10。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="traceroute%20%E7%9A%84%20-h%20%E6%98%AF%20help%EF%BC%88%E6%89%93%E5%8D%B0%E7%94%A8%E6%B3%95%EF%BC%89%EF%BC%8C%E9%99%90%E5%88%B6%E8%B7%B3%E6%95%B0%E7%9A%84%E5%8F%82%E6%95%B0%E6%98%AF%20-m%EF%BC%88max%20hops%EF%BC%89%E3%80%82%E5%86%99%E9%94%99%E6%97%B6%E5%AE%83%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%8A%8A%E7%94%A8%E6%B3%95%E6%89%93%E5%9C%A8%E5%B1%8F%E5%B9%95%E4%B8%8A%EF%BC%8C%E4%BD%A0%E5%BE%88%E5%8F%AF%E8%83%BD%E4%BB%A5%E4%B8%BA%E6%8E%A2%E6%B5%8B%E5%A4%B1%E8%B4%A5%E4%BA%86%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E9%80%89%E9%A1%B9%E6%92%9E%E8%BD%A6%E2%80%9D%E7%9A%84%E6%83%85%E5%86%B5%E8%A6%81%E8%AE%B0%E4%BD%8F%EF%BC%9A%E6%AF%8F%E4%B8%AA%E5%B7%A5%E5%85%B7%E7%9A%84%E5%8F%82%E6%95%B0%E8%A1%A8%E8%87%AA%E5%B7%B1%E4%BC%9A%E8%AF%B4%E8%AF%9D%EF%BC%8Ctraceroute%20-h%20%E4%B8%80%E5%87%BA%E6%9D%A5%E5%B0%B1%E8%AF%A5%E6%83%B3%E5%88%B0%E2%80%9C%E8%BF%99%E6%98%AF%E5%B8%AE%E5%8A%A9%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%B7%B3%E6%95%B0%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想限制最多 5 跳，却打出了一大段用法说明、根本没去探测，请改对。</div>
+  <pre class="ex-code"><code>traceroute -h 5 8.8.8.8</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>traceroute -m 5 8.8.8.8</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E4%B8%89%E8%80%85%E7%9A%84%E5%AE%9A%E4%BD%8D%E8%AE%B0%E6%88%90%E4%B8%80%E5%B1%82%E6%A5%BC%EF%BC%9ARIP%20%E7%AE%A1%E5%B0%8F%E9%99%A2%E5%AD%90%EF%BC%88%E8%B7%B3%E6%95%B0%E3%80%81%E5%AE%9A%E6%9C%9F%E6%8A%84%E8%A1%A8%EF%BC%89%EF%BC%8COSPF%20%E7%AE%A1%E4%B8%80%E6%A0%8B%E6%A5%BC%EF%BC%88%E9%93%BE%E8%B7%AF%E7%8A%B6%E6%80%81%E3%80%81%E5%8C%BA%E5%9F%9F%E3%80%81%E5%BF%AB%E6%94%B6%E6%95%9B%EF%BC%89%EF%BC%8CBGP%20%E7%AE%A1%E6%A5%BC%E4%B8%8E%E6%A5%BC%E4%B9%8B%E9%97%B4%E7%9A%84%E9%81%93%E8%B7%AF%EF%BC%88%E8%B7%AF%E5%BE%84%E7%9F%A2%E9%87%8F%E3%80%81AS%E3%80%81%E7%AD%96%E7%95%A5%EF%BC%89%E3%80%82%E6%B7%B7%E7%9D%80%E7%94%A8%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%E2%80%9C%E9%85%8D%E7%BD%AE%E5%86%99%E5%AF%B9%E4%BA%86%E4%BD%86%E5%AE%8C%E5%85%A8%E4%B8%8D%E8%AF%A5%E8%BF%99%E4%B9%88%E8%AE%BE%E8%AE%A1%E2%80%9D%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面关于三种协议的配对，哪一条是正确的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="AS_PATH%20%E6%98%AF%20BGP%20%E7%9A%84%E6%9C%BA%E5%88%B6%EF%BC%8CRIP%20%E8%BF%9E%20AS%20%E7%9A%84%E6%A6%82%E5%BF%B5%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82">
+        <span class="k">A</span>
+        <span>RIP 用于跨运营商互联，靠 AS_PATH 防环</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8D%8F%E8%AE%AE%E5%8F%B7%E3%80%81%E5%B7%A5%E4%BD%9C%E6%96%B9%E5%BC%8F%E3%80%81%E9%80%82%E7%94%A8%E8%8C%83%E5%9B%B4%E4%B8%89%E9%A1%B9%E9%83%BD%E5%AF%B9%E5%BE%97%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>OSPF 用于单个管理域内部，跑在 IP 协议号 89 上，靠 LSDB 和 SPF 算最短路径</span>
+      </button><button class="opt" data-ok="0" data-why="BGP%20%E6%98%AF%E8%B7%A8%20AS%20%E7%9A%84%EF%BC%8C%E8%80%8C%E4%B8%94%E5%8F%AA%E5%8F%91%E5%A2%9E%E9%87%8F%E6%9B%B4%E6%96%B0%EF%BC%8C%E4%B8%8D%E5%81%9A%2030%20%E7%A7%92%E5%B9%BF%E6%92%AD%E3%80%82">
+        <span class="k">C</span>
+        <span>BGP 用于小型局域网内部，每 30 秒广播整张路由表</span>
+      </button><button class="opt" data-ok="0" data-why="15%20%E8%B7%B3%E4%B8%8A%E9%99%90%E6%81%B0%E6%81%B0%E6%98%AF%E5%AE%83%E6%92%91%E4%B8%8D%E8%B5%B7%E5%A4%A7%E7%BD%91%E7%BB%9C%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>RIP 用于 Internet 骨干，因为它的跳数上限正好适合大网络</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%BB%98%E8%AE%A4%E9%80%89%20AS_PATH%20%E6%9B%B4%E7%9F%AD%E7%9A%84%3A%20%E7%BB%8F%E8%BF%87%202%20%E4%B8%AA%20AS" data-explain="AS_PATH%20%E6%9B%B4%E7%9F%AD%E7%9A%84%E9%82%A3%E6%9D%A1%E4%BC%98%E5%85%88%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%E7%BB%8F%E8%BF%87%202%20%E4%B8%AA%20AS%20%E7%9A%84%E9%82%A3%E6%9D%A1%E3%80%82%E4%BD%86%E8%A6%81%E8%AE%B0%E4%BD%8F%20BGP%20%E7%9A%84%E9%80%89%E8%B7%AF%E6%98%AF%E6%9C%89%E9%A1%BA%E5%BA%8F%E7%9A%84%EF%BC%9A%E5%85%88%E6%AF%94%20Weight%E3%80%81%E5%86%8D%E6%AF%94%20LOCAL_PREF%E3%80%81%E5%86%8D%E6%AF%94%E6%98%AF%E4%B8%8D%E6%98%AF%E6%9C%AC%E5%9C%B0%E5%A7%8B%E5%8F%91%EF%BC%8C%E7%84%B6%E5%90%8E%E6%89%8D%E8%BD%AE%E5%88%B0%20AS_PATH%20%E9%95%BF%E5%BA%A6%EF%BC%8C%E4%B9%8B%E5%90%8E%E8%BF%98%E6%9C%89%20MED%20%E7%AD%89%E3%80%82%E5%BE%88%E5%A4%9A%E2%80%9C%E4%B8%BA%E4%BB%80%E4%B9%88%E5%AE%83%E6%B2%A1%E8%B5%B0%E6%9B%B4%E7%9F%AD%E7%9A%84%E8%B7%AF%E2%80%9D%E7%9A%84%E7%96%91%E9%97%AE%EF%BC%8C%E7%AD%94%E6%A1%88%E9%83%BD%E5%9C%A8%E5%89%8D%E9%9D%A2%E7%9A%84%E6%AF%94%E8%BE%83%E9%A1%B9%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两条到同一目的地的 BGP 通告，前面几项比较都相同，一条 AS_PATH 经过 2 个 AS，一条经过 4 个 AS。下面这段打印什么？</div>
+  <pre class="ex-code"><code>short=2
+long=4
+if [ &quot;$short&quot; -lt &quot;$long&quot; ]; then
+  echo &quot;默认选 AS_PATH 更短的: 经过 $short 个 AS&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只有在 Weight、LOCAL_PREF 等更靠前的比较项都相同的情况下，才轮到比 AS_PATH 长度。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="AS%20%E5%8F%B7%E8%A7%A3%E5%86%B3%E7%9A%84%E6%98%AF%E2%80%9C%E6%88%91%E5%8F%82%E4%B8%8E%E5%85%A8%E7%90%83%E9%80%89%E8%B7%AF%E2%80%9D%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E6%88%91%E4%B8%8A%E7%BD%91%E2%80%9D%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82%E5%8D%95%E5%87%BA%E5%8F%A3%E4%B8%80%E6%9D%A1%E9%9D%99%E6%80%81%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E5%B0%B1%E5%A4%9F%EF%BC%9B%E5%8F%8C%E5%87%BA%E5%8F%A3%E3%80%81%E5%A4%9A%E8%BF%90%E8%90%A5%E5%95%86%E3%80%81%E5%AF%B9%E5%A4%96%E6%8F%90%E4%BE%9B%E6%9C%8D%E5%8A%A1%E8%A6%81%E7%BB%99%E5%AE%A2%E6%88%B7%E5%81%9A%E4%B8%8A%E6%B8%B8%EF%BC%8C%E6%89%8D%E9%9C%80%E8%A6%81%20BGP%EF%BC%8C%E8%80%8C%E8%A6%81%E5%9C%A8%E5%85%AC%E7%BD%91%E9%80%9A%E5%91%8A%E8%87%AA%E5%B7%B1%E7%9A%84%E7%BD%91%E6%AE%B5%EF%BC%8C%E5%B0%B1%E5%BF%85%E9%A1%BB%E6%9C%89%20RIR%20%E5%88%86%E9%85%8D%E7%9A%84%E5%85%AC%E7%BD%91%20AS%20%E5%8F%B7%EF%BC%88%E8%BF%87%E6%B8%A1%E6%9C%9F%E5%8F%AF%E4%BB%A5%E7%94%A8%E8%BF%90%E8%90%A5%E5%95%86%E7%BB%99%E7%9A%84%E7%A7%81%E6%9C%89%E5%8F%B7%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">什么情况下公司才真的需要申请公网 AS 号并跑 BGP？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E5%85%AC%E5%8F%B8%E7%94%A8%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%E5%8A%A0%20NAT%20%E4%B8%8A%E7%BD%91%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%85%AC%E7%BD%91%20AS%20%E5%8F%B7%E3%80%82">
+        <span class="k">A</span>
+        <span>只要上网就需要</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E4%BA%9B%E9%83%BD%E6%98%AF%E9%9C%80%E8%A6%81%E5%8F%82%E4%B8%8E%E8%B7%A8%20AS%20%E8%B7%AF%E7%94%B1%E5%86%B3%E7%AD%96%E7%9A%84%E5%9C%BA%E6%99%AF%EF%BC%8C%E5%8F%AA%E6%9C%89%20BGP%20%E8%83%BD%E8%A1%A8%E8%BE%BE%E3%80%82">
+        <span class="k">B</span>
+        <span>有两个以上运营商出口，要按策略分流、要能在一条线断掉时自动切换，或者要给客户当上游</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%85%E9%83%A8%E7%BD%91%E6%AE%B5%E5%A4%9A%E5%B0%91%E5%86%B3%E5%AE%9A%E7%9A%84%E6%98%AF%E7%94%A8%E4%B8%8D%E7%94%A8%20OSPF%EF%BC%8C%E5%92%8C%20AS%20%E5%8F%B7%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>内部网段超过 20 个就需要</span>
+      </button><button class="opt" data-ok="0" data-why="AS%20%E5%8F%B7%E4%B8%8D%E5%B8%A6%E6%9D%A5%E5%B8%A6%E5%AE%BD%EF%BC%8C%E5%AE%83%E5%B8%A6%E6%9D%A5%E7%9A%84%E6%98%AF%E8%B7%AF%E7%94%B1%E6%8E%A7%E5%88%B6%E8%83%BD%E5%8A%9B%E3%80%82">
+        <span class="k">D</span>
+        <span>需要更快的网速时就需要</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2264512%22%5D" data-explain="%E7%A7%81%E6%9C%89%202%20%E5%AD%97%E8%8A%82%20AS%20%E5%8F%B7%E6%AE%B5%E6%98%AF%2064512%20%E5%88%B0%2065534%EF%BC%8C%E5%85%B1%201023%20%E4%B8%AA%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%9C%A8%E5%86%85%E9%83%A8%E9%9A%8F%E4%BE%BF%E7%94%A8%EF%BC%8C%E4%BD%86%E5%85%AC%E7%BD%91%E4%B8%8A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%8E%A5%E5%8F%97%E2%80%94%E2%80%94%E6%80%9D%E8%B7%AF%E5%92%8C%E7%A7%81%E6%9C%89%20IP%20%E5%9C%B0%E5%9D%80%E4%B8%80%E6%A0%B7%E3%80%824%20%E5%AD%97%E8%8A%82%E5%8F%B7%E6%AE%B5%E9%87%8C%E7%9A%84%E7%A7%81%E6%9C%89%E8%8C%83%E5%9B%B4%E6%98%AF%204200000000%20%E5%88%B0%204294967294%E3%80%82%E7%94%A8%E7%A7%81%E6%9C%89%E5%8F%B7%E7%9A%84%E5%85%B8%E5%9E%8B%E5%9C%BA%E6%99%AF%E6%98%AF%E5%86%85%E9%83%A8%E5%AE%9E%E9%AA%8C%E3%80%81%E6%88%96%E8%80%85%E4%B8%A4%E5%AE%B6%E5%85%AC%E5%8F%B8%E5%85%88%E5%81%9A%20BGP%20%E5%AF%B9%E6%8E%A5%E5%86%8D%E6%8D%A2%E6%AD%A3%E5%BC%8F%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">2 字节的私有 AS 号从哪个数字开始？填起始编号。</div>
+  <pre class="ex-code"><code># 私有 AS 号: ____ 到 65534, 只在内部使用, 不上公网
+echo &quot;私有 AS 号从 ____ 开始&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>比 65535 小一千多，是一段专门留出来的号段。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%80%89%20%2F16%20(%E5%89%8D%E7%BC%80%E6%9B%B4%E9%95%BF%2C%20%E6%9B%B4%E7%B2%BE%E7%A1%AE)" data-explain="%2F16%20%E6%AF%94%20%2F8%20%E9%95%BF%EF%BC%8C%E6%89%80%E4%BB%A5%E9%80%89%2010.20.0.0%2F16%20%E9%82%A3%E6%9D%A1%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%200.0.0.0%2F0%20%E6%B0%B8%E8%BF%9C%E6%8E%92%E6%9C%80%E5%90%8E%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%9A%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%200%20%E6%9C%80%E7%9F%AD%E3%80%82%E7%90%86%E8%A7%A3%E4%BA%86%E6%9C%80%E9%95%BF%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%EF%BC%8C%E4%BD%A0%E5%B0%B1%E8%83%BD%E8%A7%A3%E9%87%8A%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E2%80%9C%E6%98%8E%E6%98%8E%E6%9C%89%E8%B7%AF%E7%94%B1%E5%8D%B4%E8%B5%B0%E4%BA%86%E5%8F%A6%E4%B8%80%E6%9D%A1%E2%80%9D%E7%9A%84%E7%8E%B0%E8%B1%A1%E2%80%94%E2%80%94%E4%B8%8D%E6%98%AF%E8%B7%AF%E7%94%B1%E9%94%99%E4%BA%86%EF%BC%8C%E6%98%AF%E6%9B%B4%E7%B2%BE%E7%A1%AE%E7%9A%84%E9%82%A3%E6%9D%A1%E8%B5%A2%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">路由表里同时有 10.0.0.0/8 和 10.20.0.0/16 两条，目标 10.20.5.7 两条都能匹配。下面这段打印什么？</div>
+  <pre class="ex-code"><code>a=8
+b=16
+if [ &quot;$b&quot; -gt &quot;$a&quot; ]; then
+  echo &quot;选 /$b (前缀更长, 更精确)&quot;
+else
+  echo &quot;选 /$a&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>路由查找遵循最长前缀匹配：前缀越长越精确，优先级越高。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%95%85%E9%9A%9C%E6%8E%92%E6%9F%A5%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%98%AF%E2%80%9C%E5%85%88%E7%9C%8B%E8%AF%81%E6%8D%AE%E5%86%8D%E7%9C%8B%E9%85%8D%E7%BD%AE%E2%80%9D%EF%BC%9Aip%20route%20show%20%E7%9C%8B%E8%A1%A8%E9%87%8C%E6%9C%89%E4%BB%80%E4%B9%88%EF%BC%8Cip%20route%20get%20%E7%9C%8B%E5%86%85%E6%A0%B8%E5%88%B0%E5%BA%95%E9%80%89%E4%BA%86%E5%93%AA%E6%9D%A1%EF%BC%88%E8%BF%99%E4%B8%80%E6%AD%A5%E8%83%BD%E7%AB%8B%E5%88%BB%E5%8F%91%E7%8E%B0%E9%BB%91%E6%B4%9E%EF%BC%89%EF%BC%8C%E5%86%8D%E7%A1%AE%E8%AE%A4%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%E5%92%8C%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E3%80%82%E4%B8%89%E5%B1%82%E7%BD%91%E7%BB%9C%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%B0%B1%E6%98%AF%E2%80%9C%E5%8E%BB%E7%A8%8B%E5%86%99%E4%BA%86%E3%80%81%E5%9B%9E%E7%A8%8B%E6%B2%A1%E5%86%99%E2%80%9D%EF%BC%8C%E7%97%87%E7%8A%B6%E6%98%AF%E5%8D%95%E6%96%B9%E5%90%91%E8%83%BD%E9%80%9A%E3%80%81ping%20%E4%B8%8D%E5%9B%9E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在一台三层交换机上给新加的 VLAN 配了网关地址，但该 VLAN 的电脑还是上不了网。按本课的顺序，先查什么最有效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%BD%91%E5%85%B3%E5%92%8C%E8%B7%AF%E7%94%B1%E5%B1%82%E9%9D%A2%E7%9A%84%E9%97%AE%E9%A2%98%E8%B7%9F%E9%A9%B1%E5%8A%A8%E6%97%A0%E5%85%B3%EF%BC%8C%E9%87%8D%E8%A3%85%E5%8F%AA%E4%BC%9A%E6%B5%AA%E8%B4%B9%E5%8D%8A%E5%A4%A9%E3%80%82">
+        <span class="k">A</span>
+        <span>先重装网卡驱动</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%89%E5%B1%82%E4%BA%92%E9%80%9A%E8%A6%81%E6%B1%82%E6%AD%A3%E5%8F%8D%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E9%83%BD%E6%9C%89%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%87%BA%E5%8F%A3%E8%BF%98%E5%BF%85%E9%A1%BB%E6%9C%89%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%85%88%E7%9C%8B%E8%A1%A8%E6%AF%94%E7%8C%9C%E5%BF%AB%E5%BE%97%E5%A4%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>先用 ip route show 和 ip route get 确认这台交换机有没有去该网段和去 0.0.0.0/0 的路由，再看回程路由有没有写</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%98%E6%B2%A1%E7%A1%AE%E8%AE%A4%E9%97%AE%E9%A2%98%E5%9C%A8%E8%B7%AF%E7%94%B1%E8%A1%A8%E5%B0%B1%E9%87%8D%E9%85%8D%E5%8D%8F%E8%AE%AE%EF%BC%8C%E5%BE%88%E5%8F%AF%E8%83%BD%E6%8A%8A%E5%8E%9F%E6%9D%A5%E6%AD%A3%E5%B8%B8%E7%9A%84%E9%83%A8%E5%88%86%E4%B9%9F%E5%BC%84%E5%9D%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>先把 OSPF 区域全部删掉重配</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%20VLAN%20%E5%86%85%E5%85%B6%E4%BB%96%E6%9C%BA%E5%99%A8%E5%A6%82%E6%9E%9C%E6%AD%A3%E5%B8%B8%EF%BC%8C%E7%89%A9%E7%90%86%E5%B1%82%E5%A4%A7%E6%A6%82%E7%8E%87%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%8C%E5%85%88%E7%9C%8B%E8%B7%AF%E7%94%B1%E8%A1%A8%E6%95%88%E7%8E%87%E6%9B%B4%E9%AB%98%E3%80%82">
+        <span class="k">D</span>
+        <span>先换一根网线试试</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的 Linux 虚拟机里用 network namespace 搭一个最小三层网络（测试主机 — 出口路由器 — 核心路由器 — 接入路由器，对应出口、核心、接入三层），只用手写静态路由让两端互通，再用删掉一条路由的方式证明“每一跳的路由都是必需的”，最后把这段设计为什么不用 OSPF、加第二个分支要怎么改写进记录。</h2></div>
+  <p class="prose"><b>准备：</b>一台 Linux 虚拟机（Ubuntu 22.04 或更新，内核 4.15 以上即可），有 sudo 权限，装好 iproute2（ip 命令）、iputils-ping、traceroute、tcpdump。整个实验都在自己新建的 network namespace 里做，不碰宿主机网络和别人家的网络；没有 Linux 可以用 WSL2 或虚拟机。做完用 sudo ip netns delete 清理，别留着影响后续实验。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>创建 4 个网络命名空间 acc、core、isp、host，用 veth 按 host—isp—core—acc 的顺序串成一条链</li><li>给 4 个命名空间配好地址（10.0.9.0/24、10.0.2.0/24、10.0.1.0/24 三段），把所有接口拉起来，并在三台路由器上打开 net.ipv4.ip_forward=1</li><li>只写 4 条静态路由：host 一条默认路由指向 isp；isp 一条 10.0.1.0/24 明细指向 core；core 一条 10.0.9.0/24 明细指向 isp；acc 一条 10.0.9.0/24 明细指向 core</li><li>用 ping 和 traceroute 证明 host 能到 acc，并数清中间经过几跳</li><li>在 core 上删掉 10.0.9.0/24 那条路由，再 ping 一次，记录现象并解释为什么包会消失</li><li>把结论写进实验记录：接入、核心、出口三段各自为什么用静态；如果要加第二个分支，需要新增哪几条路由</li><li>实验结束后清理：sudo ip netns delete acc core isp host，并用 ip netns list 确认已经删干净</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>第 5 步 ping 的结果是 2 packets transmitted, 2 received, 0% packet loss，说明四台设备的路由都配全了、正反两个方向都能走</span></li><li><input type="checkbox"><span>第 5 步 traceroute 正好看到 3 跳：10.0.9.1、10.0.2.1、10.0.1.1，和你的拓扑一一对应（不许多也不许少）</span></li><li><input type="checkbox"><span>第 5 步 core 上 ip route get 10.0.1.1 显示走 dev c1、源地址 10.0.1.2，说明去接入口是直连路由而不是明细路由</span></li><li><input type="checkbox"><span>第 6 步删掉 core 上那条 10.0.9.0/24 之后 ping 全部超时（100% packet loss），第 7 步加回来又恢复 0% 丢包——这证明静态路由必须逐跳写全，少一跳就是黑洞</span></li><li><input type="checkbox"><span>实验记录里对“接入、核心、出口”三段分别写清了用静态的理由，并列出加第二个分支时要新增的路由条目（至少两条：分支侧默认路由、核心侧去分支网段的明细）</span></li><li><input type="checkbox"><span>最后 ip netns list 的输出里没有 acc、core、isp、host，实验环境已清理干净</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 0 全部在你自己的 netns 里做, 不碰宿主机网络
+sudo ip netns add acc
+sudo ip netns add core
+sudo ip netns add isp
+sudo ip netns add host
+
+# 1 连线: host -- h1/i2 -- isp -- i1/c2 -- core -- c1/a1 -- acc
+sudo ip link add h1 type veth peer name i2
+sudo ip link set h1 netns host
+sudo ip link set i2 netns isp
+sudo ip link add i1 type veth peer name c2
+sudo ip link set i1 netns isp
+sudo ip link set c2 netns core
+sudo ip link add c1 type veth peer name a1
+sudo ip link set c1 netns core
+sudo ip link set a1 netns acc
+
+# 2 地址: 每段一个 /24, 10.0.9.0/24 是出口段, 10.0.2.0/24 是核心到出口, 10.0.1.0/24 是接入段
+sudo ip netns exec host ip addr add 10.0.9.2/24 dev h1
+sudo ip netns exec isp  ip addr add 10.0.9.1/24 dev i2
+sudo ip netns exec isp  ip addr add 10.0.2.2/24 dev i1
+sudo ip netns exec core ip addr add 10.0.2.1/24 dev c2
+sudo ip netns exec core ip addr add 10.0.1.2/24 dev c1
+sudo ip netns exec acc  ip addr add 10.0.1.1/24 dev a1
+
+# 3 全部拉起来, 三台路由器打开转发
+for ns in host isp core acc; do
+  sudo ip netns exec &quot;$ns&quot; ip link set lo up
+done
+sudo ip netns exec host ip link set h1 up
+sudo ip netns exec isp  ip link set i1 up
+sudo ip netns exec isp  ip link set i2 up
+sudo ip netns exec core ip link set c1 up
+sudo ip netns exec core ip link set c2 up
+sudo ip netns exec acc  ip link set a1 up
+for ns in isp core acc; do
+  sudo ip netns exec &quot;$ns&quot; sysctl -qw net.ipv4.ip_forward=1
+done
+
+# 4 只写 4 条静态路由, 一条默认路由加三条明细
+sudo ip netns exec host ip route add default via 10.0.9.1
+sudo ip netns exec isp  ip route add 10.0.1.0/24 via 10.0.2.1
+sudo ip netns exec core ip route add 10.0.9.0/24 via 10.0.2.2
+sudo ip netns exec acc  ip route add 10.0.9.0/24 via 10.0.1.2
+
+# 5 验证: 能不能通, 经过几跳, 内核选了哪条
+sudo ip netns exec host ping -c 2 10.0.1.1
+sudo ip netns exec host traceroute -n 10.0.1.1
+sudo ip netns exec core ip route get 10.0.1.1
+
+# 6 反证: 删掉 core 上那条回程明细路由, 包会消失
+sudo ip netns exec core ip route del 10.0.9.0/24
+sudo ip netns exec host ping -c 2 10.0.1.1
+
+# 7 恢复后应该又能通了
+sudo ip netns exec core ip route add 10.0.9.0/24 via 10.0.2.2
+sudo ip netns exec host ping -c 2 10.0.1.1
+
+# 8 清理
+sudo ip netns delete acc core isp host
+ip netns list</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>最容易卡住的三处：一是忘了 sysctl -w net.ipv4.ip_forward=1，症状是邻居能 ping 通、跨网段全超时；二是只写了去程没写回程，症状是 ping 单方向不通或时通时不通；三是 ip 命令必须写成 sudo ip netns exec &lt;名字&gt; ip ...，少写 exec 就会配置到宿主机上——配之前先 ip netns list 确认命名空间在不在，配之后在目标命名空间里 ip addr 核一遍。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>三层网络路由方案决策表</h2></div>
+  <p class="brief">一家公司有总部（接入层若干 VLAN、汇聚层两台三层交换机、核心两台路由器和一条运营商出口）、两个分支（各一条专线接回总部）。请你为这个三层网络选路由方案：哪些地方用静态、哪里跑 OSPF、第二条运营商链路和跨公司互联什么时候才要 BGP 和 AS 号。产出是一张能打印出来的决策表，每行都有“选什么”和“为什么”。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>覆盖 6 个决策点：接入层 VLAN 之间、汇聚层到核心、核心到出口 ISP、分支回总部、后来新增的第二条运营商链路、与合作伙伴互联</li><li>每个决策点给出方案（静态 / OSPF / RIP / BGP）和一句理由，理由必须落在“规模、变化频率、要不要自动切换、是不是同一个管理域”这四个判据上</li><li>写清哪些决策点需要 AS 号、哪些不需要，并说明私有 AS 号与公网 AS 号的区别</li><li>脚本一次打印整张表，末尾打印一行统计：静态几条、动态几条</li><li>不能出现“RIP 放在几十个网段的核心层”“单出口却上 BGP”这类明显不匹配的方案</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先在纸上列网段表：总部每个 VLAN 一段、两个分支各一段、出口段和互联段各一段，标出每段归谁管</li><li>对每个决策点问四个问题：网段会不会经常变？有没有多条路需要自动切换？是不是同一个管理机构在管？两端设备支不支持这个协议？</li><li>把答案套进结论：单出口且稳定就静态；同一管理域且规模大、要快收敛就用 OSPF；跨管理域、要按策略选路才用 BGP 并申请 AS 号</li><li>打开 starter，把 6 条 report 调用补齐，每条依次写位置、方案、理由三个参数</li><li>运行脚本，检查统计行加起来是不是 6 条，再回头自查最容易错的两条：单出口那条有没有误上 BGP，分支那条有没有给静态路由配错回程方向</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# N07 项目: 三层网络路由方案决策表
+# 用法 bash n07_route_plan.sh
+
+static_count=0
+dynamic_count=0
+
+report() {
+  printf '位置: %s\n' &quot;$1&quot;
+  printf '  方案: %s\n' &quot;$2&quot;
+  printf '  理由: %s\n' &quot;$3&quot;
+  printf '\n'
+}
+
+# TODO 1 接入层 VLAN 之间: 数量少, 网段稳定, 用哪一层设备做网关
+# report &quot;接入层 VLAN 之间&quot; &quot;?&quot; &quot;?&quot;
+
+# TODO 2 汇聚层到核心: 一个管理域, 网段多, 要多路径
+# report &quot;汇聚层到核心&quot; &quot;?&quot; &quot;?&quot;
+
+# TODO 3 核心到出口 ISP: 只有一条出口
+# report &quot;核心到出口 ISP&quot; &quot;?&quot; &quot;?&quot;
+
+# TODO 4 分支回总部: 只有一条专线
+# report &quot;分支回总部&quot; &quot;?&quot; &quot;?&quot;
+
+# TODO 5 新增第二条运营商链路: 要按策略分流, 要能自动切换
+# report &quot;第二条运营商链路&quot; &quot;?&quot; &quot;?&quot;
+
+# TODO 6 与合作伙伴互联: 跨管理域, 对方也有自己的 AS
+# report &quot;与合作伙伴互联&quot; &quot;?&quot; &quot;?&quot;
+
+# TODO 7 统计并打印
+printf '统计: 静态 %d 条, 动态 %d 条\n' &quot;$static_count&quot; &quot;$dynamic_count&quot;
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# N07 项目: 三层网络路由方案决策表
+# 用法 bash n07_route_plan.sh
+
+static_count=0
+dynamic_count=0
+
+report() {
+  printf '位置: %s\n' &quot;$1&quot;
+  printf '  方案: %s\n' &quot;$2&quot;
+  printf '  理由: %s\n' &quot;$3&quot;
+  printf '\n'
+}
+
+report &quot;接入层 VLAN 之间&quot; &quot;静态(汇聚层三层交换机上的 VLAN 接口直连路由)&quot; \
+  &quot;VLAN 数量有限, 网段基本不变, 都在同一台设备上, 直连路由就够, 不需要协议&quot;
+static_count=$((static_count + 1))
+
+report &quot;汇聚层到核心&quot; &quot;OSPF(单区域或在核心做骨干区域)&quot; \
+  &quot;同一个管理域, 网段几十个, 核心有冗余链路, 需要秒级收敛和自动切换, 静态跟不上变化&quot;
+dynamic_count=$((dynamic_count + 1))
+
+report &quot;核心到出口 ISP&quot; &quot;静态(一条默认路由 0.0.0.0/0 指向 ISP)&quot; \
+  &quot;只有一条出口, 方向唯一, 不需要 AS 号, 也不需要把内部拓扑告诉运营商, 静态默认路由最省事最稳&quot;
+static_count=$((static_count + 1))
+
+report &quot;分支回总部&quot; &quot;静态(分支一条默认路由回总部, 总部写一条去分支网段的明细)&quot; \
+  &quot;专线只有一条, 拓扑不变, 两头各写一条就够; 注意回程方向也要写, 否则单通&quot;
+static_count=$((static_count + 1))
+
+report &quot;新增第二条运营商链路&quot; &quot;BGP(需要公网 AS 号和两个运营商的 AS)&quot; \
+  &quot;两个出口要按策略分流并在一条线断了自动切换, 静态表达不了跨 AS 的策略选路, 这时才需要 AS 号&quot;
+dynamic_count=$((dynamic_count + 1))
+
+report &quot;与合作伙伴互联&quot; &quot;BGP(eBGP, 双方各用自己的 AS 号, 或临时用私有 AS 号)&quot; \
+  &quot;跨管理域, 谁都不愿意暴露内部拓扑, 只交换可达前缀即可; 只要前缀有限, 一台边界路由器就够&quot;
+dynamic_count=$((dynamic_count + 1))
+
+printf '统计: 静态 %d 条, 动态 %d 条\n' &quot;$static_count&quot; &quot;$dynamic_count&quot;
+printf '说明: 前四条里还有两个变体, 出口出现第二条线后核心到出口要改成 BGP, 分支超过两条线也应改成 OSPF\n'
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>运行 bash n07_route_plan.sh 正好输出 6 个决策点，每个都有“位置 / 方案 / 理由”三行，没有空值或问号残留</span></li><li><input type="checkbox"><span>单出口那条（核心到出口 ISP）选的是静态默认路由，并说明不需要 AS 号；第二条运营商链路那条选的是 BGP，并说明需要公网 AS 号</span></li><li><input type="checkbox"><span>末尾统计行加起来是 6（静态几条加动态几条等于 6），和上面的条目对得上</span></li><li><input type="checkbox"><span>6 条理由都落在四个判据上（规模、变化频率、要不要自动切换、是不是同一管理域），而不是只重复协议名字</span></li><li><input type="checkbox"><span>没有出现“RIP 放在核心层”“单出口上 BGP”这类不匹配的方案</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把决策表改成读文件驱动：准备一个 routes.txt，每行写“位置 网段数 是否跨管理域 链路数”，用 while read 循环自动给出静态或 OSPF 的建议</li><li>在实验的 netns 拓扑上再加一个分支命名空间，只用手写静态路由让它互通，记录一共新增了哪几条路由（含回程），并说明为什么静态在这种情况下还撑得住</li><li>把你自己学校的网络补一行：如果出口接了两个运营商，方案该怎么改、还需要哪些额外信息（公网 AS 号、运营商给的 AS、前缀申请），并说明缺少这些信息时该怎么决策</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N06.html">← 第 6 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N08.html">第 8 课：TCP 深入 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP / HTTPS 与 TLS · 网络 · 璃月实验室</title>
+<meta name="description" content="学完你能把一条 curl -v 的输出从上到下讲明白：请求行和首部各是什么、状态码该怎么读、登录状态靠什么维持、TLS 握手和证书链在哪一步建立信任，以及请求失败时该先怀疑哪一层。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N12" data-module="network" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 12 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">28</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>HTTP / HTTPS 与 TLS</h1>
+    <p class="tagline">学完你能把一条 curl -v 的输出从上到下讲明白：请求行和首部各是什么、状态码该怎么读、登录状态靠什么维持、TLS 握手和证书链在哪一步建立信任，以及请求失败时该先怀疑哪一层。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">28 道练习</span>
+      <span class="pill green">项目：一次 HTTPS 请求的逐行解剖报告</span>
+      <span class="pill">先完成第 11 课；会用终端、知道 IP 与端口是什么、知道 TCP 三次握手（N06 讲过 DNS，N08 讲过 TCP 连接建立与端口）</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能把一次 HTTP 请求拆成请求行、首部、空行、报文体四段，说清 Host / Content-Type / Content-Length 各自解决什么问题，以及 GET 与 PUT 为什么强调 safe 与幂等</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按 1xx–5xx 分类读状态码，讲清 301/302 与 307/308 对方法的影响、401 与 403 的分界、502 与 504 分别说明什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能解释 Cookie 怎么把无状态的 HTTP 变成“记得我登录了”，说清 Secure / HttpOnly / SameSite 各挡哪种攻击，以及 Cookie 与 Set-Cookie 的方向为什么不能写反</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 curl -v 与 openssl 看懂 TLS 1.3 握手顺序、证书链的三级结构、验证的三件事（签名链、SAN 名字、有效期），并知道 -k 到底放弃了什么</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>请求行、首部与报文体：一次请求到底发了什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh · 只把请求首部那几行挑出来看</span></div>
+    <pre class="code"><code>curl -sv --http1.1 https://example.com/ -o /dev/null 2&gt;&amp;1 | grep -E '^&gt; ([A-Za-z]+:|GET)'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>&gt; GET / HTTP/1.1
+&gt; Host: example.com
+&gt; User-Agent: curl/8.5.0
+&gt; Accept: */*</code></div>
+  </div></div>
+  
+  <p class="prose">浏览器里输一个网址、按回车，真正发出去的其实是一段纯文本。以 HTTP/1.1 为例，一次请求就是一个四段式的文本块：第一行是请求行（request line），接着若干行首部（header，也叫头字段），然后是一个空行，最后是可选的报文体（body）。</p>
+    <p class="prose">那个空行不是排版习惯，它是“首部到此结束”的分隔符。少了它，服务器会把后面的 JSON 当成又一个首部字段继续读，读不出冒号就回 400 Bad Request。行长和行尾也有规定：每行以 CRLF（回车换行）结尾，首部名和值之间用一个冒号加一个空格隔开。</p>
+    <p class="prose">请求行是三段、用空格分隔的：方法、目标、版本。比如 GET /docs/http.html?from=nav HTTP/1.1。目标一般写成 origin-form（只写路径和查询串）；发给代理时用 absolute-form（http://host/path）；CONNECT 方法特殊，写的是 host:port。版本决定首部规则和连接复用方式，HTTP/2 之后这一行在报文里就不存在了（变成了二进制帧里的伪首部），但语义没变。</p>
+    <p class="prose">方法决定“这次请求想干什么”，判断它要看两个性质。safe（安全）：规定不能改变服务端状态，GET、HEAD、OPTIONS 属于这一类，所以浏览器敢预取、敢缓存。idempotent（幂等）：同一个请求重复发 N 次，服务端状态和发一次一样，GET、HEAD、PUT、DELETE、OPTIONS 属于这一类。POST 和 PATCH 既不 safe 也不幂等——超时重发一次 POST，很可能就多了一条订单。</p>
+    <p class="prose">常用方法对照：GET 取资源（约定不带 body，带了语义未定义，中间设备可能直接丢掉）；HEAD 和 GET 一样但不要响应体，探活和看长度用它；POST 提交并通常由服务端决定新资源的地址；PUT 全量替换，地址由客户端指定；PATCH 只改一部分；DELETE 删除；OPTIONS 探能力，浏览器做 CORS 预检时就发它。</p>
+    <p class="prose">首部是 key: value 的清单，字段名不区分大小写，顺序也不影响语义。HTTP/1.1 里唯一必须带的是 Host：一台服务器上挂几十个站点、共用一个 IP 时，全靠它区分你要的是哪个站。Content-Type 说明“我发的是什么”（类型 + 参数，如 charset=UTF-8）；Content-Length 说明 body 有多少字节；Accept 说明“我能收什么”；User-Agent 是客户端自报家门；Connection: close 表示这条 TCP 用完就关，不再复用。</p>
+    <p class="prose">body 到哪里结束，由首部说了算，两种机制二选一。Content-Length 给精确字节数（注意中文按 UTF-8 编码后一个字通常占 3 字节，别按字数算）。Transfer-Encoding: chunked 是分块传输：每块前面写十六进制长度，最后一块长度写 0，适合边生成边发送、提前不知道总长的情况。两者不能同时出现；HTTP/2 里没有 chunked，改用 DATA 帧上的 END_STREAM 标记。</p>
+    <p class="prose">最后是一个高频坑：用 curl 提交 JSON 却没写 Content-Type。curl 的 --data 默认带 Content-Type: application/x-www-form-urlencoded，服务端按表单去解析一段 JSON，解析失败后很多框架回的是 415 Unsupported Media Type 而不是 400。Accept 和 Content-Type 方向相反，一个管“我能收”，一个管“我在发”，写错一个就会出现“我在 Postman 里好好的，脚本里就不行”。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一次请求分四段：请求行、首部、空行、报文体；空行是首部结束的分隔符，行尾是 CRLF</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>请求行三段 = 方法 + 目标 + 版本；HTTP/2 起这一段变成伪首部，语义不变</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>safe 不改状态，idempotent 重复发结果相同；GET/HEAD/PUT/DELETE 幂等，POST/PATCH 不幂等，所以 POST 超时不能盲目重试</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HTTP/1.1 唯一必需的首部是 Host；Content-Type 说“我发的是什么”，Accept 说“我能收什么”</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>body 的边界靠 Content-Length 或 Transfer-Encoding: chunked 二选一，中文按 UTF-8 字节数算长度</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>--data 默认发 application/x-www-form-urlencoded，提交 JSON 必须显式写 Content-Type，否则常见 415</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%2Fdocs%2Fhttp.html%3Ffrom%3Dn11" data-explain="%E8%AF%B7%E6%B1%82%E8%A1%8C%E6%98%AF%E2%80%9C%E6%96%B9%E6%B3%95%20%E7%A9%BA%E6%A0%BC%20%E7%9B%AE%E6%A0%87%20%E7%A9%BA%E6%A0%BC%20%E7%89%88%E6%9C%AC%E2%80%9D%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AE%B5%E5%B0%B1%E6%98%AF%E7%9B%AE%E6%A0%87%EF%BC%8C%E5%8C%85%E5%90%AB%E8%B7%AF%E5%BE%84%E5%92%8C%E6%9F%A5%E8%AF%A2%E4%B8%B2%EF%BC%8C%E6%9F%A5%E8%AF%A2%E4%B8%B2%E6%95%B4%E6%AE%B5%E9%83%BD%E5%B1%9E%E4%BA%8E%E7%9B%AE%E6%A0%87%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E8%BF%98%E9%A1%BA%E4%BE%BF%E6%BC%94%E7%A4%BA%E4%BA%86%E5%8E%9F%E5%A7%8B%E6%8A%A5%E6%96%87%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%EF%BC%9A%E8%A1%8C%E5%B0%BE%E6%98%AF%20CRLF%EF%BC%88printf%20%E9%87%8C%E7%9A%84%20%5Cr%5Cn%EF%BC%89%EF%BC%8C%E6%9C%80%E5%90%8E%E9%82%A3%E5%AF%B9%E7%A9%BA%E8%A1%8C%E8%A1%A8%E7%A4%BA%E9%A6%96%E9%83%A8%E7%BB%93%E6%9D%9F%E3%80%82%E7%94%A8%20cut%20%E8%80%8C%E4%B8%8D%E7%94%A8%20head%20%E7%9A%84%E5%A5%97%E8%B7%AF%EF%BC%8C%E5%9C%A8%E5%86%99%E6%97%A5%E5%BF%97%E5%88%86%E6%9E%90%E8%84%9A%E6%9C%AC%E6%97%B6%E6%9C%80%E5%B8%B8%E5%87%BA%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一段原始请求文本里，第一行是这样的。只取中间那段“目标”，会打印什么？</div>
+  <pre class="ex-code"><code>printf 'GET /docs/http.html?from=n11 HTTP/1.1\r\nHost: example.com\r\n\r\n' | head -n 1 | cut -d' ' -f2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>请求行用空格分成三段，cut -d' ' -f2 取第二段；问号后面那截也算在目标里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="text%2Fhtml%3B%20charset%3DUTF-8" data-explain="%E6%89%93%E5%8D%B0%E7%9A%84%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%20Content-Type%20%E5%80%BC%EF%BC%8C%E5%8C%85%E5%90%AB%E5%88%86%E5%8F%B7%E5%90%8E%E9%9D%A2%E7%9A%84%20charset%20%E5%8F%82%E6%95%B0%E2%80%94%E2%80%94%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E6%98%AF%E9%9D%A0%E8%BF%99%E4%B8%AA%E5%8F%82%E6%95%B0%E5%86%B3%E5%AE%9A%E7%94%A8%E4%BB%80%E4%B9%88%E7%BC%96%E7%A0%81%E6%B8%B2%E6%9F%93%EF%BC%8C%E7%8C%9C%E9%94%99%E5%B0%B1%E5%87%BA%E4%B9%B1%E7%A0%81%E3%80%82text%2Fhtml%20%E6%98%AF%E5%AA%92%E4%BD%93%E7%B1%BB%E5%9E%8B%EF%BC%88type%2Fsubtype%EF%BC%89%EF%BC%8Ccharset%3DUTF-8%20%E6%98%AF%E5%8F%82%E6%95%B0%EF%BC%8C%E4%B8%A4%E8%80%85%E5%90%88%E8%B5%B7%E6%9D%A5%E6%89%8D%E7%AE%97%E2%80%9C%E6%88%91%E5%8F%91%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82%E5%86%99%E8%84%9A%E6%9C%AC%E5%88%A4%E6%96%AD%E7%B1%BB%E5%9E%8B%E6%97%B6%E8%A6%81%E6%8C%89%E5%88%86%E5%8F%B7%E5%88%87%E4%B8%80%E5%88%80%E5%86%8D%E6%AF%94%EF%BC%8C%E5%88%AB%E7%9B%B4%E6%8E%A5%E8%B7%9F%20text%2Fhtml%20%E5%81%9A%E7%AD%89%E5%8F%B7%E6%AF%94%E8%BE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想直接从 curl 拿到这次响应声明的类型和字符集，不解析首部文本。-w 会打印什么？</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{content_type}\n' https://example.com/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-w 里的 %{content_type} 取的就是响应首部 Content-Type 的值，原样输出。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B9%82%E7%AD%89%E6%80%A7%E7%9B%B4%E6%8E%A5%E5%86%B3%E5%AE%9A%E2%80%9C%E8%B6%85%E6%97%B6%E8%83%BD%E4%B8%8D%E8%83%BD%E9%87%8D%E8%AF%95%E2%80%9D%E3%80%82GET%2FHEAD%2FPUT%2FDELETE%20%E9%87%8D%E8%AF%95%E6%98%AF%E5%AE%89%E5%85%A8%E7%9A%84%EF%BC%9BPOST%20%E9%87%8D%E8%AF%95%E5%89%8D%E5%BF%85%E9%A1%BB%E5%85%88%E6%83%B3%E6%B8%85%E6%A5%9A%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E5%81%9A%E5%8E%BB%E9%87%8D%EF%BC%88%E5%B9%82%E7%AD%89%E9%94%AE%EF%BC%89%EF%BC%8C%E5%90%A6%E5%88%99%E7%BD%91%E7%BB%9C%E6%8A%96%E5%8A%A8%E4%B8%80%E6%AC%A1%E5%B0%B1%E5%A4%9A%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BE%88%E5%A4%9A%E6%94%AF%E4%BB%98%E6%8E%A5%E5%8F%A3%E8%A6%81%E6%B1%82%E8%AF%B7%E6%B1%82%E5%A4%B4%E9%87%8C%E5%B8%A6%E4%B8%80%E4%B8%AA%E5%94%AF%E4%B8%80%E7%9A%84%E5%B9%82%E7%AD%89%E9%94%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一份“把标题改成新值”的操作，用 PUT 和用 POST 有什么本质区别？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%B9%82%E7%AD%89%E6%8F%8F%E8%BF%B0%E7%9A%84%E6%98%AF%E2%80%9C%E9%87%8D%E5%A4%8D%E5%8F%91%E9%80%81%E7%9A%84%E6%95%88%E6%9E%9C%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E5%88%9B%E5%BB%BA%E2%80%9D%E3%80%82%E5%B8%A6%20id%20%E7%9A%84%20PUT%20%E9%87%8D%E5%8F%91%E4%B8%80%E7%99%BE%E6%AC%A1%E7%BB%93%E6%9E%9C%E9%83%BD%E4%B8%80%E6%A0%B7%EF%BC%8C%E8%80%8C%20POST%20%E9%87%8D%E5%8F%91%E4%B8%80%E7%99%BE%E6%AC%A1%E5%8F%AF%E8%83%BD%E4%BA%A7%E7%94%9F%E4%B8%80%E7%99%BE%E6%9D%A1%E8%AE%A2%E5%8D%95%E3%80%82">
+        <span class="k">A</span>
+        <span>PUT 是幂等的：同样的请求重复发，服务端最终状态相同；POST 不幂等，重发可能创建出第二条记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E9%83%BD%E8%83%BD%E5%88%9B%E5%BB%BA%E4%B9%9F%E8%83%BD%E6%9B%B4%E6%96%B0%E3%80%82%E5%8C%BA%E5%88%AB%E5%9C%A8%E8%AF%AD%E4%B9%89%E6%98%AF%E5%90%A6%E5%B9%82%E7%AD%89%EF%BC%8C%E4%B8%8D%E5%9C%A8%E5%88%9B%E5%BB%BA%E4%B8%8E%E6%9B%B4%E6%96%B0%E7%9A%84%E5%88%86%E5%B7%A5%E2%80%94%E2%80%94PUT%20%E5%B8%A6%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8C%87%E5%AE%9A%E7%9A%84%20URI%EF%BC%8CPOST%20%E4%B8%80%E8%88%AC%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%88%86%E9%85%8D%20URI%E3%80%82">
+        <span class="k">B</span>
+        <span>PUT 只能用来创建，POST 只能用来更新</span>
+      </button><button class="opt" data-ok="0" data-why="GET%20%E7%9A%84%20safe%20%E8%AF%AD%E4%B9%89%E7%BA%A6%E5%AE%9A%E5%AE%83%E4%B8%8D%E6%94%B9%E7%8A%B6%E6%80%81%E3%80%82%E7%94%A8%20GET%20%E6%94%B9%E6%95%B0%E6%8D%AE%E4%BC%9A%E7%A0%B4%E5%9D%8F%E7%BC%93%E5%AD%98%E3%80%81%E9%A2%84%E5%8F%96%E5%92%8C%E7%88%AC%E8%99%AB%E7%9A%84%E6%89%80%E6%9C%89%E5%81%87%E8%AE%BE%EF%BC%8C%E8%BF%98%E4%BC%9A%E8%A2%AB%E4%B8%AD%E9%97%B4%E5%B1%82%E5%BD%93%E6%88%90%E5%8F%AF%E7%BC%93%E5%AD%98%E8%AF%B7%E6%B1%82%E9%87%8D%E5%A4%8D%E5%91%BD%E4%B8%AD%E3%80%82">
+        <span class="k">C</span>
+        <span>GET 也能改数据，只要把参数放在 body 里传就行</span>
+      </button><button class="opt" data-ok="0" data-why="HEAD%20%E6%98%8E%E7%A1%AE%E8%A7%84%E5%AE%9A%E4%B8%8D%E5%B8%A6%E5%93%8D%E5%BA%94%E4%BD%93%EF%BC%8C%E5%8F%AA%E6%9C%89%E9%A6%96%E9%83%A8%E3%80%82%E5%AE%83%E7%9A%84%E7%94%A8%E9%80%94%E5%B0%B1%E6%98%AF%E7%9C%81%E6%B5%81%E9%87%8F%E5%9C%B0%E7%9C%8B%E9%A6%96%E9%83%A8%EF%BC%88%E6%98%AF%E5%90%A6%E5%AD%98%E5%9C%A8%E3%80%81%E9%95%BF%E5%BA%A6%E5%A4%9A%E5%B0%91%E3%80%81%E6%98%AF%E5%90%A6%E8%A2%AB%E6%94%B9%E8%BF%87%EF%BC%89%E3%80%82">
+        <span class="k">D</span>
+        <span>HEAD 会返回响应体，只是浏览器不显示出来</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Host%22%2C%22HOST%22%2C%22host%22%5D" data-explain="Host%20%E6%98%AF%20HTTP%2F1.1%20%E9%87%8C%E5%94%AF%E4%B8%80%E5%BC%BA%E5%88%B6%E8%A6%81%E6%B1%82%E7%9A%84%E8%AF%B7%E6%B1%82%E9%A6%96%E9%83%A8%EF%BC%8C%E7%BC%BA%E4%BA%86%E5%AE%83%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E8%83%BD%E5%9B%9E%20400%E3%80%82%E5%8E%9F%E5%9B%A0%E6%98%AF%E8%99%9A%E6%8B%9F%E4%B8%BB%E6%9C%BA%EF%BC%9A%E4%B8%80%E4%B8%AA%20IP%20%E4%B8%8A%E5%8F%AF%E8%83%BD%E6%8C%82%E5%87%A0%E5%8D%81%E4%B8%AA%E7%AB%99%E7%82%B9%EF%BC%8C%E5%85%89%E9%9D%A0%E8%BF%9E%E6%8E%A5%E7%9A%84%E7%9B%AE%E7%9A%84%20IP%20%E5%88%86%E4%B8%8D%E5%87%BA%E4%BD%A0%E8%A6%81%E5%93%AA%E4%B8%AA%E7%AB%99%E3%80%82%E5%88%B0%20HTTPS%20%E4%B9%8B%E5%90%8E%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%9C%89%E4%BA%86%E5%AF%B9%E5%BA%94%E7%89%A9%E2%80%94%E2%80%94TLS%20%E5%B1%82%E7%94%A8%20SNI%20%E6%89%A9%E5%B1%95%E5%9C%A8%E6%8F%A1%E6%89%8B%E6%97%B6%E5%85%88%E8%AF%B4%E6%98%8E%E8%A6%81%E5%93%AA%E4%B8%AA%E5%9F%9F%E5%90%8D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%89%8D%E8%83%BD%E9%80%89%E5%87%BA%E5%AF%B9%E5%BA%94%E7%9A%84%E8%AF%81%E4%B9%A6%EF%BC%8C%E7%AC%AC%204%20%E8%8A%82%E4%BC%9A%E7%9C%8B%E5%88%B0%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">HTTP/1.1 规定每个请求必须带的那个首部，用来指定你要访问的主机名（一台服务器挂多个站点时靠它区分）。补全首部名。</div>
+  <pre class="ex-code"><code>printf 'GET / HTTP/1.1\r\n____: example.com\r\n\r\n' | head -n 2</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>就是“主机”那个英文单词，值里只写域名，不带 http:// 和路径。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="curl%20%E7%9A%84%20--data%20%E4%BC%9A%E8%87%AA%E5%8A%A8%E8%A1%A5%E4%B8%80%E4%B8%AA%20Content-Type%3A%20application%2Fx-www-form-urlencoded%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%89%E8%A1%A8%E5%8D%95%E5%8E%BB%E8%A7%A3%E6%9E%90%E4%B8%80%E6%AE%B5%20JSON%EF%BC%8C%E8%A7%A3%E6%9E%90%E4%B8%8D%E5%87%BA%E6%9D%A5%E5%B0%B1%E5%9B%9E%20415%EF%BC%88%E5%AA%92%E4%BD%93%E7%B1%BB%E5%9E%8B%E4%B8%8D%E6%94%AF%E6%8C%81%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%20400%E3%80%82%E5%91%BD%E4%BB%A4%E9%87%8C%E9%82%A3%E4%B8%AA%20Accept%20%E7%AE%A1%E7%9A%84%E6%98%AF%E2%80%9C%E6%88%91%E8%83%BD%E6%8E%A5%E6%94%B6%E4%BB%80%E4%B9%88%E2%80%9D%EF%BC%8C%E8%B7%9F%E2%80%9C%E6%88%91%E5%8F%91%E7%9A%84%E6%98%AF%E4%BB%80%E4%B9%88%E2%80%9D%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%8C%E5%8A%A0%E5%8D%81%E4%B8%AA%20Accept%20%E4%B9%9F%E8%A7%A3%E5%86%B3%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%80%E5%AF%B9%EF%BC%9AContent-Type%20%E6%8F%8F%E8%BF%B0%E8%AF%B7%E6%B1%82%E4%BD%93%EF%BC%8CAccept%20%E6%8F%8F%E8%BF%B0%E6%9C%9F%E6%9C%9B%E7%9A%84%E5%93%8D%E5%BA%94%E4%BD%93%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想把一段 JSON 提交上去，服务端却回 415 Unsupported Media Type。改好它。</div>
+  <pre class="ex-code"><code>curl -s -X POST --data '{&quot;q&quot;:&quot;tls&quot;}' -H 'Accept: application/json' https://example.com/api/search</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -s -X POST --data '{&quot;q&quot;:&quot;tls&quot;}' -H 'Content-Type: application/json' https://example.com/api/search</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>状态码语义：一行三位数在说什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh · 同一台服务器，不看跟随和看跟随的两种结果</span></div>
+    <pre class="code"><code>curl -s -o /dev/null -w 'no-follow: %{http_code}\n' http://example.com/
+curl -s -o /dev/null -L -w 'follow: %{http_code} %{url_effective}\n' http://example.com/</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>no-follow: 301
+follow: 200 https://example.com/</code></div>
+  </div></div>
+  
+  <p class="prose">状态码是三位数，第一位定大类：1xx 中间响应（请求收到了，继续）、2xx 成功、3xx 还要再走一步、4xx 客户端这次的请求有问题、5xx 服务端自己出了错。先把这五类记牢，比背几十个数字有用得多——看到 5xx 就去查服务端日志，看到 4xx 先看自己发的东西对不对。</p>
+    <p class="prose">2xx 里三个最常用：200 OK 普通成功；201 Created 创建成功，通常还会带一个 Location 首部告诉你新资源在哪里；204 No Content 成功但故意不带 body（DELETE 成功、健康检查探活都是它）。还有一个 206 Partial Content，是断点续传和视频拖动进度条时返回的“这一段的字节”。</p>
+    <p class="prose">3xx 的差别不在“跳没跳”，而在“方法会不会变形”。301 永久重定向、302 临时重定向是早期遗留的写法，历史上允许客户端把 POST 降级成 GET 再跳。307 Temporary Redirect 和 308 Permanent Redirect 明确规定必须原样重发：方法不变、body 不变。所以带请求体的接口要跳转，服务端应该用 307/308，而不是 301/302。永久与临时的区别则在于缓存：301/308 会被浏览器和爬虫长期记住。</p>
+    <p class="prose">304 Not Modified 最容易被误读成“没找到”。它其实只出现在条件请求里：客户端带上 If-None-Match: &lt;ETag&gt; 或者 If-Modified-Since，服务端比对之后认为资源没变，就回 304 并且不带 body，客户端直接用本地缓存。这是省流量的标准做法——一个首页几十个静态文件，第二次访问可以几乎不传正文。</p>
+    <p class="prose">4xx 要分清责任人。400 报文本身不合法（首部缺了、JSON 语法错）；401 未认证，缺凭据或者凭据无效，响应必须带 WWW-Authenticate 说明该怎么认证；403 已认证但没权限；404 资源不存在（也可能是不想让人知道它存在）；405 方法不允许，会带 Allow 告诉你支持哪些；409 冲突（并发写、版本号不对）；413 请求体太大；415 媒体类型不支持；422 语法没错但语义校验失败；429 请求过多，通常带 Retry-After 告诉你要等几秒。</p>
+    <p class="prose">5xx 的看点是“错在哪一层”。500 是服务端代码自己抛了异常；502 Bad Gateway 是网关拿到了上游的坏响应（上游进程挂了、或者回了不合法的东西）；503 暂时不可用（过载、限流、维护中）；504 Gateway Timeout 是网关等上游等到超时。所以 502 和 504 都在说同一件事：网关是活的，问题在它后面那个服务——先看上游有没有起来、有没有卡死，而不是先怀疑用户网络。</p>
+    <p class="prose">写脚本判断成功，一定要按区间判而不是按等号。把“成功”写成 [ &quot;$code&quot; = 200 ]，遇到 201（创建成功）和 204（无内容）就会全判成失败，半夜告警响得莫名其妙。</p>
+    <p class="prose">最后一条边界：别用 200 包一个错误体（HTTP 200 但 body 里写 code:500）。那会让缓存、监控、重试策略、网关全部失效——它们只看状态码。状态码管传输层语义，业务错误码管业务语义，两者别混在一行里。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>五类：1xx 中间、2xx 成功、3xx 再走一步、4xx 客户端问题、5xx 服务端问题</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>301/302 允许把 POST 降级成 GET，307/308 规定方法不变；带 body 的跳转要用 307/308</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>304 配 If-None-Match / If-Modified-Since 使用，命中时无 body，客户端直接用缓存</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>401 是没认证（要带 WWW-Authenticate），403 是认证了但没权限；405 会带 Allow</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>502 上游响应坏了、504 上游超时，两者都说明问题在网关后面的服务</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>脚本里成功要按 2xx 区间判，写成 =200 会把 201/204 判成失败</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="200%0A404" data-explain="200%20%E6%98%AF%E2%80%9C%E6%88%90%E5%8A%9F%EF%BC%8Cbody%20%E5%B0%B1%E6%98%AF%E4%BD%A0%E8%A6%81%E7%9A%84%E4%B8%9C%E8%A5%BF%E2%80%9D%EF%BC%8C404%20%E6%98%AF%E2%80%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%83%BD%E6%AD%A3%E5%B8%B8%E5%A4%84%E7%90%86%E4%BD%A0%E7%9A%84%E8%AF%B7%E6%B1%82%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%AA%E8%B7%AF%E5%BE%84%E4%B8%8A%E7%9A%84%E8%B5%84%E6%BA%90%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9D%E3%80%82%E6%B3%A8%E6%84%8F%20404%20%E4%B8%8D%E6%98%AF%E6%95%85%E9%9A%9C%EF%BC%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%B7%A5%E4%BD%9C%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E5%9C%A8%E5%91%8A%E8%AF%89%E4%BD%A0%E8%BF%99%E9%87%8C%E6%B2%A1%E6%9C%89%E4%B8%9C%E8%A5%BF%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%20404%20%E9%A1%B5%E9%9D%A2%E8%BF%98%E5%B8%A6%E5%AE%8C%E6%95%B4%20HTML%E2%80%94%E2%80%94%E5%AE%83%E5%90%8C%E6%A0%B7%E6%98%AF%E4%B8%80%E6%AC%A1%E6%88%90%E5%8A%9F%E7%9A%84%20HTTP%20%E5%93%8D%E5%BA%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">访问一个存在的路径，再访问一个不存在的路径，只用 -w 打状态码。会打印什么？</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{http_code}\n' https://example.com/; curl -s -o /dev/null -w '%{http_code}\n' https://example.com/not-here</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行是首页正常返回，第二行访问了一个站点上不存在的路径。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1%20https%3A%2F%2Fexample.com%2F" data-explain="%E6%89%93%E5%8D%B0%201%20%E5%92%8C%20https%3A%2F%2Fexample.com%2F%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E7%AB%99%E7%82%B9%E5%9C%A8%E6%98%8E%E6%96%87%E5%85%A5%E5%8F%A3%E4%B8%8A%E5%8F%AA%E5%81%9A%E4%BA%86%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E7%94%A8%20301%20%E6%8A%8A%20http%20%E8%B7%B3%E5%88%B0%20https%E3%80%82%E8%BF%99%E6%98%AF%E7%8E%B0%E5%9C%A8%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E7%AB%99%E7%82%B9%E7%9A%84%E6%A0%87%E5%87%86%E8%A1%8C%E4%B8%BA%E2%80%94%E2%80%94%E6%98%8E%E6%96%87%E7%AB%AF%E5%8F%A3%E8%BF%98%E5%9C%A8%EF%BC%8C%E4%BD%86%E5%8F%AA%E7%94%A8%E6%9D%A5%E8%B7%B3%E8%BD%AC%EF%BC%8C%E4%B8%8D%E6%89%BF%E8%BD%BD%E4%BB%BB%E4%BD%95%E5%86%85%E5%AE%B9%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%20301%20%E4%B8%8D%E8%A6%81%E7%AC%AC%E4%B8%80%E5%8F%8D%E5%BA%94%E5%BD%93%E6%88%90%E9%94%99%E8%AF%AF%EF%BC%8C%E5%AE%83%E6%98%AF%E8%AE%BE%E8%AE%A1%E5%A5%BD%E7%9A%84%E5%8A%A8%E4%BD%9C%E3%80%82%E8%A6%81%E7%A1%AE%E8%AE%A4%E8%B7%B3%E8%BF%87%E5%8E%BB%E4%B9%8B%E5%90%8E%E7%94%A8%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%B0%B1%E7%9C%8B%20url_effective%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用明文 http 访问同一个站点，让 curl 跟随跳转并打印跳了几次、最后落在哪个地址。会打印什么？</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -L -w '%{num_redirects} %{url_effective}\n' http://example.com/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>num_redirects 数的是跳转次数，url_effective 是最终请求的地址。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="401%20%E5%BF%85%E9%A1%BB%E5%B8%A6%20WWW-Authenticate%20%E9%A6%96%E9%83%A8%EF%BC%88%E6%AF%94%E5%A6%82%20Bearer%20realm%3D%22api%22%EF%BC%89%EF%BC%8C%E8%BF%99%E6%89%8D%E6%98%AF%E5%AE%83%E5%8C%BA%E5%88%AB%E4%BA%8E%20403%20%E7%9A%84%E6%A0%87%E5%BF%97%E3%80%82%E5%AE%9E%E9%99%85%E6%8E%92%E9%9A%9C%E4%B8%AD%EF%BC%8C%E5%BE%88%E5%A4%9A%E9%A1%B9%E7%9B%AE%E6%8A%8A%E2%80%9Ctoken%20%E8%BF%87%E6%9C%9F%E2%80%9D%E9%94%99%E8%AF%AF%E5%9C%B0%E5%9B%9E%E6%88%90%20403%EF%BC%8C%E5%AF%BC%E8%87%B4%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8D%E7%9F%A5%E9%81%93%E8%A6%81%E5%8E%BB%E5%88%B7%E6%96%B0%20token%EF%BC%8C%E8%BF%99%E6%98%AF%E5%BE%88%E5%B8%B8%E8%A7%81%E7%9A%84%E6%8E%A5%E5%8F%A3%E8%AE%BE%E8%AE%A1%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">接口返回 401 Unauthorized 和返回 403 Forbidden，区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%89%8D%E8%80%85%E6%98%AF%E2%80%9C%E6%88%91%E4%B8%8D%E7%9F%A5%E9%81%93%E4%BD%A0%E6%98%AF%E8%B0%81%E2%80%9D%EF%BC%8C%E5%90%8E%E8%80%85%E6%98%AF%E2%80%9C%E6%88%91%E7%9F%A5%E9%81%93%E4%BD%A0%E6%98%AF%E8%B0%81%EF%BC%8C%E4%BD%86%E4%BD%A0%E4%B8%8D%E8%83%BD%E5%81%9A%E8%BF%99%E4%B8%AA%E2%80%9D%E3%80%82%E8%BF%99%E4%B8%AA%E5%88%86%E7%95%8C%E5%86%B3%E5%AE%9A%E4%BA%86%E6%8E%92%E6%9F%A5%E6%96%B9%E5%90%91%EF%BC%9A401%20%E5%8E%BB%E6%9F%A5%20token%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%B8%A6%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BF%87%E6%9C%9F%EF%BC%8C403%20%E5%8E%BB%E6%9F%A5%E8%A7%92%E8%89%B2%E4%B8%8E%E6%8E%88%E6%9D%83%E7%AD%96%E7%95%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>401 表示没有通过身份认证（凭据缺失或无效），响应会带 WWW-Authenticate 提示怎么认证；403 表示身份已经识别出来了，但没有这个操作的权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E9%83%BD%E6%98%AF%204xx%EF%BC%8C%E9%83%BD%E5%BD%92%E5%9C%A8%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%BF%99%E6%AC%A1%E8%AF%B7%E6%B1%82%E6%9C%89%E9%97%AE%E9%A2%98%E2%80%9D%E4%B8%80%E7%B1%BB%EF%BC%9B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%87%BA%E9%94%99%E6%98%AF%205xx%E3%80%82">
+        <span class="k">B</span>
+        <span>401 是服务端内部错误，403 是客户端参数错误</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E5%A5%BD%E5%8F%8D%E4%BA%86%E3%80%82401%20%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%8A%A8%E4%BD%9C%E6%98%AF%E5%B8%A6%E4%B8%8A%E6%9C%89%E6%95%88%E5%87%AD%E6%8D%AE%E9%87%8D%E6%9D%A5%EF%BC%9B403%20%E6%8D%A2%20IP%E3%80%81%E9%87%8D%E7%99%BB%E5%BD%95%E9%83%BD%E4%B8%8D%E4%BC%9A%E6%9C%89%E7%94%A8%EF%BC%8C%E8%A6%81%E5%8E%BB%E6%94%B9%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">C</span>
+        <span>401 需要换个 IP 重试，403 需要重新登录</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%8A%B6%E6%80%81%E7%A0%81%E4%B8%8E%E6%98%AF%E5%90%A6%E5%8A%A0%E5%AF%86%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E7%8A%B6%E6%80%81%E7%A0%81%E5%9C%A8%20http%20%E5%92%8C%20https%20%E4%B8%8A%E8%AF%AD%E4%B9%89%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>401 只在 HTTP 里出现，403 只在 HTTPS 里出现</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22If-None-Match%22%2C%22if-none-match%22%2C%22IF-NONE-MATCH%22%5D" data-explain="If-None-Match%20%E5%B8%A6%E7%9A%84%E6%98%AF%E4%B8%8A%E6%AC%A1%E5%93%8D%E5%BA%94%E9%87%8C%E7%9A%84%20ETag%20%E5%80%BC%EF%BC%88%E6%B3%A8%E6%84%8F%E5%BC%95%E5%8F%B7%E8%A6%81%E4%B8%80%E8%B5%B7%E5%B8%A6%EF%BC%89%E3%80%82%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%AF%94%E5%AF%B9%E5%90%8E%E4%B8%A4%E7%A7%8D%E7%BB%93%E6%9E%9C%EF%BC%9A%E6%B2%A1%E5%8F%98%E5%B0%B1%E5%9B%9E%20304%20%E4%B8%94%E4%B8%8D%E5%B8%A6%20body%EF%BC%8C%E5%8F%98%E4%BA%86%E5%B0%B1%E5%9B%9E%20200%20%E5%B8%A6%E6%96%B0%E5%86%85%E5%AE%B9%E5%92%8C%E6%96%B0%20ETag%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E6%AC%A1%20ETag%20%E5%B7%B2%E7%BB%8F%E4%B8%8D%E6%98%AF%E9%82%A3%E4%B8%AA%E5%80%BC%EF%BC%8C%E5%91%BD%E4%BB%A4%E4%BC%9A%E6%89%93%E5%8D%B0%20200%20%E8%80%8C%E4%B8%8D%E6%98%AF%20304%E2%80%94%E2%80%94%E8%BF%99%E4%B8%8D%E6%98%AF%E5%91%BD%E4%BB%A4%E5%86%99%E9%94%99%EF%BC%8C%E8%80%8C%E6%98%AF%E8%B5%84%E6%BA%90%E7%A1%AE%E5%AE%9E%E6%9B%B4%E6%96%B0%E8%BF%87%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E5%88%A4%E8%AF%BB%E8%BE%93%E5%87%BA%E5%89%8D%E8%A6%81%E5%85%88%E7%9C%8B%20ETag%20%E4%BB%8E%E5%93%AA%E6%9D%A5%E7%9A%84%E3%80%82%E6%8C%89%E6%97%B6%E9%97%B4%E5%88%A4%E6%96%AD%E7%9A%84%E7%89%88%E6%9C%AC%E6%98%AF%20If-Modified-Since%20%E9%85%8D%20Last-Modified%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">做条件请求：把上次拿到的 ETag 带回去，服务端认为没变就回 304、省掉整个响应体。补全首部名。</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{http_code}\n' -H '____: &quot;84238dfc8092e5d9c0dac8ef93371a07:1736799080.121134&quot;' https://example.com/</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>名字直译是“如果都不匹配”；它的搭档是响应首部 ETag。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E2%80%9C%E6%88%90%E5%8A%9F%E2%80%9D%E6%98%AF%202xx%20%E4%B8%80%E4%B8%AA%E5%8C%BA%E9%97%B4%EF%BC%8C%E4%B8%8D%E6%98%AF%20200%20%E8%BF%99%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%9A201%20%E8%A1%A8%E7%A4%BA%E5%B7%B2%E5%88%9B%E5%BB%BA%E3%80%81202%20%E8%A1%A8%E7%A4%BA%E5%B7%B2%E6%8E%A5%E5%8F%97%E3%80%81204%20%E8%A1%A8%E7%A4%BA%E6%88%90%E5%8A%9F%E4%BD%86%E6%97%A0%E5%86%85%E5%AE%B9%EF%BC%8C%E5%AE%83%E4%BB%AC%E9%83%BD%E7%AE%97%E6%88%90%E5%8A%9F%E3%80%82%E6%8A%8A%E5%88%A4%E5%AE%9A%E5%86%99%E6%88%90%E7%AD%89%E5%8F%B7%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E7%B3%BB%E7%BB%9F%E5%9F%8B%E4%BA%86%E4%B8%80%E4%B8%AA%E2%80%9C%E5%8F%AA%E8%A6%81%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%94%B9%E4%BA%86%E6%88%90%E5%8A%9F%E7%A0%81%E5%B0%B1%E5%85%A8%E4%BD%93%E8%AF%AF%E6%8A%A5%E2%80%9D%E7%9A%84%E9%9B%B7%E3%80%82case%20%E9%87%8C%E7%9A%84%202%3F%3F%20%E7%94%A8%E4%B8%A4%E4%B8%AA%E9%80%9A%E9%85%8D%E7%AC%A6%E5%90%83%E6%8E%89%E5%90%8E%E4%B8%A4%E4%BD%8D%EF%BC%8C%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E6%84%8F%E5%9B%BE%E6%98%AF%E2%80%9C2%20%E5%BC%80%E5%A4%B4%E7%9A%84%E4%B8%89%E4%BD%8D%E6%95%B0%E2%80%9D%EF%BC%8C%E6%AF%94%E4%B8%80%E5%A0%86%20%5B%20%5D%20%E6%8B%BC%E6%9B%B4%E5%8F%AF%E8%AF%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个脚本只想在请求成功时打印 OK，但创建资源成功（服务端回 201）时它打印了 FAIL 201。改好判定。</div>
+  <pre class="ex-code"><code>code=$(curl -s -o /dev/null -w '%{http_code}' -X POST --data 'title=tls' https://example.com/api/item); [ &quot;$code&quot; = &quot;200&quot; ] &amp;&amp; echo OK || echo &quot;FAIL $code&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>code=$(curl -s -o /dev/null -w '%{http_code}' -X POST --data 'title=tls' https://example.com/api/item); case &quot;$code&quot; in 2??) echo OK;; *) echo &quot;FAIL $code&quot;;; esac</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>Cookie 与会话首部：让无状态的 HTTP 记得你</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh · 让服务端下发一个 cookie，再看它落进 jar 里长什么样</span></div>
+    <pre class="code"><code>curl -s -c /tmp/jar.txt -L 'https://httpbin.org/cookies/set?sid=abc123'
+echo '--- jar ---'
+grep -v '^#' /tmp/jar.txt | sed '/^$/d'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>{&quot;cookies&quot;:{&quot;sid&quot;:&quot;abc123&quot;}}
+--- jar ---
+httpbin.org	FALSE	/	FALSE	0	sid	abc123</code></div>
+  </div></div>
+  
+  <p class="prose">HTTP 本身是无状态的：每个请求都是独立的，服务器处理第二个请求时原则上不记得第一个是谁发的。可现实里你登录一次，后面几十个请求都认你，靠的是 Cookie 这套外挂机制。</p>
+    <p class="prose">流程只有两步。第一步，服务端在响应里发 Set-Cookie: sid=8f3a...; Path=/; Secure; HttpOnly; SameSite=Lax，客户端（浏览器或 curl 的 cookie jar）把它存下来。第二步，之后的每一个符合条件的请求，客户端自动加上 Cookie: sid=8f3a...。服务端看到这个不透明的字符串，去自己的会话表里查出“这是谁、有什么权限”。</p>
+    <p class="prose">Set-Cookie 一行只能放一个 cookie，格式是“名字=值; 属性; 属性”。几个属性各自管一件事：Domain 限定发给哪个域（含子域）、Path 限定哪个路径前缀下才带；Expires/Max-Age 决定寿命，两个都不写就是会话 cookie，关掉浏览器就没了；Secure 表示只在 HTTPS 上发送；HttpOnly 表示 JavaScript 的 document.cookie 读不到它；SameSite 决定跨站请求要不要带它。</p>
+    <p class="prose">SameSite 有三个值，值得单独记。Strict：任何跨站请求都不带，最安全但用户体验差（从别的网站点链接过来会显示未登录）。Lax：默认值，顶层导航的 GET 请求会带，POST、iframe、img 这类不带——它在安全和可用之间取了折中。None：跨站也带，但必须同时写 Secure，否则浏览器直接拒收。SameSite 是减轻 CSRF（跨站请求伪造）的主要手段之一：攻击者的页面发起的表单提交，带不上你的会话 cookie，请求就不成立。</p>
+    <p class="prose">会话状态放哪，有两种常见设计。一种是把会话 id 放客户端、状态放服务端（内存、Redis、数据库），好处是随时能踢人、能立刻失效，代价是服务端要有共享存储。另一种是把状态本身签名后放进 cookie（JWT 这类无状态 token），好处是服务端不用存、横向扩展容易，代价是“撤销”很麻烦——只能等它过期或者维护一张黑名单。</p>
+    <p class="prose">API 场景常用的首部是 Authorization: Bearer &lt;token&gt;，配 401 响应里的 WWW-Authenticate: Bearer realm=&quot;api&quot; 一起出现。它和 Cookie 解决的是同一类问题（每次请求都带上身份），区别在于是不是浏览器自动携带：Authorization 要代码显式加，所以天然不容易被跨站请求“顺手带上”，这也是很多前后端分离项目不用 Cookie 的原因。</p>
+    <p class="prose">有一个必须记牢的性质：Cookie 不是加密的，也不是防篡改的。客户端能看能改，HttpOnly 只是不让 JS 读到，浏览器照样会在网络上传它。所以 cookie 里绝不能放“可信数据”——比如 role=admin 这种明文角色；能放的只有不透明的随机 id，或者服务端签过名的 token（签名是防篡改的唯一手段）。</p>
+    <p class="prose">最后两个实操细节。第一，方向不能写反：Set-Cookie 是服务端发给客户端的响应首部，客户端回传用 Cookie，写反了服务端收不到任何标识，现象就是“明明登录了却一直 401”。第二，curl -v 会把 Cookie 明文打出来，贴工单、贴群聊之前先想想——拿到别人的会话 cookie 基本等于拿到他的身份。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HTTP 无状态，会话靠 Cookie：Set-Cookie 下发（响应方向），Cookie 回传（请求方向），写反就永远 401</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Set-Cookie 一行一个，常用属性：Domain / Path / Expires|Max-Age / Secure / HttpOnly / SameSite</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Secure 只管不走明文，HttpOnly 只挡 JS 读取（挡 XSS 偷 cookie），SameSite 挡跨站自动携带（减轻 CSRF）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SameSite 三值：Strict 最严、Lax 为默认（顶层 GET 会带）、None 必须配 Secure</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会话两种存法：id 放客户端 + 状态放服务端（好撤销），或签名 token 放 cookie（好扩展、难撤销）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Cookie 不加密不防篡改，只能放不透明 id 或签名 token；明文角色、权限这类“可信数据”绝对不能放</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%7B%22cookies%22%3A%7B%22sid%22%3A%22abc123%22%7D%7D" data-explain="%E5%9B%9E%E6%98%BE%E9%87%8C%E8%83%BD%E7%9C%8B%E5%88%B0%20sid%3Dabc123%EF%BC%8C%E8%AF%B4%E6%98%8E%E4%B8%A4%E4%BB%B6%E4%BA%8B%E9%83%BD%E6%88%90%E4%BA%86%EF%BC%9A%E7%AC%AC%E4%B8%80%E8%B7%B3%E7%9A%84%E5%93%8D%E5%BA%94%E9%87%8C%E7%A1%AE%E5%AE%9E%E6%9C%89%20Set-Cookie%EF%BC%8C%E8%B7%B3%E8%BD%AC%E5%90%8E%E7%9A%84%E7%AC%AC%E4%BA%8C%E4%B8%AA%E8%AF%B7%E6%B1%82%E9%87%8C%E7%A1%AE%E5%AE%9E%E8%87%AA%E5%8A%A8%E5%B8%A6%E4%B8%8A%E4%BA%86%20Cookie%E3%80%82%E8%BF%99%E4%B8%80%E5%8E%BB%E4%B8%80%E5%9B%9E%E5%B0%B1%E6%98%AF%E5%85%A8%E4%BC%9A%E8%AF%9D%E6%9C%BA%E5%88%B6%E7%9A%84%E6%9C%80%E5%B0%8F%E9%97%AD%E7%8E%AF%E3%80%82-c%20%E6%8C%87%E5%AE%9A%E6%8A%8A%20cookie%20%E5%AD%98%E5%88%B0%E5%93%AA%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%88jar%EF%BC%89%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AC%A1%E7%94%A8%20-b%20%2Ftmp%2Fjar.txt%20%E5%B0%B1%E8%83%BD%E6%8A%8A%E6%95%B4%E4%BB%BD%E4%BC%9A%E8%AF%9D%E5%B8%A6%E4%B8%8A%EF%BC%8C%E8%BF%99%E5%AF%B9%E5%A4%8D%E7%8E%B0%E2%80%9C%E7%99%BB%E5%BD%95%E5%90%8E%E6%89%8D%E8%83%BD%E8%AE%BF%E9%97%AE%E2%80%9D%E7%9A%84%E9%97%AE%E9%A2%98%E7%89%B9%E5%88%AB%E6%9C%89%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让服务端设置一个会话 cookie，并跟随跳转到会回显 cookie 的页面。会打印什么？</div>
+  <pre class="ex-code"><code>curl -s -c /tmp/jar.txt -L 'https://httpbin.org/cookies/set?sid=abc123'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个地址先回一个 Set-Cookie 并跳转，跳过去后的页面会把收到的 cookie 原样回显成 JSON。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%7B%22cookies%22%3A%7B%22sid%22%3A%22abc123%22%7D%7D" data-explain="%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8A%8A%E6%94%B6%E5%88%B0%E7%9A%84%20Cookie%20%E9%A6%96%E9%83%A8%E8%A7%A3%E6%9E%90%E5%87%BA%E6%9D%A5%E5%8E%9F%E6%A0%B7%E5%9B%9E%E6%98%BE%EF%BC%8C%E6%89%80%E4%BB%A5%E8%83%BD%E7%9C%8B%E5%88%B0%20sid%3Dabc123%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E5%88%86%E7%A6%BB%E5%8F%98%E9%87%8F%EF%BC%9A%E4%B8%8D%E9%9C%80%E8%A6%81%E7%9C%9F%E7%9A%84%E8%B5%B0%E4%B8%80%E6%AC%A1%E7%99%BB%E5%BD%95%E6%B5%81%E7%A8%8B%EF%BC%8C%E5%B0%B1%E8%83%BD%E6%B5%8B%E8%AF%95%E2%80%9C%E5%B8%A6%E4%B8%8A%E8%BF%99%E4%B8%AA%E4%BC%9A%E8%AF%9D%E4%B9%8B%E5%90%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%A4%E4%B8%8D%E8%AE%A4%E2%80%9D%E3%80%82%E5%A6%82%E6%9E%9C%E6%8D%A2%E6%88%90%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%EF%BC%8C%E8%BF%99%E4%B8%AA%E4%B8%B2%E5%B0%B1%E6%98%AF%E9%82%A3%E4%B8%AA%E4%B8%8D%E8%83%BD%E5%A4%96%E6%B3%84%E7%9A%84%E5%87%AD%E6%8D%AE%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E6%B5%8B%E8%AF%95%E7%8E%AF%E5%A2%83%E9%87%8C%E8%BF%99%E4%B9%88%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">不登录、直接手工把会话塞进请求，看服务端认不认。会打印什么？</div>
+  <pre class="ex-code"><code>curl -s -b 'sid=abc123' https://httpbin.org/cookies</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-b 后面跟的就是要放进 Cookie 首部的内容，格式和 jar 里一致：名字=值。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E4%B8%AA%E5%B1%9E%E6%80%A7%E8%83%BD%E9%98%B2%E4%BD%8F%E7%9A%84%E6%94%BB%E5%87%BB%E5%90%84%E4%B8%8D%E7%9B%B8%E5%90%8C%EF%BC%9ASecure%20%E9%98%B2%E6%98%8E%E6%96%87%E5%97%85%E6%8E%A2%EF%BC%88%E6%89%80%E4%BB%A5%E7%BA%BF%E4%B8%8A%E5%85%A8%E7%AB%99%20HTTPS%20%E4%B9%8B%E5%90%8E%E5%AE%83%E6%89%8D%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%89%EF%BC%8CHttpOnly%20%E9%98%B2%20XSS%20%E6%8B%BF%E7%9D%80%20document.cookie%20%E6%8A%8A%E4%BC%9A%E8%AF%9D%E4%BC%A0%E5%88%B0%E6%94%BB%E5%87%BB%E8%80%85%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8CSameSite%20%E9%98%B2%20CSRF%EF%BC%88%E5%88%AB%E7%9A%84%E7%AB%99%E7%82%B9%E4%BC%AA%E9%80%A0%E4%B8%80%E4%B8%AA%E8%A1%A8%E5%8D%95%E6%8F%90%E4%BA%A4%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E5%B8%A6%E4%BD%A0%E7%9A%84%20cookie%EF%BC%89%E3%80%82%E4%BD%86%E4%B8%89%E8%80%85%E9%83%BD%E4%B8%8D%E8%83%BD%E9%98%B2%E2%80%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%87%AA%E5%B7%B1%E6%8A%8A%E6%9D%83%E9%99%90%E5%88%A4%E9%94%99%E2%80%9D%EF%BC%8C%E9%82%A3%E8%A6%81%E9%9D%A0%E5%90%8E%E7%AB%AF%E7%9A%84%E6%8E%88%E6%9D%83%E6%A3%80%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录接口回了一个 Set-Cookie: sid=8f3a...; Secure; HttpOnly; SameSite=Lax，这三个属性各挡什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%89%E4%B8%AA%E5%B1%9E%E6%80%A7%E5%88%86%E5%88%AB%E5%AF%B9%E5%BA%94%E4%B8%89%E6%9D%A1%E6%B3%84%E9%9C%B2%E8%B7%AF%E5%BE%84%EF%BC%9A%E6%98%8E%E6%96%87%E9%93%BE%E8%B7%AF%E4%B8%8A%E8%A2%AB%E5%97%85%E6%8E%A2%E3%80%81%E9%A1%B5%E9%9D%A2%E8%84%9A%E6%9C%AC%E8%A2%AB%E6%B3%A8%E5%85%A5%E5%90%8E%E8%AF%BB%E8%B5%B0%E3%80%81%E8%B7%A8%E7%AB%99%E9%A1%B5%E9%9D%A2%E4%BC%AA%E9%80%A0%E8%AF%B7%E6%B1%82%E9%A1%BA%E6%89%8B%E5%B8%A6%E4%B8%8A%E3%80%82%E5%AE%83%E4%BB%AC%E5%90%84%E8%87%AA%E5%8F%AA%E5%A0%B5%E4%B8%80%E6%9D%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E9%80%9A%E5%B8%B8%E4%B8%80%E8%B5%B7%E5%86%99%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">Secure 让它只在 HTTPS 上发送；HttpOnly 让页面脚本读不到，减少 XSS 偷走会话；SameSite=Lax 让跨站的 POST/iframe 请求带不上它，减轻 CSRF</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E4%BB%AC%E9%83%BD%E4%B8%8D%E5%8A%A0%E5%AF%86%E5%86%85%E5%AE%B9%EF%BC%8C%E5%8F%AA%E9%99%90%E5%88%B6%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E5%8F%91%E3%80%81%E8%B0%81%E8%83%BD%E8%AF%BB%E3%80%81%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%B8%A6%E2%80%9D%E3%80%82cookie%20%E7%9A%84%E5%80%BC%E5%A7%8B%E7%BB%88%E6%98%AF%E6%98%8E%E6%96%87%EF%BC%8C%E8%A6%81%E9%98%B2%E7%AF%A1%E6%94%B9%E5%BE%97%E9%9D%A0%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%AD%BE%E5%90%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>这三个属性都是用来加密 cookie 内容的，别人截到也看不懂</span>
+      </button><button class="opt" data-ok="0" data-why="HttpOnly%20%E5%8F%AA%E5%BD%B1%E5%93%8D%E8%84%9A%E6%9C%AC%E8%83%BD%E5%90%A6%E8%AE%BF%E9%97%AE%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%9C%A8%E6%AF%8F%E6%AC%A1%E8%AF%B7%E6%B1%82%E9%87%8C%E7%85%A7%E5%B8%B8%E5%8F%91%E9%80%81%E5%AE%83%EF%BC%9B%E5%90%A6%E5%88%99%E4%BC%9A%E8%AF%9D%E5%B0%B1%E6%B2%A1%E6%B3%95%E7%94%A8%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>HttpOnly 表示服务端以后不再接收这个 cookie</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E7%AB%99%EF%BC%88same%20site%EF%BC%89%E4%B8%8D%E6%98%AF%E5%90%8C%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%9Aa.example.com%20%E5%92%8C%20b.example.com%20%E7%AE%97%E5%90%8C%E7%AB%99%E3%80%82Lax%20%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E2%80%9C%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%B8%A6%EF%BC%8C%E9%A1%B6%E5%B1%82%E5%AF%BC%E8%88%AA%E9%99%A4%E5%A4%96%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">SameSite=Lax 表示只有同一台服务器上才能使用这个 cookie</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Max-Age%22%2C%22max-age%22%2C%22MAX-AGE%22%5D" data-explain="Max-Age%20%E7%94%A8%E7%A7%92%E6%95%B0%E8%A1%A8%E7%A4%BA%E5%AF%BF%E5%91%BD%EF%BC%8C7%C3%9724%C3%973600%20%3D%20604800%E3%80%82%E5%AE%83%E7%9A%84%E6%90%AD%E6%A1%A3%20Expires%20%E5%86%99%E7%9A%84%E6%98%AF%E7%BB%9D%E5%AF%B9%E6%97%B6%E9%97%B4%EF%BC%88%E5%A6%82%20Expires%3DWed%2C%2021%20Oct%202026%2007%3A28%3A00%20GMT%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%98%AF%20GMT%20%E6%A0%BC%E5%BC%8F%EF%BC%89%E3%80%82%E4%B8%A4%E4%B8%AA%E9%83%BD%E4%B8%8D%E5%86%99%E5%B0%B1%E6%98%AF%E4%BC%9A%E8%AF%9D%20cookie%EF%BC%8C%E5%85%B3%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82Max-Age%20%E4%BC%98%E5%85%88%E7%BA%A7%E6%9B%B4%E9%AB%98%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E5%8F%97%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%97%B6%E9%92%9F%E9%94%99%E4%B9%B1%E5%BD%B1%E5%93%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%8E%B0%E5%9C%A8%E6%9B%B4%E5%B8%B8%E7%94%A8%E5%AE%83%E3%80%82%E4%BC%9A%E8%AF%9D%E7%B1%BB%20cookie%20%E5%8F%8D%E8%80%8C%E4%B8%8D%E8%AF%A5%E8%AE%BE%E9%95%BF%E6%97%B6%E9%97%B4%EF%BC%8C%E5%90%A6%E5%88%99%E7%AD%89%E4%BA%8E%E6%8A%8A%E2%80%9C%E8%AE%B0%E4%BD%8F%E6%88%91%E2%80%9D%E5%8F%98%E6%88%90%E4%BA%86%E6%B0%B8%E4%B9%85%E5%90%8E%E9%97%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让这个 cookie 成为持久 cookie，7 天后过期。补全属性名（值用秒数）。</div>
+  <pre class="ex-code"><code>Set-Cookie: sid=abc123; ____=604800; Secure; HttpOnly</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>另一个能表示寿命的属性写的是绝对时间，这个写的是“还能活多少秒”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Set-Cookie%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8B%E5%8F%91%E7%94%A8%E7%9A%84%E5%93%8D%E5%BA%94%E9%A6%96%E9%83%A8%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%BE%80%E8%AF%B7%E6%B1%82%E9%87%8C%E5%A1%9E%E5%AE%83%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%84%8F%E4%B9%89%E2%80%94%E2%80%94%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%B9%E6%9C%AC%E4%B8%8D%E7%9C%8B%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A1%A8%E7%8E%B0%E5%B0%B1%E6%98%AF%E2%80%9C%E6%B2%A1%E5%B8%A6%E5%87%AD%E6%8D%AE%E2%80%9D%E3%80%82%E8%AF%B7%E6%B1%82%E6%96%B9%E5%90%91%E8%A6%81%E7%94%A8%20Cookie%3A%20name%3Dvalue%EF%BC%8C%E5%A4%9A%E4%B8%AA%20cookie%20%E7%94%A8%E5%88%86%E5%8F%B7%E5%8A%A0%E7%A9%BA%E6%A0%BC%E9%9A%94%E5%BC%80%EF%BC%88Cookie%3A%20sid%3Dabc123%3B%20theme%3Ddark%EF%BC%89%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E4%B9%8B%E6%89%80%E4%BB%A5%E9%9A%BE%E6%9F%A5%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E4%B9%9F%E6%B2%A1%E6%9C%89%E8%AD%A6%E5%91%8A%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%AE%89%E9%9D%99%E5%9C%B0%20401%EF%BC%9B%E7%94%A8%20-v%20%E7%9C%8B%E4%B8%80%E7%9C%BC%E8%87%AA%E5%B7%B1%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E8%AF%B7%E6%B1%82%E8%A1%8C%E5%92%8C%E9%A6%96%E9%83%A8%EF%BC%8C%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E5%8F%91%E7%8E%B0%E6%96%B9%E5%90%91%E5%86%99%E5%8F%8D%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想把手里那个会话带到请求里，服务端却一直回 401，仿佛什么凭据都没收到。改好它。</div>
+  <pre class="ex-code"><code>curl -sv -H 'Set-Cookie: sid=abc123' https://example.com/api/me</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -sv -H 'Cookie: sid=abc123' https://example.com/api/me</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>TLS 握手与证书链：HTTPS 到底保护了什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh · 把一次 TLS 1.3 握手和证书校验结果摘出来</span></div>
+    <pre class="code"><code>curl -sv -o /dev/null https://example.com/ 2&gt;&amp;1 | grep -E 'TLS|SSL connection|subject|issuer|expire'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+* TLSv1.3 (OUT), TLS change cipher, Change cipher spec (1):
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384
+* Server certificate:
+*  subject: CN=example.com
+*  start date: Jan 13 00:00:00 2026 GMT
+*  expire date: Apr 13 23:59:59 2026 GMT
+*  subjectAltName: host &quot;example.com&quot; matched cert's &quot;example.com&quot;
+*  issuer: C=US; O=DigiCert Inc; CN=DigiCert Global G3 TLS RSA SHA256 2020 CA1
+*  SSL certificate verify ok.</code></div>
+  </div></div>
+  
+  <p class="prose">HTTP 是明文文本，任何能碰到这条链路的人都能看、能改、能插内容。TLS 做的事是：在 TCP 之上、HTTP 之下插一层，把这两件事补上——加密（内容看不见）和身份（对面确实是那个域名）。加上 TLS 的 HTTP 就叫 HTTPS，默认端口 443，但端口只是约定，不是重点。</p>
+    <p class="prose">先把两个目标分开看，这是理解 HTTPS 的关键。只有加密没有身份，你只是和“某个中间人”建立了加密信道，他能解密、能改、再加密发给你，你还以为在和银行说话。所以证书的作用是让“加密”这件事绑定到一个被信任的名字上，两者缺一不可。</p>
+    <p class="prose">TLS 1.2 的握手（简化）是两趟往返：① 客户端 ClientHello，报出支持的版本、密码套件列表、一个随机数、SNI（我要访问哪个域名）、ALPN（我支持 h2 还是 http/1.1）；② 服务器 ServerHello 选定版本与套件、给另一个随机数，然后发 Certificate（证书链）、ServerKeyExchange（ECDHE 参数并用私钥签名）、ServerHelloDone；③ 客户端验证证书、算出共享密钥、发 ClientKeyExchange，然后双方各发 ChangeCipherSpec 与 Finished（用新密钥加密的一段校验值），握手结束才开始发 HTTP。</p>
+    <p class="prose">TLS 1.3 把这两趟压到一趟：只允许 (EC)DHE 这类前向保密的密钥交换，ClientHello 里直接带上密钥份额，ServerHello 之后剩下的握手消息（包括证书）全部加密，还支持会话恢复时的 0-RTT（有重放风险，只能用于幂等请求）。所以 curl -v 里看到的那一串 TLS handshake 行，TLS 1.3 通常只有五到六条，比 1.2 少。</p>
+    <p class="prose">证书链是三级结构。叶子证书（也叫服务器证书）的 subject 是域名，subjectAltName（SAN）里列出所有可用的名字（一个证书可以同时管 example.com、www.example.com）；它由中间 CA 签发；中间 CA 由根 CA 签发；根 CA 的证书预装在操作系统和浏览器的信任库里。服务器下发时要把叶子证书和中间证书一起发，客户端自己拼出到根的路径。</p>
+    <p class="prose">验证就三件事，缺一件就报错。① 签名链：每一级的签名都要能对上上一级的公钥，一路走到某个受信任的根；② 名字匹配：按 SAN 里的名字比对你要访问的域名（现代实现基本不看 CN 了，别再用 CN 判断）；③ 有效期：当前时间必须在 notBefore 与 notAfter 之间。三件事都过了，curl 才会打印 SSL certificate verify ok.。</p>
+    <p class="prose">最常见的线上事故是“浏览器能开、命令行不认”。原因通常是服务器只发了叶子证书、没发中间证书：浏览器会靠缓存或者证书里的 AIA 地址去补链，所以看起来正常；curl、Java、Go 这些没有缓存也没有补链习惯的客户端就会报 unable to get local issuer certificate。用 openssl s_client -showcerts 数一下服务器到底发了几张证书，就能确认。</p>
+    <p class="prose">两个常被忽略的扩展。SNI：一个 IP 挂多个 HTTPS 站点时，客户端必须在 ClientHello 里说明要哪个域名，服务器才能选出对应证书——它默认是明文的，所以“你访问了哪个域名”在链路上仍然可见。ALPN：在同一个握手里顺带协商应用层协议，这就是为什么 curl -v 里会看到服务器接受 h2，然后请求行从 GET / HTTP/1.1 变成了 GET / HTTP/2。</p>
+    <p class="prose">前向保密（forward secrecy）由 ECDHE 提供：每次会话临时生成一对密钥，用完就丢。它的意义是——即使某天服务器的长期私钥泄露，攻击者也无法解开他之前录下来的历史流量（前提是当时用的是 ECDHE 而不是 RSA 密钥交换）。这也是 TLS 1.3 干脆删掉 RSA 密钥交换的原因。</p>
+    <p class="prose">最后划清边界。TLS 不隐藏你连的是哪个 IP、哪个端口，也不隐藏流量大小和时间规律（流量分析照样能做）；它不保护端点——服务器被入侵、客户端中了木马，加密一点用都没有；而一旦为了“跳过证书报错”加了 -k（--insecure），加密还在、身份验证全没了，等于主动把中间人请进来，这份保护等于零。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TLS 在 TCP 与 HTTP 之间补两件事：加密（看不见内容）+ 身份（对面确实是这个域名），缺一不可</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TLS 1.3 压到 1-RTT，只允许 (EC)DHE，ServerHello 之后的握手消息（含证书）全部加密；1.2 是 2-RTT</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>证书链三级：叶子（SAN 列域名）→ 中间 CA → 根 CA（在系统信任库里），服务器必须把中间证书一起下发</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>验证三件事：签名链能走到受信任的根、SAN 名字匹配、当前时间在有效期内</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>浏览器能开、curl 报 unable to get local issuer certificate，多半是服务端漏发中间证书</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SNI 决定选哪张证书（明文可见），ALPN 协商 h2 或 http/1.1；ECDHE 提供前向保密</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-k / --insecure 放弃的是身份验证，加密还在，但中间人可以随便冒充——等于没有 HTTPS</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="0%202" data-explain="0%20%E8%A1%A8%E7%A4%BA%E8%AF%81%E4%B9%A6%E9%93%BE%E9%AA%8C%E8%AF%81%E9%80%9A%E8%BF%87%EF%BC%88%E9%9D%9E%200%20%E6%98%AF%20OpenSSL%20%E7%9A%84%E6%A0%A1%E9%AA%8C%E9%94%99%E8%AF%AF%E7%A0%81%EF%BC%8C%E6%AF%94%E5%A6%82%2020%20%E5%B0%B1%E6%98%AF%E6%97%A0%E6%B3%95%E5%8F%96%E5%BE%97%E6%9C%AC%E5%9C%B0%E7%AD%BE%E5%8F%91%E8%80%85%EF%BC%89%EF%BC%9B2%20%E8%A1%A8%E7%A4%BA%E7%94%A8%E7%9A%84%E6%98%AF%20HTTP%2F2%EF%BC%8C%E5%A6%82%E6%9E%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E6%94%AF%E6%8C%81%20HTTP%2F1.1%20%E8%BF%99%E9%87%8C%E4%BC%9A%E6%98%AF%201.1%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E4%BB%B7%E5%80%BC%E6%98%AF%E5%8F%AF%E4%BB%A5%E5%A1%9E%E8%BF%9B%E8%84%9A%E6%9C%AC%E5%81%9A%E5%B7%A1%E6%A3%80%EF%BC%9Assl_verify_result%20%E5%8F%AA%E8%A6%81%E4%B8%8D%E6%98%AF%200%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%AF%81%E4%B9%A6%E9%93%BE%E6%9C%89%E9%97%AE%E9%A2%98%EF%BC%8C%E5%8F%AF%E8%83%BD%E5%8D%B3%E5%B0%86%E8%BF%87%E6%9C%9F%E3%80%81%E5%8F%AF%E8%83%BD%E6%BC%8F%E5%8F%91%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%EF%BC%8C%E6%97%A9%E5%8F%91%E7%8E%B0%E6%AF%94%E7%AD%89%E7%94%A8%E6%88%B7%E6%8A%A5%E6%95%85%E9%9A%9C%E5%A5%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想知道这次连接协商到的 TLS 版本、套件，以及证书校验有没有通过，用 -w 一次打印。-w 会输出什么？</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{ssl_verify_result} %{http_version}\n' https://example.com/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一个变量是证书校验结果，0 才代表验证通过；第二个是协商到的 HTTP 版本号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E6%89%93%E5%8D%B0%202%EF%BC%9A%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%98%AF%20Client%20hello%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E6%9D%A1%E6%98%AF%E6%8F%A1%E6%89%8B%E5%AE%8C%E6%88%90%E5%89%8D%E9%82%A3%E6%9D%A1%E7%94%A8%E6%96%B0%E5%AF%86%E9%92%A5%E5%8A%A0%E5%AF%86%E7%9A%84%20Finished%E3%80%82%E4%B8%AD%E9%97%B4%E9%82%A3%E4%B8%80%E5%A4%A7%E6%AE%B5%EF%BC%88Server%20hello%E3%80%81Encrypted%20Extensions%E3%80%81Certificate%E3%80%81CERT%20verify%E3%80%81Finished%EF%BC%89%E5%85%A8%E6%98%AF%20IN%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E6%9D%A5%E7%9A%84%E2%80%94%E2%80%94%E6%B3%A8%E6%84%8F%E4%BB%8E%20Server%20hello%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%B7%B2%E7%BB%8F%E5%8A%A0%E5%AF%86%E4%BA%86%EF%BC%8Ccurl%20%E5%8F%AA%E8%83%BD%E6%A0%87%E5%87%BA%E2%80%9C%E6%94%B6%E5%88%B0%E4%B8%80%E6%9D%A1%E5%8A%A0%E5%AF%86%E7%9A%84%E6%8F%A1%E6%89%8B%E6%B6%88%E6%81%AF%E2%80%9D%EF%BC%8C%E7%9C%8B%E4%B8%8D%E5%88%B0%E9%87%8C%E9%9D%A2%E5%85%B7%E4%BD%93%E5%86%85%E5%AE%B9%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%20TLS%201.3%20%E4%B8%8E%201.2%20%E5%9C%A8%E6%8A%93%E5%8C%85%E4%B8%8A%E6%9C%80%E6%98%8E%E6%98%BE%E7%9A%84%E5%8C%BA%E5%88%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从一次真实的 TLS 1.3 握手里，只挑出“本端在发握手消息”的那些行，数几条？</div>
+  <pre class="ex-code"><code>curl -sv -o /dev/null https://example.com/ 2&gt;&amp;1 | grep -c 'TLSv1.3 (OUT), TLS handshake'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>OUT 是客户端发给服务器，IN 是服务器发过来；TLS 1.3 里客户端发出的握手消息只有开头和结尾各一条。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%94%A8%20openssl%20s_client%20-connect%20example.com%3A443%20-showcerts%20%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%95%B0%E5%87%BA%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E4%BA%86%E5%87%A0%E5%BC%A0%E8%AF%81%E4%B9%A6%EF%BC%9A%E6%AD%A3%E5%B8%B8%E5%BA%94%E8%AF%A5%E8%87%B3%E5%B0%91%E4%B8%A4%E5%BC%A0%EF%BC%88%E5%8F%B6%E5%AD%90%20%2B%20%E4%B8%AD%E9%97%B4%EF%BC%89%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E5%9C%A8%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%85%8D%E7%BD%AE%E9%87%8C%E6%8A%8A%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E6%8E%A5%E5%9C%A8%E5%8F%B6%E5%AD%90%E8%AF%81%E4%B9%A6%E5%90%8E%E9%9D%A2%E4%B8%80%E8%B5%B7%E4%B8%8B%E5%8F%91%EF%BC%88Nginx%20%E7%9A%84%20ssl_certificate%20%E6%8C%87%E5%90%91%E7%9A%84%E9%82%A3%E4%B8%AA%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%8F%B6%E5%AD%90%E5%9C%A8%E5%89%8D%E3%80%81%E4%B8%AD%E9%97%B4%E5%9C%A8%E5%90%8E%EF%BC%89%E3%80%82%E8%BF%99%E6%9D%A1%E6%95%85%E9%9A%9C%E7%89%B9%E5%88%AB%E5%80%BC%E5%BE%97%E8%AE%B0%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%98%AF%E5%94%AF%E4%B8%80%E4%B8%80%E7%A7%8D%E2%80%9C%E4%BA%BA%E7%B1%BB%E7%94%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AE%8C%E5%85%A8%E7%9C%8B%E4%B8%8D%E5%87%BA%E9%97%AE%E9%A2%98%E2%80%9D%E7%9A%84%E8%AF%81%E4%B9%A6%E6%95%85%E9%9A%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个站点在浏览器里能正常打开，但命令行 curl 报 SSL certificate problem: unable to get local issuer certificate。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%9D%A1%E6%8A%A5%E9%94%99%E7%9A%84%E5%AD%97%E9%9D%A2%E6%84%8F%E6%80%9D%E5%B0%B1%E6%98%AF%E2%80%9C%E6%8B%BF%E4%B8%8D%E5%88%B0%E6%9C%AC%E5%9C%B0%E7%AD%BE%E5%8F%91%E8%80%85%E2%80%9D%E2%80%94%E2%80%94%E9%93%BE%E6%96%AD%E4%BA%86%EF%BC%8C%E7%BC%BA%E7%9A%84%E9%80%9A%E5%B8%B8%E6%98%AF%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E3%80%82%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%89%E9%93%BE%E7%BC%93%E5%AD%98%E5%92%8C%E8%A1%A5%E9%93%BE%E8%83%BD%E5%8A%9B%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%A1%8C%E5%B7%A5%E5%85%B7%E6%B2%A1%E6%9C%89%EF%BC%8C%E6%89%80%E4%BB%A5%E7%97%87%E7%8A%B6%E6%AD%A3%E5%A5%BD%E6%98%AF%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A1%8C%E3%80%81curl%20%E4%B8%8D%E8%A1%8C%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>服务器只下发了叶子证书、没带中间证书，客户端凑不齐到根证书的链；浏览器靠缓存或 AIA 补链所以看起来正常</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%87%E6%9C%9F%E6%8A%A5%E7%9A%84%E6%98%AF%20certificate%20has%20expired%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B9%9F%E4%BC%9A%E6%8B%A6%E4%B8%8B%E6%9D%A5%EF%BC%8C%E4%B8%8D%E4%BC%9A%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%AD%A3%E5%B8%B8%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>证书已经过期了</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8D%E5%AD%97%E4%B8%8D%E7%AC%A6%E6%8A%A5%E7%9A%84%E6%98%AF%20hostname%20mismatch%20%E6%88%96%20no%20alternative%20certificate%20subject%20name%20matches%EF%BC%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E5%90%8C%E6%A0%B7%E4%BC%9A%E6%8B%A6%E3%80%82">
+        <span class="k">C</span>
+        <span>访问的域名和证书里的名字不一致</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%B6%E9%92%9F%E9%97%AE%E9%A2%98%E6%8A%A5%E7%9A%84%E6%98%AF%20expired%20%E6%88%96%20not%20yet%20valid%EF%BC%8C%E4%B8%94%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B9%9F%E4%BC%9A%E6%8A%A5%E8%AD%A6%EF%BC%8C%E4%B8%8E%E8%BF%99%E9%87%8C%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%AD%A3%E5%B8%B8%E2%80%9D%E7%9A%84%E7%8E%B0%E8%B1%A1%E4%B8%8D%E7%AC%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>本机时钟不对，导致证书不在有效期内</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22cacert%22%2C%22--cacert%22%2C%22CACERT%22%5D" data-explain="--cacert%20%E6%8C%87%E5%AE%9A%E7%94%A8%E6%9D%A5%E9%AA%8C%E8%AF%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%AF%81%E4%B9%A6%E7%9A%84%20CA%20%E8%AF%81%E4%B9%A6%E6%96%87%E4%BB%B6%EF%BC%8C--capath%20%E5%88%99%E6%8C%87%E5%AE%9A%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%EF%BC%88%E9%87%8C%E9%9D%A2%E6%94%BE%E6%8C%89%E5%93%88%E5%B8%8C%E5%91%BD%E5%90%8D%E7%9A%84%E8%AF%81%E4%B9%A6%EF%BC%89%E3%80%82%E5%AE%83%E4%BB%AC%E7%9A%84%E6%84%8F%E4%B9%89%E6%98%AF%E2%80%9C%E6%88%91%E4%BF%A1%E4%BB%BB%E8%BF%99%E4%B8%AA%E7%89%B9%E5%AE%9A%E7%9A%84%E6%A0%B9%EF%BC%8C%E4%BD%86%E4%BE%9D%E7%84%B6%E5%AE%8C%E6%95%B4%E5%9C%B0%E5%81%9A%E9%AA%8C%E8%AF%81%E2%80%9D%E2%80%94%E2%80%94%E7%AD%BE%E5%90%8D%E9%93%BE%E3%80%81%E5%90%8D%E5%AD%97%E3%80%81%E6%9C%89%E6%95%88%E6%9C%9F%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E5%B0%91%E3%80%82%E8%BF%99%E5%92%8C%20-k%20%E6%9C%89%E6%9C%AC%E8%B4%A8%E5%8C%BA%E5%88%AB%EF%BC%9A-k%20%E6%98%AF%E6%8A%8A%E9%AA%8C%E8%AF%81%E6%95%B4%E4%B8%AA%E5%85%B3%E6%8E%89%EF%BC%8C%E8%B0%81%E5%86%92%E5%85%85%E9%83%BD%E8%A1%8C%E3%80%82%E5%86%85%E7%BD%91%E8%87%AA%E5%BB%BA%20CA%20%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%A7%BF%E5%8A%BF%E6%98%AF%E6%8A%8A%E6%A0%B9%E8%AF%81%E4%B9%A6%E5%88%86%E5%8F%91%E5%88%B0%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%B9%B6%E7%94%A8%20--cacert%EF%BC%88%E6%88%96%E8%A3%85%E8%BF%9B%E7%B3%BB%E7%BB%9F%E4%BF%A1%E4%BB%BB%E5%BA%93%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%9C%A8%E6%AF%8F%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E5%86%99%20-k%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">内网用的是自建 CA 签的证书，要让 curl 用它来验证（而不是关掉验证）。补全选项名。</div>
+  <pre class="ex-code"><code>curl -s --____ /etc/ssl/lab-ca.crt https://lab.local:8443/healthz</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>选项名就是“CA 证书”的缩写，后面跟一个 PEM 文件的路径。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-k%EF%BC%88--insecure%EF%BC%89%E5%8F%AA%E8%B7%B3%E8%BF%87%E4%BA%86%E8%AF%81%E4%B9%A6%E9%AA%8C%E8%AF%81%E8%BF%99%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%8C%E8%80%8C%20HTTPS%20%E7%9A%84%E4%B8%80%E5%8D%8A%E4%BB%B7%E5%80%BC%E5%B0%B1%E5%9C%A8%E8%BF%99%E4%BB%B6%E4%BA%8B%E4%B8%8A%EF%BC%9A%E8%B7%B3%E6%8E%89%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E9%9A%8F%E4%BE%BF%E7%AD%BE%E4%B8%80%E5%BC%A0%E8%87%AA%E7%AD%BE%E8%AF%81%E4%B9%A6%E5%B0%B1%E8%83%BD%E5%86%92%E5%85%85%20api.example.com%EF%BC%8C%E4%BD%A0%E5%92%8C%E4%BB%96%E7%9A%84%E6%B5%81%E9%87%8F%E7%85%A7%E6%A0%B7%E2%80%9C%E5%8A%A0%E5%AF%86%E2%80%9D%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%BB%96%E8%83%BD%E5%85%A8%E7%9C%8B%E5%85%A8%E6%94%B9%E3%80%82%E6%9B%B4%E7%B3%9F%E7%9A%84%E6%98%AF%E8%BF%99%E4%B8%AA%E5%BC%80%E5%85%B3%E4%BC%9A%E8%A2%AB%E5%A4%8D%E5%88%B6%E7%B2%98%E8%B4%B4%E5%88%B0%E5%88%AB%E7%9A%84%E8%84%9A%E6%9C%AC%E9%87%8C%EF%BC%8C%E4%B8%80%E6%AC%A1%E8%B0%83%E8%AF%95%E5%8F%98%E6%88%90%E6%B0%B8%E4%B9%85%E5%90%8E%E9%97%A8%E3%80%82%E4%B8%8A%E7%BA%BF%E8%84%9A%E6%9C%AC%E8%A6%81%E4%B9%88%E7%94%A8%E7%B3%BB%E7%BB%9F%E9%BB%98%E8%AE%A4%20CA%EF%BC%88%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E7%94%A8%E5%8A%A0%EF%BC%89%EF%BC%8C%E8%A6%81%E4%B9%88%E7%94%A8%20--cacert%20%E6%98%BE%E5%BC%8F%E6%8C%87%E5%AE%9A%E5%86%85%E9%83%A8%20CA%EF%BC%9B%E7%A1%AE%E5%AE%9E%E8%A6%81%E4%B8%B4%E6%97%B6%E8%B0%83%E8%AF%95%EF%BC%8C%E5%B0%B1%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E6%89%8B%E5%B7%A5%E6%95%B2%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%88%AB%E5%86%99%E8%BF%9B%E6%96%87%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份上线脚本为了图省事关掉了证书校验，安全审计直接打回。改好它。</div>
+  <pre class="ex-code"><code>curl -s -k https://api.example.com/healthz</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -s --cacert /etc/ssl/certs/ca-certificates.crt https://api.example.com/healthz</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 8 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 8</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E7%9A%84%E5%AE%9E%E7%94%A8%E4%BB%B7%E5%80%BC%E6%98%AF%E6%8E%92%E9%9A%9C%EF%BC%9Acurl%20%E5%8D%A1%E5%9C%A8%20Trying%20%E8%AF%B4%E6%98%8E%20TCP%20%E5%B1%82%E4%B8%8D%E9%80%9A%EF%BC%88%E9%98%B2%E7%81%AB%E5%A2%99%E3%80%81%E7%AB%AF%E5%8F%A3%E6%B2%A1%E5%BC%80%EF%BC%89%EF%BC%9B%E5%8D%A1%E5%9C%A8%20TLS%20handshake%20%E4%B9%8B%E5%90%8E%E6%B2%A1%E5%8A%A8%E9%9D%99%E8%AF%B4%E6%98%8E%E6%8F%A1%E6%89%8B%E6%88%96%E8%AF%81%E4%B9%A6%E6%9C%89%E9%97%AE%E9%A2%98%EF%BC%9B%E5%B7%B2%E7%BB%8F%E5%8F%91%E5%87%BA%20GET%20%E5%8D%B4%E4%B8%80%E7%9B%B4%E4%B8%8D%E8%BF%94%E5%9B%9E%EF%BC%8C%E6%89%8D%E6%98%AF%E5%BA%94%E7%94%A8%E5%B1%82%E6%85%A2%E3%80%82%E4%BD%8D%E7%BD%AE%E5%86%B3%E5%AE%9A%E7%BB%93%E8%AE%BA%EF%BC%8C%E5%88%AB%E4%B8%80%E4%B8%8A%E6%9D%A5%E5%B0%B1%E6%80%80%E7%96%91%E5%BA%94%E7%94%A8%E4%BB%A3%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一次 https 请求从头到尾依次发生了哪几件事？curl -v 的输出顺序就是标准答案。</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%9B%9B%E5%B1%82%E6%98%AF%E4%B8%A5%E6%A0%BC%E5%B5%8C%E5%A5%97%E7%9A%84%EF%BC%9A%E6%B2%A1%E6%9C%89%20IP%20%E8%BF%9E%E4%B8%8D%E4%B8%8A%EF%BC%8C%E6%B2%A1%E6%9C%89%20TCP%20%E4%BC%A0%E4%B8%8D%E4%BA%86%20TLS%EF%BC%8CTLS%20%E6%B2%A1%E8%B0%88%E6%88%90%E5%8F%91%E4%B8%8D%E5%87%BA%20HTTP%E3%80%82curl%20-v%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%AD%A3%E5%A5%BD%E6%8C%89%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E6%8E%92%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BC%9A%E7%94%A8%20curl%20-v%20%E8%AF%BB%E8%BE%93%E5%87%BA%EF%BC%8C%E7%AD%89%E4%BA%8E%E4%BC%9A%E7%94%A8%E8%BF%99%E5%9B%9B%E5%B1%82%E5%AE%9A%E4%BD%8D%E6%95%85%E9%9A%9C%E3%80%82">
+        <span class="k">A</span>
+        <span>域名解析出 IP → TCP 三次握手连到 443 → TLS 握手（协商版本套件、验证证书链、派生会话密钥）→ 发 HTTP 请求 → 收响应 → 连接复用或关闭</span>
+      </button><button class="opt" data-ok="0" data-why="TLS%20%E6%8F%A1%E6%89%8B%E8%A6%81%E8%BF%9E%E5%88%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%20443%20%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%89%8D%E6%8F%90%E6%98%AF%E5%85%88%E8%A7%A3%E6%9E%90%E5%87%BA%E5%9C%B0%E5%9D%80%E5%B9%B6%E5%BB%BA%E7%AB%8B%20TCP%EF%BC%9B%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%E5%9C%A8%E7%89%A9%E7%90%86%E4%B8%8A%E4%B8%8D%E5%8F%AF%E8%83%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>TLS 握手 → 域名解析 → TCP 握手 → HTTP 请求 → 收响应</span>
+      </button><button class="opt" data-ok="0" data-why="TLS%20%E5%9C%A8%20HTTP%20%E4%B9%8B%E4%B8%8B%EF%BC%8C%E6%8F%A1%E6%89%8B%E5%BF%85%E9%A1%BB%E5%8F%91%E7%94%9F%E5%9C%A8%E7%AC%AC%E4%B8%80%E4%B8%AA%20HTTP%20%E5%AD%97%E8%8A%82%E4%B9%8B%E5%89%8D%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%85%88%E5%8F%91%20HTTP%20%E5%86%8D%E6%8F%A1%E6%89%8B%EF%BC%8C%E6%98%8E%E6%96%87%E5%86%85%E5%AE%B9%E5%B7%B2%E7%BB%8F%E5%87%BA%E5%8E%BB%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>TCP 握手 → HTTP 请求 → TLS 握手 → 收响应</span>
+      </button><button class="opt" data-ok="0" data-why="HTTP%20%E6%8A%A5%E6%96%87%E5%BF%85%E9%A1%BB%E8%B7%91%E5%9C%A8%E5%B7%B2%E5%BB%BA%E7%AB%8B%E5%B9%B6%E4%B8%94%E5%B7%B2%E5%8A%A0%E5%AF%86%E7%9A%84%E8%BF%9E%E6%8E%A5%E4%B8%8A%EF%BC%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E5%85%88%E4%BA%8E%20TCP%20%E4%B8%8E%20TLS%E3%80%82">
+        <span class="k">D</span>
+        <span>域名解析 → HTTP 请求 → TCP 握手 → TLS 握手 → 收响应</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="301%2F302%20%E6%98%AF%20HTTP%2F1.0%20%E6%97%B6%E4%BB%A3%E7%9A%84%E4%BA%A7%E7%89%A9%EF%BC%8C%E5%BD%93%E6%97%B6%E7%9A%84%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E6%8A%8A%E8%B7%B3%E8%BD%AC%E5%90%8E%E7%9A%84%20POST%20%E6%94%B9%E6%88%90%20GET%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%A1%8C%E4%B8%BA%E8%A2%AB%E5%86%99%E8%BF%9B%E4%BA%86%E5%90%8E%E6%9D%A5%E7%9A%84%E8%A7%84%E8%8C%83%EF%BC%88%E5%85%81%E8%AE%B8%E4%BD%86%E4%B8%8D%E5%BC%BA%E5%88%B6%EF%BC%89%E3%80%82307%2F308%20%E5%B0%B1%E6%98%AF%E4%B8%BA%E6%B6%88%E9%99%A4%E8%BF%99%E4%B8%AA%E6%AD%A7%E4%B9%89%E8%80%8C%E5%8A%A0%E5%85%A5%E7%9A%84%E3%80%82curl%20%E4%BE%A7%E8%BF%98%E6%9C%89%E4%B8%AA%E5%85%9C%E5%BA%95%E5%BC%80%E5%85%B3%EF%BC%9A-L%20%E9%85%8D%E5%90%88%20--post301%20%2F%20--post302%20%E5%8F%AF%E4%BB%A5%E5%BC%BA%E5%88%B6%E4%BF%9D%E6%8C%81%20POST%EF%BC%8C%E4%BD%86%E9%82%A3%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%A1%A5%E4%B8%81%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9C%AC%E8%AF%A5%E7%9B%B4%E6%8E%A5%E5%9B%9E%20307%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个带请求体的 POST 需要跳转到新地址，并且跳转后仍要作为 POST 带着原来的 body 提交。服务端该回哪个状态码？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="307%2F308%20%E7%9A%84%E5%AD%98%E5%9C%A8%E7%90%86%E7%94%B1%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%EF%BC%9A%E8%B7%B3%E8%BD%AC%E6%97%B6%E4%B8%8D%E6%94%B9%E5%8F%98%E8%AF%B7%E6%B1%82%E8%AF%AD%E4%B9%89%E3%80%82301%2F302%20%E4%BC%9A%E8%A2%AB%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%88%E5%8C%85%E6%8B%AC%20curl%20-L%EF%BC%89%E6%8C%89%E5%8E%86%E5%8F%B2%E4%B9%A0%E6%83%AF%E6%8A%8A%20POST%20%E9%99%8D%E7%BA%A7%E6%88%90%20GET%EF%BC%8Cbody%20%E7%9B%B4%E6%8E%A5%E4%B8%A2%E6%8E%89%E3%80%82">
+        <span class="k">A</span>
+        <span>307 Temporary Redirect（或 308 Permanent Redirect）：明确要求客户端保持原方法和 body 重新发送</span>
+      </button><button class="opt" data-ok="0" data-why="301%20%E6%98%AF%E6%B0%B8%E4%B9%85%E8%B7%B3%E8%BD%AC%E6%B2%A1%E9%94%99%EF%BC%8C%E4%BD%86%E5%AE%83%E5%85%81%E8%AE%B8%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8A%8A%20POST%20%E6%94%B9%E6%88%90%20GET%EF%BC%8C%E8%80%8C%E4%B8%94%E4%BC%9A%E8%A2%AB%E9%95%BF%E6%9C%9F%E7%BC%93%E5%AD%98%EF%BC%8C%E8%B7%B3%E9%94%99%E4%B8%80%E6%AC%A1%E5%BE%88%E9%9A%BE%E6%92%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>301 Moved Permanently，永久跳转最稳</span>
+      </button><button class="opt" data-ok="0" data-why="302%20%E4%BF%9D%E7%95%99%E6%96%B9%E6%B3%95%E8%BF%99%E4%B8%80%E7%82%B9%E6%98%AF%E8%AF%AF%E8%A7%A3%EF%BC%9A%E5%AE%83%E5%90%8C%E6%A0%B7%E5%85%81%E8%AE%B8%E9%99%8D%E7%BA%A7%E6%88%90%20GET%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%92%8C%20curl%20%E7%9A%84%E9%BB%98%E8%AE%A4%E8%A1%8C%E4%B8%BA%E5%B0%B1%E6%98%AF%E9%99%8D%E7%BA%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>302 Found，它是 301 的临时版，会保留方法</span>
+      </button><button class="opt" data-ok="0" data-why="3xx%20%E5%93%8D%E5%BA%94%E7%9A%84%20body%20%E6%98%AF%E5%8F%AF%E9%80%89%E7%9A%84%E6%8F%90%E7%A4%BA%E6%96%87%E6%9C%AC%EF%BC%8C%E4%B8%8E%E6%98%AF%E5%90%A6%E4%BF%9D%E7%95%99%E6%96%B9%E6%B3%95%E6%97%A0%E5%85%B3%EF%BC%9B%E8%83%BD%E4%B8%8D%E8%83%BD%E4%BF%9D%E7%95%99%E6%96%B9%E6%B3%95%E7%94%B1%E7%8A%B6%E6%80%81%E7%A0%81%E6%9C%AC%E8%BA%AB%E5%AE%9A%E4%B9%89%E3%80%82">
+        <span class="k">D</span>
+        <span>307 也可以，但必须同时带 200 的响应体说明原因</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22http_code%22%2C%22HTTP_CODE%22%2C%22response_code%22%5D" data-explain="http_code%20%E8%BE%93%E5%87%BA%E4%B8%89%E4%BD%8D%E6%95%B0%E5%AD%97%EF%BC%88200%E3%80%81404%E3%80%81301%20%E9%83%BD%E6%98%AF%E7%BA%AF%E6%95%B0%E5%AD%97%EF%BC%8C%E4%B8%8D%E5%B8%A6%E7%9F%AD%E8%AF%AD%EF%BC%89%EF%BC%8C%E6%AD%A3%E5%A5%BD%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%AF%94%E8%BE%83%E3%80%82%E9%85%8D%20-s%20%E5%85%B3%E6%8E%89%E8%BF%9B%E5%BA%A6%E6%9D%A1%E3%80%81-o%20%2Fdev%2Fnull%20%E6%8A%8A%20body%20%E4%B8%A2%E6%8E%89%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%80%E8%A1%8C%E6%A0%87%E5%87%86%E7%9A%84%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%E3%80%82-w%20%E8%BF%98%E6%94%AF%E6%8C%81%20%25%7Bhttp_version%7D%EF%BC%88%E5%8D%8F%E5%95%86%E5%88%B0%E7%9A%84%20HTTP%20%E7%89%88%E6%9C%AC%EF%BC%89%E3%80%81%25%7Btime_appconnect%7D%EF%BC%88TLS%20%E6%8F%A1%E6%89%8B%E8%80%97%E6%97%B6%EF%BC%89%E3%80%81%25%7Bnum_redirects%7D%EF%BC%88%E8%B7%B3%E8%BD%AC%E6%AC%A1%E6%95%B0%EF%BC%89%E3%80%81%25%7Burl_effective%7D%EF%BC%88%E6%9C%80%E7%BB%88%E5%9C%B0%E5%9D%80%EF%BC%89%EF%BC%8C%E8%BF%99%E5%87%A0%E4%B8%AA%E5%9C%A8%E5%86%99%E5%B7%A1%E6%A3%80%E8%84%9A%E6%9C%AC%E6%97%B6%E6%AF%94%E8%A7%A3%E6%9E%90%E6%96%87%E6%9C%AC%E8%BE%93%E5%87%BA%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本里只想拿到状态码做判断，不打印 body。补全 -w 里的变量名。</div>
+  <pre class="ex-code"><code>code=$(curl -s -o /dev/null -w '%{____}' https://example.com/)
+echo &quot;$code&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>就是“HTTP 状态码”直译，curl 里最常用的一个 -w 变量。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%E5%8F%A0%E5%9C%A8%E4%B8%80%E8%B5%B7%E3%80%82%E7%AC%AC%E4%B8%80%EF%BC%8C%E6%88%90%E5%8A%9F%E6%98%AF%202xx%20%E5%8C%BA%E9%97%B4%EF%BC%9A204%20%E8%A1%A8%E7%A4%BA%E2%80%9C%E5%A4%84%E7%90%86%E6%88%90%E5%8A%9F%E3%80%81%E6%B2%A1%E6%9C%89%E5%86%85%E5%AE%B9%E8%A6%81%E8%BF%94%E5%9B%9E%E2%80%9D%EF%BC%8C%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%E5%9B%9E%20204%20%E5%AE%8C%E5%85%A8%E5%90%88%E6%B3%95%EF%BC%8C%E7%94%A8%20%3D200%20%E5%88%A4%E7%AD%89%E5%B0%B1%E6%8A%8A%E5%AE%83%E5%BD%93%E6%88%90%E5%A4%B1%E8%B4%A5%E3%80%82%E7%AC%AC%E4%BA%8C%EF%BC%8C-I%20%E5%8F%91%E7%9A%84%E6%98%AF%20HEAD%20%E8%AF%B7%E6%B1%82%EF%BC%8C%E4%B8%8D%E5%B0%91%E6%A1%86%E6%9E%B6%E5%AF%B9%20HEAD%20%E7%9A%84%E5%AE%9E%E7%8E%B0%E6%98%AF%20405%20%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E6%B2%A1%E5%AE%9E%E7%8E%B0%EF%BC%8C%E7%94%A8%E5%AE%83%E5%81%9A%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%E7%AD%89%E4%BA%8E%E6%B5%8B%E4%BA%86%E4%B8%80%E4%B8%AA%E5%92%8C%E7%94%9F%E4%BA%A7%E6%B5%81%E9%87%8F%E4%B8%8D%E5%90%8C%E7%9A%84%E6%8E%A5%E5%8F%A3%E3%80%82%E6%94%B9%E6%88%90%E6%99%AE%E9%80%9A%20GET%EF%BC%88%E4%B8%8D%E5%86%99%20-I%EF%BC%89%E5%B9%B6%E6%8C%89%202xx%20%E5%88%A4%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%9D%91%E4%B8%80%E8%B5%B7%E5%A1%AB%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个健康检查把 200 当成唯一成功，还用 -I 发 HEAD 请求。某天服务端把健康检查改成返回 204 No Content，脚本立刻判定全站故障，告警响了半小时。改好它。</div>
+  <pre class="ex-code"><code>code=$(curl -sI -o /dev/null -w '%{http_code}' https://example.com/healthz); [ &quot;$code&quot; = 200 ] || exit 1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>code=$(curl -s -o /dev/null -w '%{http_code}' https://example.com/healthz); case &quot;$code&quot; in 2??) exit 0;; *) exit 1;; esac</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="301" data-explain="%E6%89%93%E5%8D%B0%20301%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E6%98%AF%E6%B0%B8%E4%B9%85%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%8C%E8%80%8C%E4%B8%94%E9%A6%96%E9%83%A8%E9%87%8C%E6%9C%89%20Location%20%E6%8C%87%E5%90%91%E6%96%B0%E5%9C%B0%E5%9D%80%E2%80%94%E2%80%94%E8%BF%99%E4%B8%A4%E4%B8%AA%E4%B8%9C%E8%A5%BF%E5%BF%85%E9%A1%BB%E6%88%90%E5%AF%B9%E5%87%BA%E7%8E%B0%EF%BC%9A%E5%8F%AA%E7%BB%99%20301%20%E4%B8%8D%E7%BB%99%20Location%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8D%E7%9F%A5%E9%81%93%E8%AF%A5%E5%8E%BB%E5%93%AA%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%AD%BB%E8%B7%AF%E3%80%82%E7%8A%B6%E6%80%81%E8%A1%8C%E4%B8%89%E6%AE%B5%E6%B0%B8%E8%BF%9C%E6%98%AF%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%EF%BC%88%E7%89%88%E6%9C%AC%E3%80%81%E7%A0%81%E3%80%81%E7%9F%AD%E8%AF%AD%EF%BC%89%EF%BC%8C%E7%9F%AD%E8%AF%AD%E5%8F%AA%E6%98%AF%E7%BB%99%E4%BA%BA%E7%9C%8B%E7%9A%84%EF%BC%88%E5%8F%AF%E4%BB%A5%E8%87%AA%E5%AE%9A%E4%B9%89%EF%BC%8C%E5%B7%A5%E5%85%B7%E4%B8%8D%E8%AF%A5%E4%BE%9D%E8%B5%96%E5%AE%83%EF%BC%89%EF%BC%8C%E7%A8%8B%E5%BA%8F%E5%88%A4%E6%96%AD%E5%BF%85%E9%A1%BB%E7%9C%8B%E4%B8%89%E4%BD%8D%E6%95%B0%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">手上有一段响应首部的文本，只取第一行的状态码数字。会打印什么？</div>
+  <pre class="ex-code"><code>printf 'HTTP/1.1 301 Moved Permanently\r\nLocation: https://example.com/\r\n\r\n' | head -n 1 | cut -d' ' -f2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>状态行是“版本 空格 状态码 空格 短语”，第二段就是三位数字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E8%A7%84%E5%88%99%E5%86%99%E5%BE%97%E5%BE%88%E7%9B%B4%E7%99%BD%EF%BC%9ASameSite%3DNone%20%E4%B8%94%E6%B2%A1%E6%9C%89%20Secure%20%E7%9A%84%20cookie%20%E4%BC%9A%E8%A2%AB%E7%9B%B4%E6%8E%A5%E4%B8%A2%E5%BC%83%EF%BC%8C%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E4%B8%8D%E7%BB%99%E6%97%A5%E5%BF%97%EF%BC%8C%E5%8F%AA%E8%A1%A8%E7%8E%B0%E4%B8%BA%E2%80%9C%E5%89%8D%E7%AB%AF%E6%8B%BF%E4%B8%8D%E5%88%B0%E4%BC%9A%E8%AF%9D%E2%80%9D%E3%80%82%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E5%9C%A8%20iframe%20%E5%B5%8C%E5%85%A5%E3%80%81%E8%B7%A8%E7%AB%99%E5%8D%95%E7%82%B9%E7%99%BB%E5%BD%95%E9%87%8C%E5%BE%88%E5%B8%B8%E8%A7%81%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%97%B6%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E5%B0%B1%E6%98%AF%E7%9C%8B%20Set-Cookie%20%E8%BF%99%E4%B8%80%E8%A1%8C%E7%9A%84%E5%B1%9E%E6%80%A7%E7%BB%84%E5%90%88%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8B%92%E6%94%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么把 cookie 设成 SameSite=None 时必须同时写 Secure？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A7%84%E7%9F%A9%E7%9A%84%E9%80%BB%E8%BE%91%E6%98%AF%E2%80%9C%E8%B6%8A%E5%AE%BD%E6%9D%BE%E8%B6%8A%E8%A6%81%E6%9B%B4%E5%BC%BA%E7%9A%84%E4%BF%A1%E9%81%93%E2%80%9D%EF%BC%9ANone%20%E8%AE%A9%20cookie%20%E5%9C%A8%E7%AC%AC%E4%B8%89%E6%96%B9%E4%B8%8A%E4%B8%8B%E6%96%87%E9%87%8C%E4%B9%9F%E8%83%BD%E5%8F%91%E9%80%81%EF%BC%8C%E6%98%8E%E6%96%87%E7%8E%AF%E5%A2%83%E4%B8%8B%E8%A2%AB%E5%97%85%E6%8E%A2%E7%9A%84%E9%A3%8E%E9%99%A9%E9%99%A1%E5%A2%9E%EF%BC%8C%E6%89%80%E4%BB%A5%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BC%BA%E5%88%B6%E8%A6%81%E6%B1%82%20Secure%E3%80%82">
+        <span class="k">A</span>
+        <span>因为 None 意味着跨站请求也会带上它，等于去掉了 SameSite 这层保护；浏览器要求这种更宽松的设置只能跑在 HTTPS 上，防止它在明文链路上被嗅探</span>
+      </button><button class="opt" data-ok="0" data-why="Secure%20%E5%8F%AA%E5%86%B3%E5%AE%9A%E2%80%9C%E5%8F%AA%E5%9C%A8%20HTTPS%20%E8%BF%9E%E6%8E%A5%E4%B8%8A%E5%8F%91%E9%80%81%E2%80%9D%EF%BC%8C%E4%B8%8D%E5%8A%A0%E5%AF%86%20cookie%20%E7%9A%84%E5%80%BC%EF%BC%9B%E9%98%B2%E7%AF%A1%E6%94%B9%E8%A6%81%E9%9D%A0%E7%AD%BE%E5%90%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 Secure 会加密 cookie 的值，跨站传递必须先加密</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%BF%E5%91%BD%E7%94%B1%20Expires%20%2F%20Max-Age%20%E5%86%B3%E5%AE%9A%EF%BC%8C%E8%B7%9F%20SameSite%20%E5%92%8C%20Secure%20%E9%83%BD%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 None 会让 cookie 变成会话 cookie，需要 Secure 才能持久化</span>
+      </button><button class="opt" data-ok="0" data-why="SameSite%20%E5%9C%A8%20http%20%E9%A1%B5%E9%9D%A2%E4%B8%8A%E4%B9%9F%E4%BC%9A%E8%A2%AB%E8%A7%A3%E6%9E%90%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%B7%A8%E7%AB%99%E5%9C%BA%E6%99%AF%E6%9C%AC%E8%BA%AB%E5%B0%B1%E4%B8%8D%E5%AE%89%E5%85%A8%EF%BC%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8B%92%E7%BB%9D%E7%9A%84%E6%98%AF%E2%80%9CNone%20%E4%BD%86%E4%B8%8D%E5%B8%A6%20Secure%E2%80%9D%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 SameSite 属性只在 HTTPS 协议里有定义，HTTP 里写它无效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22dates%22%2C%22-dates%22%2C%22DATES%22%5D" data-explain="-dates%20%E5%8F%AA%E6%89%93%E5%8D%B0%20notBefore%20%E5%92%8C%20notAfter%20%E4%B8%A4%E8%A1%8C%EF%BC%8C%E6%98%AF%E6%9C%80%E7%9C%81%E4%BA%8B%E7%9A%84%E2%80%9C%E8%AF%81%E4%B9%A6%E8%BF%98%E6%9C%89%E5%A4%9A%E4%B9%85%E5%88%B0%E6%9C%9F%E2%80%9D%E6%A3%80%E6%9F%A5%E6%B3%95%E3%80%82%E5%90%8C%E6%97%8F%E5%8F%82%E6%95%B0%E8%BF%98%E6%9C%89%20-subject%EF%BC%88%E7%9C%8B%E5%9F%9F%E5%90%8D%EF%BC%89%E3%80%81-issuer%EF%BC%88%E7%9C%8B%E8%B0%81%E7%AD%BE%E7%9A%84%EF%BC%89%E3%80%81-ext%20subjectAltName%EF%BC%88%E7%9C%8B%20SAN%20%E9%87%8C%E5%88%97%E4%BA%86%E5%93%AA%E4%BA%9B%E5%90%8D%E5%AD%97%EF%BC%89%E3%80%81-fingerprint%EF%BC%88%E7%AE%97%E6%8C%87%E7%BA%B9%E5%81%9A%E6%A0%B8%E5%AF%B9%EF%BC%89%E3%80%82-servername%20%E4%B8%80%E5%AE%9A%E8%A6%81%E5%B8%A6%EF%BC%8C%E5%AE%83%E5%8F%91%E7%9A%84%E6%98%AF%20SNI%E2%80%94%E2%80%94%E4%B8%8D%E5%B8%A6%E7%9A%84%E8%AF%9D%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E4%B8%8A%E6%8C%82%E4%BA%86%E5%A4%9A%E4%B8%AA%E7%AB%99%E7%82%B9%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%BC%9A%E7%BB%99%E4%BD%A0%E5%8F%A6%E4%B8%80%E5%BC%A0%E8%AF%81%E4%B9%A6%EF%BC%8C%E6%9F%A5%E5%87%BA%E6%9D%A5%E7%9A%84%E7%BB%93%E6%9E%9C%E5%B0%B1%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想用 openssl 只看服务器证书的有效期起止（不打印整张证书）。补全参数。</div>
+  <pre class="ex-code"><code>openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>参数名就是“日期”的复数；它输出 notBefore 与 notAfter 两行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="sid%3Dabc123" data-explain="%E6%89%93%E5%8D%B0%20sid%3Dabc123%EF%BC%8C%E8%AF%B4%E6%98%8E%20Cookie%20%E9%A6%96%E9%83%A8%E9%87%8C%E5%A4%9A%E4%B8%AA%E9%94%AE%E5%80%BC%E6%98%AF%E7%94%A8%E2%80%9C%E5%88%86%E5%8F%B7%20%2B%20%E7%A9%BA%E6%A0%BC%E2%80%9D%E4%B8%B2%E8%B5%B7%E6%9D%A5%E7%9A%84%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%AF%8F%E8%A1%8C%E4%B8%80%E4%B8%AA%EF%BC%88%E6%AF%8F%E8%A1%8C%E4%B8%80%E4%B8%AA%E5%8F%AA%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%93%8D%E5%BA%94%E4%BE%A7%E7%9A%84%20Set-Cookie%EF%BC%89%E3%80%82%E8%BF%99%E4%B8%AA%E6%A0%BC%E5%BC%8F%E5%B7%AE%E5%BC%82%E7%BB%8F%E5%B8%B8%E8%A2%AB%E4%BA%BA%E5%BC%84%E9%94%99%EF%BC%9A%E5%86%99%E8%AF%B7%E6%B1%82%E5%A4%B4%E6%97%B6%E6%8A%8A%E5%A4%9A%E4%B8%AA%20cookie%20%E5%88%86%E6%88%90%E5%A4%9A%E8%A1%8C%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E4%BC%9A%E8%AE%A4%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%88%96%E8%80%85%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%E3%80%82%E5%8F%A6%E5%A4%96%E6%B3%A8%E6%84%8F%E5%80%BC%E9%87%8C%E5%8F%AF%E8%83%BD%E6%98%AF%20URL%20%E7%BC%96%E7%A0%81%E8%BF%87%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8B%BF%E5%8E%BB%E6%AF%94%E8%BE%83%E5%89%8D%E8%A6%81%E5%85%88%E8%A7%A3%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从一段 Cookie 首部里只取第一组键值。会打印什么？</div>
+  <pre class="ex-code"><code>echo 'sid=abc123; theme=dark; lang=zh' | cut -d';' -f1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>多个 cookie 之间用分号分隔，-f1 取第一段。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>用 curl -v 抓一次真实的 HTTPS 请求，把输出按“DNS/TCP → TLS 握手 → 证书 → 请求首部 → 响应首部”切成五段，逐行标注含义，最后写出一次 401 和一次证书报错各自该从哪一段开始查。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的 Linux 或 macOS 实验机，curl 7.80 以上（curl -V 看一眼），另需 openssl。只对 example.com 或你自己搭的站点做请求，不要对第三方系统做扫描或压测。如果 -v 输出里出现你自己的 Cookie、token、Authorization 首部，贴进报告前一律替换成 &lt;REDACTED&gt;。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>跑一次 curl -sv --http1.1 https://example.com/ -o /dev/null 2&gt;&amp;1 | tee /tmp/trace.txt，把输出存成文件（后面要对行引用）</li><li>标出第一段：Trying / Connected 两行的 IP 与端口，并在报告里写上“这一步用的是 DNS 与 TCP”</li><li>标出第二段：所有 TLS handshake 行，数出 OUT 几条、IN 几条，指出哪一行说明“从这之后服务器发的东西都被加密了”</li><li>标出第三段：SSL connection using 那一行（版本与套件）、subject / subjectAltName / expire date / issuer 四行，并写清验证的三件事各自对应哪一行</li><li>标出第四段：以 &gt; 开头的请求行与首部，逐行解释 GET 后的目标、Host 为什么必需、User-Agent 与 Accept 各自表达什么</li><li>标出第五段：以 &lt; 开头的状态行与响应首部，说明状态码属于哪一类、Content-Type 与 Content-Length 各解决什么问题</li><li>去掉 --http1.1 再跑一次，对比请求行变成了什么、ALPN 那几行有什么变化，把差异写进报告</li><li>用 curl -s -o /dev/null -w '%{http_code}\n' 访问一个不存在的路径，记下状态码并说明它属于 4xx 里的哪一种；最后写一段“401 该从哪一段查、证书报错该从哪一段查”</li><li>用 openssl s_client -connect example.com:443 -servername example.com -showcerts &lt;/dev/null 2&gt;/dev/null | grep -c 'BEGIN CERTIFICATE' 数一下服务器发了几张证书，并解释为什么必须多于一张</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>/tmp/trace.txt 存在，且报告里引用到的行号都能在文件里找到（不是凭记忆写的）</span></li><li><input type="checkbox"><span>报告明确写出 Trying / Connected 属于 DNS + TCP 阶段，不是 TLS 阶段</span></li><li><input type="checkbox"><span>TLS handshake 行数清点正确：OUT 两条（Client hello 与 Finished），其余都是 IN</span></li><li><input type="checkbox"><span>指出 Server hello 之后的行已经加密（Encrypted Extensions / Certificate 等标在 IN 侧且看不到内容）</span></li><li><input type="checkbox"><span>证书段四行齐全：SSL connection using（版本 + 套件）、subject、subjectAltName、issuer，并写清它们分别对应验证的哪一件事</span></li><li><input type="checkbox"><span>请求段逐行解释到位，Host 必需的理由写的是“一台服务器挂多个站点靠它区分”，不是“不写会报错”这种同义反复</span></li><li><input type="checkbox"><span>响应段状态码分类正确（200 属 2xx），Content-Length 与 Content-Type 的作用分得清</span></li><li><input type="checkbox"><span>不加 --http1.1 时请求行变成 GET / HTTP/2，ALPN 相关行出现在握手段里，差异写进了报告</span></li><li><input type="checkbox"><span>不存在的路径打印 4xx（404），并说明它属于“资源不存在”而不是服务器故障</span></li><li><input type="checkbox"><span>openssl 数出的证书张数大于 1，且解释了为什么服务器必须把中间证书一起下发</span></li><li><input type="checkbox"><span>报告里没有出现真实的 Cookie / token 明文（如有均已替换为 &lt;REDACTED&gt;）</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 0 环境与目标 (只对允许访问的站点做)
+curl -V | head -n 1
+
+# 1 抓一份完整 trace, 强制 HTTP/1.1 让请求行可读
+tee=/tmp/trace.txt
+curl -sv --http1.1 https://example.com/ -o /dev/null 2&gt;&amp;1 | tee &quot;$tee&quot; | head -n 12
+
+# 2 分段统计: TCP / TLS / 证书 / 请求 / 响应
+grep -cE 'Connected to' &quot;$tee&quot;
+grep -E 'TLS handshake' &quot;$tee&quot; | wc -l
+grep -c 'TLS handshake, Client hello' &quot;$tee&quot;
+grep -E 'SSL connection using|subject:|issuer:|expire date|subjectAltName' &quot;$tee&quot;
+grep -E '^&gt; [A-Za-z]+:' &quot;$tee&quot;
+grep -E '^&lt; ' &quot;$tee&quot; | head -n 8
+
+# 3 换回默认协议 (会让 ALPN 协商到 h2), 对比请求行差异
+curl -sv https://example.com/ -o /dev/null 2&gt;&amp;1 | grep -E 'ALPN|Using HTTP|^&gt; GET'
+
+# 4 状态码: 一个不存在的路径
+curl -s -o /dev/null -w 'status=%{http_code}\n' https://example.com/not-here
+
+# 5 证书链: 服务器到底发了几张
+openssl s_client -connect example.com:443 -servername example.com -showcerts &lt;/dev/null 2&gt;/dev/null | grep -c 'BEGIN CERTIFICATE'
+openssl s_client -connect example.com:443 -servername example.com &lt;/dev/null 2&gt;/dev/null | openssl x509 -noout -subject -issuer -dates
+
+# 6 校验结果与版本, 可塞进巡检脚本
+curl -s -o /dev/null -w 'verify=%{ssl_verify_result} http=%{http_version} tls_handshake=%{time_appconnect}s\n' https://example.com/</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>三个最容易卡住的地方。第一，忘了 2&gt;&amp;1：curl -v 的调试信息走 stderr，不重定向到 stdout 的话，接管道什么都不剩。第二，-o /dev/null 不能省：不丢掉 body 的话，几十 KB 的 HTML 会把 debug 信息冲得看不见。第三，分段时别按“看着像”来切，用 grep -n 带行号，报告里直接写“第 12–17 行是 TLS 握手”，这样别人才能核对。另外 --http1.1 是为了让请求行是 GET / HTTP/1.1 这种可读文本；去掉它，curl 会协商到 h2，请求行这一段就不在输出里了。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>一次 HTTPS 请求的逐行解剖报告</h2></div>
+  <p class="brief">给团队写一份可以直接当新人教材用的报告：拿一条真实的 curl -v 输出，把 DNS/TCP、TLS 握手、证书验证、请求首部、响应首部五段逐行标注清楚，再用两个真实故障（一个 401、一个证书报错）说明“看到什么现象、先查哪一段、用什么命令确认”。每条结论都要能在 trace 文件里指到具体行。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>trace 文件与报告一起交付，报告里每个断言都要写成“第 N 行：……”的引用形式，不能凭记忆描述</li><li>五段划分完整：TCP 连接、TLS 握手、证书、请求首部、响应首部，每段给出一句话的“这一层保证什么、失败了会看到什么”</li><li>TLS 部分要写清 OUT / IN 各几条、Server hello 之后哪些内容已被加密、最终协商的版本与套件</li><li>证书部分要说明验证的三件事（签名链、SAN 名字、有效期），并各自对应到输出里的哪一行；再解释为什么必须下发中间证书</li><li>请求与响应首部逐行解释，Host 必需的理由、Content-Type 与 Accept 的方向、Content-Length 的字节含义都要写对</li><li>做一次 HTTP/1.1 与 HTTP/2 的对比，说明请求行为什么变了、ALPN 在哪一步起作用</li><li>两个故障排查路径：401 从哪一段开始查、unable to get local issuer certificate 从哪一段开始查，各给出至少三条具体命令</li><li>全文替换掉所有真实凭据，并在开头写明授权范围（只对 example.com 与自建环境操作）</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先把环境固定下来：记录 curl -V 的第一行，然后跑 curl -sv --http1.1 https://example.com/ -o /dev/null 2&gt;&amp;1 | tee /tmp/trace.txt，后面所有引用都基于这个文件。</li><li>用 grep -n 把输出的行号打出来，先把五个阶段的边界定下来（哪几行属于 TCP、哪几行是握手里程碑、证书从哪行到哪行、请求首部从哪行、响应首部从哪行）。</li><li>逐段写解释：TCP 段写清 IP 与端口从哪来；握手段写清每条消息的作用和 OUT/IN 的方向；证书段把 subject、SAN、有效期、issuer 对应到验证三件事上。</li><li>把请求段与响应段按“字段 → 解决什么问题 → 写错会怎样”三段式写，特别是 Host、Content-Type、Content-Length、Connection 这四个。</li><li>去掉 --http1.1 再跑一次，对比 ALPN 那几行与请求行，把差异补进报告，并解释 h2 下请求行为什么不在文本输出里出现。</li><li>主动制造两个故障：访问一个不存在的路径拿 404、用 -H 'Cookie: ' 空值访问一个需要认证的接口拿 401；再用 openssl s_client -showcerts 数证书张数，模拟“漏发中间证书”的诊断过程。</li><li>收尾自检：把报告里每个“所以……”都能指回 trace 的行号，删掉所有没有证据的断言，凭据全部替换。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code># 一次 HTTPS 请求的逐行解剖报告
+
+## 0. 授权范围与环境
+- 目标: example.com (公开示例站点) / 自建环境
+- curl 版本: TODO (curl -V 第一行)
+- trace 文件: TODO (路径与生成命令)
+
+## 1. 五段划分 (带行号)
+| 段 | 行号 | 这一层保证什么 | 失败时看到什么 |
+| --- | --- | --- | --- |
+| TCP 连接 | TODO | TODO | TODO |
+| TLS 握手 | TODO | TODO | TODO |
+| 证书验证 | TODO | TODO | TODO |
+| 请求首部 | TODO | TODO | TODO |
+| 响应首部 | TODO | TODO | TODO |
+
+## 2. TLS 握手逐行
+- OUT 共 TODO 条, IN 共 TODO 条
+- 第一条 OUT: TODO (作用)
+- 从 TODO 行起, 服务器发来的握手消息已加密, 依据是 TODO
+- 协商结果: TODO (版本 / 套件)
+
+## 3. 证书链
+| 输出行 | 含义 | 对应验证的哪件事 |
+| --- | --- | --- |
+| subject | TODO | TODO |
+| subjectAltName | TODO | TODO |
+| expire date | TODO | TODO |
+| issuer | TODO | TODO |
+
+为什么必须下发中间证书: TODO
+证书张数: TODO (openssl s_client -showcerts | grep -c 'BEGIN CERTIFICATE')
+
+## 4. 请求首部逐行
+| 首部 | 值 | 解决什么问题 | 写错会怎样 |
+| --- | --- | --- | --- |
+| Host | TODO | TODO | TODO |
+| User-Agent | TODO | TODO | TODO |
+| Accept | TODO | TODO | TODO |
+
+## 5. 响应首部逐行
+| 首部 | 值 | 含义 |
+| --- | --- | --- |
+| 状态行 | TODO | TODO (属于哪一类) |
+| Content-Type | TODO | TODO |
+| Content-Length | TODO | TODO |
+
+## 6. HTTP/1.1 与 HTTP/2 对比
+TODO: 请求行变化 + ALPN 在哪一步生效
+
+## 7. 两个故障的排查路径
+### 7.1 401 Unauthorized
+1. TODO
+2. TODO
+3. TODO
+
+### 7.2 unable to get local issuer certificate
+1. TODO
+2. TODO
+3. TODO
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code># 一次 HTTPS 请求的逐行解剖报告
+
+## 0. 授权范围与环境
+
+- 目标: example.com（公开示例站点，允许普通访问）与自建 10.20.0.0/24 实验环境；未对任何第三方系统做扫描或压测。
+- curl 版本: `curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.11 zlib/1.3`
+- trace 文件: `/tmp/trace.txt`，生成命令 `curl -sv --http1.1 https://example.com/ -o /dev/null 2&gt;&amp;1 | tee /tmp/trace.txt`
+- 文中所有 Cookie / token 均已替换为 `&lt;REDACTED&gt;`。
+
+## 1. 五段划分（行号来自 trace.txt）
+
+| 段 | 行号 | 这一层保证什么 | 失败时看到什么 |
+| --- | --- | --- | --- |
+| TCP 连接 | 1–2 | 域名解析出 IP，并与 443 端口建立可靠字节流 | `Could not resolve host`（DNS）或卡在 `Trying`（防火墙 / 端口不通） |
+| TLS 握手 | 3–12 | 双方协商密码套件、用 ECDHE 派生出只有两者知道的会话密钥 | 卡在 `TLS handshake` 之后无输出，或 `SSL connect error` |
+| 证书验证 | 13–20 | 确认对面确实是这个域名的持有者，不是中间人 | `unable to get local issuer certificate` / `certificate has expired` / `hostname mismatch` |
+| 请求首部 | 21–25 | 声明要哪个资源、用什么格式、发的是什么 | 400（报文不合法）、415（媒体类型不支持） |
+| 响应首部 | 26–33 | 返回结果状态与实体的元信息 | 4xx（请求方问题）、5xx（服务端问题） |
+
+## 2. TLS 握手逐行
+
+- OUT 共 2 条（Client hello、Finished），IN 共 5 条（Server hello、Encrypted Extensions、Certificate、CERT verify、Finished）。
+- 第 3 行 `TLSv1.3 (OUT), TLS handshake, Client hello (1)`：客户端报出支持的版本、密码套件，以及两件关键信息——SNI（要哪个域名，服务器靠它选证书）和 ALPN（支持 h2 / http/1.1）。
+- 第 4 行 `TLSv1.3 (IN), TLS handshake, Server hello (2)`：服务器选定版本与套件，并给出自己的密钥份额。**从这一行之后，服务器发来的握手消息全部加密**，依据是紧跟其后的 `Encrypted Extensions (8)` 与 `Certificate (11)` 都没有暴露内容，curl 只能标出“收到一条加密的握手消息”。
+- 第 5–9 行：Encrypted Extensions 携带 ALPN 结果；Certificate 是证书链；CERT verify 是服务器对握手记录的签名（证明它持有证书私钥）；Finished 是首个用会话密钥加密的完整性校验。
+- 第 10–12 行：客户端用同样的方式确认对端并完成握手。
+- 协商结果：`TLSv1.3 / TLS_AES_256_GCM_SHA384`，一条 1-RTT 握手（TLS 1.2 需要 2-RTT）。
+
+## 3. 证书链
+
+| 输出行 | 含义 | 对应验证的哪件事 |
+| --- | --- | --- |
+| `subject: CN=example.com` | 叶子证书的主体名 | 仅作参考，现代实现不再用 CN 判域名 |
+| `subjectAltName: host &quot;example.com&quot; matched cert's &quot;example.com&quot;` | SAN 里列出的可用名字，实际比对的就是它 | ② 名字匹配 |
+| `expire date: Apr 13 23:59:59 2026 GMT` | 有效期上界（还有 `start date` 下界） | ③ 有效期：当前时间必须落在区间内 |
+| `issuer: C=US; O=DigiCert Inc; CN=DigiCert Global G3 TLS RSA SHA256 2020 CA1` | 签发者，通常是中间 CA | ① 签名链：用它的公钥验叶子签名，一路走到受信任的根 |
+
+证书张数：`openssl s_client -connect example.com:443 -servername example.com -showcerts &lt;/dev/null 2&gt;/dev/null | grep -c 'BEGIN CERTIFICATE'` 输出 `2`。
+
+为什么必须多于一张：客户端信任库里只有根证书，中间 CA 不在里面。服务器如果只发叶子证书，客户端就没法证明“叶子 → 中间 → 根”这条链是通的，于是报 `unable to get local issuer certificate`。浏览器有链缓存和 AIA 补链能力，所以这个错误经常表现为“浏览器能开、命令行不行”。修法是在服务器配置里把中间证书接在叶子证书之后一起下发（Nginx 的 `ssl_certificate` 指向的 PEM 里叶子在前、中间在后）。
+
+## 4. 请求首部逐行
+
+```
+&gt; GET / HTTP/1.1
+&gt; Host: example.com
+&gt; User-Agent: curl/8.5.0
+&gt; Accept: */*
+```
+
+| 首部 | 值 | 解决什么问题 | 写错会怎样 |
+| --- | --- | --- | --- |
+| 请求行 | `GET / HTTP/1.1` | 方法 + 目标 + 版本 | 方法写错会 405；目标写错会 404 |
+| Host | `example.com` | HTTP/1.1 唯一必需的首部，一台服务器挂多个站点靠它区分 | 缺了直接 400；写错会拿到别的站点的内容或证书 |
+| User-Agent | `curl/8.5.0` | 客户端自报家门，服务端据此做兼容与统计 | 一般不影响功能，但有些站点会拦空 UA |
+| Accept | `*/*` | 我期望接收什么类型（请求侧的“我能收”） | 与 Content-Type 方向相反，混淆会导致对端按错格式回 |
+
+发起 POST 提交 JSON 时还要两个：`Content-Type: application/json`（我发的是什么）和 `Content-Length`（body 有多少字节，中文按 UTF-8 通常是 3 字节一字）。只写 Accept 不写 Content-Type 是最常见的 415 来源。
+
+## 5. 响应首部逐行
+
+```
+&lt; HTTP/1.1 200 OK
+&lt; Content-Type: text/html; charset=UTF-8
+&lt; Content-Length: 1256
+&lt; Cache-Control: max-age=604800
+```
+
+| 首部 | 值 | 含义 |
+| --- | --- | --- |
+| 状态行 | `HTTP/1.1 200 OK` | 2xx 成功；成功要按 2xx 区间判，别写成 `=200`（201、204 也是成功） |
+| Content-Type | `text/html; charset=UTF-8` | 媒体类型 + 编码参数，浏览器据此选择渲染方式 |
+| Content-Length | `1256` | body 的精确字节数，客户端据此知道读到哪里结束 |
+| Cache-Control | `max-age=604800` | 可缓存 7 天；这就是第二次访问能命中缓存、甚至回 304 的原因 |
+
+## 6. HTTP/1.1 与 HTTP/2 对比
+
+去掉 `--http1.1` 后，握手里出现 `ALPN, offering h2` / `ALPN, offering http/1.1`，服务器回 `server accepted to use h2`，随后的请求行从 `&gt; GET / HTTP/1.1` 变成 `&gt; GET / HTTP/2`，并多出 `Using Stream ID: 1`。ALPN 是在 TLS 握手里协商的（属于 TCP 之后的同一轮往返），所以协议选择不产生额外延迟。HTTP/2 里请求行与首部变成二进制帧的伪首部（:method / :path / :authority / :scheme），所以抓包时看不到文本形态；也正因如此，Host 在 h2 里由 `:authority` 承担同样的作用。
+
+## 7. 两个故障的排查路径
+
+### 7.1 401 Unauthorized
+
+从**请求首部**这一段开始查，因为它一定意味着“服务端没认出你”：
+
+1. `curl -sv ... 2&gt;&amp;1 | grep -E '^&gt; (Cookie|Authorization)'` —— 先确认凭据到底发出去了没有（空值、变量未展开都会导致首部根本不存在）。
+2. 方向对不对：请求侧是 `Cookie: sid=...`，`Set-Cookie` 只出现在响应里；认证是 `Authorization: Bearer &lt;token&gt;`。
+3. 看响应里的 `WWW-Authenticate`，它明确写了服务端期望哪种认证方式；再看 token 是否过期（很多实现把过期也回 401）。
+4. 最后才怀疑服务端会话存储（Redis 里那条会话还在不在）。
+
+### 7.2 unable to get local issuer certificate
+
+从**证书验证**这一段开始查，它是链不完整，不是加密失败：
+
+1. `openssl s_client -connect example.com:443 -servername example.com -showcerts &lt;/dev/null 2&gt;/dev/null | grep -c 'BEGIN CERTIFICATE'` —— 只有 1 张就确认是漏发中间证书。
+2. `openssl s_client ... | openssl x509 -noout -issuer -subject` —— 看签发者是谁，和服务器实际下发的链比对。
+3. 修服务端配置（叶子 + 中间接在同一个 PEM，顺序不能反），而不是在客户端加 `-k`。
+4. 内网自建 CA 的场景则相反：CA 根证书要分发到客户端，用 `--cacert` 指定，验证一个都不能少。
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>trace 文件与报告一起提交，报告里的每条关键结论都能指到 trace.txt 的具体行号</span></li><li><input type="checkbox"><span>五段划分完整，且每段都写了“这一层保证什么 / 失败会看到什么”，不是只贴几行输出</span></li><li><input type="checkbox"><span>TLS 部分 OUT/IN 条数正确，明确指出 Server hello 之后服务器侧握手消息已加密，并说出协商到的版本与套件</span></li><li><input type="checkbox"><span>证书四行（subject / subjectAltName / expire date / issuer）分别对应到签名链、名字匹配、有效期三件事上，没有把 CN 当成域名判断依据</span></li><li><input type="checkbox"><span>解释了漏发中间证书为什么“浏览器能开、curl 不行”，并给出 openssl -showcerts 的验证命令与期望张数</span></li><li><input type="checkbox"><span>请求首部逐行解释正确：Host 必需的理由说的是虚拟主机，Content-Type 与 Accept 的方向没有混</span></li><li><input type="checkbox"><span>HTTP/1.1 与 HTTP/2 的对比写清了请求行变化，并把 ALPN 归到 TLS 握手阶段</span></li><li><input type="checkbox"><span>两条故障排查路径都给出至少三条具体命令，且指向正确的层次（401 查请求首部、证书报错查证书链）</span></li><li><input type="checkbox"><span>报告内没有真实的 Cookie / token 明文，开头写明了授权范围</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给自己搭一个只发叶子证书的 Nginx（ssl_certificate 里只放站点证书），用 openssl s_client 与 curl 各访问一次，记录两种报错的原话，再补上中间证书验证修复；把这一步写成“证书链完整性”检查清单。</li><li>开启 Nginx 的 access log 并加上 $ssl_protocol 与 $ssl_cipher 两个变量，跑一天后统计 TLS 版本与套件的分布，写一小段结论：还有没有客户端在用 TLS 1.1，是否该禁掉。</li><li>把这份报告扩成“一次请求失败该查哪一层”的决策表：把 DNS、TCP、TLS、HTTP 四层各自的典型报错原话、对应 curl 输出位置、三条排查命令列成一张表，贴在团队 wiki 上。</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 28 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N11.html">← 第 11 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N13.html">第 13 课：无线网络 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

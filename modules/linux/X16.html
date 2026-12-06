@@ -1,0 +1,1136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell 函数与脚本实战 · Linux · 璃月实验室</title>
+<meta name="description" content="用函数、位置参数和 set -e 写一个带日志、能安全清理 7 天前备份的运维脚本">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X16" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 16 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>Shell 函数与脚本实战</h1>
+    <p class="tagline">用函数、位置参数和 set -e 写一个带日志、能安全清理 7 天前备份的运维脚本</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：backup-clean.sh：安全的备份清理脚本</span>
+      <span class="pill">会用 cd、ls、rm、touch，知道 &gt; 重定向和 | 管道是什么意思；能用 nano 或 vim 打开并保存一个文本文件。不需要写过函数。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会定义和调用函数，并用 local 管住变量的作用范围</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清 $0 $1 $# $? 各是什么，写对参数个数与退出码的判断</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 set -euo pipefail 和 trap 让脚本出错就停、退出前收尾</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 log 函数统一日志格式，并按 main 结构组织脚本</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能写出带参数校验、演练模式和明确退出码的备份清理脚本</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>把重复的命令打包成函数</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>#!/usr/bin/env bash
+greet() {
+  local name=$1
+  echo &quot;hi, $name&quot;
+}
+greet ada
+greet linus</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>hi, ada
+hi, linus</code></div>
+  </div></div>
+  
+  <p class="prose">同一段命令写第二遍的时候，就该给它起个名字了。函数（function）就是“把几行命令打包成一个名字，喊名字就等于执行那几行”。它是 shell 自带的机制，不需要装任何东西。</p>
+    <p class="prose">定义函数的写法是名字后面跟一对空括号，再跟一对花括号：greet() { echo hi; }。括号里永远是空的，它只是在告诉 shell“我在定义一个函数”，不是传参的地方；函数体写在花括号之间。定义本身什么都不干，只是把名字登记下来，要它干活还得写一次名字去调用（call）。函数里拿参数的方式和脚本一样，调用 greet ada 时 ada 就成了函数里的 $1。</p>
+    <p class="prose">变量作用范围（scope）是新手最容易踩的坑。函数里直接写 name=ada，这个变量在函数外面照样存在，因为 shell 默认所有变量都是全局的。用 local 声明的变量只在函数内部有效，函数一结束就消失。为什么在意这个：一个函数内部的临时计数器叫 n，如果它偷偷改掉了外面也叫 n 的变量，出问题的地方和出错的地方就隔了几十行，很难查。</p>
+    <p class="prose">函数的“返回”和 Python 那种语言不一样：bash 函数只能返回一个 0 到 255 的整数，叫退出码（exit status），用 return 设置，用 $? 读出来，它不会打印到屏幕。想返回一段文字（比如拼接好的路径），正确做法是 echo 出来，让调用者用 d=$(get_dir) 接住。把这两件事搞混，就会出现“函数明明 echo 了内容，$? 却是 0”的困惑。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>定义：名字() { 命令; }，括号里留空，定义时不执行，调用时才执行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>调用时函数名后面跟的词，就是函数体里的 $1 $2</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>函数里用 local 声明临时变量，否则会污染外面的同名变量</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>return 只能返回 0 到 255 的整数（退出码），要返回数据就用 echo 加 $() 接</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="hi%2C%20ada%0Ahi%2C%20linus" data-explain="bash%20%E5%87%BD%E6%95%B0%E6%B2%A1%E6%9C%89%E2%80%9C%E5%BD%A2%E5%8F%82%E5%88%97%E8%A1%A8%E2%80%9D%EF%BC%8C%241%20%E5%8F%96%E7%9A%84%E6%98%AF%E8%BF%99%E6%AC%A1%E8%B0%83%E7%94%A8%E6%97%B6%E8%B7%9F%E5%9C%A8%E5%87%BD%E6%95%B0%E5%90%8D%E5%90%8E%E9%9D%A2%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E8%AF%8D%E3%80%82greet%20ada%20%E8%AE%A9%20%241%20%E5%8F%98%E6%88%90%20ada%EF%BC%8C%E6%89%93%E5%8D%B0%20hi%2C%20ada%EF%BC%9Bgreet%20linus%20%E8%AE%A9%20%241%20%E5%8F%98%E6%88%90%20linus%EF%BC%8C%E6%89%93%E5%8D%B0%20hi%2C%20linus%E3%80%82local%20%E8%AE%A9%20name%20%E5%8F%AA%E6%B4%BB%E5%9C%A8%E8%BF%99%E4%B8%80%E6%AC%A1%E8%B0%83%E7%94%A8%E9%87%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E6%AC%A1%E8%B0%83%E7%94%A8%E4%B8%8D%E4%BC%9A%E7%9C%8B%E5%88%B0%E4%B8%8A%E4%B8%80%E6%AC%A1%E6%AE%8B%E7%95%99%E7%9A%84%20ada%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">运行下面这个脚本，屏幕上会依次打出哪两行？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+greet() {
+  local name=$1
+  echo &quot;hi, $name&quot;
+}
+greet ada
+greet linus</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>调用时函数名后面跟的第一个词，就是函数里的 $1</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="7" data-explain="bash%20%E5%87%BD%E6%95%B0%E5%8F%AA%E8%83%BD%E8%BF%94%E5%9B%9E%200%20%E5%88%B0%20255%20%E7%9A%84%E6%95%B4%E6%95%B0%EF%BC%8C%E8%BF%99%E4%B8%AA%E6%95%B4%E6%95%B0%E5%B0%B1%E6%98%AF%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%8C%E5%86%99%E8%BF%9B%20%24%3F%20%E8%80%8C%E4%B8%8D%E6%98%AF%E5%B1%8F%E5%B9%95%E3%80%82check%20%E8%B0%83%E7%94%A8%E5%AE%8C%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%207%EF%BC%9B%E4%B8%8B%E4%B8%80%E6%9D%A1%20echo%20%24%3F%20%E6%8A%8A%E5%AE%83%E8%AF%BB%E5%87%BA%E6%9D%A5%E6%89%93%E5%8D%B0%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%207%E3%80%82%E5%A6%82%E6%9E%9C%E6%B2%A1%E6%9C%89%E8%BF%99%E5%8F%A5%20echo%EF%BC%8C7%20%E5%B0%B1%E7%9C%8B%E4%B8%8D%E8%A7%81%E4%BA%86%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BB%8E%E6%9D%A5%E4%B8%8D%E6%98%AF%E2%80%9C%E8%BE%93%E5%87%BA%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">函数里写 return 7，脚本最后会打印什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+check() {
+  return 7
+}
+check
+echo $?</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>return 后面的数字不会打印，它被写进了 $?</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%20local%20%E5%BD%93%E6%88%90%E2%80%9C%E8%BF%99%E5%9D%97%E5%9C%B0%E6%96%B9%E6%88%91%E7%9A%84%E4%B8%B4%E6%97%B6%E4%BE%BF%E7%AD%BE%E2%80%9D%EF%BC%9A%E5%87%BD%E6%95%B0%E9%87%8C%E6%96%B0%E5%BB%BA%EF%BC%8C%E5%87%BD%E6%95%B0%E7%BB%93%E6%9D%9F%E6%92%95%E6%8E%89%E3%80%82%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E7%AE%80%E5%8D%95%E2%80%94%E2%80%94%E5%87%BD%E6%95%B0%E8%BF%94%E5%9B%9E%E4%B9%8B%E5%90%8E%E5%86%8D%20echo%20%E4%B8%80%E6%AC%A1%E8%BF%99%E4%B8%AA%E5%8F%98%E9%87%8F%EF%BC%8C%E5%80%BC%E6%B2%A1%E5%8F%98%E8%AF%B4%E6%98%8E%E5%AE%83%E6%98%AF%E5%B1%80%E9%83%A8%E7%9A%84%EF%BC%8C%E5%80%BC%E8%A2%AB%E6%94%B9%E4%BA%86%E8%AF%B4%E6%98%8E%E6%BC%8F%E4%BA%86%20local%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于函数里 local 的作用，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82local%20%E5%9C%A8%E5%87%BD%E6%95%B0%E8%B0%83%E7%94%A8%E6%A0%88%E4%B8%8A%E6%96%B0%E5%BB%BA%E4%B8%80%E4%B8%AA%E5%8F%AA%E5%B1%9E%E4%BA%8E%E6%9C%AC%E6%AC%A1%E8%B0%83%E7%94%A8%E7%9A%84%E5%8F%98%E9%87%8F%EF%BC%8C%E5%87%BD%E6%95%B0%E7%BB%93%E6%9D%9F%E5%B0%B1%E9%94%80%E6%AF%81%EF%BC%8C%E5%A4%96%E5%B1%82%E7%9A%84%E5%90%8C%E5%90%8D%E5%8F%98%E9%87%8F%E4%B8%8D%E5%8F%97%E5%BD%B1%E5%93%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>变量只在函数内部有效，函数返回后外面的同名变量还是原来的值</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%AE%A9%E5%8F%98%E9%87%8F%E8%B5%8B%E5%80%BC%E6%97%B6%E6%8A%A5%E9%94%99%E7%9A%84%E6%98%AF%20readonly%EF%BC%8Clocal%20%E5%8F%AA%E7%AE%A1%E4%BD%9C%E7%94%A8%E8%8C%83%E5%9B%B4%EF%BC%8C%E4%B8%8D%E7%AE%A1%E8%83%BD%E4%B8%8D%E8%83%BD%E6%94%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>把变量变成常量，之后赋值会报错</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8A%A0%201%20%E8%A6%81%E7%94%A8%20n%3D%24((n%20%2B%201))%20%E8%BF%99%E6%A0%B7%E7%9A%84%E7%AE%97%E6%9C%AF%E5%B1%95%E5%BC%80%EF%BC%8Clocal%20%E8%B7%9F%E8%AE%A1%E6%95%B0%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>让变量自动加 1，相当于计数器</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82local%20%E5%86%99%E5%9C%A8%E5%87%BD%E6%95%B0%E4%BD%93%E9%87%8C%E4%BB%BB%E4%BD%95%E4%BD%8D%E7%BD%AE%E9%83%BD%E8%83%BD%E7%94%9F%E6%95%88%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%86%99%E5%9C%A8%E4%BD%BF%E7%94%A8%E8%BF%99%E4%B8%AA%E5%8F%98%E9%87%8F%E4%B9%8B%E5%89%8D%E5%B0%B1%E8%A1%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>必须写在函数体的第一行，写在后面就不生效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B7%A8%E8%84%9A%E6%9C%AC%E5%A4%8D%E7%94%A8%E4%BB%A3%E7%A0%81%E6%9C%89%E4%B8%A4%E7%A7%8D%E6%AD%A3%E7%BB%8F%E5%81%9A%E6%B3%95%EF%BC%9A%E6%8A%8A%E5%87%BD%E6%95%B0%E5%86%99%E8%BF%9B%E4%B8%80%E4%B8%AA%E5%BA%93%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E7%94%A8%20.%20.%2Flib.sh%EF%BC%88source%EF%BC%89%E5%8A%A0%E8%BD%BD%EF%BC%9B%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E5%81%9A%E6%88%90%E4%B8%80%E4%B8%AA%E7%8B%AC%E7%AB%8B%E8%84%9A%E6%9C%AC%E7%9B%B4%E6%8E%A5%E6%89%A7%E8%A1%8C%E3%80%82%E9%9D%A0%E2%80%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E2%80%9D%E5%85%B1%E4%BA%AB%E5%87%BD%E6%95%B0%E6%98%AF%E8%A1%8C%E4%B8%8D%E9%80%9A%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">a.sh 里定义了一个函数 clean，然后另开一个脚本 b.sh 去调用 clean，能成功吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%87%BD%E6%95%B0%E6%98%AF%E8%BF%9B%E7%A8%8B%E5%86%85%E9%83%A8%E7%9A%84%E8%AE%B0%E5%BF%86%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E6%96%87%E4%BB%B6%E6%94%BE%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%B0%B1%E8%A2%AB%E7%BB%A7%E6%89%BF%E3%80%82">
+        <span class="k">A</span>
+        <span>不能。函数只存在于定义它的那个 shell 进程里，bash b.sh 起的是新进程，里面根本没这个函数</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2Fetc%2Fprofile%20%E6%98%AF%E7%99%BB%E5%BD%95%E6%97%B6%E8%AF%BB%E5%8F%96%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%EF%BC%8Cshell%20%E7%BB%9D%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%8A%A8%E5%BE%80%E9%87%8C%E5%86%99%E4%B8%9C%E8%A5%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>能，函数定义后会自动写进 /etc/profile</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%9B%AE%E5%BD%95%E4%BD%8D%E7%BD%AE%E8%B7%9F%E5%8F%98%E9%87%8F%E5%92%8C%E5%87%BD%E6%95%B0%E7%9A%84%E5%8F%AF%E8%A7%81%E6%80%A7%E4%B8%80%E7%82%B9%E5%85%B3%E7%B3%BB%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82">
+        <span class="k">C</span>
+        <span>能，只要两个脚本在同一个目录下</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%AF%BC%E5%87%BA%EF%BC%8C%E8%A6%81%E6%98%BE%E5%BC%8F%E5%86%99%20export%20-f%20clean%20%E5%AD%90%E8%BF%9B%E7%A8%8B%E6%89%8D%E7%9C%8B%E5%BE%97%E8%A7%81%EF%BC%8C%E8%BF%99%E4%B8%8D%E6%98%AF%E5%B8%B8%E8%A7%84%E5%81%9A%E6%B3%95%E3%80%82">
+        <span class="k">D</span>
+        <span>能，函数会自动导出给子进程</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22local%22%5D" data-explain="local%20n%3D0%20%E5%9C%A8%E5%87%BD%E6%95%B0%E5%86%85%E9%83%A8%E6%96%B0%E5%BB%BA%E4%B8%80%E4%B8%AA%E5%8F%AA%E5%B1%9E%E4%BA%8E%E6%9C%AC%E6%AC%A1%E8%B0%83%E7%94%A8%E7%9A%84%20n%E3%80%82%E5%8E%BB%E6%8E%89%20local%EF%BC%8C%E8%BF%99%E4%B8%80%E8%A1%8C%E5%B0%B1%E7%9B%B4%E6%8E%A5%E6%94%B9%E6%8E%89%E4%BA%86%E5%A4%96%E5%B1%82%E7%9A%84%20n%EF%BC%8C%E8%B0%83%E7%94%A8%E4%B8%80%E6%AC%A1%E5%87%BD%E6%95%B0%E5%A4%96%E5%B1%82%E7%9A%84%E8%AE%A1%E6%95%B0%E5%99%A8%E5%B0%B1%E8%A2%AB%E6%B8%85%E9%9B%B6%EF%BC%8C%E8%BF%99%E7%A7%8D%20bug%20%E5%8F%AA%E5%9C%A8%E5%A4%9A%E5%A4%84%E7%94%A8%E5%88%B0%E5%90%8C%E5%90%8D%E5%8F%98%E9%87%8F%E6%97%B6%E6%89%8D%E7%88%86%E5%87%BA%E6%9D%A5%EF%BC%8C%E7%89%B9%E5%88%AB%E9%9A%BE%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让函数里的变量不影响外面的同名变量，空白处该填哪个关键字？</div>
+  <pre class="ex-code"><code>count() {
+  ____ n=0
+  n=$((n + 1))
+  echo &quot;$n&quot;
+}</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>英文“局部的”那个词</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="shell%20%E6%98%AF%E4%BB%8E%E4%B8%8A%E5%BE%80%E4%B8%8B%E4%B8%80%E8%A1%8C%E4%B8%80%E8%A1%8C%E6%89%A7%E8%A1%8C%E7%9A%84%E3%80%82%E8%BD%AE%E5%88%B0%20clean%20%E9%82%A3%E4%B8%80%E8%A1%8C%E6%97%B6%EF%BC%8C%E5%87%BD%E6%95%B0%E8%BF%98%E6%B2%A1%E8%A2%AB%E7%99%BB%E8%AE%B0%EF%BC%8Cshell%20%E5%8F%AA%E8%83%BD%E6%8A%8A%E5%AE%83%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E5%A4%96%E9%83%A8%E5%91%BD%E4%BB%A4%E5%8E%BB%20PATH%20%E9%87%8C%E6%89%BE%EF%BC%8C%E6%89%BE%E4%B8%8D%E5%88%B0%E5%B0%B1%E6%8A%A5%20command%20not%20found%E3%80%82%E6%89%80%E4%BB%A5%E5%87%BD%E6%95%B0%E5%AE%9A%E4%B9%89%E5%BF%85%E9%A1%BB%E5%86%99%E5%9C%A8%E8%B0%83%E7%94%A8%E4%B9%8B%E5%89%8D%EF%BC%8C%E6%8A%8A%E6%89%80%E6%9C%89%E5%87%BD%E6%95%B0%E5%AE%9A%E4%B9%89%E6%94%BE%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%A1%B6%E9%83%A8%E3%80%81%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%89%A7%E8%A1%8C%E6%94%BE%E5%9C%A8%E6%9C%80%E4%B8%8B%E9%9D%A2%EF%BC%8C%E5%B0%B1%E5%86%8D%E4%B9%9F%E4%B8%8D%E4%BC%9A%E9%81%87%E5%88%B0%E8%BF%99%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本运行时第一行就报 clean: command not found，为什么，应该怎么改？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+clean
+clean() {
+  echo &quot;cleanup&quot;
+}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>#!/usr/bin/env bash
+clean() {
+  echo &quot;cleanup&quot;
+}
+clean</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>位置参数与 $0 $1 $# $?</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>#!/usr/bin/env bash
+# 用法: bash show_args.sh alpha beta
+echo &quot;script=$0&quot;
+echo &quot;count=$#&quot;
+echo &quot;first=$1&quot;
+echo &quot;all=$*&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>script=show_args.sh
+count=2
+first=alpha
+all=alpha beta</code></div>
+  </div></div>
+  
+  <p class="prose">脚本要通用，就得靠传参数，而不是每次打开文件改一行。位置参数（positional parameters）就是命令行上按顺序跟在脚本名后面的那些词，shell 自动给它们编号：第一个是 $1，第二个是 $2，以此类推。bash 的变量引用必须带 $ 才有意义，$1 是三号键上那个美元符号加数字 1，别跟普通字符串 1 搞混。</p>
+    <p class="prose">几个特殊变量要背下来。$0 是脚本自己的名字（调用时怎么写就怎么记，写 bash x.sh 通常得到 x.sh，写 ./x.sh 得到 ./x.sh），$# 是参数的个数（一个数字），$@ 和 $* 是所有参数的列表，区别在于加了双引号之后：&quot;$@&quot; 会保持每个参数原来的边界，&quot;$*&quot; 会把它们用空格粘成一整串。$? 是上一条命令的退出码，是一条命令“干完活了没有”的答案。</p>
+    <p class="prose">退出码（exit status）是 shell 里判断成功失败的唯一标准，约定是 0 表示成功，非 0 表示失败，不同数字可以代表不同原因。它只有 0 到 255 这么大，写 return 300 或 exit 300 会被按 256 取模截断，读到的是 44。想知道上一条命令到底成不成，最稳的写法是 if 命令; then 或者 if [ $? -eq 0 ]; then，前者更短也更不容易漏掉命令。</p>
+    <p class="prose">参数多了要注意两个细节。第一，$10 不是第十个参数，shell 会把它读成 $1 后面跟一个字符 0，第十个必须写 ${10}。第二，shift 命令会把第一个参数扔掉、后面的整体前移一位，$# 也跟着减一，解析选项时靠它把已经处理过的参数清掉。参数个数是 0 的时候，$1 是空字符串，直接拿它去拼路径，会拼出一个危险的短路径。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$0 是脚本名，$1 是第一个参数，$# 是参数个数，$? 是上一条命令的退出码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>退出码 0 表示成功、非 0 表示失败，范围 0 到 255，超过按 256 取模</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>第十个及以后的参数要写 ${10}，写成 $10 会被读成 $1 加字符 0</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>shift 扔掉第一个参数让后面的前移，常用来逐个处理选项</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3%20a%20b" data-explain="%E4%B8%89%E4%B8%AA%E5%8F%82%E6%95%B0%20a%E3%80%81b%E3%80%81c%20%E4%BE%9D%E6%AC%A1%E6%88%90%E4%B8%BA%20%241%E3%80%81%242%E3%80%81%243%EF%BC%8C%E8%80%8C%20%24%23%20%E6%98%AF%E6%80%BB%E6%95%B0%203%E3%80%82%E8%BF%99%E6%9D%A1%20echo%20%E5%8F%AA%E7%94%A8%E4%BA%86%20%24%23%E3%80%81%241%E3%80%81%242%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%203%20a%20b%E3%80%82%E7%AC%AC%E4%B8%89%E4%B8%AA%E5%8F%82%E6%95%B0%20c%20%E7%A1%AE%E5%AE%9E%E5%AD%98%E5%9C%A8%EF%BC%88%243%EF%BC%89%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B2%A1%E8%A2%AB%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行 bash args.sh a b c，脚本会打印什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+echo &quot;$# $1 $2&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>$# 是参数的个数，$1 是第一个参数</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="2%3E%2Fdev%2Fnull%20%E6%8A%8A%E6%A0%87%E5%87%86%E9%94%99%E8%AF%AF%E4%B8%A2%E8%BF%9B%E9%BB%91%E6%B4%9E%E6%96%87%E4%BB%B6%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%8B%E4%B8%8D%E5%88%B0%E9%82%A3%E5%8F%A5%E8%AF%9D%EF%BC%8C%E4%BD%86%E5%AE%83%E5%8F%AA%E6%94%B9%E4%BA%86%E2%80%9C%E8%BE%93%E5%87%BA%E5%88%B0%E5%93%AA%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%94%B9%E9%80%80%E5%87%BA%E7%A0%81%E3%80%82cd%20%E5%A4%B1%E8%B4%A5%E6%97%B6%E8%BF%94%E5%9B%9E%201%EF%BC%8Cecho%20%24%3F%20%E8%AF%BB%E5%88%B0%E7%9A%84%E5%B0%B1%E6%98%AF%201%E3%80%82%E8%BF%99%E4%B8%AA%E6%8A%80%E5%B7%A7%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E5%BE%88%E5%B8%B8%E7%94%A8%EF%BC%9A%E6%95%85%E6%84%8F%E6%8A%8A%E5%99%AA%E9%9F%B3%E8%97%8F%E6%8E%89%EF%BC%8C%E5%8F%AA%E7%9C%8B%20%24%3F%20%E5%88%A4%E6%96%AD%E6%88%90%E5%8A%9F%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这两条命令执行完，屏幕上打印什么？</div>
+  <pre class="ex-code"><code>cd /no/such/dir 2&gt;/dev/null
+echo $?</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cd 进不去目录时返回 1；2&gt;/dev/null 只是把报错藏起来</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9B%9B%E4%BB%B6%E5%A5%97%E8%AE%B0%E6%B3%95%EF%BC%9A%240%20%E6%88%91%E6%98%AF%E8%B0%81%EF%BC%8C%241%20%E7%AC%AC%E4%B8%80%E4%B8%AA%E8%AF%8D%EF%BC%8C%24%23%20%E6%9C%89%E5%87%A0%E4%B8%AA%E8%AF%8D%EF%BC%8C%24%3F%20%E4%B8%8A%E4%B8%80%E6%AD%A5%E6%88%90%E6%B2%A1%E6%88%90%E3%80%82%E8%BF%99%E5%9B%9B%E5%8F%A5%E8%AF%9D%E8%83%BD%E8%A7%A3%E9%87%8A%E6%97%A5%E5%B8%B8%E8%84%9A%E6%9C%AC%E9%87%8C%E4%B9%9D%E6%88%90%E7%9A%84%E7%89%B9%E6%AE%8A%E5%8F%98%E9%87%8F%E7%94%A8%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一项把几个特殊变量的含义说全了？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%9B%9B%E4%B8%AA%E7%AC%A6%E5%8F%B7%E5%AF%B9%E5%BA%94%E2%80%9C%E6%88%91%E6%98%AF%E8%B0%81%E3%80%81%E7%AC%AC%E4%B8%80%E4%B8%AA%E8%AF%8D%E3%80%81%E6%9C%89%E5%87%A0%E4%B8%AA%E8%AF%8D%E3%80%81%E4%B8%8A%E4%B8%80%E6%AD%A5%E6%88%90%E6%B2%A1%E6%88%90%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>$0 是脚本名，$1 是第一个参数，$# 是参数个数，$? 是上一条命令的退出码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%AD%A3%E5%A5%BD%E5%8F%8D%E4%BA%86%EF%BC%8C%240%20%E6%B0%B8%E8%BF%9C%E6%98%AF%E8%84%9A%E6%9C%AC%EF%BC%88%E6%88%96%20shell%EF%BC%89%E8%87%AA%E5%B7%B1%E7%9A%84%E5%90%8D%E5%AD%97%EF%BC%8C%E5%8F%82%E6%95%B0%E4%BB%8E%20%241%20%E5%BC%80%E5%A7%8B%E7%BC%96%E5%8F%B7%E3%80%82">
+        <span class="k">B</span>
+        <span>$0 是第一个参数，$1 是脚本名</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B9%9F%E5%AF%B9%E5%8F%8D%E4%BA%86%E3%80%82%23%20%E7%9A%84%E5%BD%A2%E7%8A%B6%E5%83%8F%E2%80%9C%E6%95%B0%E4%B8%AA%E6%95%B0%E2%80%9D%EF%BC%8C%3F%20%E7%9A%84%E5%BD%A2%E7%8A%B6%E5%83%8F%E2%80%9C%E9%97%AE%E4%B8%80%E5%8F%A5%E5%88%9A%E6%89%8D%E6%88%90%E6%B2%A1%E6%88%90%E2%80%9D%EF%BC%8C%E8%BF%99%E6%A0%B7%E8%AE%B0%E4%B8%8D%E5%AE%B9%E6%98%93%E6%B7%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>$? 是参数的个数，$# 是退出码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E6%98%AF%20%24PWD%EF%BC%8C%23%20%E5%9C%A8%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E9%87%8C%E8%A1%A8%E7%A4%BA%E6%B3%A8%E9%87%8A%EF%BC%8C%E4%BD%86%E5%9C%A8%E5%8F%98%E9%87%8F%E4%BD%8D%E7%BD%AE%E8%A1%A8%E7%A4%BA%E5%8F%82%E6%95%B0%E4%B8%AA%E6%95%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>$# 是当前目录，$0 是上一条命令的退出码</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%88%E7%9C%8B%20%24%23%20%E5%86%8D%E7%9C%8B%E5%86%85%E5%AE%B9%EF%BC%8C%E6%98%AF%E5%86%99%E8%84%9A%E6%9C%AC%E7%9A%84%E5%9B%BA%E5%AE%9A%E9%A1%BA%E5%BA%8F%E3%80%82%24%23%20%E6%98%AF%E7%BA%AF%E6%95%B0%E5%AD%97%EF%BC%8C%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E5%8F%82%E6%95%B0%E9%87%8C%E6%9C%89%E7%A9%BA%E6%A0%BC%E3%80%81%E6%9C%89%20-%20%E5%BC%80%E5%A4%B4%E3%80%81%E4%B8%BA%E7%A9%BA%E8%80%8C%E5%A4%B1%E6%95%88%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E6%98%AF%E6%9C%80%E5%8F%AF%E9%9D%A0%E7%9A%84%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%E4%BC%A0%E2%80%9D%E5%88%A4%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本要判断“用户到底有没有传参数”，哪种写法最可靠？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%95%B0%E5%8F%82%E6%95%B0%E4%B8%AA%E6%95%B0%E4%B8%8D%E4%BE%9D%E8%B5%96%E5%8F%82%E6%95%B0%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E6%B2%A1%E4%BC%A0%E5%B0%B1%E6%98%AF%200%EF%BC%8C%E4%BC%A0%E4%BA%86%E4%B8%80%E4%B8%AA%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B9%9F%E6%98%AF%201%EF%BC%8C%E5%88%86%E5%BE%97%E6%B8%85%E6%B8%85%E6%A5%9A%E6%A5%9A%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">if [ $# -eq 0 ]; then</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E4%BC%A0%E5%8F%82%E6%95%B0%E6%97%B6%20%241%20%E6%98%AF%E7%A9%BA%E7%9A%84%EF%BC%8C%E5%B1%95%E5%BC%80%E5%90%8E%E5%8F%98%E6%88%90%20%5B%20-z%20%5D%20%E8%BF%99%E7%A7%8D%E5%8F%AA%E6%9C%89%E4%B8%80%E9%A1%B9%E7%9A%84%E5%88%A4%E6%96%AD%EF%BC%8C%E6%81%B0%E5%A5%BD%E4%B9%9F%E7%AE%97%E6%88%90%E7%AB%8B%EF%BC%8C%E4%BD%86%E5%AE%83%E5%88%86%E4%B8%8D%E6%B8%85%E2%80%9C%E6%B2%A1%E4%BC%A0%E2%80%9D%E5%92%8C%E2%80%9C%E4%BC%A0%E4%BA%86%E4%B8%AA%E7%A9%BA%E4%B8%B2%E2%80%9D%EF%BC%9B%E6%89%93%E5%BC%80%20set%20-u%20%E6%97%B6%E6%9B%B4%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%20unbound%20variable%20%E9%80%80%E5%87%BA%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">if [ -z $1 ]; then</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%24%3F%20%E6%98%AF%E4%B8%8A%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%8C%E8%B7%9F%E6%9C%89%E6%B2%A1%E6%9C%89%E4%BC%A0%E5%8F%82%E6%95%B0%E5%AE%8C%E5%85%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">if [ $? -eq 0 ]; then</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E4%BC%A0%E5%8F%82%E6%95%B0%E6%97%B6%E5%B7%A6%E8%BE%B9%E6%98%AF%E7%A9%BA%E7%9A%84%EF%BC%8C%5B%20%E4%BC%9A%E6%8A%A5%20unary%20operator%20expected%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E9%94%99%E8%AF%AF%EF%BC%8C%E5%88%A4%E6%96%AD%E7%9B%B4%E6%8E%A5%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">if [ $1 = 0 ]; then</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%242%22%2C%22%24%7B2%7D%22%2C%22%5C%22%242%5C%22%22%2C%22%5C%22%24%7B2%7D%5C%22%22%5D" data-explain="%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8F%82%E6%95%B0%E5%B0%B1%E6%98%AF%20%242%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E6%9B%B4%E6%8E%A8%E8%8D%90%E5%86%99%20%22%242%22%EF%BC%88%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%89%EF%BC%8C%E8%BF%99%E6%A0%B7%E5%8F%82%E6%95%B0%E9%87%8C%E5%B8%A6%E7%A9%BA%E6%A0%BC%E6%88%96%E8%A2%AB%E5%BD%93%E6%88%90%E9%80%9A%E9%85%8D%E7%AC%A6%E6%97%B6%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%8B%86%E5%BC%80%E6%88%96%E6%9B%BF%E6%8D%A2%EF%BC%9B%E8%A6%81%E6%9B%B4%E4%BF%9D%E9%99%A9%E5%B0%B1%E5%86%99%20%22%24%7B2%7D%22%EF%BC%8C%E8%BE%B9%E7%95%8C%E6%9B%B4%E6%B8%85%E6%A5%9A%EF%BC%8C%E4%B9%9F%E4%B8%BA%E4%BB%A5%E5%90%8E%E6%94%B9%E7%94%A8%20%24%7B10%7D%20%E7%95%99%E5%A5%BD%E4%B9%A0%E6%83%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把第二个位置参数取出来存进变量 target，空白处填什么？</div>
+  <pre class="ex-code"><code>target=____   # 取第二个位置参数</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>位置参数按顺序编号，第一个是 $1</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="bash%20%E7%9A%84%E5%8F%98%E9%87%8F%E5%90%8D%E5%8F%AA%E8%83%BD%E6%98%AF%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%8A%A0%E6%95%B0%E5%AD%97%E8%BF%99%E7%A7%8D%E7%9F%AD%E5%BD%A2%E5%BC%8F%EF%BC%8C%2412%20%E4%BC%9A%E8%A2%AB%E8%A7%A3%E6%9E%90%E6%88%90%E2%80%9C%241%20%E7%9A%84%E5%80%BC%E2%80%9D%E5%90%8E%E9%9D%A2%E5%86%8D%E6%8E%A5%E4%B8%80%E4%B8%AA%E6%99%AE%E9%80%9A%E5%AD%97%E7%AC%A6%202%E3%80%82%E6%89%80%E4%BB%A5%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E5%8A%A0%E4%BA%86%E4%B8%80%E4%B8%AA%202%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%AC%AC%2012%20%E4%B8%AA%E3%80%82%E7%AC%AC%E5%8D%81%E4%B8%AA%E5%8F%8A%E4%BB%A5%E5%90%8E%E7%9A%84%E5%8F%82%E6%95%B0%E5%BF%85%E9%A1%BB%E7%94%A8%E8%8A%B1%E6%8B%AC%E5%8F%B7%E6%8A%8A%E6%95%B0%E5%AD%97%E6%8B%AC%E8%B5%B7%E6%9D%A5%EF%BC%9A%24%7B10%7D%E3%80%81%24%7B12%7D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本收到了 12 个参数，想取第 12 个却拿到了别的东西，应该怎么改？</div>
+  <pre class="ex-code"><code>twelfth=$12</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>twelfth=${12}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>先校验，再动手：参数校验与 usage</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>#!/usr/bin/env bash
+# 用法: bash parse.sh -d 30 -n
+days=7
+dry_run=0
+while [ $# -gt 0 ]; do
+  case &quot;$1&quot; in
+    -d) days=$2; shift 2 ;;
+    -n) dry_run=1; shift ;;
+    -h) echo &quot;usage: $0 [-d 天数] [-n]&quot;; exit 0 ;;
+    *)  echo &quot;unknown option: $1&quot; &gt;&amp;2; exit 2 ;;
+  esac
+done
+echo &quot;days=$days dry_run=$dry_run&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>days=30 dry_run=1</code></div>
+  </div></div>
+  
+  <p class="prose">运维脚本和练手脚本最大的区别是“会拒绝执行”。练手脚本参数错了就删错东西，运维脚本应当在动手之前就退出：参数个数不对、参数不是合法数字、目标目录不存在、没有写权限，这四种情况都该在删除任何东西之前停下来。这就是校验（validation），也就是“先检查条件，条件不满足就不干”。</p>
+    <p class="prose">第一道校验永远是参数个数。用 [ $# -eq 0 ] 拦住“一个参数都没给”的情况，否则 $1 是空字符串，后面拼出来的路径可能是 rm -rf / 或者 rm -rf 当前目录，后果没法挽回。第二道是内容校验：天数必须是数字，用 case &quot;$DAYS&quot; in ''|*[!0-9]*) 这种模式匹配就能拦住字母和空值，比 [ -n ] 更严谨。第三道是目标校验：用 -d 判断是不是目录、-w 判断能不能写，这些叫测试操作符（test operators），写在 [ ] 里面，成立返回 0，不成立返回非 0。</p>
+    <p class="prose">校验失败时要给人一个能照着改的说明，这就需要一个 usage 函数：把用法打印出来，再 exit 2。退出码 2 是“用法错误”的惯例码，和“执行失败”的 1 区分开，调用这个脚本的上层程序（比如定时任务）就能一眼看出是参数写错了还是活儿没干成。用 &gt;&amp;2 把用法信息写到标准错误（stderr，专门放错误和提示的通道），这样用户把正常输出重定向到文件时，用法提示依然会出现在屏幕上。</p>
+    <p class="prose">带选项的脚本要循环解析参数。最直观的写法是 while [ $# -gt 0 ] 加 case &quot;$1&quot; in，每认出一个选项就 shift 掉它和它的值，让 $1 往后走。这里最容易漏的是 shift：忘了写，$1 永远是同一个词，循环永远出不来，看起来像卡死。另外要留一个默认分支 *)，遇到不认识的选项就报错退出，别默默忽略——默默忽略正是“用户以为传了 -n 结果真删了”的根源。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>校验顺序：参数个数 $#、参数内容、目标是否存在与可写，全部通过才动手</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>usage 函数打印用法后 exit 2（用法错误的惯例码），提示写到 stderr</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>解析选项用 while [ $# -gt 0 ] + case &quot;$1&quot; + shift，不认识的选项走 *) 分支报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>目录用 [ -d ] 判断、可写用 [ -w ] 判断，成立返回 0，不成立返回非 0</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="days%3D30%20dry_run%3D1" data-explain="%E7%AC%AC%E4%B8%80%E8%BD%AE%20%241%20%E6%98%AF%20-d%EF%BC%8C%E6%8A%8A%20%242%EF%BC%8830%EF%BC%89%E8%B5%8B%E7%BB%99%20days%EF%BC%8Cshift%202%20%E4%B8%80%E6%AC%A1%E6%89%94%E6%8E%89%20-d%20%E5%92%8C%2030%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%BD%AE%20%241%20%E5%8F%98%E6%88%90%20-n%EF%BC%8C%E7%BD%AE%20dry_run%3D1%EF%BC%8Cshift%201%20%E6%89%94%E6%8E%89%E5%AE%83%EF%BC%9B%E8%BF%99%E6%97%B6%20%24%23%20%E6%98%AF%200%EF%BC%8C%E5%BE%AA%E7%8E%AF%E7%BB%93%E6%9D%9F%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%A4%E4%B8%AA%E5%80%BC%E9%83%BD%E6%94%B9%E5%88%B0%E4%BA%86%EF%BC%8C%E6%89%93%E5%8D%B0%20days%3D30%20dry_run%3D1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行 bash parse.sh -d 30 -n，最后那行打印什么？</div>
+  <pre class="ex-code"><code>days=7
+dry_run=0
+while [ $# -gt 0 ]; do
+  case &quot;$1&quot; in
+    -d) days=$2; shift 2 ;;
+    -n) dry_run=1; shift ;;
+  esac
+done
+echo &quot;days=$days dry_run=$dry_run&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>shift 把已经处理过的参数从前面丢掉，$1 才会往后走</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="usage%3A%20chk.sh%20%E7%9B%AE%E5%BD%95%E5%90%8D%0Aexit%3D2" data-explain="%E6%B2%A1%E4%BC%A0%E5%8F%82%E6%95%B0%E6%97%B6%20%24%23%20%E7%AD%89%E4%BA%8E%200%EF%BC%8C%E6%9D%A1%E4%BB%B6%E6%88%90%E7%AB%8B%EF%BC%8C%E6%89%93%E5%8D%B0%E7%94%A8%E6%B3%95%E5%90%8E%20exit%202%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%20echo%20target%20%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E6%89%A7%E8%A1%8C%E3%80%82%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%87%BA%E7%8E%B0%E4%B8%A4%E8%A1%8C%EF%BC%8C%E5%9B%A0%E4%B8%BA%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%E5%A4%96%E9%9D%A2%E9%82%A3%E5%8F%A5%20echo%20%22exit%3D%24%3F%22%EF%BC%9B%24%3F%20%E8%AF%BB%E5%88%B0%202%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%E8%84%9A%E6%9C%AC%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">不带任何参数运行下面这个脚本，屏幕打印什么，退出码是多少？（用 echo $? 看）</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+if [ $# -eq 0 ]; then
+  echo &quot;usage: $0 目录名&quot;
+  exit 2
+fi
+echo &quot;target=$1&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>没传参数时 $# 是 0，会走进 if 分支；$0 是脚本名</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E9%A1%BA%E5%BA%8F%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E5%85%88%E6%8B%A6%E3%80%81%E5%90%8E%E5%B9%B2%E2%80%9D%E3%80%82%E4%B8%80%E4%B8%AA%E5%8F%AA%E6%9C%89%E4%BA%8C%E5%8D%81%E8%A1%8C%E7%9A%84%E6%B8%85%E7%90%86%E8%84%9A%E6%9C%AC%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%9C%A8%E5%BC%80%E5%A4%B4%E6%8B%A6%E4%BD%8F%E5%8F%82%E6%95%B0%E4%B8%AA%E6%95%B0%E5%92%8C%E7%9B%AE%E5%BD%95%E5%AD%98%E5%9C%A8%E6%80%A7%EF%BC%8C%E5%B0%B1%E8%83%BD%E6%8A%8A%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E4%BA%8B%E6%95%85%E6%8C%A1%E5%9C%A8%E9%97%A8%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么清理类脚本一定要在删除之前做参数校验？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82rm%20%E6%B2%A1%E6%9C%89%E5%9B%9E%E6%94%B6%E7%AB%99%EF%BC%8C%E6%A0%A1%E9%AA%8C%E7%9A%84%E6%84%8F%E4%B9%89%E5%B0%B1%E6%98%AF%E6%8A%8A%E2%80%9C%E5%8F%91%E7%8E%B0%E9%94%99%E8%AF%AF%E2%80%9D%E7%9A%84%E6%97%B6%E9%97%B4%E7%82%B9%E4%BB%8E%E2%80%9C%E5%88%A0%E5%AE%8C%E2%80%9D%E6%8F%90%E5%89%8D%E5%88%B0%E2%80%9C%E5%8A%A8%E6%89%8B%E4%B9%8B%E5%89%8D%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>因为删除没法撤销，参数错了会在删到一半时才发现，那时已经晚了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82shell%20%E4%BB%8E%E4%B8%8D%E6%9B%BF%E4%BD%A0%E5%88%A0%E5%8F%82%E6%95%B0%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E8%80%81%E8%80%81%E5%AE%9E%E5%AE%9E%E6%8A%8A%E8%AF%8D%E6%8C%89%E9%A1%BA%E5%BA%8F%E7%BC%96%E5%8F%B7%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 shell 会自动删掉不合法参数，不校验就少判断一次</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%98%AF%E5%90%A6%E9%9C%80%E8%A6%81%E6%A0%A1%E9%AA%8C%E5%8F%96%E5%86%B3%E4%BA%8E%E8%BF%99%E6%AE%B5%E4%BB%A3%E7%A0%81%E5%8D%B1%E9%99%A9%E4%B8%8D%E5%8D%B1%E9%99%A9%EF%BC%8C%E8%B7%9F%E5%AE%83%E6%98%AF%E4%B8%8D%E6%98%AF%E5%87%BD%E6%95%B0%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>只有写在函数里的代码才需要校验，脚本不需要</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%A0%A1%E9%AA%8C%E5%8F%AA%E6%98%AF%E5%A4%9A%E5%87%A0%E8%A1%8C%E5%88%A4%E6%96%AD%EF%BC%8C%E8%B7%9F%E9%80%9F%E5%BA%A6%E6%97%A0%E5%85%B3%EF%BC%8C%E5%AE%83%E4%B9%B0%E5%88%B0%E7%9A%84%E6%98%AF%E5%AE%89%E5%85%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>校验能让脚本运行得更快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B8%B8%E7%94%A8%E6%B5%8B%E8%AF%95%E6%93%8D%E4%BD%9C%E7%AC%A6%EF%BC%9A-e%20%E5%AD%98%E5%9C%A8%E3%80%81-f%20%E6%99%AE%E9%80%9A%E6%96%87%E4%BB%B6%E3%80%81-d%20%E7%9B%AE%E5%BD%95%E3%80%81-r%20%E5%8F%AF%E8%AF%BB%E3%80%81-w%20%E5%8F%AF%E5%86%99%E3%80%81-x%20%E5%8F%AF%E6%89%A7%E8%A1%8C%E3%80%82%E6%B8%85%E7%90%86%E8%84%9A%E6%9C%AC%E9%87%8C%20-d%20%E5%92%8C%20-w%20%E8%A6%81%E4%B8%80%E8%B5%B7%E7%94%A8%EF%BC%9A%E6%98%AF%E7%9B%AE%E5%BD%95%E4%BD%86%E6%B2%A1%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8C%E5%88%A0%E8%B5%B7%E6%9D%A5%E4%BC%9A%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E6%8A%A5%E4%B8%80%E6%AC%A1%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认 /var/backups/demo 是一个存在的目录，应该用哪个测试？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82d%20%E5%B0%B1%E6%98%AF%20directory%EF%BC%8C%E4%B8%93%E9%97%A8%E5%88%A4%E6%96%AD%E2%80%9C%E5%AD%98%E5%9C%A8%E4%B8%94%E6%98%AF%E7%9B%AE%E5%BD%95%E2%80%9D%EF%BC%8C%E6%96%87%E4%BB%B6%E4%B8%8D%E7%AE%97%E9%80%9A%E8%BF%87%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">[ -d /var/backups/demo ]</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82f%20%E6%98%AF%20file%EF%BC%8C%E5%88%A4%E6%96%AD%E7%9A%84%E6%98%AF%E2%80%9C%E5%AD%98%E5%9C%A8%E4%B8%94%E6%98%AF%E6%99%AE%E9%80%9A%E6%96%87%E4%BB%B6%E2%80%9D%EF%BC%8C%E7%9B%AE%E5%BD%95%E4%BC%9A%E8%A2%AB%E5%88%A4%E6%88%90%E4%B8%8D%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">[ -f /var/backups/demo ]</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82e%20%E5%8F%AA%E5%88%A4%E6%96%AD%E8%B7%AF%E5%BE%84%E5%AD%98%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E6%99%AE%E9%80%9A%E6%96%87%E4%BB%B6%E5%92%8C%E7%9B%AE%E5%BD%95%E9%83%BD%E7%AE%97%E9%80%9A%E8%BF%87%EF%BC%8C%E6%8B%A6%E4%B8%8D%E4%BD%8F%E2%80%9C%E6%8A%8A%E6%96%87%E4%BB%B6%E5%BD%93%E7%9B%AE%E5%BD%95%E4%BC%A0%E8%BF%9B%E6%9D%A5%E2%80%9D%E7%9A%84%E9%94%99%E8%AF%AF%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">[ -e /var/backups/demo ]</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82x%20%E5%88%A4%E6%96%AD%E7%9A%84%E6%98%AF%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%9D%83%E9%99%90%EF%BC%8C%E8%B7%9F%E2%80%9C%E6%98%AF%E4%B8%8D%E6%98%AF%E7%9B%AE%E5%BD%95%E2%80%9D%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">[ -x /var/backups/demo ]</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%222%22%5D" data-explain="%E9%80%80%E5%87%BA%E7%A0%81%E8%87%AA%E5%B7%B1%E5%AE%9A%E4%B9%89%E5%90%AB%E4%B9%89%EF%BC%8C%E4%BD%86%E6%83%AF%E4%BE%8B%E5%80%BC%E5%BE%97%E8%B7%9F%EF%BC%9A0%20%E6%88%90%E5%8A%9F%EF%BC%8C1%20%E4%B8%80%E8%88%AC%E6%89%A7%E8%A1%8C%E5%A4%B1%E8%B4%A5%EF%BC%8C2%20%E7%94%A8%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%88bash%20%E9%81%87%E5%88%B0%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%E3%80%81%E5%8F%82%E6%95%B0%E9%94%99%E8%AF%AF%E4%B9%9F%E6%98%AF%202%EF%BC%89%E3%80%82%E4%B8%8A%E5%B1%82%E7%94%A8%203%E3%80%814%20%E8%BF%99%E7%B1%BB%E6%95%B0%E5%AD%97%E5%8C%BA%E5%88%86%E2%80%9C%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9D%E2%80%9C%E6%9D%83%E9%99%90%E4%B8%8D%E8%B6%B3%E2%80%9D%E9%83%BD%E5%8F%AF%E4%BB%A5%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%9C%A8%E8%84%9A%E6%9C%AC%E5%A4%B4%E9%83%A8%E6%B3%A8%E9%87%8A%E9%87%8C%E5%86%99%E6%B8%85%E8%BF%99%E5%BC%A0%E8%A1%A8%EF%BC%8C%E5%88%AB%E4%BA%BA%E6%8E%A5%E6%89%8B%E6%89%8D%E7%9C%8B%E5%BE%97%E6%87%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">参数写错时，按惯例用 exit ____ 表示“用法错误”，以便和执行失败的 1 区分。</div>
+  <pre class="ex-code"><code>echo &quot;usage: $0 [-n]&quot; &gt;&amp;2
+exit ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>bash 自己遇到语法错误时用的那个数字</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%BE%AA%E7%8E%AF%E6%9D%A1%E4%BB%B6%E7%9C%8B%E7%9A%84%E6%98%AF%20%24%23%EF%BC%8C%E8%80%8C%E5%BE%AA%E7%8E%AF%E4%BD%93%E9%87%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%20shift%EF%BC%8C%E5%8F%82%E6%95%B0%E4%B8%AA%E6%95%B0%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%8F%98%EF%BC%8C%E8%80%8C%20%241%20%E6%B0%B8%E8%BF%9C%E8%BF%98%E6%98%AF%20-d%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%AF%8F%E6%AC%A1%E5%BE%AA%E7%8E%AF%E9%83%BD%E9%87%8D%E5%A4%8D%E2%80%9C%E6%8A%8A%20%242%20%E8%B5%8B%E7%BB%99%20days%E2%80%9D%EF%BC%8C%E6%B0%B8%E8%BF%9C%E5%87%BA%E4%B8%8D%E6%9D%A5%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%E5%8D%A1%E6%AD%BB%E3%80%82%E6%AF%8F%E5%A4%84%E7%90%86%E5%AE%8C%E4%B8%80%E4%B8%AA%E9%80%89%E9%A1%B9%E5%B0%B1%E8%A6%81%20shift%20%E6%8E%89%E5%AE%83%E5%92%8C%E5%AE%83%E7%9A%84%E5%80%BC%EF%BC%8C%241%20%E6%89%8D%E4%BC%9A%E5%BE%80%E5%90%8E%E8%B5%B0%EF%BC%8C%24%23%20%E6%89%8D%E4%BC%9A%E5%87%8F%E5%B0%91%E5%88%B0%200%E3%80%82%E9%A1%BA%E5%B8%A6%E8%A1%A5%E4%B8%80%E4%B8%AA%20*)%20%E5%88%86%E6%94%AF%EF%BC%8C%E9%81%87%E5%88%B0%E4%B8%8D%E8%AE%A4%E8%AF%86%E7%9A%84%E9%80%89%E9%A1%B9%E7%AB%8B%E5%8D%B3%E6%8A%A5%E9%94%99%E9%80%80%E5%87%BA%EF%BC%8C%E5%88%AB%E8%AE%A9%E5%AE%83%E9%BB%98%E9%BB%98%E8%A2%AB%E5%BF%BD%E7%95%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">运行下面这段解析代码时脚本卡住不动，为什么，应该怎么改？</div>
+  <pre class="ex-code"><code>while [ $# -gt 0 ]; do
+  case &quot;$1&quot; in
+    -d) days=$2 ;;
+  esac
+done</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>while [ $# -gt 0 ]; do
+  case &quot;$1&quot; in
+    -d) days=$2; shift 2 ;;
+    *)  echo &quot;unknown option: $1&quot; &gt;&amp;2; exit 2 ;;
+  esac
+done</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>set -e 与错误处理：出错就停</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>#!/usr/bin/env bash
+set -euo pipefail
+echo &quot;step 1&quot;
+cd /no/such/dir
+echo &quot;step 2&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>step 1
+demo4.sh: line 4: cd: /no/such/dir: No such file or directory</code></div>
+  </div></div>
+  
+  <p class="prose">默认情况下，shell 对失败非常宽容：一条命令返回非 0，脚本照样往下跑。这在清理脚本里是灾难——rm 报错了没人管，脚本继续执行下一步，最后打印“清理完成”。set -e（完整写法 set -o errexit）就是关掉这种宽容：任何一条命令返回非 0，脚本立即退出，后面的步骤不再执行。</p>
+    <p class="prose">但 set -e 有它看不见的例外，不知道这些例外就会误以为“我加了 set -e 就安全了”。如果失败的命令出现在 if 条件里、while 条件里、! 取反后面、&amp;&amp; 或 || 的左边，那它失败不会触发退出——因为这些位置的失败本来就是拿来当判断条件的。另外管道默认只看最后一个命令的退出码，cat missing.txt | wc -l 里 cat 失败了，但 wc 成功了，整条管道就算成功；要管住它，得加 set -o pipefail，让管道里任何一段失败都算整条失败。</p>
+    <p class="prose">还有两个开关值得一起打开。set -u（nounset）让脚本引用未赋值的变量时立刻报错退出，防的是这种惨剧：BACKUP_DIR 忘了赋值，rm -rf &quot;$BACKUP_DIR&quot;/ 变成 rm -rf /。set -x 会把每条实际执行的命令打印出来，调试时临时加上、确认完就删掉。工程上常见的组合是一行写全：set -euo pipefail。</p>
+    <p class="prose">光“停住”还不够，还要“停得干净”。trap 用来注册一段在特定时刻自动执行的处理逻辑，trap cleanup EXIT 表示不管脚本是正常结束、还是被 set -e 中断，退出前都先执行 cleanup 这个函数，用来删临时文件、释放锁、写一行“已结束”日志。另一种常见需求是“这一步失败不算致命”，那就显式容忍：命令 || true，或者写成 if ! 命令; then 提示一下继续。绝不能写成 命令 || echo 失败，因为 echo 成功会让整条命令的退出码变回 0，set -e 就被骗过去了，脚本继续往下跑——这是最隐蔽的一类 bug。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>set -e：任何命令返回非 0 就立即退出；写在 if、while、! 后、&amp;&amp; 或 || 左边的失败不触发</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>set -o pipefail 让管道中任意一段失败都算失败；set -u 让未赋值变量直接报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>trap cleanup EXIT 保证脚本不管怎么退出都执行收尾</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>命令 || echo 失败 会吞掉错误码，要停就写 命令 || { echo 失败; exit 1; }</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="step%201" data-explain="false%20%E6%98%AF%20shell%20%E5%86%85%E7%BD%AE%E7%9A%84%E2%80%9C%E5%BF%85%E8%B4%A5%E2%80%9D%E5%91%BD%E4%BB%A4%EF%BC%8C%E6%B0%B8%E8%BF%9C%E8%BF%94%E5%9B%9E%201%E3%80%82set%20-e%20%E8%AE%A9%E5%AE%83%E4%B8%80%E5%A4%B1%E8%B4%A5%E5%B0%B1%E7%BB%88%E6%AD%A2%E6%95%B4%E4%B8%AA%E8%84%9A%E6%9C%AC%EF%BC%8C%E6%89%80%E4%BB%A5%20step%202%20%E4%B8%8D%E4%BC%9A%E6%89%93%E5%8D%B0%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%8F%AA%E6%9C%89%20step%201%E3%80%82%E8%84%9A%E6%9C%AC%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%20false%20%E7%9A%84%201%EF%BC%8C%E5%A4%96%E9%9D%A2%E7%94%A8%20echo%20%24%3F%20%E8%83%BD%E9%AA%8C%E8%AF%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个脚本会打印几行，打印的是什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+set -e
+echo &quot;step 1&quot;
+false
+echo &quot;step 2&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>false 是一条永远返回 1 的命令</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="still%20running" data-explain="set%20-e%20%E7%9A%84%E4%BE%8B%E5%A4%96%E4%B9%8B%E4%B8%80%EF%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%20if%E3%80%81while%20%E6%9D%A1%E4%BB%B6%E4%BD%8D%E7%BD%AE%E7%9A%84%E5%91%BD%E4%BB%A4%E5%A4%B1%E8%B4%A5%E4%B8%8D%E4%BC%9A%E8%A7%A6%E5%8F%91%E9%80%80%E5%87%BA%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%BF%99%E9%87%8C%E7%9A%84%E5%A4%B1%E8%B4%A5%E6%98%AF%E2%80%9C%E7%94%A8%E6%9D%A5%E5%81%9A%E5%88%A4%E6%96%AD%E7%9A%84%E4%BF%A1%E6%81%AF%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%84%8F%E5%A4%96%E3%80%82%E6%9D%A1%E4%BB%B6%E4%B8%BA%E5%81%87%E5%B0%B1%E8%B7%B3%E8%BF%87%E5%88%86%E6%94%AF%EF%BC%8C%E8%84%9A%E6%9C%AC%E7%BB%A7%E7%BB%AD%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%89%93%E5%8D%B0%20still%20running%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%A6%82%E6%9E%9C%E4%BD%A0%E7%9C%9F%E6%83%B3%E8%AE%A9%E6%9F%90%E4%B8%AA%E5%A4%B1%E8%B4%A5%E7%AB%8B%E5%88%BB%E9%80%80%E5%87%BA%EF%BC%8C%E5%B0%B1%E5%88%AB%E6%8A%8A%E5%AE%83%E5%A1%9E%E8%BF%9B%20if%20%E6%9D%A1%E4%BB%B6%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把失败的命令放进 if 条件里，脚本最后打印什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+set -e
+if false; then
+  echo &quot;never&quot;
+fi
+echo &quot;still running&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>set -e 对 if 的条件判断不生效</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%9Aset%20-euo%20pipefail%E3%80%82pipefail%20%E8%A1%A5%E7%9A%84%E6%AD%A3%E6%98%AF%E2%80%9C%E7%AE%A1%E9%81%93%E5%8F%AA%E7%9C%8B%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%E2%80%9D%E8%BF%99%E4%B8%AA%E6%B4%9E%EF%BC%8C%E6%97%A5%E5%BF%97%E5%A4%84%E7%90%86%E3%80%81find%20%7C%20xargs%20%E8%BF%99%E7%B1%BB%E6%B5%81%E6%B0%B4%E7%BA%BF%E5%85%A8%E9%83%BD%E8%A6%81%E9%9D%A0%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本里有 cat missing.txt | wc -l，明明加了 set -e 却还是继续往下跑，为什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%BB%98%E8%AE%A4%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E5%8F%96%E7%AE%A1%E9%81%93%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%EF%BC%8C%E5%89%8D%E9%9D%A2%E7%9A%84%E5%A4%B1%E8%B4%A5%E8%A2%AB%E5%BF%BD%E7%95%A5%EF%BC%9Bpipefail%20%E8%AE%A9%E4%BB%BB%E6%84%8F%E4%B8%80%E6%AE%B5%E5%A4%B1%E8%B4%A5%E9%83%BD%E7%AE%97%E6%95%B4%E6%9D%A1%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>管道默认只看最后一个命令的退出码，wc 成功了，要加 set -o pipefail 才管得住</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8A%A0%E4%B8%8A%20pipefail%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E7%AE%A1%E9%81%93%E9%87%8C%E4%BB%BB%E6%84%8F%E4%B8%80%E6%AE%B5%E5%A4%B1%E8%B4%A5%E9%83%BD%E4%BC%9A%E8%AE%A9%20set%20-e%20%E8%A7%A6%E5%8F%91%E9%80%80%E5%87%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>set -e 对管道永远无效，只能自己写判断</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BE%93%E5%87%BA%E5%86%99%E5%88%B0%E5%93%AA%E4%B8%AA%E9%80%9A%E9%81%93%EF%BC%88stdout%20%E8%BF%98%E6%98%AF%20stderr%EF%BC%89%E8%B7%9F%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%E4%B8%A4%E4%BB%B6%E7%8B%AC%E7%AB%8B%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>cat 的报错写到 stderr，所以不算失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82wc%20%E5%8F%AA%E6%98%AF%E6%95%B0%E8%A1%8C%E6%95%B0%EF%BC%8C%E5%AE%83%E6%A0%B9%E6%9C%AC%E4%B8%8D%E7%9F%A5%E9%81%93%E4%B8%8A%E6%B8%B8%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%82">
+        <span class="k">D</span>
+        <span>wc -l 会自动把上游的错误修复掉</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="set%20-u%20%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E5%8D%B1%E9%99%A9%E8%84%9A%E6%9C%AC%E9%87%8C%E7%89%B9%E5%88%AB%E6%98%8E%E6%98%BE%EF%BC%9A%E5%8F%98%E9%87%8F%E5%90%8D%E6%89%93%E9%94%99%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AF%8D%EF%BC%8C%E9%BB%98%E8%AE%A4%E8%A1%8C%E4%B8%BA%E6%98%AF%E5%8F%98%E6%88%90%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%BB%A7%E7%BB%AD%E8%B7%91%EF%BC%8C%E8%80%8C%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%85%8D%E5%90%88%20rm%20-rf%20%E5%B0%B1%E6%98%AF%E4%BA%8B%E6%95%85%E3%80%82%E6%89%93%E5%BC%80%E5%AE%83%EF%BC%8C%E8%84%9A%E6%9C%AC%E4%BC%9A%E5%9C%A8%E7%AC%AC%E4%B8%80%E6%97%B6%E9%97%B4%E5%81%9C%E4%B8%8B%E5%B9%B6%E6%8C%87%E5%87%BA%E6%98%AF%E5%93%AA%E4%B8%80%E8%A1%8C%E3%80%81%E5%93%AA%E4%B8%AA%E5%8F%98%E9%87%8F%E6%B2%A1%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">set -u 主要防的是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%85%B8%E5%9E%8B%E4%BA%8B%E6%95%85%E6%98%AF%E7%9B%AE%E5%BD%95%E5%8F%98%E9%87%8F%E5%BF%98%E8%B5%8B%E5%80%BC%EF%BC%8Crm%20-rf%20%22%24DIR%22%2F%20%E7%9B%B4%E6%8E%A5%E5%8F%98%E6%88%90%E5%AF%B9%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%8B%E6%89%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>使用没有赋值的变量时立刻报错退出，避免变量为空时拼出危险路径</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%AA%E8%AF%BB%E5%8F%98%E9%87%8F%E8%A6%81%E9%80%90%E4%B8%AA%E7%94%A8%20readonly%20%E5%A3%B0%E6%98%8E%EF%BC%8Cset%20-u%20%E5%8F%AA%E7%AE%A1%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%80%BC%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>让所有变量变成只读，赋值时报错</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%B0%83%E7%94%A8%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E5%87%BD%E6%95%B0%E6%B0%B8%E8%BF%9C%E6%98%AF%20command%20not%20found%EF%BC%8C%E8%B7%9F%20set%20-u%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>让脚本忽略未定义的函数</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%91%BD%E4%BB%A4%E5%9B%9E%E6%98%BE%E6%98%AF%20set%20-x%EF%BC%8C%E8%B0%83%E8%AF%95%E6%97%B6%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%98%AF%20-u%E3%80%82">
+        <span class="k">D</span>
+        <span>打开命令回显，把每条执行的命令打印出来</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22EXIT%22%2C%22exit%22%5D" data-explain="EXIT%20%E6%98%AF%20trap%20%E6%94%AF%E6%8C%81%E7%9A%84%E4%B8%80%E4%B8%AA%E7%89%B9%E6%AE%8A%E5%90%8D%E5%AD%97%EF%BC%8C%E8%A1%A8%E7%A4%BA%20shell%20%E9%80%80%E5%87%BA%E6%97%B6%E3%80%82%E4%BF%A1%E5%8F%B7%E5%90%8D%E5%AF%B9%E5%A4%A7%E5%B0%8F%E5%86%99%E4%B8%8D%E6%95%8F%E6%84%9F%EF%BC%8C%E5%86%99%20exit%20%E4%B9%9F%E8%AE%A4%EF%BC%8C%E4%BD%86%E4%B9%A0%E6%83%AF%E4%B8%8A%E5%A4%A7%E5%86%99%E3%80%82%E5%AE%83%E6%AF%94%E6%8A%8A%20cleanup%20%E6%8E%A5%E5%9C%A8%E8%84%9A%E6%9C%AC%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E6%9B%B4%E5%8F%AF%E9%9D%A0%EF%BC%9Aset%20-e%20%E8%A7%A6%E5%8F%91%E9%80%80%E5%87%BA%E3%80%81%E6%88%96%E8%80%85%E4%BD%A0%E4%B8%AD%E9%80%94%20exit%201%EF%BC%8Ccleanup%20%E4%B8%80%E6%A0%B7%E4%BC%9A%E8%B7%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让脚本不管怎么退出（正常结束或被 set -e 中断）都执行 cleanup 函数，空白处填什么？</div>
+  <pre class="ex-code"><code>trap cleanup ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>表示“脚本退出这一刻”的那个名字</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%97%AE%E9%A2%98%E5%9C%A8%20%7C%7C%20%E5%8F%B3%E8%BE%B9%E7%9A%84%20echo%20%E6%88%90%E5%8A%9F%E4%BA%86%E3%80%82%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E5%8F%96%E2%80%9C%E6%95%B4%E6%9D%A1%E9%80%BB%E8%BE%91%E8%A1%A8%E8%BE%BE%E5%BC%8F%E6%9C%80%E5%90%8E%E6%89%A7%E8%A1%8C%E7%9A%84%E9%82%A3%E9%83%A8%E5%88%86%E2%80%9D%EF%BC%8Cecho%20%E8%BF%94%E5%9B%9E%200%EF%BC%8C%E4%BA%8E%E6%98%AF%20cd%20%22%24DIR%22%20%7C%7C%20echo%20...%20%E6%95%B4%E4%BD%93%E7%AE%97%E6%88%90%E5%8A%9F%EF%BC%8Cset%20-e%20%E8%A2%AB%E7%BB%95%E8%BF%87%E5%8E%BB%EF%BC%8C%E8%84%9A%E6%9C%AC%E7%BB%A7%E7%BB%AD%E5%BE%80%E4%B8%8B%E8%B7%91%E3%80%82%E8%80%8C%E8%BF%99%E6%97%B6%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E6%A0%B9%E6%9C%AC%E6%B2%A1%E5%8F%98%EF%BC%8Crm%20-rf%20.%2F*%20%E5%88%A0%E7%9A%84%E6%98%AF%E5%8E%9F%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E5%A4%B1%E8%B4%A5%E5%88%86%E6%94%AF%E9%87%8C%E6%98%BE%E5%BC%8F%20exit%201%EF%BC%8C%E8%AE%A9%E6%95%B4%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%BB%A5%E9%9D%9E%200%20%E6%94%B6%E5%9C%BA%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%83%B3%E6%9B%B4%E7%9C%81%E4%BA%8B%EF%BC%8C%E5%B9%B2%E8%84%86%E5%8E%BB%E6%8E%89%20%7C%7C%EF%BC%8C%E8%AE%A9%20set%20-e%20%E5%BD%93%E5%9C%BA%E5%81%9C%E4%BD%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个脚本想“cd 失败就提示一下继续”，结果路径错了却把别的目录里的文件删了，问题在哪，怎么改？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+set -e
+cd &quot;$DIR&quot; || echo &quot;cd failed&quot;
+rm -rf ./*</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>#!/usr/bin/env bash
+set -euo pipefail
+cd &quot;$DIR&quot; || { echo &quot;cd failed&quot; &gt;&amp;2; exit 1; }
+rm -rf ./*</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>日志函数与可维护的脚本结构</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>#!/usr/bin/env bash
+log() {
+  local level=$1
+  shift
+  printf '[%s] %-5s %s\n' &quot;$(date '+%F %T')&quot; &quot;$level&quot; &quot;$*&quot;
+}
+log INFO &quot;backup start&quot;
+log WARN &quot;disk 81% used&quot;
+log ERROR &quot;backup dir missing&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>[2026-02-11 09:14:02] INFO  backup start
+[2026-02-11 09:14:02] WARN  disk 81% used
+[2026-02-11 09:14:02] ERROR backup dir missing</code></div>
+  </div></div>
+  
+  <p class="prose">脚本从二十行写到两百行，最缺的往往不是技巧，而是一致性：每条消息格式一样、出问题时能从日志里看出“谁、什么时候、哪一步、什么结果”。做这件事的标准手段是写一个日志函数（log function），把时间戳、级别、消息拼成固定格式，别人只调 log INFO &quot;开始清理&quot;，不用每条都自己拼一遍。</p>
+    <p class="prose">日志级别（log level）是用来分轻重缓急的标签。INFO 记正常进展，WARN 记“能继续但有隐患”，ERROR 记“这一步失败了”。级别不是摆设：有了它，你扫一眼日志就知道该不该半夜起床；很多脚本还会让 ERROR 同时以非 0 退出，把“记了日志”和“告诉上层失败了”两件事一次做完。</p>
+    <p class="prose">输出该走哪个通道也有讲究。正常进展写标准输出（stdout，默认的屏幕输出），错误和提示写标准错误（stderr，用 &gt;&amp;2 指过去）。理由是重定向：当用户执行 ./clean.sh &gt; result.txt 时，stdout 进了文件，stderr 还在屏幕上，错误不会被埋进文件里。让日志同时出现在屏幕又落进文件，用 tee：命令 | tee -a run.log，-a 表示追加，不加就会每次覆盖，历史全丢。</p>
+    <p class="prose">结构上，一个能长期维护的脚本有个通用骨架：最上面是配置区（默认值、路径常量），接着是 log、usage、check、do_work 这些小函数，每个函数只干一件事；主流程收成一个 main 函数，放在文件最底部，最后一行 main &quot;$@&quot; 启动它。这样接手的人打开文件先看 main，三十秒就知道脚本有几步、顺序是什么，不用从头读到尾。写函数时顺手遵守两条：一个函数只做一件事；函数里不要直接 exit（而是 return 非 0 让调用者决定），只有最外层的 main 才决定整个脚本的退出码。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>log 函数统一格式：时间戳 + 级别 + 消息，调用者只管传级别和内容</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>正常信息走 stdout，错误和用法提示走 stderr（&gt;&amp;2），tee -a 同时落文件</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>骨架顺序：配置区、函数区、main、最后一行 main &quot;$@&quot;</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>函数用 return 返回失败、由 main 决定退出码；一个函数只做一件事</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%5BINFO%5D%20backup%20start%0A%5BERROR%5D%20backup%20dir%20missing" data-explain="%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%B0%83%E7%94%A8%E6%97%B6%20%241%20%E6%98%AF%20INFO%EF%BC%8C%242%20%E6%98%AF%20backup%20start%E3%80%82local%20level%3D%241%20%E5%8F%96%E8%B5%B0%E7%BA%A7%E5%88%AB%EF%BC%8Cshift%20%E6%8A%8A%E5%AE%83%E4%BB%8E%E5%8F%82%E6%95%B0%E5%88%97%E8%A1%A8%E9%87%8C%E5%88%A0%E6%8E%89%EF%BC%8C%E4%BA%8E%E6%98%AF%20%24*%20%E5%8F%AA%E5%89%A9%20backup%20start%E3%80%82printf%20%E7%9A%84%E6%A0%BC%E5%BC%8F%E4%B8%B2%E9%87%8C%E6%9C%89%E4%B8%A4%E4%B8%AA%20%25s%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%A1%AB%E8%BF%9B%20level%20%E5%92%8C%20%24*%EF%BC%8C%E8%BE%93%E5%87%BA%20%5BINFO%5D%20backup%20start%E3%80%82%E7%AC%AC%E4%BA%8C%E6%AC%A1%E5%90%8C%E7%90%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">运行下面这个日志函数，屏幕上打出什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+log() {
+  local level=$1
+  shift
+  printf '[%s] %s\n' &quot;$level&quot; &quot;$*&quot;
+}
+log INFO &quot;backup start&quot;
+log ERROR &quot;backup dir missing&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>shift 把级别从参数里丢掉，$* 是剩下的全部内容</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="done" data-explain="tee%20%E4%BB%8E%E7%AE%A1%E9%81%93%E6%94%B6%E5%88%B0%E7%9A%84%E5%86%85%E5%AE%B9%E4%B8%80%E4%BB%BD%E5%86%99%E5%88%B0%E6%A0%87%E5%87%86%E8%BE%93%E5%87%BA%EF%BC%88%E5%B1%8F%E5%B9%95%EF%BC%89%EF%BC%8C%E4%B8%80%E4%BB%BD%E8%BF%BD%E5%8A%A0%E5%88%B0%20run.log%E3%80%82%E6%89%80%E4%BB%A5%E5%B1%8F%E5%B9%95%E4%B8%8A%E7%85%A7%E6%A0%B7%E7%9C%8B%E5%88%B0%20done%EF%BC%8C%E5%90%8C%E6%97%B6%20run.log%20%E6%9C%AB%E5%B0%BE%E5%A4%9A%E4%BA%86%E4%B8%80%E8%A1%8C%20done%E3%80%82-a%20%E6%98%AF%E8%BF%BD%E5%8A%A0%EF%BC%9B%E4%B8%8D%E5%B8%A6%20a%20%E4%BC%9A%E4%BB%8E%E5%A4%B4%E8%A6%86%E7%9B%96%EF%BC%8C%E4%B9%8B%E5%89%8D%E7%9A%84%E5%8E%86%E5%8F%B2%E5%85%A8%E6%B2%A1%E4%BA%86%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E6%B8%85%E7%90%86%E8%84%9A%E6%9C%AC%E7%9A%84%E6%97%A5%E5%BF%97%E6%96%87%E4%BB%B6%E5%87%A0%E4%B9%8E%E6%80%BB%E5%B8%A6%20-a%20%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令执行后，终端上会显示什么？</div>
+  <pre class="ex-code"><code>echo &quot;done&quot; | tee -a run.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>tee 是一分为二：一份给屏幕，一份给文件</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E6%9D%A1%E7%AE%80%E5%8D%95%E7%9A%84%E8%A7%84%E7%9F%A9%EF%BC%9A%E6%AD%A3%E5%B8%B8%E7%BB%93%E6%9E%9C%20stdout%EF%BC%8C%E9%94%99%E8%AF%AF%E4%B8%8E%E6%8F%90%E7%A4%BA%20stderr%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E7%9F%A9%E8%AE%A9%E8%B0%83%E7%94%A8%E6%96%B9%E5%8F%AF%E4%BB%A5%E2%80%9C%E8%A6%81%E7%BB%93%E6%9E%9C%E5%B0%B1%E9%87%8D%E5%AE%9A%E5%90%91%20stdout%E3%80%81%E8%A6%81%E7%9C%8B%E9%97%AE%E9%A2%98%E5%B0%B1%E7%95%99%E7%9D%80%20stderr%E2%80%9D%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E4%B8%8D%E7%89%BA%E7%89%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本的报错信息写到哪里最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E7%94%A8%E6%88%B7%E6%89%A7%E8%A1%8C%20.%2Fx.sh%20%3E%20out.txt%20%E6%97%B6%EF%BC%8C%E9%94%99%E8%AF%AF%E4%BB%8D%E7%95%99%E5%9C%A8%E5%B1%8F%E5%B9%95%E4%B8%8A%EF%BC%8C%E6%97%A2%E8%BF%9B%E4%BA%86%E6%97%A5%E5%BF%97%E5%8F%88%E8%83%BD%E8%A2%AB%E7%9C%8B%E8%A7%81%E3%80%82">
+        <span class="k">A</span>
+        <span>写 stderr，例如 echo &quot;目录不存在&quot; &gt;&amp;2</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%80%E6%97%A6%E9%87%8D%E5%AE%9A%E5%90%91%E5%88%B0%E6%96%87%E4%BB%B6%EF%BC%8C%E9%94%99%E8%AF%AF%E4%B9%9F%E4%B8%80%E8%B5%B7%E8%BF%9B%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E4%BB%80%E4%B9%88%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%88%B0%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%97%B6%E5%8F%8D%E8%80%8C%E6%9B%B4%E9%9A%BE%E3%80%82">
+        <span class="k">B</span>
+        <span>写 stdout，所有输出集中在一起更整齐</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AD%89%E4%BA%8E%E5%87%BA%E4%BA%8B%E5%90%8E%E4%B8%BB%E5%8A%A8%E9%94%80%E6%AF%81%E8%AF%81%E6%8D%AE%EF%BC%8C%E6%98%AF%E6%8E%92%E6%9F%A5%E7%81%BE%E9%9A%BE%E7%9A%84%E5%BC%80%E7%AB%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>写 /dev/null，反正用户不在乎细节</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E6%B2%A1%E6%9D%83%E9%99%90%E5%86%99%E5%AE%83%EF%BC%8C%E8%80%8C%E4%B8%94%E8%87%AA%E5%B7%B1%E7%9A%84%E8%84%9A%E6%9C%AC%E6%97%A5%E5%BF%97%E4%B8%8D%E8%AF%A5%E6%B7%B7%E8%BF%9B%E7%B3%BB%E7%BB%9F%E6%97%A5%E5%BF%97%E3%80%82">
+        <span class="k">D</span>
+        <span>写 /var/log/messages，统一放系统日志里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%AA%A8%E6%9E%B6%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E2%80%9C%E9%99%8D%E4%BD%8E%E9%98%85%E8%AF%BB%E6%88%90%E6%9C%AC%E2%80%9D%E3%80%82main%20%E9%87%8C%E4%BA%94%E8%A1%8C%E5%B0%B1%E6%98%AF%E8%84%9A%E6%9C%AC%E7%9A%84%E7%9B%AE%E5%BD%95%EF%BC%9A%E8%A7%A3%E6%9E%90%E5%8F%82%E6%95%B0%E3%80%81%E6%A3%80%E6%9F%A5%E7%8E%AF%E5%A2%83%E3%80%81%E5%B9%B2%E6%B4%BB%E3%80%81%E6%B1%87%E6%8A%A5%E3%80%82%E5%87%BD%E6%95%B0%E8%B4%9F%E8%B4%A3%E7%BB%86%E8%8A%82%EF%BC%8Cmain%20%E8%B4%9F%E8%B4%A3%E9%A1%BA%E5%BA%8F%E5%92%8C%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%8C%E4%B8%A4%E5%B1%82%E5%90%84%E7%AE%A1%E4%B8%80%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个两百行的运维脚本，哪种组织方式更好维护？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%AF%BB%E7%9A%84%E4%BA%BA%E5%85%88%E7%9C%8B%20main%20%E5%B0%B1%E6%87%82%E6%B5%81%E7%A8%8B%EF%BC%8C%E6%94%B9%E4%B8%80%E5%A4%84%E5%8F%AA%E9%9C%80%E5%8A%A8%E5%AF%B9%E5%BA%94%E5%87%BD%E6%95%B0%EF%BC%8C%E5%8D%95%E4%B8%AA%E5%87%BD%E6%95%B0%E4%B9%9F%E8%83%BD%E5%8D%95%E7%8B%AC%E6%B5%8B%E8%AF%95%E3%80%82">
+        <span class="k">A</span>
+        <span>顶部放配置常量，中间按功能拆成 log、usage、check、do_clean 等小函数，最底部 main &quot;$@&quot; 启动</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%94%B9%E4%B8%80%E4%B8%AA%E5%88%A4%E6%96%AD%E8%A6%81%E5%9C%A8%E5%87%A0%E5%8D%81%E8%A1%8C%E9%87%8C%E7%BF%BB%E6%89%BE%EF%BC%8C%E9%87%8D%E5%A4%8D%E7%9A%84%E6%97%A5%E5%BF%97%E6%A0%BC%E5%BC%8F%E4%B9%9F%E5%AE%B9%E6%98%93%E5%86%99%E6%AD%AA%EF%BC%8C%E5%87%BA%E4%BA%86%E9%97%AE%E9%A2%98%E6%B2%A1%E6%B3%95%E5%AE%9A%E4%BD%8D%E5%88%B0%E5%85%B7%E4%BD%93%E6%AD%A5%E9%AA%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>从上到下写几十条命令，不拆函数</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%B7%A8%E6%96%87%E4%BB%B6%E4%BC%A0%E5%8F%82%E3%80%81%E5%85%B1%E4%BA%AB%E9%85%8D%E7%BD%AE%E3%80%81%E9%94%99%E8%AF%AF%E5%A4%84%E7%90%86%E9%83%BD%E8%A6%81%E9%A2%9D%E5%A4%96%E5%86%99%E4%B8%80%E5%A0%86%E8%83%B6%E6%B0%B4%EF%BC%8C%E5%B0%8F%E8%84%9A%E6%9C%AC%E5%8F%8D%E8%80%8C%E6%9B%B4%E9%9A%BE%E6%9F%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>每个功能拆成一个独立脚本文件，用 &amp;&amp; 串起来</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%89%93%E5%8D%B0%E9%A1%BA%E5%BA%8F%E4%BC%9A%E5%92%8C%E5%AE%9E%E9%99%85%E5%8F%91%E7%94%9F%E7%9A%84%E9%A1%BA%E5%BA%8F%E8%84%B1%E8%8A%82%EF%BC%8C%E4%B8%AD%E9%80%94%E5%A4%B1%E8%B4%A5%E6%97%B6%E4%BD%A0%E6%A0%B9%E6%9C%AC%E4%B8%8D%E7%9F%A5%E9%81%93%E8%AF%A5%E8%AF%B4%E5%93%AA%E5%87%A0%E5%8F%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>把所有 echo 消息集中到最后统一打印</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22shift%22%5D" data-explain="shift%20%E4%B8%8D%E5%B8%A6%E6%95%B0%E5%AD%97%E8%A1%A8%E7%A4%BA%E6%8C%AA%E4%B8%80%E4%BD%8D%EF%BC%9A%241%20%E8%A2%AB%E4%B8%A2%E5%BC%83%EF%BC%8C%E5%8E%9F%E6%9D%A5%E7%9A%84%20%242%20%E5%8F%98%E6%88%90%E6%96%B0%E7%9A%84%20%241%EF%BC%8C%24%23%20%E5%87%8F%E4%B8%80%E3%80%82%E6%89%80%E4%BB%A5%E5%85%88%20local%20level%3D%241%20%E5%AD%98%E4%B8%8B%E7%BA%A7%E5%88%AB%EF%BC%8C%E5%86%8D%20shift%EF%BC%8C%24*%20%E5%B0%B1%E6%AD%A3%E5%A5%BD%E6%98%AF%E5%89%A9%E4%B8%8B%E7%9A%84%E6%B6%88%E6%81%AF%E6%AD%A3%E6%96%87%E3%80%82%E8%BF%99%E4%B8%AA%E2%80%9C%E5%85%88%E5%8F%96%E8%B5%B0%E3%80%81%E5%86%8D%20shift%E2%80%9D%E7%9A%84%E6%A8%A1%E5%BC%8F%E5%9C%A8%E5%86%99%E6%97%A5%E5%BF%97%E3%80%81%E5%86%99%E5%8C%85%E8%A3%85%E5%87%BD%E6%95%B0%E6%97%B6%E5%8F%8D%E5%A4%8D%E5%87%BA%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让 log 函数把第一个参数当级别取走，剩下的都当消息内容，空白处填什么？</div>
+  <pre class="ex-code"><code>log() {
+  local level=$1
+  ____
+  echo &quot;[$level] $*&quot;
+}</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把第一个参数从列表里扔掉的那条命令</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="date%20%E7%9A%84%E6%A0%BC%E5%BC%8F%E5%8C%96%E5%8F%82%E6%95%B0%E5%BF%85%E9%A1%BB%E6%95%B4%E4%BD%93%E6%98%AF%E4%B8%80%E4%B8%AA%E8%AF%8D%E3%80%82%E8%BF%99%E9%87%8C%20%2B%25F%20%E5%92%8C%20%25T%20%E4%B9%8B%E9%97%B4%E6%9C%89%E7%A9%BA%E6%A0%BC%EF%BC%8Cshell%20%E5%9C%A8%E5%B1%95%E5%BC%80%20%24(%20)%20%E6%97%B6%E4%BC%9A%E6%8C%89%E7%A9%BA%E6%A0%BC%E6%8A%8A%E5%AE%83%E5%88%87%E6%88%90%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8Cdate%20%E5%8F%AA%E6%8E%A5%E5%8F%97%E4%B8%80%E4%B8%AA%E6%A0%BC%E5%BC%8F%E4%B8%B2%EF%BC%8C%E5%A4%9A%E5%87%BA%E6%9D%A5%E7%9A%84%E9%82%A3%E4%B8%AA%E8%A2%AB%E5%BD%93%E6%88%90%E9%A2%9D%E5%A4%96%E6%93%8D%E4%BD%9C%E6%95%B0%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20extra%20operand%E3%80%82%E7%BB%99%E6%95%B4%E4%B8%AA%E6%A0%BC%E5%BC%8F%E4%B8%B2%E5%8A%A0%E5%BC%95%E5%8F%B7%E8%AE%A9%E7%A9%BA%E6%A0%BC%E7%95%99%E5%9C%A8%E9%87%8C%E9%9D%A2%EF%BC%9Adate%20'%2B%25F%20%25T'%EF%BC%8C%E5%B0%B1%E8%83%BD%E6%AD%A3%E7%A1%AE%E8%BE%93%E5%87%BA%202026-02-11%2009%3A14%3A02%20%E8%BF%99%E6%A0%B7%E7%9A%84%E7%BB%93%E6%9E%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个日志函数每次调用都报 date: extra operand，为什么，怎么改？</div>
+  <pre class="ex-code"><code>log() {
+  echo &quot;[$(date +%F %T)] $1&quot;
+}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>log() {
+  echo &quot;[$(date '+%F %T')] $1&quot;
+}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E2%80%9C%E8%84%9A%E6%9C%AC%E7%9C%8B%E7%9D%80%E8%B7%91%E5%AE%8C%E4%BA%86%E5%85%B6%E5%AE%9E%E5%A4%B1%E8%B4%A5%E4%BA%86%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%E5%8E%9F%E5%9B%A0%E3%80%82%E8%A6%81%E4%B9%88%E5%88%AB%E5%9C%A8%E7%BB%93%E5%B0%BE%E5%86%99%E6%AD%BB%20exit%200%EF%BC%8C%E8%A6%81%E4%B9%88%E5%9C%A8%E5%85%B3%E9%94%AE%E6%AD%A5%E9%AA%A4%E8%87%AA%E5%B7%B1%E5%88%A4%E6%96%AD%EF%BC%9A%E5%91%BD%E4%BB%A4%E5%A4%B1%E8%B4%A5%E5%B0%B1%20exit%201%E3%80%82%E5%8A%A0%E4%B8%8A%20set%20-e%20%E5%8F%AF%E4%BB%A5%E4%BB%8E%E6%A0%B9%E6%9C%AC%E4%B8%8A%E9%81%BF%E5%85%8D%E8%BF%99%E7%A7%8D%E6%8E%A9%E7%9B%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本最后一行写了 exit 0，脚本中间 rm 却失败了，上层程序会怎么认为？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%80%80%E5%87%BA%E7%A0%81%E5%8F%AA%E7%9C%8B%E6%9C%80%E5%90%8E%E4%B8%80%E6%AC%A1%20exit%2F%E6%9C%80%E5%90%8E%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%EF%BC%8C%E5%89%8D%E9%9D%A2%E5%A4%B1%E8%B4%A5%E8%BF%87%E7%9A%84%E8%AF%81%E6%8D%AE%E5%85%A8%E8%A2%AB%E6%8A%B9%E6%8E%89%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>认为脚本成功，因为退出码被 exit 0 覆盖成了 0</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82shell%20%E4%B8%8D%E8%AE%B0%E8%B4%A6%EF%BC%8C%E5%AE%83%E5%8F%AA%E8%AE%B0%E5%BE%97%E2%80%9C%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E9%80%80%E5%87%BA%E7%A0%81%E2%80%9D%EF%BC%8C%E9%99%A4%E9%9D%9E%E4%BD%A0%E4%B8%BB%E5%8A%A8%E4%BF%9D%E5%AD%98%20%24%3F%20%E5%B9%B6%E6%8D%AE%E6%AD%A4%E9%80%80%E5%87%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>认为脚本失败，因为中间有命令失败过</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82rm%20%E5%A4%B1%E8%B4%A5%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%90%8E%E9%9D%A2%E4%BB%BB%E4%BD%95%E5%91%BD%E4%BB%A4%E6%89%A7%E8%A1%8C%EF%BC%8Cshell%20%E5%8F%AA%E5%9C%A8%20set%20-e%20%E6%89%93%E5%BC%80%E6%97%B6%E6%89%8D%E6%8F%90%E5%89%8D%E5%81%9C%E3%80%82">
+        <span class="k">C</span>
+        <span>报错退出，因为 rm 失败会让 shell 无法执行 exit</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%E7%A1%AE%E5%AE%9A%E7%9A%84%EF%BC%8C%E5%B0%B1%E6%98%AF%E6%9C%80%E5%90%8E%E6%89%A7%E8%A1%8C%E9%82%A3%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E8%BF%94%E5%9B%9E%E5%80%BC%E3%80%82">
+        <span class="k">D</span>
+        <span>无法判断，退出码在这种情况下是随机的</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="4%0A0" data-explain="%E5%87%BD%E6%95%B0%E8%B0%83%E7%94%A8%E6%97%B6%E4%BD%8D%E7%BD%AE%E5%8F%82%E6%95%B0%E4%BC%9A%E8%A2%AB%E4%B8%B4%E6%97%B6%E6%8D%A2%E6%88%90%E5%87%BD%E6%95%B0%E8%87%AA%E5%B7%B1%E7%9A%84%E9%82%A3%E4%B8%80%E7%BB%84%EF%BC%8C%E6%89%80%E4%BB%A5%20count_args%20a%20b%20c%20d%20%E9%87%8C%20%24%23%20%E6%98%AF%204%EF%BC%8C%E6%89%93%E5%8D%B0%204%E3%80%82%E5%87%BD%E6%95%B0%E8%BF%94%E5%9B%9E%E5%90%8E%E6%81%A2%E5%A4%8D%E6%88%90%E8%84%9A%E6%9C%AC%E8%87%AA%E5%B7%B1%E7%9A%84%E5%8F%82%E6%95%B0%EF%BC%8C%E8%80%8C%E8%84%9A%E6%9C%AC%E6%98%AF%E7%9B%B4%E6%8E%A5%E7%94%A8%20bash%20cnt.sh%20%E8%B7%91%E7%9A%84%E3%80%81%E6%B2%A1%E7%BB%99%E5%8F%82%E6%95%B0%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%89%93%E5%8D%B0%200%E3%80%82%E8%BF%99%E4%B8%AA%E5%9D%91%E5%BE%88%E5%B8%B8%E8%A7%81%EF%BC%9A%E5%9C%A8%E5%87%BD%E6%95%B0%E9%87%8C%E8%AF%BB%20%241%20%E6%8B%BF%E5%88%B0%E7%9A%84%E4%B8%8D%E6%98%AF%E8%84%9A%E6%9C%AC%E7%9A%84%20%241%EF%BC%8C%E8%A6%81%E4%BC%A0%E5%B0%B1%E5%BE%97%E6%98%BE%E5%BC%8F%E4%BC%A0%E7%BB%99%E5%87%BD%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">运行 bash cnt.sh a b c d，脚本两行输出分别是什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+count_args() {
+  echo &quot;$#&quot;
+}
+count_args a b c d
+echo &quot;$#&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>函数内部的 $# 数的是函数自己的参数</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a%0A2" data-explain="%E5%87%BD%E6%95%B0%E4%BD%93%E5%85%88%20echo%20a%EF%BC%88%E8%BF%99%E8%A1%8C%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%B1%8F%E5%B9%95%E4%B8%8A%EF%BC%89%EF%BC%8C%E5%86%8D%20return%202%20%E8%AE%BE%E7%BD%AE%E9%80%80%E5%87%BA%E7%A0%81%202%20%E5%B9%B6%E7%BB%93%E6%9D%9F%E5%87%BD%E6%95%B0%E3%80%82%E8%B0%83%E7%94%A8%20f%20%E4%B9%8B%E5%90%8E%EF%BC%8C%24%3F%20%E6%98%AF%202%EF%BC%8C%E4%B8%8B%E4%B8%80%E5%8F%A5%20echo%20%24%3F%20%E6%8A%8A%E5%AE%83%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E3%80%82%E6%89%80%E4%BB%A5%E5%B1%8F%E5%B9%95%E4%B8%8A%E4%B8%A4%E8%A1%8C%EF%BC%9Aa%20%E5%92%8C%202%E3%80%82%E8%A6%81%E5%88%86%E6%B8%85%E2%80%9C%E8%BE%93%E5%87%BA%E2%80%9D%E5%92%8C%E2%80%9C%E9%80%80%E5%87%BA%E7%A0%81%E2%80%9D%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%8C%E6%B7%B7%E8%B5%B7%E6%9D%A5%E8%B0%83%E8%AF%95%E5%B0%B1%E4%BC%9A%E4%BB%A5%E4%B8%BA%E5%87%BD%E6%95%B0%E8%BF%94%E5%9B%9E%E4%BA%86%20a%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个脚本打印什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+f() {
+  echo &quot;a&quot;
+  return 2
+}
+f
+echo $?</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>echo 打印到屏幕，return 只写进 $?</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%80%E5%87%BA%E7%A0%81%E7%9A%84%E6%9C%89%E6%95%88%E8%8C%83%E5%9B%B4%E6%98%AF%200%20%E5%88%B0%20255%E3%80%82%E8%87%AA%E5%B7%B1%E5%AE%9A%E4%B9%89%E9%94%99%E8%AF%AF%E7%A0%81%E6%97%B6%E5%B0%B1%E5%9C%A8%E8%BF%99%E4%B8%AA%E8%8C%83%E5%9B%B4%E9%87%8C%E6%8C%91%EF%BC%8C%E5%88%AB%E7%94%A8%201000%20%E8%BF%99%E7%A7%8D%E6%95%B0%E5%AD%97%EF%BC%8C%E5%90%A6%E5%88%99%E8%B0%83%E7%94%A8%E6%96%B9%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%201000%20%E5%8F%96%E6%A8%A1%E5%90%8E%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%90%AB%E4%B9%89%E5%85%A8%E4%B9%B1%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">函数里写 return 300，紧接着 echo $? 会读到多少？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82300%20%E5%87%8F%20256%20%E5%BE%97%2044%EF%BC%8C%E8%BF%99%E6%98%AF%20shell%20%E9%80%80%E5%87%BA%E7%A0%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E8%A1%8C%E4%B8%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>44，因为退出码只有 0 到 255，超过就按 256 取模</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%80%80%E5%87%BA%E7%A0%81%E7%9A%84%E5%AD%98%E5%82%A8%E5%AE%BD%E5%BA%A6%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E8%A3%85%E4%B8%8D%E4%B8%8B%20300%E3%80%82">
+        <span class="k">B</span>
+        <span>300，原样保留</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E6%98%AF%E5%8F%96%E6%A8%A1%E6%88%AA%E6%96%AD%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%BD%92%E9%9B%B6%EF%BC%8C44%20%E8%BF%99%E4%B8%AA%E5%80%BC%E4%BE%9D%E7%84%B6%E6%98%AF%E9%9D%9E%200%EF%BC%8C%E4%BE%9D%E7%84%B6%E8%A1%A8%E7%A4%BA%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>0，超过范围一律当成功</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82shell%20%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E9%BB%98%E9%BB%98%E6%88%AA%E6%96%AD%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E7%A7%8D%20bug%20%E7%89%B9%E5%88%AB%E9%9A%BE%E5%8F%91%E7%8E%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>报错退出，提示 return 值非法</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22mtime%22%2C%22-mtime%22%5D" data-explain="-mtime%20%E6%8C%89%E6%96%87%E4%BB%B6%E7%9A%84%E4%BF%AE%E6%94%B9%E6%97%B6%E9%97%B4%EF%BC%88mtime%EF%BC%89%E8%BF%87%E6%BB%A4%EF%BC%8C%2B7%20%E8%A1%A8%E7%A4%BA%E2%80%9C%E5%AE%8C%E6%95%B4%E5%A4%A9%E6%95%B0%E5%A4%A7%E4%BA%8E%207%E2%80%9D%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%87%B3%E5%B0%91%208%20%E5%A4%A9%E3%80%82%E6%B3%A8%E6%84%8F%20find%20%E6%98%AF%E5%85%88%E5%90%91%E4%B8%8B%E5%8F%96%E6%95%B4%E6%88%90%E6%95%B4%E5%A4%A9%E5%86%8D%E6%AF%94%E5%A4%A7%E5%B0%8F%EF%BC%9A%E4%B8%80%E4%B8%AA%207%20%E5%A4%A9%2020%20%E5%B0%8F%E6%97%B6%E5%89%8D%E7%9A%84%E6%96%87%E4%BB%B6%E7%AE%97%E4%BD%9C%207%20%E5%A4%A9%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%A2%AB%20%2B7%20%E9%80%89%E4%B8%AD%E3%80%82%E6%83%B3%E6%9B%B4%E7%B2%BE%E7%A1%AE%E5%B0%B1%E7%94%A8%20-mmin%20%E6%8C%89%E5%88%86%E9%92%9F%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想找出 /var/backups/demo 下修改时间超过 7 整天的普通文件，空白处填什么？</div>
+  <pre class="ex-code"><code>find /var/backups/demo -type f -____ +7</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>modify time 的缩写</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%BC%94%E7%BB%83%EF%BC%88dry%20run%EF%BC%89%E7%9A%84%E6%84%8F%E4%B9%89%E6%98%AF%E6%8A%8A%E2%80%9C%E4%BC%9A%E5%88%A0%E4%BB%80%E4%B9%88%E2%80%9D%E5%8F%98%E6%88%90%E5%8F%AF%E8%A7%81%E7%9A%84%E8%AF%81%E6%8D%AE%E3%80%82%E6%B8%85%E5%8D%95%E9%87%8C%E5%87%BA%E7%8E%B0%E4%B8%80%E4%B8%AA%E4%B8%8D%E8%AF%A5%E5%87%BA%E7%8E%B0%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%8F%82%E6%95%B0%E6%A0%A1%E9%AA%8C%E6%88%96%E8%B7%AF%E5%BE%84%E6%8B%BC%E6%8E%A5%E6%9C%89%20bug%EF%BC%8C%E8%BF%99%E6%97%B6%E5%81%9C%E4%B8%8B%E6%9D%A5%E6%94%B9%E8%84%9A%E6%9C%AC%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E9%9B%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">清理脚本为什么必须先跑一遍“只打印、不删除”的演练模式？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82rm%20%E6%B2%A1%E6%9C%89%E5%9B%9E%E6%94%B6%E7%AB%99%EF%BC%8C%E6%BC%94%E7%BB%83%E6%A8%A1%E5%BC%8F%E6%8A%8A%E2%80%9C%E5%8F%91%E7%8E%B0%E9%94%99%E4%BA%86%E2%80%9D%E7%9A%84%E6%97%B6%E9%97%B4%E7%82%B9%E4%BB%8E%E5%88%A0%E5%AE%8C%E6%8F%90%E5%89%8D%E5%88%B0%E5%88%A0%E5%89%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>先看清会被删的清单，确认路径和天数都对，再决定真删</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82rm%20%E5%88%A0%E9%99%A4%E4%B8%8D%E5%8F%AF%E6%92%A4%E9%94%80%EF%BC%8C%E8%BF%99%E5%8F%AB%E6%9C%89%E6%84%8F%E8%AE%BE%E8%AE%A1%E7%9A%84%E7%A0%B4%E5%9D%8F%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%92%A4%E9%94%80%E8%BF%99%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>演练模式会真的删除，但可以用命令撤销</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%AF%AD%E6%B3%95%E6%A3%80%E6%9F%A5%E6%98%AF%20bash%20-n%EF%BC%8C%E6%BC%94%E7%BB%83%E6%A8%A1%E5%BC%8F%E6%A3%80%E6%9F%A5%E7%9A%84%E6%98%AF%E2%80%9C%E6%88%91%E5%87%86%E5%A4%87%E5%88%A0%E5%93%AA%E4%BA%9B%E7%9C%9F%E5%AE%9E%E6%96%87%E4%BB%B6%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>演练模式只是检查脚本语法有没有错</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E5%A4%9A%E8%B7%91%E4%B8%80%E9%81%8D%E5%8F%AA%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E4%BD%A0%E7%94%A8%E7%9C%BC%E7%9D%9B%E5%A4%8D%E6%A0%B8%EF%BC%8C%E8%B7%9F%E9%80%9F%E5%BA%A6%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>演练模式能让正式删除跑得更快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="find%20%E7%9A%84%E8%A1%A8%E8%BE%BE%E5%BC%8F%E4%BB%8E%E5%B7%A6%E5%BE%80%E5%8F%B3%E6%B1%82%E5%80%BC%EF%BC%9A%E6%B5%8B%E8%AF%95%EF%BC%88-mtime%20%E8%BF%99%E7%B1%BB%E5%88%A4%E6%96%AD%EF%BC%89%E5%86%B3%E5%AE%9A%E2%80%9C%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E7%AE%97%E4%B8%8D%E7%AE%97%E5%91%BD%E4%B8%AD%E2%80%9D%EF%BC%8C%E5%8A%A8%E4%BD%9C%EF%BC%88-delete%E3%80%81-print%EF%BC%89%E5%86%B3%E5%AE%9A%E2%80%9C%E5%91%BD%E4%B8%AD%E4%B9%8B%E5%90%8E%E5%B9%B2%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82%E6%8A%8A%20-delete%20%E5%86%99%E5%9C%A8%E5%89%8D%E9%9D%A2%EF%BC%8C%E5%AE%83%E5%AF%B9%E6%AF%8F%E4%B8%AA%E6%96%87%E4%BB%B6%E9%83%BD%E5%85%88%E6%89%A7%E8%A1%8C%E5%88%A0%E9%99%A4%E5%8A%A8%E4%BD%9C%EF%BC%8C%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%20-mtime%20%E8%BF%98%E6%B2%A1%E6%9D%A5%E5%BE%97%E5%8F%8A%E7%AD%9B%E9%80%89%EF%BC%8C%E6%96%87%E4%BB%B6%E5%B7%B2%E7%BB%8F%E6%B2%A1%E4%BA%86%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%98%AF%E4%B8%8D%E7%AE%A1%E6%96%B0%E6%97%A7%E5%85%A8%E5%88%A0%E3%80%82%E8%A7%84%E7%9F%A9%E5%BE%88%E7%A1%AC%EF%BC%9A%E6%9D%A1%E4%BB%B6%E5%9C%A8%E5%89%8D%EF%BC%8C%E5%8A%A8%E4%BD%9C%E5%9C%A8%E5%90%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想删除 7 天前的普通文件，这条命令却把新文件也删了，为什么，怎么改？</div>
+  <pre class="ex-code"><code>find /var/backups/demo -type f -delete -mtime +7</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>find /var/backups/demo -type f -mtime +7 -delete</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5Bone%20two%5D%0A%5Bthree%5D" data-explain="%E8%B0%83%E7%94%A8%E6%97%B6%20%22one%20two%22%20%E5%8A%A0%E4%BA%86%E5%BC%95%E5%8F%B7%EF%BC%8C%E5%AE%83%E6%98%AF%E4%B8%80%E6%95%B4%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%9Bthree%20%E6%98%AF%E7%AC%AC%E4%BA%8C%E4%B8%AA%E3%80%82%E5%87%BD%E6%95%B0%E9%87%8C%E7%94%A8%20%22%24%40%22%20%E9%81%8D%E5%8E%86%EF%BC%8Cshell%20%E6%8C%89%E5%8F%82%E6%95%B0%E8%BE%B9%E7%95%8C%E5%88%87%E5%88%86%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9C%A8%E7%A9%BA%E6%A0%BC%E5%A4%84%E5%86%8D%E6%8B%86%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%20%5Bone%20two%5D%20%E4%B8%80%E6%95%B4%E5%9D%97%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%20%5Bthree%5D%E3%80%82%E5%A6%82%E6%9E%9C%E6%8A%8A%E5%BC%95%E5%8F%B7%E5%8E%BB%E6%8E%89%E5%86%99%E6%88%90%20for%20x%20in%20%24%40%EF%BC%8Cone%20two%20%E4%BC%9A%E8%A2%AB%E5%88%87%E6%88%90%E4%B8%A4%E4%B8%AA%E8%AF%8D%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E5%8F%98%E6%88%90%E4%B8%89%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">函数用带引号的 &quot;$@&quot; 遍历参数，屏幕上打出哪几行？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+a() {
+  for x in &quot;$@&quot;; do
+    echo &quot;[$x]&quot;
+  done
+}
+a &quot;one two&quot; three</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>带引号的 &quot;$@&quot; 会保持每个参数原来的边界</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%97%A0%E4%BA%BA%E5%80%BC%E5%AE%88%E7%9A%84%E8%84%9A%E6%9C%AC%E5%BF%85%E9%A1%BB%E6%8A%8A%E7%BB%93%E8%AE%BA%E8%90%BD%E5%9C%A8%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%9A%E6%97%B6%E9%97%B4%E3%80%81%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%81%E5%88%A0%E4%BA%86%E5%87%A0%E4%B8%AA%E3%80%81%E5%93%AA%E9%87%8C%E5%A4%B1%E8%B4%A5%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%20log%20%E5%87%BD%E6%95%B0%E5%B8%A6%E6%97%B6%E9%97%B4%E6%88%B3%E7%9A%84%E4%BB%B7%E5%80%BC%E2%80%94%E2%80%94%E7%AC%AC%E4%BA%8C%E5%A4%A9%E6%97%A9%E4%B8%8A%E4%BD%A0%E6%98%AF%E4%BB%8E%E6%97%A5%E5%BF%97%E9%87%8C%E5%A4%8D%E5%8E%9F%E6%98%A8%E6%99%9A%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">每天由 cron 自动运行的清理脚本，日志最适合放到哪里？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82cron%20%E6%B2%A1%E6%9C%89%E7%BB%88%E7%AB%AF%EF%BC%8C%E8%BE%93%E5%87%BA%E4%B8%8D%E7%95%99%E6%96%87%E4%BB%B6%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E7%95%99%E8%AF%81%E6%8D%AE%EF%BC%9B-a%20%E5%BC%8F%E8%BF%BD%E5%8A%A0%E8%BF%98%E8%83%BD%E4%BF%9D%E4%BD%8F%E5%8E%86%E5%8F%B2%E3%80%82">
+        <span class="k">A</span>
+        <span>追加写进自己的日志文件，例如 &gt;&gt; /var/log/backup-clean.log，同时把错误写 stderr</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82cron%20%E8%BF%90%E8%A1%8C%E6%97%B6%E6%B2%A1%E6%9C%89%E7%BB%88%E7%AB%AF%EF%BC%8C%E5%B1%8F%E5%B9%95%E8%BE%93%E5%87%BA%E4%BC%9A%E8%A2%AB%E4%B8%A2%E5%BC%83%E6%88%96%E5%BD%93%E6%88%90%E9%82%AE%E4%BB%B6%EF%BC%8C%E4%BA%8B%E5%90%8E%E4%B8%80%E6%9D%A1%E9%83%BD%E6%9F%A5%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>只 echo 到屏幕就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AD%89%E4%BA%8E%E5%85%B3%E9%97%AD%E4%BA%86%E5%94%AF%E4%B8%80%E7%9A%84%E8%AF%81%E6%8D%AE%E9%80%9A%E9%81%93%EF%BC%8C%E5%87%BA%E4%BA%8B%E5%90%8E%E5%AE%8C%E5%85%A8%E6%97%A0%E6%B3%95%E5%9B%9E%E6%BA%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>全部丢到 /dev/null，避免产生垃圾文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%A8%E5%B1%80%E6%9D%83%E9%99%90%E4%B8%8B%E5%BC%B9%E7%AA%97%E9%80%9A%E5%B8%B8%E8%B5%B7%E4%B8%8D%E6%9D%A5%EF%BC%8C%E8%80%8C%E4%B8%94%E6%97%A0%E4%BA%BA%E5%80%BC%E5%AE%88%E7%9A%84%E4%BB%BB%E5%8A%A1%E6%B2%A1%E4%BA%BA%E7%9C%8B%E5%BC%B9%E7%AA%97%E3%80%82">
+        <span class="k">D</span>
+        <span>用图形弹窗提醒，这样最显眼</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%A0%B4%E5%9D%8F%E6%80%A7%E8%84%9A%E6%9C%AC%E7%9A%84%E6%8E%88%E6%9D%83%E8%BE%B9%E7%95%8C%E5%92%8C%E6%8A%80%E6%9C%AF%E6%8E%AA%E6%96%BD%E8%A6%81%E4%B8%80%E8%B5%B7%E5%86%99%E6%B8%85%EF%BC%9A%E5%8F%AA%E5%9C%A8%E4%BD%A0%E8%87%AA%E5%B7%B1%E6%90%AD%E5%BB%BA%E7%9A%84%E8%99%9A%E6%8B%9F%E6%9C%BA%E3%80%81%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E7%8E%AF%E5%A2%83%E6%88%96%E4%B9%A6%E9%9D%A2%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E9%87%8C%E7%BB%83%EF%BC%9B%E5%8A%A8%E6%89%8B%E5%89%8D%E7%94%A8%E6%BC%94%E7%BB%83%E6%A8%A1%E5%BC%8F%E6%A0%B8%E5%AF%B9%E6%B8%85%E5%8D%95%EF%BC%9B%E8%B7%AF%E5%BE%84%E5%8F%98%E9%87%8F%E4%B8%80%E5%BE%8B%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E5%B9%B6%E5%85%88%E5%88%A4%E6%96%AD%E9%9D%9E%E7%A9%BA%E3%80%81%E9%9D%9E%20%2F%E3%80%81%E5%AD%98%E5%9C%A8%E3%80%81%E5%8F%AF%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于“清理备份”这类破坏性脚本的安全要求，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E3%80%81%E8%B7%AF%E5%BE%84%E5%BC%95%E5%8F%B7%E3%80%81%E5%AD%98%E5%9C%A8%E6%80%A7%E6%A0%A1%E9%AA%8C%E3%80%81%E5%88%A0%E9%99%A4%E5%89%8D%E5%A4%8D%E6%A0%B8%EF%BC%8C%E8%BF%99%E5%9B%9B%E6%9D%A1%E7%BC%BA%E4%B8%80%E6%9D%A1%E9%83%BD%E5%8F%AF%E8%83%BD%E9%80%A0%E6%88%90%E4%B8%8D%E5%8F%AF%E9%80%86%E7%9A%84%E6%8D%9F%E5%A4%B1%E3%80%82">
+        <span class="k">A</span>
+        <span>只在你有权管理的目录上运行，路径加引号并先校验存在，删除前先列出清单核对</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-f%20%E6%98%AF%E2%80%9C%E5%BC%BA%E5%88%B6%E3%80%81%E4%B8%8D%E8%AF%A2%E9%97%AE%E2%80%9D%EF%BC%8C%E5%AE%83%E5%8E%BB%E6%8E%89%E4%BA%86%E6%9C%80%E5%90%8E%E4%B8%80%E9%81%93%E4%BA%BA%E5%B7%A5%E7%A1%AE%E8%AE%A4%EF%BC%8C%E6%98%AF%E6%9B%B4%E5%8D%B1%E9%99%A9%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9B%B4%E5%AE%89%E5%85%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>rm 加 -f 就不会弹提示，所以更安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8A%80%E6%9C%AF%E6%AD%A3%E7%A1%AE%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%9C%89%E6%9D%83%E9%99%90%EF%BC%8C%E6%9C%AA%E7%BB%8F%E6%8E%88%E6%9D%83%E7%9A%84%E5%88%A0%E9%99%A4%E5%9C%A8%E6%B3%95%E5%BE%8B%E5%92%8C%E7%BA%AA%E5%BE%8B%E4%B8%8A%E9%83%BD%E6%98%AF%E8%B6%8A%E7%95%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>脚本写得够严谨，删别人服务器上的备份也没问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82root%20%E6%9D%83%E9%99%90%E4%B8%8B%E8%B7%AF%E5%BE%84%E5%86%99%E9%94%99%E7%9A%84%E5%90%8E%E6%9E%9C%E6%9B%B4%E4%B8%A5%E9%87%8D%EF%BC%8C%E6%A0%A1%E9%AA%8C%E4%B8%80%E6%AD%A5%E9%83%BD%E4%B8%8D%E8%83%BD%E7%9C%81%E3%80%82">
+        <span class="k">D</span>
+        <span>只要放进 root 的定时任务就不用管路径了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="4%0A10" data-explain="%E5%87%BD%E6%95%B0%E9%87%8C%E7%9A%84%20local%20n%3D5%20%E6%98%AF%E5%85%A8%E6%96%B0%E7%9A%84%E5%8F%98%E9%87%8F%EF%BC%8C%E5%8F%AA%E5%B1%9E%E4%BA%8E%E8%BF%99%E6%AC%A1%E8%B0%83%E7%94%A8%EF%BC%8C%E5%87%8F%201%20%E5%90%8E%E6%98%AF%204%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%89%93%E5%8D%B0%204%E3%80%82%E5%87%BD%E6%95%B0%E8%BF%94%E5%9B%9E%E5%90%8E%E8%BF%99%E4%B8%AA%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F%E8%A2%AB%E9%94%80%E6%AF%81%EF%BC%8C%E5%A4%96%E5%B1%82%E7%9A%84%20n%20%E4%BB%8E%E5%A4%B4%E5%88%B0%E5%B0%BE%E6%B2%A1%E8%A2%AB%E7%A2%B0%E8%BF%87%EF%BC%8C%E8%BF%98%E6%98%AF%2010%E3%80%82%E6%8A%8A%20local%20%E5%8E%BB%E6%8E%89%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E5%B0%B1%E4%BC%9A%E5%8F%98%E6%88%90%204%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F%E5%AD%98%E5%9C%A8%E7%9A%84%E6%84%8F%E4%B9%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">函数里用 local 声明了同名变量，脚本最后两行打印什么？</div>
+  <pre class="ex-code"><code>#!/usr/bin/env bash
+n=10
+dec() {
+  local n=5
+  n=$((n - 1))
+  echo &quot;$n&quot;
+}
+dec
+echo &quot;$n&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>local 在函数里新建了一个同名变量，函数结束就消失</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%24%40%22%5D" data-explain="%22%24%40%22%20%E4%BC%9A%E6%8A%8A%E8%84%9A%E6%9C%AC%E6%94%B6%E5%88%B0%E7%9A%84%E6%AF%8F%E4%B8%AA%E5%8F%82%E6%95%B0%E5%BD%93%E6%88%90%E7%8B%AC%E7%AB%8B%E7%9A%84%E8%AF%8D%E7%BB%A7%E7%BB%AD%E5%BE%80%E4%B8%8B%E4%BC%A0%EF%BC%8C%E5%BC%95%E5%8F%B7%E4%BF%9D%E8%AF%81%E5%B8%A6%E7%A9%BA%E6%A0%BC%E7%9A%84%E5%8F%82%E6%95%B0%E4%B8%8D%E8%A2%AB%E6%8B%86%E5%BC%80%EF%BC%9B%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E9%83%BD%E6%B2%A1%E6%9C%89%E6%97%B6%E5%AE%83%E5%B1%95%E5%BC%80%E4%B8%BA%E7%A9%BA%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%E3%80%82%E5%86%99%E6%88%90%20%22%24*%22%20%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E5%8F%82%E6%95%B0%E7%94%A8%E7%A9%BA%E6%A0%BC%E7%B2%98%E6%88%90%E4%B8%80%E6%95%B4%E4%B8%B2%EF%BC%8Cmain%20%E9%87%8C%E5%B0%B1%E5%8F%AA%E8%83%BD%E7%9C%8B%E5%88%B0%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E4%BA%86%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E6%A0%87%E5%87%86%E9%AA%A8%E6%9E%B6%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E5%86%99%E6%88%90%20main%20%22%24%40%22%20%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 main 函数收到脚本的全部参数（每个参数保持独立），并且脚本没传参数时也不会出错，空白处填什么？</div>
+  <pre class="ex-code"><code>main &quot;____&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>所有位置参数的集合，带引号时保持边界</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>用自己造的假备份目录验证一个清理脚本：它只删 7 天前的文件、演练模式一个都不删、参数错了以非 0 退出。做完你能亲手证明“删除范围”是可核对的，而不是凭感觉相信脚本。</h2></div>
+  <p class="prose"><b>准备：</b>任意一台你可以随意折腾的 Linux 虚拟机（自己的实验环境、CTF 靶机或书面授权的靶场），用普通账号操作，不要用 root，也不要在 /var/backups 这类真实目录上试。先建一个假的备份目录并造出不同年龄的文件。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建目录 ~/lab/backup，在里面造 4 个“10 天前”的文件和 2 个“3 天前”的文件：for i in 1 2 3 4; do touch -d &quot;10 days ago&quot; old-$i.tar.gz; done 和 for i in 1 2; do touch -d &quot;3 days ago&quot; new-$i.tar.gz; done，再用 ls -l 确认时间确实不同</li><li>写 clean7.sh：包含 log 函数（带时间戳和 INFO/WARN/ERROR 级别）、usage 函数、参数校验（目标目录不存在或为空就以 exit 3 退出）、-n 演练开关，默认天数 7</li><li>先运行 bash clean7.sh -n ~/lab/backup 看清要被删的清单，再运行 bash clean7.sh ~/lab/backup 真的删除，最后核对剩下哪些文件；再试一次不带参数和带不存在目录的情况，用 echo $? 记录退出码</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>不带参数运行时报出用法提示，并且 echo $? 得到 2（用法错误），不是 0</span></li><li><input type="checkbox"><span>运行 -n 演练模式时，屏幕上出现 4 行 would remove（对应 old-1 到 old-4），而 ls 之后目录里 6 个文件一个不少</span></li><li><input type="checkbox"><span>真的运行时 old-1 到 old-4 被删除、new-1 和 new-2 仍然存在，脚本最后一行日志显示共清理 4 个文件，退出码为 0</span></li><li><input type="checkbox"><span>把目录名改成一个不存在的路径再运行，脚本以 exit 3 退出，且日志里明确写了“目录不存在”，没有删除任何文件</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab/backup
+cd ~/lab/backup
+for i in 1 2 3 4; do touch -d &quot;10 days ago&quot; old-$i.tar.gz; done
+for i in 1 2; do touch -d &quot;3 days ago&quot; new-$i.tar.gz; done
+ls -l
+bash ~/lab/clean7.sh -n ~/lab/backup
+ls -l
+bash ~/lab/clean7.sh ~/lab/backup
+ls -l
+bash ~/lab/clean7.sh; echo &quot;exit=$?&quot;</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果 find 一个文件都没找到，先用 ls -l 确认时间戳真的改过：touch -d '10 days ago' 改的是修改时间（mtime）。也可以临时用 -d 3 把天数调小来验证逻辑通不通，但别在真实目录上做实验。记住 find 的 +7 是“完整天数大于 7”，7 天 12 小时的文件算作 7 天，不会被选中。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>backup-clean.sh：安全的备份清理脚本</h2></div>
+  <p class="brief">写一个能交给别人用的备份清理脚本：带日志、带参数校验、带演练模式、用明确的退出码告诉调用方发生了什么。目标是把“删文件”这件危险的事变成可核对、可拦截、可回溯的流程。仅限在自己的实验环境、CTF 环境或明确授权的靶场中运行，不要指向任何你不负责的目录。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>支持 -d 天数（默认 7）、-n 演练、-h 帮助，以及一个可选的目标目录参数；未知选项、多余参数、非数字天数一律打印用法后 exit 2</li><li>用函数组织：log、die、usage、parse_args、check_env、do_clean、main；日志行统一带时间戳和级别，错误与用法信息写 stderr</li><li>check_env 必须拦住：目录变量为空、目录是 /、目录不存在、目录不可写，这四种情况以 exit 3 退出且不删除任何文件</li><li>删除前先打印将要处理的文件清单；-n 时只打印不删；退出码约定 0 成功、1 运行失败、2 用法错误、3 环境检查失败，并把这张表写进脚本头部注释</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先写骨架：set -euo pipefail，配置区放 PROG、DAYS、DRY_RUN、BACKUP_DIR，再留出各个函数的空壳，最后一行 main &quot;$@&quot;</li><li>写 log 和 die：log 取级别后 shift，用 printf 输出时间戳与级别；die 记一条 ERROR 再按传入的码退出，默认 1</li><li>写 parse_args：while [ $# -gt 0 ] 加 case，逐个处理 -d、-n、-h 和剩下的目录参数，每处理一个就 shift，不认识的选项走 *) 报错</li><li>写 check_env：按空值、根目录、不存在、不可写四种情况依次 die 3；再用 bash -n 做语法检查，然后单独运行一次看校验是否生效</li><li>写 do_clean：用 find 加 -mtime 和 -print0 配 while read 逐条处理，演练只打印、正式才 rm -f，最后统计条数并汇报</li><li>拿 ~/lab/backup 这种假目录做完整验证：先 -n 核对清单，再真删，然后故意传空参数、传 /、传不存在的目录，各记一次 echo $?</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# backup-clean.sh
+# 退出码: 0 成功 / 1 运行失败 / 2 用法错误 / 3 环境检查失败
+# 仅在自有实验环境、CTF 或明确授权的靶场中运行
+set -euo pipefail
+
+PROG=${0##*/}
+DAYS=7
+DRY_RUN=0
+BACKUP_DIR=&quot;/var/backups/demo&quot;
+
+log() {
+  # 在这里取级别、shift、输出时间戳与级别
+  :
+}
+
+usage() {
+  # 在这里打印用法
+  :
+}
+
+parse_args() {
+  # 在这里用 while + case + shift 解析
+  :
+}
+
+check_env() {
+  # 在这里校验目录
+  :
+}
+
+do_clean() {
+  # 在这里用 find 找出 N 天前的文件
+  :
+}
+
+main() {
+  parse_args &quot;$@&quot;
+  check_env
+  do_clean
+}
+
+main &quot;$@&quot;</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# backup-clean.sh: 清理 N 天前的备份文件
+# 退出码: 0 成功 / 1 运行失败 / 2 用法错误 / 3 环境检查失败
+# 仅在自有实验环境、CTF 环境或明确授权的靶场中运行
+set -euo pipefail
+
+PROG=${0##*/}
+DAYS=7
+DRY_RUN=0
+BACKUP_DIR=&quot;/var/backups/demo&quot;
+
+log() {
+  local level=$1
+  shift
+  printf '[%s] %-5s %s\n' &quot;$(date '+%F %T')&quot; &quot;$level&quot; &quot;$*&quot; &gt;&amp;2
+}
+
+die() {
+  local msg=$1
+  local code=${2:-1}
+  log ERROR &quot;$msg&quot;
+  exit &quot;$code&quot;
+}
+
+usage() {
+  echo &quot;usage: $PROG [-d 天数] [-n] [-h] [目录]&quot; &gt;&amp;2
+  echo &quot;  -d  只清理修改时间早于 N 整天的文件，默认 $DAYS&quot; &gt;&amp;2
+  echo &quot;  -n  演练：只打印将要删除的文件，不真的删除&quot; &gt;&amp;2
+  echo &quot;  -h  显示这段帮助&quot; &gt;&amp;2
+}
+
+parse_args() {
+  while [ $# -gt 0 ]; do
+    case &quot;$1&quot; in
+      -d)
+        [ $# -ge 2 ] || { usage; die &quot;-d 后面要跟天数&quot; 2; }
+        DAYS=$2
+        shift 2
+        ;;
+      -n) DRY_RUN=1; shift ;;
+      -h) usage; exit 0 ;;
+      --) shift; break ;;
+      -*) usage; die &quot;未知选项: $1&quot; 2 ;;
+      *)  BACKUP_DIR=$1; shift ;;
+    esac
+  done
+  case &quot;$DAYS&quot; in
+    ''|*[!0-9]*) usage; die &quot;天数必须是正整数: $DAYS&quot; 2 ;;
+  esac
+  [ &quot;$DAYS&quot; -ge 1 ] || die &quot;天数至少是 1&quot; 2
+}
+
+check_env() {
+  [ -n &quot;$BACKUP_DIR&quot; ] || die &quot;备份目录为空&quot; 3
+  [ &quot;$BACKUP_DIR&quot; != &quot;/&quot; ] || die &quot;不允许清理根目录&quot; 3
+  [ -d &quot;$BACKUP_DIR&quot; ] || die &quot;目录不存在: $BACKUP_DIR&quot; 3
+  [ -w &quot;$BACKUP_DIR&quot; ] || die &quot;目录不可写: $BACKUP_DIR&quot; 3
+}
+
+do_clean() {
+  local count=0
+  local file
+  while IFS= read -r -d '' file; do
+    if [ &quot;$DRY_RUN&quot; -eq 1 ]; then
+      log INFO &quot;would remove: $file&quot;
+    else
+      rm -f -- &quot;$file&quot; || { log ERROR &quot;删除失败: $file&quot;; return 1; }
+      log INFO &quot;removed: $file&quot;
+    fi
+    count=$((count + 1))
+  done &lt; &lt;(find &quot;$BACKUP_DIR&quot; -type f -mtime &quot;+$DAYS&quot; -print0)
+  log INFO &quot;共处理 $count 个文件&quot;
+}
+
+main() {
+  parse_args &quot;$@&quot;
+  check_env
+  log INFO &quot;开始清理 $BACKUP_DIR 中超过 $DAYS 整天的文件 (dry_run=$DRY_RUN)&quot;
+  do_clean || die &quot;清理过程中有文件删除失败&quot; 1
+  log INFO &quot;完成&quot;
+}
+
+main &quot;$@&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>bash clean7.sh -n 目录 打印出 would remove 清单但目录内容不变；去掉 -n 后清单里的文件被删除、其余文件保留，两次都能用 ls -l 核对</span></li><li><input type="checkbox"><span>bash clean7.sh 不带参数时打印用法并返回 2；传一个不存在的目录返回 3；传 / 返回 3；每次都用 echo $? 验证，且失败时确实一个文件都没删</span></li><li><input type="checkbox"><span>脚本头部写明了 0/1/2/3 四个退出码的含义，并且用了 set -euo pipefail、local、函数拆分和带时间戳的日志</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加一个 -k 保留份数：无论天数如何，最新的 3 个备份永不删除（提示：先用 find 加 -printf '%T@ %p\n' 排序取最老的，再和天数条件求交集）</li><li>加 -q 静默模式：把 INFO 日志写进文件而不上屏幕，ERROR 仍走 stderr，然后接进自己的 crontab（在自己的实验机上），第二天检查日志文件能否复原整次运行</li><li>给脚本加一个 trap 'log INFO &quot;脚本退出，码 $?&quot;' EXIT，验证 set -e 触发退出时这行日志也会出现</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X15.html">← 第 15 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X17.html">第 17 课：系统安全加固：从 SSH 到审计 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

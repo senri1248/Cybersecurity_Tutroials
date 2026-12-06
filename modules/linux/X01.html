@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文件系统与 FHS：Linux 的地图 · Linux · 璃月实验室</title>
+<meta name="description" content="学完你能看清一台机器的目录地形，用 df 和 lsblk 认出盘和挂载点，并且能判断任何一类文件该放到哪个目录。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X01" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 1 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">41</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>文件系统与 FHS：Linux 的地图</h1>
+    <p class="tagline">学完你能看清一台机器的目录地形，用 df 和 lsblk 认出盘和挂载点，并且能判断任何一类文件该放到哪个目录。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">41 道练习</span>
+      <span class="pill green">项目：目录地图自检脚本 fs-report.sh</span>
+      <span class="pill">会在终端里敲 cd、ls 这类命令，知道命令后面可以跟参数。本课不用装任何软件，所有实验都在 /tmp 里做。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说出 FHS 里 /etc /var /usr /home /tmp /proc 各管什么，随手拿到一个文件就知道它该去哪</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 df -h 和 lsblk 读出这台机器有几块盘、每个文件系统挂在哪个目录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>分清绝对路径与相对路径，说清硬链接与软链接的本质差别并亲手验证</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>一棵树、一块盘：根目录、挂载点与 FHS 顶层目录</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x01-01-tree.sh</span></div>
+    <pre class="code"><code>ls -1 /
+df -h /
+lsblk -o NAME,SIZE,TYPE</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>bin
+boot
+dev
+etc
+home
+lib
+lib64
+media
+mnt
+opt
+proc
+root
+run
+sbin
+srv
+sys
+tmp
+usr
+var
+
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        98G   32G   61G  35% /
+
+NAME    SIZE TYPE
+sda     500G disk
+├─sda1    98G part
+├─sda2   458G part
+├─sda3     8G part
+sr0    1024M rom</code></div>
+  </div></div>
+  
+  <p class="prose">Linux 把所有文件和目录组织成一棵树：最顶端只有一个 /，叫根目录（root directory，整棵树开始的地方）。路径里的每个斜杠只是分隔符，不是新的一层。Linux 里没有 C 盘、D 盘这种盘符——插上的硬盘、U 盘、甚至从内存里划出来的一块空间，都要先挂载（mount，把设备接到目录树上的某个位置）到目录里，里面的文件才会出现在树上。</p>
+    <p class="prose">接住设备的那个目录叫挂载点（mount point）。U 盘挂到 /media/kali/USB 之后，你从这个目录进去看到的就是 U 盘里的东西。挂载点必须是事先存在的目录；挂载期间，挂载点原来藏着的文件会被挡住，卸载（umount）之后才会重新露出来。</p>
+    <p class="prose">系统自己也是这么组织的：根分区挂在 /；如果 /home 是单独分出来的分区，它同样作为一个挂载点挂上去；/tmp 在很多机器上是 tmpfs（把数据放在内存里的临时文件系统）。所以“一个文件在哪”其实有两层答案：它在目录树里的哪条路径，以及它实际存在哪块盘上。</p>
+    <p class="prose">如果每个人都随便决定程序装哪、配置放哪，别人拿到这台机器就什么也找不到。于是有了 FHS（Filesystem Hierarchy Standard，文件系统层次结构标准）：一份规定“哪类文件该放在哪个目录”的约定。主流发行版都遵守它，这也是你换一台机器还能找到东西的原因。</p>
+    <p class="prose">先记住每个顶层目录一句话的职责：/etc 放本机配置，/var 放运行中不断变化的数据，/usr 放用户空间的程序、库和文档（通常是整棵树里体积最大的），/home 放普通用户的主目录，/tmp 放临时文件，/root 是管理员的主目录（它不在 /home 下面），/boot 放内核和启动引导文件，/dev 放设备文件，/proc 和 /sys 是内核实时生成的虚拟目录，/opt 留给第三方大型软件，/srv 放本机对外提供服务的数据，/mnt 和 /media 是给挂载留的位置，/run 放本次开机以来的运行时数据。</p>
+    <p class="prose">两件马上能动手验证的事：ls -1 / 列出根目录下的所有顶层目录；df -h 看每个已挂载文件系统的容量（Filesystem 是设备、Size 总容量、Used 已用、Avail 可用、Use% 已用百分比、Mounted on 挂载点）。想从设备角度看得更清楚就用 lsblk，它把磁盘和分区画成一棵树，能看出哪块盘上分出了哪几个分区、哪个分区挂在哪。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>所有路径的起点是根目录 /，Linux 没有盘符概念</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>设备必须先挂载到目录（挂载点）才能通过路径访问；df -h 看用量，lsblk 看设备与分区的树</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>FHS 规定各类文件的默认位置：/etc 配置、/var 变化数据、/usr 程序与文档、/home 个人文件、/tmp 临时、/proc 内核现场</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>现代发行版普遍把 /bin、/sbin 做成指向 /usr/bin、/usr/sbin 的符号链接，两处看到的是同一批程序</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%2Fetc%0A%2Froot%0A%2Fhome" data-explain="ls%20%E6%8C%89%E4%BD%A0%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E7%BB%99%E5%87%BA%E7%9A%84%E9%A1%BA%E5%BA%8F%E8%BE%93%E5%87%BA%EF%BC%8C-d%20%E5%8F%AA%E7%9C%8B%E8%BF%99%E5%87%A0%E4%B8%AA%E7%9B%AE%E5%BD%95%E6%9C%AC%E8%BA%AB%EF%BC%8C-1%20%E4%B8%80%E8%A1%8C%E4%B8%80%E4%B8%AA%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%E4%B8%89%E8%A1%8C%EF%BC%9A%2Fetc%E3%80%81%2Froot%E3%80%81%2Fhome%E3%80%82%E6%B3%A8%E6%84%8F%20%2Froot%20%E5%B9%B6%E4%B8%8D%E5%9C%A8%20%2Fhome%20%E4%B8%8B%E9%9D%A2%EF%BC%8C%E7%AE%A1%E7%90%86%E5%91%98%E7%9A%84%E4%B8%BB%E7%9B%AE%E5%BD%95%E7%9B%B4%E6%8E%A5%E6%8C%82%E5%9C%A8%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%8A%EF%BC%8C%E8%BF%99%E6%98%AF%E5%BE%88%E5%A4%9A%E4%BA%BA%E7%AC%AC%E4%B8%80%E6%AC%A1%E4%BC%9A%E6%89%BE%E9%94%99%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印几行？每行是什么？</div>
+  <pre class="ex-code"><code>ls -1d /etc /root /home</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-d 表示只看目录本身、不展开里面的内容；-1 表示每个结果单独占一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8C%82%E8%BD%BD%20%3D%20%E6%8A%8A%E8%AE%BE%E5%A4%87%E6%8E%A5%E5%88%B0%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E4%B8%8A%EF%BC%8C%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%B0%B1%E6%98%AF%E6%8C%82%E8%BD%BD%E7%82%B9%E3%80%82df%20-h%20%E6%9C%80%E5%90%8E%E4%B8%80%E5%88%97%20Mounted%20on%20%E6%89%93%E5%8D%B0%E7%9A%84%E5%B0%B1%E5%85%A8%E6%98%AF%E6%8C%82%E8%BD%BD%E7%82%B9%EF%BC%8C%E6%89%AB%E4%B8%80%E7%9C%BC%E5%B0%B1%E7%9F%A5%E9%81%93%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%9C%89%E5%93%AA%E4%BA%9B%E5%9C%B0%E6%96%B9%E6%98%AF%E7%8B%AC%E7%AB%8B%E7%9A%84%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">挂载点（mount point）指的是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8C%82%E8%BD%BD%E7%82%B9%E5%85%88%E5%BE%97%E6%98%AF%E4%B8%80%E4%B8%AA%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E7%9A%84%E7%9B%AE%E5%BD%95%EF%BC%8C%E6%8C%82%E8%BD%BD%E4%B9%8B%E5%90%8E%E9%80%9A%E8%BF%87%E8%BF%99%E6%9D%A1%E8%B7%AF%E5%BE%84%E5%B0%B1%E8%83%BD%E8%AE%BF%E9%97%AE%E8%AE%BE%E5%A4%87%E4%B8%8A%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>目录树里的一个目录，设备挂上去以后，里面的文件就从这里露出来</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%89%87%E5%8C%BA%E9%87%8C%E7%9A%84%E5%88%86%E5%8C%BA%E8%A1%A8%E5%92%8C%E6%8C%82%E8%BD%BD%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%8C%E5%AE%83%E6%8F%8F%E8%BF%B0%E7%9A%84%E6%98%AF%E7%9B%98%E6%80%8E%E4%B9%88%E5%88%86%E5%8C%BA%EF%BC%8C%E4%B8%8D%E8%B4%9F%E8%B4%A3%E6%8A%8A%E8%AE%BE%E5%A4%87%E6%8E%A5%E5%88%B0%E7%9B%AE%E5%BD%95%E6%A0%91%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>硬盘上的第一个扇区，记录分区表</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fdev%2Fsda1%20%E6%98%AF%E8%AE%BE%E5%A4%87%E6%96%87%E4%BB%B6%EF%BC%88%E7%9B%98%E4%B8%8A%E7%9A%84%E4%B8%80%E4%B8%AA%E5%88%86%E5%8C%BA%EF%BC%89%EF%BC%8C%E6%98%AF%E2%80%9C%E8%A6%81%E6%8C%82%E7%9A%84%E4%B8%9C%E8%A5%BF%E2%80%9D%EF%BC%9B%E6%8C%82%E8%BD%BD%E7%82%B9%E6%98%AF%E2%80%9C%E6%8C%82%E5%88%B0%E5%93%AA%E9%87%8C%E2%80%9D%EF%BC%8C%E4%B8%A4%E8%80%85%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>磁盘分区的名字，比如 /dev/sda1</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fetc%2Ffstab%20%E8%AE%B0%E5%BD%95%E7%9A%84%E6%98%AF%E5%BC%80%E6%9C%BA%E6%97%B6%E8%87%AA%E5%8A%A8%E6%8C%82%E8%BD%BD%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E5%AE%83%E5%86%99%E7%9A%84%E6%98%AF%E2%80%9C%E5%93%AA%E4%B8%AA%E8%AE%BE%E5%A4%87%E6%8C%82%E5%88%B0%E5%93%AA%E4%B8%AA%E7%9B%AE%E5%BD%95%E2%80%9D%EF%BC%8C%E5%AE%83%E6%9C%AC%E8%BA%AB%E4%B8%8D%E6%98%AF%E6%8C%82%E8%BD%BD%E7%82%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>/etc/fstab 这个文件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-h%22%5D" data-explain="df%20%E9%BB%98%E8%AE%A4%E6%8C%89%201K%20%E5%9D%97%E6%8A%A5%E6%95%B0%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%98%AF%E4%B8%80%E4%B8%B2%E6%B2%A1%E6%A6%82%E5%BF%B5%E7%9A%84%E5%A4%A7%E6%95%B0%EF%BC%9B-h%20%E6%8D%A2%E6%88%90%201K%E3%80%81234M%E3%80%8198G%20%E8%BF%99%E7%A7%8D%E5%B8%A6%E5%8D%95%E4%BD%8D%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E4%B8%80%E7%9C%BC%E8%83%BD%E7%9C%8B%E5%87%BA%E6%BB%A1%E6%B2%A1%E6%BB%A1%E3%80%82df%20%E7%BB%9F%E8%AE%A1%E7%9A%84%E6%98%AF%E5%B7%B2%E6%8C%82%E8%BD%BD%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9F%90%E4%B8%AA%E7%9B%AE%E5%BD%95%E9%87%8C%E6%96%87%E4%BB%B6%E7%9A%84%E6%80%BB%E5%92%8C%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E5%92%8C%20du%20%E4%B8%8D%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 df 用人能读的单位（K、M、G）显示容量，补全参数：</div>
+  <pre class="ex-code"><code>df ____ /</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>h 来自 human-readable，一个短横杠加一个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E2%80%9C%E6%95%B4%E7%9B%98%E4%B8%8D%E5%B8%A6%E6%95%B0%E5%AD%97%E3%80%81%E5%88%86%E5%8C%BA%E5%B8%A6%E6%95%B0%E5%AD%97%E2%80%9D%EF%BC%9Asda%20%E6%98%AF%E7%9B%98%EF%BC%8Csda1%E3%80%81sda2%E3%80%81sda3%20%E6%98%AF%E5%AE%83%E4%B8%8A%E9%9D%A2%E7%9A%84%E5%88%86%E5%8C%BA%E3%80%82lsblk%20%E8%BE%93%E5%87%BA%E7%9A%84%E9%82%A3%E6%A3%B5%E6%A0%91%E6%AD%A3%E5%A5%BD%E6%8A%8A%E8%BF%99%E7%A7%8D%E4%BB%8E%E5%B1%9E%E5%85%B3%E7%B3%BB%E7%94%BB%E5%87%BA%E6%9D%A5%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%8B%E7%9B%98%E5%85%88%E7%9C%8B%20lsblk%EF%BC%8C%E7%9C%8B%E7%94%A8%E9%87%8F%E5%86%8D%E7%9C%8B%20df%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/dev/sda 和 /dev/sda1 的关系是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82sd%20%E5%BC%80%E5%A4%B4%E7%9A%84%E5%90%8D%E5%AD%97%E8%A1%A8%E7%A4%BA%20SCSI%E3%80%81SATA%E3%80%81USB%20%E8%BF%99%E7%B1%BB%E7%A3%81%E7%9B%98%EF%BC%8C%E5%AD%97%E6%AF%8D%20a%20%E6%98%AF%E7%AC%AC%E4%B8%80%E5%9D%97%EF%BC%8C%E5%90%8E%E9%9D%A2%E8%B7%9F%E6%95%B0%E5%AD%97%E5%B0%B1%E6%98%AF%E5%88%86%E5%8C%BA%E5%8F%B7%E3%80%82">
+        <span class="k">A</span>
+        <span>sda 是整块磁盘，sda1 是它上面的第一个分区</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%B4%E5%8F%8D%E4%BA%86%E3%80%82%E4%B8%8D%E5%B8%A6%E6%95%B0%E5%AD%97%E7%9A%84%E6%98%AF%E6%95%B4%E5%9D%97%E7%9B%98%EF%BC%8C%E5%B8%A6%E6%95%B0%E5%AD%97%E7%9A%84%E6%98%AF%E7%9B%98%E4%B8%8A%E7%9A%84%E5%88%86%E5%8C%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>sda 是第一个分区，sda1 是整块磁盘</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8C%BA%E5%88%AB%E5%BE%88%E5%A4%A7%EF%BC%9A%E6%95%B4%E5%9D%97%E7%9B%98%E4%B8%8A%E5%8F%AF%E4%BB%A5%E6%9C%89%E5%A5%BD%E5%87%A0%E4%B8%AA%E5%88%86%E5%8C%BA%EF%BC%8C%E5%BE%80%E6%95%B4%E7%9B%98%E4%B8%8A%E5%86%99%E6%95%B0%E6%8D%AE%E4%BC%9A%E6%AF%81%E6%8E%89%E5%88%86%E5%8C%BA%E8%A1%A8%EF%BC%8C%E6%89%80%E4%BB%A5%20df%20%E9%87%8C%E5%87%BA%E7%8E%B0%E7%9A%84%E5%9F%BA%E6%9C%AC%E9%83%BD%E6%98%AF%E5%88%86%E5%8C%BA%E5%90%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>两者是同一块磁盘的两个名字，没有任何区别</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AE%BE%E5%A4%87%E6%96%87%E4%BB%B6%E4%B8%8D%E6%98%AF%E7%94%A8%E8%BD%AF%E9%93%BE%E6%8E%A5%E6%B4%BE%E7%94%9F%E7%9A%84%EF%BC%8C%E5%AE%83%E4%BB%AC%E9%9D%A0%E4%B8%BB%E8%AE%BE%E5%A4%87%E5%8F%B7%E3%80%81%E6%AC%A1%E8%AE%BE%E5%A4%87%E5%8F%B7%E6%89%BE%E5%88%B0%E9%A9%B1%E5%8A%A8%EF%BC%9Blsblk%20%E9%87%8C%E9%82%A3%E8%82%A1%E6%A0%91%E7%8A%B6%E5%85%B3%E7%B3%BB%E6%98%AF%E5%86%85%E6%A0%B8%E7%BB%99%E5%87%BA%E7%9A%84%E8%AE%BE%E5%A4%87%E5%B1%82%E7%BA%A7%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%93%BE%E6%8E%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>sda1 是 sda 的软链接</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="mount%20%E7%9A%84%E7%94%A8%E6%B3%95%E6%98%AF%20mount%20%E8%AE%BE%E5%A4%87%20%E6%8C%82%E8%BD%BD%E7%82%B9%EF%BC%8C%E5%8F%AA%E7%BB%99%E8%AE%BE%E5%A4%87%E7%AD%89%E4%BA%8E%E6%B2%A1%E8%AF%B4%E6%8C%82%E5%88%B0%E5%93%AA%E9%87%8C%EF%BC%8Cmount%20%E4%BC%9A%E6%8A%A5%E5%8F%82%E6%95%B0%E4%B8%8D%E8%B6%B3%E3%80%82%E5%8F%A6%E5%A4%96%20%2Fmnt%2Fusb%20%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E8%A6%81%E4%BA%8B%E5%85%88%E5%AD%98%E5%9C%A8%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%B0%B1%E5%85%88%E7%94%A8%20mkdir%20-p%20%2Fmnt%2Fusb%20%E5%BB%BA%E5%87%BA%E6%9D%A5%E3%80%82%E6%8C%82%E8%BD%BD%E5%B1%9E%E4%BA%8E%E7%AE%A1%E7%90%86%E5%91%98%E6%93%8D%E4%BD%9C%EF%BC%8C%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%AE%A1%E7%90%86%E7%9A%84%E5%AE%9E%E9%AA%8C%E6%9C%BA%E3%80%81CTF%20%E7%8E%AF%E5%A2%83%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E4%B8%8A%E7%BB%83%EF%BC%9B%E5%9C%A8%E5%85%AC%E5%8F%B8%E6%88%96%E5%88%AB%E4%BA%BA%E7%9A%84%E6%9C%BA%E5%99%A8%E4%B8%8A%E9%9A%8F%E6%89%8B%E6%8C%82%E8%BD%BD%E3%80%81%E5%8D%B8%E8%BD%BD%E7%A3%81%E7%9B%98%E5%8F%AF%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%BF%9D%E5%8F%8D%E8%A7%84%E5%AE%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户想把 U 盘挂到 /mnt/usb，只写了设备名就回车，mount 报了参数不足的错。请写出完整命令。</div>
+  <pre class="ex-code"><code>sudo mount /dev/sdb1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo mount /dev/sdb1 /mnt/usb</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="df%20-h%20.%20%E6%89%93%E5%8D%B0%E4%B8%A4%E8%A1%8C%EF%BC%9A%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E8%A1%A8%E5%A4%B4%20Filesystem%20Size%20Used%20Avail%20Use%25%20Mounted%20on%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E6%89%80%E5%9C%A8%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E7%9A%84%E7%9C%9F%E5%AE%9E%E6%95%B0%E6%8D%AE%E3%80%82%E6%89%80%E4%BB%A5%20wc%20-l%20%E5%BE%97%E5%88%B0%202%E3%80%82%E5%A6%82%E6%9E%9C%E8%AE%BE%E5%A4%87%E5%90%8D%E7%89%B9%E5%88%AB%E9%95%BF%EF%BC%8Cdf%20%E5%8F%AF%E8%83%BD%E6%8A%8A%E4%B8%80%E8%A1%8C%E6%8A%98%E6%88%90%E4%B8%A4%E8%A1%8C%EF%BC%8C%E8%BF%99%E6%97%B6%E5%80%99%E6%95%B0%E5%AD%97%E4%BC%9A%E5%8F%98%E6%88%90%203%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9B%B4%E7%A8%B3%E7%9A%84%E7%9C%8B%E6%B3%95%E6%98%AF%E7%9C%8B%E7%AC%AC%E4%B8%80%E5%88%97%E8%AE%BE%E5%A4%87%E5%90%8D%E5%92%8C%E7%AC%AC%206%20%E5%88%97%E6%8C%82%E8%BD%BD%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印什么数字？</div>
+  <pre class="ex-code"><code>df -h . | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>df 的第一行是表头，第二行才是 . 所在文件系统的数据；wc -l 数的是输出行数。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>/etc、/var、/usr、/home、/tmp：五个天天要打交道的目录</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x01-02-five-dirs.sh</span></div>
+    <pre class="code"><code>ls -1d /etc/passwd /etc/os-release /var/log /usr/bin /home /tmp
+stat -c '%a %U' /tmp</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>/etc/passwd
+/etc/os-release
+/var/log
+/usr/bin
+/home
+/tmp
+1777 root</code></div>
+  </div></div>
+  
+  <p class="prose">/etc 放本机配置。这里的文件几乎全是纯文本，改完重启对应服务就生效，所以排查“为什么服务和教程不一样”，第一步就是来这儿看。常见的有 /etc/passwd（用户账号表）、/etc/hosts（本机域名映射）、/etc/os-release（写清发行版名字和版本）、/etc/ssh/sshd_config（SSH 服务的配置）。一条经验：这里的文件由人和包管理器修改，程序运行时不该往这里写东西。</p>
+    <p class="prose">/var 是 variable（可变的）的缩写，放运行过程中不断变化的数据。最要紧的是 /var/log——日志（log，系统和程序运行过程留下的文字记录）都在这儿，出故障第一站就是它。此外 /var/lib 存程序自己的状态数据（数据库文件常常在这下面）、/var/cache 放可以重建的缓存（删了不影响功能）、/var/spool 放排队等处理的任务（打印队列、邮件队列）、/var/www 是 Debian/Ubuntu 系 Web 服务器的默认网站根目录。</p>
+    <p class="prose">/usr 放用户空间的程序、库和文档，通常是整棵树里体积最大的。/usr/bin 是命令本体，/usr/lib 是库文件，/usr/share 放文档、图标、语言包这类与架构无关的数据。还有一个特别的 /usr/local：它留给管理员自己编译安装的软件，结构和 /usr 一样（/usr/local/bin、/usr/local/lib），包管理器不管这里，所以你自己装的东西放它下面既不会和系统包打架，也一眼能认出是自己装的。</p>
+    <p class="prose">/home 放普通用户的主目录（home directory，登录后默认落脚的地方），一人一个，路径是 /home/用户名，比如 /home/kali。家目录里除了个人文件，还藏着 .bashrc、.ssh 这些以点开头的配置文件；删用户时如果连家目录一起删，这些就全没了。管理员的主目录是 /root，不在 /home 里，因为它要在 /home 还没挂载好时就能用。</p>
+    <p class="prose">/tmp 是 temporary 的缩写，放临时文件。它的权限数字是 1777：三个 7 表示所有人可读、可写、可进入，最前面那个 1 是粘滞位（sticky bit，一个额外保护标记）——目录虽然谁都能写，但每个人只能删自己创建的文件，删不掉别人的。很多机器把 /tmp 做成 tmpfs 或者在开机时清理，所以别把要留的东西放这儿，备份更不行。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>配置在 /etc，日志在 /var/log，程序在 /usr/bin，个人文件在 /home/用户名，临时文件在 /tmp</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/var 下还有 /var/lib（程序状态）、/var/cache（可重建的缓存）、/var/spool（队列）、/var/www（网站根目录）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/usr/local 放自己装的软件，不受包管理器管；发行版装的东西在 /usr/bin、/usr/lib、/usr/share</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/tmp 权限是 1777（粘滞位），谁都能写但只能删自己的文件，很多机器重启会清空</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%EF%BC%9A%E4%BC%9A%E4%B8%8D%E6%96%AD%E9%95%BF%E5%A4%A7%E3%80%81%E5%8F%88%E5%BF%85%E9%A1%BB%E7%95%99%E4%B8%8B%E6%9D%A5%E7%9A%84%E4%B8%9C%E8%A5%BF%E6%94%BE%20%2Fvar%EF%BC%8C%E6%97%A5%E5%BF%97%E5%B0%B1%E6%98%AF%E5%85%B8%E5%9E%8B%E3%80%82%E6%8E%92%E6%9F%A5%E6%9C%8D%E5%8A%A1%E8%B5%B7%E4%B8%8D%E6%9D%A5%EF%BC%8C%E5%85%88%20tail%20%2Fvar%2Flog%20%E4%B8%8B%E5%AF%B9%E5%BA%94%E7%9A%84%E6%97%A5%E5%BF%97%E6%96%87%E4%BB%B6%EF%BC%8C%E6%AF%94%E5%8F%8D%E5%A4%8D%E7%8C%9C%E5%BF%AB%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">程序运行留下的日志，按 FHS 应该去哪个目录找？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%97%A5%E5%BF%97%E5%B1%9E%E4%BA%8E%E2%80%9C%E8%BF%90%E8%A1%8C%E4%B8%AD%E4%B8%8D%E6%96%AD%E5%8F%98%E5%8C%96%E7%9A%84%E6%95%B0%E6%8D%AE%E2%80%9D%EF%BC%8C%E8%BF%99%E4%B8%80%E7%B1%BB%E7%BB%9F%E4%B8%80%E5%BD%92%20%2Fvar%EF%BC%8C%E5%85%B7%E4%BD%93%E5%88%B0%E6%97%A5%E5%BF%97%E5%B0%B1%E6%98%AF%20%2Fvar%2Flog%E3%80%82">
+        <span class="k">A</span>
+        <span>/var/log</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fetc%20%E6%94%BE%E7%9A%84%E6%98%AF%E7%A8%8B%E5%BA%8F%E5%90%AF%E5%8A%A8%E6%97%B6%E8%AF%BB%E5%8F%96%E7%9A%84%E9%85%8D%E7%BD%AE%EF%BC%8C%E7%94%A8%E6%9D%A5%E5%86%B3%E5%AE%9A%E7%A8%8B%E5%BA%8F%E6%80%8E%E4%B9%88%E8%B7%91%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%A0%86%E7%A7%AF%E8%BF%90%E8%A1%8C%E8%BF%87%E7%A8%8B%E4%BA%A7%E7%94%9F%E7%9A%84%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">B</span>
+        <span>/etc/log</span>
+      </button><button class="opt" data-ok="0" data-why="%2Ftmp%20%E6%98%AF%E4%B8%B4%E6%97%B6%E7%9B%AE%E5%BD%95%EF%BC%8C%E9%87%8D%E5%90%AF%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%B8%85%E7%A9%BA%EF%BC%8C%E6%8A%8A%E6%97%A5%E5%BF%97%E6%94%BE%E8%BF%99%E9%87%8C%E7%AD%89%E4%BA%8E%E4%B8%BB%E5%8A%A8%E4%B8%A2%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>/tmp/log</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fusr%20%E6%94%BE%E7%9A%84%E6%98%AF%E7%A8%8B%E5%BA%8F%E3%80%81%E5%BA%93%E5%92%8C%E5%8F%AA%E8%AF%BB%E6%96%87%E6%A1%A3%EF%BC%8C%E5%8E%9F%E5%88%99%E4%B8%8A%E6%98%AF%E5%8F%AA%E8%AF%BB%E5%8C%BA%E5%9F%9F%EF%BC%8C%E4%B8%8D%E8%AF%A5%E5%BE%80%E9%87%8C%E5%86%99%E8%BF%90%E8%A1%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>/usr/log</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E2%80%9C%E8%87%AA%E5%B7%B1%E8%A3%85%E7%9A%84%E2%80%9D%E5%92%8C%E2%80%9C%E5%8C%85%E7%AE%A1%E7%90%86%E5%99%A8%E8%A3%85%E7%9A%84%E2%80%9D%E5%88%86%E5%BC%80%E6%98%AF%20Linux%20%E7%9A%84%E5%A5%BD%E4%B9%A0%E6%83%AF%EF%BC%9A%E7%B3%BB%E7%BB%9F%E5%8C%85%E7%88%B1%E8%A3%85%E5%93%AA%E8%A3%85%E5%93%AA%EF%BC%8C%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%BC%96%E8%AF%91%E7%9A%84%E4%B8%9C%E8%A5%BF%E7%BB%9F%E4%B8%80%E8%BF%9B%20%2Fusr%2Flocal%EF%BC%8C%E4%BB%A5%E5%90%8E%E8%A6%81%E6%B8%85%E7%90%86%E3%80%81%E8%A6%81%E4%BF%9D%E7%95%99%E3%80%81%E8%A6%81%E5%AF%B9%E6%AF%94%EF%BC%8C%E4%B8%80%E7%9C%BC%E5%B0%B1%E5%88%86%E5%BE%97%E6%B8%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/usr/local 这个目录是干什么用的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E7%9A%84%E7%BB%93%E6%9E%84%E5%92%8C%20%2Fusr%20%E4%B8%80%E6%A0%B7%EF%BC%88bin%E3%80%81lib%E3%80%81share%EF%BC%89%EF%BC%8C%E4%B8%93%E9%97%A8%E7%95%99%E7%BB%99%E7%AE%A1%E7%90%86%E5%91%98%E8%87%AA%E5%B7%B1%E8%A3%85%E7%9A%84%E8%BD%AF%E4%BB%B6%EF%BC%8C%E5%8D%87%E7%BA%A7%E7%B3%BB%E7%BB%9F%E6%97%B6%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%8A%A8%E5%88%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>放自己手动安装的软件，不归发行版的包管理器管</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%85%8D%E7%BD%AE%E5%9C%A8%20%2Fetc%EF%BC%9B%2Fusr%2Flocal%20%E9%87%8C%E6%94%BE%E7%9A%84%E6%98%AF%E7%A8%8B%E5%BA%8F%E5%92%8C%E5%BA%93%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%85%8D%E7%BD%AE%E6%96%87%E6%9C%AC%E3%80%82">
+        <span class="k">B</span>
+        <span>放本机的配置文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20%2Fboot%20%E7%9A%84%E8%81%8C%E8%B4%A3%EF%BC%8C%2Fusr%2Flocal%20%E8%B7%9F%E5%BC%80%E6%9C%BA%E5%BC%95%E5%AF%BC%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>放内核和启动引导文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E5%9C%A8%20%2Ftmp%EF%BC%9B%2Fusr%2Flocal%20%E9%87%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%E6%98%AF%E9%95%BF%E6%9C%9F%E7%95%99%E7%9D%80%E7%9A%84%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%87%AA%E5%8A%A8%E6%B8%85%E7%90%86%E3%80%82">
+        <span class="k">D</span>
+        <span>放临时文件，重启就清空</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2Fetc%22%5D" data-explain="%2Fetc%20%E5%8E%86%E6%9D%A5%E6%98%AF%E6%94%BE%E6%9C%AC%E6%9C%BA%E9%85%8D%E7%BD%AE%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E5%90%8D%E5%AD%97%E6%9D%A5%E8%87%AA%20etcetera%EF%BC%88%E6%8B%89%E4%B8%81%E8%AF%AD%E2%80%9C%E5%85%B6%E4%BB%96%E6%9D%82%E9%A1%B9%E2%80%9D%EF%BC%89%E3%80%82%E5%B8%B8%E8%A7%81%E7%9A%84%E9%83%BD%E5%9C%A8%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%9A%2Fetc%2Fpasswd%20%E8%B4%A6%E5%8F%B7%E8%A1%A8%E3%80%81%2Fetc%2Fhosts%20%E5%9F%9F%E5%90%8D%E6%98%A0%E5%B0%84%E3%80%81%2Fetc%2Fos-release%20%E5%8F%91%E8%A1%8C%E7%89%88%E4%BF%A1%E6%81%AF%E3%80%81%2Fetc%2Fssh%2Fsshd_config%20SSH%20%E6%9C%8D%E5%8A%A1%E9%85%8D%E7%BD%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务器的配置按 FHS 放在哪个顶层目录？把它补进命令里：</div>
+  <pre class="ex-code"><code>ls -1d ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个字符，全小写，来自 etcetera（“等等”）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1777%20root" data-explain="1777%20%E9%87%8C%E7%9A%84%20777%20%E8%A1%A8%E7%A4%BA%E5%B1%9E%E4%B8%BB%E3%80%81%E5%90%8C%E7%BB%84%E7%94%A8%E6%88%B7%E3%80%81%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E8%AF%BB%E3%80%81%E5%86%99%E3%80%81%E8%BF%9B%E5%85%A5%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%EF%BC%9B%E6%9C%80%E5%89%8D%E9%9D%A2%E7%9A%84%201%20%E6%98%AF%E7%B2%98%E6%BB%9E%E4%BD%8D%E3%80%82%E7%B2%98%E6%BB%9E%E4%BD%8D%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E9%99%90%E5%88%B6%E5%88%A0%E9%99%A4%EF%BC%9A%E7%9B%AE%E5%BD%95%E8%B0%81%E9%83%BD%E8%83%BD%E5%86%99%EF%BC%8C%E4%BD%86%E6%AF%8F%E4%B8%AA%E4%BA%BA%E5%8F%AA%E8%83%BD%E5%88%A0%E8%87%AA%E5%B7%B1%E5%88%9B%E5%BB%BA%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82%E5%B1%9E%E4%B8%BB%E6%98%AF%20root%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BB%BB%E4%BD%95%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E5%BE%80%20%2Ftmp%20%E6%94%BE%E6%96%87%E4%BB%B6%EF%BC%8C%E5%8D%B4%E4%B8%8D%E8%83%BD%E5%88%A0%E5%88%AB%E4%BA%BA%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>stat -c '%a %U' /tmp</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>%a 是八进制权限，%U 是属主名字；/tmp 是所有人都能写的地方。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%2Fva%20%E5%9C%A8%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%8B%E5%B9%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%8F%98%E5%8C%96%E6%95%B0%E6%8D%AE%E7%9B%AE%E5%BD%95%E7%9A%84%E5%90%8D%E5%AD%97%E6%98%AF%20%2Fvar%EF%BC%8C%E6%97%A5%E5%BF%97%E5%9C%A8%20%2Fvar%2Flog%E3%80%82%E5%B0%91%E4%B8%80%E4%B8%AA%20r%EF%BC%8C%E8%B7%AF%E5%BE%84%E5%B0%B1%E6%8C%87%E5%90%91%E4%BA%86%E5%88%AB%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E6%89%80%E4%BB%A5%20ls%20%E6%8A%A5%20No%20such%20file%20or%20directory%EF%BC%88%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E6%88%96%E7%9B%AE%E5%BD%95%EF%BC%89%E3%80%82%E6%95%B2%E9%95%BF%E8%B7%AF%E5%BE%84%E6%97%B6%E7%94%A8%20Tab%20%E8%A1%A5%E5%85%A8%EF%BC%8C%E8%AE%A9%20shell%20%E5%B8%AE%E4%BD%A0%E8%A1%A5%E5%AD%97%E6%AF%8D%EF%BC%8C%E8%BF%99%E7%B1%BB%E6%89%8B%E6%BB%91%E5%9F%BA%E6%9C%AC%E5%8F%AF%E4%BB%A5%E9%81%BF%E5%85%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想看日志目录，路径少写了一个字母，结果报 No such file or directory。写出正确命令。</div>
+  <pre class="ex-code"><code>ls /va/log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ls /var/log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2Fetc%2Fos-release" data-explain="find%20%E4%BB%8E%20%2Fetc%20%E8%BF%99%E4%B8%80%E5%B1%82%E5%BC%80%E5%A7%8B%E6%89%BE%EF%BC%8C%E5%90%8D%E5%AD%97%E6%AD%A3%E5%A5%BD%E6%98%AF%20os-release%20%E7%9A%84%E6%9D%A1%E7%9B%AE%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E6%98%AF%20%2Fetc%2Fos-release%E3%80%82%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E9%87%8C%E5%86%99%E7%9D%80%E5%8F%91%E8%A1%8C%E7%89%88%E5%90%8D%E5%AD%97%E5%92%8C%E7%89%88%E6%9C%AC%EF%BC%88PRETTY_NAME%3D...%EF%BC%89%EF%BC%8C%E6%8D%A2%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%83%B3%E7%9F%A5%E9%81%93%E5%AE%83%E6%98%AF%E4%BB%80%E4%B9%88%E7%B3%BB%E7%BB%9F%EF%BC%8C%E7%9C%8B%E4%B8%80%E7%9C%BC%E5%AE%83%E5%B0%B1%E5%A4%9F%E4%BA%86%E3%80%82%E6%B3%A8%E6%84%8F%20find%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%98%AF%E2%80%9C%E8%B5%B7%E7%82%B9%E8%B7%AF%E5%BE%84%20%2B%20%E5%90%8D%E5%AD%97%E2%80%9D%E6%8B%BC%E8%B5%B7%E6%9D%A5%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%80%E5%AE%9A%E5%B8%A6%20%2Fetc%20%E8%BF%99%E4%B8%AA%E5%89%8D%E7%BC%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>find /etc -maxdepth 1 -name 'os-release'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-maxdepth 1 表示只在这一层找、不进子目录；-name 后面是要匹配的名字。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>/proc、/sys、/dev：内核现场与设备文件</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x01-03-proc-dev.sh</span></div>
+    <pre class="code"><code>ls -1d /proc/version /proc/cpuinfo /proc/meminfo /proc/1
+test -c /dev/null &amp;&amp; echo character-device
+wc -c &lt; /dev/null</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>/proc/version
+/proc/cpuinfo
+/proc/meminfo
+/proc/1
+character-device
+0</code></div>
+  </div></div>
+  
+  <p class="prose">普通目录里的文件存在磁盘上，读写都是和磁盘打交道。/proc 和 /sys 不是这样：它们是虚拟文件系统（virtual filesystem，内容由内核在你读取的那一刻现场生成，不对应磁盘上的真实文件），所以 df 里显示的容量是 0，你也不能往里面存东西——重启之后你说的每一句都没留下。</p>
+    <p class="prose">/proc 是看进程和系统现场的地方。/proc/version 是内核版本，/proc/cpuinfo 是 CPU 信息，/proc/meminfo 是内存用量，/proc/&lt;PID&gt; 是每个进程一个目录（PID 就是进程号），里面的 cmdline 是启动这个进程的命令、status 是它的状态；/proc/mounts 是内核视角的当前挂载表，df 的数据就是从这类地方读出来的。/proc/sys 下则是可调的内核参数。</p>
+    <p class="prose">/sys 是设备与驱动的树状视图，网卡在 /sys/class/net、块设备在 /sys/block。改 /proc/sys 或 /sys 下的值是临时生效，重启就恢复原样；要长期生效得写进 /etc 下的配置文件（比如 /etc/sysctl.d/ 里的 .conf），这正好是“配置放 /etc”的又一个例子。这些值直接影响内核行为，只在自己的实验机上动，别在生产机器上试。</p>
+    <p class="prose">/dev 里是设备文件（device file，把硬件也当成文件来读写）。名字能看出类型：/dev/sda 是整块盘、/dev/sda1 是分区、/dev/tty 是终端、/dev/null 是“黑洞”（写进去的东西全被丢掉，读它永远是空的）、/dev/zero 读出来是无穷的零字节。ls -l 看第一列，c 开头是字符设备（一个字节一个字节读写），b 开头是块设备（按块读写）。这些文件不占磁盘空间，靠主设备号、次设备号去找对应的驱动。</p>
+    <p class="prose">顺手一个实用技巧：命令输出太多又不想看，写 &gt; /dev/null 就扔掉了；连报错一起扔写 &gt; /dev/null 2&gt;&amp;1。这不是删除文件，只是把输出导向那个黑洞设备，命令照样执行，退出码照样能用来判断成功失败。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/proc、/sys 是虚拟文件系统：内容由内核实时生成、不占磁盘、不能当存储用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/proc/version 内核版本、/proc/cpuinfo CPU、/proc/meminfo 内存、/proc/&lt;PID&gt; 进程目录、/proc/mounts 挂载表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/dev 里是设备文件：c 开头字符设备（/dev/null、/dev/zero），b 开头块设备（/dev/sda）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改 /proc/sys、/sys 下的值只是临时生效，长期生效要写 /etc 下的配置文件</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%A4%E6%9D%A1%EF%BC%9A%2Fproc%20%E5%92%8C%20%2Fsys%20%E7%9A%84%E5%86%85%E5%AE%B9%E6%98%AF%E2%80%9C%E7%8E%B0%E5%9C%BA%E7%94%9F%E6%88%90%E2%80%9D%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%20df%20%E9%87%8C%E5%AE%83%E4%BB%AC%E7%9A%84%E5%AE%B9%E9%87%8F%E6%98%AF%200%EF%BC%9B%E5%BE%80%E9%87%8C%E9%9D%A2%E5%86%99%E6%96%87%E4%BB%B6%E6%98%AF%E7%99%BD%E8%B4%B9%E5%8A%9B%E6%B0%94%EF%BC%8C%E9%87%8D%E5%90%AF%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E5%89%A9%E3%80%82%E6%83%B3%E7%9F%A5%E9%81%93%E7%B3%BB%E7%BB%9F%E7%8A%B6%E6%80%81%EF%BC%8C%E8%AF%BB%E5%AE%83%E4%BB%AC%EF%BC%9B%E6%83%B3%E5%AD%98%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%8E%BB%20%2Fvar%20%E6%88%96%20%2Fhome%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/proc 目录最大的特点是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E6%98%AF%E8%99%9A%E6%8B%9F%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%EF%BC%8C%E4%BD%A0%E8%AF%BB%E5%88%B0%E7%9A%84%E6%AF%8F%E4%B8%AA%E6%95%B0%E5%AD%97%E9%83%BD%E6%98%AF%E5%86%85%E6%A0%B8%E5%BD%93%E5%9C%BA%E7%BB%99%E5%87%BA%E7%9A%84%EF%BC%8C%E9%87%8D%E5%90%AF%E5%90%8E%E4%B8%80%E5%88%87%E9%87%8D%E6%96%B0%E7%94%9F%E6%88%90%E3%80%82">
+        <span class="k">A</span>
+        <span>内容由内核实时生成，不真正占磁盘空间</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%AA%E4%BA%BA%E6%96%87%E4%BB%B6%E5%9C%A8%20%2Fhome%2F%E7%94%A8%E6%88%B7%E5%90%8D%20%E4%B8%8B%EF%BC%9B%2Fproc%20%E9%87%8C%E8%B7%9F%E7%94%A8%E6%88%B7%E6%96%87%E6%A1%A3%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>存放所有用户的个人文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E7%A7%BB%E5%8A%A8%E8%AE%BE%E5%A4%87%E9%BB%98%E8%AE%A4%E6%8C%82%E5%9C%A8%20%2Fmedia%20%E6%88%96%20%2Fmnt%20%E4%B8%8B%E9%9D%A2%EF%BC%8C%E4%B8%8D%E6%98%AF%20%2Fproc%E3%80%82">
+        <span class="k">C</span>
+        <span>是插入 U 盘后默认挂载的位置</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9A%2Fproc%20%E9%87%8C%E7%9A%84%E6%9D%A1%E7%9B%AE%E7%94%B1%E5%86%85%E6%A0%B8%E7%94%9F%E6%88%90%EF%BC%8C%E4%BD%A0%E6%97%A2%E4%B8%8D%E8%83%BD%E9%9A%8F%E4%BE%BF%E6%96%B0%E5%BB%BA%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%83%BD%E5%BD%93%E6%99%AE%E9%80%9A%E7%9B%AE%E5%BD%95%E5%BE%80%E9%87%8C%E5%A1%9E%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">D</span>
+        <span>里面的文件只能由管理员手动创建</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="character-device" data-explain="%2Fdev%2Fnull%20%E6%98%AF%E5%AD%97%E7%AC%A6%E8%AE%BE%E5%A4%87%EF%BC%88c%20%E5%BC%80%E5%A4%B4%EF%BC%89%EF%BC%8Ctest%20-c%20%E5%88%A4%E6%96%AD%E6%88%90%E7%AB%8B%E3%80%81%E8%BF%94%E5%9B%9E%E6%88%90%E5%8A%9F%EF%BC%8C%E4%BA%8E%E6%98%AF%20%26%26%20%E5%90%8E%E9%9D%A2%E7%9A%84%20echo%20%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%89%93%E5%8D%B0%20character-device%E3%80%82%26%26%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E5%89%8D%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%88%90%E5%8A%9F%EF%BC%88%E9%80%80%E5%87%BA%E7%A0%81%E4%B8%BA%200%EF%BC%89%E6%89%8D%E6%8E%A5%E7%9D%80%E5%81%9A%E5%90%8E%E4%B8%80%E4%BB%B6%E4%BA%8B%E2%80%9D%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%86%99%E6%B3%95%E5%9C%A8%E5%90%8E%E9%9D%A2%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E4%BC%9A%E4%B8%80%E7%9B%B4%E7%94%A8%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>test -c /dev/null &amp;&amp; echo character-device</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>test -c 判断一个文件是不是字符设备；&amp;&amp; 表示前面成功才执行后面。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2Fdev%2Fnull%22%5D" data-explain="%2Fdev%2Fnull%20%E6%8E%A5%E5%8F%97%E4%BB%BB%E4%BD%95%E5%86%99%E5%85%A5%E5%B9%B6%E7%AB%8B%E5%8D%B3%E4%B8%A2%E5%BC%83%EF%BC%8C%E8%AF%BB%E5%AE%83%E6%B0%B8%E8%BF%9C%E6%98%AF%E7%A9%BA%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%20%3E%20%2Fdev%2Fnull%20%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%BE%93%E5%87%BA%E6%89%94%E8%BF%9B%E5%9E%83%E5%9C%BE%E6%A1%B6%E3%80%82%E8%A6%81%E8%BF%9E%E9%94%99%E8%AF%AF%E4%BF%A1%E6%81%AF%E4%B8%80%E8%B5%B7%E4%B8%A2%E6%8E%89%EF%BC%8C%E5%86%99%20%3E%20%2Fdev%2Fnull%202%3E%261%E3%80%82%E6%B3%A8%E6%84%8F%E5%91%BD%E4%BB%A4%E6%9C%AC%E8%BA%AB%E7%85%A7%E6%A0%B7%E6%89%A7%E8%A1%8C%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%E4%B9%9F%E7%85%A7%E6%A0%B7%E8%83%BD%E5%88%A4%E6%96%AD%E6%88%90%E8%B4%A5%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%BD%A0%E7%9C%8B%E4%B8%8D%E8%A7%81%E8%BE%93%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想执行一条命令但完全不要它的输出，把输出丢进哪个设备？补全：</div>
+  <pre class="ex-code"><code>ls / &gt; ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>在 /dev 下面，名字是英文“空”的意思。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2Fproc%2Fself%0A%2Fproc%2Fmounts" data-explain="%2Fproc%2Fself%20%E6%98%AF%E4%B8%AA%E5%B7%A7%E5%A6%99%E7%9A%84%E5%BF%AB%E6%8D%B7%E6%96%B9%E5%BC%8F%EF%BC%9A%E8%B0%81%E5%9C%A8%E8%AF%BB%E5%AE%83%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%8C%87%E5%90%91%E8%B0%81%E8%87%AA%E5%B7%B1%E7%9A%84%E8%BF%9B%E7%A8%8B%E7%9B%AE%E5%BD%95%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BD%A0%E6%89%A7%E8%A1%8C%20ls%20%E6%97%B6%E5%AE%83%E6%8C%87%E5%90%91%E7%9A%84%E5%B0%B1%E6%98%AF%E4%BD%A0%E8%BF%99%E4%B8%AA%20ls%20%E8%BF%9B%E7%A8%8B%E3%80%82%2Fproc%2Fmounts%20%E6%98%AF%E5%86%85%E6%A0%B8%E8%A7%86%E8%A7%92%E7%9A%84%E5%BD%93%E5%89%8D%E6%8C%82%E8%BD%BD%E8%A1%A8%EF%BC%8Cdf%20%E5%92%8C%20mount%20%E7%9C%8B%E5%88%B0%E7%9A%84%E4%B8%9C%E8%A5%BF%E9%83%BD%E6%BA%90%E8%87%AA%E8%BF%99%E9%87%8C%E3%80%82%E4%B8%A4%E4%B8%AA%E6%9D%A1%E7%9B%AE%E9%83%BD%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E5%90%84%E6%89%93%E5%8D%B0%E4%B8%80%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>ls -1d /proc/self /proc/mounts</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-1 一行一个，-d 只看这两个条目本身。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="verison%20%E6%98%AF%20version%20%E7%9A%84%E5%AD%97%E6%AF%8D%E5%86%99%E9%94%99%E4%BA%86%EF%BC%8C%2Fproc%20%E9%87%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E6%9D%A1%E7%9B%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%A5%20No%20such%20file%20or%20directory%E3%80%82%E6%8B%BF%E4%B8%8D%E5%87%86%E5%90%8D%E5%AD%97%E6%97%B6%E5%85%88%E5%88%97%E4%B8%80%E4%B8%8B%EF%BC%9Als%20%2Fproc%20%7C%20grep%20ver%EF%BC%8C%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%E7%9C%9F%E6%AD%A3%E7%9A%84%20version%20%E5%92%8C%20version_signature%E3%80%82%E6%8B%BC%E9%94%99%E8%B7%AF%E5%BE%84%E6%AF%94%E6%8B%BC%E9%94%99%E5%91%BD%E4%BB%A4%E6%9B%B4%E9%9A%BE%E5%8F%91%E7%8E%B0%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%B8%8D%E4%BC%9A%E6%8F%90%E7%A4%BA%20command%20not%20found%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想读内核版本文件，命令里的文件名拼错了，报 No such file or directory。写出正确命令。</div>
+  <pre class="ex-code"><code>cat /proc/verison</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cat /proc/version</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%B4%E6%97%B6%E8%B0%83%E5%8F%82%E7%94%A8%20%2Fproc%2Fsys%20%E6%88%96%20sysctl%20%E5%91%BD%E4%BB%A4%EF%BC%8C%E9%AA%8C%E8%AF%81%E6%B2%A1%E9%97%AE%E9%A2%98%E5%90%8E%E5%86%99%E8%BF%9B%20%2Fetc%2Fsysctl.d%2F%20%E4%B8%8B%E7%9A%84%20.conf%20%E6%96%87%E4%BB%B6%E6%89%8D%E8%83%BD%E9%95%BF%E6%9C%9F%E7%94%9F%E6%95%88%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%20FHS%20%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8A%8A%E9%85%8D%E7%BD%AE%E7%BB%9F%E4%B8%80%E6%94%BE%20%2Fetc%EF%BC%9A%E8%A6%81%E7%95%99%E4%BD%8F%E7%9A%84%E8%AE%BE%E7%BD%AE%E5%86%99%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B8%8D%E5%86%99%E5%85%A5%E6%96%87%E4%BB%B6%E7%9A%84%E4%B8%9C%E8%A5%BF%E9%87%8D%E5%90%AF%E5%B0%B1%E5%BD%92%E9%9B%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">直接改 /proc/sys 下面的值（比如关掉 IP 转发），这种改动什么时候失效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%2Fproc%20%E6%98%AF%E5%86%85%E6%A0%B8%E7%9A%84%E8%BF%90%E8%A1%8C%E7%8A%B6%E6%80%81%EF%BC%8C%E7%A3%81%E7%9B%98%E4%B8%8A%E5%B9%B6%E6%B2%A1%E6%9C%89%E5%AD%98%E4%B8%80%E4%BB%BD%EF%BC%8C%E9%87%8D%E5%90%AF%E5%90%8E%E5%86%85%E6%A0%B8%E6%8C%89%E5%90%AF%E5%8A%A8%E6%97%B6%E7%9A%84%E9%BB%98%E8%AE%A4%E5%80%BC%E9%87%8D%E6%96%B0%E7%94%9F%E6%88%90%E3%80%82">
+        <span class="k">A</span>
+        <span>重启就没了，要长期生效得写进 /etc 下的配置文件</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fproc%20%E6%98%AF%E8%99%9A%E6%8B%9F%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%EF%BC%8C%E4%B8%8D%E5%86%99%E7%A3%81%E7%9B%98%EF%BC%8C%E6%89%80%E4%BB%A5%E6%94%B9%E5%AE%8C%E7%9A%84%E5%80%BC%E7%95%99%E4%B8%8D%E8%BF%87%E4%B8%80%E6%AC%A1%E9%87%8D%E5%90%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>永久生效，因为 /proc 会把值存到磁盘上</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E5%86%85%E6%A0%B8%E5%8F%82%E6%95%B0%E6%9C%89%E9%A3%8E%E9%99%A9%E4%BD%86%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%BF%85%E5%B4%A9%EF%BC%8C%E5%BE%88%E5%A4%9A%E5%8F%82%E6%95%B0%E6%94%B9%E4%BA%86%E5%8F%AA%E6%98%AF%E7%AB%8B%E5%8D%B3%E6%8C%89%E6%96%B0%E5%80%BC%E5%B7%A5%E4%BD%9C%EF%BC%9B%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%A3%8E%E9%99%A9%E6%98%AF%E6%94%B9%E9%94%99%E4%BA%86%E5%BD%B1%E5%93%8D%E7%BD%91%E7%BB%9C%E6%88%96%E6%9C%8D%E5%8A%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>改完立刻导致系统崩溃</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%87%E4%BB%B6%E8%B0%81%E9%83%BD%E8%83%BD%E8%AF%BB%EF%BC%8C%E5%86%99%E5%85%A5%E6%89%8D%E9%9C%80%E8%A6%81%E7%AE%A1%E7%90%86%E5%91%98%E6%9D%83%E9%99%90%EF%BC%9B%E8%80%8C%E4%B8%94%E2%80%9C%E8%83%BD%E6%94%B9%E2%80%9D%E5%92%8C%E2%80%9C%E6%94%B9%E4%BA%86%E8%AE%B0%E5%BE%97%E4%BD%8F%E2%80%9D%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>只有管理员能看到这些文件，改不了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>绝对路径与相对路径：把话说全和说半句</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x01-04-path.sh</span></div>
+    <pre class="code"><code>cd /usr/share
+pwd
+cd ../lib
+pwd
+cd .
+pwd
+cd /
+cd etc
+pwd</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>/usr/share
+/usr/lib
+/usr/lib
+/etc</code></div>
+  </div></div>
+  
+  <p class="prose">路径（path）就是用斜杠串起来的一串目录名，用来说明一个文件在树上哪个位置，例如 /etc/ssh/sshd_config。中间的斜杠只是分隔符，把每一层分开。</p>
+    <p class="prose">绝对路径（absolute path）一定以 / 开头，从根目录一路写下来。不管你现在站在哪个目录里，/etc 指的都是同一个地方，这是它最大的好处：写在哪里都成立，脚本里用它最稳。</p>
+    <p class="prose">相对路径（relative path）不以 / 开头，它的起点是你当前所在的目录。所以同一个相对路径，换个位置就指向别处。脚本里少用相对路径，就是因为一旦当前目录变了，它指向的东西跟着变，这种 bug 很难查。</p>
+    <p class="prose">两个特殊符号要记牢：. 表示当前目录，.. 表示上一级目录。cd .. 就是往上退一层；cd . 什么也不做，因为目标就是原地。连写可以一次退多层：cd ../.. 是往上两层。</p>
+    <p class="prose">还有一个 ~ 波浪号，代表当前用户的主目录。登录管理员时它展开是 /root，登录普通用户 kali 时展开是 /home/kali。它不是真实存在的目录名，而是 shell（把你敲的命令翻译给系统执行的那个程序）在把命令交出去之前替换掉的一个记号，所以 echo ~ 就能看到它展开成了什么。</p>
+    <p class="prose">判断口诀一句话：以 / 开头的就是绝对路径，其余都是相对路径（包括以 .、..、~ 开头的写法）。pwd 打印当前所在的绝对路径，cd 负责切换，切不进去时会报 No such file or directory。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>绝对路径以 / 开头，任何位置含义都相同；相对路径不以 / 开头，从当前目录开始算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>. 是当前目录，.. 是上一级，~ 是当前用户主目录（管理员 /root，普通用户在 /home/用户名）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>pwd 打印当前所在的绝对路径，cd 切换目录，路径不存在时不会切换、只报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>脚本里尽量用绝对路径，避免当前目录一变就指错地方</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%2Fusr%2Flib" data-explain="cd%20%2Fusr%2Fshare%20%E4%B9%8B%E5%90%8E%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E6%98%AF%20%2Fusr%2Fshare%EF%BC%8C%E5%AE%83%E7%9A%84%E4%B8%8A%E4%B8%80%E7%BA%A7%20..%20%E5%B0%B1%E6%98%AF%20%2Fusr%EF%BC%8C%E6%89%80%E4%BB%A5%20..%2Flib%20%E6%8C%87%E7%9A%84%E6%98%AF%20%2Fusr%2Flib%EF%BC%8C%E6%9C%80%E5%90%8E%20pwd%20%E6%89%93%E5%8D%B0%20%2Fusr%2Flib%E3%80%82%E6%B3%A8%E6%84%8F%20..%2Flib%20%E9%87%8C%E7%9A%84%20..%20%E5%8F%AA%E5%9C%A8%E2%80%9C%E9%82%A3%E4%B8%80%E5%88%BB%E2%80%9D%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%8C%E6%8D%A2%E5%88%B0%E5%88%AB%E7%9A%84%E7%9B%AE%E5%BD%95%E5%86%8D%E6%89%A7%E8%A1%8C%E5%B0%B1%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%98%AF%E8%BF%99%E4%B8%AA%E6%84%8F%E6%80%9D%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">依次执行下面三条命令，最后的 pwd 打印什么？</div>
+  <pre class="ex-code"><code>cd /usr/share
+cd ../lib
+pwd</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先想清楚执行第二条时 .. 代表哪个目录。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2Fetc" data-explain="cd%20%2F%20%E5%85%88%E6%8A%8A%E4%BD%8D%E7%BD%AE%E5%88%87%E5%88%B0%E6%A0%B9%E7%9B%AE%E5%BD%95%EF%BC%8C%E6%AD%A4%E6%97%B6%20etc%20%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E8%B5%B7%E7%82%B9%E6%AD%A3%E6%98%AF%20%2F%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AD%89%E4%BB%B7%E4%BA%8E%20%2Fetc%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E2%80%9C%E8%B7%9F%E7%9D%80%E5%BD%93%E5%89%8D%E4%BD%8D%E7%BD%AE%E5%8F%98%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%E4%BE%8B%E5%AD%90%EF%BC%9A%E5%90%8C%E6%A0%B7%E4%B8%80%E5%8F%A5%20cd%20etc%EF%BC%8C%E5%9C%A8%20%2Fusr%20%E9%87%8C%E6%89%A7%E8%A1%8C%E5%B0%B1%E4%BC%9A%E5%A4%B1%E8%B4%A5%EF%BC%8C%E5%9B%A0%E4%B8%BA%20%2Fusr%2Fetc%20%E5%B9%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">依次执行下面两条命令，pwd 打印什么？</div>
+  <pre class="ex-code"><code>cd /
+cd etc
+pwd</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第二步的 etc 前面没有斜杠，它是相对路径。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8F%AA%E8%AE%A4%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%9A%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%E7%9A%84%E6%98%AF%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%85%B6%E4%BD%99%E5%86%99%E6%B3%95%E9%83%BD%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82~%20%E5%BC%80%E5%A4%B4%E7%9A%84%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E2%80%9C%E5%AE%9A%E4%BD%8D%E5%88%B0%E6%9F%90%E5%A4%84%E2%80%9D%EF%BC%8C%E4%BD%86%E5%AE%83%E6%98%AF%20shell%20%E5%85%88%E5%B1%95%E5%BC%80%E6%88%90%E7%9C%9F%E5%AE%9E%E8%B7%AF%E5%BE%84%E5%86%8D%E4%BA%A4%E7%BB%99%E5%91%BD%E4%BB%A4%E7%9A%84%EF%BC%8C%E5%88%A4%E6%96%AD%E6%97%B6%E6%8C%89%E2%80%9C%E4%B8%8D%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%E2%80%9D%E5%BD%92%E7%B1%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一个是绝对路径？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E4%BB%8E%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%80%E8%B7%AF%E5%86%99%E4%B8%8B%E6%9D%A5%EF%BC%8C%E5%9C%A8%E4%BB%BB%E4%BD%95%E4%BD%8D%E7%BD%AE%E5%90%AB%E4%B9%89%E9%83%BD%E7%9B%B8%E5%90%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>/etc/passwd</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E4%BC%9A%E4%BB%8E%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E4%B8%8B%E9%9D%A2%E6%89%BE%20etc%2Fpasswd%EF%BC%8C%E6%8D%A2%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%B0%B1%E6%89%BE%E4%B8%8D%E5%88%B0%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>etc/passwd</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BB%A5%20.%20%E5%BC%80%E5%A4%B4%E8%A1%A8%E7%A4%BA%E2%80%9C%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E4%B8%8B%E7%9A%84%20etc%2Fpasswd%E2%80%9D%EF%BC%8C%E4%BB%8D%E7%84%B6%E4%BE%9D%E8%B5%96%E4%BD%A0%E7%AB%99%E5%9C%A8%E5%93%AA%EF%BC%8C%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">C</span>
+        <span>./etc/passwd</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BB%A5%20..%20%E5%BC%80%E5%A4%B4%E8%A1%A8%E7%A4%BA%E2%80%9C%E4%B8%8A%E4%B8%80%E7%BA%A7%E7%9B%AE%E5%BD%95%E4%B8%8B%E7%9A%84%20etc%2Fpasswd%E2%80%9D%EF%BC%8C%E5%90%8C%E6%A0%B7%E8%BF%98%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">D</span>
+        <span>../etc/passwd</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22..%22%5D" data-explain="..%20%E4%BB%A3%E8%A1%A8%E4%B8%8A%E4%B8%80%E7%BA%A7%E7%9B%AE%E5%BD%95%EF%BC%8Ccd%20..%20%E5%B0%B1%E6%98%AF%E9%80%80%E5%9B%9E%E4%B8%80%E5%B1%82%E3%80%82%E6%9C%80%E5%AE%B9%E6%98%93%E6%B7%B7%E7%9A%84%E6%98%AF%20.%EF%BC%88%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E6%9C%AC%E8%BA%AB%EF%BC%89%EF%BC%9Acd%20.%20%E6%89%A7%E8%A1%8C%E5%90%8E%E7%9C%8B%E8%B5%B7%E6%9D%A5%E2%80%9C%E6%B2%A1%E5%8F%8D%E5%BA%94%E2%80%9D%EF%BC%8C%E5%9B%A0%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%B0%B1%E6%98%AF%E5%8E%9F%E5%9C%B0%EF%BC%8C%E8%BF%99%E6%81%B0%E6%81%B0%E8%AF%B4%E6%98%8E%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E6%98%AF%E7%9B%B8%E5%AF%B9%E5%BD%93%E5%89%8D%E4%BD%8D%E7%BD%AE%E7%AE%97%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想退到上一级目录，需要的符号是：</div>
+  <pre class="ex-code"><code>cd ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个英文句点，不是中文省略号，也不是一个句点。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="home%20%E4%B8%8D%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8Cshell%20%E4%BC%9A%E5%8E%BB%E6%89%BE%20%2Fetc%2Fhome%EF%BC%8C%E8%80%8C%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%B9%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%A5%E9%94%99%E3%80%82%E5%86%99%E6%88%90%20%2Fhome%20%E6%89%8D%E6%98%AF%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%8B%E7%9A%84%20home%20%E7%9B%AE%E5%BD%95%EF%BC%9B%E5%86%99%E6%88%90%20..%2Fhome%20%E4%B9%9F%E8%83%BD%E8%BE%BE%E5%88%B0%E5%90%8C%E6%A0%B7%E6%95%88%E6%9E%9C%EF%BC%8C%E5%9B%A0%E4%B8%BA%20%2Fetc%20%E7%9A%84%E4%B8%8A%E4%B8%80%E7%BA%A7%E6%AD%A3%E5%A5%BD%E6%98%AF%E6%A0%B9%E7%9B%AE%E5%BD%95%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E8%AF%B4%E5%8D%8A%E5%8F%A5%E2%80%9D%E5%92%8C%E2%80%9C%E8%AF%B4%E5%85%A8%E2%80%9D%E7%9A%84%E5%B7%AE%E5%88%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户已经在 /etc 里，想进入 /home，却写成相对路径 home，结果报 No such file or directory。改成能用的写法。</div>
+  <pre class="ex-code"><code>cd /etc
+cd home</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd /etc
+cd /home</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="~%20%E6%98%AF%20shell%20%E5%B8%AE%E4%BD%A0%E5%81%9A%E7%9A%84%E6%9B%BF%E6%8D%A2%EF%BC%8C%E6%89%80%E4%BB%A5%20cd%20~%20%E5%92%8C%20cd%20%2Fhome%2F%E4%BD%A0%E7%9A%84%E7%94%A8%E6%88%B7%E5%90%8D%20%E6%98%AF%E5%90%8C%E4%B8%80%E4%BB%B6%E4%BA%8B%E3%80%82%E6%83%B3%E7%A1%AE%E8%AE%A4%E5%AE%83%E5%B1%95%E5%BC%80%E6%88%90%E4%BB%80%E4%B9%88%EF%BC%8C%E6%95%B2%20echo%20~%20%E6%9C%80%E7%9B%B4%E6%8E%A5%EF%BC%9B%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E5%88%AB%E4%BE%9D%E8%B5%96%E5%AE%83%EF%BC%8C%E5%86%99%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E6%9B%B4%E6%B8%85%E6%A5%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 ~ 波浪号，哪个说法是正确的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E6%98%AF%E4%B8%AA%E8%AE%B0%E5%8F%B7%E8%80%8C%E4%B8%8D%E6%98%AF%E7%9C%9F%E5%AE%9E%E7%9B%AE%E5%BD%95%E5%90%8D%EF%BC%8Cshell%20%E5%9C%A8%E6%8A%8A%E5%91%BD%E4%BB%A4%E4%BA%A4%E5%87%BA%E5%8E%BB%E4%B9%8B%E5%89%8D%E5%B0%B1%E6%9B%BF%E6%8D%A2%E6%8E%89%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>由 shell 展开成当前用户的主目录：管理员是 /root，普通用户在 /home/用户名 下</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%B9%E7%9B%AE%E5%BD%95%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E6%96%9C%E6%9D%A0%E3%80%82~%20%E6%8C%87%E5%90%91%E7%9A%84%E6%98%AF%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E7%9A%84%E5%AE%B6%E7%9B%AE%E5%BD%95%EF%BC%8C%E5%AF%B9%E7%AE%A1%E7%90%86%E5%91%98%E6%81%B0%E5%A5%BD%E6%98%AF%20%2Froot%E3%80%82">
+        <span class="k">B</span>
+        <span>它代表根目录 /</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%8B%E6%B2%A1%E6%9C%89%E5%8F%AB%20~%20%E7%9A%84%E6%9D%A1%E7%9B%AE%EF%BC%8C%E5%AE%83%E6%98%AF%20shell%20%E7%9A%84%E8%AF%AD%E6%B3%95%E7%B3%96%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E9%87%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+        <span class="k">C</span>
+        <span>它是一个真实存在的目录名，用 ls / 能看到叫 ~ 的目录</span>
+      </button><button class="opt" data-ok="0" data-why="~%20%E5%8F%AA%E8%B7%9F%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E6%9C%89%E5%85%B3%EF%BC%8C%E8%B7%9F%E8%B0%81%E4%B8%8A%E5%9B%9E%E7%99%BB%E5%BD%95%E8%BF%87%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%9Becho%20~%20%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%E5%AE%83%E5%B1%95%E5%BC%80%E6%88%90%E4%BA%86%E5%93%AA%E4%B8%AA%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">D</span>
+        <span>它代表上一个登录用户的主目录</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>硬链接与软链接：两个名字，还是一张指路牌</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x01-05-links.sh</span></div>
+    <pre class="code"><code>rm -rf /tmp/linkdemo
+mkdir -p /tmp/linkdemo
+cd /tmp/linkdemo
+printf 'hi\n' &gt; a.txt
+ln a.txt hard.txt
+ln -s a.txt soft.txt
+stat -c '%n links=%h size=%s' a.txt hard.txt soft.txt
+rm a.txt
+cat hard.txt
+cat soft.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>a.txt links=2 size=3
+hard.txt links=2 size=3
+soft.txt links=1 size=5
+hi
+cat: soft.txt: No such file or directory</code></div>
+  </div></div>
+  
+  <p class="prose">要理解链接，先得知道一个文件其实由两部分组成：inode（索引节点，记录文件大小、权限、属主、数据块位置这些元数据，但不记录文件名）和目录项（目录里的一行“名字 → inode 号”）。所以文件名只是目录里的一行记录，inode 才是文件本体。ls -li 的第一列打印的就是 inode 号。</p>
+    <p class="prose">硬链接（hard link）用 ln 目标 新名字 创建。它做的事很简单：在目录里再加一行指向同一个 inode 的名字。所以硬链接和原文件本质上是同一个文件的第二个名字，不是副本：内容只有一份，改一个另一个跟着变；删掉其中一个名字，文件还在（inode 里的链接计数从 2 减到 1，减到 0 才真正释放数据）。两条限制：不能跨文件系统建，不能给目录建。</p>
+    <p class="prose">软链接（symbolic link，符号链接）用 ln -s 目标 新名字 创建。它是另一种东西：新建一个独立的小文件，里面存的是目标路径这个字符串，相当于一张指路牌，和目标的 inode 没有关系。所以软链接能跨文件系统、能指向目录、能指向一个还不存在的路径（这种叫悬空链接，dangling link）；代价是目标一删，指路牌还在但打不开了。</p>
+    <p class="prose">怎么一眼分辨：ls -l 里软链接第一列是 l，行尾有 -&gt; 指向目标；硬链接没有特殊标记，只能看第二列的链接计数。精确核对用 stat -c '%h %s' 看链接计数和大小，或者用 find . -samefile 原文件 把所有共享同一 inode 的名字找出来——硬链接会一起出现，软链接不会。</p>
+    <p class="prose">日常怎么选：需要跨盘引用、指向目录、做版本切换（比如 /usr/bin/python3 指向具体版本），用软链接；想在同一个分区里省空间做“另一个备份入口”（rsync --link-dest 就是这么干的），用硬链接。安全的做法是：给脚本或配置做链接时先想清楚你链接的是目标本身还是那个路径，删除时也只删你想删的那一层。练手一律在自己的实验目录里做，别拿 /etc 下的系统文件试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>文件 = inode（元数据 + 数据块位置，不含文件名）+ 目录项（名字 → inode 号），ls -li 第一列是 inode 号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>硬链接 ln 是同一 inode 的另一个名字：一份数据、改一个另一个跟着变、删一个还有另一个、不能跨文件系统、不能给目录建</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>软链接 ln -s 是独立的小文件，内容是目标路径：可跨盘、可指向目录、可悬空，目标删了就打不开</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>stat -c '%h' 看链接计数，find -samefile 找共享同一 inode 的所有名字</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="hi" data-explain="a.txt%20%E5%92%8C%20b.txt%20%E6%8C%87%E5%90%91%E5%90%8C%E4%B8%80%E4%B8%AA%20inode%EF%BC%8C%E5%86%85%E5%AE%B9%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%E3%80%82rm%20a.txt%20%E5%8F%AA%E6%98%AF%E5%88%A0%E6%8E%89%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E5%90%8D%E5%AD%97%E3%80%81%E6%8A%8A%E9%93%BE%E6%8E%A5%E8%AE%A1%E6%95%B0%E4%BB%8E%202%20%E5%87%8F%E5%88%B0%201%EF%BC%8C%E6%95%B0%E6%8D%AE%E6%9C%AC%E8%BA%AB%E8%BF%98%E5%9C%A8%EF%BC%8C%E6%89%80%E4%BB%A5%20cat%20b.txt%20%E7%85%A7%E6%A0%B7%E6%89%93%E5%8D%B0%20hi%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E5%88%A0%E6%8E%89%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%88%A0%E6%8E%89%E6%96%87%E4%BB%B6%E2%80%9D%EF%BC%8C%E4%B9%9F%E6%98%AF%E7%A1%AC%E9%93%BE%E6%8E%A5%E5%92%8C%E5%89%AF%E6%9C%AC%E6%9C%80%E7%9B%B4%E8%A7%82%E7%9A%84%E5%8C%BA%E5%88%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段脚本最后会打印什么？</div>
+  <pre class="ex-code"><code>rm -rf /tmp/ln1 &amp;&amp; mkdir -p /tmp/ln1 &amp;&amp; cd /tmp/ln1
+printf 'hi\n' &gt; a.txt
+ln a.txt b.txt
+rm a.txt
+cat b.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ln 不带 -s 建的是硬链接，它和原文件是同一个 inode 的两个名字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%94%A8%20ls%20-li%20%E7%9C%8B%E7%AC%AC%E4%B8%80%E5%88%97%E6%9C%80%E7%9C%81%E4%BA%8B%EF%BC%9A%E7%A1%AC%E9%93%BE%E6%8E%A5%E5%92%8C%E5%8E%9F%E6%96%87%E4%BB%B6%E7%9A%84%20inode%20%E5%8F%B7%E5%AE%8C%E5%85%A8%E7%9B%B8%E5%90%8C%EF%BC%8C%E8%BD%AF%E9%93%BE%E6%8E%A5%E6%9C%89%E8%87%AA%E5%B7%B1%E7%9A%84%20inode%20%E5%8F%B7%EF%BC%8C%E8%80%8C%E4%B8%94%E7%B1%BB%E5%9E%8B%E6%98%BE%E7%A4%BA%E6%88%90%20l%E3%80%81%E8%A1%8C%E5%B0%BE%E5%B8%A6%20-%3E%E3%80%82%E7%90%86%E8%A7%A3%20inode%20%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%AD%A6%E6%9D%83%E9%99%90%E3%80%81%E5%AD%A6%E7%A3%81%E7%9B%98%E7%94%A8%E9%87%8F%E9%83%BD%E4%BC%9A%E9%A1%BA%E5%BE%88%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">硬链接和软链接最本质的区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E7%A1%AC%E9%93%BE%E6%8E%A5%E5%85%B1%E4%BA%AB%20inode%EF%BC%88%E6%95%B0%E6%8D%AE%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%EF%BC%89%EF%BC%8C%E8%BD%AF%E9%93%BE%E6%8E%A5%E8%87%AA%E5%B7%B1%E6%9C%89%20inode%EF%BC%8C%E9%87%8C%E9%9D%A2%E5%AD%98%E7%9A%84%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82">
+        <span class="k">A</span>
+        <span>硬链接是同一个 inode 的另一个名字，软链接是一个独立的小文件，内容是目标路径</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%B4%E5%8F%8D%E4%BA%86%E3%80%82%E7%A1%AC%E9%93%BE%E6%8E%A5%E5%87%A0%E4%B9%8E%E4%B8%8D%E9%A2%9D%E5%A4%96%E5%8D%A0%E7%A9%BA%E9%97%B4%EF%BC%88%E5%8F%AA%E5%A4%9A%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E9%A1%B9%EF%BC%89%EF%BC%8C%E8%BD%AF%E9%93%BE%E6%8E%A5%E5%8F%8D%E8%80%8C%E8%A6%81%E5%8D%A0%E5%87%A0%E5%8D%81%E5%AD%97%E8%8A%82%E5%AD%98%E9%82%A3%E4%B8%AA%E8%B7%AF%E5%BE%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82">
+        <span class="k">B</span>
+        <span>硬链接占空间大得多，软链接不占空间</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E5%A5%BD%E9%A2%A0%E5%80%92%EF%BC%9A%E7%9C%9F%E6%AD%A3%E2%80%9C%E5%85%B1%E4%BA%AB%E6%96%87%E4%BB%B6%E6%9C%AC%E4%BD%93%E2%80%9D%E7%9A%84%E6%98%AF%E7%A1%AC%E9%93%BE%E6%8E%A5%EF%BC%8C%E5%83%8F%E5%BF%AB%E6%8D%B7%E6%96%B9%E5%BC%8F%E9%82%A3%E6%A0%B7%E5%8F%AA%E5%AD%98%E8%B7%AF%E5%BE%84%E7%9A%84%E6%98%AF%E8%BD%AF%E9%93%BE%E6%8E%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>硬链接是快捷方式，软链接才是真实文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B7%AE%E5%88%AB%E5%BE%88%E5%A4%A7%EF%BC%9A%E8%83%BD%E5%90%A6%E8%B7%A8%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E3%80%81%E8%83%BD%E5%90%A6%E6%8C%87%E5%90%91%E7%9B%AE%E5%BD%95%E3%80%81%E7%9B%AE%E6%A0%87%E5%88%A0%E9%99%A4%E5%90%8E%E8%BF%98%E8%83%BD%E4%B8%8D%E8%83%BD%E7%94%A8%EF%BC%8C%E5%85%A8%E9%83%BD%E4%B8%8D%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>两者完全一样，只是命令写法不同</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-s%22%5D" data-explain="ln%20-s%20%E7%9B%AE%E6%A0%87%20%E6%96%B0%E5%90%8D%E5%AD%97%20%E5%BB%BA%E8%BD%AF%E9%93%BE%E6%8E%A5%EF%BC%9Bln%20%E7%9B%AE%E6%A0%87%20%E6%96%B0%E5%90%8D%E5%AD%97%20%E5%BB%BA%E7%A1%AC%E9%93%BE%E6%8E%A5%E3%80%82%E9%A1%BA%E6%89%8B%E8%AE%B0%E4%B8%A4%E6%9D%A1%E9%99%90%E5%88%B6%EF%BC%9A%E7%A1%AC%E9%93%BE%E6%8E%A5%E4%B8%8D%E8%83%BD%E8%B7%A8%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E3%80%81%E4%B8%8D%E8%83%BD%E7%BB%99%E7%9B%AE%E5%BD%95%E5%BB%BA%EF%BC%9B%E8%BD%AF%E9%93%BE%E6%8E%A5%E4%B8%A4%E6%A0%B7%E9%83%BD%E5%8F%AF%E4%BB%A5%EF%BC%8C%E8%BF%98%E8%83%BD%E6%8C%87%E5%90%91%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82%E5%86%99%E5%8F%8D%E4%BA%86%20-s%20%E6%98%AF%E5%BE%88%E5%B8%B8%E8%A7%81%E7%9A%84%E9%94%99%E8%AF%AF%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E8%83%BD%E7%94%A8%E7%9A%84%E7%A1%AC%E9%93%BE%E6%8E%A5%EF%BC%8C%E7%97%87%E7%8A%B6%E6%98%AF%E2%80%9C%E6%88%91%E6%98%8E%E6%98%8E%E8%A6%81%E8%BD%AF%E9%93%BE%E6%8E%A5%EF%BC%8C%E6%80%8E%E4%B9%88%E6%B2%A1%E6%9C%89%20-%3E%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想建一个指向 a.txt 的软链接 soft.txt，补全参数：</div>
+  <pre class="ex-code"><code>ln ____ a.txt soft.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-s 来自 symbolic，不加它建的就是硬链接。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected=".%2Fa.txt%0A.%2Fb.txt" data-explain="a.txt%20%E5%92%8C%20b.txt%20%E5%85%B1%E7%94%A8%E4%B8%80%E4%B8%AA%20inode%EF%BC%8Cfind%20-samefile%20a.txt%20%E6%8A%8A%E4%B8%A4%E4%B8%AA%E5%90%8D%E5%AD%97%E9%83%BD%E6%89%BE%E4%BA%86%E5%87%BA%E6%9D%A5%EF%BC%9Bc.txt%20%E6%98%AF%E8%BD%AF%E9%93%BE%E6%8E%A5%EF%BC%8Cinode%20%E6%98%AF%E5%AE%83%E8%87%AA%E5%B7%B1%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E5%9C%A8%E7%BB%93%E6%9E%9C%E9%87%8C%E3%80%82%E4%B8%A4%E8%A1%8C%E9%83%BD%E5%B8%A6%20.%2F%20%E5%89%8D%E7%BC%80%EF%BC%8C%E5%9B%A0%E4%B8%BA%20find%20%E4%BC%9A%E6%8A%8A%E4%BD%A0%E7%BB%99%E7%9A%84%E8%B5%B7%E7%82%B9%20.%20%E5%92%8C%E5%90%8D%E5%AD%97%E6%8B%BC%E8%B5%B7%E6%9D%A5%E3%80%82%E6%83%B3%E7%9C%8B%20c.txt%20%E7%9A%84%E7%B1%BB%E5%9E%8B%EF%BC%8C%E7%94%A8%20stat%20-c%20'%25h%20%25s'%20c.txt%EF%BC%9Alinks%20%E6%98%AF%201%EF%BC%8Csize%20%E6%98%AF%205%EF%BC%88%E6%AD%A3%E5%A5%BD%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%20a.txt%20%E7%9A%84%E9%95%BF%E5%BA%A6%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段脚本打印几行？分别是什么？</div>
+  <pre class="ex-code"><code>rm -rf /tmp/ln2 &amp;&amp; mkdir -p /tmp/ln2 &amp;&amp; cd /tmp/ln2
+printf 'x\n' &gt; a.txt
+ln a.txt b.txt
+ln -s a.txt c.txt
+find . -samefile a.txt | sort</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-samefile 比的是 inode 是否相同，软链接有自己独立的 inode，所以不会出现。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ln%20-s%20%E5%BB%BA%E5%87%BA%E6%9D%A5%E7%9A%84%E6%98%AF%E6%8C%87%E8%B7%AF%E7%89%8C%EF%BC%9Anote.txt%20%E4%B8%80%E6%97%A6%E8%A2%AB%E5%88%A0%E6%88%96%E6%94%B9%E5%90%8D%EF%BC%8Cnote2.txt%20%E5%B0%B1%E6%89%93%E4%B8%8D%E5%BC%80%E4%BA%86%E3%80%82%E8%80%8C%E7%A1%AC%E9%93%BE%E6%8E%A5%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%20inode%20%E7%9A%84%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%8C%E5%88%A0%E6%8E%89%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%AA%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%85%A7%E5%B8%B8%E8%83%BD%E8%AF%BB%E3%80%82%E6%89%80%E4%BB%A5%E6%83%B3%E8%A6%81%E2%80%9C%E4%B8%A4%E4%B8%AA%E5%90%8D%E5%AD%97%E4%B8%80%E4%BB%BD%E6%95%B0%E6%8D%AE%E2%80%9D%E5%B0%B1%E5%8E%BB%E6%8E%89%20-s%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%A6%82%E6%9E%9C%E4%BD%A0%E8%A6%81%E7%9A%84%E6%98%AF%E2%80%9C%E6%8C%87%E5%90%91%E5%93%AA%E4%B8%AA%E7%89%88%E6%9C%AC%E9%83%BD%E7%94%B1%E6%88%91%E6%94%B9%E8%BF%99%E4%B8%80%E5%A4%84%E5%86%B3%E5%AE%9A%E2%80%9D%EF%BC%8C%E9%82%A3%20-s%20%E6%89%8D%E6%98%AF%E5%AF%B9%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户想让两个名字共享同一份数据（改一个另一个跟着变），却敲了 ln -s，结果得到一个软链接。改成能达到目的的命令。</div>
+  <pre class="ex-code"><code>printf 'hello\n' &gt; note.txt
+ln -s note.txt note2.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf 'hello\n' &gt; note.txt
+ln note.txt note2.txt</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B7%A8%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E6%98%AF%E7%A1%AC%E9%93%BE%E6%8E%A5%E7%9A%84%E7%A1%AC%E9%99%90%E5%88%B6%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%8A%A5%E9%94%99%E6%9D%A5%E6%BA%90%E3%80%82%E8%BD%AF%E9%93%BE%E6%8E%A5%E5%AD%98%E7%9A%84%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E4%B8%8D%E5%85%B3%E5%BF%83%E7%9B%AE%E6%A0%87%E5%9C%A8%E5%93%AA%E4%B8%AA%E5%88%86%E5%8C%BA%EF%BC%8C%E6%89%80%E4%BB%A5%E8%83%BD%E8%B7%A8%E7%9B%98%E3%80%81%E8%83%BD%E6%8C%87%E7%9B%AE%E5%BD%95%E3%80%81%E8%83%BD%E6%82%AC%E7%A9%BA%EF%BC%9B%E4%BB%A3%E4%BB%B7%E6%98%AF%E7%9B%AE%E6%A0%87%E8%A2%AB%E5%88%A0%E6%88%96%E6%94%B9%E5%90%8D%E5%90%8E%EF%BC%8C%E9%93%BE%E6%8E%A5%E5%B0%B1%E6%96%AD%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种做法不可能成功？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%81%9A%E4%B8%8D%E6%88%90%E3%80%82%E7%A1%AC%E9%93%BE%E6%8E%A5%E5%B0%B1%E6%98%AF%E2%80%9C%E5%90%8D%E5%AD%97%20%E2%86%92%20inode%20%E5%8F%B7%E2%80%9D%EF%BC%8C%E8%80%8C%20inode%20%E5%8F%B7%E5%8F%AA%E5%9C%A8%E5%8D%95%E4%B8%AA%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%86%85%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%8C%E8%B7%A8%E5%88%86%E5%8C%BA%E5%B0%B1%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%8Cln%20%E4%BC%9A%E6%8A%A5%20Invalid%20cross-device%20link%E3%80%82">
+        <span class="k">A</span>
+        <span>给 / 分区里的文件，在另一个分区（比如 /home）里建硬链接</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E4%BB%A5%E3%80%82%E8%BD%AF%E9%93%BE%E6%8E%A5%E6%8C%87%E5%90%91%E7%9B%AE%E5%BD%95%E9%9D%9E%E5%B8%B8%E5%B8%B8%E8%A7%81%EF%BC%8C%E6%AF%94%E5%A6%82%E6%8A%8A%20%2Fvar%2Fwww%20%E9%93%BE%E6%8E%A5%E5%88%B0%E5%88%AB%E5%A4%84%E7%9A%84%E7%A3%81%E7%9B%98%E3%80%82">
+        <span class="k">B</span>
+        <span>给一个目录建软链接</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E4%BB%A5%EF%BC%8C%E8%83%BD%E5%BB%BA%E6%88%90%E5%8A%9F%EF%BC%8C%E5%BE%97%E5%88%B0%E4%B8%80%E4%B8%AA%E6%82%AC%E7%A9%BA%E9%93%BE%E6%8E%A5%EF%BC%9B%E7%AD%89%E7%9B%AE%E6%A0%87%E5%90%8E%E6%9D%A5%E5%87%BA%E7%8E%B0%E4%BA%86%EF%BC%8C%E5%AE%83%E5%B0%B1%E8%87%AA%E5%8A%A8%E8%83%BD%E7%94%A8%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>给一个还不存在的路径建软链接</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E4%BB%A5%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E7%A1%AC%E9%93%BE%E6%8E%A5%E6%9C%80%E6%A0%87%E5%87%86%E7%9A%84%E7%94%A8%E6%B3%95%EF%BC%8C%E9%93%BE%E6%8E%A5%E8%AE%A1%E6%95%B0%E4%BC%9A%E5%8F%98%E6%88%90%202%E3%80%82">
+        <span class="k">D</span>
+        <span>在同一分区里给一个普通文件建硬链接</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 11 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 11</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%2Fvar" data-explain="cd%20%2Fvar%2Flog%20%E8%BF%9B%E5%85%A5%20%2Fvar%2Flog%EF%BC%8C%E5%AE%83%E7%9A%84%E4%B8%8A%E4%B8%80%E7%BA%A7%E6%98%AF%20%2Fvar%EF%BC%8C%E6%89%80%E4%BB%A5%20cd%20..%20%E4%B9%8B%E5%90%8E%20pwd%20%E6%89%93%E5%8D%B0%20%2Fvar%E3%80%82%E8%A6%81%E5%9B%9E%E5%88%B0%E6%A0%B9%E7%9B%AE%E5%BD%95%E5%BE%97%E5%86%99%20cd%20%2F%20%E6%88%96%E8%80%85%E8%BF%9E%E5%86%99%E4%B8%A4%E6%AC%A1%20cd%20..%E3%80%82%E8%BF%99%E7%A7%8D%E2%80%9C%E9%80%80%E4%B8%80%E5%B1%82%E2%80%9D%E7%9A%84%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E5%BE%88%E5%B8%B8%E8%A7%81%EF%BC%8C%E4%B9%9F%E6%9C%80%E5%AE%B9%E6%98%93%E5%9C%A8%E8%B7%AF%E5%BE%84%E5%A4%9A%E4%B8%80%E5%B1%82%E5%B0%91%E4%B8%80%E5%B1%82%E6%97%B6%E5%87%BA%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">依次执行下面三条命令，最后的 pwd 打印什么？</div>
+  <pre class="ex-code"><code>cd /var/log
+cd ..
+pwd</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cd .. 只退一层，不会一路退到根。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2F" data-explain="cd%20%2F%20%E5%85%88%E5%88%B0%E6%A0%B9%EF%BC%8Ccd%20etc%20%E5%9B%A0%E4%B8%BA%20etc%20%E5%89%8D%E9%9D%A2%E6%B2%A1%E6%9C%89%E6%96%9C%E6%9D%A0%EF%BC%8C%E6%8C%89%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E7%90%86%E8%A7%A3%E6%88%90%20%2Fetc%EF%BC%9B%E6%8E%A5%E7%9D%80%20cd%20..%20%E4%BB%8E%20%2Fetc%20%E9%80%80%E5%88%B0%E5%AE%83%E7%9A%84%E4%B8%8A%E4%B8%80%E7%BA%A7%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20%2F%E3%80%82%E6%89%80%E4%BB%A5%E6%9C%80%E5%90%8E%E6%89%93%E5%8D%B0%E4%B8%80%E4%B8%AA%E6%96%9C%E6%9D%A0%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%E6%8A%8A%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%81%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%81%E4%B8%8A%E4%B8%80%E7%BA%A7%E4%B8%89%E4%BB%B6%E4%BA%8B%E4%B8%B2%E5%9C%A8%E4%BA%86%E4%B8%80%E8%B5%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">依次执行下面三条命令，最后的 pwd 打印什么？</div>
+  <pre class="ex-code"><code>cd /
+cd etc
+cd ..
+pwd</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第二步是相对路径，第三步又从 /etc 往回退了一层。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E5%9B%9B%E4%B8%AA%E9%AB%98%E9%A2%91%E9%85%8D%E5%AF%B9%E8%83%8C%E6%88%90%E4%B8%80%E5%8F%A5%E5%8F%A3%E8%AF%80%EF%BC%9A%E9%85%8D%E7%BD%AE%E6%89%BE%20%2Fetc%E3%80%81%E6%97%A5%E5%BF%97%E6%89%BE%20%2Fvar%2Flog%E3%80%81%E7%A8%8B%E5%BA%8F%E6%89%BE%20%2Fusr%2Fbin%E3%80%81%E4%B8%AA%E4%BA%BA%E6%96%87%E4%BB%B6%E6%89%BE%20%2Fhome%2F%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%81%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E6%89%BE%20%2Ftmp%E3%80%82%E6%8B%BF%E5%88%B0%E9%99%8C%E7%94%9F%E6%9C%BA%E5%99%A8%E4%B9%9F%E7%85%A7%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E6%89%BE%EF%BC%8C%E5%9F%BA%E6%9C%AC%E4%B8%8D%E4%BC%9A%E6%89%91%E7%A9%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下列“目录与职责”的配对，哪一组符合 FHS？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%97%A5%E5%BF%97%E5%B1%9E%E4%BA%8E%E8%BF%90%E8%A1%8C%E4%B8%AD%E4%B8%8D%E6%96%AD%E5%8F%98%E5%8C%96%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E8%BF%99%E4%B8%80%E7%B1%BB%E7%BB%9F%E4%B8%80%E5%BD%92%20%2Fvar%EF%BC%8C%E5%85%B7%E4%BD%93%E5%88%B0%E6%97%A5%E5%BF%97%E5%B0%B1%E5%9C%A8%20%2Fvar%2Flog%E3%80%82">
+        <span class="k">A</span>
+        <span>/var/log 存放系统和程序的日志</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fetc%20%E6%94%BE%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%EF%BC%9B%E5%8F%AF%E6%89%A7%E8%A1%8C%E7%A8%8B%E5%BA%8F%E5%9C%A8%20%2Fusr%2Fbin%E3%80%81%2Fusr%2Flocal%2Fbin%20%E8%BF%99%E7%B1%BB%E7%9B%AE%E5%BD%95%E9%87%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>/etc 存放可执行程序</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%AF%E5%8A%A8%E7%9B%B8%E5%85%B3%E6%96%87%E4%BB%B6%E5%9C%A8%20%2Fboot%EF%BC%88%E5%86%85%E6%A0%B8%E3%80%81initrd%E3%80%81%E5%BC%95%E5%AF%BC%E7%A8%8B%E5%BA%8F%EF%BC%89%EF%BC%9B%2Fhome%20%E6%98%AF%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E7%9A%84%E4%B8%AA%E4%BA%BA%E7%9B%AE%E5%BD%95%E3%80%82">
+        <span class="k">C</span>
+        <span>/home 存放系统启动文件</span>
+      </button><button class="opt" data-ok="0" data-why="%2Ftmp%20%E6%98%AF%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E7%9B%AE%E5%BD%95%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%B8%85%E7%A9%BA%EF%BC%9B%E7%94%A8%E6%88%B7%E4%B8%BB%E7%9B%AE%E5%BD%95%E5%9C%A8%20%2Fhome%2F%E7%94%A8%E6%88%B7%E5%90%8D%20%E4%B8%8B%EF%BC%88%E7%AE%A1%E7%90%86%E5%91%98%E6%98%AF%20%2Froot%EF%BC%89%E3%80%82">
+        <span class="k">D</span>
+        <span>/tmp 是普通用户的主目录</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%AE%B9%E6%98%93%E5%9B%B0%E6%83%91%E7%9A%84%E7%8E%B0%E8%B1%A1%EF%BC%9A%E6%96%87%E4%BB%B6%E2%80%9C%E6%B6%88%E5%A4%B1%E2%80%9D%E4%BA%86%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%98%AF%E8%B7%AF%E5%BE%84%E8%A2%AB%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E6%8E%A5%E7%AE%A1%E4%BA%86%EF%BC%8Cumount%20%E4%B9%8B%E5%90%8E%E5%AE%83%E4%BB%AC%E5%8F%88%E5%9B%9E%E6%9D%A5%E3%80%82%E6%89%80%E4%BB%A5%E5%88%AB%E6%8A%8A%E9%87%8D%E8%A6%81%E6%96%87%E4%BB%B6%E6%94%BE%E5%9C%A8%E5%87%86%E5%A4%87%E5%BD%93%E6%8C%82%E8%BD%BD%E7%82%B9%E7%9A%84%E7%9B%AE%E5%BD%95%E9%87%8C%EF%BC%8C%2Fmnt%20%E5%92%8C%20%2Fmedia%20%E4%B8%8B%E9%9D%A2%E5%B0%BD%E9%87%8F%E4%BF%9D%E6%8C%81%E5%B9%B2%E5%87%80%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一个新分区挂到 /mnt/data，而这个目录里原来有两个文件，会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8C%82%E8%BD%BD%E6%8A%8A%E8%BF%99%E4%B8%80%E5%B1%82%E7%9B%AE%E5%BD%95%E6%8D%A2%E6%88%90%E4%BA%86%E6%96%B0%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%A0%B9%EF%BC%8C%E5%8E%9F%E6%9D%A5%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E5%86%85%E5%AE%B9%E8%A2%AB%E6%8C%A1%E4%BD%8F%E4%BD%86%E6%B2%A1%E8%A2%AB%E5%88%A0%E3%80%82">
+        <span class="k">A</span>
+        <span>那两个文件被遮住了，卸载之后会重新出现</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%82%E8%BD%BD%E4%B8%8D%E4%BC%9A%E5%88%A0%E4%BB%BB%E4%BD%95%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%9C%A8%E7%9B%AE%E5%BD%95%E6%A0%91%E4%B8%8A%E2%80%9C%E7%9B%96%E2%80%9D%E4%BA%86%E4%B8%80%E5%B1%82%EF%BC%8C%E5%8E%9F%E5%86%85%E5%AE%B9%E8%BF%98%E5%9C%A8%E5%8E%9F%E6%9D%A5%E7%9A%84%E5%88%86%E5%8C%BA%E9%87%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>那两个文件会被自动删除</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%82%E8%BD%BD%E4%B8%8D%E5%81%9A%E6%95%B0%E6%8D%AE%E8%BF%81%E7%A7%BB%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%94%B9%E5%8F%98%E8%B7%AF%E5%BE%84%E6%8C%87%E5%90%91%EF%BC%9B%E6%96%87%E4%BB%B6%E6%B2%A1%E6%9C%89%E6%90%AC%E5%AE%B6%E3%80%82">
+        <span class="k">C</span>
+        <span>那两个文件会被移动到新分区里</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%82%E5%88%B0%E9%9D%9E%E7%A9%BA%E7%9B%AE%E5%BD%95%E6%98%AF%E5%85%81%E8%AE%B8%E7%9A%84%EF%BC%88%E8%99%BD%E7%84%B6%E4%B8%8D%E6%8E%A8%E8%8D%90%EF%BC%89%EF%BC%8C%E6%8C%82%E8%BD%BD%E4%BC%9A%E6%88%90%E5%8A%9F%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%8E%9F%E6%9C%89%E5%86%85%E5%AE%B9%E8%A2%AB%E9%81%AE%E4%BD%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>挂载会失败，因为目录不为空</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B9%A0%E6%83%AF%E7%94%A8%E6%B3%95%EF%BC%9A%E5%85%88%20lsblk%20%E8%AE%A4%E6%B8%85%E7%9B%98%E5%92%8C%E5%88%86%E5%8C%BA%E7%9A%84%E7%BB%93%E6%9E%84%EF%BC%8C%E5%86%8D%E7%94%A8%20df%20-h%20%E7%9C%8B%E6%AF%8F%E4%B8%AA%E6%8C%82%E8%BD%BD%E7%82%B9%E8%BF%98%E5%89%A9%E5%A4%9A%E5%B0%91%E3%80%82%E5%8F%91%E7%8E%B0%E6%9F%90%E4%B8%AA%E5%88%86%E5%8C%BA%E5%BF%AB%E6%BB%A1%E4%BA%86%EF%BC%8C%E5%B0%B1%E7%94%A8%20du%20-sh%20%E7%9B%AE%E5%BD%95%20%E4%B8%80%E8%B7%AF%E5%BE%80%E4%B8%8B%E6%89%BE%E6%98%AF%E8%B0%81%E5%8D%A0%E7%9A%84%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%AF%BE%E5%AE%9E%E9%AA%8C%E9%87%8C%E9%82%A3%E5%A5%97%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">df 和 lsblk 的分工，哪个说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82df%20%E7%9A%84%E6%AF%8F%E4%B8%80%E8%A1%8C%E5%AF%B9%E5%BA%94%E4%B8%80%E4%B8%AA%E6%8C%82%E8%BD%BD%E7%82%B9%EF%BC%8Clsblk%20%E5%88%97%E5%87%BA%E7%9A%84%E6%98%AF%E8%AE%BE%E5%A4%87%E4%B8%8E%E5%88%86%E5%8C%BA%E6%9C%AC%E8%BA%AB%EF%BC%8C%E5%92%8C%E6%8C%82%E6%B2%A1%E6%8C%82%E8%BD%BD%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>df 看已挂载文件系统的用量，lsblk 看块设备的树，没挂载的分区也能看到</span>
+      </button><button class="opt" data-ok="0" data-why="df%20%E4%B8%8D%E6%98%BE%E7%A4%BA%E5%9E%8B%E5%8F%B7%EF%BC%8C%E5%AE%83%E7%9C%8B%E7%9A%84%E6%98%AF%E5%AE%B9%E9%87%8F%E5%92%8C%E5%B7%B2%E7%94%A8%E7%99%BE%E5%88%86%E6%AF%94%EF%BC%9B%E5%9E%8B%E5%8F%B7%E3%80%81%E8%AE%BE%E5%A4%87%E5%90%8D%E8%BF%99%E7%B1%BB%E4%BF%A1%E6%81%AF%E5%9C%A8%20lsblk%20%E5%92%8C%20%2Fsys%20%E9%82%A3%E8%BE%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>df 看磁盘型号，lsblk 看剩余空间</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BE%93%E5%87%BA%E7%BB%93%E6%9E%84%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%9Adf%20%E6%98%AF%E2%80%9C%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%20%2B%20%E7%94%A8%E9%87%8F%20%2B%20%E6%8C%82%E8%BD%BD%E7%82%B9%E2%80%9D%EF%BC%8Clsblk%20%E6%98%AF%E8%AE%BE%E5%A4%87%E6%A0%91%E5%8A%A0%E5%88%86%E5%8C%BA%E5%B1%82%E7%BA%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>两者输出完全一样，随便用哪个</span>
+      </button><button class="opt" data-ok="0" data-why="df%20%E4%B8%8D%E5%B8%A6%E5%8F%82%E6%95%B0%E4%BC%9A%E5%88%97%E5%87%BA%E6%89%80%E6%9C%89%E5%B7%B2%E6%8C%82%E8%BD%BD%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%EF%BC%9B%E8%A6%81%E7%9C%8B%E6%9F%90%E4%B8%80%E5%9D%97%E5%86%99%20df%20-h%20%E8%B7%AF%E5%BE%84%20%E5%B0%B1%E8%A1%8C%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E8%83%BD%E7%9C%8B%E6%A0%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>df 只能看根分区，lsblk 能看所有分区</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%93%BE%E6%8E%A5%E8%AE%A1%E6%95%B0%EF%BC%88stat%20-c%20'%25h'%20%E9%82%A3%E4%B8%80%E4%BD%8D%EF%BC%89%E5%B0%B1%E6%98%AF%E2%80%9C%E8%BF%98%E6%9C%89%E5%87%A0%E4%B8%AA%E5%90%8D%E5%AD%97%E6%8C%87%E7%9D%80%E8%BF%99%E4%B8%AA%20inode%E2%80%9D%E3%80%82%E5%AD%A6%E4%BC%9A%E7%94%A8%E5%AE%83%E8%A7%A3%E9%87%8A%E2%80%9C%E4%B8%BA%E4%BB%80%E4%B9%88%E5%88%A0%E4%BA%86%E6%96%87%E4%BB%B6%E7%A3%81%E7%9B%98%E6%B2%A1%E8%85%BE%E5%87%BA%E7%A9%BA%E9%97%B4%E2%80%9D%EF%BC%9A%E9%82%A3%E8%AF%B4%E6%98%8E%E8%BF%98%E6%9C%89%E7%A1%AC%E9%93%BE%E6%8E%A5%E6%88%96%E8%80%85%E8%BF%9B%E7%A8%8B%E6%AD%A3%E5%BC%80%E7%9D%80%E5%AE%83%EF%BC%8C%E5%90%8D%E5%AD%97%E5%88%A0%E4%BA%86%E4%BD%86%E6%95%B0%E6%8D%AE%E8%BF%98%E8%A2%AB%E5%BC%95%E7%94%A8%E7%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个文件和它自己的一份硬链接，删掉原来的名字之后会怎样？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82inode%20%E7%9A%84%E9%93%BE%E6%8E%A5%E8%AE%A1%E6%95%B0%E5%87%8F%E5%88%B0%200%20%E6%89%8D%E7%9C%9F%E6%AD%A3%E9%87%8A%E6%94%BE%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%B0%91%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%8F%A6%E4%B8%80%E4%B8%AA%E3%80%82">
+        <span class="k">A</span>
+        <span>只要还有别的名字，内容就还在，链接计数减一而已</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E4%BC%9A%E3%80%82%E6%95%B0%E6%8D%AE%E9%87%8A%E6%94%BE%E7%9A%84%E6%9D%A1%E4%BB%B6%E6%98%AF%E9%93%BE%E6%8E%A5%E8%AE%A1%E6%95%B0%E5%BD%92%E9%9B%B6%EF%BC%8C%E8%BF%98%E6%9C%89%E5%88%AB%E7%9A%84%E5%90%8D%E5%AD%97%E5%9C%A8%E5%B0%B1%E4%B8%8D%E4%BC%9A%E9%87%8A%E6%94%BE%E3%80%82">
+        <span class="k">B</span>
+        <span>内容立即被删除，剩下的名字变成空文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E8%BD%AF%E9%93%BE%E6%8E%A5%E7%9B%AE%E6%A0%87%E8%A2%AB%E5%88%A0%E6%97%B6%E7%9A%84%E8%A1%A8%E7%8E%B0%EF%BC%9B%E7%A1%AC%E9%93%BE%E6%8E%A5%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%20inode%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%BF%99%E6%A0%B7%E6%96%AD%E3%80%82">
+        <span class="k">C</span>
+        <span>剩下的名字会报 No such file or directory</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E9%9C%80%E8%A6%81%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E7%A1%AC%E9%93%BE%E6%8E%A5%E7%9A%84%E5%B8%B8%E6%80%81%EF%BC%8C%E5%88%A0%E5%93%AA%E4%B8%AA%E5%90%8D%E5%AD%97%E9%83%BD%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%8B%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>系统会提示你必须先删掉所有硬链接</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2F%22%5D" data-explain="%2F%20%E6%97%A2%E6%98%AF%E6%A0%B9%E7%9B%AE%E5%BD%95%E7%9A%84%E5%90%8D%E5%AD%97%EF%BC%8C%E4%B9%9F%E6%98%AF%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E7%9A%84%E5%BC%80%E5%A4%B4%E3%80%82cd%20%2F%20%E4%B8%8D%E7%AE%A1%E4%BD%A0%E5%8E%9F%E6%9D%A5%E5%9C%A8%E5%93%AA%EF%BC%8C%E9%83%BD%E4%BC%9A%E5%9B%9E%E5%88%B0%E6%A0%91%E7%9A%84%E9%A1%B6%E7%AB%AF%E3%80%82%E5%AE%83%E5%92%8C%20%2Froot%20%E6%98%AF%E4%B8%A4%E4%B8%AA%E4%B8%9C%E8%A5%BF%EF%BC%9A%2F%20%E6%98%AF%E6%A0%91%E9%A1%B6%EF%BC%8C%2Froot%20%E6%98%AF%E6%A0%91%E9%A1%B6%E4%B8%8B%E9%9D%A2%E7%9A%84%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E7%AE%A1%E7%90%86%E5%91%98%E7%9A%84%E5%AE%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">整个目录树的根目录只用哪个符号表示？补进命令：</div>
+  <pre class="ex-code"><code>cd ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>英文斜杠，一个字符。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-i%22%5D" data-explain="ls%20-i%20%E6%89%93%E5%8D%B0%E7%9A%84%E7%AC%AC%E4%B8%80%E5%88%97%E5%B0%B1%E6%98%AF%20inode%20%E5%8F%B7%E3%80%82%E7%94%A8%E5%AE%83%E5%AF%B9%E6%AF%94%E4%B8%A4%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%9A%E5%8F%B7%E7%9B%B8%E5%90%8C%E5%B0%B1%E6%98%AF%E5%90%8C%E4%B8%80%E4%BB%BD%E6%95%B0%E6%8D%AE%EF%BC%88%E7%A1%AC%E9%93%BE%E6%8E%A5%EF%BC%89%EF%BC%8C%E5%8F%B7%E4%B8%8D%E5%90%8C%E5%B0%B1%E6%98%AF%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E6%96%87%E4%BB%B6%EF%BC%88%E8%BD%AF%E9%93%BE%E6%8E%A5%E6%98%AF%E7%8B%AC%E7%AB%8B%E6%96%87%E4%BB%B6%EF%BC%89%E3%80%82%E5%86%8D%E9%85%8D%E4%B8%8A%20-l%20%E4%B8%80%E8%B5%B7%E7%94%A8%E5%86%99%E6%88%90%20ls%20-li%EF%BC%8C%E6%97%A2%E8%83%BD%E7%9C%8B%E5%8F%B7%E5%8F%88%E8%83%BD%E7%9C%8B%E7%B1%BB%E5%9E%8B%E5%92%8C%E6%8C%87%E5%90%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想看到文件的 inode 号，ls 要加哪个参数？补全命令：</div>
+  <pre class="ex-code"><code>ls ____ a.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>i 来自 inode，一个短横杠加一个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%B0%91%E5%86%99%E5%BC%80%E5%A4%B4%E7%9A%84%20%2F%EF%BC%8Cusr%2Flocal%20%E5%B0%B1%E5%8F%98%E6%88%90%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8Cshell%20%E4%BC%9A%E5%8E%BB%20%2Ftmp%20%E4%B8%8B%E9%9D%A2%E6%89%BE%20%2Ftmp%2Fusr%2Flocal%EF%BC%8C%E4%B8%80%E8%88%AC%E5%B9%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20No%20such%20file%20or%20directory%E3%80%82%E5%86%99%E6%88%90%20%2Fusr%2Flocal%20%E6%89%8D%E8%A1%A8%E7%A4%BA%E4%BB%8E%E6%A0%B9%E7%9B%AE%E5%BD%95%E5%BC%80%E5%A7%8B%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E5%9C%A8%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E7%89%B9%E5%88%AB%E9%9A%90%E8%94%BD%EF%BC%8C%E6%89%80%E4%BB%A5%E8%84%9A%E6%9C%AC%E9%87%8C%E4%B8%80%E5%BE%8B%E7%94%A8%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户想切到 /usr/local，却漏写了开头的斜杠，结果进错了地方。写出正确命令。</div>
+  <pre class="ex-code"><code>cd /tmp
+cd usr/local</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd /tmp
+cd /usr/local</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="proc%2Fversion%20%E4%B8%8D%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E4%BC%9A%E5%8E%BB%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E4%B8%8B%E9%9D%A2%E6%89%BE%20proc%2Fversion%EF%BC%8C%E8%80%8C%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%EF%BC%88%E6%AF%94%E5%A6%82%20%2Froot%EF%BC%89%E9%87%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E8%B7%AF%E5%BE%84%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20No%20such%20file%20or%20directory%E3%80%82%2Fproc%20%E6%89%8D%E6%98%AF%E6%A0%B9%E7%9B%AE%E5%BD%95%E4%B8%8B%E7%9A%84%E9%82%A3%E4%B8%AA%E8%99%9A%E6%8B%9F%E7%9B%AE%E5%BD%95%E3%80%82%E5%B0%91%E4%B8%80%E4%B8%AA%E6%96%9C%E6%9D%A0%EF%BC%8C%E6%95%B4%E6%9D%A1%E8%B7%AF%E5%BE%84%E5%B0%B1%E6%8E%89%E5%88%B0%E4%BA%86%E5%88%AB%E5%A4%84%EF%BC%8C%E8%BF%99%E6%98%AF%E2%80%9C%E8%B7%AF%E5%BE%84%E9%94%99%E8%AF%AF%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E6%96%87%E4%BB%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户想读内核版本，命令里的路径少了开头的斜杠，结果读不到。写出正确命令。</div>
+  <pre class="ex-code"><code>cat proc/version</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cat /proc/version</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="ok" data-explain="%E7%A1%AC%E9%93%BE%E6%8E%A5%E8%AE%A9%20a.txt%20%E4%B8%8E%20b.txt%20%E6%8C%87%E5%90%91%E5%90%8C%E4%B8%80%E4%B8%AA%20inode%EF%BC%8C%E5%86%85%E5%AE%B9%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%E3%80%82rm%20a.txt%20%E5%8F%AA%E6%98%AF%E5%88%A0%E6%8E%89%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%81%E6%8A%8A%E9%93%BE%E6%8E%A5%E8%AE%A1%E6%95%B0%E4%BB%8E%202%20%E5%87%8F%E5%88%B0%201%EF%BC%8C%E6%95%B0%E6%8D%AE%E6%B2%A1%E8%A2%AB%E9%87%8A%E6%94%BE%EF%BC%8C%E6%89%80%E4%BB%A5%20cat%20b.txt%20%E6%89%93%E5%8D%B0%20ok%E3%80%82%E6%8A%8A%E8%BF%99%E4%B8%80%E6%AD%A5%E6%8D%A2%E6%88%90%20ln%20-s%20%E5%BB%BA%E8%BD%AF%E9%93%BE%E6%8E%A5%E5%86%8D%E8%AF%95%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%B0%B1%E4%BC%9A%E5%BE%97%E5%88%B0%20No%20such%20file%20or%20directory%E2%80%94%E2%80%94%E4%B8%A4%E7%A7%8D%E9%93%BE%E6%8E%A5%E7%9A%84%E5%B7%AE%E5%88%AB%EF%BC%8C%E8%B7%91%E4%B8%80%E9%81%8D%E6%AF%94%E8%83%8C%E5%8D%81%E9%81%8D%E9%83%BD%E6%B8%85%E6%A5%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段脚本最后会打印什么？</div>
+  <pre class="ex-code"><code>rm -rf /tmp/r1 &amp;&amp; mkdir -p /tmp/r1 &amp;&amp; cd /tmp/r1
+printf 'ok\n' &gt; a.txt
+ln a.txt b.txt
+rm a.txt
+cat b.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ln 不带 -s 建硬链接，两个名字共用同一份数据。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>用 df -h、ls、find 摸清一台机器的目录结构，给 8 个文件写出“该放哪”的判断报告，再亲手做一遍硬链接与软链接实验，确认两种链接的差别和你理解的一致。</h2></div>
+  <p class="prose"><b>准备：</b>一台你能登录的 Linux（Kali、Ubuntu、Debian 都行，虚拟机最省事）；一个普通用户账号；工作目录用 /tmp/lab-x01，不要在自己的真实家目录或系统目录里做破坏性操作；需要 sudo 的步骤只在你自己的实验机上做。所有练习仅限自己的实验环境、CTF 或明确授权的靶场。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>记录磁盘地形：分别跑 df -h 和 lsblk，写下根分区在哪个设备上、这台机器一共有几个已挂载文件系统、/tmp 是不是 tmpfs。</li><li>数一遍顶层目录：ls -1 / 的结果存成一个文件，再用 find / -maxdepth 1 -type d | wc -l 数出顶层目录个数，想想两个数字为什么可以不一样。</li><li>写 8 条“该放哪”的判断：nginx.conf、access.log、photo.jpg、site.html、db.sqlite、backup.sh、notes.txt、logs/old.log，每条写出目标绝对路径加一句自己的理由。</li><li>验证全部路径：用一条 ls -1d 把你写下的 8 条路径一次列出来，报 No such file or directory 的就换成这台机器上真实存在的路径，或者明确标注“需要自己创建”（例如 /srv/mysite）。</li><li>链接实验：在 /tmp/lab-x01 里建 a.txt、硬链接 h.txt、软链接 s.txt，用 stat 看链接计数、用 find -samefile 验硬链接，然后 rm a.txt，分别 cat h.txt 和 cat s.txt 记录各自的结果。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>df -h 里根分区那行的 Mounted on 是 /，并且 lsblk 里同一个设备出现在 / 的位置上，两个输出对得上</span></li><li><input type="checkbox"><span>find / -maxdepth 1 -type d | wc -l 和 ls -1 / | wc -l 的数字你能解释清楚差别（前者只数目录，后者把普通文件也算进去）</span></li><li><input type="checkbox"><span>8 条路径都能用 ls -1d 成功列出，或者被明确标注为需要创建；每一条都配了一句自己的理由，能对着讲出来</span></li><li><input type="checkbox"><span>cat h.txt 仍能读到内容，cat s.txt 报 No such file or directory；stat 输出里 h.txt 的 links 是 2、s.txt 的 links 是 1</span></li><li><input type="checkbox"><span>不看笔记也能说出 /etc、/var、/usr、/home、/tmp、/proc 六个目录各放什么，以及它们为什么会被分开</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>cd /tmp &amp;&amp; mkdir -p lab-x01 &amp;&amp; cd lab-x01
+
+df -h
+lsblk
+ls -1 / &gt; top.txt
+find / -maxdepth 1 -type d | wc -l
+
+ls -1d /etc /var/log /home /tmp /usr/bin /proc/1
+
+printf 'hi\n' &gt; a.txt
+ln a.txt h.txt
+ln -s a.txt s.txt
+stat -c '%n links=%h size=%s' a.txt h.txt s.txt
+find . -samefile a.txt | sort
+rm a.txt
+cat h.txt
+cat s.txt</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>拿不准某个文件该放哪，就看别人已有的布局：find /etc -maxdepth 1 -name '*.conf' | head 看配置都长什么样，ls -1 /var/log 看日志都堆在哪。df -h 的 Use% 超过 90% 就该往下查是谁占的，先用 du -sh /var/log 看你最怀疑的目录。链接实验如果报 Invalid cross-device link，说明你把硬链接跨分区建了，换到同一分区里再试；如果 cat 软链接报 No such file or directory，先 ls -l 看它指向的路径还在不在。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>目录地图自检脚本 fs-report.sh</h2></div>
+  <p class="brief">写一个能反复运行的脚本：一次输出这台机器的目录地形（根分区用量、六个关键目录在不在、/tmp 权限数字），现场做一遍硬链接与软链接的对比实验，最后打印“这个文件该放哪”的判断表。跑完你就有了一个能带着走的自检工具。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>用 df -h 打印根分区用量，并且能说清输出里哪一列是已用百分比、哪一列是挂载点</li><li>用 test -d 检查 /etc、/var、/usr、/home、/tmp、/proc 六个目录是否存在，存在打印 ok、不存在打印 missing</li><li>用 stat 打印 /tmp 的权限数字，确认是 1777，并说明那个 1 是什么</li><li>在 /tmp 下自建硬链接与软链接，用 find -samefile 证明硬链接共享同一 inode，用 stat 的 links 字段对比软链接，再删掉原文件分别读一次</li><li>全程不交互、不依赖当前所在目录，重复运行不报错，也不碰 /etc 下的真实文件</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>创建文件 fs-report.sh，第一行写 #!/bin/sh，然后用 chmod +x 给它执行权限</li><li>第一段：df -h / | tail -n 2 打印根分区表头和数据行</li><li>第二段：用 for d in /etc /var /usr /home /tmp /proc; do ... done 循环，里面用 if [ -d &quot;$d&quot; ] 判断存在与否</li><li>第三段：stat -c '%a %U' /tmp 打印权限数字和属主</li><li>第四段：把链接实验放进 /tmp/fs-report 工作目录：先 rm -rf 清干净，再建 a.txt、ln 建 h.txt、ln -s 建 s.txt，依次跑 find -samefile、stat、rm、cat</li><li>第五段：用几行 echo 打印判断表（配置文件、日志、个人文件、网站、程序状态、自己装的脚本各去哪），然后 ./fs-report.sh 跑一遍核对输出</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/sh
+# fs-report.sh 目录地形自检 把下面的 ____ 补完
+
+echo &quot;== 1. 根分区 ==&quot;
+df ____ / | tail -n 2
+
+echo &quot;== 2. 关键目录 ==&quot;
+for d in /etc /var /usr /home /tmp /proc; do
+  if [ ____ &quot;$d&quot; ]; then
+    echo &quot;ok      $d&quot;
+  else
+    echo &quot;missing $d&quot;
+  fi
+done
+
+echo &quot;== 3. /tmp 权限 ==&quot;
+stat -c '%a %U' ____
+
+echo &quot;== 4. 链接实验 ==&quot;
+WORK=/tmp/fs-report
+____ &quot;$WORK&quot;
+mkdir -p &quot;$WORK&quot;
+cd &quot;$WORK&quot; || exit 1
+printf 'hello\n' &gt; a.txt
+ln a.txt h.txt
+ln ____ a.txt s.txt
+find . -samefile a.txt | sort
+stat -c '%n links=%h size=%s' a.txt h.txt s.txt
+rm a.txt
+cat h.txt
+cat s.txt</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/sh
+# fs-report.sh 目录地形自检
+echo &quot;== 1. 根分区 ==&quot;
+df -h / | tail -n 2
+
+echo &quot;== 2. 关键目录 ==&quot;
+for d in /etc /var /usr /home /tmp /proc; do
+  if [ -d &quot;$d&quot; ]; then
+    echo &quot;ok      $d&quot;
+  else
+    echo &quot;missing $d&quot;
+  fi
+done
+
+echo &quot;== 3. /tmp 权限 ==&quot;
+stat -c '%a %U' /tmp
+
+echo &quot;== 4. 链接实验 ==&quot;
+WORK=/tmp/fs-report
+rm -rf &quot;$WORK&quot;
+mkdir -p &quot;$WORK&quot;
+cd &quot;$WORK&quot; || exit 1
+printf 'hello\n' &gt; a.txt
+ln a.txt h.txt
+ln -s a.txt s.txt
+find . -samefile a.txt | sort
+stat -c '%n links=%h size=%s' a.txt h.txt s.txt
+rm a.txt
+cat h.txt
+cat s.txt
+
+echo &quot;== 5. 该放哪的判断表 ==&quot;
+echo &quot;nginx.conf   -&gt; /etc/nginx/nginx.conf      配置&quot;
+echo &quot;access.log   -&gt; /var/log/nginx/access.log 日志&quot;
+echo &quot;photo.jpg    -&gt; /home/用户名/photo.jpg    个人文件&quot;
+echo &quot;site.html    -&gt; /srv/mysite/index.html   对外提供的网站&quot;
+echo &quot;db.sqlite    -&gt; /var/lib/myapp/db.sqlite  程序状态数据&quot;
+echo &quot;backup.sh    -&gt; /usr/local/bin/backup.sh  自己装的脚本&quot;
+echo &quot;notes.txt    -&gt; /home/用户名/notes.txt    个人文件&quot;
+echo &quot;old.log      -&gt; /var/log/old.log          需要长期查的日志&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本跑一遍能看到：根分区一行的文件系统与挂载点是 /、六个目录全打印 ok、/tmp 权限打印 1777、链接实验里 h.txt 的 links 是 2、s.txt 是 1</span></li><li><input type="checkbox"><span>删掉 a.txt 之后 cat h.txt 能读到 hello，cat s.txt 报 No such file or directory，和你的预期一致</span></li><li><input type="checkbox"><span>判断表里每一条都能说出理由（配置为什么在 /etc、日志为什么在 /var/log、自己装的脚本为什么在 /usr/local/bin），重复运行脚本不报错</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给脚本加一个 --short 参数：只打印根分区那一行和 missing 的目录，其余步骤跳过，方便放进日常巡检</li><li>把脚本的输出追加写到 /var/log/fs-report.log（没有权限时退回到 ~/fs-report.log），这样每次运行都留一份记录，正好用上 /var/log 和家目录的分工</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 41 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X02.html">第 2 课：文件与目录操作：一天要用五十次的命令 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

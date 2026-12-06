@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抓包与排障方法论 · 网络 · 璃月实验室</title>
+<meta name="description" content="学完你能用 tcpdump 抓包、用 Wireshark 显示过滤器锁定一条流，看摘要判断 TCP 三次握手成不成功，并按固定流程判断一次“打不开”到底失败在 DNS、TCP 还是 TLS 阶段。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N15" data-module="network" data-lesson-xp="35">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 15 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">47</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>抓包与排障方法论</h1>
+    <p class="tagline">学完你能用 tcpdump 抓包、用 Wireshark 显示过滤器锁定一条流，看摘要判断 TCP 三次握手成不成功，并按固定流程判断一次“打不开”到底失败在 DNS、TCP 还是 TLS 阶段。</p>
+    <div class="meta-row">
+      <span class="pill">38 分钟</span>
+      <span class="pill xp">35 XP</span>
+      <span class="pill blue">47 道练习</span>
+      <span class="pill green">项目：抓包排障报告：三个“打不开”，失败在哪一层</span>
+      <span class="pill">先完成第 8 课（分层排查与网络安全基础）；本课假定你已经知道 TCP 三次握手在干什么、TLS 是用来给连接加密的，具体细节在第 10～12 课</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清抓包是什么、为什么它比程序日志更能定位问题，并会用 sudo tcpdump -i / -nn / -c 抓出第一条摘要</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会写 Wireshark 显示过滤器（ip.addr、tcp.port、dns.qry.name、tcp.flags、tls.handshake.type），分清捕获过滤器和显示过滤器</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能从 tcpdump 摘要里读出 SYN / SYN,ACK / ACK 三个包，并把“只有 SYN 重传”“回 RST”“握手完成”三种结果分开</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 -w / -r / -s 0 抓包、存盘、回读，并解释 dropped by kernel 不为 0 意味着什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按“本机地址→路由→DNS→TCP→TLS→应用”的固定流程排查，并对一段抓包摘要给出“失败在哪一层、依据是什么”的结论</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>抓包是什么：把网卡上流过的每个包原样抄一份</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>ip -br addr
+sudo tcpdump -i any -nn -c 3 'udp port 53 or tcp port 80'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>lo               UNKNOWN        127.0.0.1/8 ::1/128
+eth0             UP             192.168.1.10/24 fe80::1c2b:3dff:fe4e:5a6b/64
+
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+14:02:11.118392 eth0  Out IP 192.168.1.10.51544 &gt; 192.168.1.1.53: 41234+ A? www.example.com. (33)
+14:02:11.121077 eth0  In  IP 192.168.1.1.53 &gt; 192.168.1.10.51544: 41234 1/0/0 A 93.184.216.34 (49)
+14:02:11.121402 eth0  Out IP 192.168.1.10.51545 &gt; 93.184.216.34.80: Flags [S], seq 1001, win 64240, options [mss 1460,sackOK,TS val 123456 ecr 0,nop,wscale 8], length 0
+3 packets captured
+3 packets received by filter
+0 packets dropped by kernel</code></div>
+  </div></div>
+  
+  <p class="prose">网页打不开、登录一直转圈的时候，程序日志里往往只有一句 connection failed，剩下的全靠猜。抓包（packet capture，直译“把包抓下来”）解决的就是这个：它让网卡把流过的每一个包原样抄一份存起来给你看，你看到的不再是程序的抱怨，而是线上真实发生的事——请求到底发出去没有、对方回了什么、回的是“我拒绝”还是干脆没回。</p>
+    <p class="prose">为什么日志不够？因为日志是程序自己想说给你听的话，而抓包是网线上真实发生的对话。举个例子：日志说“连接失败”，抓包可能告诉你请求包发出去了但对方一直没回（多半被防火墙丢了）；也可能告诉你对方秒回了一个 RST（明确拒绝，端口上没有服务）；还可能是根本没用域名解析成功（DNS 就失败了）。这三种原因修法完全相反，只有抓包能把它们分开。</p>
+    <p class="prose">抓包工具主要有两个。tcpdump 是纯命令行工具，服务器上没有图形界面也能跑，输出是一行一个包的摘要，动作最小最快。Wireshark 是图形界面版，它能打开 tcpdump 存下来的文件，可以把一个包一层层展开，看 IP 头里每一位是什么。两者抓的是同一种文件格式叫 pcap（或者新的 pcapng），所以标准做法是：在服务器上用 tcpdump 抓并存成文件，拷回自己电脑用 Wireshark 慢慢看。另外还有个 tshark，是 Wireshark 的命令行版，本课用它来演示过滤器。</p>
+    <p class="prose">tcpdump 有三个参数必须记住：-i 选网卡（-i any 表示所有网卡，图省事时用它；只关心一块网卡时写具体名字，比如 -i eth0），-nn 表示不做名字解析（不把 IP 反查成域名、不把 443 换成 https 这种服务名，既避免抓包时因为查 DNS 卡住，也避免看错），-c 表示抓够几个包就自己停（不写它就一直抓，只能按 Ctrl+C 停）。一行摘要从左到右是：时间、方向（Out 发出 / In 收到）、源地址.端口、目的地址.端口、协议细节（Flags、seq、length 这些）。</p>
+    <p class="prose">抓包需要权限，因为它能看到这块网卡上的所有包，包括别人的。Linux 上普通用户没有这个能力，所以要写 sudo（或者给 tcpdump 单独授予抓包能力）。注意一个常见误解：读一个已经存在的 pcap 文件不需要 root，只要文件本身你读得了。抓包也是隐私风险：pcap 里可能有明文账号密码，所以只在自己的实验机、自己的虚拟机、或者有书面授权的网络上抓，抓完把文件删掉。</p>
+    <p class="prose">这一课的所有命令都在你自己的 Linux 实验环境里跑（虚拟机、云主机、或者本机的 WSL 都行），全部是只读的观察动作，不改任何系统配置，也不对别人的地址做探测。安全练习的最好办法是抓 127.0.0.1 这个回环地址上的流量——回环地址（loopback，指向自己、不经过网线的特殊地址）上的包根本不出本机，怎么抓都不会影响到任何人。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>抓包是把网卡上流过的每个包原样存下来，记录的是线上真实发生的事，比“连接失败”这类日志信息量大得多</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tcpdump 在命令行抓并存文件，Wireshark / tshark 打开同一份 pcap 看细节，三者格式互通</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-i 选网卡（any 是所有网卡）、-nn 不做名字解析、-c N 抓 N 个就停；不写 -c 只能 Ctrl+C</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>抓包要 sudo（root 或给 tcpdump 抓包能力），读已有 pcap 不需要 root</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只在自己的实验机或有授权的网络上抓，pcap 可能含明文账号密码，用完删除；抓回环 lo 是最安全的练习方式</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2%20%E8%A1%8C%E5%8C%85%E6%91%98%E8%A6%81%EF%BC%8C%E6%9C%AB%E5%B0%BE%E5%86%8D%E5%8A%A0%203%20%E8%A1%8C%E7%BB%9F%E8%AE%A1%EF%BC%88packets%20captured%20%2F%20received%20by%20filter%20%2F%20dropped%20by%20kernel%EF%BC%89" data-explain="-c%20%E6%98%AF%E2%80%9C%E6%95%B0%E5%88%B0%E5%87%A0%E4%B8%AA%E5%B0%B1%E6%94%B6%E5%B7%A5%E2%80%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8C%B9%E9%85%8D%E7%9A%84%E5%8C%85%E4%B8%80%E5%88%B0%EF%BC%8Ctcpdump%20%E5%B0%B1%E9%80%80%E5%87%BA%EF%BC%8C%E6%AD%A3%E5%A5%BD%E4%B8%A4%E8%A1%8C%E6%91%98%E8%A6%81%E3%80%82%E5%AE%83%E9%80%80%E5%87%BA%E6%97%B6%E4%BC%9A%E6%97%A0%E6%9D%A1%E4%BB%B6%E6%89%93%E5%8D%B0%E4%B8%89%E8%A1%8C%E7%BB%9F%E8%AE%A1%EF%BC%9A%E6%8A%93%E4%BA%86%E5%A4%9A%E5%B0%91%E3%80%81%E8%BF%87%E6%BB%A4%E5%99%A8%E6%94%B6%E5%88%B0%E5%A4%9A%E5%B0%91%E3%80%81%E5%86%85%E6%A0%B8%E4%B8%A2%E4%BA%86%E5%A4%9A%E5%B0%91%E3%80%82%E8%BF%99%E4%B8%89%E8%A1%8C%E4%B8%8D%E6%98%AF%E5%8C%85%EF%BC%8C%E4%BD%86%E9%9D%9E%E5%B8%B8%E9%87%8D%E8%A6%81%E2%80%94%E2%80%94dropped%20%E4%B8%8D%E4%B8%BA%200%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E4%BD%A0%E8%BF%99%E4%BB%BD%E8%AF%81%E6%8D%AE%E6%9C%89%E7%BC%BA%E5%8F%A3%EF%BC%8C%E5%BE%97%E5%8A%A0%E5%A4%A7%E7%BC%93%E5%86%B2%EF%BC%88-B%EF%BC%89%E6%88%96%E8%80%85%E6%8A%8A%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E6%94%B6%E7%AA%84%E5%90%8E%E9%87%8D%E6%8A%93%E3%80%82%E5%A6%82%E6%9E%9C%E5%8E%8B%E6%A0%B9%E4%B8%8D%E5%86%99%20-c%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%B0%B1%E4%BC%9A%E4%B8%80%E7%9B%B4%E5%88%B7%EF%BC%8C%E7%9B%B4%E5%88%B0%E4%BD%A0%E6%8C%89%20Ctrl%2BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在自己的虚拟机里第一次抓包，命令写了 -nn 和 -c 2，过滤器只看 DNS。屏幕上一共会打印几行带 IP 的包摘要？</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 2 'udp port 53'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-c 2 的意思是抓满 2 个包就自己停下；停下的那次一定会打印统计。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%93%E5%8C%85%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%A7%BF%E5%8A%BF%E6%98%AF%E2%80%9C%E5%85%88%E5%B0%8F%E5%90%8E%E5%A4%A7%E2%80%9D%EF%BC%9A%E5%85%88%E7%94%A8%E6%9E%81%E5%B0%91%E9%87%8F%E7%9A%84%E5%8C%85%E9%AA%8C%E8%AF%81%E5%B7%A5%E5%85%B7%E5%92%8C%E5%8F%82%E6%95%B0%E9%80%9A%E4%B8%8D%E9%80%9A%EF%BC%8C%E5%86%8D%E5%86%B3%E5%AE%9A%E6%8A%93%E5%A4%9A%E4%B9%85%E3%80%81%E6%8A%93%E4%BB%80%E4%B9%88%E3%80%81%E5%AD%98%E4%B8%8D%E5%AD%98%E3%80%82%E8%B7%B3%E8%BF%87%E9%AA%8C%E8%AF%81%E7%9B%B4%E6%8E%A5%E5%A4%A7%E8%A7%84%E6%A8%A1%E6%8A%93%EF%BC%8C%E4%B8%80%E6%97%A6%E7%BD%91%E5%8D%A1%E5%90%8D%E5%86%99%E9%94%99%E6%88%96%E8%80%85%E8%BF%87%E6%BB%A4%E5%99%A8%E5%86%99%E9%94%99%EF%BC%8C%E7%99%BD%E7%99%BD%E7%AD%89%E5%8D%8A%E5%A4%A9%E6%89%8D%E5%8F%91%E7%8E%B0%EF%BC%8C%E8%BF%98%E5%A4%9A%E4%BA%86%E4%B8%80%E4%BB%BD%E5%90%AB%E5%88%AB%E4%BA%BA%E9%9A%90%E7%A7%81%E7%9A%84%E6%95%B0%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">第一次在自己电脑上抓包，下面哪种做法最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E6%9C%80%E7%9F%AD%E7%9A%84%E6%9C%80%E5%B0%8F%E9%97%AD%E7%8E%AF%EF%BC%9A%E5%87%A0%E5%8D%81%E7%A7%92%E5%B0%B1%E8%83%BD%E9%AA%8C%E8%AF%81%E6%9D%83%E9%99%90%E3%80%81%E7%BD%91%E5%8D%A1%E5%90%8D%E3%80%81%E5%8F%82%E6%95%B0%E9%83%BD%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E4%B8%8D%E4%BC%9A%E4%B8%80%E5%A4%B4%E6%89%8E%E8%BF%9B%E5%87%A0%E7%99%BE%E4%B8%87%E4%B8%AA%E5%8C%85%E9%87%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>先 sudo tcpdump -i any -nn -c 20 抓 20 个包看摘要，确认能抓、看得懂，再决定要不要 -w 存文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%A8%E9%87%8F%E6%8A%93%E4%B8%80%E5%A4%A9%E5%9C%A8%E5%BF%99%E4%B8%80%E7%82%B9%E7%9A%84%E6%9C%BA%E5%99%A8%E4%B8%8A%E8%83%BD%E5%88%B0%E5%87%A0%E5%8D%81%20GB%EF%BC%8C%E6%97%A2%E5%90%83%E7%A3%81%E7%9B%98%E5%8F%88%E6%B7%B7%E8%BF%9B%E5%A4%A7%E9%87%8F%E4%B8%8E%E4%BD%A0%E6%97%A0%E5%85%B3%E7%9A%84%E6%B5%81%E9%87%8F%EF%BC%8C%E4%BA%8B%E5%90%8E%E5%9C%A8%E5%87%A0%E7%99%BE%E4%B8%87%E4%B8%AA%E5%8C%85%E9%87%8C%E6%89%BE%E9%82%A3%E5%87%A0%E5%8D%81%E4%B8%AA%E6%9C%89%E7%94%A8%E7%9A%84%E5%8C%85%E9%9D%9E%E5%B8%B8%E7%97%9B%E8%8B%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>直接 -w 存盘，抓一整天，反正文件不大</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E4%B9%A6%E9%9D%A2%E6%8E%88%E6%9D%83%E5%B0%B1%E6%8A%93%E5%88%AB%E4%BA%BA%E7%9A%84%E6%B5%81%E9%87%8F%EF%BC%8C%E6%97%A2%E8%BF%9D%E5%8F%8D%E5%85%AC%E5%8F%B8%E8%A7%84%E5%AE%9A%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%BF%9D%E6%B3%95%EF%BC%8C%E8%80%8C%E4%B8%94%E9%87%8C%E9%9D%A2%E4%B8%80%E5%AE%9A%E6%9C%89%E5%90%8C%E4%BA%8B%E7%9A%84%E8%B4%A6%E5%8F%B7%E5%AF%86%E7%A0%81%E3%80%82">
+        <span class="k">C</span>
+        <span>在自己没有授权的公司核心交换机上做端口镜像，把全公司流量抓下来</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9D%83%E9%99%90%E7%9A%84%20tcpdump%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%20You%20don't%20have%20permission%20to%20capture%20on%20that%20device%20%E5%B9%B6%E9%80%80%E5%87%BA%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%8C%85%E4%B9%9F%E6%B2%A1%E6%9C%89%EF%BC%8C%E2%80%9C%E6%8A%93%E4%B8%8D%E5%88%B0%E2%80%9D%E4%B8%8D%E6%98%AF%E7%BD%91%E7%BB%9C%E9%97%AE%E9%A2%98%E8%80%8C%E6%98%AF%E6%9D%83%E9%99%90%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BC%9A%E8%AF%AF%E5%AF%BC%E5%90%8E%E9%9D%A2%E7%9A%84%E6%8E%92%E6%9F%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>不加 sudo 先试，抓不到就算了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-c%22%2C%22c%22%5D" data-explain="-c%205%20%E8%A1%A8%E7%A4%BA%E6%8A%93%E6%BB%A1%205%20%E4%B8%AA%E5%8C%B9%E9%85%8D%E7%9A%84%E5%8C%85%E5%B0%B1%E9%80%80%E5%87%BA%E5%B9%B6%E6%89%93%E5%8D%B0%E7%BB%9F%E8%AE%A1%E3%80%82%E4%B8%8D%E5%86%99%20-c%20%E6%97%B6%20tcpdump%20%E4%BC%9A%E4%B8%80%E7%9B%B4%E6%8A%93%E5%88%B0%20Ctrl%2BC%20%E6%88%96%E7%A3%81%E7%9B%98%E5%86%99%E6%BB%A1%EF%BC%8C%E9%9A%8F%E6%89%8B%E5%9C%A8%E5%88%AB%E4%BA%BA%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%95%B2%E4%B8%80%E6%9D%A1%EF%BC%8C%E5%B0%B1%E4%BC%9A%E4%B8%80%E7%9B%B4%E5%8D%A0%E7%9D%80%E4%B8%80%E4%B8%AA%E7%BB%88%E7%AB%AF%EF%BC%8C%E8%BF%98%E5%AE%B9%E6%98%93%E6%BC%8F%E8%BF%9B%E5%A4%A7%E9%87%8F%E6%97%A0%E5%85%B3%E5%8C%85%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8E%92%E6%9F%A5%E8%84%9A%E6%9C%AC%E9%87%8C%E7%9A%84%20tcpdump%20%E4%B8%80%E5%AE%9A%E5%B8%A6%E4%B8%8A%20-c%EF%BC%9A%E8%84%9A%E6%9C%AC%E8%A6%81%E8%83%BD%E8%87%AA%E5%B7%B1%E7%BB%93%E6%9D%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓够 5 个包就自动停下，不要一直抓着等 Ctrl+C。补全那个参数。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn ____ 5 'udp port 53'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>count 的首字母，前面一个英文短横线。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="tcpdump%20%E7%9A%84%E8%BF%87%E6%BB%A4%E5%99%A8%E6%98%AF%E4%B8%80%E9%97%A8%E5%B0%8F%E8%AF%AD%E8%A8%80%EF%BC%88%E5%8F%AB%20BPF%EF%BC%89%EF%BC%8Cand%20%E6%98%AF%E4%B8%AA%E8%BF%9E%E6%8E%A5%E8%AF%8D%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%BF%85%E9%A1%BB%E8%B7%9F%E4%B8%80%E4%B8%AA%E6%9D%A1%E4%BB%B6%E3%80%82%E7%BB%93%E5%B0%BE%E5%A4%9A%E4%B8%80%E4%B8%AA%20and%20%E5%B0%B1%E6%98%AF%E5%8F%A5%E5%AD%90%E6%B2%A1%E8%AF%B4%E5%AE%8C%EF%BC%8Ctcpdump%20%E5%88%A4%E6%96%AD%E8%AF%AD%E6%B3%95%E4%B8%8D%E5%AE%8C%E6%95%B4%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%A5%20syntax%20error%20%E9%80%80%E5%87%BA%E3%80%82%E8%BF%99%E4%B8%AA%E5%9D%91%E7%9A%84%E5%8F%AF%E6%80%95%E4%B9%8B%E5%A4%84%E6%98%AF%E5%AE%83%E2%80%9C%E9%9D%99%E9%BB%98%E5%A4%B1%E8%B4%A5%E2%80%9D%E5%BE%97%E5%BE%88%E6%9C%89%E6%AC%BA%E9%AA%97%E6%80%A7%EF%BC%9A%E4%BD%A0%E4%BB%A5%E4%B8%BA%E8%87%AA%E5%B7%B1%E5%9C%A8%E6%8A%93%E5%8C%85%EF%BC%8C%E5%85%B6%E5%AE%9E%E4%BB%80%E4%B9%88%E4%B9%9F%E6%B2%A1%E6%8A%93%EF%BC%8C%E7%AD%89%E5%87%A0%E5%88%86%E9%92%9F%E5%90%8E%E5%9B%9E%E6%9D%A5%E7%9C%8B%E6%98%AF%E7%A9%BA%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B0%B1%E4%BC%9A%E8%AF%AF%E5%88%A4%E6%88%90%E2%80%9C%E7%BD%91%E7%BB%9C%E4%B8%8A%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E6%B5%81%E9%87%8F%E2%80%9D%E3%80%82%E6%89%80%E4%BB%A5%E6%AF%8F%E6%AC%A1%E5%90%AF%E5%8A%A8%E6%8A%93%E5%8C%85%EF%BC%8C%E7%AC%AC%E4%B8%80%E7%9C%BC%E5%85%88%E7%A1%AE%E8%AE%A4%E5%AE%83%E6%89%93%E5%8D%B0%E4%BA%86%20listening%20on%20...%20%E5%B9%B6%E4%B8%94%E6%B2%A1%E6%9C%89%E7%AB%8B%E5%88%BB%E9%80%80%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令只想抓 DNS，结果屏幕上只有一行 tcpdump: syntax error 就退出了，一个包都没抓。改好它。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 5 'udp port 53 and'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 5 'udp port 53'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E4%B8%80%E8%A1%8C%E6%9D%83%E9%99%90%E6%8A%A5%E9%94%99%EF%BC%9AYou%20don't%20have%20permission%20to%20capture%20on%20that%20device%EF%BC%88%E5%90%8E%E9%9D%A2%E8%BF%98%E5%B8%A6%20socket%3A%20Operation%20not%20permitted%EF%BC%89%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%8C%85%E9%83%BD%E6%8A%93%E4%B8%8D%E5%88%B0" data-explain="%E6%8A%93%E5%8C%85%E9%9C%80%E8%A6%81%E7%9A%84%E6%9D%83%E9%99%90%E6%98%AF%20root%20%E6%88%96%E8%80%85%E5%8D%95%E7%8B%AC%E6%8E%88%E4%BA%88%E7%9A%84%E6%8A%93%E5%8C%85%E8%83%BD%E5%8A%9B%EF%BC%88CAP_NET_RAW%EF%BC%89%E3%80%82%E6%B2%A1%E6%9C%89%E5%AE%83%E6%97%B6%20tcpdump%20%E8%BF%9E%E7%BD%91%E5%8D%A1%E9%83%BD%E6%89%93%E4%B8%8D%E5%BC%80%EF%BC%8C%E7%9B%B4%E6%8E%A5%E9%80%80%E5%87%BA%EF%BC%8C%E8%BF%9E%20listening%20%E9%82%A3%E8%A1%8C%E9%83%BD%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E3%80%82%E4%B8%A4%E7%A7%8D%E8%A7%A3%E5%86%B3%E5%8A%9E%E6%B3%95%EF%BC%9A%E4%B8%B4%E6%97%B6%E7%94%A8%20sudo%EF%BC%8C%E6%88%96%E8%80%85%E7%BB%99%20tcpdump%20%E5%8D%95%E7%8B%AC%E6%8E%88%E6%9D%83%EF%BC%88sudo%20setcap%20cap_net_raw%2Ccap_net_admin%2Beip%20%24(which%20tcpdump)%EF%BC%89%EF%BC%8C%E5%90%8E%E8%80%85%E7%9A%84%E5%A5%BD%E5%A4%84%E6%98%AF%E4%B8%8D%E7%94%A8%E6%AF%8F%E6%AC%A1%E6%8F%90%E6%9D%83%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E5%8F%AA%E7%AE%A1%E2%80%9C%E6%8A%93%E2%80%9D%EF%BC%8C%E7%94%A8%20tcpdump%20-r%20%E8%AF%BB%E4%B8%80%E4%B8%AA%E5%B7%B2%E6%9C%89%E6%96%87%E4%BB%B6%E5%B9%B6%E4%B8%8D%E9%9C%80%E8%A6%81%20root%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事在自己的云主机上忘了加 sudo，直接跑下面这条。屏幕上会出现什么？</div>
+  <pre class="ex-code"><code>tcpdump -i eth0 -nn -c 5 'udp port 53'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>抓包要能看到整块网卡上的所有包，普通用户默认没有这个权限。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9Apcap%20%E6%98%AF%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%B7%A5%E5%85%B7%E5%8F%AA%E6%98%AF%E7%9C%8B%E6%95%B0%E6%8D%AE%E7%9A%84%E6%96%B9%E5%BC%8F%E3%80%82%E4%BC%9A%E4%BA%86%20tcpdump%20%E4%B8%8D%E7%AD%89%E4%BA%8E%E4%BC%9A%E7%94%A8%20Wireshark%EF%BC%8C%E4%BD%86%E4%B8%A4%E8%80%85%E7%9C%8B%E7%9A%84%E6%98%AF%E5%90%8C%E4%B8%80%E4%BB%BD%E8%AF%81%E6%8D%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BD%A0%E5%9C%A8%20Wireshark%20%E9%87%8C%E5%88%86%E6%9E%90%E5%87%BA%E6%9D%A5%E7%9A%84%E7%BB%93%E8%AE%BA%EF%BC%8C%E5%9B%9E%E5%88%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E7%94%A8%20tcpdump%20-r%20%E5%8A%A0%E5%87%A0%E4%B8%AA%E8%BF%87%E6%BB%A4%E5%99%A8%E4%B9%9F%E8%83%BD%E5%A4%8D%E6%A0%B8%E4%B8%80%E9%81%8D%E2%80%94%E2%80%94%E8%BF%99%E4%B8%AA%E2%80%9C%E6%8D%A2%E5%B7%A5%E5%85%B7%E5%A4%8D%E6%A0%B8%E2%80%9D%E7%9A%84%E4%B9%A0%E6%83%AF%EF%BC%8C%E5%9C%A8%E5%86%99%E6%95%85%E9%9A%9C%E6%8A%A5%E5%91%8A%E6%97%B6%E7%89%B9%E5%88%AB%E6%9C%89%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">tcpdump 和 Wireshark 的关系，下面哪种说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E6%A0%87%E5%87%86%E5%88%86%E5%B7%A5%EF%BC%9A%E6%8A%93%E5%8C%85%E7%9A%84%E5%9C%B0%E6%96%B9%E5%B8%B8%E5%B8%B8%E6%B2%A1%E6%9C%89%E5%9B%BE%E5%BD%A2%E7%95%8C%E9%9D%A2%EF%BC%8C%E5%88%86%E6%9E%90%E7%9A%84%E5%9C%B0%E6%96%B9%E9%9C%80%E8%A6%81%E5%B1%95%E5%BC%80%E6%AF%8F%E5%B1%82%E5%AD%97%E6%AE%B5%EF%BC%8Cpcap%20%E6%98%AF%E4%B8%A4%E8%80%85%E4%B9%8B%E9%97%B4%E7%9A%84%E9%80%9A%E7%94%A8%E6%A0%BC%E5%BC%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>两者用同一种 pcap 文件：tcpdump 在服务器上用命令行抓并存盘，Wireshark 在图形界面里打开同一个文件逐层展开看</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E4%BA%92%E9%80%9A%E3%80%82Wireshark%20%E9%BB%98%E8%AE%A4%E5%AD%98%20pcapng%EF%BC%8Ctcpdump%20%E6%96%B0%E7%89%88%E4%B9%9F%E8%83%BD%E8%AF%BB%EF%BC%9B%E7%94%A8%20tcpdump%20-r%20%E7%9B%B4%E6%8E%A5%E8%AF%BB%E5%B0%B1%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>Wireshark 抓的包 tcpdump 打不开</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E9%BB%98%E8%AE%A4%E5%8F%AA%E2%80%9C%E6%89%93%E5%8D%B0%E2%80%9D%E6%8A%A5%E5%A4%B4%E6%91%98%E8%A6%81%EF%BC%8C%E4%BD%86%E6%95%B4%E5%8C%85%E5%85%B6%E5%AE%9E%E5%B7%B2%E7%BB%8F%E6%8A%93%E5%88%B0%E5%86%85%E5%AD%98%E6%88%96%E6%96%87%E4%BB%B6%E9%87%8C%E4%BA%86%EF%BC%8C%E5%8A%A0%20-A%20%E7%9C%8B%E6%96%87%E6%9C%AC%E3%80%81%E5%8A%A0%20-X%20%E7%9C%8B%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E3%80%81%E6%88%96%E8%80%85%E6%8B%BF%E5%8E%BB%20Wireshark%20%E5%B1%95%E5%BC%80%EF%BC%8C%E5%BA%94%E7%94%A8%E5%B1%82%E5%86%85%E5%AE%B9%E9%83%BD%E5%9C%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>tcpdump 只能看报头，永远看不到应用层内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%A4%A7%E5%A4%9A%E6%B2%A1%E6%9C%89%E5%9B%BE%E5%BD%A2%E7%95%8C%E9%9D%A2%EF%BC%8C%E6%81%B0%E6%81%B0%E6%98%AF%20tcpdump%20%E7%9A%84%E4%B8%BB%E5%9C%BA%EF%BC%9B%E6%83%B3%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E7%94%A8%20Wireshark%20%E7%9A%84%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%8C%E7%94%A8%E5%AE%83%E7%9A%84%E5%91%BD%E4%BB%A4%E8%A1%8C%E7%89%88%20tshark%E3%80%82">
+        <span class="k">D</span>
+        <span>服务器上必须装 Wireshark 才能抓包</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22eth0%22%5D" data-explain="-i%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E7%BD%91%E5%8D%A1%E5%90%8D%E3%80%82-i%20any%20%E5%BE%88%E6%96%B9%E4%BE%BF%EF%BC%8C%E4%BD%86%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E7%BD%91%E5%8D%A1%EF%BC%88%E5%8C%85%E6%8B%AC%20lo%20%E5%9B%9E%E7%8E%AF%EF%BC%89%E7%9A%84%E6%B5%81%E9%87%8F%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%EF%BC%9B%E5%8F%AA%E5%85%B3%E5%BF%83%E4%B8%80%E5%9D%97%E7%BD%91%E5%8D%A1%E6%97%B6%E5%86%99%E5%85%B7%E4%BD%93%E5%90%8D%E5%AD%97%EF%BC%8C%E6%91%98%E8%A6%81%E6%9B%B4%E5%B9%B2%E5%87%80%EF%BC%8C%E4%B9%9F%E6%9B%B4%E5%AE%B9%E6%98%93%E5%AF%B9%E4%B8%8A%E2%80%9C%E5%93%AA%E4%B8%AA%E5%8C%85%E6%98%AF%E4%BB%8E%E5%93%AA%E5%9D%97%E7%BD%91%E5%8D%A1%E5%87%BA%E5%8E%BB%E7%9A%84%E2%80%9D%E3%80%82%E7%BD%91%E5%8D%A1%E5%90%8D%E4%B8%8D%E8%A6%81%E5%87%AD%E5%8D%B0%E8%B1%A1%E5%86%99%EF%BC%9A%E4%BA%91%E7%AB%AF%E8%99%9A%E6%8B%9F%E6%9C%BA%E5%8F%AF%E8%83%BD%E6%98%AF%20ens3%E3%80%81enp0s3%EF%BC%8C%E6%97%A0%E7%BA%BF%E7%BD%91%E5%8D%A1%E6%98%AF%20wlan0%20%E6%88%96%20wlp2s0%EF%BC%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E5%85%88%E7%94%A8%20ip%20-br%20addr%20%E6%9F%A5%E3%80%82%E5%86%99%E9%94%99%E7%BD%91%E5%8D%A1%E5%90%8D%20tcpdump%20%E4%BC%9A%E6%8A%A5%20No%20such%20device%20exists%20%E5%B9%B6%E9%80%80%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想抓 eth0 这一块网卡上的包，别的网卡一律不管。补全参数值。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i ____ -nn -c 5</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先跑 ip -br addr，输出里 UP 的那一行开头就是你的网卡名。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>Wireshark 显示过滤器：从几万行里只挑你要的那一条流</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>tshark -r /tmp/n15-https.pcap -Y 'tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0' -T fields -e ip.src -e ip.dst -e tcp.dstport
+tshark -r /tmp/n15-https.pcap -Y 'dns.qry.name contains &quot;example&quot;' -T fields -e dns.qry.name</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>192.168.1.10	93.184.216.34	443
+www.example.com</code></div>
+  </div></div>
+  
+  <p class="prose">抓到手的包动辄几千上万行，直接从头翻是没有尽头的。过滤才是抓包分析的主要工作。这里有个新手最容易混淆的地方：过滤器有两套，语法完全不一样，管的事情也不一样。</p>
+    <p class="prose">第一套叫捕获过滤器（capture filter），在“抓之前”生效，语法就是 tcpdump 那一套（BPF），比如 port 443、host 10.0.0.9。它的特点是很早就把不要的包扔掉，抓包开销小；代价是写错的包“真的没了”，事后补不回来。第二套叫显示过滤器（display filter），在“抓之后”生效，只在已经抓到的包里筛选显示哪些，语法是“字段名 比较符 值”，比如 tcp.port == 443。它不改文件内容，写错或者清空条件，包都还在。</p>
+    <p class="prose">显示过滤器的语法就三条规则：① 字段名是点分的，全小写，比如 ip.addr、tcp.port、dns.qry.name、tls.handshake.type；② 比较用 ==（等于）、!=（不等于）、&gt;、&lt;，字符串可以用 contains（包含子串）或者 matches（正则）；③ 多个条件用 &amp;&amp;（与）、||（或）、!（非）连起来，也接受 and / or / not 这几个英文词。</p>
+    <p class="prose">六个最常用的过滤器，背下来就够应付大部分排查：ip.addr == 10.0.0.9（这个 IP 进出两个方向都留）、tcp.port == 443（源或目的端口是 443）、udp.port == 53（只看 DNS）、dns.qry.name contains “example”（查询名里带 example）、tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0（只看握手第一包，纯 SYN）、tls.handshake.type == 1（只看 ClientHello，也就是客户端说的第一句“我想建加密连接”）。要看明文 HTTP 的请求，用 http.request.method == “GET”，注意必须是明文 HTTP 才有。</p>
+    <p class="prose">语法写错会怎样？Wireshark 的过滤框会变红，下面提示 Invalid filter，列表一片空白——注意它不会弹窗骂你，就是安静地什么都不显示，很容易被误读成“没有这个流量”。命令行里的 tshark 更直接，会打印 Invalid display filter 并退出。两个最高频的错误：把 == 写成 =（显示过滤器里没有“赋值”这回事），以及字段名拼错（比如写成 tcp.ports）。</p>
+    <p class="prose">最后是使用顺序。过滤器的价值不是“少看点”，而是“锁定一条流再看细节”：先 ip.addr == 目标地址，再叠加 tcp.port == 443，然后才看握手和 TLS。每加一个条件你都能说清为什么加，这就和“随便点点”区分开了。另外记住一条纪律：新手先全抓（不加捕获过滤器），再靠显示过滤器挑——先扔包再发现扔错了，那一段现场就永远回不来了。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>捕获过滤器（抓之前，BPF 语法，写错就真漏抓）和显示过滤器（抓之后，字段名语法，写错只是筛不出来）是两套东西</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>显示过滤器写法是“字段名 比较符 值”，字段名点分小写，连接词用 &amp;&amp; || !（也认 and/or/not）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>常用六个：ip.addr == X、tcp.port == 443、udp.port == 53、dns.qry.name contains、tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0、tls.handshake.type == 1</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tshark 的 -Y 是显示过滤器，-f 是捕获过滤器，两者语法不能互换；tcpdump 只认 BPF</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>筛不出来先怀疑过滤器语法（Wireshark 里框变红就是语法错），而不是急着下“没有流量”的结论</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E8%AF%9D%E5%88%86%E6%B8%85%EF%BC%9A%E6%8A%93%E4%B9%8B%E5%89%8D%E7%9A%84%E8%BF%87%E6%BB%A4%E5%99%A8%E5%86%B3%E5%AE%9A%E2%80%9C%E4%BD%A0%E6%89%8B%E9%87%8C%E6%9C%89%E4%BB%80%E4%B9%88%E8%AF%81%E6%8D%AE%E2%80%9D%EF%BC%8C%E6%8A%93%E4%B9%8B%E5%90%8E%E7%9A%84%E8%BF%87%E6%BB%A4%E5%99%A8%E5%86%B3%E5%AE%9A%E2%80%9C%E4%BD%A0%E7%8E%B0%E5%9C%A8%E7%9C%8B%E5%93%AA%E4%B8%80%E9%83%A8%E5%88%86%E2%80%9D%E3%80%82%E6%8E%92%E9%9A%9C%E7%9A%84%E7%A8%B3%E5%A6%A5%E5%81%9A%E6%B3%95%E6%98%AF%E5%85%88%E5%85%A8%E6%8A%93%EF%BC%88%E4%B8%8D%E8%AE%BE%E6%88%96%E5%B0%91%E8%AE%BE%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%89%EF%BC%8C%E5%86%8D%E7%94%A8%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E5%B1%82%E5%B1%82%E6%94%B6%E7%AA%84%EF%BC%8C%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E4%BD%A0%E4%B8%80%E5%BC%80%E5%A7%8B%E5%88%A4%E6%96%AD%E9%94%99%E4%BA%86%E6%96%B9%E5%90%91%EF%BC%8C%E5%8E%9F%E5%A7%8B%E8%AF%81%E6%8D%AE%E8%BF%98%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事说“我只想看 443 端口的包”。你给了他两条写法：tcpdump 里的 'tcp port 443' 和 Wireshark 里的 tcp.port == 443。下面哪个说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E4%B8%A4%E5%A5%97%E8%AF%AD%E6%B3%95%E3%80%81%E7%94%9F%E6%95%88%E6%97%B6%E6%9C%BA%E3%80%81%E5%A4%B1%E8%B4%A5%E5%90%8E%E6%9E%9C%E5%85%A8%E9%83%BD%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%B7%B7%E7%94%A8%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%B5%AA%E8%B4%B9%E6%97%B6%E9%97%B4%E7%9A%84%E5%9D%91%E3%80%82">
+        <span class="k">A</span>
+        <span>前者是捕获过滤器（BPF，抓之前生效，写错就真漏抓）；后者是显示过滤器（抓之后筛选，写错只是筛不出来，包还在文件里）</span>
+      </button><button class="opt" data-ok="0" data-why="tcpdump%20%E4%B8%8D%E8%AE%A4%20tcp.port%20%E8%BF%99%E7%A7%8D%E7%82%B9%E5%88%86%E5%AD%97%E6%AE%B5%E5%90%8D%EF%BC%8C%E4%BC%9A%E6%8A%A5%20syntax%20error%EF%BC%9BWireshark%20%E7%9A%84%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%E4%B9%9F%E4%B8%8D%E8%AE%A4%E5%AD%97%E6%AE%B5%E5%90%8D%E8%AF%AD%E6%B3%95%E3%80%82">
+        <span class="k">B</span>
+        <span>两者可以互换，写在哪个工具里都一样</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E5%8F%AA%E5%BD%B1%E5%93%8D%E2%80%9C%E6%98%BE%E7%A4%BA%E2%80%9D%EF%BC%8C%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%E9%83%BD%E4%B8%8D%E5%8F%98%EF%BC%8C%E6%B8%85%E7%A9%BA%E6%9D%A1%E4%BB%B6%E5%8C%85%E5%85%A8%E5%9B%9E%E6%9D%A5%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%83%E6%9C%80%E5%A4%A7%E7%9A%84%E5%A5%BD%E5%A4%84%E3%80%82">
+        <span class="k">C</span>
+        <span>显示过滤器也会改变抓到的包，被过滤掉的包就丢了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9A%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%E5%9C%A8%E6%8A%93%E7%9A%84%E6%97%B6%E5%80%99%E5%B0%B1%E6%89%94%E5%8C%85%EF%BC%8C%E6%89%94%E9%94%99%E7%9A%84%E5%8C%85%E4%BA%8B%E5%90%8E%E6%97%A0%E6%B3%95%E8%A1%A5%E5%9B%9E%EF%BC%9B%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E6%89%8D%E6%98%AF%E5%8F%AF%E5%8F%8D%E6%82%94%E7%9A%84%E9%82%A3%E4%B8%AA%E3%80%82">
+        <span class="k">D</span>
+        <span>捕获过滤器更安全，因为它不会漏包</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3D%3D%22%5D" data-explain="tcp.port%20%3D%3D%20443%20%E5%8C%B9%E9%85%8D%E6%BA%90%E7%AB%AF%E5%8F%A3%E6%88%96%E7%9B%AE%E7%9A%84%E7%AB%AF%E5%8F%A3%E4%B8%BA%20443%20%E7%9A%84%E5%8C%85%EF%BC%8C%E6%89%80%E4%BB%A5%E8%AF%B7%E6%B1%82%E5%92%8C%E5%93%8D%E5%BA%94%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E9%83%BD%E4%BC%9A%E8%A2%AB%E7%95%99%E4%B8%8B%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E6%8E%92%E6%9F%A5%E6%97%B6%E6%83%B3%E8%A6%81%E7%9A%84%E3%80%82%E2%80%9C%E4%B8%80%E4%B8%AA%E7%AD%89%E5%8F%B7%E2%80%9D%E6%98%AF%E6%9C%80%E9%AB%98%E9%A2%91%E7%9A%84%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%9AWireshark%20%E7%9A%84%E8%BF%87%E6%BB%A4%E6%A1%86%E4%BC%9A%E7%AB%8B%E5%88%BB%E5%8F%98%E7%BA%A2%EF%BC%8C%E5%88%97%E8%A1%A8%E7%A9%BA%E7%99%BD%EF%BC%8C%E5%BE%88%E5%A4%9A%E4%BA%BA%E8%BF%99%E6%97%B6%E4%BC%9A%E8%AF%AF%E4%BB%A5%E4%B8%BA%E2%80%9C%E6%B2%A1%E6%9C%89%20443%20%E7%9A%84%E6%B5%81%E9%87%8F%E2%80%9D%E3%80%82%E7%9C%8B%E5%88%B0%E7%A9%BA%E7%99%BD%E5%85%88%E7%9C%8B%E8%BF%87%E6%BB%A4%E6%A1%86%E9%A2%9C%E8%89%B2%EF%BC%8C%E8%BF%99%E6%9D%A1%E7%BB%8F%E9%AA%8C%E8%83%BD%E7%9C%81%E4%B8%8B%E5%A4%A7%E9%87%8F%E6%97%B6%E9%97%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 Wireshark 的显示过滤器里，只看 TCP 443 端口的包（源端口或目的端口是 443 都算）。补全比较符。</div>
+  <pre class="ex-code"><code>tcp.port ____ 443</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>要用两个等号；一个等号在显示过滤器里是语法错误。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E9%87%8C%E7%9A%84%E2%80%9C%E7%AD%89%E4%BA%8E%E2%80%9D%E5%BF%85%E9%A1%BB%E5%86%99%E6%88%90%E4%B8%A4%E4%B8%AA%E7%AD%89%E5%8F%B7%EF%BC%8C%E5%86%99%E6%88%90%E5%8D%95%E4%B8%AA%20%3D%20%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E6%97%A0%E6%95%88%E8%AF%AD%E6%B3%95%EF%BC%8Ctshark%20%E6%89%93%E5%8D%B0%20Invalid%20display%20filter%20%E5%90%8E%E9%80%80%E5%87%BA%EF%BC%88%E5%9C%A8%20Wireshark%20%E9%87%8C%E5%B0%B1%E6%98%AF%E8%BF%87%E6%BB%A4%E6%A1%86%E5%8F%98%E7%BA%A2%EF%BC%89%E3%80%82%E9%A1%BA%E6%89%8B%E8%AE%B0%E4%BD%8F%20tshark%20%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%AD%97%E6%AF%8D%E5%88%AB%E6%90%9E%E5%8F%8D%EF%BC%9A-Y%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%88%E5%AD%97%E6%AE%B5%E5%90%8D%E8%AF%AD%E6%B3%95%EF%BC%89%EF%BC%8C-f%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%88BPF%20%E8%AF%AD%E6%B3%95%EF%BC%8C%E5%92%8C%20tcpdump%20%E4%B8%80%E6%A0%B7%EF%BC%89%E3%80%82%E6%94%BE%E5%9C%A8%20-f%20%E9%87%8C%E7%9A%84%E5%AD%97%E6%AE%B5%E5%90%8D%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E5%88%AB%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%8C%E6%94%BE%E8%BF%9B%20-Y%20%E9%87%8C%E7%9A%84%20BPF%20%E5%86%99%E6%B3%95%E4%B9%9F%E4%BC%9A%E6%8A%A5%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 tshark 里想挑出所有被复位的连接，命令却报了 Invalid display filter 并直接退出。改好它。</div>
+  <pre class="ex-code"><code>tshark -r /tmp/n15.pcap -Y 'tcp.flags.reset = 1'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>tshark -r /tmp/n15.pcap -Y 'tcp.flags.reset == 1'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1%20%E8%A1%8C" data-explain="%E4%B8%80%E6%AC%A1%E6%88%90%E5%8A%9F%E6%8F%A1%E6%89%8B%E5%8F%AA%E4%BA%A7%E7%94%9F%E4%B8%80%E4%B8%AA%E7%BA%AF%20SYN%EF%BC%88%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%8C%85%EF%BC%89%E3%80%82%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8C%85%E6%98%AF%20SYN%2CACK%EF%BC%8CSYN%20%E4%BD%8D%E5%92%8C%20ACK%20%E4%BD%8D%E5%90%8C%E6%97%B6%E4%B8%BA%201%EF%BC%8C%E6%89%80%E4%BB%A5%20tcp.flags.ack%20%3D%3D%200%20%E6%8A%8A%E5%AE%83%E7%AD%9B%E6%8E%89%E4%BA%86%E3%80%82%E8%BF%99%E4%B8%AA%E8%BF%87%E6%BB%A4%E5%99%A8%E5%9C%A8%E6%8E%92%E9%9A%9C%E6%97%B6%E5%BE%88%E6%9C%89%E7%94%A8%EF%BC%9A%E5%91%BD%E4%B8%AD%E5%87%A0%E4%B8%AA%E5%8C%85%E5%B0%B1%E7%AD%89%E4%BA%8E%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%91%E8%B5%B7%E8%BF%87%E5%87%A0%E6%AC%A1%E8%BF%9E%E6%8E%A5%E5%B0%9D%E8%AF%95%E2%80%9D%EF%BC%8C%E5%91%BD%E4%B8%AD%204%20%E4%B8%AA%E8%80%8C%E8%BF%99%E6%9D%A1%E6%B5%81%E5%8F%AA%E6%88%90%E5%8A%9F%E4%B8%80%E6%AC%A1%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%8F%A6%E5%A4%96%203%20%E6%AC%A1%E9%83%BD%E5%A4%B1%E8%B4%A5%E4%BA%86%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%20SYN%20%E9%87%8D%E4%BC%A0%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E6%9D%A1%E4%BB%B6%E4%B9%9F%E5%B8%B8%E5%86%99%E6%88%90%20tcp.flags%20%3D%3D%200x002%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份 pcap 里这条连接只握手成功了一次。用下面这条显示过滤器筛“纯 SYN”，屏幕会打印几行？</div>
+  <pre class="ex-code"><code>tshark -r /tmp/n15-https.pcap -Y 'tcp.flags.syn == 1 &amp;&amp; tcp.flags.ack == 0'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>成功握手只有第一个包是纯 SYN；服务端回的那个包 SYN 和 ACK 都是 1，会被 ack == 0 这个条件排掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="TLS%20%E6%8F%A1%E6%89%8B%E7%9A%84%E7%AC%AC%E4%B8%80%E5%8F%A5%E6%98%AF%20ClientHello%EF%BC%88%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%91%E7%9A%84%EF%BC%89%EF%BC%8C%E7%AC%AC%E4%BA%8C%E5%8F%A5%E6%98%AF%20ServerHello%EF%BC%88%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%9B%9E%E7%9A%84%EF%BC%89%EF%BC%8C%E5%AF%B9%E5%BA%94%20tls.handshake.type%20%E7%AD%89%E4%BA%8E%201%20%E5%92%8C%202%E3%80%82%E6%89%80%E4%BB%A5%E5%88%A4%E6%96%AD%20TLS%20%E9%98%B6%E6%AE%B5%E5%8F%AF%E4%BB%A5%E5%8F%AA%E7%94%A8%E4%B8%A4%E4%B8%AA%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%9A%E5%91%BD%E4%B8%AD%201%20%E8%AF%B4%E6%98%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%BC%80%E5%A7%8B%E4%BA%86%EF%BC%9B%E5%91%BD%E4%B8%AD%202%20%E8%AF%B4%E6%98%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B9%9F%E7%AD%94%E5%BA%94%E4%BA%86%E3%80%82%E5%8F%AA%E5%91%BD%E4%B8%AD%201%20%E6%B2%A1%E6%9C%89%202%EF%BC%8C%E5%B0%B1%E6%98%AF%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%B4%E4%BA%86%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%B2%A1%E6%8E%A5%E8%AF%9D%E2%80%9D%EF%BC%8C%E9%97%AE%E9%A2%98%E5%9C%A8%20TLS%20%E9%98%B6%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认“客户端到底有没有开始 TLS 握手”，用哪个显示过滤器最直接？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="type%201%20%E5%B0%B1%E6%98%AF%20ClientHello%EF%BC%8C%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%B4%E7%9A%84%E7%AC%AC%E4%B8%80%E5%8F%A5%E2%80%9C%E6%88%91%E6%83%B3%E5%BB%BA%E5%8A%A0%E5%AF%86%E8%BF%9E%E6%8E%A5%E2%80%9D%EF%BC%8C%E5%91%BD%E4%B8%AD%E5%B0%B1%E8%AF%81%E6%98%8E%20TLS%20%E6%8F%A1%E6%89%8B%E7%A1%AE%E5%AE%9E%E5%BC%80%E5%A7%8B%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">tls.handshake.type == 1</span>
+      </button><button class="opt" data-ok="0" data-why="443%20%E4%B8%8A%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%B7%91%E7%9D%80%E5%88%AB%E7%9A%84%E5%8D%8F%E8%AE%AE%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E5%8F%AA%E8%AF%81%E6%98%8E%E2%80%9C%E8%BF%99%E6%9D%A1%E6%B5%81%E7%94%A8%E4%BA%86%20443%E2%80%9D%EF%BC%8C%E8%AF%81%E6%98%8E%E4%B8%8D%E4%BA%86%E2%80%9CTLS%20%E6%8F%A1%E6%89%8B%E5%BC%80%E5%A7%8B%E8%BF%87%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">tcp.port == 443</span>
+      </button><button class="opt" data-ok="0" data-why="HTTPS%20%E7%9A%84%E5%86%85%E5%AE%B9%E6%98%AF%E5%8A%A0%E5%AF%86%E7%9A%84%EF%BC%8C%E6%8A%93%E5%8C%85%E9%87%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E6%98%8E%E6%96%87%20HTTP%20%E8%AF%B7%E6%B1%82%E8%A1%8C%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%BF%87%E6%BB%A4%E5%99%A8%E5%9C%A8%E5%8A%A0%E5%AF%86%E6%B5%81%E9%87%8F%E4%B8%8A%E4%B8%80%E6%9D%A1%E4%B9%9F%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">http.request.method == &quot;GET&quot;</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E5%8F%AA%E6%8C%89%E5%9C%B0%E5%9D%80%E7%AD%9B%EF%BC%8C%E4%BC%9A%E6%8A%8A%E8%BF%99%E6%9D%A1%E6%B5%81%E9%87%8C%E6%89%80%E6%9C%89%E5%8C%85%E9%83%BD%E7%95%99%E4%B8%8B%EF%BC%8C%E8%BF%98%E6%98%AF%E7%9C%8B%E4%B8%8D%E5%87%BA%E6%9C%89%E6%B2%A1%E6%9C%89%20ClientHello%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">ip.addr == 93.184.216.34</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22contains%22%5D" data-explain="contains%20%E5%81%9A%E5%AD%90%E4%B8%B2%E5%8C%B9%E9%85%8D%EF%BC%8C%E5%87%A1%E6%9F%A5%E8%AF%A2%E5%90%8D%E9%87%8C%E5%87%BA%E7%8E%B0%20example%20%E7%9A%84%E9%83%BD%E9%80%89%E4%B8%AD%EF%BC%88www.example.com%E3%80%81api.example.com%20%E9%83%BD%E7%AE%97%EF%BC%89%E3%80%82%E5%86%99%E6%88%90%20%3D%3D%20%E8%A6%81%E6%B1%82%E6%95%B4%E4%B8%B2%E5%AE%8C%E5%85%A8%E7%9B%B8%E7%AD%89%EF%BC%8C%E6%89%80%E4%BB%A5%20dns.qry.name%20%3D%3D%20%E2%80%9Cexample%E2%80%9D%20%E4%B8%80%E6%9D%A1%E4%B9%9F%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E2%80%9C%E6%98%8E%E6%98%8E%E6%9C%89%E5%8C%85%E5%8D%B4%E7%AD%9B%E4%B8%8D%E5%87%BA%E6%9D%A5%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%E5%8E%9F%E5%9B%A0%E4%B9%8B%E4%B8%80%E3%80%82%E5%8F%A6%E4%B8%80%E7%A7%8D%E5%86%99%E6%B3%95%E6%98%AF%20matches%20%E5%8A%A0%E6%AD%A3%E5%88%99%EF%BC%8C%E6%AF%94%E5%A6%82%20dns.qry.name%20matches%20%E2%80%9Cexample%5C.com%24%E2%80%9D%EF%BC%8C%E7%94%A8%E6%9D%A5%E5%81%9A%E6%9B%B4%E7%B2%BE%E7%BB%86%E7%9A%84%E5%90%8E%E7%BC%80%E5%8C%B9%E9%85%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想看查询了哪个域名，也就是查询名里含 example 的那几个包。补全关键字。</div>
+  <pre class="ex-code"><code>dns.qry.name ____ &quot;example&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>“包含”这个词在显示过滤器里是一个关键字，不是 ==。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%3D%3D%20%E6%AF%94%E7%9A%84%E6%98%AF%E6%95%B4%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%80%BC%EF%BC%8C%E8%80%8C%E6%8A%93%E4%B8%8B%E6%9D%A5%E7%9A%84%E6%9F%A5%E8%AF%A2%E5%90%8D%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%20www.example.com%EF%BC%8C%E8%B7%9F%20example%20%E4%B8%8D%E7%9B%B8%E7%AD%89%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%80%E6%9D%A1%E4%B9%9F%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%E3%80%82%E6%83%B3%E6%89%BE%E2%80%9C%E5%8C%85%E5%90%AB%E6%9F%90%E4%B8%AA%E7%89%87%E6%AE%B5%E2%80%9D%E5%B0%B1%E7%94%A8%20contains%EF%BC%8C%E6%83%B3%E7%B2%BE%E7%A1%AE%E5%AE%9A%E4%BD%8D%E6%95%B4%E6%9D%A1%E5%9F%9F%E5%90%8D%E6%89%8D%E7%94%A8%20%3D%3D%E3%80%82%E8%BF%99%E9%87%8C%E4%B9%9F%E9%A1%BA%E5%B8%A6%E4%B8%80%E4%B8%AA%E5%88%A4%E6%96%AD%E6%96%B9%E6%B3%95%EF%BC%9A%E8%BF%87%E6%BB%A4%E5%99%A8%E6%B2%A1%E6%8A%A5%E8%AF%AD%E6%B3%95%E9%94%99%EF%BC%88%E6%A1%86%E6%B2%A1%E5%8F%98%E7%BA%A2%EF%BC%89%E5%8D%B4%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E5%85%AB%E6%88%90%E6%98%AF%E2%80%9C%E6%9D%A1%E4%BB%B6%E5%A4%AA%E4%B8%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%AF%AD%E6%B3%95%E9%94%99%E2%80%9D%EF%BC%8C%E6%8A%8A%E6%9D%A1%E4%BB%B6%E4%B8%80%E6%AD%A5%E6%AD%A5%E6%94%BE%E5%AE%BD%E5%B0%B1%E8%83%BD%E6%89%BE%E5%88%B0%E9%97%AE%E9%A2%98%E5%87%BA%E5%9C%A8%E5%93%AA%E4%B8%AA%E8%AF%8D%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事想筛“名字里带 example 的 DNS 查询”，写了下面这条，结果列表空白，但文件里确实有 www.example.com 的查询。改好它。</div>
+  <pre class="ex-code"><code>tshark -r /tmp/n15.pcap -Y 'dns.qry.name == &quot;example&quot;'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>tshark -r /tmp/n15.pcap -Y 'dns.qry.name contains &quot;example&quot;'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>看一次 TCP 三次握手成不成功：三个包齐了才算连上</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code># 终端 A：起一个只监听本机的小服务（实验用，做完回终端按 Ctrl+C 关掉）
+python3 -m http.server 8080 --bind 127.0.0.1
+
+# 终端 B：抓回环网卡上 8080 的握手，抓 3 个包就停
+sudo tcpdump -i lo -nn -c 3 'tcp port 8080'
+
+# 终端 C：发一个请求，触发握手
+curl -s -o /dev/null http://127.0.0.1:8080/</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>listening on lo, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+10:21:03.118392 IP 127.0.0.1.51544 &gt; 127.0.0.1.8080: Flags [S], seq 1001, win 65495, options [mss 65495,sackOK,TS val 123456 ecr 0,nop,wscale 7], length 0
+10:21:03.118402 IP 127.0.0.1.8080 &gt; 127.0.0.1.51544: Flags [S.], seq 2002, ack 1002, win 65483, options [mss 65495,sackOK,TS val 123459 ecr 123456,nop,wscale 7], length 0
+10:21:03.118414 IP 127.0.0.1.51544 &gt; 127.0.0.1.8080: Flags [.], ack 2003, win 512, length 0
+3 packets captured
+3 packets received by filter
+0 packets dropped by kernel</code></div>
+  </div></div>
+  
+  <p class="prose">TCP 建连接固定三步，抓包里一眼就能认出来。客户端发一个 SYN（意思是“我想连你，我的起始序号是 x”）；服务端回一个 SYN,ACK（“行，我的起始序号是 y，也确认收到你的 x”）；客户端再回一个 ACK（“确认收到你的 y”）。人话版：敲门、应门、进门。三个包都出现了，连接才算建立，之后才能传数据。</p>
+    <p class="prose">在 tcpdump 摘要里，这三位用方括号里的字母表示：[S] 是 SYN，[S.] 是 SYN 加 ACK（那个点就是 ACK 位），[.] 是光杆 ACK，[P.] 是带数据的 PSH+ACK，[F.] 是对方要关连接，[R] 或 [R.] 是 RST（复位，明确拒绝或直接打断）。看到 S → S. → . 三行，并且 length 0（握手阶段不带数据），就是一次成功的握手。</p>
+    <p class="prose">握手失败有三种形态，必须分开，因为修法完全不同。第一种：只有 SYN，反复重发，间隔 1 秒、2 秒、4 秒逐渐变长（这叫重传，retransmission，对方没回应所以自己隔久一点再问一次），Linux 默认试 6 次、大约 1 分多钟后放弃。这表示请求发出去了但没有回应——典型原因是端口上没有服务在听、中间防火墙把包 DROP 掉了、路由不通或者地址根本不存在。</p>
+    <p class="prose">第二种：对方秒回 [R.]（RST）。RST 的意思是“这条连接我不接”，网络是通的、包到了对端，但那个端口上没有服务在监听，所以内核替你拒绝。第三种：中间路由器回一个 ICMP 不可达（比如 ICMP host unreachable），意思是“这个地址我送不到”。这三种在 ping 和 curl 里常常都只表现为一句“连不上”，只有抓包能把它们分开——这就是抓包不可替代的地方。</p>
+    <p class="prose">还有两个细节容易被误读。第一，seq 号看着特别小（比如 1001、2002）是正常的：tcpdump 4.99 以后默认打印相对序号（相对这次连接里看到的第一个序号），Wireshark 默认也是，想看真实的大随机数要用 tcpdump -S。第二，[S.] 里的 ack 号一定等于对方 SYN 的 seq 加 1，第三个包的 ack 一定等于 [S.] 的 seq 加 1；这两个加法对不上，说明你看到的不是同一条流，或者中间有设备在乱改。</p>
+    <p class="prose">安全边界再说一次：连着别人机器的端口反复试，即使只是“看看握手通不通”，在没有授权的目标上也属于探测行为。这一节所有练习都在自己的实验机上做，最好的靶子是 127.0.0.1 上的本地服务——回环流量不出本机，随便抓都安全。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>握手成功 = 抓包里同时出现 [S]、[S.]、[.] 三个包，length 0，且后两个包的 ack 等于对方 seq 加 1</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只有 [S] 反复重传（间隔 1、2、4 秒）= 请求出去了没回应：端口没服务、防火墙 DROP、路由不通</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>回 [R.]（RST）= 网络通但对端明确拒绝，最常见是那个端口上没有服务在监听</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tcpdump / Wireshark 默认打印相对序号（从连接开始算），seq 1001 这种小数字正常，-S 才是绝对序号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>握手不成功就谈不上 TLS 和应用层：它是分层排查里传输层的分界线；端口探测只在自己的实验环境做</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%9D%A5%E8%87%AA%2010.0.0.5.51544%20%E7%9A%84%E4%B8%80%E4%B8%AA%20Flags%20%5B.%5D%20%E5%8C%85%EF%BC%8Cack%202003%EF%BC%8Clength%200" data-explain="%E7%AC%AC%E4%B8%89%E4%B8%AA%E5%8C%85%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%9B%9E%E7%9A%84%E7%BA%AF%20ACK%EF%BC%9A%E6%96%B9%E5%90%91%E6%98%AF%E4%BB%8E%2010.0.0.5.51544%20%E5%88%B0%2010.0.0.9.8080%EF%BC%8C%E6%97%97%E6%A0%87%E5%8F%AA%E6%9C%89%20%5B.%5D%EF%BC%88ACK%20%E4%BD%8D%EF%BC%89%EF%BC%8Cack%20%E5%8F%B7%E7%AD%89%E4%BA%8E%E5%88%9A%E6%89%8D%E6%94%B6%E5%88%B0%E9%82%A3%E4%B8%AA%E5%8C%85%E7%9A%84%20seq%202002%20%E5%8A%A0%201%20%E4%B9%9F%E5%B0%B1%E6%98%AF%202003%EF%BC%8Clength%200%20%E8%A1%A8%E7%A4%BA%E4%B8%8D%E5%B8%A6%E6%95%B0%E6%8D%AE%E3%80%82%E4%B8%89%E4%B8%AA%E5%8C%85%E9%BD%90%E4%BA%86%EF%BC%8C%E8%BF%9E%E6%8E%A5%E5%B0%B1%E5%BB%BA%E7%AB%8B%E5%A5%BD%E4%BA%86%EF%BC%8C%E4%B8%8B%E4%B8%80%E4%B8%AA%E5%8C%85%E6%89%8D%E5%BC%80%E5%A7%8B%E5%B8%A6%E7%9C%9F%E5%AE%9E%E5%86%85%E5%AE%B9%EF%BC%88HTTP%20%E8%AF%B7%E6%B1%82%E4%B9%8B%E7%B1%BB%EF%BC%89%E3%80%82%E5%88%A4%E6%96%AD%E6%8F%A1%E6%89%8B%E6%88%90%E5%8A%9F%E5%B0%B1%E7%9C%8B%E8%BF%99%E4%B8%80%E4%B8%B2%EF%BC%9A%E6%96%B9%E5%90%91%E4%B8%80%E6%AD%A3%E4%B8%80%E5%8F%8D%E4%B8%80%E6%AD%A3%E3%80%81%E6%97%97%E6%A0%87%20S%20%E2%86%92%20S.%20%E2%86%92%20.%E3%80%81ack%20%E9%80%90%E7%BA%A7%E5%8A%A0%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">摘要里已经出现了前两个包。按三次握手的规则，第三个包应该是什么样子？</div>
+  <pre class="ex-code"><code>10:21:03.118392 IP 10.0.0.5.51544 &gt; 10.0.0.9.8080: Flags [S], seq 1001, win 64240, length 0
+10:21:03.120401 IP 10.0.0.9.8080 &gt; 10.0.0.5.51544: Flags [S.], seq 2002, ack 1002, win 65535, length 0</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三次握手只做确认，不带数据；确认号 = 对方 seq 加 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%97%B4%E9%9A%94%201%E3%80%812%E3%80%814%20%E7%A7%92%E5%B0%B1%E6%98%AF%20TCP%20%E7%9A%84%E6%A0%87%E5%87%86%E9%87%8D%E4%BC%A0%E8%8A%82%E5%A5%8F%EF%BC%88%E6%AF%8F%E6%AC%A1%E7%BF%BB%E5%80%8D%EF%BC%89%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9A%84%20SYN%20%E4%B8%80%E7%9B%B4%E6%B2%A1%E5%BE%97%E5%88%B0%E5%9B%9E%E5%BA%94%E3%80%82%E4%B8%8B%E4%B8%80%E6%AD%A5%E8%A6%81%E5%81%9A%E7%9A%84%E6%98%AF%EF%BC%9A%E5%9C%A8%E5%AF%B9%E7%AB%AF%E7%94%A8%20ss%20-tlnp%20%E7%9C%8B%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%A8%E7%9B%91%E5%90%AC%E3%80%81%E7%9C%8B%E4%B8%A4%E8%BE%B9%E4%B9%8B%E9%97%B4%E6%9C%89%E6%B2%A1%E6%9C%89%E9%98%B2%E7%81%AB%E5%A2%99%E8%A7%84%E5%88%99%E3%80%81%E7%94%A8%20traceroute%20%E7%9C%8B%E8%B7%AF%E7%94%B1%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%93%E8%AE%BA%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%EF%BC%9A%E2%80%9CTCP%20%E5%B1%82%E5%A4%B1%E8%B4%A5%EF%BC%8CSYN%20%E9%87%8D%E4%BC%A0%204%20%E6%AC%A1%E6%97%A0%E5%BA%94%E7%AD%94%EF%BC%8C%E6%8E%92%E9%99%A4%20DNS%E3%80%82%E2%80%9D">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓包里看到本机向 10.0.0.9:8080 连续发了 4 个 Flags [S] 的包，间隔 1 秒、2 秒、4 秒，一个 [S.] 都没有。最合理的判断是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8F%AA%E6%9C%89%20SYN%20%E8%AF%B4%E6%98%8E%E7%AC%AC%E4%B8%80%E6%AD%A5%E5%B0%B1%E5%8D%A1%E4%BD%8F%E4%BA%86%EF%BC%9B%E8%87%B3%E4%BA%8E%E6%98%AF%E2%80%9C%E6%B2%A1%E6%9C%8D%E5%8A%A1%E2%80%9D%E8%BF%98%E6%98%AF%E2%80%9C%E8%A2%AB%E4%B8%A2%E4%BA%86%E2%80%9D%EF%BC%8C%E8%A6%81%E7%BB%93%E5%90%88%E5%AF%B9%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9B%91%E5%90%AC%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E9%98%B2%E7%81%AB%E5%A2%99%E8%A7%84%E5%88%99%E6%9D%A5%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">A</span>
+        <span>TCP 握手没成功：请求发出去了但对方没回应，常见原因是端口上没有服务在听，或者中间防火墙把包丢了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%E5%9C%A8%E6%8A%93%E5%8C%85%E9%87%8C%E6%98%AF%E5%9B%9E%20%5BR.%5D%EF%BC%88RST%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E4%B8%80%E5%A3%B0%E4%B8%8D%E5%93%8D%E2%80%9D%E3%80%82%E6%8A%8A%E8%BF%99%E4%B8%A4%E7%A7%8D%E6%B7%B7%E4%B8%BA%E4%B8%80%E8%B0%88%EF%BC%8C%E4%BC%9A%E8%AE%A9%E4%BD%A0%E5%8E%BB%E6%94%B9%E9%94%99%E5%9C%B0%E6%96%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>对端明确拒绝了连接，端口是关的</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E9%87%8C%E7%94%A8%E7%9A%84%E6%98%AF%20IP%20%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%9F%9F%E5%90%8D%E5%8F%82%E4%B8%8E%EF%BC%9B%E8%80%8C%E4%B8%94%20DNS%20%E5%A4%B1%E8%B4%A5%E4%BC%9A%E5%8D%A1%E5%9C%A8%E5%8F%91%20SYN%20%E4%B9%8B%E5%89%8D%EF%BC%8C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%20SYN%E3%80%82">
+        <span class="k">C</span>
+        <span>本机 DNS 解析错了</span>
+      </button><button class="opt" data-ok="0" data-why="TCP%20%E9%83%BD%E6%B2%A1%E8%BF%9E%E4%B8%8A%EF%BC%8C%E5%8A%A0%E5%AF%86%E5%B1%82%E8%BD%AE%E4%B8%8D%E5%88%B0%EF%BC%9B%E8%AF%81%E4%B9%A6%E9%97%AE%E9%A2%98%E4%B8%80%E5%AE%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E6%8F%A1%E6%89%8B%E6%88%90%E5%8A%9F%E4%B9%8B%E5%90%8E%E7%9A%84%20ClientHello%2FServerHello%20%E9%98%B6%E6%AE%B5%E3%80%82">
+        <span class="k">D</span>
+        <span>TLS 证书有问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%26%26%22%2C%22and%22%5D" data-explain="%E8%BF%99%E9%87%8C%E8%A6%81%E5%90%8C%E6%97%B6%E6%BB%A1%E8%B6%B3%EF%BC%8C%E2%80%9C%E4%B8%8E%E2%80%9D%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%20%26%26%EF%BC%88%E4%B9%9F%E6%8E%A5%E5%8F%97%20and%20%E8%BF%99%E4%B8%AA%E8%AF%8D%EF%BC%89%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E7%BC%BA%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E8%A1%8C%EF%BC%9A%E5%8F%AA%E5%86%99%20syn%20%3D%3D%201%20%E4%BC%9A%E6%8A%8A%20SYN%2CACK%20%E9%82%A3%E4%B8%80%E6%9D%A1%E4%B9%9F%E5%B8%A6%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BD%A0%E5%B0%B1%E5%88%86%E4%B8%8D%E6%B8%85%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%91%E4%BA%86%E5%87%A0%E4%B8%AA%20SYN%E2%80%9D%E5%92%8C%E2%80%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%BA%94%E7%AD%94%E4%BA%86%E5%87%A0%E4%B8%AA%E2%80%9D%E3%80%82%E6%8C%89%E8%BF%9E%E6%8E%A5%E5%B0%9D%E8%AF%95%E6%AC%A1%E6%95%B0%E7%BB%9F%E8%AE%A1%E6%97%B6%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%94%A8%20syn%20%3D%3D%201%20%26%26%20ack%20%3D%3D%200%20%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%EF%BC%8C%E5%91%BD%E4%B8%AD%E5%87%A0%E4%B8%AA%E5%B0%B1%E4%BB%A3%E8%A1%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%BB%E5%8A%A8%E5%8F%91%E8%B5%B7%E4%BA%86%E5%87%A0%E6%AC%A1%E8%BF%9E%E6%8E%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全显示过滤器，只看握手的第一包（SYN 置位、ACK 未置位）。</div>
+  <pre class="ex-code"><code>tcp.flags.syn == 1 ____ tcp.flags.ack == 0</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个条件要同时满足。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="BPF%20%E9%87%8C%E7%9A%84%20host%20%E5%90%8E%E9%9D%A2%E5%BF%85%E9%A1%BB%E8%B7%9F%E4%B8%80%E4%B8%AA%E5%85%B7%E4%BD%93%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%85%89%E5%86%99%20host%20%E6%98%AF%E5%8D%8A%E5%8F%A5%E8%AF%9D%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E7%9B%B4%E6%8E%A5%E6%8A%A5%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%8C%85%E9%83%BD%E4%B8%8D%E4%BC%9A%E6%8A%93%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E7%9A%84%E5%85%B1%E5%90%8C%E7%89%B9%E5%BE%81%E6%98%AF%EF%BC%9A%E5%91%BD%E4%BB%A4%E7%AB%8B%E5%88%BB%E9%80%80%E5%87%BA%E3%80%81%E8%BF%9E%20listening%20%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82%E5%85%BB%E6%88%90%E4%B9%A0%E6%83%AF%EF%BC%9A%E5%90%AF%E5%8A%A8%E6%8A%93%E5%8C%85%E5%90%8E%E5%85%88%E7%9C%8B%E4%B8%80%E7%9C%BC%E6%9C%89%E6%B2%A1%E6%9C%89%20listening%20on%20...%20%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%87%E6%BB%A4%E5%99%A8%E6%88%96%E8%80%85%E5%8F%82%E6%95%B0%E6%9C%89%E9%97%AE%E9%A2%98%EF%BC%8C%E5%88%AB%E6%80%A5%E7%9D%80%E5%8E%BB%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%AA%97%E5%8F%A3%E5%88%B6%E9%80%A0%E6%B5%81%E9%87%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想同时按端口和主机过滤握手，结果只打印一行 tcpdump: syntax error。改好它。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 6 'tcp port 443 and host'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 6 'tcp port 443 and host 93.184.216.34'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AB%8B%E5%88%BB%E6%94%B6%E5%88%B0%E4%B8%80%E4%B8%AA%20Flags%20%5BR.%5D%20%E7%9A%84%20RST%EF%BC%8Ccurl%20%E5%87%A0%E4%B9%8E%E7%9E%AC%E9%97%B4%E5%A4%B1%E8%B4%A5%EF%BC%88exit%3D7%EF%BC%8C%E6%8A%A5%20Couldn't%20connect%20to%20server%EF%BC%89" data-explain="%E5%9B%9E%E7%8E%AF%E4%B8%8A%E8%BF%9E%E4%B8%80%E4%B8%AA%E6%B2%A1%E4%BA%BA%E7%9B%91%E5%90%AC%E7%9A%84%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%86%85%E6%A0%B8%E4%BC%9A%E9%A9%AC%E4%B8%8A%E5%9B%9E%20RST%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%93%E5%88%B0%20%5BR.%5D%EF%BC%88%E6%88%96%20%5BR%5D%EF%BC%89%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E4%B8%B2%20SYN%20%E9%87%8D%E4%BC%A0%E3%80%82curl%20%E6%8B%BF%E5%88%B0%E7%9A%84%E9%94%99%E8%AF%AF%E6%98%AF%20connection%20refused%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%207%EF%BC%8C%E8%80%97%E6%97%B6%E5%87%A0%E4%B9%8E%E4%B8%BA%E9%9B%B6%E3%80%82%E5%AF%B9%E6%AF%94%E8%AE%B0%E5%BF%86%EF%BC%9A%E7%A7%92%E5%9B%9E%20RST%20%3D%20%E5%AF%B9%E7%AB%AF%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%EF%BC%88%E6%9C%8D%E5%8A%A1%E6%B2%A1%E5%BC%80%EF%BC%89%EF%BC%9B%E4%B8%80%E7%9B%B4%E9%87%8D%E4%BC%A0%E6%B2%A1%E6%9C%89%E5%9B%9E%E5%BA%94%20%3D%20%E5%8C%85%E4%B8%8D%E7%9F%A5%E9%81%93%E5%9C%A8%E5%93%AA%E5%84%BF%E8%A2%AB%E4%B8%A2%E4%BA%86%EF%BC%88%E9%98%B2%E7%81%AB%E5%A2%99%20DROP%E3%80%81%E8%B7%AF%E7%94%B1%E4%B8%8D%E9%80%9A%EF%BC%89%E3%80%82%E4%B8%A4%E8%80%85%E5%9C%A8%20curl%20%E9%87%8C%E9%83%BD%E5%8F%AA%E8%AF%B4%E2%80%9C%E8%BF%9E%E4%B8%8D%E4%B8%8A%E2%80%9D%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%8A%93%E5%8C%85%E5%92%8C%20ss%20%E8%83%BD%E5%88%86%E5%BC%80%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%AC%E8%AF%BE%E5%8F%8D%E5%A4%8D%E5%BC%BA%E8%B0%83%E7%9A%84%E4%B8%80%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">127.0.0.1 的 9999 端口上什么都没有。用 curl 连它，抓包会看到什么旗标，curl 会等多久？</div>
+  <pre class="ex-code"><code>curl -sS http://127.0.0.1:9999/ ; echo &quot;exit=$?&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>本机没有服务在听的时候，内核直接替你回绝，不会替你去问谁，也不会重传。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%A1%AE%E8%AE%A4%E5%8F%B7%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E5%AF%B9%E6%96%B9%20seq%20%E5%8A%A0%201%E2%80%9D%EF%BC%88SYN%20%E5%92%8C%20FIN%20%E5%90%84%E5%8D%A0%E4%B8%80%E4%B8%AA%E5%BA%8F%E5%8F%B7%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E8%BF%99%E6%AC%A1%E6%8F%A1%E6%89%8B%E7%9A%84%E5%AE%8C%E6%95%B4%E7%AE%97%E6%9C%AF%E6%98%AF%EF%BC%9ASYN(seq%3D1001)%20%E2%86%92%20SYN%2CACK(seq%3D2002%2C%20ack%3D1002)%20%E2%86%92%20ACK(ack%3D2003)%E3%80%82%E6%9F%A5%E6%8A%93%E5%8C%85%E6%97%B6%E7%94%A8%E8%BF%99%E4%B8%AA%E7%AE%97%E6%9C%AF%E8%83%BD%E8%BF%85%E9%80%9F%E5%81%9A%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E4%B8%80%E6%98%AF%E7%A1%AE%E8%AE%A4%E4%B8%89%E4%B8%AA%E5%8C%85%E5%B1%9E%E4%BA%8E%E5%90%8C%E4%B8%80%E6%9D%A1%E6%B5%81%EF%BC%88%E5%BA%8F%E5%8F%B7%E5%AF%B9%E5%BE%97%E4%B8%8A%EF%BC%89%EF%BC%8C%E4%BA%8C%E6%98%AF%E5%8F%91%E7%8E%B0%E4%B8%AD%E9%97%B4%E6%9C%89%E6%B2%A1%E6%9C%89%E8%AE%BE%E5%A4%87%E5%9C%A8%E6%94%B9%E5%8C%85%EF%BC%88%E5%AF%B9%E4%B8%8D%E4%B8%8A%E5%B0%B1%E6%98%AF%E6%9C%89%E9%97%AE%E9%A2%98%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓包里 SYN 的 seq 是 1001，SYN,ACK 的 seq 是 2002。按三次握手的规则，这个 SYN,ACK 里的 ack 应该是多少？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%A1%AE%E8%AE%A4%E5%8F%B7%E8%A1%A8%E7%A4%BA%E2%80%9C%E6%88%91%E6%9C%9F%E5%BE%85%E4%BD%A0%E4%B8%8B%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%E7%9A%84%E5%BA%8F%E5%8F%B7%E2%80%9D%EF%BC%8C%E5%AF%B9%E6%96%B9%E7%9A%84%20SYN%20%E5%8D%A0%E4%BA%86%E5%BA%8F%E5%8F%B7%201001%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8B%E4%B8%80%E4%B8%AA%E6%98%AF%201002%E3%80%82">
+        <span class="k">A</span>
+        <span>1002（对方的 seq 加 1）</span>
+      </button><button class="opt" data-ok="0" data-why="2003%20%E6%98%AF%E7%AC%AC%E4%B8%89%E6%AC%A1%E6%8F%A1%E6%89%8B%E9%87%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9A%84%20ack%EF%BC%882002%20%E5%8A%A0%201%EF%BC%89%EF%BC%8C%E6%94%BE%E5%88%B0%20SYN%2CACK%20%E9%87%8C%E5%B0%B1%E6%88%90%E4%BA%86%E8%87%AA%E5%B7%B1%E7%A1%AE%E8%AE%A4%E8%87%AA%E5%B7%B1%E3%80%82">
+        <span class="k">B</span>
+        <span>2003</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8E%9F%E6%A0%B7%E6%8A%84%E5%AF%B9%E6%96%B9%E7%9A%84%20seq%20%E7%AD%89%E4%BA%8E%E4%BB%80%E4%B9%88%E4%B9%9F%E6%B2%A1%E7%A1%AE%E8%AE%A4%EF%BC%8C%E5%8D%8F%E8%AE%AE%E4%B8%8A%E4%B8%8D%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>1001</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%87%AA%E5%B7%B1%E8%BF%99%E6%AC%A1%E7%9A%84%E8%B5%B7%E5%A7%8B%E5%BA%8F%E5%8F%B7%EF%BC%8C%E5%86%99%E5%9C%A8%20ack%20%E4%BD%8D%E7%BD%AE%E4%B8%8A%E4%BD%8D%E7%BD%AE%E5%B0%B1%E9%94%99%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>2002</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22lo%22%5D" data-explain="-i%20lo%20%E5%8F%AA%E6%8A%93%E5%9B%9E%E7%8E%AF%E7%BD%91%E5%8D%A1%E4%B8%8A%E7%9A%84%E6%B5%81%E9%87%8F%EF%BC%8C%E4%B8%8D%E7%A2%B0%E7%BD%91%E7%BA%BF%E3%80%81%E4%B8%8D%E7%A2%B0%E5%85%AC%E5%8F%B8%E7%BD%91%E7%BB%9C%E3%80%81%E4%B9%9F%E4%B8%8D%E6%B6%89%E5%8F%8A%E4%BB%BB%E4%BD%95%E5%88%AB%E4%BA%BA%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%98%AF%E7%BB%83%E4%B9%A0%E4%B8%89%E6%AC%A1%E6%8F%A1%E6%89%8B%E5%92%8C%20TLS%20%E6%8F%A1%E6%89%8B%E6%9C%80%E5%90%88%E9%80%82%E7%9A%84%E5%9C%BA%E5%90%88%E3%80%82%E7%94%A8%20-i%20any%20%E4%B9%9F%E8%83%BD%E6%8A%93%E5%88%B0%20lo%20%E4%B8%8A%E7%9A%84%E5%8C%85%EF%BC%8C%E4%BD%86%E4%BC%9A%E5%92%8C%E5%85%B6%E4%BB%96%E7%BD%91%E5%8D%A1%E7%9A%84%E6%B5%81%E9%87%8F%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%EF%BC%8C%E7%9C%8B%E7%9A%84%E6%97%B6%E5%80%99%E8%A6%81%E5%A4%9A%E8%8A%B1%E6%97%B6%E9%97%B4%E5%88%86%E8%BE%A8%E3%80%82%E7%BB%83%E4%B9%A0%E9%A1%BA%E5%BA%8F%E5%BB%BA%E8%AE%AE%EF%BC%9A%E5%85%88%E5%9C%A8%20lo%20%E4%B8%8A%E6%8A%8A%20S%2FS.%2F.%20%E4%B8%89%E4%B8%AA%E5%8C%85%E7%9C%8B%E7%86%9F%EF%BC%8C%E5%86%8D%E5%8E%BB%E6%8A%93%E8%87%AA%E5%B7%B1%E4%B8%BB%E5%8A%A8%E5%8F%91%E8%B5%B7%E7%9A%84%E4%B8%80%E6%AC%A1%E7%9C%9F%E5%AE%9E%20HTTPS%20%E8%AE%BF%E9%97%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要抓本机自己访问自己的流量（最安全的练习方式），网卡名写什么？</div>
+  <pre class="ex-code"><code>sudo tcpdump -i ____ -nn -c 6 'tcp port 8080'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>loopback 的缩写，ip -br addr 输出的第一行就是它。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>tcpdump 抓包与保存：-w 存文件、-r 读回来、-s 0 别截断</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># 终端 A：抓 443 的包整包存到文件（抓够后回终端按 Ctrl+C）
+sudo tcpdump -i any -nn -s 0 -w /tmp/n15-https.pcap 'tcp port 443'
+
+# 终端 B：制造一次访问
+curl -s -o /dev/null https://www.example.com/
+
+# 回到终端 A 按 Ctrl+C，然后读文件复核
+tcpdump -r /tmp/n15-https.pcap -nn -c 3
+capinfos -c -s /tmp/n15-https.pcap</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+^C
+12 packets captured
+12 packets received by filter
+0 packets dropped by kernel
+reading from file /tmp/n15-https.pcap, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+10:31:02.118392 eth0  Out IP 192.168.1.10.51602 &gt; 93.184.216.34.443: Flags [S], seq 1001, win 64240, options [mss 1460,sackOK,TS val 123456 ecr 0,nop,wscale 8], length 0
+10:31:02.146201 eth0  In  IP 93.184.216.34.443 &gt; 192.168.1.10.51602: Flags [S.], seq 2002, ack 1002, win 65535, options [mss 1460,nop,nop,sackOK,nop,wscale 8], length 0
+10:31:02.146402 eth0  Out IP 192.168.1.10.51602 &gt; 93.184.216.34.443: Flags [.], ack 2003, win 512, length 0
+Number of packets:   12
+File size:           9 kB</code></div>
+  </div></div>
+  
+  <p class="prose">屏幕上的摘要适合“看一眼”，不适合“拿来分析”：包一多就滚没了，关掉终端就全丢，还没法给别人复核。真正干活的做法是用 -w 把包写进文件，格式是 pcap，之后用 Wireshark 双击就能打开。</p>
+    <p class="prose">用 -w 的时候有个必须先知道的行为：tcpdump 不再逐包打印摘要，只在结束时给三行统计。很多人第一次用 -w，看到屏幕安静得像死了一样，就以为没抓到，其实是正常的——想看内容就再用 -r 把文件读回来。这三行统计里最关键是最后一行 dropped by kernel：它不为 0 说明内核缓冲区满了，有包真的被丢掉没存下来，这份 pcap 是不完整的证据，得加大缓冲（-B）或把过滤范围收窄后重抓。</p>
+    <p class="prose">-r 是读文件，可以反复读、可以配合 -c 只看前几个、也可以再叠加过滤条件（这时候的过滤是在读的时候生效，不改原文件）。两个常用搭配：tcpdump -r 文件 -nn -c 10 先看前 10 个；tcpdump -r 文件 -nn 'tcp port 443' 只读某个端口的。读文件不需要 root，只要文件本身你读得了。</p>
+    <p class="prose">-s 是每个包最多抓多少字节（截断长度）。老版本 tcpdump 默认只存前 96 字节，刚好够看报头，应用层内容会被切掉，打开一看请求只有半截；新版本默认 262144。写 -s 0 表示不限长度、整包保存，代价是文件更大。要确认抓得全不全，就在 Wireshark 里看某个包的 Info 列有没有“packet size limited during capture”这类提示。</p>
+    <p class="prose">抓久了文件会很大，可以用轮转参数控制：-C 10 表示单个文件超过 10 MB 就换新文件，-G 60 表示每 60 秒换一个。文件名里可以带时间戳，比如 -w /tmp/n15-%Y%m%d-%H%M%S.pcap，这样每个文件对应一段时间，事后只留出问题的那几分钟，其余删掉。</p>
+    <p class="prose">权限和礼貌也要注意：用 sudo 抓包，写出来的文件属主是 root，普通用户拿去 Wireshark 打开可能没有权限，事后 sudo chown 一下或者复制出来再改属主。另外，在生产机上长时间大流量抓包会吃磁盘、吃 CPU，抓之前先想清楚范围（哪个 IP、哪个端口）和时间窗（抓几分钟），抓完立刻把文件搬走或删除。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-w 存成 pcap 文件（可反复读、可换工具、可给别人复核），此时屏幕只有最后三行统计，没有逐包摘要</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-r 读文件，可加 -c 和过滤条件；读 pcap 不需要 root</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>dropped by kernel 不为 0 = 真的漏抓了，这份证据不完整，要加大 -B 或缩小过滤范围重抓</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-s 0 表示整包保存不截断；截断的包在 Wireshark 里会提示 packet size limited</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-C 10 按 MB 轮转、-G 60 按秒轮转，文件名带时间戳，事后只留有问题的那几分钟并删除其余</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E4%B8%8D%E4%BC%9A%E9%80%90%E6%9D%A1%E6%89%93%E5%8D%B0%EF%BC%8C%E5%8F%AA%E5%9C%A8%E7%BB%93%E6%9D%9F%E6%97%B6%E6%89%93%E5%8D%B0%E4%B8%89%E8%A1%8C%E7%BB%9F%E8%AE%A1%EF%BC%88packets%20captured%20%2F%20received%20by%20filter%20%2F%20dropped%20by%20kernel%EF%BC%89" data-explain="-w%20%E4%B9%8B%E5%90%8E%20tcpdump%20%E6%8A%8A%E6%AF%8F%E4%B8%AA%E5%8C%85%E5%8E%9F%E6%A0%B7%E5%86%99%E8%BF%9B%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B8%8D%E5%86%8D%E8%A7%A3%E6%9E%90%E3%80%81%E4%B8%8D%E5%86%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%8F%AA%E6%9C%89%E5%BC%80%E5%A7%8B%E6%97%B6%E9%82%A3%E8%A1%8C%20listening%20%E5%92%8C%E7%BB%93%E6%9D%9F%E6%97%B6%E4%B8%89%E8%A1%8C%E7%BB%9F%E8%AE%A1%E3%80%82%E8%BF%99%E4%B8%8D%E6%98%AF%E6%95%85%E9%9A%9C%EF%BC%8C%E8%80%8C%E6%98%AF%20-w%20%E7%9A%84%E4%BC%98%E7%82%B9%EF%BC%9A%E4%B8%8D%E5%81%9A%E8%A7%A3%E6%9E%90%E5%BC%80%E9%94%80%E6%9C%80%E5%B0%8F%EF%BC%8C%E6%9C%80%E4%B8%8D%E5%AE%B9%E6%98%93%E5%9B%A0%E4%B8%BA%E6%9D%A5%E4%B8%8D%E5%8F%8A%E6%89%93%E5%8D%B0%E8%80%8C%E4%B8%A2%E5%8C%85%E3%80%82%E6%83%B3%E7%9C%8B%E5%86%85%E5%AE%B9%E5%B0%B1%20tcpdump%20-r%20%E8%AF%BB%E5%9B%9E%E6%9D%A5%EF%BC%8C%E6%88%96%E8%80%85%E6%8A%8A%E6%96%87%E4%BB%B6%E6%8B%B7%E5%88%B0%E8%87%AA%E5%B7%B1%E7%94%B5%E8%84%91%E7%94%A8%20Wireshark%20%E6%89%93%E5%BC%80%E3%80%82%E7%AC%AC%E4%B8%80%E6%AC%A1%E7%94%A8%20-w%20%E7%9A%84%E4%BA%BA%E5%B8%B8%E5%B8%B8%E4%BB%A5%E4%B8%BA%E6%B2%A1%E6%8A%93%E5%88%B0%E8%80%8C%E5%8E%BB%E5%8A%A0%E4%B8%80%E5%A0%86%E5%8F%82%E6%95%B0%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%96%87%E4%BB%B6%E9%87%8C%E5%8C%85%E9%83%BD%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令抓了 12 个包。屏幕上会逐条打印这 12 个包的摘要吗？</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -s 0 -w /tmp/n15-https.pcap 'tcp port 443'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-w 的意思是“把包写进文件”，不是“顺便也在屏幕上打一份”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%93%E5%8C%85%E7%9A%84%E7%AC%AC%E4%B8%80%E5%8E%9F%E5%88%99%E6%98%AF%E2%80%9C%E8%AF%81%E6%8D%AE%E4%BC%98%E5%85%88%E4%BA%8E%E7%BB%93%E8%AE%BA%E2%80%9D%EF%BC%9A%E5%85%88%E6%8A%8A%E5%8E%9F%E5%A7%8B%E5%8C%85%E5%AE%8C%E6%95%B4%E7%95%99%E4%B8%8B%E6%9D%A5%EF%BC%8C%E5%86%8D%E6%85%A2%E6%85%A2%E5%88%86%E6%9E%90%E3%80%82%E6%9C%89%E4%BA%86%20pcap%EF%BC%8C%E4%BD%A0%E5%8F%AF%E4%BB%A5%E4%BB%8A%E5%A4%A9%E7%94%A8%20tcpdump%20%E7%AD%9B%E3%80%81%E6%98%8E%E5%A4%A9%E7%94%A8%20Wireshark%20%E5%B1%95%E5%BC%80%E3%80%81%E5%90%8E%E5%A4%A9%E5%90%8C%E4%BA%8B%E7%94%A8%20tshark%20%E5%A4%8D%E6%A0%B8%E5%90%8C%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E7%BB%93%E8%AE%BA%E8%83%BD%E4%BA%92%E7%9B%B8%E5%8D%B0%E8%AF%81%EF%BC%9B%E5%8F%AA%E9%9D%A0%E5%B1%8F%E5%B9%95%E6%BB%9A%E8%BF%87%E5%8E%BB%E7%9A%84%E8%BE%93%E5%87%BA%EF%BC%8C%E8%B0%81%E4%B9%9F%E6%B2%A1%E6%B3%95%E9%AA%8C%E8%AF%81%E4%BD%A0%E8%AF%B4%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">排查一个偶发问题，可能要翻几万个包。为什么建议先 -w 存成 pcap，而不是盯着屏幕摘要看？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%AF%81%E6%8D%AE%E8%A6%81%E8%83%BD%E5%8F%8D%E5%A4%8D%E6%A3%80%E6%9F%A5%E3%80%81%E8%83%BD%E8%A2%AB%E5%88%AB%E4%BA%BA%E9%AA%8C%E8%AF%81%EF%BC%8C%E6%89%8D%E5%8F%AB%E8%AF%81%E6%8D%AE%EF%BC%9B%E4%B8%80%E6%AC%A1%E6%80%A7%E6%BB%9A%E8%BF%87%E5%8E%BB%E7%9A%84%E8%BE%93%E5%87%BA%E6%B2%A1%E6%B3%95%E5%A4%8D%E6%A0%B8%EF%BC%8C%E8%BF%98%E5%AE%B9%E6%98%93%E4%B8%A2%E5%8C%85%E3%80%82">
+        <span class="k">A</span>
+        <span>pcap 可以反复读、换工具读、也能拿给同事复核；屏幕摘要滚过去就没了，而且 tcpdump 来不及打印时会丢包</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%93%E5%8C%85%E4%B8%8D%E4%BC%9A%E8%A7%A3%E5%AF%86%20TLS%E3%80%82%E5%8D%B3%E4%BD%BF%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E5%AF%BC%E5%87%BA%E4%BC%9A%E8%AF%9D%E5%AF%86%E9%92%A5%E5%86%8D%E5%AF%BC%E5%85%A5%20Wireshark%EF%BC%8C%E4%B9%9F%E9%9C%80%E8%A6%81%E9%A2%9D%E5%A4%96%E6%AD%A5%E9%AA%A4%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9C%E8%87%AA%E5%8A%A8%E8%A7%A3%E5%AF%86%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>pcap 会自动把加密流量解密，方便看内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B1%8F%E5%B9%95%E6%91%98%E8%A6%81%E9%87%8C%E4%B9%9F%E6%9C%89%20IP%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%A5%BD%E7%BF%BB%E3%80%81%E4%B8%8D%E5%A5%BD%E6%90%9C%EF%BC%8C%E4%B8%A4%E8%80%85%E5%B7%AE%E5%88%AB%E5%9C%A8%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E5%A4%8D%E6%A0%B8%E2%80%9D%EF%BC%8C%E4%B8%8D%E5%9C%A8%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%20IP%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>只有存成 pcap 才能看到 IP 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8C%BA%E5%88%AB%E5%BE%88%E5%A4%A7%EF%BC%9A-w%20%E6%97%B6%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C-r%20%E6%97%B6%E6%89%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E8%80%8C%E4%B8%94%E6%96%87%E4%BB%B6%E5%8F%AF%E4%BB%A5%E6%8D%A2%E5%B7%A5%E5%85%B7%E3%80%81%E5%8F%AF%E4%BB%A5%E7%95%99%E6%A1%A3%E3%80%81%E5%8F%AF%E4%BB%A5%E5%8F%AA%E6%8C%91%E6%9F%90%E4%B8%80%E5%88%86%E9%92%9F%E3%80%82">
+        <span class="k">D</span>
+        <span>存文件和直接在屏幕上打摘要没有区别</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-r%22%5D" data-explain="-r%20%E8%A1%A8%E7%A4%BA%E4%BB%8E%E6%96%87%E4%BB%B6%E8%AF%BB%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BB%8E%E7%BD%91%E5%8D%A1%E8%AF%BB%E3%80%82%E8%AF%BB%E6%96%87%E4%BB%B6%E4%B8%8D%E9%9C%80%E8%A6%81%20root%EF%BC%88%E5%8F%AA%E8%A6%81%E6%96%87%E4%BB%B6%E5%8F%AF%E8%AF%BB%EF%BC%89%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E5%B8%B8%E8%A2%AB%E8%AF%AF%E8%A7%A3%E6%88%90%E2%80%9C%E5%BF%85%E9%A1%BB%20sudo%E2%80%9D%E3%80%82-c%203%20%E5%9C%A8%E8%AF%BB%E6%96%87%E4%BB%B6%E6%97%B6%E5%90%8C%E6%A0%B7%E6%9C%89%E6%95%88%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E5%8F%AA%E5%A4%84%E7%90%86%E5%89%8D%203%20%E4%B8%AA%E3%80%82%E8%AF%BB%E7%9A%84%E6%97%B6%E5%80%99%E8%BF%98%E8%83%BD%E5%86%8D%E5%8F%A0%E5%8A%A0%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%9Atcpdump%20-r%20%E6%96%87%E4%BB%B6%20-nn%20'tcp%20port%20443'%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%BF%87%E6%BB%A4%E5%8F%AA%E5%BD%B1%E5%93%8D%E8%BF%99%E6%AC%A1%E8%AF%BB%E5%8F%96%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%94%B9%E5%8A%A8%E6%96%87%E4%BB%B6%E6%9C%AC%E8%BA%AB%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E5%90%8C%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E4%BD%A0%E5%8F%AF%E4%BB%A5%E6%8D%A2%E7%9D%80%E6%9D%A1%E4%BB%B6%E5%8F%8D%E5%A4%8D%E7%9C%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把刚才存的 pcap 读回来，只看前 3 个包的摘要。补全这个参数。</div>
+  <pre class="ex-code"><code>tcpdump ____ /tmp/n15-https.pcap -nn -c 3</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>read 的首字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-s%20%E6%98%AF%E6%88%AA%E6%96%AD%E9%95%BF%E5%BA%A6%EF%BC%9A%E6%AF%8F%E4%B8%AA%E5%8C%85%E6%9C%80%E5%A4%9A%E5%AD%98%E5%A4%9A%E5%B0%91%E5%AD%97%E8%8A%82%E3%80%82-s%2096%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E5%8F%AA%E7%95%99%E5%89%8D%2096%20%E5%AD%97%E8%8A%82%E2%80%9D%EF%BC%8C%E5%88%9A%E5%A5%BD%E5%A4%9F%E7%9C%8B%E6%B8%85%E6%8A%A5%E5%A4%B4%EF%BC%8C%E5%BA%94%E7%94%A8%E5%B1%82%E7%9A%84%E8%AF%B7%E6%B1%82%E8%A1%8C%E3%80%81%E8%AF%B7%E6%B1%82%E4%BD%93%E5%85%A8%E8%A2%AB%E5%88%87%E6%8E%89%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%BC%80%E5%8F%AA%E8%83%BD%E7%9C%8B%E5%88%B0%E5%8D%8A%E4%B8%AA%E5%8C%85%E3%80%82%E6%94%B9%E6%88%90%20-s%200%20%E8%A1%A8%E7%A4%BA%E4%B8%8D%E9%99%90%E9%95%BF%E5%BA%A6%E3%80%81%E6%95%B4%E5%8C%85%E4%BF%9D%E5%AD%98%E3%80%82%E4%BB%A3%E4%BB%B7%E6%98%AF%E6%96%87%E4%BB%B6%E6%9B%B4%E5%A4%A7%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E5%9C%A8%E4%BD%A0%E7%A1%AE%E5%AE%9E%E8%A6%81%E7%9C%8B%E5%86%85%E5%AE%B9%E6%97%B6%E6%89%8D%E7%94%A8%20-s%200%EF%BC%9B%E5%8F%AA%E5%85%B3%E5%BF%83%E6%8F%A1%E6%89%8B%E5%92%8C%E5%BB%B6%E8%BF%9F%E7%9A%84%E8%AF%9D%EF%BC%8C%E6%88%AA%E6%96%AD%E4%BF%9D%E5%AD%98%E5%8F%8D%E8%80%8C%E6%9B%B4%E7%9C%81%E7%A3%81%E7%9B%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓下来的 pcap 用 Wireshark 打开，每个包都只有 96 字节，HTTP 请求的内容看不全。命令如下，改好它让每个包整包保存。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -s 96 -w /tmp/n15-http.pcap 'tcp port 80'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i any -nn -s 0 -w /tmp/n15-http.pcap 'tcp port 80'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="tcpdump%20%E7%9A%84%E8%BF%87%E6%BB%A4%E5%99%A8%E6%98%AF%20BPF%EF%BC%8C%E5%9C%A8%E5%86%85%E6%A0%B8%E9%87%8C%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%AE%83%E6%B2%A1%E6%9C%89%20tcp.flags.syn%20%E8%BF%99%E7%A7%8D%E7%82%B9%E5%88%86%E5%AD%97%E6%AE%B5%E5%90%8D%E2%80%94%E2%80%94%E9%82%A3%E6%98%AF%20Wireshark%20%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E7%9A%84%E8%AF%AD%E6%B3%95%EF%BC%8C%E4%B8%A4%E8%80%85%E4%B8%8D%E8%83%BD%E6%B7%B7%E7%94%A8%E3%80%82BPF%20%E9%87%8C%E8%A6%81%E6%8C%89%E5%AD%97%E8%8A%82%E5%8F%96%E5%80%BC%EF%BC%9Atcp%5Btcpflags%5D%20%E5%8F%96%E5%87%BA%20TCP%20%E6%8A%A5%E5%A4%B4%E9%87%8C%E7%9A%84%E6%A0%87%E5%BF%97%E5%AD%97%E8%8A%82%EF%BC%8C%26%20tcp-syn%20!%3D%200%20%E8%A1%A8%E7%A4%BA%E2%80%9CSYN%20%E8%BF%99%E4%B8%80%E4%BD%8D%E8%A2%AB%E7%BD%AE%E4%B8%8A%E4%BA%86%E2%80%9D%E3%80%82%E8%AE%B0%E4%B8%8D%E4%BD%8F%E4%B9%9F%E6%B2%A1%E5%85%B3%E7%B3%BB%EF%BC%9A%E6%97%A5%E5%B8%B8%2090%25%20%E7%9A%84%E5%9C%BA%E6%99%AF%E7%94%A8%20'tcp%20port%20443'%E3%80%81'host%201.2.3.4'%E3%80%81'udp%20port%2053'%20%E5%B0%B1%E5%A4%9F%E4%BA%86%EF%BC%8C%E5%A4%8D%E6%9D%82%E7%AD%9B%E9%80%89%E5%85%88%E5%85%A8%E6%8A%93%E5%AD%98%E6%96%87%E4%BB%B6%EF%BC%8C%E5%86%8D%E4%BA%A4%E7%BB%99%20Wireshark%20%E6%88%96%20tshark%20%E7%94%A8%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E6%85%A2%E6%85%A2%E6%8C%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事把 Wireshark 里用的那条显示过滤器直接贴进 tcpdump，报 syntax error。改成 tcpdump 能用的写法，效果是“只留下带 SYN 的 TCP 包”。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 5 'tcp.flags.syn == 1'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 5 'tcp[tcpflags] &amp; tcp-syn != 0'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E8%A1%8C%E7%BB%9F%E8%AE%A1%E7%9A%84%E8%AF%BB%E6%B3%95%EF%BC%9Acaptured%20%E6%98%AF%E2%80%9C%E5%AD%98%E4%B8%8B%E6%9D%A5%E7%9A%84%E2%80%9D%EF%BC%8Creceived%20by%20filter%20%E6%98%AF%E2%80%9C%E8%BF%87%E6%BB%A4%E5%99%A8%E6%94%B6%E5%88%B0%E7%9A%84%E2%80%9D%EF%BC%8Cdropped%20by%20kernel%20%E6%98%AF%E2%80%9C%E5%86%85%E6%A0%B8%E5%9B%A0%E4%B8%BA%E7%BC%93%E5%86%B2%E5%8C%BA%E6%BB%A1%E6%89%94%E6%8E%89%E7%9A%84%E2%80%9D%E3%80%82%E5%89%8D%E4%B8%A4%E4%B8%AA%E9%80%9A%E5%B8%B8%E7%9B%B8%E7%AD%89%EF%BC%8C%E7%AC%AC%E4%B8%89%E4%B8%AA%E5%BA%94%E8%AF%A5%E6%8E%A5%E8%BF%91%200%E3%80%82%E5%AE%83%E4%B8%8D%E4%B8%BA%200%20%E6%97%B6%EF%BC%8C%E6%AD%A3%E7%A1%AE%E7%9A%84%E5%8F%8D%E5%BA%94%E4%B8%8D%E6%98%AF%E2%80%9C%E5%87%91%E5%90%88%E7%9C%8B%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E6%89%BF%E8%AE%A4%E8%AF%81%E6%8D%AE%E4%B8%8D%E5%AE%8C%E6%95%B4%EF%BC%9A%E5%8A%A0%E5%A4%A7%20-B%20%E7%BC%93%E5%86%B2%E3%80%81%E6%8A%8A%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E6%94%B6%E7%AA%84%EF%BC%88%E5%8F%AA%E6%8A%93%E9%82%A3%E4%B8%80%E4%B8%AA%20IP%20%E5%92%8C%E7%AB%AF%E5%8F%A3%EF%BC%89%E3%80%81%E6%88%96%E8%80%85%E7%BC%A9%E7%9F%AD%E6%8A%93%E5%8C%85%E6%97%B6%E9%97%B4%EF%BC%8C%E7%84%B6%E5%90%8E%E9%87%8D%E6%8A%93%E4%B8%80%E6%AC%A1%E3%80%82%E6%8A%A5%E5%91%8A%E9%87%8C%E5%A6%82%E6%9E%9C%E5%BC%95%E7%94%A8%E4%BA%86%E6%9C%89%E4%B8%A2%E5%8C%85%E7%9A%84%20pcap%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%B3%A8%E6%98%8E%E8%BF%99%E4%B8%80%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓包结束时统计是：23 packets captured / 23 packets received by filter / 41 packets dropped by kernel。这说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="captured%20%E5%92%8C%20received%20by%20filter%20%E7%9B%B8%E7%AD%89%E3%80%81dropped%20%E5%8D%B4%E5%BE%88%E5%A4%A7%EF%BC%8C%E6%AD%A3%E6%98%AF%E2%80%9C%E9%87%87%E5%88%B0%E4%BA%86%E7%9A%84%E9%83%BD%E5%AD%98%E4%BA%86%EF%BC%8C%E4%BD%86%E8%BF%98%E6%9C%89%E4%B8%80%E6%89%B9%E6%A0%B9%E6%9C%AC%E6%B2%A1%E9%87%87%E5%88%B0%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%E5%BD%A2%E6%80%81%E3%80%82">
+        <span class="k">A</span>
+        <span>内核缓冲区满了，有 41 个包被丢掉没存下来——这份 pcap 不完整，要加大缓冲（-B）或缩小过滤范围后重抓</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%80%E8%A1%8C%E7%BB%9F%E8%AE%A1%E7%9A%84%E6%98%AF%20tcpdump%20%E8%87%AA%E5%B7%B1%E7%9A%84%E5%86%85%E6%A0%B8%E7%BC%93%E5%86%B2%E5%8C%BA%E4%B8%A2%E4%BA%86%E5%A4%9A%E5%B0%91%EF%BC%8C%E8%B7%9F%E9%98%B2%E7%81%AB%E5%A2%99%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>有 41 个包被防火墙拦截了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%9F%E8%AE%A1%E5%8F%AA%E8%AE%B2%E2%80%9C%E9%87%87%E5%88%B0%E6%B2%A1%E9%87%87%E5%88%B0%E2%80%9D%EF%BC%8C%E4%B8%8D%E8%AF%84%E4%BB%B7%E5%8C%85%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E5%9D%8F%E5%8C%85%E4%B9%9F%E7%85%A7%E6%A0%B7%E4%BC%9A%E8%A2%AB%E6%8A%93%E4%B8%8B%E6%9D%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>有 41 个包是错误包，被自动丢弃</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%90%86%E6%83%B3%E7%8A%B6%E6%80%81%E6%98%AF%200%E3%80%82%E6%88%90%E8%A7%84%E6%A8%A1%E7%9A%84%20dropped%20%E6%84%8F%E5%91%B3%E7%9D%80%E4%BD%A0%E7%9A%84%E8%AF%81%E6%8D%AE%E6%9C%89%E7%BC%BA%E5%8F%A3%EF%BC%8C%E5%BE%88%E5%8F%AF%E8%83%BD%E6%81%B0%E5%A5%BD%E4%B8%A2%E6%8E%89%E5%85%B3%E9%94%AE%E7%9A%84%E9%82%A3%E5%87%A0%E4%B8%AA%E5%8C%85%E3%80%82">
+        <span class="k">D</span>
+        <span>说明抓包成功了，dropped 是正常数字</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2210%22%5D" data-explain="-C%2010%20%E8%A1%A8%E7%A4%BA%E5%8D%95%E4%B8%AA%E6%96%87%E4%BB%B6%E8%B6%85%E8%BF%87%2010%20MB%20%E5%B0%B1%E8%87%AA%E5%8A%A8%E6%8D%A2%E6%88%90%E4%B8%8B%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E9%85%8D%E5%90%88%E6%96%87%E4%BB%B6%E5%90%8D%E9%87%8C%E7%9A%84%E6%97%B6%E9%97%B4%E6%88%B3%EF%BC%88%25Y%25m%25d-%25H%25M%25S%20%E4%BC%9A%E8%A2%AB%E6%9B%BF%E6%8D%A2%E6%88%90%E5%B9%B4%E6%9C%88%E6%97%A5-%E6%97%B6%E5%88%86%E7%A7%92%EF%BC%89%EF%BC%8C%E6%AF%8F%E4%B8%AA%E6%96%87%E4%BB%B6%E9%83%BD%E5%AF%B9%E5%BA%94%E4%B8%80%E6%AE%B5%E6%98%8E%E7%A1%AE%E7%9A%84%E6%97%B6%E9%97%B4%E3%80%82%E6%83%B3%E6%8C%89%E6%97%B6%E9%97%B4%E8%BD%AE%E8%BD%AC%E5%B0%B1%E7%94%A8%20-G%2060%EF%BC%88%E6%AF%8F%2060%20%E7%A7%92%E4%B8%80%E4%B8%AA%EF%BC%89%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%E5%9C%A8%E2%80%9C%E7%AD%89%E4%B8%80%E4%B8%AA%E5%81%B6%E5%8F%91%E9%97%AE%E9%A2%98%E5%A4%8D%E7%8E%B0%E2%80%9D%E6%97%B6%E7%89%B9%E5%88%AB%E6%9C%89%E7%94%A8%EF%BC%9A%E6%8C%82%E7%9D%80%E6%8A%93%E4%B8%80%E4%B8%A4%E4%B8%AA%E5%B0%8F%E6%97%B6%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E5%90%8E%E5%8F%AA%E9%9C%80%E7%95%99%E4%B8%8B%E5%87%BA%E4%BA%8B%E9%82%A3%E5%87%A0%E5%88%86%E9%92%9F%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E5%85%B6%E4%BD%99%E6%95%B4%E4%B8%AA%E5%88%A0%E6%8E%89%EF%BC%8C%E6%97%A2%E7%9C%81%E7%A9%BA%E9%97%B4%E4%B9%9F%E5%B0%91%E7%95%99%E9%9A%90%E7%A7%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件变大不好传，“每 10 MB 换一个新文件”。补全 -C 的参数值。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -w /tmp/n15-%Y%m%d-%H%M%S.pcap -C ____ 'tcp port 443'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-C 的单位是 MB，直接写数字。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>分层排查的固定流程：判断失败在 DNS、TCP 还是 TLS</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>dig +short www.example.invalid
+curl -v https://www.example.invalid/ 2&gt;&amp;1 | head -n 4
+sudo tcpdump -i any -nn -c 2 'udp port 53'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>
+* Could not resolve host: www.example.invalid
+* Closing connection 0
+curl: (6) Could not resolve host: www.example.invalid
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+14:52:07.118392 eth0  Out IP 192.168.1.10.53001 &gt; 192.168.1.1.53: 41235+ A? www.example.invalid. (37)
+14:52:07.146201 eth0  In  IP 192.168.1.1.53 &gt; 192.168.1.10.53001: 41235 NXDomain 0/1/0 (104)
+2 packets captured
+2 packets received by filter
+0 packets dropped by kernel</code></div>
+  </div></div>
+  
+  <p class="prose">前面四节把工具讲完了，这一节把它们串成一个固定流程。为什么要固定？因为“打不开”这三个字里藏着六种完全不同的原因，跳着查最费时间：先改了 DNS 发现没用，又去重装浏览器，最后才发现是防火墙把 443 丢了。固定流程的作用是每一步只回答一个问题，答完就能划掉一大片可能。</p>
+    <p class="prose">六步顺序是：① 本机有没有地址和默认路由（ip -br addr、ip route）；② 名字能不能解析成 IP（dig +short 域名）；③ TCP 握手能不能成（抓包看 [S]/[S.]，或 ss -tnp 看连接状态）；④ TLS 握手能不能成（curl -v 里有没有 Connected 之后 TLS 相关行）；⑤ 应用层返回什么（curl 拿到的状态码、报错内容）；⑥ 每一步都留一条命令和一段输出，写结论。</p>
+    <p class="prose">现在讲本课的核心：拿到一段抓包摘要，怎么判断失败在哪一层。三条判据，逐个“有没有”：DNS 层——抓包里只有 53 端口的查询（形如 A? www.example.com），却没有任何应答；或者应答是 NXDOMAIN（没有这个名字）或 SERVFAIL（服务器内部失败）。有查询没应答、或者应答是“查不到”，都算 DNS 阶段失败。</p>
+    <p class="prose">TCP 层——DNS 已经给出了 IP（说明名字解析成功），但往目标端口发的只有 [S] 反复重传、没有 [S.]；或者对端回了 [R.]。这种情况失败在 TCP：包到了不对方、被防火墙 DROP、或者那个端口上没有服务。判断依据就一句：拿到 IP 之后，握手有没有完成。</p>
+    <p class="prose">TLS 层——三个握手包 [S]、[S.]、[.] 齐了（传输层通了），接着出现 ClientHello（tls.handshake.type == 1），但服务端回的是 Alert、或者直接 FIN/RST、或者 curl 报 (60) SSL certificate problem / (35) 这类错误。这说明“网络是通的、连接也建起来了，卡在加密协商或证书校验”。注意 TLS 失败经常被误判成“网站挂了”，其实是证书过期、域名不匹配、客户端时间不对这类问题。</p>
+    <p class="prose">把 curl -v 的输出和这三层对上，是最快的自查办法：出现 Could not resolve host 是 DNS；出现 Trying 1.2.3.4:443 之后长时间没有 Connected to，最后 (28) 超时，是 TCP；出现 Connected to 之后紧跟着 (60) 或 (35)，是 TLS；出现 &gt; GET / HTTP/1.1 和 &lt; HTTP/1.1 200，说明三层都通了，问题在应用层（比如登录逻辑、后端接口 500）。最后仍然要强调边界：这套流程只在自己负责的机器和授权范围内跑，凭据敏感的包不外传，报告里只写自己真正跑过的命令和真实输出，不编造。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>固定流程：本机地址 → 默认路由 → DNS 解析 → TCP 握手 → TLS 握手 → 应用层返回，每步一条命令一句结论</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DNS 失败：只有 53 端口的查询没有应答，或应答是 NXDOMAIN / SERVFAIL；curl 报 Could not resolve host</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TCP 失败：DNS 已给出 IP，但只有 [S] 重传没有 [S.]，或回 [R.]；curl 报 (28) 超时或 connection refused</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TLS 失败：握手三包齐、ClientHello 已发出，但服务端回 Alert/FIN 或证书报错；curl 报 (60) 或 (35)</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>curl -v 的输出直接对层：Could not resolve host=DNS、Trying 后无 Connected=TCP、Connected 后报证书=TLS、看到 HTTP 状态行=应用层</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="DNS%20%E9%98%B6%E6%AE%B5%EF%BC%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%AD%A3%E5%B8%B8%E5%9B%9E%E7%AD%94%E4%BA%86%20NXDomain%EF%BC%88%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%89%EF%BC%8C%E5%90%8E%E9%9D%A2%E8%BF%9E%20TCP%20%E6%8F%A1%E6%89%8B%E7%9A%84%E6%9C%BA%E4%BC%9A%E9%83%BD%E6%B2%A1%E6%9C%89" data-explain="%E4%B8%A4%E8%A1%8C%E6%91%98%E8%A6%81%E8%AF%BB%E6%B3%95%EF%BC%9A%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E6%9C%AC%E6%9C%BA%E5%90%91%20192.168.1.1%3A53%20%E5%8F%91%E6%9F%A5%E8%AF%A2%EF%BC%88A%3F%20%E8%A1%A8%E7%A4%BA%E9%97%AE%20A%20%E8%AE%B0%E5%BD%95%EF%BC%8C41xxx%20%E6%98%AF%E6%9F%A5%E8%AF%A2%20ID%EF%BC%89%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%20ID%20%E7%9A%84%E5%BA%94%E7%AD%94%EF%BC%8CNXDomain%20%E8%A1%A8%E7%A4%BA%E2%80%9C%E8%BF%99%E4%B8%AA%E5%9F%9F%E5%90%8D%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9D%E3%80%82%E6%89%80%E4%BB%A5%E5%A4%B1%E8%B4%A5%E6%97%A2%E4%B8%8D%E6%98%AF%E7%BD%91%E7%BB%9C%E4%B8%8D%E9%80%9A%EF%BC%88%E5%BA%94%E7%AD%94%E5%9B%9E%E6%9D%A5%E4%BA%86%EF%BC%89%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%98%AF%20DNS%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%A4%B1%E8%81%94%EF%BC%88%E5%AE%83%E5%9B%9E%E5%BE%97%E5%BE%88%E5%B9%B2%E8%84%86%EF%BC%89%EF%BC%8C%E8%80%8C%E6%98%AF%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%94%E2%80%94%E8%A6%81%E6%9F%A5%E7%9A%84%E6%98%AF%E6%8B%BC%E5%86%99%E3%80%81%E5%9F%9F%E5%90%8D%E6%98%AF%E5%90%A6%E6%B3%A8%E5%86%8C%2F%E8%BF%87%E6%9C%9F%E3%80%81%E6%88%96%E8%80%85%E5%86%85%E7%BD%91%20DNS%20%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BF%99%E6%9D%A1%E8%AE%B0%E5%BD%95%E3%80%82curl%20%E5%9C%A8%E5%90%8C%E4%B8%80%E6%97%B6%E5%88%BB%E6%8A%A5%E7%9A%84%E6%98%AF%20(6)%20Could%20not%20resolve%20host%EF%BC%8C%E4%B8%A4%E8%80%85%E4%BA%92%E7%9B%B8%E5%8D%B0%E8%AF%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">看这段摘要：查询发出去了，服务器也回了话。这次失败落在哪个阶段？</div>
+  <pre class="ex-code"><code>14:52:07.118392 eth0  Out IP 192.168.1.10.53001 &gt; 192.168.1.1.53: 41235+ A? www.example.invalid. (37)
+14:52:07.146201 eth0  In  IP 192.168.1.1.53 &gt; 192.168.1.10.53001: 41235 NXDomain 0/1/0 (104)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>NXDomain 的意思是“查无此名”，说明 DNS 服务器本身是活的、能回话。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%AE%B5%E6%91%98%E8%A6%81%E7%BB%99%E5%87%BA%E7%9A%84%E4%BF%A1%E6%81%AF%E5%BE%88%E5%AE%8C%E6%95%B4%EF%BC%9ADNS%20%E6%88%90%E5%8A%9F%EF%BC%88%E6%9C%89%20A%20%E5%BA%94%E7%AD%94%EF%BC%89%E2%86%92%20TCP%20%E5%A4%B1%E8%B4%A5%EF%BC%88%E5%8F%AA%E6%9C%89%20SYN%20%E9%87%8D%E4%BC%A0%EF%BC%8C%E6%B2%A1%E6%9C%89%20%5BS.%5D%EF%BC%89%E3%80%82%E7%BB%93%E8%AE%BA%E5%8F%AF%E4%BB%A5%E5%86%99%E6%88%90%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E2%80%9C%E5%A4%B1%E8%B4%A5%E5%9C%A8%20TCP%20%E5%B1%82%EF%BC%8C%E4%BE%9D%E6%8D%AE%E6%98%AF%20DNS%20%E5%B7%B2%E8%BF%94%E5%9B%9E%20203.0.113.10%EF%BC%8C%E4%B9%8B%E5%90%8E%E4%B8%89%E4%B8%AA%20SYN%20%E9%97%B4%E9%9A%94%201s%2F2s%20%E9%87%8D%E4%BC%A0%E4%B8%94%E6%97%A0%20SYN%2CACK%EF%BC%8C%E8%AF%B4%E6%98%8E%20443%20%E8%AF%B7%E6%B1%82%E6%9C%AA%E8%83%BD%E5%88%B0%E8%BE%BE%E6%88%96%E4%B8%AD%E9%97%B4%E8%A2%AB%20DROP%E3%80%82%E2%80%9D%E4%B8%8B%E4%B8%80%E6%AD%A5%E6%9F%A5%E5%AF%B9%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9B%91%E5%90%AC%20443%E3%80%81%E4%B8%AD%E9%97%B4%E9%98%B2%E7%81%AB%E5%A2%99%E6%9C%89%E6%B2%A1%E6%9C%89%E6%94%BE%E8%A1%8C%E3%80%81%E8%B7%AF%E7%94%B1%E6%98%AF%E5%90%A6%E9%80%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">某次抓包摘要：先看到 53 端口的 A 记录应答（拿到 IP 203.0.113.10）；随后同一条流只有 3 个发往 203.0.113.10:443 的 Flags [S]，间隔 1s、2s，没有 [S.]。浏览器显示“该页面无法访问”。失败在哪一层，依据是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%9C%89%20A%20%E8%AE%B0%E5%BD%95%E5%BA%94%E7%AD%94%E5%B0%B1%E6%8E%92%E9%99%A4%E4%BA%86%20DNS%EF%BC%9B%E5%8F%AA%E6%9C%89%20SYN%20%E5%8F%8D%E5%A4%8D%E9%87%8D%E4%BC%A0%E8%AF%B4%E6%98%8E%E5%8D%A1%E5%9C%A8%E6%8F%A1%E6%89%8B%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E8%90%BD%E5%9C%A8%20TCP%20%E5%B1%82%E3%80%82">
+        <span class="k">A</span>
+        <span>TCP 层：DNS 已经解析出 IP，但 TCP 握手拿不到 SYN,ACK，说明请求没能到达对端或被中间设备丢弃</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%91%98%E8%A6%81%E9%87%8C%E6%98%8E%E7%A1%AE%E6%9C%89%20A%20%E8%AE%B0%E5%BD%95%E5%BA%94%E7%AD%94%EF%BC%8CDNS%20%E6%98%AF%E6%88%90%E5%8A%9F%E7%9A%84%EF%BC%8C%E6%8A%8A%E5%AE%83%E5%BD%93%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0%E4%BC%9A%E5%8E%BB%E6%94%B9%E9%94%99%E7%9A%84%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>DNS 层：53 端口的应答没有看到</span>
+      </button><button class="opt" data-ok="0" data-why="TCP%20%E9%83%BD%E6%B2%A1%E6%8F%A1%E4%B8%8A%E6%89%8B%EF%BC%8C%E5%8A%A0%E5%AF%86%E5%8D%8F%E5%95%86%E6%A0%B9%E6%9C%AC%E6%B2%A1%E5%BC%80%E5%A7%8B%EF%BC%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E8%AF%81%E4%B9%A6%E9%94%99%E8%AF%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>TLS 层：证书验证失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%20TCP%20%E8%BF%9E%E6%8E%A5%E5%B0%B1%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%9C%89%20HTTP%20%E5%93%8D%E5%BA%94%EF%BC%8C502%20%E6%98%AF%E2%80%9C%E8%BF%9E%E6%8E%A5%E5%B7%B2%E5%BB%BA%E7%AB%8B%E3%80%81%E5%90%8E%E7%AB%AF%E5%87%BA%E9%94%99%E2%80%9D%E6%89%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>应用层：服务器返回了 502</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3D%3D%22%5D" data-explain="%3D%3D%201%20%E5%8F%AA%E7%9C%8B%20ClientHello%E3%80%82%E7%94%A8%E5%AE%83%E5%B0%B1%E8%83%BD%E5%9B%9E%E7%AD%94%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%88%B0%E5%BA%95%E6%9C%89%E6%B2%A1%E6%9C%89%E5%BC%80%E5%A7%8B%20TLS%E2%80%9D%EF%BC%9A%E5%91%BD%E4%B8%AD%E5%A4%9A%E4%BA%8E%200%20%E4%B8%AA%E8%AF%B4%E6%98%8E%E5%BC%80%E5%A7%8B%E4%BA%86%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%BF%9E%E4%B8%80%E4%B8%AA%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E5%B0%B1%E6%8A%8A%E9%95%9C%E5%A4%B4%E5%BE%80%E5%89%8D%E6%8C%AA%E2%80%94%E2%80%94%E5%8E%BB%E7%9C%8B%20TCP%20%E6%8F%A1%E6%89%8B%E6%88%90%E6%B2%A1%E6%88%90%E5%8A%9F%E3%80%82%E5%90%8C%E6%A0%B7%E5%9C%B0%EF%BC%8C%3D%3D%202%20%E5%8F%AA%E7%9C%8B%20ServerHello%EF%BC%8C%E7%94%A8%E6%9D%A5%E5%9B%9E%E7%AD%94%E2%80%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E6%8E%A5%E8%AF%9D%E2%80%9D%E3%80%82%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E4%B8%80%E5%AF%B9%E6%AF%94%EF%BC%8C%E2%80%9C%E5%8F%AA%E5%8F%91%E4%BA%86%20ClientHello%E3%80%81%E6%B2%A1%E6%9C%89%20ServerHello%E2%80%9D%E5%B0%B1%E6%98%AF%E5%85%B8%E5%9E%8B%E7%9A%84%20TLS%20%E9%98%B6%E6%AE%B5%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认“客户端有没有发出 TLS 握手的第一步”，补全显示过滤器里的值。</div>
+  <pre class="ex-code"><code>tls.handshake.type ____ 1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ClientHello 的编号是 1，ServerHello 是 2。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-s%20%E6%98%AF%E9%9D%99%E9%BB%98%E5%BC%80%E5%85%B3%EF%BC%8C%E5%AE%83%E6%8A%8A%E8%BF%9B%E5%BA%A6%E5%92%8C%E5%A4%A7%E9%83%A8%E5%88%86%E8%BF%87%E7%A8%8B%E4%BF%A1%E6%81%AF%E9%83%BD%E5%8E%8B%E6%8E%89%E4%BA%86%EF%BC%88-sS%20%E5%8F%AA%E4%BF%9D%E4%BD%8F%E6%9C%80%E5%90%8E%E9%82%A3%E8%A1%8C%E9%94%99%E8%AF%AF%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BD%A0%E5%8F%AA%E7%9C%8B%E5%88%B0%20(60)%20%E5%8D%B4%E4%B8%8D%E7%9F%A5%E9%81%93%E5%8D%A1%E5%9C%A8%E5%93%AA%E4%B8%80%E6%AD%A5%E3%80%82-v%20%E7%9B%B8%E5%8F%8D%EF%BC%8C%E5%AE%83%E6%8A%8A%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E6%89%93%E5%88%B0%20stderr%EF%BC%9A%E8%A7%A3%E6%9E%90%E5%9F%9F%E5%90%8D%E3%80%81*%20Trying%20IP%3A443%E3%80%81*%20Connected%20to%20...%E3%80%81TLS%20%E6%8F%A1%E6%89%8B%E4%B8%8E%E8%AF%81%E4%B9%A6%E4%BF%A1%E6%81%AF%E3%80%81%3E%20%E8%AF%B7%E6%B1%82%E5%A4%B4%E3%80%81%3C%20%E5%93%8D%E5%BA%94%E5%A4%B4%E3%80%82%E7%9C%8B%E6%87%82%E8%BF%99%E4%BA%9B%E8%A1%8C%E7%9A%84%E5%85%88%E5%90%8E%E9%A1%BA%E5%BA%8F%EF%BC%8C%E5%B0%B1%E7%AD%89%E4%BA%8E%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E5%81%9A%E4%BA%86%E4%B8%80%E9%81%8D%E5%88%86%E5%B1%82%E6%8E%92%E6%9F%A5%EF%BC%9ACould%20not%20resolve%20host%20%E6%98%AF%20DNS%EF%BC%8CTrying%20%E4%B9%8B%E5%90%8E%E8%BF%9F%E8%BF%9F%E6%B2%A1%E6%9C%89%20Connected%20%E6%98%AF%20TCP%EF%BC%8CConnected%20%E4%B9%8B%E5%90%8E%E7%AB%8B%E5%88%BB%E6%8A%A5%20(60)%20SSL%20certificate%20problem%20%E6%98%AF%20TLS%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">排查一个 HTTPS 打不开的站点，同事跑了下面这条，屏幕上只剩一行 curl: (60)。要让 curl 把解析、连接、TLS 握手和证书信息都打出来，改好它。</div>
+  <pre class="ex-code"><code>curl -sS -o /dev/null https://self-signed.example.test/</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -v -o /dev/null https://self-signed.example.test/</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E8%BF%99%E4%B8%89%E4%B8%AA%E7%BC%96%E5%8F%B7%E6%AF%94%E8%AE%B0%E6%9C%AF%E8%AF%AD%E6%9B%B4%E5%AE%9E%E7%94%A8%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BB%AC%E7%9B%B4%E6%8E%A5%E5%91%8A%E8%AF%89%E4%BD%A0%E2%80%9C%E4%B8%8B%E4%B8%80%E6%AD%A5%E8%AF%A5%E6%9F%A5%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82%E8%A1%A5%E5%85%85%E4%B8%A4%E4%B8%AA%E5%B8%B8%E8%A7%81%E5%8F%98%E4%BD%93%EF%BC%9A(7)%20Failed%20to%20connect%20...%20Connection%20refused%20%E6%98%AF%E6%94%B6%E5%88%B0%20RST%EF%BC%8C%E5%B1%9E%E4%BA%8E%20TCP%20%E5%B1%82%E4%BD%86%E5%8E%9F%E5%9B%A0%E6%98%AF%E5%AF%B9%E7%AB%AF%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%EF%BC%88%E7%AB%AF%E5%8F%A3%E6%B2%A1%E5%BC%80%EF%BC%89%EF%BC%9B(35)%20%E6%98%AF%20TLS%20%E6%8F%A1%E6%89%8B%E8%BF%87%E7%A8%8B%E6%9C%AC%E8%BA%AB%E5%87%BA%E9%94%99%EF%BC%88%E5%8D%8F%E8%AE%AE%E7%89%88%E6%9C%AC%E3%80%81%E5%8A%A0%E5%AF%86%E5%A5%97%E4%BB%B6%E3%80%81SNI%20%E4%B8%8D%E5%8C%B9%E9%85%8D%EF%BC%89%E3%80%82%E6%8A%8A%E6%8A%A5%E9%94%99%E7%BC%96%E5%8F%B7%E5%92%8C%E6%8A%93%E5%8C%85%E6%91%98%E8%A6%81%E6%94%BE%E5%9C%A8%E4%B8%80%E8%B5%B7%E7%9C%8B%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%87%A0%E4%B9%8E%E4%B8%8D%E4%BC%9A%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">curl 的三个典型报错，分别落在哪一层？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%89%E4%B8%AA%E6%8A%A5%E9%94%99%E7%9A%84%E8%A7%A6%E5%8F%91%E7%82%B9%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E6%B5%81%E7%A8%8B%E9%87%8C%E7%9A%84%E4%B8%89%E6%AD%A5%EF%BC%9A%E5%90%8D%E5%AD%97%E6%B2%A1%E8%A7%A3%E6%9E%90%E5%87%BA%E6%9D%A5%E3%80%81%E8%BF%9E%E6%8E%A5%E6%B2%A1%E5%BB%BA%E8%B5%B7%E6%9D%A5%E3%80%81%E5%8A%A0%E5%AF%86%E6%88%96%E8%AF%81%E4%B9%A6%E6%B2%A1%E8%B0%88%E6%88%90%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">(6) Could not resolve host → DNS；(28) Failed to connect ... timeout → TCP；(60) SSL certificate problem → TLS</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%E3%80%82(6)%20%E5%8F%91%E7%94%9F%E5%9C%A8%E4%BB%BB%E4%BD%95%E8%BF%9E%E6%8E%A5%E5%B0%9D%E8%AF%95%E4%B9%8B%E5%89%8D%EF%BC%8C%E5%8F%AA%E5%8F%AF%E8%83%BD%E6%98%AF%E5%90%8D%E5%AD%97%E8%A7%A3%E6%9E%90%EF%BC%9B(60)%20%E4%B8%80%E5%AE%9A%E5%8F%91%E7%94%9F%E5%9C%A8%E8%BF%9E%E6%8E%A5%E5%BB%BA%E7%AB%8B%E4%B9%8B%E5%90%8E%E7%9A%84%20TLS%20%E9%98%B6%E6%AE%B5%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">(6) → TCP；(28) → DNS；(60) → 应用层</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%9C%89%20(6)%20%E4%B8%8E%20DNS%20%E6%9C%89%E5%85%B3%EF%BC%8C(28)%20%E5%92%8C%20(60)%20%E9%83%BD%E5%8F%91%E7%94%9F%E5%9C%A8%E6%8B%BF%E5%88%B0%20IP%20%E4%B9%8B%E5%90%8E%EF%BC%8CDNS%20%E5%B7%B2%E7%BB%8F%E4%B8%8D%E5%8F%82%E4%B8%8E%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>三个都是 DNS 问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%AE%95%E6%9C%BA%E9%80%9A%E5%B8%B8%E8%A1%A8%E7%8E%B0%E4%B8%BA%20(28)%20%E8%B6%85%E6%97%B6%E6%88%96%E6%94%B6%E5%88%B0%20RST%EF%BC%9B%E8%AF%81%E4%B9%A6%E9%97%AE%E9%A2%98%20(60)%20%E8%AF%B4%E6%98%8E%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%B4%BB%E7%9D%80%E5%B9%B6%E4%B8%94%E5%9C%A8%E6%AD%A3%E5%B8%B8%E5%9B%9E%E8%AF%9D%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%AF%81%E4%B9%A6%E4%B8%8D%E8%A2%AB%E4%BF%A1%E4%BB%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>三个都是服务器宕机</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22route%22%5D" data-explain="ip%20route%20%E4%BC%9A%E6%89%93%E5%8D%B0%E6%9C%AC%E6%9C%BA%E8%B7%AF%E7%94%B1%E8%A1%A8%EF%BC%8C%E5%85%B6%E4%B8%AD%E4%BB%A5%20default%20via%20%E5%BC%80%E5%A4%B4%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E5%B0%B1%E6%98%AF%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%88%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%EF%BC%8C%E5%87%BA%E5%8E%BB%E7%9A%84%E7%AC%AC%E4%B8%80%E7%AB%99%EF%BC%89%E3%80%82%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8E%92%E6%9F%A5%E7%AC%AC%E4%BA%8C%E6%AD%A5%E8%A6%81%E7%9C%8B%E5%AE%83%EF%BC%9A%E5%A6%82%E6%9E%9C%E6%9C%AC%E6%9C%BA%E6%9C%89%20IP%20%E4%BD%86%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%8C%E9%82%A3%E4%B9%88%E6%89%80%E6%9C%89%E5%A4%96%E7%BD%91%E5%9C%B0%E5%9D%80%E9%83%BD%E5%8F%91%E4%B8%8D%E5%87%BA%E5%8E%BB%EF%BC%8C%E8%A1%A8%E7%8E%B0%E5%87%BA%E6%9D%A5%E7%9A%84%E7%8E%B0%E8%B1%A1%E5%92%8C%E2%80%9C%E6%96%AD%E7%BD%91%E2%80%9D%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%EF%BC%8C%E4%BD%86%E6%94%B9%20DNS%20%E5%AE%8C%E5%85%A8%E6%B2%A1%E7%94%A8%E3%80%82ip%20-br%20addr%20%E7%9C%8B%E5%9C%B0%E5%9D%80%E3%80%81ip%20route%20%E7%9C%8B%E5%87%BA%E5%8F%A3%EF%BC%8C%E8%BF%99%E4%B8%A4%E6%9D%A1%E6%98%AF%E5%9B%BA%E5%AE%9A%E6%B5%81%E7%A8%8B%E7%9A%84%E5%89%8D%E4%B8%A4%E6%AD%A5%EF%BC%8C%E9%83%BD%E6%98%AF%E5%8F%AA%E8%AF%BB%E5%91%BD%E4%BB%A4%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%9C%A8%E4%BB%BB%E4%BD%95%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%94%BE%E5%BF%83%E8%B7%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只看默认路由（默认网关是谁），不要那一堆细节。补全 ip 的子命令。</div>
+  <pre class="ex-code"><code>ip ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>路由表的英文就是 route。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E7%AC%AC%E4%B8%80%E6%AD%A5%E5%B0%B1%E5%8E%BB%E5%81%9A%E6%9C%80%E8%B4%B5%E3%80%81%E6%9C%80%E9%9D%A0%E4%B8%8A%E7%9A%84%E4%BA%8B%EF%BC%9ATLS%20%E5%92%8C%20HTTP%E3%80%82%E5%A6%82%E6%9E%9C%E6%9C%AC%E6%9C%BA%E6%A0%B9%E6%9C%AC%E6%B2%A1%E5%9C%B0%E5%9D%80%E6%88%96%E8%80%85%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%AF%8F%E6%9D%A1%E5%91%BD%E4%BB%A4%E9%83%BD%E5%8F%AA%E6%98%AF%E8%B6%85%E6%97%B6%EF%BC%8C%E4%BD%A0%E8%BF%98%E5%BE%97%E5%9B%9E%E5%A4%B4%E9%87%8D%E6%9D%A5%E3%80%82%E6%94%B9%E6%88%90%E4%BB%8E%E4%B8%8B%E5%BE%80%E4%B8%8A%EF%BC%9A%E5%85%88%20ip%20-br%20addr%20%E7%A1%AE%E8%AE%A4%E6%9C%89%E5%9C%B0%E5%9D%80%E3%80%81ip%20route%20%E7%A1%AE%E8%AE%A4%E6%9C%89%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%E3%80%81dig%20%2Bshort%20%E7%A1%AE%E8%AE%A4%E5%90%8D%E5%AD%97%E8%83%BD%E5%8F%98%E6%88%90%20IP%E3%80%81%E6%8A%93%E5%8C%85%E7%9C%8B%20TCP%20%E6%8F%A1%E6%89%8B%E3%80%81%E6%9C%80%E5%90%8E%20curl%20-v%20%E7%9C%8B%20TLS%20%E5%92%8C%E5%BA%94%E7%94%A8%E5%B1%82%E3%80%82%E8%BF%99%E6%A0%B7%E6%AF%8F%E4%B8%80%E6%AD%A5%E5%8F%AA%E5%9B%9E%E7%AD%94%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%8C%E5%93%AA%E4%B8%80%E6%AD%A5%E4%B8%8D%E5%AF%B9%E5%B0%B1%E5%81%9C%E5%9C%A8%E9%82%A3%E5%84%BF%E5%86%99%E7%BB%93%E8%AE%BA%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%E6%AD%A5%E9%AA%A4%E4%B8%8D%E7%94%A8%E7%99%BD%E8%B7%91%E3%80%82%E5%AE%9E%E9%99%85%E6%89%A7%E8%A1%8C%E6%97%B6%E6%8A%93%E5%8C%85%E8%A6%81%E5%8D%A0%E4%BD%8F%E4%B8%80%E4%B8%AA%E7%BB%88%E7%AB%AF%EF%BC%8C%E6%89%80%E4%BB%A5%20tcpdump%20%E5%92%8C%20curl%20%E5%BA%94%E8%AF%A5%E5%88%86%E4%B8%A4%E4%B8%AA%E7%AA%97%E5%8F%A3%E5%90%8C%E6%97%B6%E8%B7%91%EF%BC%8C%E8%BF%99%E9%87%8C%E6%8C%89%E5%B1%82%E6%AC%A1%E9%A1%BA%E5%BA%8F%E5%88%97%E5%87%BA%E5%8F%AA%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AF%B4%E6%98%8E%E2%80%9C%E4%BB%8E%E4%B8%8B%E5%BE%80%E4%B8%8A%E2%80%9D%E7%9A%84%E6%8E%92%E6%9F%A5%E7%BB%93%E6%9E%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段排查脚本顺序反了：先看 TLS、再抓包、最后才看本机有没有地址。按固定流程（本机地址 → 路由 → DNS → TCP → TLS/应用）改好它。</div>
+  <pre class="ex-code"><code>curl -v https://www.example.com/
+sudo tcpdump -i any -nn -c 5 'tcp port 443'
+dig www.example.com
+ip -br addr</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip -br addr
+ip route
+dig +short www.example.com
+sudo tcpdump -i any -nn -c 5 'tcp port 443'
+curl -v -o /dev/null https://www.example.com/</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%E7%9A%84%E5%88%A4%E6%8D%AE%E6%98%AF%E9%80%92%E8%BF%9B%E7%9A%84%EF%BC%9A%E5%85%88%E7%9C%8B%20DNS%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%BA%94%E7%AD%94%EF%BC%88%E6%9C%89%EF%BC%89%EF%BC%8C%E5%86%8D%E7%9C%8B%20TCP%20%E6%9C%89%E6%B2%A1%E6%9C%89%20%5BS.%5D%EF%BC%88%E6%9C%89%EF%BC%89%EF%BC%8C%E6%9C%80%E5%90%8E%E7%9C%8B%20ClientHello%20%E4%B9%8B%E5%90%8E%E6%9C%89%E6%B2%A1%E6%9C%89%E6%AD%A3%E5%B8%B8%E7%9A%84%20ServerHello%EF%BC%88%E6%B2%A1%E6%9C%89%EF%BC%8C%E5%9B%9E%E7%9A%84%E6%98%AF%20Alert%EF%BC%89%E3%80%82%E4%B8%89%E5%B1%82%E9%80%90%E4%B8%AA%E7%A1%AE%E8%AE%A4%E5%90%8E%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%B0%B1%E6%98%AF%E2%80%9CTLS%20%E9%98%B6%E6%AE%B5%E5%A4%B1%E8%B4%A5%E2%80%9D%E3%80%82%E8%BF%99%E4%B8%80%E7%B1%BB%E9%97%AE%E9%A2%98%E7%9A%84%E5%B8%B8%E8%A7%81%E5%8E%9F%E5%9B%A0%E6%98%AF%E8%AF%81%E4%B9%A6%E8%BF%87%E6%9C%9F%E3%80%81%E8%87%AA%E7%AD%BE%E5%90%8D%E8%AF%81%E4%B9%A6%E3%80%81%E5%9F%9F%E5%90%8D%E4%B8%8E%E8%AF%81%E4%B9%A6%E4%B8%8D%E5%8C%B9%E9%85%8D%E3%80%81%E6%88%96%E8%80%85%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%B3%BB%E7%BB%9F%E6%97%B6%E9%97%B4%E4%B8%8D%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓包里看到：三次握手 [S]、[S.]、[.] 三个包齐全，随后客户端发出 ClientHello，服务端回的却是 Alert 并断开，curl 报 (60) SSL certificate problem。失败在哪一层，依据是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%89%E5%8C%85%E9%BD%90%E5%B0%B1%E6%8E%92%E9%99%A4%E4%BA%86%20TCP%EF%BC%8CClientHello%20%E5%87%BA%E7%8E%B0%E4%BA%86%E5%B0%B1%E6%8E%92%E9%99%A4%E4%BA%86%20DNS%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E5%A4%B1%E8%B4%A5%E7%82%B9%E5%9C%A8%20ServerHello%2F%E8%AF%81%E4%B9%A6%E8%BF%99%E4%B8%80%E6%AE%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>TLS 层：传输层已经通了（三包齐），ClientHello 也发了，卡在加密协商与证书校验</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%91%98%E8%A6%81%E9%87%8C%20%5BS%5D%E3%80%81%5BS.%5D%E3%80%81%5B.%5D%20%E4%B8%89%E4%B8%AA%E5%8C%85%E9%83%BD%E5%9C%A8%EF%BC%8C%E6%8F%A1%E6%89%8B%E6%98%AF%E6%88%90%E5%8A%9F%E7%9A%84%EF%BC%8C%E8%AF%B4%E6%88%90%20TCP%20%E5%A4%B1%E8%B4%A5%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%B7%B2%E6%8E%92%E9%99%A4%E7%9A%84%E5%8E%9F%E5%9B%A0%E5%8F%88%E6%8D%A1%E5%9B%9E%E6%9D%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>TCP 层：握手没有完成</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E8%B5%B0%E5%88%B0%20TCP%20%E6%8F%A1%E6%89%8B%E8%AF%B4%E6%98%8E%20IP%20%E5%B7%B2%E7%BB%8F%E6%8B%BF%E5%88%B0%E4%BA%86%EF%BC%8CDNS%20%E8%BF%99%E4%B8%80%E6%AE%B5%E6%97%A9%E5%B0%B1%E6%88%90%E5%8A%9F%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>DNS 层：域名没解析出来</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E9%83%BD%E6%B2%A1%E8%B0%88%E6%88%90%EF%BC%8CHTTP%20%E8%AF%B7%E6%B1%82%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%9C%89%20500%E3%80%82">
+        <span class="k">D</span>
+        <span>应用层：服务器返回了 500</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E5%9B%9B%E4%B8%AA%E7%8E%B0%E8%B1%A1%E5%92%8C%E5%9B%9B%E4%B8%AA%E9%98%B6%E6%AE%B5%E5%81%9A%E6%88%90%E4%B8%80%E5%BC%A0%E5%AF%B9%E7%85%A7%E8%A1%A8%EF%BC%8C%E6%98%AF%E6%8E%92%E9%9A%9C%E9%87%8C%E6%9C%80%E7%9C%81%E6%97%B6%E9%97%B4%E7%9A%84%E8%B5%84%E4%BA%A7%EF%BC%9A%E7%8E%B0%E8%B1%A1%E6%8C%87%E5%90%91%E9%98%B6%E6%AE%B5%EF%BC%8C%E9%98%B6%E6%AE%B5%E5%86%B3%E5%AE%9A%E4%B8%8B%E4%B8%80%E6%AD%A5%E6%9F%A5%E4%BB%80%E4%B9%88%E3%80%82%E6%8A%A5%E5%91%8A%E9%87%8C%E4%B9%9F%E5%BA%94%E8%AF%A5%E6%8C%89%E8%BF%99%E5%BC%A0%E8%A1%A8%E7%9A%84%E9%A1%BA%E5%BA%8F%E7%BB%84%E7%BB%87%EF%BC%9A%E5%85%88%E8%AF%81%E6%98%8E%E5%89%8D%E9%9D%A2%E5%87%A0%E5%B1%82%E9%83%BD%E9%80%9A%EF%BC%8C%E5%86%8D%E8%AF%B4%E6%98%8E%E5%8D%A1%E5%9C%A8%E5%93%AA%E4%B8%80%E5%B1%82%EF%BC%8C%E8%BF%99%E6%A0%B7%E8%AF%BB%E7%9A%84%E4%BA%BA%E6%89%8D%E4%B8%8D%E4%BC%9A%E8%A7%89%E5%BE%97%E4%BD%A0%E5%9C%A8%E7%8C%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四个“打不开”的现象，和失败阶段的对应关系，哪一组是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%9B%9B%E5%A4%84%E7%8E%B0%E8%B1%A1%E5%88%86%E5%88%AB%E5%8D%A1%E5%9C%A8%E5%9B%9B%E4%B8%AA%E4%B8%8D%E5%90%8C%E4%BD%8D%E7%BD%AE%EF%BC%8C%E8%BF%99%E6%9D%A1%E9%93%BE%E6%AD%A3%E5%A5%BD%E6%98%AF%E6%9C%AC%E8%AF%BE%E7%9A%84%E5%9B%BA%E5%AE%9A%E6%B5%81%E7%A8%8B%EF%BC%8C%E4%B8%80%E7%8E%AF%E6%89%A3%E4%B8%80%E7%8E%AF%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">curl 报 (6) → DNS；只有 SYN 重传 → TCP；握手齐但报 (60) → TLS；拿到 200 但页面空白 → 应用层</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8B%BF%E5%88%B0%20IP%20%E4%B9%8B%E5%90%8E%20DNS%20%E5%B0%B1%E9%80%80%E5%9C%BA%E4%BA%86%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%E6%8F%A1%E6%89%8B%E5%92%8C%E5%8A%A0%E5%AF%86%E5%A4%B1%E8%B4%A5%E8%B7%9F%20DNS%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>全都是 DNS 问题，因为域名解析是所有网络访问的第一步</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%AC%E6%9C%BA%E6%B2%A1%E5%9C%B0%E5%9D%80%E3%80%81%E6%B2%A1%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E3%80%81%E9%98%B2%E7%81%AB%E5%A2%99%E6%8B%A6%E5%87%BA%E7%AB%99%EF%BC%8C%E9%83%BD%E4%BC%9A%E9%80%A0%E6%88%90%E5%90%8C%E6%A0%B7%E7%9A%84%E7%8E%B0%E8%B1%A1%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8E%A8%E7%BB%99%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AD%89%E4%BA%8E%E4%B8%8D%E6%9F%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>全都是服务器问题，本机不用查</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BC%96%E5%8F%B7%E5%AF%B9%E5%BA%94%E5%9B%BA%E5%AE%9A%E7%9A%84%E5%A4%B1%E8%B4%A5%E7%82%B9%EF%BC%886%20%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E3%80%817%20%E8%BF%9E%E6%8E%A5%E8%A2%AB%E6%8B%92%E3%80%8128%20%E8%BF%9E%E6%8E%A5%E8%B6%85%E6%97%B6%E3%80%8135%20TLS%20%E5%87%BA%E9%94%99%E3%80%8160%20%E8%AF%81%E4%B9%A6%E4%B8%8D%E5%8F%97%E4%BF%A1%EF%BC%89%EF%BC%8C%E6%98%AF%E6%9C%80%E5%BF%AB%E7%9A%84%E5%AE%9A%E4%BD%8D%E7%BA%BF%E7%B4%A2%E3%80%82">
+        <span class="k">D</span>
+        <span>curl 的报错编号只是随机数字，不能用来定位阶段</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%BB%A7%E7%BB%AD%E9%87%8D%E4%BC%A0%EF%BC%88%E9%97%B4%E9%9A%94%E7%BB%A7%E7%BB%AD%E7%BF%BB%E5%80%8D%E5%88%B0%208s%E3%80%8116s%E2%80%A6%EF%BC%89%EF%BC%8CLinux%20%E9%BB%98%E8%AE%A4%E8%AF%95%206%20%E6%AC%A1%E5%B7%A6%E5%8F%B3%EF%BC%8C%E6%80%BB%E5%85%B1%E7%BA%A6%201%20%E5%88%86%E5%A4%9A%E9%92%9F%E5%90%8E%E6%94%BE%E5%BC%83%E5%B9%B6%E6%8A%A5%E8%B6%85%E6%97%B6" data-explain="SYN%20%E5%BE%97%E4%B8%8D%E5%88%B0%E5%BA%94%E7%AD%94%E6%97%B6%EF%BC%8CTCP%20%E4%BC%9A%E6%8C%89%E6%8C%87%E6%95%B0%E9%80%80%E9%81%BF%E9%87%8D%E8%AF%95%EF%BC%9A1%20%E7%A7%92%E3%80%812%20%E7%A7%92%E3%80%814%20%E7%A7%92%E3%80%818%20%E7%A7%92%E3%80%8116%20%E7%A7%92%E3%80%8132%20%E7%A7%92%EF%BC%8CLinux%20%E9%BB%98%E8%AE%A4%20tcp_syn_retries%20%E6%98%AF%206%EF%BC%8C%E5%8A%A0%E8%B5%B7%E6%9D%A5%E5%A4%A7%E7%BA%A6%201%20%E5%88%86%2020%20%E7%A7%92%E5%B7%A6%E5%8F%B3%E6%89%8D%E6%94%BE%E5%BC%83%EF%BC%8C%E7%84%B6%E5%90%8E%20curl%20%E6%8A%A5%20(28)%20%E8%B6%85%E6%97%B6%E3%80%82%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%AA%E6%97%B6%E9%97%B4%E6%9C%89%E4%B8%A4%E4%B8%AA%E7%94%A8%E5%A4%84%EF%BC%9A%E4%B8%80%E6%98%AF%E6%8E%92%E6%9F%A5%E6%97%B6%E5%88%AB%E5%9C%A8%2010%20%E7%A7%92%E5%B0%B1%E4%B8%8B%E2%80%9C%E6%B2%A1%E5%9B%9E%E5%BA%94%E2%80%9D%E7%9A%84%E7%BB%93%E8%AE%BA%EF%BC%9B%E4%BA%8C%E6%98%AF%E7%9C%8B%E5%88%B0%E6%91%98%E8%A6%81%E9%87%8C%20SYN%20%E9%97%B4%E9%9A%94%E5%8F%98%E6%88%90%208%20%E7%A7%92%E3%80%8116%20%E7%A7%92%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E8%BF%99%E6%AC%A1%E8%BF%9E%E6%8E%A5%E5%B7%B2%E7%BB%8F%E8%AF%95%E4%BA%86%E5%BE%88%E4%B9%85%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E6%98%AF%E5%81%B6%E5%8F%91%E6%8A%96%E5%8A%A8%E8%80%8C%E6%98%AF%E6%8C%81%E7%BB%AD%E4%B8%8D%E9%80%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓包里已经看到三个 Flags [S] 重传，间隔 1 秒、2 秒。如果对端一直没有回应，本机还会继续做什么？大约多久才放弃？</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn 'host 203.0.113.10 and tcp port 443'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>TCP 的重传间隔是翻倍的；Linux 的 SYN 重试次数有个默认上限。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1%20%E8%A1%8C" data-explain="RST%20%E6%98%AF%E4%B8%80%E4%B8%AA%E9%9D%9E%E5%B8%B8%E2%80%9C%E5%B9%B2%E8%84%86%E2%80%9D%E7%9A%84%E5%8C%85%EF%BC%9A%E5%AF%B9%E7%AB%AF%E4%B8%8D%E6%83%B3%E7%BB%A7%E7%BB%AD%E8%BF%99%E6%9D%A1%E8%BF%9E%E6%8E%A5%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%8F%91%E4%B8%80%E4%B8%AA%20RST%20%E7%BB%93%E6%9D%9F%E3%80%82%E4%B8%80%E6%AC%A1%E8%A2%AB%E6%8B%92%E7%BB%9D%E7%9A%84%E8%BF%9E%E6%8E%A5%E5%B0%9D%E8%AF%95%E9%80%9A%E5%B8%B8%E5%8F%AA%E4%BA%A7%E7%94%9F%E4%B8%80%E4%B8%AA%EF%BC%88%E6%9C%AC%E6%9C%BA%E4%B8%BB%E5%8A%A8%E8%BF%9E%E4%B8%80%E4%B8%AA%E6%B2%A1%E4%BA%BA%E7%9B%91%E5%90%AC%E7%9A%84%E7%AB%AF%E5%8F%A3%EF%BC%89%E6%88%96%E4%B8%A4%E4%B8%AA%EF%BC%88%E5%8F%8C%E6%96%B9%E5%90%84%E5%9B%9E%E4%B8%80%E4%B8%AA%EF%BC%89RST%E3%80%82%E5%91%BD%E4%B8%AD%E8%A1%8C%E6%95%B0%E5%B0%B1%E6%98%AF%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%EF%BC%9A0%20%E4%B8%AA%E8%AF%B4%E6%98%8E%E6%B2%A1%E6%9C%89%E6%8B%92%E7%BB%9D%EF%BC%8C%E9%82%A3%E2%80%9C%E8%BF%9E%E4%B8%8D%E4%B8%8A%E2%80%9D%E5%B0%B1%E6%98%AF%E8%B6%85%E6%97%B6%E5%9E%8B%EF%BC%88SYN%20%E6%97%A0%E5%BA%94%E7%AD%94%EF%BC%89%EF%BC%9B%E2%89%A51%20%E4%B8%AA%E8%AF%B4%E6%98%8E%E7%BD%91%E7%BB%9C%E6%98%AF%E9%80%9A%E7%9A%84%E3%80%81%E5%AF%B9%E7%AB%AF%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%E3%80%82%E8%BF%99%E4%B8%80%E6%9D%A1%E6%8A%8A%E2%80%9C%E7%AB%AF%E5%8F%A3%E6%B2%A1%E5%BC%80%E2%80%9D%E5%92%8C%E2%80%9C%E5%8C%85%E8%A2%AB%E4%B8%A2%E6%8E%89%E2%80%9D%E5%BD%BB%E5%BA%95%E5%88%86%E5%BC%80%EF%BC%8C%E6%98%AF%E6%8A%93%E5%8C%85%E6%9C%80%E6%9C%89%E4%BB%B7%E5%80%BC%E7%9A%84%E7%94%A8%E9%80%94%E4%B9%8B%E4%B8%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段 pcap 里这条流只发生过一次被拒绝的连接（对端回了一个 RST）。用下面这条过滤器，屏幕会打印几行？</div>
+  <pre class="ex-code"><code>tshark -r /tmp/n15.pcap -Y 'tcp.flags.reset == 1'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>RST 只在对端拒绝或中途被打断时出现，一次拒绝通常只有一个 RST。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-Y%22%5D" data-explain="-Y%20%E6%8C%87%E5%AE%9A%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%8C%E8%AF%AD%E6%B3%95%E6%98%AF%E5%AD%97%E6%AE%B5%E5%90%8D%E9%82%A3%E4%B8%80%E5%A5%97%EF%BC%9B-f%20%E6%8C%87%E5%AE%9A%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%EF%BC%8C%E8%AF%AD%E6%B3%95%E6%98%AF%20tcpdump%20%E9%82%A3%E4%B8%80%E5%A5%97%EF%BC%88port%20443%EF%BC%89%E3%80%82%E4%B8%A4%E8%80%85%E6%B7%B7%E7%94%A8%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%9A%E6%8A%8A%20'tcp.port%20%3D%3D%20443'%20%E6%94%BE%E8%BF%9B%20-f%20%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E6%97%A0%E6%95%88%E7%9A%84%20BPF%20%E8%A1%A8%E8%BE%BE%E5%BC%8F%EF%BC%9B%E6%8A%8A%20'port%20443'%20%E6%94%BE%E8%BF%9B%20-Y%20%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E6%97%A0%E6%95%88%E7%9A%84%E5%AD%97%E6%AE%B5%E5%90%8D%E3%80%82%E8%AF%BB%E4%B8%80%E4%B8%AA%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E7%9A%84%20pcap%20%E6%97%B6%E7%94%A8%20-Y%20%E5%B0%B1%E5%A4%9F%E4%BA%86%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%8C%85%E5%B7%B2%E7%BB%8F%E5%9C%A8%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%86%8D%E2%80%9C%E6%8D%95%E8%8E%B7%E2%80%9D%E4%B8%80%E6%AC%A1%E7%9A%84%E5%8A%A8%E4%BD%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 tshark 打开 pcap，只留下 TCP 443 的包。补全指定显示过滤器的参数。</div>
+  <pre class="ex-code"><code>tshark -r /tmp/n15.pcap ____ 'tcp.port == 443' -c 5</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>大写字母；小写的那个 -f 是捕获过滤器（BPF）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22route%22%5D" data-explain="ip%20-br%20addr%20%E5%9B%9E%E7%AD%94%E2%80%9C%E6%88%91%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%B0%E5%9D%80%E3%80%81%E7%BD%91%E5%8D%A1%E6%98%AF%E4%B8%8D%E6%98%AF%20UP%E2%80%9D%EF%BC%8Cip%20route%20%E5%9B%9E%E7%AD%94%E2%80%9C%E6%88%91%E5%87%BA%E5%8E%BB%E8%B5%B0%E5%93%AA%E6%9D%A1%E8%B7%AF%E2%80%9D%E3%80%82%E4%BB%A5%20default%20via%20%E5%BC%80%E5%A4%B4%E7%9A%84%E4%B8%80%E8%A1%8C%E5%B0%B1%E6%98%AF%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%E3%80%82%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E6%97%B6%EF%BC%8C%E6%9C%AC%E6%9C%BA%E8%BF%9E%E8%87%AA%E5%B7%B1%E7%BD%91%E6%AE%B5%E7%9A%84%E6%9C%BA%E5%99%A8%E5%8F%AF%E8%83%BD%E6%AD%A3%E5%B8%B8%EF%BC%8C%E4%BD%86%E8%AE%BF%E9%97%AE%E4%BB%BB%E4%BD%95%E5%A4%96%E7%BD%91%E5%9C%B0%E5%9D%80%E9%83%BD%E5%8F%91%E4%B8%8D%E5%87%BA%E5%8E%BB%E2%80%94%E2%80%94%E7%8E%B0%E8%B1%A1%E5%BE%88%E5%83%8F%E2%80%9C%E6%96%AD%E7%BD%91%E2%80%9D%EF%BC%8C%E6%94%B9%20DNS%20%E5%8D%B4%E6%AF%AB%E6%97%A0%E4%BD%9C%E7%94%A8%E3%80%82%E8%BF%99%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E9%83%BD%E6%98%AF%E5%8F%AA%E8%AF%BB%E7%9A%84%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%94%BE%E5%BF%83%E5%9C%A8%E4%BB%BB%E4%BD%95%E6%9C%BA%E5%99%A8%E4%B8%8A%E5%85%88%E8%B7%91%E4%B8%80%E9%81%8D%E5%81%9A%E5%BA%95%E8%B4%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">固定流程的第一步之一：确认本机有没有默认网关。补全 ip 的子命令。</div>
+  <pre class="ex-code"><code>ip ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>和 ip -br addr 是一对：一个看地址，一个看出口。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="pcap%20%E6%98%AF%E4%BA%8C%E8%BF%9B%E5%88%B6%E6%A0%BC%E5%BC%8F%EF%BC%8C%E9%99%A4%E4%BA%86%E6%96%87%E4%BB%B6%E5%A4%B4%E5%9F%BA%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%8F%AF%E8%AF%BB%E6%96%87%E6%9C%AC%EF%BC%8Ccat%20%E5%87%BA%E6%9D%A5%E7%9A%84%E5%B0%B1%E6%98%AF%E4%B9%B1%E7%A0%81%E3%80%82%E8%BF%99%E4%B8%8D%E6%98%AF%E6%96%87%E4%BB%B6%E5%9D%8F%E4%BA%86%EF%BC%8C%E8%80%8C%E6%98%AF%E8%AF%BB%E6%B3%95%E4%B8%8D%E5%AF%B9%EF%BC%9A%E8%A6%81%E4%BA%A4%E7%BB%99%E4%BC%9A%E8%A7%A3%E6%9E%90%20pcap%20%E7%9A%84%E7%A8%8B%E5%BA%8F%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E7%94%A8%20tcpdump%20-r%EF%BC%88%E6%88%96%20tshark%20-r%EF%BC%89%EF%BC%8C%E5%9B%BE%E5%BD%A2%E7%95%8C%E9%9D%A2%E9%87%8C%E7%94%A8%20Wireshark%20%E6%89%93%E5%BC%80%E3%80%82%E9%A1%BA%E5%B8%A6%E6%8F%90%E9%86%92%E4%B8%80%E5%8F%A5%EF%BC%9A%E4%B9%9F%E5%88%AB%E7%94%A8%20grep%20%E5%8E%BB%E6%90%9C%20pcap%20%E9%87%8C%E7%9A%84%E5%9F%9F%E5%90%8D%EF%BC%8C%E4%BA%8C%E8%BF%9B%E5%88%B6%E9%87%8C%E6%90%9C%E4%B8%8D%E5%88%B0%E4%BD%A0%E8%A6%81%E7%9A%84%E4%B8%9C%E8%A5%BF%E2%80%94%E2%80%94%E5%85%88%E7%94%A8%20tshark%20-r%20%E6%96%87%E4%BB%B6%20-Y%20'dns.qry.name%20contains%20%E2%80%9Cexample%E2%80%9D'%20%E7%AD%9B%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%86%8D%E5%9C%A8%E7%AD%9B%E9%80%89%E7%BB%93%E6%9E%9C%E9%87%8C%E6%89%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事抓完包想看看里面有什么，直接 cat 了一下文件，屏幕上全是乱码。改成正确的方式读出包摘要。</div>
+  <pre class="ex-code"><code>cat /tmp/n15-dns.pcap</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>tcpdump -r /tmp/n15-dns.pcap -nn -c 10</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Wireshark%20%E7%9A%84%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%E7%94%A8%20BPF%20%E8%AF%AD%E6%B3%95%EF%BC%88%E5%92%8C%20tcpdump%20%E4%B8%80%E6%A0%B7%EF%BC%89%EF%BC%8C%E5%8F%AA%E8%AE%A4%20tcp%20port%20443%E3%80%81host%201.2.3.4%20%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%EF%BC%9Btcp.port%20%3D%3D%20443%20%E6%98%AF%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E7%9A%84%E8%AF%AD%E6%B3%95%EF%BC%8C%E6%94%BE%E5%9C%A8%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%E9%87%8C%E4%BC%9A%E8%A2%AB%E5%88%A4%E4%B8%BA%E6%97%A0%E6%95%88%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BB%80%E4%B9%88%E9%83%BD%E6%8A%93%E4%B8%8D%E5%88%B0%E3%80%82%E6%9C%80%E5%9D%91%E7%9A%84%E6%98%AF%E8%BF%99%E7%A7%8D%E5%A4%B1%E8%B4%A5%E5%BE%88%E5%AE%89%E9%9D%99%EF%BC%9A%E5%90%AF%E5%8A%A8%E5%90%8E%E5%88%97%E8%A1%A8%E7%A9%BA%E7%A9%BA%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E7%90%86%E8%A7%A3%E6%88%90%E2%80%9C%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%B5%81%E9%87%8F%E2%80%9D%E3%80%82%E7%A8%B3%E5%A6%A5%E7%9A%84%E6%9B%BF%E4%BB%A3%E5%81%9A%E6%B3%95%E6%98%AF%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%E7%95%99%E7%A9%BA%EF%BC%88%E5%85%A8%E6%8A%93%EF%BC%89%EF%BC%8C%E5%86%8D%E7%94%A8%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%20tcp.port%20%3D%3D%20443%20%E6%8C%91%E2%80%94%E2%80%94%E5%8F%8D%E6%AD%A3%E6%98%BE%E7%A4%BA%E8%BF%87%E6%BB%A4%E5%99%A8%E5%8F%AF%E4%BB%A5%E9%9A%8F%E6%97%B6%E6%94%B9%EF%BC%8C%E6%8D%95%E8%8E%B7%E8%BF%87%E6%BB%A4%E5%99%A8%E5%86%99%E9%94%99%E5%B0%B1%E7%9C%9F%E7%9A%84%E6%B2%A1%E6%9C%89%E8%AF%81%E6%8D%AE%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事在 Wireshark 的捕获过滤器里填了 tcp.port == 443，点开始后一个包都没抓到，文件是空的。改好它。</div>
+  <pre class="ex-code"><code>tcp.port == 443</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>tcp port 443</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%93%E5%8C%85%E8%83%BD%E5%8A%9B%E6%9C%AC%E8%B4%A8%E4%B8%8A%E6%98%AF%E4%B8%80%E7%A7%8D%E2%80%9C%E8%83%BD%E7%9C%8B%E8%A7%81%E5%88%AB%E4%BA%BA%E6%95%B0%E6%8D%AE%E2%80%9D%E7%9A%84%E8%83%BD%E5%8A%9B%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E7%9A%84%E8%A7%84%E8%8C%83%E6%AF%94%E6%8A%80%E6%9C%AF%E6%9B%B4%E9%87%8D%E8%A6%81%EF%BC%9A%E6%9C%89%E6%8E%88%E6%9D%83%E3%80%81%E8%8C%83%E5%9B%B4%E6%9C%80%E5%B0%8F%E3%80%81%E9%99%90%E6%97%B6%E3%80%81%E5%88%A0%E9%99%A4%E3%80%81%E8%84%B1%E6%95%8F%E3%80%82%E8%BF%99%E4%BA%94%E6%9D%A1%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E9%87%8C%EF%BC%8C%E5%8F%8D%E8%80%8C%E6%98%AF%E4%B8%93%E4%B8%9A%E5%BA%A6%E7%9A%84%E4%BD%93%E7%8E%B0%E2%80%94%E2%80%94%E8%AF%B4%E6%98%8E%E4%BD%A0%E7%9F%A5%E9%81%93%E8%87%AA%E5%B7%B1%E5%9C%A8%E5%8A%A8%E4%BB%80%E4%B9%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为了排查一个偶发故障，需要在一台办公电脑上抓一段时间的包。下面哪种做法符合规范？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%8E%88%E6%9D%83%E3%80%81%E6%9C%80%E5%B0%8F%E8%8C%83%E5%9B%B4%E3%80%81%E9%99%90%E6%97%B6%E3%80%81%E5%8F%8A%E6%97%B6%E5%88%A0%E9%99%A4%E3%80%81%E8%84%B1%E6%95%8F%EF%BC%8C%E8%BF%99%E4%BA%94%E4%BB%B6%E4%BA%8B%E5%90%8C%E6%97%B6%E5%81%9A%E5%88%B0%EF%BC%8C%E6%89%8D%E7%AE%97%E6%8A%8A%E6%8A%93%E5%8C%85%E5%81%9A%E6%88%90%E4%BA%86%E4%B8%93%E4%B8%9A%E5%8A%A8%E4%BD%9C%E3%80%82">
+        <span class="k">A</span>
+        <span>先拿到书面授权，只抓自己这台机器、只抓涉及的 IP 和端口、限定十几分钟，抓完把 pcap 删掉，报告里不贴含账号密码的原文</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%BC%9A%E6%8A%8A%E6%AF%8F%E4%BD%8D%E5%90%8C%E4%BA%8B%E7%9A%84%E6%98%8E%E6%96%87%E8%AF%B7%E6%B1%82%E9%83%BD%E5%BD%95%E4%B8%8B%E6%9D%A5%EF%BC%8C%E5%8D%B3%E4%BD%BF%E5%8A%A8%E6%9C%BA%E6%AD%A3%E5%BD%93%E4%B9%9F%E4%BE%B5%E7%8A%AF%E9%9A%90%E7%A7%81%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E6%8E%88%E6%9D%83%E3%80%82">
+        <span class="k">B</span>
+        <span>反正都是为了排查，把整个办公室的流量抓下来最省事</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E5%88%AB%E4%BA%BA%E7%9A%84%E5%87%AD%E6%8D%AE%E5%85%AC%E5%BC%80%E4%BC%A0%E6%92%AD%EF%BC%8C%E6%AF%94%E6%8A%93%E5%8C%85%E6%9C%AC%E8%BA%AB%E4%B8%A5%E9%87%8D%E5%BE%97%E5%A4%9A%EF%BC%9B%E9%9C%80%E8%A6%81%E5%8D%8F%E5%8A%A9%E6%97%B6%E5%8F%AA%E8%83%BD%E6%8F%8F%E8%BF%B0%E7%8E%B0%E8%B1%A1%E6%88%96%E6%8F%90%E4%BE%9B%E8%84%B1%E6%95%8F%E5%90%8E%E7%9A%84%E7%89%87%E6%AE%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>抓到的包里有别人的密码，直接发到群里让大家一起分析</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%95%BF%E6%9C%9F%E4%BF%9D%E5%AD%98%E7%9A%84%20pcap%20%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E4%B8%8D%E6%96%AD%E7%B4%AF%E7%A7%AF%E7%9A%84%E9%9A%90%E7%A7%81%E9%A3%8E%E9%99%A9%E5%BA%93%EF%BC%8C%E7%94%A8%E5%AE%8C%E5%8D%B3%E5%88%A0%E6%89%8D%E6%98%AF%E6%AD%A3%E8%A7%A3%E3%80%82">
+        <span class="k">D</span>
+        <span>抓完一直留着，说不定以后还能用上</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ss%20%E9%87%8C%E7%9A%84%20SYN-SENT%20%E5%B0%B1%E6%98%AF%20TCP%20%E7%89%88%E2%80%9C%E6%88%91%E5%9C%A8%E7%AD%89%E5%AF%B9%E6%96%B9%E5%9B%9E%E8%AF%9D%E2%80%9D%EF%BC%9A%E6%9C%AC%E6%9C%BA%E5%8F%91%E4%BA%86%20SYN%EF%BC%8C%E4%B8%80%E7%9B%B4%E5%9C%A8%E7%AD%89%20SYN%2CACK%E3%80%82%E5%AE%83%E5%92%8C%E6%8A%93%E5%8C%85%E9%87%8C%E2%80%9C%E5%8F%AA%E6%9C%89%20%5BS%5D%20%E6%B2%A1%E6%9C%89%20%5BS.%5D%E2%80%9D%E6%98%AF%E5%90%8C%E4%B8%80%E4%BB%B6%E4%BA%8B%E7%9A%84%E4%B8%A4%E7%A7%8D%E8%A7%86%E8%A7%92%E2%80%94%E2%80%94%E4%B8%80%E4%B8%AA%E6%9D%A5%E8%87%AA%E5%86%85%E6%A0%B8%E7%9A%84%E8%BF%9E%E6%8E%A5%E7%8A%B6%E6%80%81%E8%A1%A8%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%9D%A5%E8%87%AA%E7%BA%BF%E4%B8%8A%E7%9A%84%E5%8C%85%E3%80%82%E4%B8%A4%E6%9D%A1%E4%BA%92%E7%9B%B8%E5%8D%B0%E8%AF%81%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%B0%B1%E9%9D%9E%E5%B8%B8%E7%A1%AC%EF%BC%9ADNS%20%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%8C%E5%8D%A1%E5%9C%A8%20TCP%20%E6%8F%A1%E6%89%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">dig +short www.example.com 正常返回了 93.184.216.34，但 ss -tnp 显示这条连接一直停在 SYN-SENT。结论应该怎么写？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%A4%E6%9D%A1%E8%BE%93%E5%87%BA%E5%90%84%E8%87%AA%E5%9B%9E%E7%AD%94%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9Adig%20%E8%AF%81%E6%98%8E%E8%A7%A3%E6%9E%90%E6%88%90%E5%8A%9F%EF%BC%8Css%20%E7%9A%84%20SYN-SENT%20%E8%AF%81%E6%98%8E%E6%8F%A1%E6%89%8B%E6%B2%A1%E5%AE%8C%E6%88%90%EF%BC%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>DNS 成功、TCP 失败：名字已解析出 IP，但连接停在 SYN-SENT 说明没收到 SYN,ACK，问题在握手这一段</span>
+      </button><button class="opt" data-ok="0" data-why="dig%20%E6%9C%89%E6%AD%A3%E5%B8%B8%E7%9A%84%20A%20%E8%AE%B0%E5%BD%95%E5%9B%9E%E7%AD%94%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%A7%A3%E6%9E%90%E6%88%90%E5%8A%9F%EF%BC%9B%E2%80%9CIP%20%E5%AF%B9%E4%B8%8D%E5%AF%B9%E2%80%9D%E8%A6%81%E6%9C%89%E5%8F%82%E7%85%A7%E6%89%8D%E8%83%BD%E5%88%A4%E6%96%AD%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%87%AD%E7%A9%BA%E8%AF%B4%E9%94%99%E3%80%82">
+        <span class="k">B</span>
+        <span>DNS 失败，因为解析出来的 IP 不对</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%9E%E6%8E%A5%E8%BF%98%E5%81%9C%E5%9C%A8%E4%BC%A0%E8%BE%93%E5%B1%82%E6%8F%A1%E6%89%8B%EF%BC%8C%E5%BA%94%E7%94%A8%E5%B1%82%E7%9A%84%E4%B8%9C%E8%A5%BF%E4%B8%80%E7%82%B9%E9%83%BD%E8%BF%98%E6%B2%A1%E5%BC%80%E5%A7%8B%EF%BC%8C%E6%8A%8A%E5%AE%83%E7%AE%97%E6%88%90%E5%BA%94%E7%94%A8%E5%B1%82%E9%97%AE%E9%A2%98%E6%98%AF%E8%B7%B3%E5%B1%82%E3%80%82">
+        <span class="k">C</span>
+        <span>应用层失败，因为浏览器没打开</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E6%9D%A1%E5%B7%B2%E6%9C%89%E8%BE%93%E5%87%BA%E5%B7%B2%E7%BB%8F%E8%B6%B3%E5%A4%9F%E5%AE%9A%E4%BD%8D%E5%88%B0%20TCP%20%E5%B1%82%EF%BC%8C%E8%BF%99%E7%B1%BB%E7%BB%93%E8%AE%BA%E4%B8%8D%E9%9C%80%E8%A6%81%E4%B9%9F%E4%B8%8D%E8%AF%A5%E9%9D%A0%E9%87%8D%E8%A3%85%E6%9D%A5%E2%80%9C%E9%AA%8C%E8%AF%81%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>无法判断，必须重装系统</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="200" data-explain="-w%20'%25%7Bhttp_code%7D'%20%E8%AE%A9%20curl%20%E5%8F%AA%E8%BE%93%E5%87%BA%20HTTP%20%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8C%E9%85%8D%E5%90%88%20-o%20%2Fdev%2Fnull%20%E4%B8%A2%E6%8E%89%E6%AD%A3%E6%96%87%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%B0%B1%E5%B9%B2%E5%B9%B2%E5%87%80%E5%87%80%E4%B8%80%E4%B8%AA%20200%E3%80%82%E8%BF%99%E4%B8%AA%E5%86%99%E6%B3%95%E5%9C%A8%E6%8E%92%E9%9A%9C%E9%87%8C%E5%BE%88%E5%A5%BD%E7%94%A8%EF%BC%9A%E5%AE%83%E6%8A%8A%E2%80%9C%E4%B8%89%E5%B1%82%E9%83%BD%E9%80%9A%E3%80%81%E5%BA%94%E7%94%A8%E5%B1%82%E4%B9%9F%E6%AD%A3%E5%B8%B8%E2%80%9D%E5%8E%8B%E7%BC%A9%E6%88%90%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%94%BE%E8%BF%9B%E8%84%9A%E6%9C%AC%E9%87%8C%E5%BE%AA%E7%8E%AF%E6%A3%80%E6%9F%A5%E5%A4%9A%E4%B8%AA%E7%AB%99%E7%82%B9%E3%80%82%E5%A6%82%E6%9E%9C%E6%8D%A2%E6%88%90%20404%20%E6%88%96%20502%EF%BC%8C%E8%AF%B4%E6%98%8E%20DNS%E3%80%81TCP%E3%80%81TLS%20%E5%85%A8%E9%83%BD%E6%88%90%E5%8A%9F%E4%BA%86%EF%BC%8C%E9%97%AE%E9%A2%98%E5%9C%A8%E5%BA%94%E7%94%A8%E5%B1%82%EF%BC%88%E8%B5%84%E6%BA%90%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%88%96%E5%90%8E%E7%AB%AF%E5%87%BA%E9%94%99%EF%BC%89%EF%BC%8C%E8%BF%99%E6%97%B6%E5%80%99%E6%8A%93%E5%8C%85%E7%9A%84%E6%84%8F%E4%B9%89%E5%B0%B1%E4%B8%8D%E5%A4%A7%E4%BA%86%EF%BC%8C%E8%AF%A5%E5%8E%BB%E7%9C%8B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%97%A5%E5%BF%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 46</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一次正常的 HTTPS 访问结束后，下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>curl -sS -o /dev/null -w '%{http_code}\n' https://www.example.com/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-o /dev/null 把页面内容丢掉，-w 只打印你指定的那一项。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22p%22%5D" data-explain="-t%20%E5%8F%AA%E7%9C%8B%20TCP%E3%80%81-l%20%E5%8F%AA%E7%9C%8B%E7%9B%91%E5%90%AC%E3%80%81-n%20%E7%94%A8%E6%95%B0%E5%AD%97%E6%98%BE%E7%A4%BA%E7%AB%AF%E5%8F%A3%E4%B8%8D%E6%9F%A5%E6%9C%8D%E5%8A%A1%E5%90%8D%E3%80%81-p%20%E6%98%BE%E7%A4%BA%E8%BF%9B%E7%A8%8B%E3%80%82%E5%90%88%E8%B5%B7%E6%9D%A5%20sudo%20ss%20-tlnp%20%E5%B0%B1%E6%98%AF%E2%80%9C%E8%B0%81%E5%9C%A8%E5%90%AC%E5%93%AA%E4%B8%AA%E7%AB%AF%E5%8F%A3%E2%80%9D%E3%80%82%E5%AE%83%E5%92%8C%E6%8A%93%E5%8C%85%E6%98%AF%E4%BA%92%E8%A1%A5%E7%9A%84%EF%BC%9A%E6%8A%93%E5%8C%85%E7%9C%8B%E7%BA%BF%E4%B8%8A%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%8Css%20%E7%9C%8B%E6%9C%AC%E6%9C%BA%E5%86%85%E6%A0%B8%E7%8E%B0%E5%9C%A8%E7%9A%84%E7%8A%B6%E6%80%81%E3%80%82%E6%8E%92%E6%9F%A5%E2%80%9C%E7%AB%AF%E5%8F%A3%E5%88%B0%E5%BA%95%E5%BC%80%E6%B2%A1%E5%BC%80%E2%80%9D%E6%97%B6%EF%BC%8C%E5%85%88%E7%94%A8%20ss%20%E5%9C%A8%E6%9C%AC%E6%9C%BA%E7%A1%AE%E8%AE%A4%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9B%91%E5%90%AC%EF%BC%8C%E5%86%8D%E5%8E%BB%E6%8A%93%E5%8C%85%E7%9C%8B%E6%8F%A1%E6%89%8B%EF%BC%8C%E4%B8%A4%E6%9D%A1%E8%AF%81%E6%8D%AE%E4%B8%80%E5%90%88%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%B0%B1%E8%83%BD%E5%86%99%E6%AD%BB%E3%80%82%E4%B8%8D%E5%8A%A0%20sudo%20%E6%97%B6%20-p%20%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%88%AB%E7%9A%84%E7%94%A8%E6%88%B7%E7%9A%84%E8%BF%9B%E7%A8%8B%E4%BF%A1%E6%81%AF%EF%BC%8C%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%88%90%E7%A9%BA%E7%99%BD%E6%88%96%E8%80%85%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 47</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">列出本机正在监听的 TCP 端口，并显示是哪个进程在监听。补全这个选项字母。</div>
+  <pre class="ex-code"><code>sudo ss -tln____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>process（进程）的首字母。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的一台实验机上抓一次完整的 HTTPS 访问，用抓包摘要分别回答 DNS、TCP、TLS 三个阶段有没有成功，并写出一句带依据的结论——不是“能打开”，而是“DNS 命中 A 应答、TCP 三包齐、TLS 有 ClientHello 后有 ServerHello”。</h2></div>
+  <p class="prose"><b>准备：</b>一台归你支配的 Linux 实验机（虚拟机、云主机或本机 WSL 都行），有 sudo 权限；装好 tcpdump、tshark（或者 Wireshark 桌面版）、dig（Debian/Ubuntu 在 dnsutils 或 bind9-dnsutils 包里）、curl。开三个终端窗口：一个专门占着抓包，一个发请求，一个做记录。全程只抓自己这台机器的流量，不扫端口、不对第三方地址做探测；pcap 统一放 /tmp，实验结束删掉。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>第一步 记底账：ip -br addr 记下本机 IP 和网卡名，ip route 记下默认网关，确认网卡是 UP。把这两条命令和输出抄进记录。</li><li>第二步 先看解析：dig +short www.example.com 拿到 IP；再跑一次 dig www.example.com，把 status 行和 ANSWER SECTION 抄下来。</li><li>第三步 只抓 DNS：终端 A 跑 sudo tcpdump -i any -nn -c 4 'udp port 53'，终端 B 跑 dig +short www.example.com，抄下抓到的 4 行摘要，确认里面有查询（A? 开头）也有应答（A 后面跟 IP）。</li><li>第四步 抓 TCP 握手：终端 A 跑 sudo tcpdump -i any -nn -c 10 'tcp port 443'，终端 B 跑 curl -v -o /dev/null https://www.example.com/，在摘要里找出 [S]、[S.]、[.] 三个包，写出第三个包的 ack 等于第二个包 seq 加 1。</li><li>第五步 看 TLS：在终端 B 的 curl -v 输出里找出 TLS 与证书相关的行；再用终端 C 跑 tshark -r 后面第五步的 pcap 复核 ClientHello 和 ServerHello（先用第六步抓的文件）。</li><li>第六步 存文件并复核：终端 A 跑 sudo tcpdump -i any -nn -s 0 -w /tmp/n15-https.pcap 'tcp port 443'，终端 B 再跑一次 curl，然后回终端 A 按 Ctrl+C，抄下三行统计；再用 tshark -r 加三个显示过滤器（dns.qry.name contains &quot;example&quot;、tcp.flags.syn == 1、tls.handshake.type == 1）各跑一次，记录每条命中几个包。</li><li>第七步 把结论写成一句话，格式是“DNS 成功（依据）／TCP 成功（依据）／TLS 成功（依据）”，最后删掉 /tmp 下的 pcap 并记录删除时间。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>1. 记录的 pcap 真实存在且非空（ls -l /tmp/n15-https.pcap 有字节数），tcpdump -r 能读出包；三行统计里 dropped by kernel 必须是 0，不是 0 就要写明原因（缓冲不足/范围太大）并重抓一次。</span></li><li><input type="checkbox"><span>2. DNS 阶段有依据：udp port 53 的摘要里能同时指出查询行（含 A? www.example.com）和应答行（含 A 与 IP），或 dig 输出里 status: NOERROR 加 ANSWER SECTION 一条；两者至少有一项写进记录。</span></li><li><input type="checkbox"><span>3. TCP 阶段有依据：摘要里能圈出 [S]、[S.]、[.] 三个包，并写出第三个包的 ack 等于第二个包 seq 加 1 的具体数字；如果只看到 [S] 没有 [S.]，要明确写“握手未成功”，不许含糊。</span></li><li><input type="checkbox"><span>4. TLS 阶段有依据：tshark -Y 'tls.handshake.type == 1' 至少命中 1 个包（ClientHello），serverHello（type 2）也命中 1 个；curl -v 输出里能指出 TLS/证书相关行，最后一行是 HTTP 状态码或明确的证书报错。</span></li><li><input type="checkbox"><span>5. 结论是一句带三段依据的话，例如“DNS 成功（A 应答 93.184.216.34）、TCP 成功（S/S./. 三包齐，ack 2003）、TLS 成功（有 ClientHello 与 ServerHello，curl 返回 200）”；只写“能打开”不算完成。</span></li><li><input type="checkbox"><span>6. 收尾合规：报告开头写明“仅在自己的实验机与授权范围内抓包”，pcap 已 rm 并记录时间；若保留文件必须写明保留理由与保存位置。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>ip -br addr
+ip route
+dig +short www.example.com
+dig www.example.com
+
+# 终端 A
+sudo tcpdump -i any -nn -c 4 'udp port 53'
+sudo tcpdump -i any -nn -c 10 'tcp port 443'
+sudo tcpdump -i any -nn -s 0 -w /tmp/n15-https.pcap 'tcp port 443'
+
+# 终端 B（每抓一轮就发一次请求）
+curl -v -o /dev/null https://www.example.com/
+
+# 复核
+ls -l /tmp/n15-https.pcap
+tcpdump -r /tmp/n15-https.pcap -nn -c 3
+tshark -r /tmp/n15-https.pcap -Y 'dns.qry.name contains &quot;example&quot;' -T fields -e dns.qry.name
+tshark -r /tmp/n15-https.pcap -Y 'tcp.flags.syn == 1' | wc -l
+tshark -r /tmp/n15-https.pcap -Y 'tls.handshake.type == 1' -T fields -e tls.handshake.type
+tshark -r /tmp/n15-https.pcap -Y 'tls.handshake.type == 2' -T fields -e tls.handshake.type
+rm -f /tmp/n15-https.pcap</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>四个最常见的坑：① 忘了 sudo，报 You don't have permission to capture on that device；② 把 tcp.port == 443 填进捕获过滤器，一个包都抓不到（捕获过滤器要用 BPF 写法 tcp port 443）；③ -c 开得太小，握手三个包刚好被切断，最后一个 ACK 没抓到——开到 10 以上，或者不写 -c 手动 Ctrl+C；④ curl 加了 -s，把 TLS 报错信息也压掉了，看不出卡在哪一步。另外，跑 tcpdump 的终端会被一直占住，curl 必须另开一个窗口；如果摘要里 seq 显示成 1001 这种小数字，那是相对序号，属于正常现象，不是异常。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>抓包排障报告：三个“打不开”，失败在哪一层</h2></div>
+  <p class="brief">同一个下午三个人报障：一个网站打不开、一个内网服务连不上、一个 HTTPS 页面报证书错误。你要为每个故障留下证据（抓包摘要或工具输出），判断失败落在 DNS、TCP、TLS 还是应用层，并把“依据指到哪一行”写清楚。报告给不懂抓包的主管看：结论一句话说完，依据能被别人照着重跑验证。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>三个故障各自成一节：现象、执行过的命令（照原样）、关键摘要（照抄真实输出，替换过的地址要注明）、失败阶段、依据、下一步建议</li><li>每节必须给出唯一结论（DNS / TCP / TLS / 应用层），并引用至少一行抓包摘要或一条工具输出作为依据；证据不足就写“证据不足，需要补抓 X”，不许编造</li><li>至少有一节要用显示过滤器从 pcap 里筛出证据，写出完整表达式、工具（tshark 或 Wireshark）和命中包数</li><li>故障 2 必须说明“回 RST”和“没有任何回应”的区别，并明确指出本次抓到的是哪一种</li><li>报告写成 report.md，含一张表：故障、失败阶段、关键证据、结论；开头写明授权范围（自己的实验环境）以及 pcap 的保存与删除计划</li><li>所有命令只读或只抓自己机器的流量；不扫端口、不对第三方地址做探测；如果 pcap 里出现明文账号密码，必须删除重抓并在报告中说明</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>第一步 把三个现象抄成三行，先各自写一句“我猜在哪一层”，并明确标注这是待验证的猜想（报告最后要回头对照这个猜想对没对）。</li><li>第二步 故障 1（打不开网站，curl 报 (6)）：dig +short、dig 看 status 行、sudo tcpdump -i any -nn -c 4 'udp port 53' 各跑一次，判断是“没有这个名字”（NXDOMAIN）还是“DNS 服务器不回应”（no response / timed out）。</li><li>第三步 故障 2（内网服务连不上，浏览器一直转圈）：sudo tcpdump -i any -nn -c 10 'tcp port 8080' 抓握手，看是 [S] 重传还是 [R.]；同时 ss -tnp 看本机连接停在 SYN-SENT 还是 ESTAB，两条证据互相印证。</li><li>第四步 故障 3（HTTPS 页面报证书错误）：tcpdump 'tcp port 443' 确认三包齐，curl -v 抄下证书报错行，tshark -Y 'tls.handshake.type == 2' 确认服务端回了 ServerHello——三条一起证明“网络通、卡在 TLS”。</li><li>第五步 把每节填成“现象 → 命令 → 摘要 → 阶段 → 依据 → 建议”，最后加一节“三个故障的共同点”，说明为什么必须按 DNS → TCP → TLS 的顺序查，以及如果跳过某一步会浪费什么。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code># 抓包排障报告的数据采集脚本（骨架）
+# 授权范围：仅限本人实验机 / 本地回环；pcap 放 /tmp，用完删除
+
+# ---------- 故障 1：网站打不开，curl 报 (6) ----------
+# TODO: 用 dig 看解析结果（先看 +short，再看完整输出的 status 行）
+# TODO: 用 tcpdump 抓 53 端口，判断是“没应答”还是“应答 NXDOMAIN”
+
+# ---------- 故障 2：内网服务连不上 ----------
+# TODO: 用 tcpdump 抓目标端口的握手，注意区分 [S] 重传与 [R.]
+# TODO: 用 ss -tnp 看本机连接状态（SYN-SENT / ESTAB）
+
+# ---------- 故障 3：HTTPS 报证书错误 ----------
+# TODO: 用 tcpdump 确认三次握手三包齐
+# TODO: 用 curl -v 抄下证书相关报错行
+# TODO: 用 tshark -Y 'tls.handshake.type == 2' 确认服务端回了 ServerHello
+
+# ---------- 收尾 ----------
+# TODO: 删除 /tmp 下的 pcap，并在报告里写明删除时间
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code># 抓包排障报告：三个“打不开”，失败在哪一层
+
+授权范围：本次排查只在我自己的实验虚拟机（192.168.56.0/24，仅本机与回环）上进行，未对任何第三方地址做探测或扫描。所有命令为只读或仅抓本机流量的抓包命令。
+pcap 保存计划：`/tmp/n15-*.pcap` 只在排查期间保留，报告完成后删除；报告里粘贴的摘要已去掉与本故障无关的字段。
+
+## 总表
+
+| 故障 | 失败阶段 | 关键证据 | 结论 |
+| --- | --- | --- | --- |
+| 1 网站打不开 | DNS | 53 端口有查询、应答为 NXDomain | 名字不存在，解析失败 |
+| 2 内网服务连不上 | TCP | 只有 [S] 重传，无 [S.]；ss 停在 SYN-SENT | 握手未完成，请求未达或被丢弃 |
+| 3 HTTPS 报证书错误 | TLS | 三包齐 + ClientHello + 证书报错 | 连接已建立，卡在证书校验 |
+
+## 一、故障 1：网站打不开，curl 报 (6) Could not resolve host
+
+现象：浏览器显示“找不到服务器”，`curl -sS https://www.example.invalid/` 报 `curl: (6) Could not resolve host: www.example.invalid`。
+
+| 步骤 | 命令 | 输出摘要 | 结论 |
+| --- | --- | --- | --- |
+| 1 | `dig +short www.example.invalid` | 无输出 | 没有拿到任何 A 记录 |
+| 2 | `dig www.example.invalid` | `;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NXDOMAIN, id: 41235` | DNS 服务器正常回答“查无此名” |
+| 3 | `sudo tcpdump -i any -nn -c 2 'udp port 53'` | `Out ... 41235+ A? www.example.invalid. (37)` 与 `In ... 41235 NXDomain 0/1/0` | 查询与应答都在，DNS 服务器是活的 |
+
+依据：摘要里查询与应答成对出现（同一个查询 ID 41235），应答结果是 NXDomain。
+
+结论：**DNS 阶段失败，但不是“DNS 服务器坏了”，而是这个名字不存在。**
+
+建议：先查拼写与域名是否注册/过期；如果是内网域名，查内网 DNS 上有没有这条记录；不要因为这条报错去改本机的 DNS 服务器地址，那不会有用。
+
+## 二、故障 2：内网服务连不上，浏览器一直转圈
+
+现象：访问 `http://10.0.10.9:8080/` 长时间无响应，最后超时。
+
+| 步骤 | 命令 | 输出摘要 | 结论 |
+| --- | --- | --- | --- |
+| 1 | `sudo tcpdump -i any -nn -c 10 'tcp port 8080'` | 依次出现 3 个 `Flags [S]`，间隔约 1s、2s，没有任何 `[S.]` | 握手第一步就没有回应 |
+| 2 | `ss -tnp` | `SYN-SENT 0 1 10.0.10.5:51544 10.0.10.9:8080` | 内核也停在等待 SYN,ACK |
+| 3 | 对照实验：本机防火墙放行后重抓 | 出现 `[S]`、`[S.]`、`[.]` 三包 | 同一条链路是可以握手的，问题在放行策略 |
+
+依据：摘要里只有 [S] 重传（1s、2s 的指数退避），没有 [S.]；`ss` 的 SYN-SENT 与之互相印证。
+
+结论：**TCP 阶段失败。** 请求发出去了但没有收到 SYN,ACK，属于“被丢弃/未到达”，不是“被明确拒绝”。
+
+补充说明（题目要求区分）：如果对端回的是 `Flags [R.]`（RST），那就是“网络通、对端明确拒绝”，最常见原因是对端那个端口上没有服务在监听；本次抓到的是“没有任何回应”，所以原因在中间的丢弃或对端不可达，而不是端口拒绝。两种情况的修法完全不同：前者查服务，后者查防火墙与路由。
+
+建议：确认 10.0.10.9 上 8080 是否监听在 0.0.0.0（`ss -tlnp`），再检查两边防火墙是否放行 8080，最后用 `traceroute` 确认路由。
+
+## 三、故障 3：HTTPS 页面报证书错误
+
+现象：浏览器提示“证书不受信任”，`curl -v` 报 `curl: (60) SSL certificate problem: self-signed certificate`。
+
+| 步骤 | 命令 | 输出摘要 | 结论 |
+| --- | --- | --- | --- |
+| 1 | `sudo tcpdump -i any -nn -c 3 'tcp port 443'` | `Flags [S]`、`Flags [S.]`、`Flags [.]` 三包齐 | 传输层通了，排除 TCP 问题 |
+| 2 | `tshark -r /tmp/n15-tls.pcap -Y 'tls.handshake.type == 1' -T fields -e ip.dst` | 命中 1 个包，输出 `192.0.2.10` | 客户端确实发出了 ClientHello |
+| 3 | `tshark -r /tmp/n15-tls.pcap -Y 'tls.handshake.type == 2' -T fields -e ip.src` | 命中 1 个包，输出 `192.0.2.10` | 服务端回了 ServerHello，加密协商走完了 |
+| 4 | `curl -v -o /dev/null https://192.0.2.10/` | `* Connected to 192.0.2.10` 之后 `curl: (60) SSL certificate problem: self-signed certificate` | 连接建立后卡在证书校验 |
+
+依据：三次握手三包齐（排除 TCP），ClientHello 与 ServerHello 都有（说明 TLS 协商开始并得到了回应），最后的失败点是证书不受信任。
+
+结论：**TLS 阶段失败。** 网络和连接都是好的，问题在证书：服务端用的是自签名证书，且证书里的名字与访问用的地址不匹配。
+
+建议：换成受信任 CA 签发的证书（或把内部 CA 的根证书装进客户端信任库）；访问时用证书里登记的名字而不是裸 IP；不要用 `curl -k` 绕过去当解决办法——那只是把风险藏起来。
+
+## 四、三个故障的共同点
+
+三个故障都是“打不开”，但分别卡在 DNS、TCP、TLS 三个不同的位置。这正说明了为什么排查顺序必须固定：**DNS 有应答才谈得上 TCP，TCP 握手成功才谈得上 TLS，TLS 谈成才谈得上 HTTP 状态码。** 如果跳过 DNS 直接去查证书，你会盯着一份根本没有 ClientHello 的抓包看半天；如果跳过 TCP 直接去改 TLS 版本，你会发现连证书都没读到。
+
+本次三个猜想（DNS 配置错 / 服务没启动 / 服务器宕机）里，只有第一个猜对了一半——错的那一半是“不是配置错，而是名字不存在”。这也说明：现象给的直觉经常是错的方向，抓包摘要给的才是事实。
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>report.md 有三个故障，每个都有现象、命令、摘要、失败阶段、依据、建议六项，摘要照抄真实输出（替换过的地址有注明）</span></li><li><input type="checkbox"><span>每个故障的结论是唯一且具体的阶段（DNS / TCP / TLS / 应用层），并且能指着某一行摘要说明为什么，不是“可能是网络问题”</span></li><li><input type="checkbox"><span>至少一节写明了显示过滤器的完整表达式、用的是 tshark 还是 Wireshark、命中几个包</span></li><li><input type="checkbox"><span>故障 2 明确区分了“回 RST”与“没有任何回应”，并指出本次抓到的是哪一种、以及两者修法的差别</span></li><li><input type="checkbox"><span>报告开头写明授权范围与 pcap 删除计划，全部命令为只读或仅抓本机流量，没有对第三方地址扫端口或探测</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把三个故障的采集动作整理成一个 check.sh：输入域名和端口，自动跑 dig、抓包、ss、curl -v，每条命令的输出分别落到不同文件，最后打印一张“阶段 → 结果”表</li><li>在实验机上故意制造一次 TLS 失败（用 openssl 自签一张证书，起一个 https 服务），复现故障 3 并用同样的判据写结论，记录你的摘要和报告里写的有哪些字段不一样</li><li>给报告加一节“如果我只有 3 分钟”，把这次的判据压缩成三步（DNS 有没有应答、TCP 有没有 [S.]、TLS 有没有 ClientHello 之后的 ServerHello），下次同类故障照着做</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 47 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N14.html">← 第 14 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N16.html">第 16 课：网络分段与零信任 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

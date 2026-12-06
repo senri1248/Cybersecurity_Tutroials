@@ -1,0 +1,1175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>路由表与静态路由：一个包到底该往哪走 · 网络 · 璃月实验室</title>
+<meta name="description" content="把 ip route 的每一列读成一句话，用最长前缀匹配解释谁赢谁输，再给两台路由器配好双向静态路由，亲手复现「有去无回」。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N06" data-module="network" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 6 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>路由表与静态路由：一个包到底该往哪走</h1>
+    <p class="tagline">把 ip route 的每一列读成一句话，用最长前缀匹配解释谁赢谁输，再给两台路由器配好双向静态路由，亲手复现「有去无回」。</p>
+    <div class="meta-row">
+      <span class="pill">32 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：双路由器互联配置单：从拓扑到可重复执行的一键脚本</span>
+      <span class="pill">学完 N01 到 N05：网络分层、IP 地址与子网掩码、DNS 与 DHCP、HTTP 抓包。会用终端敲命令，知道 ip addr、ping 怎么用。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能逐列读懂 ip route 的输出：目标前缀、via 下一跳、dev 出接口、proto 来源、scope 作用域、metric 代价与 src 源地址</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用最长前缀匹配说清两条重叠路由谁会被选中，并解释为什么 metric 再小也赢不过更长的前缀</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清默认网关、下一跳、ARP 三者的配合关系，并判断一条静态路由为什么会被内核当场拒绝</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能为两台路由器配好双向静态路由，用 ip route get、ping、tcpdump 三件套证明回程存在，并复现与修复「有去无回」</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>路由表一行六列：先学会读表，再谈配置</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>echo '== 整张表 =='
+ip -4 route
+
+echo '== 只看内核自动生成的直连路由 =='
+ip -4 route | grep 'proto kernel'
+
+echo '== 只问一个网段 =='
+ip -4 route show 192.168.1.0/24</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 整张表 ==
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.10 metric 100
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.10 metric 100
+== 只看内核自动生成的直连路由 ==
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.10 metric 100
+== 只问一个网段 ==
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.10 metric 100</code></div>
+  </div></div>
+  
+  <p class="prose">路由表（routing table）是内核发包前的第一站：它拿目的 IP 去这张表里问一句「这个包该交给谁、从哪块网卡出去」。人话：路由表就是一张写着「要去某片地址，先把包交给谁」的便条，Linux 里用 ip route 就能看到它。看不懂这张表，配路由全靠抄，出了问题也说不清是哪一行在捣鬼。</p>
+    <p class="prose">为什么需要一张表而不是一条规则：一台机器同时连着好几片网络（本机网段、内网其它网段、公网），每片地址的出口都不一样。表里一行管一片地址，行与行可以重叠，最后谁生效由下一节的最长前缀匹配决定。所以「表里有几行」远不如「哪一行对这个地址最具体」重要。</p>
+    <p class="prose">ip route 一行从左到右最多六段：目标前缀、via 下一跳、dev 出接口、proto 来源、scope 作用域、metric 代价，末尾可能还跟一个 src。逐段认全这六段，99% 的表都能读懂。</p>
+    <p class="prose">第一列是目标前缀（destination prefix），写法是「地址/前缀长度」，例如 192.168.1.0/24。斜线后面的数字表示这一行管多宽的地址范围：/24 是前 24 位固定、后 8 位随便变，也就是 192.168.1.0 到 192.168.1.255 这 256 个地址都归它管。这个数字越小，管得越宽。</p>
+    <p class="prose">第一列写成 default 的那一行，是 0.0.0.0/0 的简写。0.0.0.0/0 表示「前 0 位固定」——任何地址都符合，所以它是全表最宽的一行，也是最后的兜底（后面直接叫它默认路由）。</p>
+    <p class="prose">via 后面是下一跳（next hop）：包不直接飞到终点，而是先交给这台设备，由它继续往下传。dev 是出接口（device），说明从哪块网卡把包送出去。这两段通常成对出现，因为下一跳一般就待在出接口所在的那个网段里。</p>
+    <p class="prose">proto 记的是「这条路由是谁装进来的」，排查时极其有用：proto kernel 是给网卡配上 IP 时内核自动生成的直连路由；proto dhcp 是 DHCP 下发的默认网关；proto static 是你手工 ip route add 进去的；proto ra 来自 IPv6 的路由通告。看到 proto static，就该去问「谁动过这张表」。</p>
+    <p class="prose">scope 是作用域，最常见的是 scope link：表示目标就在本链路上，直接发 ARP 问 MAC 就行，不必经过任何路由器，所以这种行不带 via。scope 不写时默认是 global，表示要绕出去、要交给下一跳。</p>
+    <p class="prose">metric 是这条路的代价。它只在一种情况下起作用：两条路由的目标前缀长度完全相同时，比数值大小，小的赢。它不能推翻前缀长度，这一点是新手最容易栽的坑，下一节专门讲。</p>
+    <p class="prose">末尾可选的 src 是「这次用哪个源地址发」：不写时内核自动选出口网卡的主地址。多网卡机器上这个字段很关键，源地址选错，对端可能直接不回包——那就变成后面要讲的回程问题了。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一行 ip route 由目标前缀、via 下一跳、dev 出接口、proto 来源、scope 作用域、metric 代价组成</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>前缀长度说明这一行管多宽：/24 管 256 个地址，数字越小管得越宽</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>default 是 0.0.0.0/0 的简写，全表最宽，也是最后兜底的一行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>proto 说明条目来源：kernel 是直连自动生成，dhcp 是下发的网关，static 是手工加的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>scope link 表示目标就在本链路，只做 ARP 不过路由器，这种行没有 via</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>metric 只在前缀长度相同时才参与比较，不能推翻更长的前缀</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="192.168.1.0%2F24%20dev%20eth0%20proto%20kernel%20scope%20link%20src%20192.168.1.10%20metric%20100" data-explain="%E7%BB%99%20eth0%20%E9%85%8D%E4%B8%8A%20192.168.1.10%2F24%20%E7%9A%84%E4%B8%80%E7%9E%AC%E9%97%B4%EF%BC%8C%E5%86%85%E6%A0%B8%E5%B0%B1%E8%87%AA%E5%B7%B1%E5%8A%A0%E4%BA%86%E4%B8%80%E6%9D%A1%E3%80%8C192.168.1.0%2F24%20%E4%BB%8E%20eth0%20%E7%9B%B4%E6%8E%A5%E5%87%BA%E5%8E%BB%E3%80%8D%E7%9A%84%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%90%8C%E7%BD%91%E6%AE%B5%E7%9A%84%E6%9C%BA%E5%99%A8%E4%B8%8D%E7%94%A8%E7%BB%8F%E8%BF%87%E4%BB%BB%E4%BD%95%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E5%8F%91%20ARP%20%E9%97%AE%20MAC%20%E5%B0%B1%E5%A4%9F%E4%BA%86%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%20scope%20link%20%E7%9A%84%E5%90%AB%E4%B9%89%E3%80%82%E5%AE%83%E6%B2%A1%E6%9C%89%20via%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%BA%BA%E6%89%8B%E5%B7%A5%E5%8E%BB%E5%8A%A0%E5%AE%83%E3%80%82%E8%80%8C%20default%20%E9%82%A3%E4%B8%80%E8%A1%8C%E7%9A%84%20proto%20%E6%98%AF%20dhcp%EF%BC%8C%E6%98%AF%20DHCP%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%BF%9E%E7%BD%91%E5%85%B3%E4%B8%80%E8%B5%B7%E4%B8%8B%E5%8F%91%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A2%AB%20grep%20%E7%AD%9B%E6%8E%89%E4%BA%86%E3%80%82%E5%88%86%E6%B8%85%E8%BF%99%E4%B8%A4%E8%A1%8C%E7%9A%84%E6%9D%A5%E6%BA%90%EF%BC%8C%E6%98%AF%E8%AF%BB%E8%A1%A8%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台机器只有一个网卡，靠 DHCP 拿到了地址和网关。下面这条命令只筛内核自动生成的直连路由，屏幕上会打印哪一行？</div>
+  <pre class="ex-code"><code>ip -4 route | grep 'proto kernel'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>proto kernel 的意思是「配 IP 时内核顺手生成的」，这种行只会有一条：本机所在的那个网段。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="default%20%E5%8F%AA%E6%98%AF%E6%89%93%E5%8D%B0%E6%97%B6%E7%9A%84%E7%AE%80%E5%86%99%EF%BC%8C%E5%86%85%E6%A0%B8%E9%87%8C%E5%AD%98%E7%9A%84%E5%B0%B1%E6%98%AF%200.0.0.0%2F0%EF%BC%9A%E5%9C%B0%E5%9D%80%E5%85%A8%200%EF%BC%8C%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%200%E3%80%82%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%200%20%E6%84%8F%E5%91%B3%E7%9D%80%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E4%B8%80%E4%BD%8D%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BB%BB%E4%BD%95%E7%9B%AE%E7%9A%84%E5%9C%B0%E5%9D%80%E9%83%BD%E7%AC%A6%E5%90%88%E5%AE%83%E3%80%82%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%E6%9C%80%E4%B8%8D%E5%85%B7%E4%BD%93%EF%BC%8C%E5%AE%83%E5%9C%A8%E6%9C%80%E9%95%BF%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E9%87%8C%E6%B0%B8%E8%BF%9C%E6%8E%92%E5%9C%A8%E6%9C%80%E5%90%8E%E6%89%8D%E8%A2%AB%E9%80%89%E4%B8%AD%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E9%BB%98%E8%AE%A4%E3%80%8D%E4%B8%A4%E4%B8%AA%E5%AD%97%E7%9A%84%E6%9D%A5%E5%A4%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ip route 里第一列写着 default 的那一行，等价于哪个网段？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%200%20%E8%A1%A8%E7%A4%BA%E4%B8%80%E4%BD%8D%E9%83%BD%E4%B8%8D%E7%94%A8%E5%8C%B9%E9%85%8D%EF%BC%8C%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%E9%83%BD%E8%90%BD%E5%9C%A8%E9%87%8C%E9%9D%A2%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E6%9C%80%E5%AE%BD%E3%80%81%E4%B9%9F%E6%9C%80%E5%90%8E%E5%85%9C%E5%BA%95%E3%80%82">
+        <span class="k">A</span>
+        <span>0.0.0.0/0</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E3%80%8C%E6%89%80%E6%9C%89%E4%BD%8D%E9%83%BD%E5%9B%BA%E5%AE%9A%E3%80%8D%E7%9A%84%E5%8D%95%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%B8%B8%E7%94%A8%E6%9D%A5%E8%A1%A8%E7%A4%BA%E5%B9%BF%E6%92%AD%EF%BC%8C%E4%BD%9C%E7%94%A8%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9A%E5%AE%83%E6%98%AF%E6%9C%80%E5%85%B7%E4%BD%93%E7%9A%84%E4%B8%80%E8%A1%8C%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9C%80%E5%AE%BD%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>255.255.255.255/32</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E6%AE%B5%EF%BC%8C%E5%8F%AA%E7%AE%A1%E6%9C%AC%E6%9C%BA%E8%87%AA%E5%B7%B1%EF%BC%8C%E5%8C%85%E8%BF%9E%E7%BD%91%E5%8D%A1%E9%83%BD%E5%87%BA%E4%B8%8D%E5%8E%BB%EF%BC%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%98%AF%20default%E3%80%82">
+        <span class="k">C</span>
+        <span>127.0.0.0/8</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E4%B8%80%E4%B8%AA%E5%85%B7%E4%BD%93%E7%BD%91%E6%AE%B5%EF%BC%8C%E5%8F%AA%E7%AE%A1%20256%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%A6%86%E7%9B%96%E4%B8%8D%E4%BA%86%E3%80%8C%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%E9%83%BD%E5%BE%80%E8%BF%99%E8%B5%B0%E3%80%8D%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>192.168.1.0/24</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22add%22%5D" data-explain="add%20%E6%98%AF%E6%96%B0%E5%A2%9E%EF%BC%9A%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%E5%AE%83%E6%97%B6%E5%8A%A0%E8%BF%9B%E5%8E%BB%EF%BC%8C%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E5%90%8C%E5%89%8D%E7%BC%80%E5%90%8C%20metric%20%E7%9A%84%E6%9D%A1%E7%9B%AE%E6%97%B6%E4%BC%9A%E6%8A%A5%20File%20exists%20%E6%8B%92%E7%BB%9D%E8%A6%86%E7%9B%96%E3%80%82%E5%88%A0%E7%94%A8%20del%EF%BC%8C%E6%94%B9%E5%B7%B2%E6%9C%89%E6%9D%A1%E7%9B%AE%E7%94%A8%20change%EF%BC%88%E6%9D%A1%E7%9B%AE%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%97%B6%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%89%EF%BC%8Creplace%20%E6%98%AF%E3%80%8C%E6%9C%89%E5%B0%B1%E6%8D%A2%E3%80%81%E6%B2%A1%E6%9C%89%E5%B0%B1%E5%BB%BA%E3%80%8D%E7%9A%84%E7%9C%81%E5%BF%83%E5%86%99%E6%B3%95%E3%80%82%E6%88%90%E5%8A%9F%E6%97%B6%20ip%20route%20add%20%E4%B8%80%E4%B8%AA%E5%AD%97%E9%83%BD%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%9B%9E%E5%88%B0%E6%8F%90%E7%A4%BA%E7%AC%A6%EF%BC%8C%E6%89%80%E4%BB%A5%E9%AA%8C%E8%AF%81%E8%A6%81%E5%8F%A6%E6%95%B2%20ip%20route%20show%20%E6%88%96%20ip%20route%20get%EF%BC%8C%E4%B8%8D%E8%83%BD%E9%9D%A0%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BE%93%E5%87%BA%E3%80%8D%E5%88%A4%E6%96%AD%E6%88%90%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">手工给本机加一条去 10.30.0.0/16 的静态路由，下一跳是 192.168.1.2，横线处填子命令。</div>
+  <pre class="ex-code"><code>sudo ip route ____ 10.30.0.0/16 via 192.168.1.2</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>新增用 add，改已存在的用 change，删是 del，「有就换没有就建」是 replace。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ip%20%E5%91%BD%E4%BB%A4%E7%9A%84%E8%AF%B4%E6%B3%95%E6%98%AF%E3%80%8Cip%20%E5%AF%B9%E8%B1%A1%20%E5%AD%90%E5%91%BD%E4%BB%A4%E3%80%8D%EF%BC%8C%E5%AF%B9%E8%B1%A1%E5%90%8D%E6%98%AF%E5%8D%95%E6%95%B0%E7%9A%84%20route%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%A4%8D%E6%95%B0%E7%9A%84%20routes%E3%80%82%E5%86%99%E6%88%90%E5%A4%8D%E6%95%B0%EF%BC%8Cip%20%E6%89%BE%E4%B8%8D%E5%88%B0%E8%BF%99%E4%B8%AA%E5%AF%B9%E8%B1%A1%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%8A%E5%B8%AE%E5%8A%A9%E6%8F%90%E7%A4%BA%E4%B8%A2%E5%9B%9E%E6%9D%A5%EF%BC%8C%E4%B8%80%E8%A1%8C%E8%A1%A8%E9%83%BD%E4%B8%8D%E6%98%BE%E7%A4%BA%E3%80%82%E8%BF%99%E7%B1%BB%E5%A4%B1%E8%B4%A5%E6%9C%89%E4%B8%AA%E5%85%B1%E5%90%8C%E7%82%B9%EF%BC%9A%E6%8A%A5%E9%94%99%E6%9C%AC%E8%BA%AB%E5%B0%B1%E5%9C%A8%E5%91%8A%E8%AF%89%E4%BD%A0%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%EF%BC%8C%E7%9C%8B%E5%88%B0%20unknown%20%E5%8A%A0%20try%EF%BC%8C%E7%85%A7%E7%9D%80%20try%20%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%E8%AF%8D%E6%94%B9%E5%B0%B1%E8%A1%8C%E3%80%82%E9%A1%BA%E6%89%8B%E6%8A%8A%E5%B8%B8%E7%94%A8%E5%AF%B9%E8%B1%A1%E8%AE%B0%E6%88%90%E4%B8%80%E7%BB%84%EF%BC%9Aip%20addr%20%E7%9C%8B%E5%9C%B0%E5%9D%80%E3%80%81ip%20route%20%E7%9C%8B%E8%B7%AF%E7%94%B1%E3%80%81ip%20neigh%20%E7%9C%8B%E9%82%BB%E5%B1%85%EF%BC%8C%E5%85%A8%E9%83%BD%E6%98%AF%E5%8D%95%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事想看本机的路由表，敲了下面这句，屏幕回一句 Object &quot;routes&quot; is unknown, try &quot;ip help&quot;。请修好它。</div>
+  <pre class="ex-code"><code>ip routes</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip route</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="proto%20%E8%BF%99%E4%B8%80%E5%88%97%E5%8F%AA%E5%9B%9E%E7%AD%94%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E8%BF%99%E6%9D%A1%E8%B7%AF%E7%94%B1%E6%98%AF%E8%B0%81%E8%A3%85%E7%9A%84%E3%80%82kernel%20%E6%98%AF%E9%85%8D%E5%9C%B0%E5%9D%80%E6%97%B6%E5%86%85%E6%A0%B8%E9%A1%BA%E6%89%8B%E7%94%9F%E6%88%90%E7%9A%84%E7%9B%B4%E8%BF%9E%E8%B7%AF%E7%94%B1%EF%BC%8Cdhcp%20%E6%98%AF%20DHCP%20%E4%B8%8B%E5%8F%91%E7%9A%84%E7%BD%91%E5%85%B3%EF%BC%8Cra%20%E6%9D%A5%E8%87%AA%20IPv6%20%E8%B7%AF%E7%94%B1%E9%80%9A%E5%91%8A%EF%BC%8Cstatic%20%E5%B0%B1%E6%98%AF%E4%BA%BA%E6%88%96%E8%84%9A%E6%9C%AC%E7%94%A8%20ip%20route%20add%20%E6%89%8B%E5%B7%A5%E5%A1%AB%E7%9A%84%E3%80%82%E6%8E%92%E9%9A%9C%E6%97%B6%E5%85%88%E7%9C%8B%E8%BF%99%E4%B8%80%E5%88%97%EF%BC%8C%E8%83%BD%E7%AB%8B%E5%88%BB%E5%88%A4%E6%96%AD%E3%80%8C%E8%BF%99%E8%A1%8C%E6%98%AF%E4%B8%8D%E6%98%AF%E8%A2%AB%E4%BA%BA%E6%94%B9%E8%BF%87%E3%80%8D%E3%80%82%E7%9C%9F%E5%AE%9E%E4%BA%8B%E6%95%85%E9%87%8C%EF%BC%8C%E4%B8%80%E6%9D%A1%E6%9D%A5%E8%B7%AF%E4%B8%8D%E6%98%8E%E7%9A%84%20proto%20static%20%E5%B8%B8%E5%B8%B8%E5%B0%B1%E6%98%AF%E9%97%AE%E9%A2%98%E7%9A%84%E6%BA%90%E5%A4%B4%E2%80%94%E2%80%94%E6%AF%94%E5%A6%82%E5%8D%8A%E5%B9%B4%E5%89%8D%E6%9F%90%E6%AC%A1%E4%B8%B4%E6%97%B6%E7%BB%95%E8%A1%8C%EF%BC%8C%E4%BA%BA%E8%B5%B0%E4%BA%86%EF%BC%8C%E8%B7%AF%E7%94%B1%E8%BF%98%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表里出现一行 proto static 的条目，说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Astatic%20%E5%B0%B1%E6%98%AF%E3%80%8C%E9%9D%9E%E5%86%85%E6%A0%B8%E8%87%AA%E5%8A%A8%E3%80%81%E9%9D%9E%20DHCP%E3%80%81%E9%9D%9E%E8%B7%AF%E7%94%B1%E9%80%9A%E5%91%8A%E3%80%8D%E7%9A%84%E6%9D%A5%E6%BA%90%EF%BC%8C%E7%9C%8B%E5%88%B0%E5%AE%83%E5%B0%B1%E8%AF%A5%E5%8E%BB%E6%89%BE%E6%98%AF%E8%B0%81%E5%8A%A0%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>有人或某个脚本用 ip route 手工把它加进表里了</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%87%AA%E5%8A%A8%E7%94%9F%E6%88%90%E7%9A%84%E7%9B%B4%E8%BF%9E%E8%B7%AF%E7%94%B1%E6%A0%87%E7%9A%84%E6%98%AF%20proto%20kernel%EF%BC%8C%E5%89%8D%E7%BC%80%E6%AD%A3%E5%A5%BD%E7%AD%89%E4%BA%8E%E7%BD%91%E5%8D%A1%E8%87%AA%E5%B7%B1%E7%9A%84%E7%BD%91%E6%AE%B5%E3%80%82">
+        <span class="k">B</span>
+        <span>这是网卡配地址时内核自动生成的直连路由</span>
+      </button><button class="opt" data-ok="0" data-why="DHCP%20%E4%B8%8B%E5%8F%91%E7%9A%84%E9%82%A3%E6%9D%A1%E6%A0%87%E7%9A%84%E6%98%AF%20proto%20dhcp%EF%BC%8C%E8%80%8C%E4%B8%94%E9%80%9A%E5%B8%B8%E5%B0%B1%E6%98%AF%20default%20%E9%82%A3%E4%B8%80%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>这是 DHCP 服务器下发的默认网关</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%B1%E6%95%88%E7%9A%84%E8%B7%AF%E7%94%B1%E4%B8%8D%E4%BC%9A%E7%95%99%E5%9C%A8%E8%A1%A8%E9%87%8C%E6%98%BE%E7%A4%BA%E6%88%90%20static%EF%BC%9B%E8%80%81%E5%8C%96%E6%98%AF%E5%8A%A8%E6%80%81%E8%B7%AF%E7%94%B1%E5%8D%8F%E8%AE%AE%E5%92%8C%E9%82%BB%E5%B1%85%E7%BC%93%E5%AD%98%E7%9A%84%E6%9C%BA%E5%88%B6%EF%BC%8C%E4%B8%8E%20proto%20%E8%BF%99%E4%B8%80%E5%88%97%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>这条路由已经过期失效了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22link%22%5D" data-explain="scope%20link%20%E8%A1%A8%E7%A4%BA%E7%9B%AE%E6%A0%87%E5%B0%B1%E5%9C%A8%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%E4%B8%8A%EF%BC%9A%E7%9B%B4%E6%8E%A5%E5%8F%91%20ARP%20%E9%97%AE%20MAC%E3%80%81%E6%8A%8A%E5%B8%A7%E6%89%94%E5%87%BA%E5%8E%BB%E5%8D%B3%E5%8F%AF%EF%BC%8C%E4%B8%8D%E5%BF%85%E4%BA%A4%E7%BB%99%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E7%A7%8D%E6%9D%A1%E7%9B%AE%E6%B2%A1%E6%9C%89%20via%E3%80%82scope%20global%20%E6%98%AF%E9%BB%98%E8%AE%A4%E5%80%BC%EF%BC%8C%E8%A1%A8%E7%A4%BA%E8%A6%81%E7%BB%95%E5%87%BA%E5%8E%BB%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%9C%A8%E6%8E%92%E9%9A%9C%E9%87%8C%E5%BE%88%E5%A5%BD%E7%94%A8%EF%BC%8C%E5%AE%83%E8%83%BD%E4%B8%80%E7%9C%BC%E5%91%8A%E8%AF%89%E4%BD%A0%E6%9C%AC%E6%9C%BA%E6%9C%89%E5%87%A0%E4%B8%AA%E7%BD%91%E6%AE%B5%E6%98%AF%E7%9B%B4%E8%BF%9E%E7%9A%84%E2%80%94%E2%80%94%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%E5%86%B3%E5%AE%9A%E4%BA%86%E3%80%8C%E7%BD%91%E5%85%B3%E5%9D%8F%E6%8E%89%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%8C%E8%BF%98%E6%9C%89%E5%93%AA%E4%BA%9B%E5%9C%B0%E5%9D%80%E8%83%BD%E9%80%9A%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想看直连路由（目标就在本链路上、不需要经过路由器），横线处填 scope 的值。</div>
+  <pre class="ex-code"><code>ip route show scope ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>link 是「链路」的意思；另一个常见取值是 global。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>最长前缀匹配：只有一件事决定选哪一行</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code># 1 起点：表里只有默认路由和直连路由
+ip route show
+
+# 2 手工塞进四条互相重叠的静态路由（下一跳都在 192.168.1.0/24 里，所以都能被接受）
+sudo ip route add 10.0.0.0/8 via 192.168.1.2
+sudo ip route add 10.20.0.0/16 via 192.168.1.3
+sudo ip route add 10.20.30.0/24 via 192.168.1.4
+sudo ip route add 10.20.30.16/28 via 192.168.1.5
+
+# 3 同一个动作做四次，只有目的地址不同
+ip route get 10.20.30.20
+ip route get 10.20.30.8
+ip route get 10.20.40.1
+ip route get 8.8.8.8</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.10 metric 100
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.10 metric 100
+10.20.30.20 via 192.168.1.5 dev eth0 src 192.168.1.10 uid 1000
+10.20.30.8 via 192.168.1.4 dev eth0 src 192.168.1.10 uid 1000
+10.20.40.1 via 192.168.1.3 dev eth0 src 192.168.1.10 uid 1000
+8.8.8.8 via 192.168.1.1 dev eth0 src 192.168.1.10 uid 1000</code></div>
+  </div></div>
+  
+  <p class="prose">表里经常有好几行同时「装得下」同一个地址。比如查 10.20.30.20，10.0.0.0/8、10.20.0.0/16、10.20.30.0/24 都符合。内核只按一条规则挑：前缀最长的那个赢，这条规则叫最长前缀匹配（longest prefix match）。人话：谁划的范围更小、更具体，就听谁的。</p>
+    <p class="prose">为什么这么定：前缀越长，这条路由的主人对那片地址知道得越细。/32 精确到一台主机，它必然优先；0.0.0.0/0 什么都不知道，只说「剩下的都给我」，所以它永远排最后。这个次序不是随意的，它让「精确配置」天然压过「模糊兜底」。</p>
+    <p class="prose">顺序只有一级，没有二级：前缀长度先分胜负。metric、proto、谁先加进表，这些全都要等前缀长度打平之后才有资格说话。给 10.0.0.0/8 配 metric 0，它照样输给 metric 9999 的 10.20.30.0/24。</p>
+    <p class="prose">前缀长度打平时，才比 metric，小的赢。metric 也打平，Linux 会把这几条路当成等价多路径（ECMP）一起用，按流分散，ip route 里显示成 nexthop 分组。真实网络里「两条默认路由、带宽叠加」就是靠这个实现的。</p>
+    <p class="prose">所谓「同前缀」是严格的：/24 和 /25 不算同前缀，长度不同就直接按长度分胜负；长度相同才算同一档，才轮得到 metric 上场。所以「我把它 metric 调小了，怎么还是走另一条」这类问题，九成是因为两条路由的长度根本不一样。</p>
+    <p class="prose">看内核到底选了哪条，用 ip route get。它只做一次查找，不发包、不做 DNS 解析，把选中的整行打印出来，还顺带告诉你这次会用哪个源地址。人话：这是唯一能直接问内核「你打算怎么走这个包」的命令，比自己拿眼睛在表里数行数可靠得多。</p>
+    <p class="prose">ip route get 的输出同时交代了三件事：via 是它选中的下一跳，dev 是出口网卡，src 是本机源地址。三个字段齐了，这个包从本机出去的样子就完全确定了，连封帧用的源地址都不用猜。</p>
+    <p class="prose">一个常见误会：ip route show 是按前缀长度从长到短打印的，看起来「越靠上越优先」。那只是打印顺序，真正的判据只有长度本身。所以不要用眼睛数行数，让 ip route get 自己回答，尤其当表里有几十行的时候。</p>
+    <p class="prose">最后记一句话：查表不看路由的「先后」，只看前缀的「长短」。这条规则不是 Linux 独有的实现细节，真实路由器和 Linux 用的是同一套最长前缀匹配，学会一次到处通用。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>多条路由同时匹配时，只有前缀最长的那条生效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>metric 只在前缀长度完全相同时参与比较，不能推翻更长的前缀</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>0.0.0.0/0 前缀长度 0，永远最不具体，是最后的兜底</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/32 精确到一台主机，前缀最长，压过其它所有同类路由</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip route get &lt;IP&gt; 让内核直接回答「这个包走哪条」，不发包也不做 DNS</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip route show 的打印顺序是长度倒序，但判据是长度本身，不是行序</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="10.20.30.8%20via%20192.168.1.4%20dev%20eth0%20src%20192.168.1.10%20uid%201000" data-explain="%E5%90%8C%E6%97%B6%E8%A3%85%E5%BE%97%E4%B8%8B%E5%AE%83%E7%9A%84%E6%9C%89%2010.0.0.0%2F8%E3%80%8110.20.0.0%2F16%E3%80%8110.20.30.0%2F24%20%E4%B8%89%E6%9D%A1%EF%BC%8C%E9%95%BF%E5%BA%A6%E5%88%86%E5%88%AB%E6%98%AF%208%E3%80%8116%E3%80%8124%EF%BC%8C%E6%9C%80%E9%95%BF%E7%9A%84%20%2F24%20%E8%B5%A2%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8B%E4%B8%80%E8%B7%B3%E6%98%AF%20192.168.1.4%E3%80%82%E5%AE%83%E6%B2%A1%E6%9C%89%E8%90%BD%E8%BF%9B%2010.20.30.16%2F28%EF%BC%88%E8%A6%86%E7%9B%96%20.16%20%E5%88%B0%20.31%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9B%B4%E5%85%B7%E4%BD%93%E7%9A%84%E9%82%A3%E6%9D%A1%E8%BF%99%E6%AC%A1%E4%B8%8D%E5%8F%82%E4%B8%8E%E3%80%82%E6%8A%8A%E5%9C%B0%E5%9D%80%E6%8D%A2%E6%88%90%20.20%EF%BC%8C%E7%AD%94%E6%A1%88%E7%AB%8B%E5%88%BB%E5%8F%98%E6%88%90%20via%20192.168.1.5%E2%80%94%E2%80%94%E5%B7%AE%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%8C%E9%80%89%E4%B8%AD%E7%9A%84%E8%B7%AF%E7%94%B1%E5%B0%B1%E6%8D%A2%E4%BA%86%E4%BA%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">demo 里那四条重叠路由都已经配好，现在查 10.20.30.8，内核会选中哪一条？</div>
+  <pre class="ex-code"><code>ip route get 10.20.30.8</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>10.20.30.8 落在 /24 里，但不在 10.20.30.16/28 里（那个 /28 只盖住 .16 到 .31）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E9%81%93%E9%A2%98%E5%B0%B1%E6%98%AF%E3%80%8Cmetric%20%E4%B8%8D%E8%83%BD%E6%8E%A8%E7%BF%BB%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E3%80%8D%E7%9A%84%E7%85%A7%E5%A6%96%E9%95%9C%E3%80%82%E9%80%89%E8%B7%AF%E5%88%86%E4%B8%A4%E7%BA%A7%EF%BC%9A%E5%85%88%E6%AF%94%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%EF%BC%8C%E9%95%BF%E7%9A%84%E8%B5%A2%EF%BC%8C%E6%AF%94%E5%AE%8C%E5%B0%B1%E7%BB%93%E6%9D%9F%EF%BC%9B%E5%8F%AA%E6%9C%89%E9%95%BF%E5%BA%A6%E6%89%93%E5%B9%B3%EF%BC%8C%E6%89%8D%E5%9B%9E%E5%A4%B4%E6%AF%94%20metric%E3%80%82%E6%89%80%E4%BB%A5%E7%BB%99%20%2F8%20%E9%85%8D%20metric%201%E3%80%81%E7%BB%99%20%2F24%20%E9%85%8D%20metric%209999%EF%BC%8C%E6%9C%80%E7%BB%88%E7%94%9F%E6%95%88%E7%9A%84%E8%BF%98%E6%98%AF%20%2F24%E2%80%94%E2%80%94%E5%AE%83%E5%AF%B9%2010.20.30.0%20%E8%BF%99%E7%89%87%E5%9C%B0%E5%9D%80%E7%9A%84%E6%8E%8C%E7%AE%A1%E6%9B%B4%E5%85%B7%E4%BD%93%E3%80%82%E7%9C%9F%E5%AE%9E%E7%BD%91%E7%BB%9C%E9%87%8C%EF%BC%8C%E7%AE%A1%E7%90%86%E5%91%98%E6%8A%8A%20default%EF%BC%88%E9%95%BF%E5%BA%A6%200%EF%BC%89%E7%9A%84%20metric%20%E8%B0%83%E5%88%B0%201%20%E6%83%B3%E3%80%8C%E5%BC%BA%E5%88%B6%E8%B5%B0%E5%AE%83%E3%80%8D%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%B0%B8%E8%BF%9C%E4%B8%8D%E7%94%9F%E6%95%88%EF%BC%8C%E8%B8%A9%E7%9A%84%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表里有 10.0.0.0/8 via 192.168.1.2 metric 1 和 10.20.30.0/24 via 192.168.1.4 metric 9999 两条，查 10.20.30.50 会走哪条？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E6%98%AF%E7%AC%AC%E4%B8%80%E5%88%A4%E6%8D%AE%EF%BC%8Cmetric%209999%20%E5%86%8D%E5%A4%A7%E4%B9%9F%E4%B8%8D%E5%BD%B1%E5%93%8D%EF%BC%8C%E9%95%BF%E5%BA%A6%E8%BF%99%E4%B8%80%E5%85%B3%E5%85%88%E5%88%86%E5%87%BA%E4%BA%86%E8%83%9C%E8%B4%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>10.20.30.0/24，因为它的前缀更长</span>
+      </button><button class="opt" data-ok="0" data-why="metric%20%E5%8F%AA%E5%9C%A8%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E7%9B%B8%E5%90%8C%E6%97%B6%E6%89%8D%E6%AF%94%E8%BE%83%EF%BC%8C%E8%BF%99%E9%87%8C%E9%95%BF%E5%BA%A6%208%20%E5%92%8C%2024%20%E4%B8%8D%E5%90%8C%EF%BC%8C%E8%BD%AE%E4%B8%8D%E5%88%B0%20metric%20%E8%AF%B4%E8%AF%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>10.0.0.0/8，因为它的 metric 1 更小</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AD%89%E4%BB%B7%E5%A4%9A%E8%B7%AF%E5%BE%84%E5%8F%AA%E5%9C%A8%E5%90%8C%E5%89%8D%E7%BC%80%E3%80%81%E5%90%8C%20metric%20%E6%97%B6%E6%88%90%E7%AB%8B%EF%BC%8C%E8%BF%99%E4%B8%A4%E6%9D%A1%E9%95%BF%E5%BA%A6%E4%B8%8D%E5%90%8C%EF%BC%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E5%9D%87%E6%91%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>两条轮流用，平均分担流量</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%85%A5%E9%A1%BA%E5%BA%8F%E4%B8%8D%E5%8F%82%E4%B8%8E%E9%80%89%E8%B7%AF%EF%BC%8C%E5%86%85%E6%A0%B8%E5%8F%AA%E6%AF%94%E9%95%BF%E5%BA%A6%E5%92%8C%20metric%EF%BC%8C%E6%B2%A1%E6%9C%89%E3%80%8C%E5%85%88%E6%9D%A5%E5%85%88%E7%94%A8%E3%80%8D%E8%BF%99%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>看哪条先加进表，先来的赢</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22get%22%5D" data-explain="get%20%E5%8F%AA%E5%81%9A%E4%B8%80%E6%AC%A1%E8%B7%AF%E7%94%B1%E6%9F%A5%E6%89%BE%EF%BC%8C%E6%8A%8A%E9%80%89%E4%B8%AD%E7%9A%84%E6%95%B4%E8%A1%8C%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%88via%E3%80%81dev%E3%80%81src%20%E9%83%BD%E5%9C%A8%EF%BC%89%EF%BC%8C%E4%B8%8D%E5%8F%91%E5%8C%85%E3%80%81%E4%B8%8D%E5%81%9A%20DNS%E3%80%81%E4%B8%8D%E6%94%B9%E8%A1%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AF%E4%BB%A5%E6%94%BE%E5%BF%83%E5%9C%A8%E6%8E%92%E9%9A%9C%E6%97%B6%E5%8F%8D%E5%A4%8D%E6%95%B2%E3%80%82show%20%E5%88%99%E6%98%AF%E6%8A%8A%E8%A1%A8%E9%87%8C%E7%AC%A6%E5%90%88%E6%9D%A1%E4%BB%B6%E7%9A%84%E6%9D%A1%E7%9B%AE%E5%88%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%8F%AF%E8%83%BD%E5%88%97%E5%A5%BD%E5%87%A0%E8%A1%8C%EF%BC%8C%E4%BD%86%E4%B8%8D%E4%BC%9A%E5%91%8A%E8%AF%89%E4%BD%A0%E3%80%8C%E8%BF%99%E4%B8%80%E6%AC%A1%E5%88%B0%E5%BA%95%E7%94%A8%E5%93%AA%E8%A1%8C%E3%80%8D%E3%80%82%E5%88%A4%E6%96%AD%E9%80%89%E8%B7%AF%E7%94%A8%20get%EF%BC%8C%E7%9B%98%E7%82%B9%E8%A1%A8%E5%86%85%E5%AE%B9%E7%94%A8%20show%E2%80%94%E2%80%94%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%91%BD%E4%BB%A4%E5%88%86%E5%B7%A5%E5%BE%88%E6%B8%85%E6%A5%9A%EF%BC%8C%E6%B7%B7%E7%94%A8%E5%B0%B1%E4%BC%9A%E5%BE%97%E5%87%BA%E3%80%8C%E7%9C%8B%E7%9D%80%E6%9C%89%E8%B7%AF%E7%94%B1%E5%85%B6%E5%AE%9E%E4%B8%8D%E8%B5%B0%E5%AE%83%E3%80%8D%E7%9A%84%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让内核直接回答「去 10.20.30.20 这个包走哪条路由」，横线处填 ip route 的子命令。</div>
+  <pre class="ex-code"><code>ip route ____ 10.20.30.20</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>get 是「拿一次查找结果」，show 是「把表里的条目列出来」，两个别混。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="iproute2%20%E7%9A%84%E5%AD%90%E5%91%BD%E4%BB%A4%E6%98%AF%E5%9B%BA%E5%AE%9A%E9%82%A3%E5%87%A0%E4%B8%AA%EF%BC%9Aadd%E3%80%81del%E3%80%81change%E3%80%81replace%E3%80%81show%E3%80%81get%E3%80%81flush%20%E7%AD%89%EF%BC%8Clookup%20%E4%B8%8D%E5%9C%A8%E9%87%8C%E9%9D%A2%E3%80%82%E8%99%BD%E7%84%B6%E3%80%8C%E6%9F%A5%E6%89%BE%E3%80%8D%E8%BF%99%E4%BB%B6%E4%BA%8B%E7%A1%AE%E5%AE%9E%E5%8F%AB%20lookup%EF%BC%8C%E5%86%85%E6%A0%B8%E9%82%A3%E8%BE%B9%E7%9A%84%E8%AF%B7%E6%B1%82%E5%8F%B7%E4%B9%9F%E5%8F%AB%20RTM_GETROUTE%EF%BC%8C%E4%BD%86%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E7%9A%84%E8%AF%8D%E6%98%AF%20get%E3%80%82%E7%9C%8B%E5%88%B0%20unknown%20%E6%8A%A5%E9%94%99%EF%BC%8C%E7%85%A7%E5%AE%83%20try%20%E5%90%8E%E9%9D%A2%E6%8F%90%E7%A4%BA%E7%9A%84%E5%B8%AE%E5%8A%A9%E6%89%AB%E4%B8%80%E7%9C%BC%E6%9C%80%E7%9C%81%E6%97%B6%E9%97%B4%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%80%E5%AF%B9%E5%B0%B1%E5%A4%9F%EF%BC%9Ashow%20%E7%9C%8B%E8%A1%A8%E9%87%8C%E6%9C%89%E4%BB%80%E4%B9%88%EF%BC%8Cget%20%E9%97%AE%E8%BF%99%E6%AC%A1%E8%B5%B0%E5%93%AA%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让内核回答去 10.20.30.20 走哪条，命令却回一句 Command &quot;lookup&quot; is unknown, try &quot;ip route help&quot;。修好它。</div>
+  <pre class="ex-code"><code>ip route lookup 10.20.30.20</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip route get 10.20.30.20</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%200%20%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E4%B8%80%E4%BD%8D%E8%A6%81%E6%B1%82%E7%9B%B8%E5%90%8C%EF%BC%8C%E4%B9%9F%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%E9%83%BD%E7%AC%A6%E5%90%88%E3%80%82%E5%AE%83%E7%AE%A1%E5%BE%97%E6%9C%80%E5%AE%BD%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9C%80%E4%B8%8D%E5%85%B7%E4%BD%93%EF%BC%8C%E5%8F%AA%E6%9C%89%E5%9C%A8%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%9B%B4%E9%95%BF%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E6%97%B6%E6%89%8D%E8%BD%AE%E5%88%B0%E5%AE%83%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E4%B8%BA%E4%BB%80%E4%B9%88%E8%83%BD%E5%85%9C%E4%BD%8F%E4%B8%80%E5%88%87%EF%BC%9A%E5%AE%83%E4%B8%8D%E6%98%AF%E4%BC%98%E5%85%88%EF%BC%8C%E8%80%8C%E6%98%AF%E6%9C%80%E5%90%8E%E4%B8%80%E5%B1%82%E7%BD%91%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%8F%AA%E8%A6%81%E6%9C%89%E4%BA%BA%E5%8A%A0%E4%BA%86%E4%B8%80%E6%9D%A1%20%2F8%20%E7%94%9A%E8%87%B3%20%2F32%EF%BC%8C%E9%82%A3%E7%89%87%E5%9C%B0%E5%9D%80%E5%B0%B1%E5%86%8D%E4%B9%9F%E4%B8%8D%E8%B5%B0%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E4%BA%86%E2%80%94%E2%80%94%E5%9B%9E%E7%A8%8B%E7%BB%95%E8%B7%AF%E3%80%81%E6%B5%81%E9%87%8F%E8%B5%B0%E9%94%99%E7%9A%84%E7%BB%8F%E5%85%B8%E6%88%90%E5%9B%A0%E5%B0%B1%E5%9C%A8%E8%BF%99%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 0.0.0.0/0 永远排在最后被选中？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%BB%BB%E4%BD%95%E5%9C%B0%E5%9D%80%E9%83%BD%E7%AC%A6%E5%90%88%E5%AE%83%EF%BC%8C%E4%BD%86%E5%8F%AA%E8%A6%81%E6%9C%89%E4%B8%80%E6%9D%A1%E6%9B%B4%E9%95%BF%E7%9A%84%E5%89%8D%E7%BC%80%E4%B9%9F%E8%83%BD%E5%8C%B9%E9%85%8D%EF%BC%8C%E9%95%BF%E5%BA%A6%E6%9B%B4%E5%A4%A7%E7%9A%84%E9%82%A3%E6%9D%A1%E5%B0%B1%E5%85%88%E8%B5%A2%E3%80%82">
+        <span class="k">A</span>
+        <span>因为它的前缀长度是 0，是最不具体的一行</span>
+      </button><button class="opt" data-ok="0" data-why="metric%20%E6%98%AF%E9%85%8D%E7%BD%AE%E5%80%BC%EF%BC%8C%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E7%9A%84%20metric%20%E5%B8%B8%E5%B8%B8%E5%BE%88%E5%B0%8F%EF%BC%88DHCP%20%E4%B8%8B%E5%8F%91%E5%B8%B8%E8%A7%81%20100%EF%BC%89%EF%BC%8C%E5%AE%83%E6%8E%92%E6%9C%80%E5%90%8E%E4%B8%8E%20metric%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>因为它的 metric 总是最大的</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A1%8C%E5%BA%8F%E5%8F%AA%E6%98%AF%E6%89%93%E5%8D%B0%E9%A1%BA%E5%BA%8F%EF%BC%8C%E9%80%89%E8%B7%AF%E4%B8%8D%E7%9C%8B%E8%A1%8C%E5%8F%B7%EF%BC%9B%E5%B0%B1%E7%AE%97%E5%AE%83%E8%A2%AB%E6%89%93%E5%8D%B0%E5%9C%A8%E7%AC%AC%E4%B8%80%E8%A1%8C%EF%BC%8C%E7%BB%93%E6%9E%9C%E4%B9%9F%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>因为内核把它固定放在表的最后一行</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9A%E9%95%BF%E5%BA%A6%200%20%E8%A1%A8%E7%A4%BA%E4%B8%80%E4%BD%8D%E9%83%BD%E4%B8%8D%E7%94%A8%E5%8C%B9%E9%85%8D%EF%BC%8C%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%E9%83%BD%E5%BD%92%E5%AE%83%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E5%BD%93%E5%85%9C%E5%BA%95%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>因为它只能匹配 0.0.0.0 这一个地址</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="10.20.30.40%20via%20192.168.1.4%20dev%20eth0%20src%20192.168.1.10%20uid%201000" data-explain="10.20.30.40%20%E8%90%BD%E5%9C%A8%2010.20.30.0%2F24%20%E9%87%8C%EF%BC%8C%E5%8D%B4%E8%90%BD%E5%9C%A8%2010.20.30.16%2F28%20%E4%B9%8B%E5%A4%96%EF%BC%88%E9%82%A3%E4%B8%AA%20%2F28%20%E8%A6%86%E7%9B%96%20.16%20%E5%88%B0%20.31%20%E5%85%B1%2016%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%82%E4%B8%8E%E7%AB%9E%E4%BA%89%E7%9A%84%E6%98%AF%20%2F8%E3%80%81%2F16%E3%80%81%2F24%EF%BC%8C%E6%9C%80%E9%95%BF%E7%9A%84%E6%98%AF%20%2F24%EF%BC%8C%E8%B5%B0%20192.168.1.4%E3%80%82%E8%BF%99%E9%A2%98%E5%92%8C%E4%B8%8A%E9%9D%A2%20.8%20%E9%82%A3%E9%A2%98%E7%BB%93%E8%AE%BA%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%A6%81%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%AE%97%E5%87%BA%E8%BE%B9%E7%95%8C%EF%BC%9B%E7%9C%9F%E6%AD%A3%E4%BC%9A%E7%BF%BB%E7%9B%98%E7%9A%84%E6%98%AF%20.20%20%E8%BF%99%E7%B1%BB%E8%90%BD%E5%9C%A8%20%2F28%20%E9%87%8C%E7%9A%84%E5%9C%B0%E5%9D%80%E3%80%82%E5%88%A4%E6%96%AD%E4%B9%8B%E5%89%8D%E5%85%88%E6%8A%8A%E3%80%8C%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%88%B0%E5%BA%95%E8%90%BD%E8%BF%9B%E5%93%AA%E5%87%A0%E8%A1%8C%E3%80%8D%E9%80%90%E8%A1%8C%E7%AE%97%E4%B8%80%E9%81%8D%EF%BC%8C%E5%88%AB%E5%87%AD%E6%84%9F%E8%A7%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四条路由都还在，这次查 10.20.30.40，内核选中哪条？</div>
+  <pre class="ex-code"><code>ip route get 10.20.30.40</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>10.20.30.40 在 /24 里，但不在 /28 里——那个 /28 只盖住 16 个地址。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>默认网关与下一跳：包是怎么被一手交出去的</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code># 1 问内核：去 8.8.8.8 怎么走
+ip route get 8.8.8.8
+
+# 2 下一跳的 MAC 从哪来
+ip neigh show 192.168.1.1
+
+# 3 故意指向一个不存在的下一跳
+sudo ip route add 10.99.0.0/16 via 192.168.99.1
+
+# 4 用 onlink 强行接受，再看它怎么选
+sudo ip route add 10.99.0.0/16 via 192.168.99.1 dev eth0 onlink
+ip route get 10.99.0.5</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>8.8.8.8 via 192.168.1.1 dev eth0 src 192.168.1.10 uid 1000
+192.168.1.1 dev eth0 lladdr 8c:85:90:1a:2b:3c REACHABLE
+Error: Nexthop has invalid gateway.
+10.99.0.5 via 192.168.99.1 dev eth0 src 192.168.1.10 uid 0</code></div>
+  </div></div>
+  
+  <p class="prose">默认网关（default gateway）就是默认路由那一行里 via 后面的地址。人话：本机在表里找不到更具体的条目时，把包统一交给它，让它继续想办法。家里的光猫、办公室的出口路由器，干的就是这件事。</p>
+    <p class="prose">本机发一个包去远处，要做三件事，缺一不可：查路由表定下一跳 → 用 ARP 问「下一跳的 MAC 是多少」→ 把包封成目的 MAC 是它的以太网帧送出去。ARP（Address Resolution Protocol，地址解析协议）就是「我知道你的 IP，告诉我你的 MAC」这句喊话。</p>
+    <p class="prose">关键认知：包在链路上传递时，目的 IP 始终是终点那个 IP，一跳都没变；一直在变的只有每一跳的目的 MAC。所以「路由」决定的是下一跳交给谁，「ARP」决定的是这一跳怎么把帧送到它手里——两件事分属三层和二层，出问题时症状完全不同。</p>
+    <p class="prose">下一跳必须「可达」，这是 ip route add 会当场检查的事：下一跳要么落在本机某个直连网段里（能被 ARP 到），要么能被另一条路由递归解析出来。两头都不占，内核直接拒绝，报 Error: Nexthop has invalid gateway.，意思是「这条路由装了也用不了，我不装」。</p>
+    <p class="prose">onlink 是这条规则的例外：明知下一跳不在本机网段、但链路上确实能到，可以用 onlink 强行让内核接受。它解决的是一类真实配置（对端接口地址与本机不在同一子网），也是事故来源——加了 onlink 之后 ARP 没人应答，包会静默地发不出去，症状和「网络坏了」一模一样。</p>
+    <p class="prose">看邻居缓存用 ip neigh（老命令是 arp -n）。REACHABLE 表示刚确认过、现在能发；STALE 表示还记着但需要再确认一次；FAILED 表示 ARP 问了没人答，也就是「这个 IP 在当前链路上根本不存在」。看到 FAILED，先查二层和地址，别去改路由表。</p>
+    <p class="prose">网关通不通是分层的：ping 不通网关，说明本机地址、网线、二层这一段有问题；ping 得通网关但出不去外网，说明本机这一段完全没问题，麻烦在网关之后——它自己没有出去的路由，或者没做 NAT。这个分界能把排查范围一次砍掉一半。</p>
+    <p class="prose">默认网关可以有多条：不同 metric 的多个 default 按最小值生效，值相同的会变成等价多路径。要按源地址、目的地址分别走不同出口，那要上策略路由（多张表加 ip rule），属于进阶内容，先把单表玩明白。</p>
+    <p class="prose">手工写默认路由的方式是 ip route add default via 10.0.0.2，它和 DHCP 下发的默认路由本质是同一种东西，只是来源不同：一个是 proto static，一个是 proto dhcp。所以在静态配置的服务器上，默认路由要靠你自己写进去。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认网关就是 0.0.0.0/0 那行的 via 地址，本机找不到更具体条目时的统一出口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>发包三步：查路由定下一跳、ARP 问下一跳的 MAC、按这个 MAC 封帧发出去</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>沿途目的 IP 不变，变的只有每一跳的目的 MAC</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>下一跳必须可达（在直连网段里或能被递归解析），否则 ip route add 报 Error: Nexthop has invalid gateway.</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip neigh 里 FAILED 表示 ARP 无人应答，是二层问题，不是路由问题</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ping 不通网关是本机二层问题；通网关但出不去，是网关侧路由或 NAT 问题</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="192.168.1.1%20dev%20eth0%20lladdr%208c%3A85%3A90%3A1a%3A2b%3A3c%20REACHABLE" data-explain="ip%20neigh%20%E6%98%AF%E9%82%BB%E5%B1%85%E8%A1%A8%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20ARP%20%E7%BC%93%E5%AD%98%EF%BC%9AIP%20%E4%B8%8E%20MAC%20%E7%9A%84%E5%AF%B9%E5%BA%94%E5%85%B3%E7%B3%BB%E3%80%82%E5%88%9A%20ping%20%E8%BF%87%EF%BC%8C%E6%9D%A1%E7%9B%AE%E5%A4%84%E4%BA%8E%20REACHABLE%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%80%E8%BF%91%E7%A1%AE%E8%AE%A4%E8%BF%87%E3%80%81%E7%8E%B0%E5%9C%A8%E5%B0%B1%E8%83%BD%E5%8F%91%E5%B8%A7%E3%80%82MAC%20%E6%AF%8F%E5%8F%B0%E6%9C%BA%E5%99%A8%E9%83%BD%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BD%A0%E5%AE%9E%E9%99%85%E7%9C%8B%E5%88%B0%E7%9A%84%20lladdr%20%E4%B8%80%E5%AE%9A%E6%98%AF%E4%BD%A0%E7%9A%84%E7%BD%91%E5%85%B3%E9%82%A3%E5%9D%97%E7%BD%91%E5%8D%A1%E7%9A%84%E7%9C%9F%E5%AE%9E%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%BF%99%E9%87%8C%E9%82%A3%E4%B8%80%E4%B8%B2%E5%8F%AA%E6%98%AF%E6%A0%BC%E5%BC%8F%E7%A4%BA%E4%BE%8B%E3%80%82%E8%BF%99%E4%B8%AA%E5%91%BD%E4%BB%A4%E5%92%8C%E7%AC%AC%E4%BA%8C%E6%AD%A5%E7%9A%84%20ARP%20%E5%AE%8C%E5%85%A8%E5%AF%B9%E5%BA%94%EF%BC%9A%E8%A1%A8%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E3%80%81%E7%8A%B6%E6%80%81%E6%98%AF%E4%BB%80%E4%B9%88%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%86%B3%E5%AE%9A%E5%8C%85%E8%83%BD%E4%B8%8D%E8%83%BD%E5%B0%81%E6%88%90%E5%B8%A7%E5%8F%91%E5%87%BA%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机 192.168.1.10/24，网关 192.168.1.1，刚 ping 过一次网关。下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>ip neigh show 192.168.1.1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>刚通过信，邻居缓存是新鲜的；lladdr 后面那一串就是它的 MAC。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BB%A5%E5%A4%AA%E7%BD%91%E5%B8%A7%E5%8F%AA%E8%B4%9F%E8%B4%A3%E3%80%8C%E8%BF%99%E4%B8%80%E8%B7%B3%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B8%A7%E5%A4%B4%E9%87%8C%E7%9A%84%E6%BA%90%20MAC%20%E5%92%8C%E7%9B%AE%E7%9A%84%20MAC%20%E6%AF%8F%E8%B7%B3%E9%83%BD%E9%87%8D%E5%86%99%EF%BC%9BIP%20%E5%8C%85%E8%B4%9F%E8%B4%A3%E3%80%8C%E4%BB%8E%E5%A4%B4%E5%88%B0%E5%B0%BE%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9B%AE%E7%9A%84%20IP%20%E4%B8%80%E8%B7%AF%E4%B8%8D%E5%8F%98%E3%80%82%E7%90%86%E8%A7%A3%E8%BF%99%E5%B1%82%E5%88%86%E5%B7%A5%EF%BC%8C%E4%BD%A0%E5%B0%B1%E6%98%8E%E7%99%BD%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8C%E8%83%BD%20ping%20%E9%80%9A%E7%BD%91%E5%85%B3%E4%BD%86%20ping%20%E4%B8%8D%E9%80%9A%E5%A4%96%E7%BD%91%E3%80%8D%E8%BF%99%E7%A7%8D%E9%97%AE%E9%A2%98%E4%B8%80%E5%AE%9A%E5%9C%A8%E7%BD%91%E5%85%B3%E4%B9%8B%E5%90%8E%EF%BC%9A%E6%9C%AC%E6%9C%BA%E5%B7%B2%E7%BB%8F%E6%8A%8A%E5%B8%A7%E6%AD%A3%E7%A1%AE%E9%80%81%E5%88%B0%E4%BA%86%E7%BD%91%E5%85%B3%E6%89%8B%E4%B8%8A%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E6%98%AF%E7%BD%91%E5%85%B3%E6%80%8E%E4%B9%88%E7%BB%A7%E7%BB%AD%E8%BD%AC%E5%8F%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个包从你的电脑出发，穿过三台路由器到达服务器。这个过程中哪一项自始至终不变？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%B7%AF%E7%94%B1%E5%8F%AA%E5%86%B3%E5%AE%9A%E4%B8%8B%E4%B8%80%E8%B7%B3%E4%BA%A4%E7%BB%99%E8%B0%81%EF%BC%8C%E7%9B%AE%E7%9A%84%20IP%20%E4%B8%80%E7%9B%B4%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%82%A3%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%94%B9%E4%BA%86%E5%B0%B1%E5%AF%84%E9%94%99%E4%BA%BA%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>目的 IP 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%8F%E4%B8%80%E8%B7%B3%E9%83%BD%E4%BC%9A%E6%8D%A2%E6%88%90%E3%80%8C%E4%B8%8B%E4%B8%80%E8%B7%B3%E8%AE%BE%E5%A4%87%E3%80%8D%E7%9A%84%20MAC%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E6%AF%8F%E8%BF%87%E4%B8%80%E4%B8%AA%E8%B7%AF%E7%94%B1%E5%99%A8%E5%B0%B1%E9%87%8D%E5%86%99%E4%B8%80%E6%AC%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>目的 MAC 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%BA%90%20MAC%20%E6%98%AF%E3%80%8C%E8%BF%99%E4%B8%80%E8%B7%B3%E6%98%AF%E8%B0%81%E5%8F%91%E7%9A%84%E3%80%8D%EF%BC%8C%E6%AF%8F%E8%B7%B3%E9%83%BD%E6%8D%A2%E6%88%90%E6%9C%AC%E8%B7%B3%E5%87%BA%E5%8F%A3%E7%BD%91%E5%8D%A1%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%90%8C%E6%A0%B7%E4%BC%9A%E5%8F%98%E3%80%82">
+        <span class="k">C</span>
+        <span>源 MAC 地址</span>
+      </button><button class="opt" data-ok="0" data-why="TTL%20%E6%AF%8F%E8%BF%87%E4%B8%80%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E5%87%8F%201%EF%BC%8C%E5%87%8F%E5%88%B0%200%20%E6%97%B6%E8%B7%AF%E7%94%B1%E5%99%A8%E5%9B%9E%20ICMP%20%E8%B6%85%E6%97%B6%E2%80%94%E2%80%94traceroute%20%E6%AD%A3%E6%98%AF%E9%9D%A0%E5%AE%83%E7%94%BB%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">D</span>
+        <span>TTL 字段</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22onlink%22%5D" data-explain="%E9%BB%98%E8%AE%A4%E5%86%85%E6%A0%B8%E8%A6%81%E6%A3%80%E6%9F%A5%E4%B8%8B%E4%B8%80%E8%B7%B3%E5%8F%AF%E8%BE%BE%EF%BC%9A%E5%AE%83%E5%BE%97%E5%9C%A8%E6%9F%90%E4%B8%AA%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%E9%87%8C%EF%BC%8C%E6%88%96%E8%80%85%E8%83%BD%E8%A2%AB%E5%8F%A6%E4%B8%80%E6%9D%A1%E8%B7%AF%E7%94%B1%E8%A7%A3%E6%9E%90%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%90%A6%E5%88%99%E6%8A%A5%20Error%3A%20Nexthop%20has%20invalid%20gateway.%E3%80%82onlink%20%E5%B0%B1%E6%98%AF%E3%80%8C%E5%88%AB%E6%9F%A5%E4%BA%86%EF%BC%8C%E6%88%91%E7%9F%A5%E9%81%93%E5%AE%83%E4%B8%8D%E5%9C%A8%E6%88%91%E7%9A%84%E7%BD%91%E6%AE%B5%EF%BC%8C%E4%BD%86%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%E4%B8%8A%E8%83%BD%E5%88%B0%E3%80%8D%E2%80%94%E2%80%94%E5%86%85%E6%A0%B8%E4%BA%8E%E6%98%AF%E7%85%A7%E5%8D%95%E6%8E%A5%E6%94%B6%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%AF%B9%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%8F%91%20ARP%E3%80%82%E4%BB%A3%E4%BB%B7%E6%98%AF%EF%BC%9A%E5%A6%82%E6%9E%9C%20ARP%20%E6%97%A0%E4%BA%BA%E5%BA%94%E7%AD%94%EF%BC%8C%E5%8C%85%E4%BC%9A%E9%9D%99%E9%BB%98%E4%B8%A2%E5%BC%83%EF%BC%8C%E8%80%8C%E4%BD%A0%E5%9C%A8%E8%B7%AF%E7%94%B1%E8%A1%A8%E4%B8%8A%E4%B8%80%E7%82%B9%E5%BC%82%E5%B8%B8%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下一跳 192.168.99.1 不在本机任何直连网段里，但链路上确实能到。要让内核接受这条路由，横线处填那个标志。</div>
+  <pre class="ex-code"><code>sudo ip route add 10.99.0.0/16 via 192.168.99.1 dev eth0 ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>直译是「当作在链路上」，一个单词，全小写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%8A%A5%E9%94%99%E8%AF%B4%E7%9A%84%E4%B8%8D%E6%98%AF%E5%89%8D%E7%BC%80%E6%9C%89%E9%97%AE%E9%A2%98%EF%BC%8C%E8%80%8C%E6%98%AF%E4%B8%8B%E4%B8%80%E8%B7%B3%E4%B8%8D%E5%8F%AF%E8%BE%BE%EF%BC%9A192.168.99.1%20%E4%B8%8D%E5%9C%A8%E6%9C%AC%E6%9C%BA%E4%BB%BB%E4%BD%95%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%E9%87%8C%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%88%AB%E7%9A%84%E8%B7%AF%E7%94%B1%E8%83%BD%E8%A7%A3%E6%9E%90%E5%88%B0%E5%AE%83%EF%BC%8C%E5%86%85%E6%A0%B8%E6%8B%92%E7%BB%9D%E8%A3%85%E4%B8%80%E6%9D%A1%E3%80%8C%E8%A3%85%E4%BA%86%E4%B9%9F%E7%94%A8%E4%B8%8D%E4%BA%86%E3%80%8D%E7%9A%84%E8%B7%AF%E7%94%B1%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E4%B8%AA%E4%B8%8B%E4%B8%80%E8%B7%B3%E7%A1%AE%E5%AE%9E%E5%9C%A8%E9%93%BE%E8%B7%AF%E4%B8%8A%EF%BC%88%E5%AF%B9%E7%AB%AF%E6%8E%A5%E5%8F%A3%E5%9C%B0%E5%9D%80%E4%B8%8E%E6%9C%AC%E6%9C%BA%E4%B8%8D%E5%9C%A8%E5%90%8C%E4%B8%80%E5%AD%90%E7%BD%91%EF%BC%8C%E6%98%AF%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%E7%9A%84%E4%B8%80%E7%A7%8D%E9%85%8D%E7%BD%AE%EF%BC%89%EF%BC%8C%E5%B0%B1%E6%98%8E%E7%A1%AE%E5%91%8A%E8%AF%89%E5%86%85%E6%A0%B8%E5%87%BA%E5%8F%A3%E7%BD%91%E5%8D%A1%E5%8A%A0%20onlink%E3%80%82%E6%B3%A8%E6%84%8F%E9%A1%BA%E5%BA%8F%EF%BC%9Adev%20%E5%9C%A8%E5%89%8D%E3%80%81onlink%20%E5%9C%A8%E5%90%8E%E3%80%82%E8%80%81%E4%B8%80%E4%BA%9B%E7%9A%84%20iproute2%20%E5%9C%A8%E8%BF%99%E5%8F%A5%E4%B8%8A%E7%BB%99%E7%9A%84%E6%98%AF%20RTNETLINK%20answers%3A%20Network%20is%20unreachable%EF%BC%8C%E6%84%8F%E6%80%9D%E7%9B%B8%E5%90%8C%EF%BC%8C%E5%88%AB%E8%A2%AB%E4%B8%A4%E7%A7%8D%E8%AF%B4%E6%B3%95%E6%90%9E%E6%B7%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事配了一条静态路由，屏幕回 Error: Nexthop has invalid gateway.，他以为自己前缀写错了。请修好这条命令，让内核接受 192.168.99.1 这个下一跳。</div>
+  <pre class="ex-code"><code>sudo ip route add 10.99.0.0/16 via 192.168.99.1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip route add 10.99.0.0/16 via 192.168.99.1 dev eth0 onlink</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ARP%20%E7%9A%84%E6%B5%81%E7%A8%8B%E6%98%AF%E5%B9%BF%E6%92%AD%E9%97%AE%E4%B8%80%E5%8F%A5%E3%80%8C%E8%B0%81%E6%98%AF%20192.168.1.1%EF%BC%8C%E8%AF%B7%E6%8A%8A%20MAC%20%E5%91%8A%E8%AF%89%E6%88%91%E3%80%8D%EF%BC%8C%E6%B2%A1%E4%BA%BA%E5%9B%9E%E5%B0%B1%E6%98%AF%20FAILED%E3%80%82%E5%85%B8%E5%9E%8B%E5%8E%9F%E5%9B%A0%EF%BC%9A%E8%BF%99%E4%B8%AA%20IP%20%E4%B8%8A%E7%9C%9F%E6%B2%A1%E6%9C%89%E8%AE%BE%E5%A4%87%E3%80%81%E8%AE%BE%E5%A4%87%E6%B2%A1%E4%B8%8A%E7%94%B5%E3%80%81%E6%88%96%E8%80%85%E5%AE%83%E4%B8%8D%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%E5%B9%BF%E6%92%AD%E5%9F%9F%EF%BC%88%E8%A2%AB%20VLAN%20%E6%88%96%E9%98%B2%E7%81%AB%E5%A2%99%E9%9A%94%E5%BC%80%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%20FAILED%20%E8%A6%81%E6%9F%A5%E7%9A%84%E6%98%AF%E3%80%8C%E8%BF%99%E6%A0%B9%E7%BA%BF%E4%B8%A4%E7%AB%AF%E5%88%B0%E5%BA%95%E9%80%9A%E4%B8%8D%E9%80%9A%E3%80%81%E5%9C%B0%E5%9D%80%E9%85%8D%E5%BE%97%E5%AF%B9%E4%B8%8D%E5%AF%B9%E3%80%8D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8E%BB%E7%BF%BB%E8%B7%AF%E7%94%B1%E8%A1%A8%E2%80%94%E2%80%94%E6%96%B9%E5%90%91%E6%89%BE%E9%94%99%EF%BC%8C%E8%B6%8A%E6%9F%A5%E8%B6%8A%E8%BF%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ip neigh 里某个 IP 的状态是 FAILED，说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AFAILED%20%E6%98%AF%E3%80%8C%E5%8F%91%E4%BA%86%20ARP%20%E8%AF%B7%E6%B1%82%E3%80%81%E7%AD%89%E4%B8%8D%E5%88%B0%E5%9B%9E%E5%BA%94%E3%80%8D%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%BA%8C%E5%B1%82%E5%8F%AF%E8%BE%BE%E6%80%A7%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">A</span>
+        <span>ARP 问了没人应答，这个 IP 在当前链路上不存在</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E8%B7%AF%E7%94%B1%E6%97%B6%E6%A0%B9%E6%9C%AC%E8%B5%B0%E4%B8%8D%E5%88%B0%20ARP%20%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E5%8C%85%E5%9C%A8%E6%9F%A5%E8%A1%A8%E9%98%B6%E6%AE%B5%E5%B0%B1%E8%A2%AB%E6%8B%92%E4%BA%86%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9C%A8%E9%82%BB%E5%B1%85%E8%A1%A8%E9%87%8C%E7%95%99%E4%B8%8B%20FAILED%E3%80%82">
+        <span class="k">B</span>
+        <span>路由表里没有到它的路由</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%A1%20ICMP%20%E6%98%AF%E4%B8%89%E5%B1%82%E4%BB%A5%E5%90%8E%E7%9A%84%E4%BA%8B%EF%BC%8CARP%20%E6%98%AF%E4%BA%8C%E5%B1%82%E5%B9%BF%E6%92%AD%EF%BC%8C%E9%98%B2%E7%81%AB%E5%A2%99%E9%80%9A%E5%B8%B8%E4%B8%8D%E5%8F%82%E4%B8%8E%EF%BC%8C%E7%97%87%E7%8A%B6%E4%B9%9F%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>对方的防火墙挡了 ICMP</span>
+      </button><button class="opt" data-ok="0" data-why="DNS%20%E8%B4%9F%E8%B4%A3%E5%90%8D%E5%AD%97%E8%BD%AC%20IP%EF%BC%8C%E9%82%BB%E5%B1%85%E8%A1%A8%E9%87%8C%E5%AD%98%E7%9A%84%E5%B7%B2%E7%BB%8F%E6%98%AF%20IP%EF%BC%8C%E5%92%8C%E8%A7%A3%E6%9E%90%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>DNS 解析失败了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="8.8.8.8%20via%20192.168.1.1%20dev%20eth0%20src%20192.168.1.10%20uid%201000" data-explain="%E8%BE%93%E5%87%BA%E6%AD%A3%E5%B8%B8%E6%84%8F%E5%91%B3%E7%9D%80%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%83%BD%E6%88%90%E7%AB%8B%EF%BC%9A%E8%B7%AF%E7%94%B1%E8%A1%A8%E7%BB%99%208.8.8.8%20%E9%80%89%E4%B8%AD%E4%BA%86%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%E3%80%81%E5%87%BA%E5%8F%A3%E6%98%AF%20eth0%E3%80%81%E6%BA%90%E5%9C%B0%E5%9D%80%E6%98%AF%20192.168.1.10%E3%80%82%E5%86%8D%E5%8A%A0%E4%B8%8A%E3%80%8Cping%20%E7%BD%91%E5%85%B3%E6%98%AF%E9%80%9A%E7%9A%84%E3%80%8D%EF%BC%8C%E6%9C%AC%E6%9C%BA%E7%9A%84%E5%9C%B0%E5%9D%80%E3%80%81%E4%BA%8C%E5%B1%82%E3%80%81%E8%B7%AF%E7%94%B1%E8%BF%99%E4%B8%80%E6%AE%B5%E5%B0%B1%E5%85%A8%E8%A2%AB%E6%8E%92%E9%99%A4%E4%BA%86%EF%BC%8C%E9%97%AE%E9%A2%98%E8%90%BD%E5%9C%A8%E7%BD%91%E5%85%B3%E4%B9%8B%E5%90%8E%E2%80%94%E2%80%94%E5%AE%83%E8%87%AA%E5%B7%B1%E6%9C%89%E6%B2%A1%E6%9C%89%E5%87%BA%E5%8E%BB%E7%9A%84%E8%B7%AF%E7%94%B1%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E5%81%9A%20NAT%E3%80%81%E4%B8%8A%E6%B8%B8%E9%80%9A%E4%B8%8D%E9%80%9A%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E5%88%86%E5%B1%82%E6%8E%92%E6%9F%A5%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%9A%E6%AF%8F%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%8F%AA%E5%9B%9E%E7%AD%94%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%8C%E7%AD%94%E5%AE%8C%E5%B0%B1%E7%A0%8D%E6%8E%89%E4%B8%80%E5%8D%8A%E5%8F%AF%E8%83%BD%E6%80%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机 ping 网关 192.168.1.1 正常，ping 8.8.8.8 全部超时，路由表里 default 看着也正常。下面这条命令的输出，能帮你把范围缩到哪一半？</div>
+  <pre class="ex-code"><code>ip route get 8.8.8.8</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>如果这行输出正常，说明本机这一段（地址、路由、出口网卡）全都没问题。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>回程路由：为什么「能去不能回」</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># 拓扑：h1 192.168.10.10 - r1 10.0.0.1 -- 10.0.0.2 r2 - 192.168.20.20 h2
+# 前提：r2 上那条回程路由 192.168.10.0/24 via 10.0.0.1 已经被删掉
+
+# 1 另开一个窗口，在 h2 上盯着有没有包进来
+sudo ip netns exec h2 tcpdump -i v3 -nn -c 2 icmp
+
+# 2 回到第一个窗口，在 h1 上 ping
+sudo ip netns exec h1 ping -c 2 192.168.20.20
+
+# 3 问 r2：要回 192.168.10.10 怎么走
+sudo ip netns exec r2 ip route get 192.168.10.10</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>15:02:11.204318 IP 192.168.10.10 &gt; 192.168.20.20: ICMP echo request, id 5, seq 1, length 64
+15:02:12.209112 IP 192.168.10.10 &gt; 192.168.20.20: ICMP echo request, id 5, seq 2, length 64
+2 packets captured
+2 packets received by filter
+0 packets dropped by kernel
+PING 192.168.20.20 (192.168.20.20) 56(84) bytes of data.
+
+--- 192.168.20.20 ping statistics ---
+2 packets transmitted, 0 received, 100% packet loss, time 1019ms
+Error: Network is unreachable.</code></div>
+  </div></div>
+  
+  <p class="prose">ping 不通时，大多数人只盯着「去」的方向。但一次 ping 是两条腿走路：ICMP echo request 去，echo reply 回来。回来那条腿走的是对方机器的路由表，这条路由叫回程路由（return route）。人话：你认识路去他家，不代表他知道怎么回你家。</p>
+    <p class="prose">核心事实：两台机器的路由表各自独立。R1 有到 R2 后面网段的路由，只保证 R1 能把包送过去；包到了对端之后怎么回来，取决于对端自己的表。所以路由器之间的静态路由永远是「成对配」的，配一半等于没配。</p>
+    <p class="prose">主机为什么不用操心回程：主机的默认网关兜住了一切——它把 reply 交给网关，剩下的事网关负责。所以主机只需要一条默认路由；而路由器必须知道每一片远端网段在哪。这就是「主机配网关、路由器配路由」这句话的来历。</p>
+    <p class="prose">典型拓扑：h1（192.168.10.10）— r1 — r2 — h2（192.168.20.20），中间用 10.0.0.0/30 互联。r1 上要有到 192.168.20.0/24 的路由（via 10.0.0.2），r2 上也要有到 192.168.10.0/24 的路由（via 10.0.0.1）。少任何一条，就只有单方向能走。</p>
+    <p class="prose">症状非常一致，认一次就够：ping 显示 100% packet loss，而且没有任何 ICMP 报错（不是 Destination Unreachable，是彻底没有回应）；在对端抓包能看到 echo request 进来，却看不到 reply 出去；TCP 连接停在 SYN-SENT，因为 SYN 到了、SYN,ACK 回不来。这三条一起出现，基本可以判定是回程缺失。</p>
+    <p class="prose">为什么是「静默丢弃」而不是报错：路由器拿不到匹配的路由时，只能把包丢掉；而丢包的人想通知你，那条通知自己也需要一条回程。所以「没有回应」本身就是回程问题的指纹——没有消息，往往比有消息更能说明问题。</p>
+    <p class="prose">定位三件套：在两端各跑一次 ip route get 对方的地址（缺的那边会直接报 Error: Network is unreachable.）；两端同时 tcpdump，看包到了哪、有没有出去；traceroute 两个方向各跑一次。traceroute 的原理是发 TTL 递增的包，靠路由器回的 ICMP 超时画出路径，所以它天然只画一个方向。</p>
+    <p class="prose">还有一种情况是「能通但不对称」：去的时候走 A 路，回来走 B 路，这叫不对称路由（asymmetric routing）。它不一定出错，但会让两端抓包对不上，也会让有状态的防火墙把回包当成非法连接丢掉。所以看到「连接建不起来但两边抓包都正常」，要想到这一层。</p>
+    <p class="prose">做实验最容易漏的一步：路由器必须开转发。Linux 默认不转发（net.ipv4.ip_forward=0），要 sysctl -w net.ipv4.ip_forward=1 打开。忘了开，包到了路由器就被丢掉，现象和缺路由几乎一样，所以排障时先确认这一项，再怀疑路由。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ping 是两条腿：request 去、reply 回，回程由对方的表决定</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>路由表各自独立：R1 有去 R2 的路由，不等于 R2 有回 R1 的路由</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>主机靠默认网关兜住回程，路由器必须为每片远端网段单独配回程</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>回程缺失的症状：100% 丢包且无 ICMP 报错、对端抓到 request 没有 reply、TCP 停在 SYN-SENT</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>路由器必须开 net.ipv4.ip_forward=1，否则包到手上就被丢，症状和缺路由一样</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>traceroute 只画一个方向；不对称路由会让两端抓包对不上</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="Error%3A%20Network%20is%20unreachable." data-explain="%E7%AD%94%E4%B8%8D%E5%87%BA%E6%9D%A5%E6%97%B6%20ip%20route%20get%20%E7%9B%B4%E6%8E%A5%E6%8A%A5%20Error%3A%20Network%20is%20unreachable.%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E6%88%91%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%E8%83%BD%E5%88%B0%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E7%9A%84%E8%B7%AF%E7%94%B1%E3%80%8D%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E8%BF%9E%E8%BE%93%E5%87%BA%E6%A0%BC%E5%BC%8F%E9%83%BD%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%9A%E6%AD%A3%E5%B8%B8%E6%97%B6%E6%89%93%E5%8D%B0%E4%B8%80%E8%A1%8C%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%A4%B1%E8%B4%A5%E6%97%B6%E5%8F%AA%E6%9C%89%E4%B8%80%E8%A1%8C%20Error%E3%80%82%E6%89%80%E4%BB%A5%E5%88%A4%E6%96%AD%E5%9B%9E%E7%A8%8B%E7%BC%BA%E5%A4%B1%E6%9C%80%E7%9C%81%E4%BA%8B%E7%9A%84%E5%8A%9E%E6%B3%95%E5%B0%B1%E6%98%AF%E5%9C%A8%E4%B8%A4%E7%AB%AF%E5%90%84%E6%95%B2%E4%B8%80%E6%AC%A1%20ip%20route%20get%E2%80%94%E2%80%94%E5%93%AA%E8%BE%B9%E6%8A%A5%E9%94%99%EF%BC%8C%E7%BC%BA%E7%9A%84%E8%B7%AF%E7%94%B1%E5%B0%B1%E5%9C%A8%E5%93%AA%E8%BE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">实验拓扑 h1—r1—r2—h2，r1 已经配了去 192.168.20.0/24 的路由，r2 上一片空白。在 r2 上执行下面这条命令，会打印什么？</div>
+  <pre class="ex-code"><code>sudo ip netns exec r2 ip route get 192.168.10.10</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>r2 的表里只有两片直连网段，去 192.168.10.0/24 没有任何条目，也没有默认路由。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E4%B8%80%E8%B7%AF%E9%80%90%E6%AE%B5%E8%B5%B0%E4%B8%80%E9%81%8D%EF%BC%9Ah1%20%E2%86%92%20%E7%BD%91%E5%85%B3%20r1%20%E2%86%92%20r1%20%E6%9C%89%E5%8E%BB%20192.168.20.0%2F24%20%E7%9A%84%E8%B7%AF%E7%94%B1%EF%BC%8C%E4%BA%A4%E7%BB%99%20r2%20%E2%86%92%20r2%20%E7%9B%B4%E8%BF%9E%20h2%EF%BC%8C%E9%80%81%E5%88%B0%20%E2%86%92%20h2%20%E6%8A%8A%20reply%20%E4%BA%A4%E7%BB%99%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%20r2%20%E2%86%92%20r2%20%E7%9A%84%E8%A1%A8%E9%87%8C%E6%97%A2%E6%B2%A1%E6%9C%89%20192.168.10.0%2F24%20%E4%B9%9F%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%EF%BC%8C%E5%8C%85%E8%A2%AB%E4%B8%A2%E6%8E%89%E3%80%82%E4%B8%A2%E5%9C%A8%E6%9C%80%E5%90%8E%E4%B8%80%E8%B7%B3%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%A2%E7%9A%84%E4%BA%BA%E4%B8%8D%E4%BC%9A%E5%8F%91%20ICMP%20%E9%80%9A%E7%9F%A5%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%80%9A%E7%9F%A5%E4%B9%9F%E5%9B%9E%E4%B8%8D%E5%8E%BB%E3%80%82%E4%BA%8E%E6%98%AF%20h1%20%E7%9C%8B%E5%88%B0%E7%9A%84%E5%B0%B1%E6%98%AF%20100%25%20%E4%B8%A2%E5%8C%85%E3%80%81%E9%9B%B6%E9%94%99%E8%AF%AF%E4%BF%A1%E6%81%AF%E2%80%94%E2%80%94%E8%BF%99%E6%9D%A1%E7%97%87%E7%8A%B6%E9%93%BE%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E8%AF%81%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只给 r1 配了「去 192.168.20.0/24 via 10.0.0.2」，r2 上一片空白。从 h1 ping h2 会怎样？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Arequest%20%E8%83%BD%E5%88%B0%20h2%EF%BC%8Creply%20%E4%BA%A4%E7%BB%99%20r2%20%E4%B9%8B%E5%90%8E%E8%A2%AB%E4%B8%A2%E6%8E%89%EF%BC%8C%E8%80%8C%E4%B8%A2%E5%8C%85%E7%9A%84%E4%BA%BA%E8%BF%9E%E9%80%9A%E7%9F%A5%E9%83%BD%E5%8F%91%E4%B8%8D%E5%9B%9E%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>100% 丢包，而且没有任何 ICMP 报错，因为 reply 在 r2 上找不到回来的路</span>
+      </button><button class="opt" data-ok="0" data-why="r1%20%E5%8F%AA%E7%9F%A5%E9%81%93%E3%80%8C%E5%8E%BB%E3%80%8D%EF%BC%8C%E5%9B%9E%E6%9D%A5%E6%98%AF%20r2%20%E7%9A%84%E4%BA%8B%EF%BC%9B%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%9A%84%E8%A1%A8%E4%BA%92%E4%B8%8D%E5%B9%B2%E6%B6%89%EF%BC%8C%E9%85%8D%E4%B8%80%E5%8D%8A%E7%AD%89%E4%BA%8E%E6%B2%A1%E9%85%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>能通，因为 r1 已经知道怎么去了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%A5%E9%94%99%E4%B9%9F%E8%A6%81%E8%B5%B0%E5%9B%9E%E7%A8%8B%EF%BC%8C%E5%9B%9E%E7%A8%8B%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%97%B6%E8%BF%9E%E6%8A%A5%E9%94%99%E9%83%BD%E5%9B%9E%E4%B8%8D%E6%9D%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E5%BD%BB%E5%BA%95%E6%B2%A1%E6%9C%89%E5%9B%9E%E5%BA%94%E3%80%82">
+        <span class="k">C</span>
+        <span>通不了，h1 会收到 Destination Unreachable</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%8D%E6%98%AF%E6%80%A7%E8%83%BD%E9%97%AE%E9%A2%98%E8%80%8C%E6%98%AF%E6%96%B9%E5%90%91%E9%97%AE%E9%A2%98%EF%BC%9A%E5%8C%85%E5%9C%A8%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%AA%E6%96%B9%E5%90%91%E4%B8%8A%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%87%BA%E8%B7%AF%EF%BC%8C%E6%85%A2%E5%92%8C%E4%B8%8D%E9%80%9A%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>能通，只是速度会变慢</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2210.0.0.1%22%5D" data-explain="%E8%BF%99%E4%B8%80%E6%9D%A1%E5%B0%B1%E6%98%AF%E5%9B%9E%E7%A8%8B%E7%9A%84%E5%8F%A6%E4%B8%80%E5%8D%8A%EF%BC%9Ar1%20%E4%B8%8A%E9%82%A3%E6%9D%A1%20via%2010.0.0.2%20%E8%B4%9F%E8%B4%A3%E5%8E%BB%EF%BC%8Cr2%20%E4%B8%8A%E8%BF%99%E6%9D%A1%20via%2010.0.0.1%20%E8%B4%9F%E8%B4%A3%E5%9B%9E%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%87%91%E9%BD%90%E6%89%8D%E7%AE%97%E5%8F%8C%E5%90%91%E3%80%82%E5%A1%AB%E9%94%99%E6%88%90%2010.0.0.2%EF%BC%88%E4%B9%9F%E5%B0%B1%E6%98%AF%20r2%20%E8%87%AA%E5%B7%B1%EF%BC%89%E6%97%B6%E5%8C%85%E4%BC%9A%E8%A2%AB%E4%BA%A4%E5%9B%9E%E7%BB%99%E8%87%AA%E5%B7%B1%EF%BC%8C%E8%B7%AF%E7%94%B1%E7%9C%8B%E7%9D%80%E5%AF%B9%E3%80%81%E8%BF%9E%E9%80%9A%E6%80%A7%E7%85%A7%E6%A0%B7%E6%B2%A1%E6%9C%89%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E9%85%8D%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E7%94%A8%20ip%20route%20get%20%E5%8A%A0%E5%8F%8C%E5%90%91%20ping%20%E9%AA%8C%E4%B8%80%E9%81%8D%EF%BC%8C%E5%85%89%E7%9C%8B%E8%A1%A8%E9%87%8C%E3%80%8C%E6%9C%89%E8%BF%99%E4%B8%80%E8%A1%8C%E3%80%8D%E4%B8%8D%E7%AE%97%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 r2 上补上回程路由，让 h2 的包能回到 192.168.10.0/24。r2 的邻居是 r1 的 10.0.0.1。横线处填下一跳地址。</div>
+  <pre class="ex-code"><code>sudo ip netns exec r2 ip route add 192.168.10.0/24 via ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>下一跳是「这条链路上对面那台机器」的地址，不是自己那一个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%86%99%E5%9C%A8%E5%AE%BF%E4%B8%BB%E6%9C%BA%E4%B8%8A%EF%BC%8C%E8%80%8C%E5%AE%BF%E4%B8%BB%E6%9C%BA%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%2010.0.0.0%2F30%20%E8%BF%99%E4%B8%AA%E7%BD%91%E6%AE%B5%EF%BC%88%E9%82%A3%E4%B8%A4%E6%A0%B9%E7%BA%BF%E9%83%BD%E5%9C%A8%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E9%87%8C%EF%BC%89%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%8B%E4%B8%80%E8%B7%B3%2010.0.0.1%20%E4%B8%8D%E5%8F%AF%E8%BE%BE%EF%BC%8C%E5%86%85%E6%A0%B8%E6%8B%92%E7%BB%9D%E5%AE%89%E8%A3%85%E3%80%82%E5%8A%A0%E4%B8%8A%20ip%20netns%20exec%20r2%20%E5%89%8D%E7%BC%80%EF%BC%8C%E5%91%BD%E4%BB%A4%E6%89%8D%E4%BC%9A%E5%9C%A8%20r2%20%E7%9A%84%E7%BD%91%E7%BB%9C%E6%A0%88%E9%87%8C%E6%89%A7%E8%A1%8C%EF%BC%8C%E9%82%A3%E6%97%B6%2010.0.0.1%20%E5%B0%B1%E5%9C%A8%20r2%20%E7%9A%84%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%E4%B8%8A%EF%BC%8C%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E3%80%82%E8%BF%99%E7%B1%BB%E3%80%8C%E6%95%B2%E9%94%99%E5%9C%B0%E6%96%B9%E3%80%8D%E7%9A%84%E9%94%99%E5%9C%A8%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E5%92%8C%E5%AE%B9%E5%99%A8%E9%87%8C%E6%9E%81%E5%B8%B8%E8%A7%81%EF%BC%8C%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%E5%8F%88%E5%BE%88%E5%83%8F%E3%80%8C%E5%9C%B0%E5%9D%80%E5%86%99%E9%94%99%E4%BA%86%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%BB%E6%88%90%E5%85%88%E7%A1%AE%E8%AE%A4%E6%8F%90%E7%A4%BA%E7%AC%A6%E3%80%81%E5%85%88%20ip%20netns%20list%20%E7%9A%84%E4%B9%A0%E6%83%AF%E8%83%BD%E7%9C%81%E5%BE%88%E5%A4%9A%E6%97%B6%E9%97%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事想在 r2 里加回程路由，命令却敲在了宿主机上（没进 r2 的网络空间），回一句 Error: Nexthop has invalid gateway.。修好它。</div>
+  <pre class="ex-code"><code>sudo ip route add 192.168.10.0/24 via 10.0.0.1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip netns exec r2 ip route add 192.168.10.0/24 via 10.0.0.1</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E5%AE%9A%E4%BE%9D%E6%8D%AE%E6%98%AF%E3%80%8C%E5%93%AA%E4%B8%80%E6%AE%B5%E5%81%9A%E6%88%90%E4%BA%86%E3%80%81%E5%93%AA%E4%B8%80%E6%AE%B5%E6%B2%A1%E5%81%9A%E6%88%90%E3%80%8D%EF%BC%9ASYN%20%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%AF%B9%E7%AB%AF%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9F%A5%E8%B7%AF%E7%94%B1%E3%80%81ARP%E3%80%81%E8%B7%A8%E7%BD%91%E6%AE%B5%E8%BD%AC%E5%8F%91%E3%80%81%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%E6%8A%95%E9%80%92%E5%85%A8%E9%83%BD%E6%88%90%E5%8A%9F%EF%BC%9BSYN%2CACK%20%E6%B2%A1%E5%9B%9E%E6%9D%A5%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%AF%B9%E7%AB%AF%E5%88%B0%E6%9C%AC%E6%9C%BA%E8%BF%99%E4%B8%AA%E6%96%B9%E5%90%91%E4%B8%8D%E9%80%9A%E2%80%94%E2%80%94%E5%8F%AF%E8%83%BD%E5%AF%B9%E7%AB%AF%E6%B2%A1%E6%9C%89%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%E3%80%81%E4%B8%AD%E9%97%B4%E6%9C%89%E9%9D%9E%E5%AF%B9%E7%A7%B0%E7%AD%96%E7%95%A5%E3%80%81%E6%88%96%E8%80%85%E9%98%B2%E7%81%AB%E5%A2%99%E5%8F%AA%E6%94%BE%E8%A1%8C%E4%BA%86%E4%B8%80%E4%B8%AA%E6%96%B9%E5%90%91%E3%80%82%E8%A7%A3%E5%86%B3%E5%8A%9E%E6%B3%95%E4%B8%8D%E6%98%AF%E5%9C%A8%E6%9C%AC%E6%9C%BA%E9%87%8D%E8%A3%85%E6%B5%8F%E8%A7%88%E5%99%A8%EF%BC%8C%E8%80%8C%E6%98%AF%E5%88%B0%E5%AF%B9%E7%AB%AF%20ip%20route%20get%20%E6%9C%AC%E6%9C%BA%E5%9C%B0%E5%9D%80%E3%80%81%E7%9C%8B%E5%AE%83%E7%9A%84%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%E3%80%81%E6%9F%A5%E5%8D%95%E5%90%91%E7%AD%96%E7%95%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户说网页打不开。抓包显示：本机反复发 SYN 到 443，对端机器上也能抓到这些 SYN，但一个 SYN,ACK 都没有；ss 里状态是 SYN-SENT。最可能是哪一类问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ASYN%20%E8%83%BD%E5%88%B0%E3%80%81%E5%9B%9E%E4%B8%8D%E6%9D%A5%EF%BC%8C%E6%AD%A3%E6%98%AF%E5%8D%95%E5%90%91%E5%8F%AF%E8%BE%BE%E7%9A%84%E6%8C%87%E7%BA%B9%EF%BC%8C%E4%B8%8E%E7%BC%BA%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%E6%88%96%E4%B8%AD%E9%97%B4%E5%8D%95%E5%90%91%E4%B8%A2%E5%BC%83%E4%B8%80%E8%87%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>对端的回程方向缺路由或被丢，SYN 到了但 SYN,ACK 回不来</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E5%8F%91%E5%87%BA%20SYN%20%E8%AF%B4%E6%98%8E%20IP%20%E6%97%A9%E5%B0%B1%E6%8B%BF%E5%88%B0%E4%BA%86%EF%BC%8CDNS%20%E5%9C%A8%E8%BF%99%E4%B8%80%E6%AD%A5%E4%B9%8B%E5%89%8D%E5%B0%B1%E5%B7%B2%E7%BB%8F%E6%88%90%E5%8A%9F%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>DNS 解析失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%E6%97%B6%20SYN%20%E6%A0%B9%E6%9C%AC%E5%87%BA%E4%B8%8D%E4%BA%86%E6%9C%AC%E6%9C%BA%EF%BC%8C%E5%AF%B9%E7%AB%AF%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%8A%93%E5%88%B0%E5%AE%83%E3%80%82">
+        <span class="k">C</span>
+        <span>本机没有默认网关</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%81%E4%B9%A6%E8%A6%81%E5%88%B0%20TLS%20%E6%8F%A1%E6%89%8B%E6%89%8D%E7%94%A8%E5%BE%97%E4%B8%8A%EF%BC%8C%E8%80%8C%20TLS%20%E5%BB%BA%E7%AB%8B%E5%9C%A8%20TCP%20%E8%BF%9E%E4%B8%8A%E4%B9%8B%E5%90%8E%EF%BC%8C%E7%8E%B0%E5%9C%A8%E6%8F%A1%E6%89%8B%E9%83%BD%E8%BF%98%E6%B2%A1%E5%AE%8C%E6%88%90%E3%80%82">
+        <span class="k">D</span>
+        <span>服务器证书过期</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%201%20%E8%B7%B3%E6%89%93%E5%8D%B0%20192.168.10.1%EF%BC%88r1%20%E7%9A%84%E5%85%A5%E5%8F%A3%E5%9C%B0%E5%9D%80%EF%BC%89%EF%BC%8C%E4%BB%8E%E7%AC%AC%202%20%E8%B7%B3%E5%BC%80%E5%A7%8B%E5%85%A8%E6%98%AF%E6%98%9F%E5%8F%B7%20*%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%8E%A2%E6%B5%8B%E5%8C%85%E8%83%BD%E8%BF%87%E5%8E%BB%E3%80%81%E5%9B%9E%E5%8C%85%E8%BF%87%E4%B8%8D%E6%9D%A5" data-explain="traceroute%20%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E5%8F%91%20TTL%20%E4%BB%8E%201%20%E9%80%92%E5%A2%9E%E7%9A%84%E5%8C%85%EF%BC%9ATTL%20%E5%87%8F%E5%88%B0%200%20%E6%97%B6%E8%B7%AF%E7%94%B1%E5%99%A8%E5%9B%9E%E4%B8%80%E4%B8%AA%20ICMP%20time%20exceeded%EF%BC%8C%E5%AE%83%E5%B0%B1%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%80%E8%B7%B3%E6%98%AF%E8%B0%81%E3%80%82%E7%AC%AC%E4%B8%80%E8%B7%B3%E6%98%AF%20r1%EF%BC%8C%E8%80%8C%20r1%20%E5%88%B0%20h1%20%E6%98%AF%E7%9B%B4%E8%BF%9E%EF%BC%8C%E5%9B%9E%E5%8C%85%E6%B2%A1%E6%9C%89%E9%9A%9C%E7%A2%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E8%83%BD%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%9B%E5%86%8D%E5%BE%80%E5%90%8E%E6%8E%A2%E6%B5%8B%E5%8C%85%E8%83%BD%E5%88%B0%E8%BE%BE%20h2%EF%BC%8C%E4%BD%86%20h2%20%E5%BE%80%E5%9B%9E%E5%8F%91%E7%9A%84%E5%8C%85%E8%A6%81%E7%BB%8F%E8%BF%87%20r2%EF%BC%8C%E8%80%8C%20r2%20%E6%B2%A1%E6%9C%89%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%97%A2%E6%B2%A1%E6%9C%89%E8%B6%85%E6%97%B6%E9%80%9A%E7%9F%A5%E4%B9%9F%E6%B2%A1%E6%9C%89%E7%AB%AF%E5%8F%A3%E4%B8%8D%E5%8F%AF%E8%BE%BE%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%8F%AA%E5%89%A9%E6%98%9F%E5%8F%B7%E3%80%82%E8%BF%99%E4%B9%9F%E8%AF%B4%E6%98%8E%E4%BA%86%20traceroute%20%E7%9A%84%E5%B1%80%E9%99%90%EF%BC%9A%E5%AE%83%E5%8F%AA%E7%94%BB%E4%B8%80%E4%B8%AA%E6%96%B9%E5%90%91%EF%BC%8C%E5%9B%9E%E7%A8%8B%E9%97%AE%E9%A2%98%E4%BC%9A%E8%AE%A9%E6%95%B4%E6%AE%B5%E5%8F%98%E6%98%9F%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">回程还没修好。在 h1 上跑 traceroute（默认 UDP 探测），第一跳会打印什么？从第二跳开始会是什么样？</div>
+  <pre class="ex-code"><code>sudo ip netns exec h1 traceroute -n 192.168.20.20</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>traceroute 靠每一跳的路由器回 ICMP 超时来判断这一跳是谁，回程不通的地方就没有回应。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>手工配静态路由：加、删、查，以及为什么重启就没了</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code># 1 加一条去 192.168.20.0/24 的静态路由，下一跳 10.0.0.2
+sudo ip route add 192.168.20.0/24 via 10.0.0.2 dev eth0
+
+# 2 成功时没有任何输出，所以换个方式确认它在不在
+ip route show 192.168.20.0/24
+
+# 3 问内核这次到底走哪条
+ip route get 192.168.20.20
+
+# 4 真的能通吗
+ping -c 2 192.168.20.20</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>192.168.20.0/24 via 10.0.0.2 dev eth0
+192.168.20.20 via 10.0.0.2 dev eth0 src 10.0.0.1 uid 1000
+PING 192.168.20.20 (192.168.20.20) 56(84) bytes of data.
+64 bytes from 192.168.20.20: icmp_seq=1 ttl=63 time=0.412 ms
+64 bytes from 192.168.20.20: icmp_seq=2 ttl=63 time=0.398 ms
+
+--- 192.168.20.20 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+rtt min/avg/max/mdev = 0.398/0.405/0.412/0.007 ms</code></div>
+  </div></div>
+  
+  <p class="prose">静态路由（static route）是人手工写进表、不会自己变化的条目。人话：你用命令钉进去一句「去某个网段，走这条线」。它适合结构简单、目标明确、需要精确控制的场合：出口默认路由、分支办公室、临时绕行、实验环境。</p>
+    <p class="prose">加一条：ip route add &lt;网段&gt; via &lt;下一跳&gt; [dev &lt;网卡&gt;] [metric &lt;数字&gt;]。成功时它一个字都不打印，直接回到提示符——Unix 的老规矩：没消息就是好消息。所以「什么都没输出」不等于失败，要另找办法确认。</p>
+    <p class="prose">删一条：ip route del &lt;网段&gt; [via &lt;下一跳&gt;]。删除时要和当初加的那条对得上（前缀一致）；对不上会回 RTNETLINK answers: No such process，意思是「表里没有这一条」，通常是你把前缀或掩码记错了。</p>
+    <p class="prose">改一条：change 要求条目已经存在（不存在就报 No such process），replace 是「有就换、没有就建」。日常脚本里用 replace 更稳，因为它对「第一次跑」和「重复跑」都成立，这叫幂等。</p>
+    <p class="prose">直连路由不用你加：给网卡配上 IP 的那一刻，内核自动生成一条 scope link 的直连路由（proto kernel）。你手工加的永远是非直连的远端网段——这也是判断「这行是谁加的」最直接的办法。</p>
+    <p class="prose">下一跳受阻就加不进去（上一节讲过）：Error: Nexthop has invalid gateway. 是 ip route add 最常见的拒绝方式。另两种常见拒绝是 RTNETLINK answers: File exists（同前缀同 metric 已经有一条，add 不肯覆盖）和 RTNETLINK answers: Network is unreachable（老版本 iproute2 对不可达下一跳的说法）。</p>
+    <p class="prose">查条目：ip route show &lt;网段&gt; 看这一条在不在；ip route get &lt;IP&gt; 看这次实际选谁；ip route show match &lt;IP&gt; 把可能匹配的几行都列出来（按前缀从长到短），适合核对「到底有几条路在抢同一个地址」。</p>
+    <p class="prose">验证一条新路由，按这个顺序走就不会漏：ip route get 确认选中 → ping 目标确认能通 → 不通就在两端抓包，看是「去没到」还是「回没回」。只看 ip route show 里「有了」就以为通了，是最常见的误判。</p>
+    <p class="prose">持久化：ip route add 改的只是内存里的表，重启、网卡重连、NetworkManager 重新应用配置，都可能让它消失。要长期生效必须写进配置：Ubuntu 用 netplan 的 routes 段，NetworkManager 用 nmcli 的 ipv4.routes，老式 Debian 写 /etc/network/interfaces 里配 up ip route add。写进去之后这些条目会在网卡起来时被下发，表里显示为 proto static，回头查也方便。</p>
+    <p class="prose">静态路由的根本代价：它不会自愈。链路断了，条目还老老实实待在表里，包被黑洞吞掉，直到有人发现并手工改。这就是大网络最终都会转向动态路由的原因（下一课 N07 的内容）。所以静态路由不是「落后」，它是「你愿意用人工成本换可控性」。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip route add 成功时不打印任何东西，验证要另敲 show 或 get</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>删用 del，改已有用 change，有就换没有就建用 replace（脚本里更稳）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>直连路由由内核自动生成（proto kernel），手工加的永远是远端网段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>add 的三种常见拒绝：Nexthop has invalid gateway、File exists、Network is unreachable</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip route add 只改内存，重启或网卡重连就丢，长期生效要写 netplan / nmcli / interfaces</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>静态路由不会自愈，链路断了条目还在，包被静默丢弃</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%88%E6%88%90%E5%8A%9F%E6%97%B6%E6%97%A0%E8%BE%93%E5%87%BA%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%9B%9E%E5%88%B0%E6%8F%90%E7%A4%BA%E7%AC%A6%EF%BC%89" data-explain="ip%20route%20add%20%E6%88%90%E5%8A%9F%E6%97%B6%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E8%BE%93%E5%87%BA%EF%BC%8C%E8%BF%99%E6%98%AF%E6%AD%A3%E5%B8%B8%E8%A1%8C%E4%B8%BA%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%91%BD%E4%BB%A4%E6%B2%A1%E6%89%A7%E8%A1%8C%E3%80%82%E6%83%B3%E7%A1%AE%E8%AE%A4%E5%B0%B1%E6%9F%A5%EF%BC%9Aip%20route%20show%2010.30.0.0%2F16%20%E7%9C%8B%E6%9D%A1%E7%9B%AE%E5%9C%A8%E4%B8%8D%E5%9C%A8%EF%BC%8Cip%20route%20get%2010.30.0.5%20%E7%9C%8B%E5%AE%83%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E9%80%89%E4%B8%AD%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%87%A1%E6%98%AF%E6%9C%89%E8%BE%93%E5%87%BA%E7%9A%84%E5%9F%BA%E6%9C%AC%E9%83%BD%E6%98%AF%E6%9F%90%E7%A7%8D%E6%8B%92%E7%BB%9D%EF%BC%9AError%3A%20Nexthop%20has%20invalid%20gateway.%E3%80%81RTNETLINK%20answers%3A%20File%20exists%E3%80%81RTNETLINK%20answers%3A%20No%20such%20process%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E6%B2%A1%E6%B6%88%E6%81%AF%E3%80%8D%E5%92%8C%E3%80%8C%E6%9C%89%E6%B6%88%E6%81%AF%E3%80%8D%E8%A6%81%E5%88%86%E5%BC%80%E7%90%86%E8%A7%A3%EF%BC%8C%E5%88%AB%E6%8A%8A%E6%88%90%E5%8A%9F%E5%BD%93%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令执行成功之后，屏幕上会显示什么？</div>
+  <pre class="ex-code"><code>sudo ip route add 10.30.0.0/16 via 192.168.1.2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Unix 传统：成功不说话，失败才出声。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="add%20%E6%98%AF%E3%80%8C%E5%8F%AA%E5%87%86%E6%96%B0%E5%A2%9E%E3%80%8D%EF%BC%9A%E8%A1%A8%E9%87%8C%E5%B7%B2%E7%BB%8F%E6%9C%89%E5%90%8C%E5%89%8D%E7%BC%80%E5%90%8C%20metric%20%E7%9A%84%E6%9D%A1%E7%9B%AE%E6%97%B6%E5%AE%83%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%8A%A5%20RTNETLINK%20answers%3A%20File%20exists%EF%BC%8C%E8%BF%99%E6%A0%B7%E8%83%BD%E9%98%B2%E6%AD%A2%E4%BD%A0%E6%97%A0%E6%84%8F%E4%B8%AD%E8%A6%86%E7%9B%96%E5%88%AB%E4%BA%BA%E7%9A%84%E9%85%8D%E7%BD%AE%E3%80%82replace%20%E6%98%AF%E3%80%8C%E6%9C%89%E5%88%99%E6%8D%A2%E4%B9%8B%E3%80%81%E6%97%A0%E5%88%99%E5%8A%A0%E4%B9%8B%E3%80%8D%EF%BC%8C%E5%90%8C%E4%B8%80%E6%AE%B5%E5%91%BD%E4%BB%A4%E8%B7%91%E5%8D%81%E9%81%8D%E7%BB%93%E6%9E%9C%E4%B8%80%E6%A0%B7%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E5%B9%82%E7%AD%89%E3%80%82%E5%86%99%E8%87%AA%E5%8A%A8%E5%8C%96%E8%84%9A%E6%9C%AC%E6%97%B6%E4%BC%98%E5%85%88%E7%94%A8%20replace%EF%BC%8C%E6%89%8B%E5%B7%A5%E8%B0%83%E8%AF%95%E6%97%B6%E7%94%A8%20add%20%E6%9B%B4%E5%AE%89%E5%85%A8%E2%80%94%E2%80%94%E5%AE%83%E4%BC%9A%E6%8A%8A%E4%BD%A0%E3%80%8C%E5%85%B6%E5%AE%9E%E5%B7%B2%E7%BB%8F%E6%9C%89%E4%BA%86%E3%80%8D%E8%BF%99%E4%BB%B6%E4%BA%8B%E5%BD%93%E5%9C%BA%E5%96%8A%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ip route replace 和 ip route add 的区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E8%AE%A9%20replace%20%E8%83%BD%E5%AE%89%E5%85%A8%E5%9C%B0%E9%87%8D%E5%A4%8D%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E8%84%9A%E6%9C%AC%E9%87%8C%E6%9B%B4%E5%B8%B8%E7%94%A8%E5%AE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>replace 有就换、没有就新建；add 遇到同前缀同 metric 的条目会直接报 File exists</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A1%8C%E4%B8%BA%E4%B8%8D%E5%90%8C%EF%BC%9Aadd%20%E9%81%87%E5%88%B0%E5%B7%B2%E6%9C%89%E6%9D%A1%E7%9B%AE%E4%BC%9A%E6%8B%92%E7%BB%9D%EF%BC%8Creplace%20%E4%BC%9A%E6%9B%BF%E6%8D%A2%E6%8E%89%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%A4%E4%B8%AA%E5%AD%90%E5%91%BD%E4%BB%A4%E9%83%BD%E5%AD%98%E5%9C%A8%E7%9A%84%E7%90%86%E7%94%B1%E3%80%82">
+        <span class="k">B</span>
+        <span>没有区别，两个是完全同义的写法</span>
+      </button><button class="opt" data-ok="0" data-why="replace%20%E4%BC%9A%E6%8C%89%E4%BD%A0%E7%BB%99%E7%9A%84%E6%96%B0%E5%8F%82%E6%95%B0%E6%95%B4%E4%BD%93%E6%9B%BF%E6%8D%A2%E8%BF%99%E6%9D%A1%E8%B7%AF%E7%94%B1%EF%BC%8C%E4%B8%8B%E4%B8%80%E8%B7%B3%E4%B8%80%E8%B5%B7%E5%8F%98%E3%80%82">
+        <span class="k">C</span>
+        <span>replace 只改 metric，不动下一跳</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E9%83%BD%E5%8F%AA%E6%94%B9%E5%86%85%E6%A0%B8%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E8%A1%A8%EF%BC%9B%E5%86%99%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E6%98%AF%E5%8F%A6%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%88netplan%E3%80%81nmcli%E3%80%81interfaces%EF%BC%89%E3%80%82">
+        <span class="k">D</span>
+        <span>add 会写进配置文件，replace 只改内存</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22del%22%2C%22delete%22%5D" data-explain="del%EF%BC%88%E4%B9%9F%E8%83%BD%E5%86%99%E6%88%90%20delete%EF%BC%89%E6%8C%89%E3%80%8C%E5%89%8D%E7%BC%80%20%2B%20%E4%B8%8B%E4%B8%80%E8%B7%B3%E3%80%8D%E5%8C%B9%E9%85%8D%E8%A6%81%E5%88%A0%E7%9A%84%E6%9D%A1%E7%9B%AE%E3%80%82%E5%8F%AA%E5%86%99%E5%89%8D%E7%BC%80%E6%97%B6%EF%BC%8C%E5%A6%82%E6%9E%9C%E8%A1%A8%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%E5%90%8C%E5%89%8D%E7%BC%80%E7%9A%84%E8%B7%AF%E7%94%B1%E4%B9%9F%E8%83%BD%E5%88%A0%E6%8E%89%EF%BC%8C%E4%BD%86%E6%9C%89%E5%A4%9A%E6%9D%A1%E5%90%8C%E5%89%8D%E7%BC%80%E4%B8%8D%E5%90%8C%E4%B8%8B%E4%B8%80%E8%B7%B3%E6%97%B6%E5%B0%B1%E4%BC%9A%E5%88%A0%E9%94%99%E6%88%96%E6%8A%A5%E9%94%99%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B8%A6%E4%B8%8A%20via%20%E6%9B%B4%E7%A8%B3%E3%80%82%E5%88%A0%E5%AE%8C%E5%90%8C%E6%A0%B7%E6%B2%A1%E6%9C%89%E8%BE%93%E5%87%BA%EF%BC%8C%E8%A6%81%E7%94%A8%20ip%20route%20show%2010.30.0.0%2F16%20%E7%A1%AE%E8%AE%A4%E5%88%97%E8%A1%A8%E5%8F%98%E7%A9%BA%E2%80%94%E2%80%94%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E7%9A%84%E7%A9%BA%E8%BE%93%E5%87%BA%E8%A1%A8%E7%A4%BA%E3%80%8C%E5%B7%B2%E7%BB%8F%E6%B2%A1%E6%9C%89%E4%BA%86%E3%80%8D%EF%BC%8C%E5%92%8C%E5%8A%A0%E8%B7%AF%E7%94%B1%E6%97%B6%E7%9A%84%E3%80%8C%E7%A9%BA%E8%BE%93%E5%87%BA%E8%A1%A8%E7%A4%BA%E6%88%90%E5%8A%9F%E3%80%8D%E7%9C%8B%E7%9D%80%E4%B8%80%E6%A0%B7%E3%80%81%E6%84%8F%E6%80%9D%E7%9B%B8%E5%8F%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AF%8F%E6%9D%A1%E5%91%BD%E4%BB%A4%E9%83%BD%E8%A6%81%E9%85%8D%E4%B8%80%E6%9D%A1%20show%20%E6%9D%A5%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把刚才加的那条 10.30.0.0/16（下一跳 192.168.1.2）删掉，横线处填子命令。</div>
+  <pre class="ex-code"><code>sudo ip route ____ 10.30.0.0/16 via 192.168.1.2</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>delete 的缩写，三个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="No%20such%20process%20%E5%9C%A8%E8%BF%99%E9%87%8C%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%E4%BD%A0%E8%A6%81%E5%88%A0%E7%9A%84%E8%BF%99%E4%B8%80%E6%9D%A1%E3%80%8D%E3%80%82%E5%8E%9F%E5%9B%A0%E6%98%AF%E5%89%8D%E7%BC%80%E5%86%99%E9%94%99%E4%BA%86%EF%BC%9A%E5%8A%A0%E8%BF%9B%E5%8E%BB%E7%9A%84%E6%98%AF%20%2F16%EF%BC%8C%E5%88%A0%E7%9A%84%E6%97%B6%E5%80%99%E5%86%99%E6%88%90%E4%BA%86%20%2F24%EF%BC%8C%E5%86%85%E6%A0%B8%E6%8C%89%20%2F24%20%E5%8E%BB%E5%8C%B9%E9%85%8D%E5%BD%93%E7%84%B6%E6%89%BE%E4%B8%8D%E5%88%B0%E3%80%82%2F16%20%E5%92%8C%20%2F24%20%E5%B7%AE%208%20%E4%BD%8D%EF%BC%8C%E8%A6%86%E7%9B%96%E8%8C%83%E5%9B%B4%E5%B7%AE%20256%20%E5%80%8D%EF%BC%8C%E8%BF%99%E4%B8%8D%E6%98%AF%E7%AC%94%E8%AF%AF%E7%BA%A7%E5%88%AB%E7%9A%84%E5%B0%8F%E4%BA%8B%E2%80%94%E2%80%94%E8%B7%AF%E7%94%B1%E8%A1%A8%E9%87%8C%E4%B8%80%E4%B8%AA%E9%94%99%E4%BD%8D%E7%9A%84%E6%8E%A9%E7%A0%81%EF%BC%8C%E8%83%BD%E8%AE%A9%E4%B8%80%E6%95%B4%E7%89%87%E5%9C%B0%E5%9D%80%E8%B5%B0%E9%94%99%E5%87%BA%E5%8F%A3%E3%80%82%E6%89%80%E4%BB%A5%E5%88%A0%E4%B9%8B%E5%89%8D%E5%85%88%20ip%20route%20show%20%E5%89%8D%E7%BC%80%20%E7%9C%8B%E4%B8%80%E7%9C%BC%E5%8E%9F%E6%96%87%EF%BC%8C%E5%A4%8D%E5%88%B6%E7%B2%98%E8%B4%B4%E6%AF%94%E6%89%8B%E6%89%93%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事想把表里那条 10.30.0.0/16 删掉，命令回一句 RTNETLINK answers: No such process。表里那条确实还在。请修好这条命令。</div>
+  <pre class="ex-code"><code>sudo ip route del 10.30.0.0/24 via 192.168.1.2</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip route del 10.30.0.0/16 via 192.168.1.2</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ip%20route%20add%20%E6%94%B9%E7%9A%84%E6%98%AF%E8%BF%90%E8%A1%8C%E4%B8%AD%E7%9A%84%E5%86%85%E6%A0%B8%E8%B7%AF%E7%94%B1%E8%A1%A8%EF%BC%8C%E5%AE%83%E6%98%AF%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%9B%E9%87%8D%E5%90%AF%E3%80%81%E7%BD%91%E5%8D%A1%E9%87%8D%E8%BF%9E%E3%80%81NetworkManager%20%E9%87%8D%E6%96%B0%E5%BA%94%E7%94%A8%E9%85%8D%E7%BD%AE%EF%BC%8C%E9%83%BD%E5%8F%AF%E8%83%BD%E6%8A%8A%E5%AE%83%E6%B8%85%E6%8E%89%E3%80%82%E8%BF%99%E4%B8%8D%E6%98%AF%20bug%EF%BC%8C%E6%98%AF%E5%88%86%E5%B7%A5%EF%BC%9A%E5%86%85%E6%A0%B8%E5%8F%AA%E7%AE%A1%E6%AD%A4%E5%88%BB%E7%9A%84%E8%A1%A8%EF%BC%8C%E6%8C%81%E4%B9%85%E5%8C%96%E4%BA%A4%E7%BB%99%E7%B3%BB%E7%BB%9F%E7%9A%84%E7%BD%91%E7%BB%9C%E9%85%8D%E7%BD%AE%E3%80%82Ubuntu%20%E5%86%99%20netplan%20%E7%9A%84%20routes%20%E6%AE%B5%EF%BC%8CNetworkManager%20%E7%94%A8%20nmcli%20con%20mod%20%E5%BE%80%20ipv4.routes%20%E9%87%8C%E8%BF%BD%E5%8A%A0%EF%BC%8C%E8%80%81%E5%BC%8F%20Debian%20%E5%86%99%E5%9C%A8%20%2Fetc%2Fnetwork%2Finterfaces%E3%80%82%E5%86%99%E5%A5%BD%E4%B9%8B%E5%90%8E%E8%A1%A8%E9%87%8C%E7%9A%84%20proto%20%E4%BC%9A%E6%98%BE%E7%A4%BA%20static%EF%BC%8C%E4%B9%9F%E6%96%B9%E4%BE%BF%E4%BD%A0%E5%9B%9E%E5%A4%B4%E7%A1%AE%E8%AE%A4%E3%80%8C%E8%BF%99%E6%9D%A1%E6%98%AF%E4%B8%8D%E6%98%AF%E9%85%8D%E7%BD%AE%E4%B8%8B%E5%8F%91%E7%9A%84%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 ip route add 加好的静态路由，服务器重启之后不见了。为什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Anetplan%20%E7%9A%84%20routes%E3%80%81nmcli%20%E7%9A%84%20ipv4.routes%E3%80%81interfaces%20%E9%87%8C%E7%9A%84%20up%20ip%20route%20add%20%E6%89%8D%E6%98%AF%E6%8C%81%E4%B9%85%E5%8C%96%E7%9A%84%E4%BD%8D%E7%BD%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>ip route add 只改内核内存里的表，重启就会重建，要长期生效得写进配置文件</span>
+      </button><button class="opt" data-ok="0" data-why="DHCP%20%E5%8F%AA%E4%B8%8B%E5%8F%91%E8%87%AA%E5%B7%B1%E7%9A%84%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%8E%BB%E5%88%A0%E4%BD%A0%E6%89%8B%E5%B7%A5%E5%8A%A0%E7%9A%84%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E3%80%82">
+        <span class="k">B</span>
+        <span>因为这条路由被 DHCP 服务器删掉了</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%80%81%E5%8C%96%E6%98%AF%E5%8A%A8%E6%80%81%E8%B7%AF%E7%94%B1%E5%8D%8F%E8%AE%AE%E5%92%8C%E9%82%BB%E5%B1%85%E7%BC%93%E5%AD%98%E7%9A%84%E6%9C%BA%E5%88%B6%EF%BC%8C%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E6%B2%A1%E6%9C%89%E5%88%B0%E6%9C%9F%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">C</span>
+        <span>因为静态路由有老化时间，到期自动清除</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%85%E6%A0%B8%E7%A1%AE%E5%AE%9E%E4%B8%8D%E7%AE%A1%E6%8C%81%E4%B9%85%E5%8C%96%EF%BC%8C%E4%BD%86%E7%B3%BB%E7%BB%9F%E6%8F%90%E4%BE%9B%E4%BA%86%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%8C%E9%85%8D%E5%A5%BD%E5%B0%B1%E4%BC%9A%E5%BC%80%E6%9C%BA%E8%87%AA%E5%8A%A8%E4%B8%8B%E5%8F%91%E3%80%82">
+        <span class="k">D</span>
+        <span>因为内核不允许持久保存路由</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22routes%22%5D" data-explain="netplan%20%E7%9A%84%20routes%20%E6%98%AF%E4%B8%80%E7%BB%84%E3%80%8C%E5%8E%BB%E5%93%AA%EF%BC%88to%EF%BC%89%2B%20%E7%BB%8F%E8%BF%87%E8%B0%81%EF%BC%88via%EF%BC%89%E3%80%8D%E7%9A%84%E6%9D%A1%E7%9B%AE%EF%BC%8C%E5%86%99%E5%A5%BD%E5%90%8E%E6%89%A7%E8%A1%8C%20sudo%20netplan%20apply%20%E7%94%9F%E6%95%88%EF%BC%8C%E8%A1%A8%E9%87%8C%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%AF%B9%E5%BA%94%E7%9A%84%20proto%20static%20%E8%A1%8C%E3%80%82%E4%B8%A4%E4%B8%AA%E5%AE%B9%E6%98%93%E8%B8%A9%E7%9A%84%E7%82%B9%EF%BC%9A%E4%B8%80%E6%98%AF%E7%BC%A9%E8%BF%9B%EF%BC%8CYAML%20%E9%9D%A0%E7%A9%BA%E6%A0%BC%E5%88%86%E5%B1%82%EF%BC%8C%E7%94%A8%20Tab%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%EF%BC%9B%E4%BA%8C%E6%98%AF%20netplan%20apply%20%E4%BC%9A%E6%95%B4%E4%BD%93%E9%87%8D%E6%96%B0%E5%BA%94%E7%94%A8%EF%BC%8C%E6%89%8B%E5%86%99%E7%9A%84%E4%B8%B4%E6%97%B6%E8%B7%AF%E7%94%B1%E5%8F%AF%E8%83%BD%E4%B8%80%E8%B5%B7%E6%B6%88%E5%A4%B1%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%88%E6%8A%8A%E5%AE%83%E4%BB%AC%E8%AE%B0%E4%B8%8B%E6%9D%A5%E3%80%82%E6%94%B9%E9%85%8D%E7%BD%AE%E5%89%8D%E4%B9%A0%E6%83%AF%E6%80%A7%E5%A4%87%E4%BB%BD%E4%B8%80%E4%BB%BD%EF%BC%8C%E6%94%B9%E5%AE%8C%E7%94%A8%20ip%20route%20show%20%E6%A0%B8%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 netplan 配置里为 eth0 加一条静态路由，横线处填那个键。</div>
+  <pre class="ex-code"><code>network:
+  version: 2
+  ethernets:
+    eth0:
+      ____:
+        - to: 10.30.0.0/16
+          via: 192.168.1.2</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>就是 route 的复数形式，netplan 里这个键下面挂的是一个列表。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E5%85%88%E6%8A%8A%E4%B8%A4%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%90%84%E8%87%AA%E8%90%BD%E8%BF%9B%E5%93%AA%E5%87%A0%E8%A1%8C%E7%AE%97%E6%B8%85%E6%A5%9A%EF%BC%9A10.20.30.77%20%E8%90%BD%E5%9C%A8%20%2F8%E3%80%81%2F16%E3%80%81%2F24%20%E4%B8%89%E8%A1%8C%E9%87%8C%EF%BC%8C%E6%9C%80%E9%95%BF%20%2F24%EF%BC%8C%E8%B5%B0%20192.168.1.4%EF%BC%9B10.20.31.1%20%E8%90%BD%E5%9C%A8%20%2F8%E3%80%81%2F16%20%E9%87%8C%EF%BC%88%E7%AC%AC%E4%B8%89%E6%AE%B5%E4%B8%8D%E6%98%AF%2030%EF%BC%8C%E8%BF%9B%E4%B8%8D%E4%BA%86%20%2F24%EF%BC%89%EF%BC%8C%E6%9C%80%E9%95%BF%20%2F16%EF%BC%8C%E8%B5%B0%20192.168.1.3%E3%80%82%E5%90%8C%E6%A0%B7%E6%98%AF%E3%80%8C10.20%20%E5%BC%80%E5%A4%B4%E3%80%8D%EF%BC%8C%E5%87%BA%E5%8F%A3%E5%8D%B4%E4%B8%8D%E5%90%8C%E2%80%94%E2%80%94%E8%B7%AF%E7%94%B1%E8%A1%A8%E5%B0%B1%E6%98%AF%E9%9D%A0%E8%BF%99%E7%A7%8D%E7%B2%BE%E5%BA%A6%E5%88%86%E5%B1%82%E5%86%B3%E5%AE%9A%E6%B5%81%E9%87%8F%E7%9A%84%EF%BC%8C%E5%81%9A%E5%9C%B0%E5%9D%80%E8%A7%84%E5%88%92%E6%97%B6%E8%84%91%E5%AD%90%E9%87%8C%E5%BF%85%E9%A1%BB%E6%9C%89%E8%BF%99%E4%B8%AA%E7%94%BB%E9%9D%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张表里，访问 10.20.30.77 和 10.20.31.1 分别走哪条路由？</div>
+  <pre class="ex-code"><code>ip -4 route
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.10 metric 100
+10.0.0.0/8 via 192.168.1.2 dev eth0 metric 200
+10.20.0.0/16 via 192.168.1.3 dev eth0 metric 300
+10.20.30.0/24 via 192.168.1.4 dev eth0 metric 400
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.10 metric 100</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%AF%8F%E4%B8%AA%E5%9C%B0%E5%9D%80%E9%83%BD%E5%85%88%E6%89%BE%E5%87%BA%E6%89%80%E6%9C%89%E8%A3%85%E5%BE%97%E4%B8%8B%E5%AE%83%E7%9A%84%E8%A1%8C%EF%BC%8C%E5%86%8D%E6%8C%91%E5%89%8D%E7%BC%80%E6%9C%80%E9%95%BF%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>10.20.30.77 走 192.168.1.4（/24 最长），10.20.31.1 走 192.168.1.3（能匹配上的下一档是 /16）</span>
+      </button><button class="opt" data-ok="0" data-why="metric%20%E5%8F%AA%E5%9C%A8%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E7%9B%B8%E5%90%8C%E6%97%B6%E6%89%8D%E6%AF%94%E8%BE%83%EF%BC%9B.77%20%E5%90%8C%E6%97%B6%E5%8C%B9%E9%85%8D%20%2F16%20%E5%92%8C%20%2F24%EF%BC%8C%E9%95%BF%E5%BA%A6%E4%B8%8D%E5%90%8C%EF%BC%8C%E5%85%88%E6%8C%89%E9%95%BF%E5%BA%A6%E5%AE%9A%E6%88%90%20%2F24%EF%BC%8C%E8%BD%AE%E4%B8%8D%E5%88%B0%20metric%E3%80%82">
+        <span class="k">B</span>
+        <span>两个都走 192.168.1.3，因为 /16 的 metric 300 比 /24 的 400 小</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A6%86%E7%9B%96%E6%9C%80%E5%B9%BF%E6%81%B0%E6%81%B0%E7%AD%89%E4%BA%8E%E6%9C%80%E4%B8%8D%E5%85%B7%E4%BD%93%EF%BC%8C%E5%8F%AA%E6%9C%89%E5%BD%93%E6%B2%A1%E6%9C%89%E6%9B%B4%E9%95%BF%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E6%97%B6%E5%AE%83%E6%89%8D%E4%BC%9A%E8%A2%AB%E9%80%89%E4%B8%AD%E3%80%82">
+        <span class="k">C</span>
+        <span>两个都走 192.168.1.2，因为 /8 覆盖得最广，一定是最稳的那条</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E9%95%BF%E5%BA%A6%E6%98%AF%200%EF%BC%8C%E5%8F%AA%E8%A6%81%E6%9C%89%20%2F8%E3%80%81%2F16%E3%80%81%2F24%20%E8%83%BD%E5%8C%B9%E9%85%8D%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%8E%92%E4%B8%8D%E4%B8%8A%E5%8F%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>两个都走 192.168.1.1 的默认网关，因为目标不在本机网段</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%20metric%20%E5%94%AF%E4%B8%80%E6%9C%89%E8%B5%84%E6%A0%BC%E8%AF%B4%E8%AF%9D%E7%9A%84%E5%9C%BA%E6%99%AF%EF%BC%9A%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E6%89%93%E5%B9%B3%E3%80%82%E4%B8%A4%E6%9D%A1%20%2F16%20%E6%AF%94%20metric%EF%BC%8C100%20%E5%B0%8F%E4%BA%8E%20200%EF%BC%8C%E5%85%A8%E9%83%A8%E6%B5%81%E9%87%8F%E8%B5%B0%20192.168.1.2%EF%BC%8C%E5%8F%A6%E4%B8%80%E6%9D%A1%E7%AD%89%E4%BA%8E%E7%83%AD%E5%A4%87%EF%BC%8C%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%B6%88%E5%A4%B1%E6%97%B6%E6%89%8D%E6%8E%A5%E7%AE%A1%E3%80%82%E6%8A%8A%20metric%20%E6%94%B9%E6%88%90%E7%9B%B8%E5%90%8C%EF%BC%8C%E5%86%85%E6%A0%B8%E5%B0%B1%E6%8A%8A%E5%AE%83%E4%BB%AC%E8%A7%86%E4%B8%BA%E7%AD%89%E4%BB%B7%E8%B7%AF%E5%BE%84%EF%BC%88ECMP%EF%BC%89%EF%BC%8C%E6%8C%89%E6%B5%81%E5%93%88%E5%B8%8C%E5%88%86%E6%91%8A%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E8%BF%9E%E6%8E%A5%E5%A7%8B%E7%BB%88%E8%B5%B0%E5%90%8C%E4%B8%80%E6%9D%A1%EF%BC%8C%E9%81%BF%E5%85%8D%E4%B9%B1%E5%BA%8F%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E5%A4%87%E4%BB%BD%E9%93%BE%E8%B7%AF%E8%A6%81%E9%85%8D%E3%80%8Cmetric%20%E6%9B%B4%E5%A4%A7%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E9%85%8D%E6%88%90%E4%B8%80%E6%A0%B7%E2%80%94%E2%80%94%E4%B8%80%E6%A0%B7%E4%BA%86%E5%B0%B1%E5%8F%98%E6%88%90%E5%9D%87%E6%91%8A%EF%BC%8C%E4%B8%BB%E9%93%BE%E8%B7%AF%E5%85%B6%E5%AE%9E%E6%B2%A1%E8%A2%AB%E4%BC%98%E5%85%88%E4%BD%BF%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表里有 10.30.0.0/16 via 192.168.1.2 metric 100 和 10.30.0.0/16 via 192.168.1.3 metric 200 两条。查 10.30.5.5 走哪条？如果把两条的 metric 改成一样，又会怎样？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%90%8C%E5%89%8D%E7%BC%80%E5%85%88%E6%AF%94%20metric%EF%BC%9Bmetric%20%E6%89%93%E5%B9%B3%E5%B0%B1%E5%8F%98%E6%88%90%20ECMP%EF%BC%8CLinux%20%E4%BC%9A%E6%8A%8A%E4%B8%A4%E6%9D%A1%E8%B7%AF%E4%B8%80%E8%B5%B7%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>现在走 192.168.1.2（metric 小的赢）；改成一样后两条进等价多路径，按流分摊</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%85%A5%E9%A1%BA%E5%BA%8F%E4%B8%8D%E5%8F%82%E4%B8%8E%E9%80%89%E8%B7%AF%EF%BC%9B%E8%80%8C%20metric%20%E6%89%93%E5%B9%B3%E7%9A%84%E7%BB%93%E6%9E%9C%E6%98%AF%E4%B8%A4%E6%9D%A1%E9%83%BD%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E7%95%99%E4%B8%80%E6%9D%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>现在走 192.168.1.3，因为后加的优先；改成一样后仍然只走第一条</span>
+      </button><button class="opt" data-ok="0" data-why="metric%20%E4%B8%8D%E5%90%8C%E6%97%B6%E4%B8%8D%E4%BC%9A%E5%9D%87%E6%91%8A%EF%BC%8C%E5%80%BC%E5%B0%8F%E7%9A%84%E9%82%A3%E6%9D%A1%E7%8B%AC%E5%8D%A0%EF%BC%9B%E6%AD%A3%E5%A5%BD%E5%92%8C%E8%BF%99%E7%A7%8D%E8%AF%B4%E6%B3%95%E5%8F%8D%E8%BF%87%E6%9D%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>现在两条轮流用，因为前缀一样长；改成一样后只走 192.168.1.2</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%81%E8%AE%B8%EF%BC%8C%E5%8F%AA%E8%A6%81%20metric%20%E4%B8%8D%E5%90%8C%E5%B0%B1%E8%83%BD%E5%B9%B6%E5%AD%98%EF%BC%9B%E5%8F%AA%E6%9C%89%E5%AE%8C%E5%85%A8%E5%90%8C%E5%89%8D%E7%BC%80%E5%90%8C%20metric%20%E6%97%B6%20add%20%E6%89%8D%E4%BC%9A%E6%8A%A5%20File%20exists%E3%80%82">
+        <span class="k">D</span>
+        <span>两条都无法生效，因为同前缀的路由不允许存在两条</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="192.168.1.55%20dev%20eth0%20src%20192.168.1.10%20uid%201000%EF%BC%88%E6%B2%A1%E6%9C%89%20via%EF%BC%89" data-explain="%E7%9B%AE%E7%9A%84%E5%9C%B0%E5%9D%80%E5%B0%B1%E5%9C%A8%E6%9C%AC%E6%9C%BA%E7%BD%91%E6%AE%B5%E9%87%8C%EF%BC%8C%E5%91%BD%E4%B8%AD%E7%9A%84%E6%98%AF%20192.168.1.0%2F24%20%E8%BF%99%E6%9D%A1%20scope%20link%20%E7%9A%84%E7%9B%B4%E8%BF%9E%E8%B7%AF%E7%94%B1%EF%BC%9A%E9%95%BF%E5%BA%A6%2024%20%E6%AF%94%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E7%9A%84%200%20%E9%95%BF%E5%BE%97%E5%A4%9A%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E8%B5%B0%E7%BD%91%E5%85%B3%E3%80%82%E5%9B%A0%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%B0%B1%E5%9C%A8%E9%93%BE%E8%B7%AF%E4%B8%8A%EF%BC%8C%E5%86%85%E6%A0%B8%E4%B8%8D%E4%BA%A7%E7%94%9F%20via%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%AF%B9%20192.168.1.55%20%E5%8F%91%20ARP%20%E9%97%AE%20MAC%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E5%90%8C%E7%BD%91%E6%AE%B5%E9%80%9A%E4%BF%A1%E4%B8%8D%E8%BF%87%E8%B7%AF%E7%94%B1%E5%99%A8%E3%80%8D%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E7%9A%84%E6%A0%B7%E5%AD%90%E2%80%94%E2%80%94%E8%BE%93%E5%87%BA%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20via%EF%BC%8C%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E8%BF%99%E4%B8%AA%E5%8C%85%E8%A6%81%E4%B8%8D%E8%A6%81%E4%BA%A4%E7%BB%99%E7%BD%91%E5%85%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机 192.168.1.10/24，网关 192.168.1.1。要访问同网段的 192.168.1.55，下面这条命令会打印什么？注意输出里有没有 via。</div>
+  <pre class="ex-code"><code>ip route get 192.168.1.55</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>它命中的是直连路由 192.168.1.0/24，那条路由本来就不带 via。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Error%3A%20Nexthop%20has%20invalid%20gateway." data-explain="%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%B8%80%E4%B8%AA%E5%AD%97%E9%83%BD%E4%B8%8D%E4%BC%9A%E5%8A%A0%E8%BF%9B%E8%A1%A8%E9%87%8C%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%86%85%E6%A0%B8%E5%88%A4%E5%AE%9A%E3%80%8C%E8%A3%85%E4%BA%86%E4%B9%9F%E7%94%A8%E4%B8%8D%E4%BA%86%E3%80%8D%E3%80%82%E6%A3%80%E6%9F%A5%E9%80%BB%E8%BE%91%E6%98%AF%EF%BC%9A%E4%B8%8B%E4%B8%80%E8%B7%B3%E8%A6%81%E4%B9%88%E8%90%BD%E5%9C%A8%E6%9F%90%E4%B8%AA%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%E4%B8%8A%EF%BC%88%E8%83%BD%20ARP%20%E5%88%B0%EF%BC%89%EF%BC%8C%E8%A6%81%E4%B9%88%E8%83%BD%E8%A2%AB%E5%8F%A6%E4%B8%80%E6%9D%A1%E8%B7%AF%E7%94%B1%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%88%B0%E5%87%BA%E5%8F%A3%E3%80%82%E4%B8%A4%E6%9D%A1%E9%83%BD%E4%B8%8D%E6%BB%A1%E8%B6%B3%E5%B0%B1%E6%8A%A5%E9%94%99%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%80%E7%A7%8D%E4%BF%9D%E6%8A%A4%E2%80%94%E2%80%94%E5%A6%82%E6%9E%9C%E6%94%BE%E5%AE%83%E8%BF%9B%E8%A1%A8%EF%BC%8C%E6%89%80%E6%9C%89%E5%8E%BB%2010.99.0.0%2F16%20%E7%9A%84%E5%8C%85%E9%83%BD%E4%BC%9A%E8%A2%AB%E9%9D%99%E9%BB%98%E4%B8%A2%E6%8E%89%EF%BC%8C%E8%80%8C%E4%BD%A0%E5%9C%A8%20ip%20route%20show%20%E9%87%8C%E7%9C%8B%E4%B8%8D%E5%87%BA%E4%BB%BB%E4%BD%95%E5%BC%82%E5%B8%B8%E3%80%82%E8%A6%81%E5%BC%BA%E8%A1%8C%E6%8E%A5%E5%8F%97%E5%B0%B1%E5%BE%97%E7%94%A8%20dev%20%E5%8A%A0%20onlink%EF%BC%8C%E4%BD%86%E9%82%A3%E6%A0%B7%E4%BA%8C%E5%B1%82%E5%8F%AF%E8%BE%BE%E6%80%A7%E5%B0%B1%E5%BE%97%E4%BD%A0%E8%87%AA%E5%B7%B1%E8%B4%9F%E8%B4%A3%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机只有 192.168.1.0/24 直连和一条默认路由。执行下面这条命令（下一跳 192.168.99.1 不在任何直连网段里），屏幕上会出现什么？</div>
+  <pre class="ex-code"><code>sudo ip route add 10.99.0.0/16 via 192.168.99.1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>内核装路由前会检查下一跳能不能到达；192.168.99.1 既不在直连网段里，也没有路由能解析它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22match%22%5D" data-explain="show%20match%20%3C%E5%9C%B0%E5%9D%80%3E%20%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E8%A3%85%E5%BE%97%E4%B8%8B%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E7%9A%84%E8%B7%AF%E7%94%B1%E9%83%BD%E5%88%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E9%A1%BA%E5%BA%8F%E6%98%AF%E4%BB%8E%E9%95%BF%E5%89%8D%E7%BC%80%E5%88%B0%E7%9F%AD%E5%89%8D%E7%BC%80%EF%BC%8C%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E3%80%8C%E6%9C%89%E5%87%A0%E6%9D%A1%E8%B7%AF%E5%9C%A8%E6%8A%A2%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%8D%E3%80%82%E5%AE%83%E5%92%8C%20ip%20route%20get%20%E7%9A%84%E5%88%86%E5%B7%A5%E6%98%AF%EF%BC%9Amatch%20%E7%BB%99%E5%80%99%E9%80%89%E6%B8%85%E5%8D%95%EF%BC%88%E5%8F%AF%E8%83%BD%E6%9C%89%E4%BA%94%E5%85%AD%E8%A1%8C%EF%BC%89%EF%BC%8Cget%20%E7%BB%99%E6%9C%80%E7%BB%88%E8%A3%81%E5%86%B3%EF%BC%88%E5%8F%AA%E6%9C%89%E4%B8%80%E8%A1%8C%EF%BC%89%E3%80%82%E6%A0%B8%E5%AF%B9%E5%A4%8D%E6%9D%82%E8%A1%A8%E6%97%B6%E5%85%88%E7%94%A8%20match%20%E7%9C%8B%E6%B8%85%E7%AB%9E%E4%BA%89%E5%85%B3%E7%B3%BB%EF%BC%8C%E5%86%8D%E7%94%A8%20get%20%E7%A1%AE%E8%AE%A4%E7%BB%93%E8%AE%BA%EF%BC%8C%E4%B8%A4%E4%B8%AA%E4%B8%80%E8%B5%B7%E7%94%A8%E5%87%A0%E4%B9%8E%E4%B8%8D%E4%BC%9A%E8%AF%AF%E5%88%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把表里所有可能匹配 192.168.1.10 的路由都列出来（按前缀从长到短），横线处填子命令。</div>
+  <pre class="ex-code"><code>ip route show ____ 192.168.1.10</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>match 是「匹配」的意思；不带它的话，后面的参数会被当成前缀去查单条。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%90%8C%E5%89%8D%E7%BC%80%E3%80%81%E5%90%8C%20metric%20%E7%9A%84%E4%B8%A4%E6%9D%A1%E8%B7%AF%E7%94%B1%E5%9C%A8%20Linux%20%E7%9C%BC%E9%87%8C%E5%B0%B1%E6%98%AF%E3%80%8C%E5%90%8C%E4%B8%80%E6%9D%A1%E3%80%8D%EF%BC%8Cadd%20%E5%BD%93%E7%84%B6%E6%8B%92%E7%BB%9D%E8%A6%86%E7%9B%96%EF%BC%8C%E6%8A%A5%20File%20exists%E3%80%82%E8%A6%81%E8%AE%A9%E5%AE%83%E4%BB%AC%E5%B9%B6%E5%AD%98%EF%BC%8C%E5%BF%85%E9%A1%BB%E8%AE%A9%20metric%20%E4%B8%8D%E5%90%8C%EF%BC%9A100%20%E5%92%8C%20200%20%E4%B8%80%E9%85%8D%EF%BC%8C%E8%A1%A8%E9%87%8C%E5%B0%B1%E5%90%8C%E6%97%B6%E5%AD%98%E5%9C%A8%E4%B8%A4%E6%9D%A1%20%2F16%EF%BC%8C%E5%B9%B3%E6%97%B6%E6%8C%89%E5%B0%8F%E7%9A%84%E7%94%9F%E6%95%88%EF%BC%8C%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%B6%88%E5%A4%B1%E6%97%B6%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%8E%A5%E7%AE%A1%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E5%81%9A%E4%B8%BB%E5%A4%87%E7%9A%84%E6%A0%87%E5%87%86%E5%81%9A%E6%B3%95%E3%80%82%E5%A6%82%E6%9E%9C%E4%B8%A4%E6%9D%A1%20metric%20%E4%B9%9F%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%B0%B1%E4%BC%9A%E5%8F%98%E6%88%90%E7%AD%89%E4%BB%B7%E5%A4%9A%E8%B7%AF%E5%BE%84%E5%9D%87%E6%91%8A%E6%B5%81%E9%87%8F%EF%BC%8C%E9%82%A3%E6%98%AF%E3%80%8C%E8%B4%9F%E8%BD%BD%E5%9D%87%E8%A1%A1%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E4%B8%BB%E5%A4%87%E3%80%8D%EF%BC%8C%E4%B8%A4%E7%A7%8D%E6%84%8F%E5%9B%BE%E8%A6%81%E5%88%86%E6%B8%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事想给 10.30.0.0/16 配主备两条路由，计划用 metric 100 和 200 区分，结果第二条报 RTNETLINK answers: File exists。请修好这两条命令。</div>
+  <pre class="ex-code"><code>sudo ip route add 10.30.0.0/16 via 192.168.1.2
+sudo ip route add 10.30.0.0/16 via 192.168.1.3</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip route add 10.30.0.0/16 via 192.168.1.2 metric 100
+sudo ip route add 10.30.0.0/16 via 192.168.1.3 metric 200</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%8C%E7%BD%91%E6%AE%B5%E9%80%9A%E3%80%81%E7%BD%91%E5%85%B3%E9%80%9A%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%AC%E6%9C%BA%E5%9C%B0%E5%9D%80%E3%80%81ARP%E3%80%81%E4%BA%8C%E5%B1%82%E3%80%81%E4%BB%A5%E5%8F%8A%E5%88%B0%E7%BD%91%E5%85%B3%E7%9A%84%E8%B7%AF%E7%94%B1%E8%BF%99%E4%B8%80%E6%AE%B5%E5%85%A8%E9%83%A8%E6%AD%A3%E5%B8%B8%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%80%E5%AE%9A%E5%9C%A8%E7%BD%91%E5%85%B3%E4%B9%8B%E5%90%8E%E3%80%82%E6%AD%A4%E6%97%B6%20ip%20route%20get%20%E4%B8%80%E4%B8%AA%E5%A4%96%E7%BD%91%E5%9C%B0%E5%9D%80%E8%83%BD%E7%A1%AE%E8%AE%A4%E3%80%8C%E6%9C%AC%E6%9C%BA%E7%A1%AE%E5%AE%9E%E6%8A%8A%E5%8C%85%E4%BA%A4%E7%BB%99%E4%BA%86%E7%BD%91%E5%85%B3%E3%80%8D%E2%80%94%E2%80%94%E5%AE%83%E6%AD%A3%E5%B8%B8%E8%BE%93%E5%87%BA%EF%BC%8C%E5%B0%B1%E6%8A%8A%E5%AB%8C%E7%96%91%E5%BD%BB%E5%BA%95%E6%8E%A8%E7%BB%99%E7%BD%91%E5%85%B3%E4%BE%A7%EF%BC%88%E5%AE%83%E6%B2%A1%E6%9C%89%E5%87%BA%E5%8E%BB%E7%9A%84%E8%B7%AF%E7%94%B1%EF%BC%8C%E6%88%96%E8%80%85%E6%B2%A1%E5%81%9A%20NAT%EF%BC%89%EF%BC%9B%E5%AE%83%E8%BE%93%E5%87%BA%E5%BC%82%E5%B8%B8%EF%BC%88%E6%AF%94%E5%A6%82%E9%80%89%E4%B8%AD%E4%BA%86%E6%9F%90%E6%9D%A1%E9%94%99%E8%AF%AF%E7%9A%84%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%EF%BC%89%EF%BC%8C%E9%97%AE%E9%A2%98%E7%AB%8B%E5%88%BB%E5%AE%9A%E4%BD%8D%E5%9C%A8%E6%9C%AC%E6%9C%BA%E8%A1%A8%E9%87%8C%E3%80%82%E9%A1%BA%E5%BA%8F%E5%AF%B9%E4%BA%86%EF%BC%8C%E4%B8%80%E6%AD%A5%E5%B0%B1%E8%83%BD%E7%A0%8D%E6%8E%89%E4%B8%80%E5%8D%8A%E5%8F%AF%E8%83%BD%E6%80%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台服务器能 ping 通网关、也能 ping 通同网段的同事，但 ping 任何外网地址都超时。按本课的分层顺序，下一步先做哪件事最有效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%90%8C%E7%BD%91%E6%AE%B5%E8%83%BD%E9%80%9A%E5%B7%B2%E7%BB%8F%E6%8E%92%E9%99%A4%E4%BA%86%E5%9C%B0%E5%9D%80%E4%B8%8E%E4%BA%8C%E5%B1%82%E9%97%AE%E9%A2%98%EF%BC%8C%E5%85%88%E7%A1%AE%E8%AE%A4%E6%9C%AC%E6%9C%BA%E7%9A%84%E8%B7%AF%E7%94%B1%E9%80%89%E6%8B%A9%EF%BC%8C%E5%86%8D%E5%BE%80%E7%BD%91%E5%85%B3%E4%B9%8B%E5%90%8E%E6%9F%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>在服务器上 ip route get 一个外网地址，确认它选中了哪条路由、走哪个出口</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E7%BD%91%E6%AE%B5%E8%83%BD%E9%80%9A%E8%AF%B4%E6%98%8E%E7%BD%91%E5%8D%A1%E5%92%8C%E9%A9%B1%E5%8A%A8%E6%98%AF%E5%A5%BD%E7%9A%84%EF%BC%8C%E9%87%8D%E8%A3%85%E5%8F%AA%E4%BC%9A%E6%B5%AA%E8%B4%B9%E6%97%B6%E9%97%B4%EF%BC%8C%E8%BF%98%E5%8F%AF%E8%83%BD%E5%BC%95%E5%85%A5%E6%96%B0%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">B</span>
+        <span>重装网卡驱动</span>
+      </button><button class="opt" data-ok="0" data-why="ping%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E7%9A%84%E6%98%AF%E5%A4%96%E7%BD%91%20IP%20%E6%97%B6%E5%8E%8B%E6%A0%B9%E4%B8%8D%E7%BB%8F%E8%BF%87%20DNS%EF%BC%9B%E5%B0%B1%E7%AE%97%20ping%20%E5%9F%9F%E5%90%8D%EF%BC%8CDNS%20%E5%A4%B1%E8%B4%A5%E6%8A%A5%E7%9A%84%E4%B9%9F%E6%98%AF%E8%A7%A3%E6%9E%90%E9%94%99%E8%AF%AF%E8%80%8C%E4%B8%8D%E6%98%AF%E8%B6%85%E6%97%B6%E3%80%82">
+        <span class="k">C</span>
+        <span>改 DNS 服务器地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E5%85%B3%E6%98%AF%E9%80%9A%E7%9A%84%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E6%9D%A1%E8%B7%AF%E6%9C%AC%E8%BA%AB%E5%8F%AF%E8%B5%B0%EF%BC%9B%E6%B2%A1%E5%AE%9A%E4%BD%8D%E5%B0%B1%E6%8D%A2%E7%BD%91%E5%85%B3%E5%B1%9E%E4%BA%8E%E7%9E%8E%E6%94%B9%EF%BC%8C%E6%94%B9%E5%AE%8C%E5%8F%8D%E8%80%8C%E6%AF%81%E6%8E%89%E5%8E%9F%E5%A7%8B%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>直接把默认网关改成另一个地址试试</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E6%9D%A1%E8%AF%81%E6%8D%AE%E5%90%88%E8%B5%B7%E6%9D%A5%E6%98%AF%E4%B8%80%E6%9D%A1%E9%93%BE%EF%BC%9Ah2%20%E6%8A%93%E5%88%B0%20request%20%E8%AF%81%E6%98%8E%E3%80%8C%E5%8E%BB%E3%80%8D%E8%BF%99%E4%B8%80%E6%AE%B5%E5%85%A8%E9%80%9A%EF%BC%88h1%20%E7%9A%84%E8%B7%AF%E7%94%B1%E3%80%81r1%20%E7%9A%84%E8%BD%AC%E5%8F%91%E3%80%81r2%20%E7%9A%84%E8%BD%AC%E5%8F%91%E9%83%BD%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%89%EF%BC%9Br2%20%E4%B8%8A%20ip%20route%20get%20%E6%8A%A5%E9%94%99%E8%AF%81%E6%98%8E%E5%AE%83%E6%B2%A1%E6%9C%89%E5%9B%9E%20192.168.10.0%2F24%20%E7%9A%84%E8%B7%AF%EF%BC%9B100%25%20%E4%B8%A2%E5%8C%85%E4%B8%94%E6%97%A0%E6%8A%A5%E9%94%99%E8%AF%81%E6%98%8E%20reply%20%E8%A2%AB%E9%9D%99%E9%BB%98%E4%B8%A2%E5%BC%83%E8%80%8C%E4%B8%8D%E6%98%AF%E8%A2%AB%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%E3%80%82%E7%BB%93%E8%AE%BA%E5%B0%B1%E8%83%BD%E5%86%99%E6%88%90%E4%B8%80%E5%8F%A5%E5%8F%AF%E5%A4%8D%E6%A0%B8%E7%9A%84%E8%AF%9D%EF%BC%9A%E7%BC%BA%E7%9A%84%E6%98%AF%20r2%20%E7%9A%84%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%E3%80%82%E4%BF%AE%E6%B3%95%E4%B9%9F%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%E2%80%94%E2%80%94%E5%9C%A8%20r2%20%E4%B8%8A%E8%A1%A5%20via%2010.0.0.1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台路由器互联的实验里，h1 ping h2 显示 100% 丢包且没有任何报错，但在 h2 上抓包能看到 echo request，r2 上 ip route get 192.168.10.10 报错。结论应该怎么写？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%89%E6%9D%A1%E8%AF%81%E6%8D%AE%E6%8C%87%E5%90%91%E5%90%8C%E4%B8%80%E4%B8%AA%E6%96%B9%E5%90%91%E2%80%94%E2%80%94%E5%8E%BB%E6%B2%A1%E9%97%AE%E9%A2%98%E3%80%81%E5%9B%9E%E6%B2%A1%E8%B7%AF%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A1%A8%E7%8E%B0%E4%B8%BA%E6%97%A0%E5%9B%9E%E5%BA%94%E7%9A%84%E4%B8%A2%E5%8C%85%E3%80%82">
+        <span class="k">A</span>
+        <span>r2 缺回程路由：去方向全通（h2 收到了 request），回程在 r2 上无路可走而被静默丢弃</span>
+      </button><button class="opt" data-ok="0" data-why="h2%20%E5%B7%B2%E7%BB%8F%E6%94%B6%E5%88%B0%20request%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%8E%BB%E6%96%B9%E5%90%91%E6%98%AF%E9%80%9A%E7%9A%84%EF%BC%8C%E6%8A%8A%E9%94%99%E5%BD%92%E5%88%B0%20h1%20%E7%9A%84%E7%BD%91%E5%85%B3%E4%B8%8A%E4%B8%8E%E8%AF%81%E6%8D%AE%E7%9F%9B%E7%9B%BE%E3%80%82">
+        <span class="k">B</span>
+        <span>h1 的默认网关配错了，导致请求发不出去</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E5%8D%A1%E6%B2%A1%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%94%B6%E4%B8%8D%E5%88%B0%20request%EF%BC%9B%E6%97%A2%E7%84%B6%E6%8A%93%E5%88%B0%E4%BA%86%20request%EF%BC%8C%E8%AF%B4%E6%98%8E%E9%93%BE%E8%B7%AF%E5%92%8C%E5%9C%B0%E5%9D%80%E9%83%BD%E6%98%AF%E5%A5%BD%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>h2 的网卡没起来，所以不回包</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%89%E6%9D%A1%E8%AF%81%E6%8D%AE%E5%B7%B2%E7%BB%8F%E8%83%BD%E5%94%AF%E4%B8%80%E7%A1%AE%E5%AE%9A%E6%96%B9%E5%90%91%EF%BC%8C%E9%87%8D%E8%A3%85%E5%8F%AA%E4%BC%9A%E6%AF%81%E6%8E%89%E7%8E%B0%E5%9C%BA%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%B7%B3%E8%BF%87%E5%8F%96%E8%AF%81%E3%80%82">
+        <span class="k">D</span>
+        <span>证据不足，必须先重装系统再判断</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2%20packets%20transmitted%2C%202%20received%2C%200%25%20packet%20loss%EF%BC%8C%E6%AF%8F%E8%A1%8C%20ttl%3D62" data-explain="%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%E4%B8%80%E8%A1%A5%E4%B8%8A%EF%BC%8Creply%20%E5%B0%B1%E8%83%BD%E4%BB%8E%20h2%20%E7%BB%8F%20r2%E3%80%81r1%20%E5%9B%9E%E5%88%B0%20h1%EF%BC%8C%E7%BB%9F%E8%AE%A1%E8%A1%8C%E7%AB%8B%E5%88%BB%E5%8F%98%E6%88%90%200%25%20packet%20loss%E3%80%82ttl%3D62%20%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%88%9D%E5%A7%8B%20TTL%20%E6%98%AF%2064%EF%BC%8C%E7%BB%8F%E8%BF%87%20r1%20%E5%92%8C%20r2%20%E4%B8%A4%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E5%90%84%E5%87%8F%201%EF%BC%8C%E6%89%80%E4%BB%A5%E5%88%B0%20h1%20%E6%97%B6%E6%98%AF%2062%E2%80%94%E2%80%94%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E9%A1%BA%E4%BE%BF%E9%AA%8C%E8%AF%81%E4%BA%86%E3%80%8C%E8%B7%AF%E5%BE%84%E4%B8%8A%E7%A1%AE%E5%AE%9E%E6%9C%89%E4%B8%A4%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%E3%80%8D%EF%BC%8C%E5%92%8C%E6%8B%93%E6%89%91%E5%AF%B9%E5%BE%97%E4%B8%8A%E3%80%82%E5%A6%82%E6%9E%9C%20ttl%20%E6%98%BE%E7%A4%BA%2064%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%AF%B9%E6%96%B9%E6%A0%B9%E6%9C%AC%E6%B2%A1%E7%BB%8F%E8%BF%87%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%98%AF%2063%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%8F%AA%E8%BF%87%E4%BA%86%E4%B8%80%E5%8F%B0%EF%BC%8C%E9%82%A3%E5%A4%9A%E5%8D%8A%E6%98%AF%E4%BD%A0%20ping%20%E9%94%99%E4%BA%86%E8%AE%BE%E5%A4%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 r2 的回程路由补回去之后，在 h1 上重新 ping h2，统计行会是什么？每行的 ttl 又是多少？</div>
+  <pre class="ex-code"><code>sudo ip netns exec h1 ping -c 2 192.168.20.20</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>h1 到 h2 中间经过 r1 和 r2 两台路由器，TTL 初始是 64，每过一台减 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Cannot%20open%20network%20namespace%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E7%9A%84%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9D%83%E9%99%90%E9%97%AE%E9%A2%98%E4%B9%9F%E4%B8%8D%E6%98%AF%20ip%20%E5%91%BD%E4%BB%A4%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82%E6%95%B2%E9%94%99%E5%90%8D%E5%AD%97%EF%BC%88r3%20%E8%80%8C%E4%B8%8D%E6%98%AF%20r2%EF%BC%89%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%8C%E5%85%B6%E6%AC%A1%E6%98%AF%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E5%B7%B2%E7%BB%8F%E8%A2%AB%E5%88%A0%E6%8E%89%E4%BA%86%E3%80%82%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E5%85%88%20ip%20netns%20list%20%E7%9C%8B%E4%B8%80%E7%9C%BC%E7%9C%9F%E5%90%8D%E6%9C%89%E5%93%AA%E4%BA%9B%EF%BC%8C%E5%86%8D%E7%85%A7%E7%9D%80%E5%A4%8D%E5%88%B6%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E6%9C%89%E4%B8%AA%E9%9A%90%E5%90%AB%E9%A3%8E%E9%99%A9%E2%80%94%E2%80%94%E5%A6%82%E6%9E%9C%E4%BD%A0%E6%95%B2%E7%9A%84%E6%81%B0%E5%A5%BD%E6%98%AF%E5%8F%A6%E4%B8%80%E5%8F%B0%E8%AE%BE%E5%A4%87%E7%9A%84%E7%9C%9F%E5%90%8D%EF%BC%88%E6%AF%94%E5%A6%82%E6%8A%8A%20r2%20%E5%86%99%E6%88%90%20r1%EF%BC%89%EF%BC%8C%E5%91%BD%E4%BB%A4%E4%BC%9A%E6%88%90%E5%8A%9F%E6%89%A7%E8%A1%8C%EF%BC%8C%E4%BD%A0%E5%8D%B4%E5%9C%A8%E6%94%B9%E9%94%99%E6%9C%BA%E5%99%A8%E7%9A%84%E9%85%8D%E7%BD%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B4%B4%E5%91%BD%E4%BB%A4%E4%B9%8B%E5%89%8D%E5%85%88%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E5%90%8D%E6%AF%94%E4%BA%8B%E5%90%8E%E6%9F%A5%E6%97%A5%E5%BF%97%E5%88%92%E7%AE%97%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">实验里想进 r2 这个命名空间看路由表，命令却回一句 Cannot open network namespace &quot;r3&quot;: No such file or directory。修好它。</div>
+  <pre class="ex-code"><code>sudo ip netns exec r3 ip route</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip netns exec r2 ip route</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22ip_forward%22%5D" data-explain="net.ipv4.ip_forward%3D1%20%E6%89%93%E5%BC%80%E5%90%8E%EF%BC%8C%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%89%8D%E4%BC%9A%E6%8A%8A%E4%B8%8D%E5%B1%9E%E4%BA%8E%E8%87%AA%E5%B7%B1%E7%9A%84%E5%8C%85%E6%8C%89%E8%B7%AF%E7%94%B1%E8%A1%A8%E8%BD%AC%E5%87%BA%E5%8E%BB%EF%BC%9B%E8%AE%BE%E6%88%90%200%20%E6%97%B6%E5%AE%83%E5%8F%AA%E5%A4%84%E7%90%86%E5%8F%91%E7%BB%99%E8%87%AA%E5%B7%B1%E7%9A%84%E5%8C%85%EF%BC%8C%E5%88%AB%E4%BA%BA%E7%9A%84%E5%8C%85%E4%B8%80%E5%BE%8B%E4%B8%A2%E6%8E%89%E3%80%82Linux%20%E9%BB%98%E8%AE%A4%E6%98%AF%200%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%A4%A7%E5%A4%9A%E6%95%B0%E4%B8%BB%E6%9C%BA%E5%B9%B6%E4%B8%8D%E5%BD%93%E8%B7%AF%E7%94%B1%E5%99%A8%E7%94%A8%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%89%E5%85%A8%E9%BB%98%E8%AE%A4%E5%80%BC%E3%80%82%E5%81%9A%E5%AE%9E%E9%AA%8C%E6%97%B6%E5%BF%98%E4%BA%86%E5%BC%80%EF%BC%8C%E7%8E%B0%E8%B1%A1%E5%92%8C%E3%80%8C%E7%BC%BA%E8%B7%AF%E7%94%B1%E3%80%8D%E5%87%A0%E4%B9%8E%E4%B8%80%E6%A0%B7%EF%BC%9A%E5%8C%85%E5%88%B0%E4%BA%86%E8%B7%AF%E7%94%B1%E5%99%A8%E5%B0%B1%E6%B6%88%E5%A4%B1%EF%BC%8C%E4%B8%A4%E7%AB%AF%E6%8A%93%E5%8C%85%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%AF%AF%E5%88%A4%E6%88%90%E8%B7%AF%E7%94%B1%E9%85%8D%E9%94%99%E3%80%82%E6%89%80%E4%BB%A5%E6%A0%87%E5%87%86%E5%81%9A%E6%B3%95%E6%98%AF%E5%85%88%E7%A1%AE%E8%AE%A4%20ip_forward%EF%BC%8C%E5%86%8D%E6%80%80%E7%96%91%E8%B7%AF%E7%94%B1%E8%A1%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让 r1 具备转发能力（不做路由器就转发不了别人的包），横线处填 sysctl 的那一项。</div>
+  <pre class="ex-code"><code>sudo ip netns exec r1 sysctl -w net.ipv4.____=1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>forward 是「转发」，前面加 ip_ 前缀。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E7%9A%84%E4%BC%98%E7%BC%BA%E7%82%B9%E6%98%AF%E4%B8%80%E4%BB%B6%E4%BA%8B%E7%9A%84%E4%B8%A4%E9%9D%A2%EF%BC%9A%E8%B7%AF%E5%BE%84%E6%98%AF%E4%BD%A0%E5%AE%9A%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E7%B2%BE%E7%A1%AE%E3%80%81%E5%8F%AF%E9%A2%84%E6%B5%8B%E3%80%81%E4%B8%8D%E5%8D%A0%20CPU%EF%BC%9B%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%E6%98%AF%E4%BD%A0%E5%AE%9A%E7%9A%84%EF%BC%8C%E9%93%BE%E8%B7%AF%E6%96%AD%E4%BA%86%E5%AE%83%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%B7%B1%E6%89%BE%E6%96%B0%E8%B7%AF%EF%BC%8C%E6%9D%A1%E7%9B%AE%E7%BB%A7%E7%BB%AD%E5%BE%85%E5%9C%A8%E8%A1%A8%E9%87%8C%E6%8A%8A%E6%B5%81%E9%87%8F%E5%AF%BC%E5%90%91%E9%BB%91%E6%B4%9E%EF%BC%8C%E7%9B%B4%E5%88%B0%E6%9C%89%E4%BA%BA%E6%89%8B%E5%B7%A5%E5%88%A0%E6%94%B9%E3%80%82%E5%88%A4%E6%96%AD%E7%94%A8%E4%B8%8D%E7%94%A8%E7%9A%84%E4%BE%9D%E6%8D%AE%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%EF%BC%9A%E7%9B%AE%E6%A0%87%E5%B0%91%E3%80%81%E6%8B%93%E6%89%91%E7%A8%B3%E5%AE%9A%E3%80%81%E8%A6%81%E7%B2%BE%E7%A1%AE%E6%8E%A7%E5%88%B6%E7%9A%84%E5%9C%BA%E5%90%88%E7%94%A8%E9%9D%99%E6%80%81%EF%BC%9B%E8%AE%BE%E5%A4%87%E5%A4%9A%E3%80%81%E9%93%BE%E8%B7%AF%E4%BC%9A%E5%8F%98%E3%80%81%E8%A6%81%E6%B1%82%E8%87%AA%E6%84%88%E7%9A%84%E5%9C%BA%E5%90%88%E7%94%A8%E5%8A%A8%E6%80%81%E3%80%82N07%20%E4%BC%9A%E6%8E%A5%E7%9D%80%E8%AE%B2%E5%8A%A8%E6%80%81%E8%B7%AF%E7%94%B1%E6%80%8E%E4%B9%88%E5%81%9A%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于静态路由，下面哪个说法最准确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8F%AF%E6%8E%A7%E4%BD%86%E4%B8%8D%E8%87%AA%E6%84%88%EF%BC%8C%E8%BF%99%E6%98%AF%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E7%9A%84%E6%9C%AC%E8%B4%A8%E4%BB%A3%E4%BB%B7%EF%BC%8C%E4%B9%9F%E6%98%AF%E5%A4%A7%E7%BD%91%E7%BB%9C%E8%A6%81%E4%B8%8A%E5%8A%A8%E6%80%81%E5%8D%8F%E8%AE%AE%E7%9A%84%E5%8A%A8%E6%9C%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>它把路径固定写在表里，链路断了条目还留着，包被静默丢弃，必须人工改</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%87%AA%E5%8A%A8%E7%BB%95%E8%B7%AF%E6%98%AF%E5%8A%A8%E6%80%81%E8%B7%AF%E7%94%B1%E5%8D%8F%E8%AE%AE%EF%BC%88RIP%E3%80%81OSPF%20%E7%AD%89%EF%BC%89%E5%81%9A%E7%9A%84%E4%BA%8B%EF%BC%8C%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E4%B8%8D%E4%BC%9A%E6%84%9F%E7%9F%A5%E9%93%BE%E8%B7%AF%E5%8F%98%E5%8C%96%E3%80%82">
+        <span class="k">B</span>
+        <span>它会自动绕开断掉的链路，所以比动态路由更可靠</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9A%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%E7%9A%84%E8%B7%AF%E7%94%B1%E5%86%85%E6%A0%B8%E8%87%AA%E5%8A%A8%E7%94%9F%E6%88%90%EF%BC%8C%E6%89%8B%E5%B7%A5%E9%85%8D%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%E7%9A%84%E5%AF%B9%E8%B1%A1%E6%AD%A3%E6%98%AF%E8%BF%9C%E7%AB%AF%E7%BD%91%E6%AE%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>它只对直连网段有效，远端网段必须用动态路由</span>
+      </button><button class="opt" data-ok="0" data-why="ip%20route%20add%20%E5%8F%AA%E6%94%B9%E5%86%85%E5%AD%98%EF%BC%8C%E9%87%8D%E5%90%AF%E5%8D%B3%E4%B8%A2%EF%BC%9B%E8%83%BD%E8%87%AA%E5%8A%A8%E6%81%A2%E5%A4%8D%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%86%99%E8%BF%9B%E4%BA%86%20netplan%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E5%B9%B6%E8%A2%AB%E9%87%8D%E6%96%B0%E4%B8%8B%E5%8F%91%E3%80%82">
+        <span class="k">D</span>
+        <span>它重启后会自动恢复，因为写在网卡里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在四个 Linux 网络命名空间里搭起 h1—r1—r2—h2 的双路由器链路，为两台路由器各配一条静态路由，用 ip route get、ping、tcpdump 证明「去」和「回」都存在；然后故意删掉 r2 的回程路由，复现「有去无回」，并写清它为什么表现为静默丢包。</h2></div>
+  <p class="prose"><b>准备：</b>一台归你支配的 Linux（虚拟机或物理机都行），能 sudo，且内核支持网络命名空间（ip netns）。WSL2 和部分容器环境里命名空间受限，跑不起来就换虚机，或者把命令里的 ip netns exec &lt;名字&gt; 换成 ssh 到那台机器再执行。先确认工具齐全：sudo apt install -y iproute2 tcpdump。全程只在本机的命名空间里操作，不碰外网、不改宿主机网络配置；做完用 sudo ip netns del 清干净，并核对宿主机的 ip route 与实验前一致。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建四个命名空间 h1、r1、r2、h2，再用三对 veth（虚拟网线）把它们连成 h1—r1、r1—r2、r2—h2。每建一对，记得把两端分别塞进对应命名空间（ip link set &lt;名字&gt; netns &lt;命名空间&gt;），别都留在宿主机上。</li><li>配地址并起链路：h1 的 v1 为 192.168.10.10/24，r1 的 v1r 为 192.168.10.1/24、v2 为 10.0.0.1/30，r2 的 v2r 为 10.0.0.2/30、v3r 为 192.168.20.1/24，h2 的 v3 为 192.168.20.20/24。每根线的两端都要 ip link set up，只起一端是不通的。</li><li>打开两台路由器的转发：sudo ip netns exec r1 sysctl -w net.ipv4.ip_forward=1，r2 同样。输出应该是 net.ipv4.ip_forward = 1，这一步先确认，再往下走。</li><li>两台主机只配默认网关：h1 的 default via 192.168.10.1，h2 的 default via 192.168.20.1。主机上不要写对方网段的明细路由——这正是「回程靠网关」的现实版本。</li><li>为两台路由器各配一条静态路由：r1 上 ip route add 192.168.20.0/24 via 10.0.0.2，r2 上 ip route add 192.168.10.0/24 via 10.0.0.1。配完各跑一次 ip route get 对方的地址，两条输出都应该正常打印，而不是报 Error。</li><li>验证双向：h1 上 ping -c 2 192.168.20.20 应该 0% 丢包、每行 ttl=62（过两台路由器）；再从 h2 ping 回 h1 一次。两个方向都要验，只验一边等于没验。</li><li>复现回程缺失：删掉 r2 上那条 192.168.10.0/24 via 10.0.0.1。另开一个窗口在 h2 上跑 sudo ip netns exec h2 tcpdump -i v3 -nn -c 2 icmp，同时在 h1 上 ping。记下三件事：h1 的丢包率、h2 抓到的 echo request、r2 上 ip route get 192.168.10.10 的输出。最后把路由加回去，再 ping 一次确认恢复。</li><li>验证最长前缀：在 h1 上加一条 192.168.20.20/32 via 192.168.10.254（192.168.10.254 在 h1 的网段里，所以会被接受），用 ip route get 分别查 192.168.20.20 和 192.168.20.21，看两行 via 分别是哪个；然后删掉这条 /32，确认 ping 恢复正常。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>四个命名空间都在：ip netns list 能看到 h1 r1 r2 h2；在 r1 里 ip -br addr 能看到 v1r、v2 都是 UP，在 r2 里能看到 v2r、v3r 都是 UP。任何一端没 UP，后面所有步骤都不会通。</span></li><li><input type="checkbox"><span>两条静态路由都对得上：ip netns exec r1 ip route show 192.168.20.0/24 打印出 192.168.20.0/24 via 10.0.0.2 dev v2，r2 上对应的那行打印出 192.168.10.0/24 via 10.0.0.1 dev v2r。</span></li><li><input type="checkbox"><span>双向真的通：h1 ping h2 得到 2 packets transmitted, 2 received, 0% packet loss，且每行都是 ttl=62；反过来 h2 ping h1 也是 0% 丢包。只验一个方向不算完成。</span></li><li><input type="checkbox"><span>复现出回程缺失的三条证据：h1 的 ping 是 100% packet loss 且没有任何 ICMP 报错；h2 的 tcpdump 抓到了 ICMP echo request（证明有去）；r2 上 ip route get 192.168.10.10 打印 Error: Network is unreachable.（证明没有回程）。三条缺一条都不算复现成功。</span></li><li><input type="checkbox"><span>把 192.168.10.0/24 via 10.0.0.1 加回 r2 后，同一条 ping 立刻回到 0% 丢包；并且你能用一句话说清「回程由谁提供、为什么 h1 和 h2 不需要为对方网段配明细路由」。</span></li><li><input type="checkbox"><span>最长前缀那一项验到位：加 /32 之后 ip route get 192.168.20.20 的 via 是 192.168.10.254，而 ip route get 192.168.20.21 的 via 是 192.168.10.1（默认网关）；删掉 /32 后 ping 恢复 0% 丢包。</span></li><li><input type="checkbox"><span>收尾干净：sudo ip netns del 之后 ip netns list 一个都不剩，宿主机的 ip route 与实验开始前一致（说明实验没动宿主机配置）。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># ===== 0 建四个命名空间 =====
+sudo ip netns add h1
+sudo ip netns add r1
+sudo ip netns add r2
+sudo ip netns add h2
+
+# ===== 1 连三根线 h1-r1 / r1-r2 / r2-h2 =====
+sudo ip link add v1 type veth peer name v1r
+sudo ip link set v1 netns h1
+sudo ip link set v1r netns r1
+
+sudo ip link add v2 type veth peer name v2r
+sudo ip link set v2 netns r1
+sudo ip link set v2r netns r2
+
+sudo ip link add v3 type veth peer name v3r
+sudo ip link set v3 netns r2
+sudo ip link set v3r netns h2
+
+# ===== 2 配地址 每根线两端都要 up =====
+sudo ip netns exec h1 ip link set lo up
+sudo ip netns exec h1 ip addr add 192.168.10.10/24 dev v1
+sudo ip netns exec h1 ip link set v1 up
+
+sudo ip netns exec r1 ip link set lo up
+sudo ip netns exec r1 ip addr add 192.168.10.1/24 dev v1r
+sudo ip netns exec r1 ip addr add 10.0.0.1/30 dev v2
+sudo ip netns exec r1 ip link set v1r up
+sudo ip netns exec r1 ip link set v2 up
+
+sudo ip netns exec r2 ip link set lo up
+sudo ip netns exec r2 ip addr add 10.0.0.2/30 dev v2r
+sudo ip netns exec r2 ip addr add 192.168.20.1/24 dev v3r
+sudo ip netns exec r2 ip link set v2r up
+sudo ip netns exec r2 ip link set v3r up
+
+sudo ip netns exec h2 ip link set lo up
+sudo ip netns exec h2 ip addr add 192.168.20.20/24 dev v3
+sudo ip netns exec h2 ip link set v3 up
+
+# ===== 3 两台路由器开转发 =====
+sudo ip netns exec r1 sysctl -w net.ipv4.ip_forward=1
+sudo ip netns exec r2 sysctl -w net.ipv4.ip_forward=1
+
+# ===== 4 主机只配默认网关 =====
+sudo ip netns exec h1 ip route add default via 192.168.10.1
+sudo ip netns exec h2 ip route add default via 192.168.20.1
+
+# ===== 5 两台路由器各配一条静态路由 这就是回程的两半 =====
+sudo ip netns exec r1 ip route add 192.168.20.0/24 via 10.0.0.2
+sudo ip netns exec r2 ip route add 192.168.10.0/24 via 10.0.0.1
+
+# ===== 6 验证双向 =====
+sudo ip netns exec r1 ip route get 192.168.20.20
+sudo ip netns exec r2 ip route get 192.168.10.10
+sudo ip netns exec h1 ping -c 2 192.168.20.20
+sudo ip netns exec h2 ping -c 2 192.168.10.10
+
+# ===== 7 复现有去无回：删掉 r2 的回程 =====
+sudo ip netns exec r2 ip route del 192.168.10.0/24 via 10.0.0.1
+
+# 另开一个窗口，在 h2 上盯着有没有包进来
+sudo ip netns exec h2 tcpdump -i v3 -nn -c 2 icmp
+
+# 回到第一个窗口
+sudo ip netns exec h1 ping -c 2 192.168.20.20
+sudo ip netns exec r2 ip route get 192.168.10.10
+
+# ===== 8 加回去 立刻恢复 =====
+sudo ip netns exec r2 ip route add 192.168.10.0/24 via 10.0.0.1
+sudo ip netns exec h1 ping -c 2 192.168.20.20
+
+# ===== 9 最长前缀验证 =====
+sudo ip netns exec h1 ip route add 192.168.20.20/32 via 192.168.10.254
+sudo ip netns exec h1 ip route get 192.168.20.20
+sudo ip netns exec h1 ip route get 192.168.20.21
+sudo ip netns exec h1 ip route del 192.168.20.20/32
+
+# ===== 10 收尾 =====
+sudo ip netns del h1
+sudo ip netns del r1
+sudo ip netns del r2
+sudo ip netns del h2
+ip netns list</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>六个最容易踩的坑：① 只把一根线的其中一端 ip link set up，另一端还是 DOWN，veth 就是不通的——每根线两端都要 up。② 忘了 sysctl -w net.ipv4.ip_forward=1，包到路由器就被丢掉，现象和缺路由几乎一样，所以先查这一项。③ 把 10.0.0.0/30 写成 /24，导致下一跳落进「同网段」的假象里，最好照着地址规划表抄。④ r2 上的回程写成 via 10.0.0.2（也就是它自己），表里有行但包原地打转，要用双向 ping 才能发现。⑤ 配了路由就以为通了，没做双向验证——回程问题只有反方向 ping 才暴露。⑥ 命名空间里的配置重开终端不会丢，但重启主机一定丢，所以练习结束前把配置抄进笔记。另外 ip route get 输出末尾的 uid 是执行这条命令的用户 ID，sudo 下是 0、普通用户是 1000，它不是路由的一部分，别误读。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>双路由器互联配置单：从拓扑到可重复执行的一键脚本</h2></div>
+  <p class="brief">你是小公司的网络运维。新办公室要把两个网段接起来：左侧 192.168.10.0/24 是办公区，右侧 192.168.20.0/24 是机房，两台路由器用 10.0.0.0/30 互联。请交一份别人能照着跑的配置单：拓扑与地址规划、两台路由器的静态路由（含回程，写清哪条是去、哪条是回）、一份验证记录，以及一段开机生效的持久化配置。别人拿着你的文件应该能一次跑通，并且能亲手复现「删掉回程就不通」这个现象。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>用一个脚本一键搭好拓扑（命名空间版或两台虚机版都行），脚本可重复执行：开头先清理旧环境，结尾打印当前拓扑和地址表</li><li>两台路由器各有一条静态路由，必须写清哪条负责「去」、哪条负责「回」，并解释为什么主机端只需要一条默认网关</li><li>给出验证记录：两端各一次 ip route get 的输出、双向 ping 的统计行、以及删掉回程后的三条证据（100% 丢包无报错、对端抓到 request、缺路由那端 ip route get 报错）</li><li>写一份持久化配置片段：netplan 的 routes 段（或等价的 nmcli 命令），并说明重启后怎么确认它生效（看 proto 是不是 static）</li><li>报告里放一张地址规划表和两张完整路由表，让人不看脚本也能看懂这个网络怎么走</li><li>所有命令都是可复制执行的原文，输出照抄真实结果；替换过的地址、主机名要注明，不编造输出</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先画拓扑和地址规划表：四台设备、三段网段（192.168.10.0/24、10.0.0.0/30、192.168.20.0/24），每台设备每个口写一行 IP、掩码、默认网关</li><li>写搭建脚本 n06_dual_router.sh：清理 → 建命名空间 → 连线 → 配地址并 up → 开转发 → 主机配默认网关 → 两台路由器配静态路由</li><li>把验证也写进脚本：两端各一次 ip route get、h1 和 h2 各 ping 一次，让脚本跑完当场就能看到「双向通」的证据</li><li>在脚本末尾加一段回程实验：删 r2 的回程 → 打印 r2 的 ip route get 报错 → 跑一次短 ping → 把路由加回去 → 再跑一次 ping，用前后输出对比证明确实是回程的问题</li><li>另写一份 n06-notes.md：地址规划表、两台路由器的完整 ip route、回程为什么必须成对、以及 netplan 持久化片段和重启后的核对方法</li><li>在干净环境里从零跑两遍：第一遍确认能通，第二遍确认可重复执行（不报 File exists、命名空间不残留）</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/bash
+# N06 项目 双路由器静态路由
+# 用法 sudo bash n06_dual_router.sh
+# 目标：h1 192.168.10.10 - r1 - r2 - h2 192.168.20.20 双向通
+
+NS='h1 r1 r2 h2'
+
+# TODO 1 清理旧环境（可重复执行的前提）
+
+# TODO 2 建四个命名空间
+
+# TODO 3 连接三对 veth：h1-r1 / r1-r2 / r2-h2
+
+# TODO 4 配地址并 up（每根线两端都要 up）
+
+# TODO 5 两台路由器开转发
+
+# TODO 6 主机只配默认网关
+
+# TODO 7 两台路由器各配一条静态路由（去 + 回）
+
+echo '===== r1 路由表 ====='
+# TODO 8 打印 r1 的路由表
+
+echo '===== r2 路由表 ====='
+# TODO 9 打印 r2 的路由表
+
+echo '===== 双向验证 ====='
+# TODO 10 两端各 ip route get 一次，再各 ping 一次
+
+echo '===== 回程实验 ====='
+# TODO 11 删掉 r2 的回程，看 r2 的 ip route get 报什么、ping 什么结果，然后加回去再 ping
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/bash
+# N06 项目 双路由器静态路由
+# 用法 sudo bash n06_dual_router.sh
+# 拓扑：h1 192.168.10.10 - r1 10.0.0.1 -- 10.0.0.2 r2 - 192.168.20.20 h2
+
+NS='h1 r1 r2 h2'
+
+# 1 清理旧环境，保证脚本可重复执行
+for n in $NS; do ip netns del &quot;$n&quot; 2&gt;/dev/null; done
+
+# 2 建命名空间
+for n in $NS; do ip netns add &quot;$n&quot;; done
+
+# 3 连线
+ip link add v1 type veth peer name v1r; ip link set v1 netns h1; ip link set v1r netns r1
+ip link add v2 type veth peer name v2r; ip link set v2 netns r1; ip link set v2r netns r2
+ip link add v3 type veth peer name v3r; ip link set v3 netns r2; ip link set v3r netns h2
+
+# 4 配地址并 up
+ip netns exec h1 ip link set lo up
+ip netns exec h1 ip addr add 192.168.10.10/24 dev v1
+ip netns exec h1 ip link set v1 up
+
+ip netns exec r1 ip link set lo up
+ip netns exec r1 ip addr add 192.168.10.1/24 dev v1r
+ip netns exec r1 ip addr add 10.0.0.1/30 dev v2
+ip netns exec r1 ip link set v1r up
+ip netns exec r1 ip link set v2 up
+
+ip netns exec r2 ip link set lo up
+ip netns exec r2 ip addr add 10.0.0.2/30 dev v2r
+ip netns exec r2 ip addr add 192.168.20.1/24 dev v3r
+ip netns exec r2 ip link set v2r up
+ip netns exec r2 ip link set v3r up
+
+ip netns exec h2 ip link set lo up
+ip netns exec h2 ip addr add 192.168.20.20/24 dev v3
+ip netns exec h2 ip link set v3 up
+
+# 5 两台路由器开转发
+ip netns exec r1 sysctl -qw net.ipv4.ip_forward=1
+ip netns exec r2 sysctl -qw net.ipv4.ip_forward=1
+
+# 6 主机只配默认网关
+ip netns exec h1 ip route add default via 192.168.10.1
+ip netns exec h2 ip route add default via 192.168.20.1
+
+# 7 两台路由器各一条静态路由：r1 那条负责去，r2 那条负责回
+ip netns exec r1 ip route add 192.168.20.0/24 via 10.0.0.2
+ip netns exec r2 ip route add 192.168.10.0/24 via 10.0.0.1
+
+echo '===== r1 路由表 ====='
+ip netns exec r1 ip -4 route
+echo '===== r2 路由表 ====='
+ip netns exec r2 ip -4 route
+
+echo '===== 两端各问一次走哪条 ====='
+ip netns exec r1 ip route get 192.168.20.20
+ip netns exec r2 ip route get 192.168.10.10
+
+echo '===== 双向验证 ====='
+ip netns exec h1 ping -c 2 -W 1 192.168.20.20
+ip netns exec h2 ping -c 2 -W 1 192.168.10.10
+
+echo '===== 实验：删掉 r2 的回程路由 ====='
+ip netns exec r2 ip route del 192.168.10.0/24 via 10.0.0.1
+ip netns exec r2 ip route get 192.168.10.10
+ip netns exec h1 ping -c 2 -W 1 192.168.20.20
+
+echo '===== 加回去 立刻恢复 ====='
+ip netns exec r2 ip route add 192.168.10.0/24 via 10.0.0.1
+ip netns exec h1 ping -c 2 -W 1 192.168.20.20
+
+echo '===== 清理 ====='
+for n in $NS; do ip netns del &quot;$n&quot; 2&gt;/dev/null; done
+echo 'done 想保留现场就把最后一步注释掉'
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>sudo bash n06_dual_router.sh 在一台干净机器上能一次跑完不中途报错；紧接着再跑第二遍也不报错（脚本自己清了旧命名空间，说明它可重复执行）</span></li><li><input type="checkbox"><span>脚本输出里能看到 r1、r2 各一条静态路由，h1 ping h2 与 h2 ping h1 都是 0% packet loss 且每行 ttl=62</span></li><li><input type="checkbox"><span>回程实验段能看出三段变化：删掉后 ping 是 100% 丢包、r2 的 ip route get 打印 Error: Network is unreachable.、加回后立刻恢复 0% 丢包</span></li><li><input type="checkbox"><span>n06-notes.md 里有地址规划表、两台路由器的完整路由表、一句「回程必须两边都配」的解释，以及 netplan routes 片段</span></li><li><input type="checkbox"><span>全篇命令可直接复制执行，输出照抄真实结果，替换过的地址都在旁边注明了</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 r1 与 r2 之间加第二根链路（再一对 veth，配成 10.0.1.0/30），用 metric 把去同一网段的两条路径分成主备，然后用 ip link set down 制造断链并配合 ip route get 验证切换，记录切换前后的下一跳</li><li>把命名空间里的配置翻译成真实机器的 netplan 文件，重启后确认 ip route 里对应条目的 proto 变成 static；顺便验证「不改配置文件、只用 ip route add 加的路由重启后就没了」</li><li>在 r2 上故意把回程下一跳写成 10.0.0.2（它自己），记录现象：路由表里明明有行、ping 却不通；再用 ip route get 与两端 tcpdump 说清它为什么不通——这条练习专治「表里有行就以为通了」</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N05.html">← 第 5 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N07.html">第 7 课：动态路由协议定位 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

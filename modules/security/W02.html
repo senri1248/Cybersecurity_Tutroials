@@ -1,0 +1,1072 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W02 威胁建模：先想清楚谁会怎么打，再动手 · 安全基础 · 璃月实验室</title>
+<meta name="description" content="学完你能为一个登录功能画出带信任边界的数据流图，用 STRIDE 把威胁一条条问出来，再把它们排成一张能决定「先修哪个」的表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="W02" data-module="security" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html" selected>6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/security/index.html">安全基础</a><span>/</span><span>第 2 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">41</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff4b4b">安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>W02 威胁建模：先想清楚谁会怎么打，再动手</h1>
+    <p class="tagline">学完你能为一个登录功能画出带信任边界的数据流图，用 STRIDE 把威胁一条条问出来，再把它们排成一张能决定「先修哪个」的表。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">41 道练习</span>
+      <span class="pill green">项目：登录功能威胁模型报告（含 Top 5 排序表）</span>
+      <span class="pill">第 1 课：知道资产、威胁、漏洞、风险的区别；能在自己的实验环境里运行基本 shell 命令（printf、grep、cut、sort、awk 看得懂结果即可）。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用一句话说清威胁建模是干什么的，并说清它和渗透测试的分工。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能画出一张带信任边界的数据流图，并指出登录功能里至少四条跨边界的流。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 STRIDE 六类威胁对每个 DFD 元素逐条提问，写出覆盖六类的威胁清单。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能为登录功能枚举攻击面并按「可能性 × 影响」排序，说清为什么某一条该先修。</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>威胁建模是干什么的：把「谁会怎么打」变成一张能排序的清单</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>printf '%s\n' 'password-hash:credential' 'session-cookie:credential' 'reset-token:credential' 'user-email:pii' 'audit-log:evidence' | grep -c ':credential$'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>3</code></div>
+  </div></div>
+  
+  <p class="prose">威胁建模（threat modeling）是在动手写代码、部署上线之前，先系统地回答四个问题：我们在建什么、这里可能怎么坏、我们打算怎么办、做得够不够好。它的产物不是一份文档摆设，而是一张能决定「先修哪个」的清单。</p>
+    <p class="prose">四个问题各有对应的动作。第一个问题靠画数据流图，把系统拆成外部实体、进程、数据存储和数据流；第二个问题靠 STRIDE 检查表（一张把「可能怎么坏」分成六类的提问清单）加攻击面枚举（把所有能被外部触碰的入口数清楚）；第三个问题落成缓解措施；第四个问题是一次复核，检查有没有漏、判断站不站得住。</p>
+    <p class="prose">先分清四个词。资产（asset）是值得保护的东西，比如口令哈希、会话 Cookie、审计日志。威胁（threat）是「有人可能怎样对它做坏事」。漏洞（vulnerability）是让威胁真能成立的缺陷。风险（risk）是「威胁成功的可能性乘以影响」。威胁建模主要关心威胁本身，而不是已经存在的某个具体漏洞。</p>
+    <p class="prose">它和渗透测试不是一回事。渗透测试是验证性的：拿到授权，在真实或仿真的系统上证明某个问题确实可以被利用。威胁建模是穷举性的：在代码还不存在的时候，先把「可能」写下来。所以建模不需要任何工具，一支笔一张纸就够；而渗透测试必须有一个可运行的目标。</p>
+    <p class="prose">为什么第一个练手对象选登录？因为登录是所有信任的入口：认证（证明你是谁）、授权（你能做什么）、会话（登录后凭什么还认你）、口令存储、找回口令、第三方登录回调、限速、审计，全挤在一条流程上。一个登录功能通常能问出十几条威胁，练手密度最高。</p>
+    <p class="prose">最后一条纪律：建模必须排序。十几条威胁里一定有「上线前必须修」和「先记下来」两类，不排序的清单等于愿望清单。第 5 节专门讲排序。另外，全课所有实践只在你自己的实验环境里做（本机目录、自建虚拟机、CTF 或明确授权的靶场），不对任何真实站点做探测或尝试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>威胁建模 = 上线前系统地问四个问题：建什么、怎么坏、怎么办、够不够好，产出是可排序的威胁清单。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>资产值得保护，威胁是可能发生的坏事，漏洞是让威胁成立的缺陷，风险是可能性与影响的乘积。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>威胁建模穷举「可能」，渗透测试证明「真的」；前者在代码之前就能做，后者必须有可运行的目标。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>登录功能是练手密度最高的场景：认证、会话、口令存储、找回、第三方回调、限速、审计全在一条流程上。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>不排序的威胁清单等于愿望清单，建模的最后一公里是「先修哪个」。</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3" data-explain="%E8%BE%93%E5%87%BA%203%E3%80%82%E4%B8%89%E8%A1%8C%E9%87%8C%E9%83%BD%E5%90%AB%E6%9C%89%E5%AD%90%E4%B8%B2%20threat%EF%BC%9A%E7%AC%AC%201%20%E8%A1%8C%E5%92%8C%E7%AC%AC%204%20%E8%A1%8C%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%20threat%EF%BC%8C%E7%AC%AC%202%20%E8%A1%8C%E6%98%AF%20threat-model%20%E9%87%8C%E7%9A%84%20threat%20%E5%89%8D%E7%BC%80%EF%BC%8C%E6%89%80%E4%BB%A5%E9%83%BD%E8%A2%AB%E7%AE%97%E8%BF%9B%E5%8E%BB%E3%80%82%E5%86%99%E7%BB%9F%E8%AE%A1%E8%84%9A%E6%9C%AC%E6%97%B6%E8%BF%99%E4%B8%AA%E5%B7%AE%E5%88%AB%E5%BE%88%E8%A6%81%E5%91%BD%E2%80%94%E2%80%94%E6%83%B3%E6%95%B0%E3%80%8C%E5%A8%81%E8%83%81%E6%9D%A1%E6%95%B0%E3%80%8D%EF%BC%8C%E5%B0%B1%E8%AF%A5%E7%94%A8%E9%94%9A%E5%AE%9A%E6%95%B4%E8%A1%8C%E7%9A%84%20%5Ethreat%24%EF%BC%8C%E5%90%A6%E5%88%99%20threat-model%E3%80%81threat-owner%20%E8%BF%99%E7%B1%BB%E5%AD%97%E6%AE%B5%E4%BC%9A%E8%A2%AB%E9%87%8D%E5%A4%8D%E8%AE%A1%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令统计的是什么？只回答输出的数字。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'threat' 'threat-model' 'asset' 'threat' | grep -c 'threat'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep 默认匹配子串，不看整个字段是不是完全相同。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A8%81%E8%83%81%E5%BB%BA%E6%A8%A1%E6%98%AF%E8%AE%BE%E8%AE%A1%E5%B7%A5%E5%85%B7%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%AA%8C%E6%94%B6%E6%96%87%E6%A1%A3%E3%80%82%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E6%9C%B4%E7%B4%A0%EF%BC%9A%E8%BF%99%E4%BB%BD%E6%B8%85%E5%8D%95%E8%83%BD%E4%B8%8D%E8%83%BD%E5%9C%A8%E3%80%8C%E6%94%B9%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E5%B0%B1%E8%83%BD%E9%81%BF%E5%BC%80%E4%B8%80%E6%9D%A1%E5%A8%81%E8%83%81%E3%80%8D%E7%9A%84%E9%98%B6%E6%AE%B5%E8%A2%AB%E7%94%A8%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">威胁建模最合适在什么时候做？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%A8%81%E8%83%81%E5%BB%BA%E6%A8%A1%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E3%80%8C%E8%BF%98%E6%B2%A1%E6%9C%89%E4%BB%A3%E7%A0%81%E6%97%B6%E3%80%8D%E5%B0%B1%E8%83%BD%E6%94%B9%E8%AE%BE%E8%AE%A1%EF%BC%9B%E6%94%B9%E4%B8%80%E6%9D%A1%E6%95%B0%E6%8D%AE%E6%B5%81%E6%AF%94%E4%B8%8A%E7%BA%BF%E5%90%8E%E6%94%B9%E4%B8%80%E5%A5%97%E8%AE%A4%E8%AF%81%E6%9C%BA%E5%88%B6%E4%BE%BF%E5%AE%9C%E5%BE%97%E5%A4%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>在需求与设计阶段做，之后每次架构或数据流有变化时重做一次</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E4%BA%8B%E5%90%8E%E5%8F%96%E8%AF%81%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%A8%81%E8%83%81%E5%BB%BA%E6%A8%A1%E3%80%82%E4%BA%8B%E6%95%85%E4%B9%8B%E5%90%8E%E8%A6%81%E5%81%9A%E7%9A%84%E6%98%AF%E5%A4%8D%E7%9B%98%E4%B8%8E%E8%A1%A5%E4%B8%81%EF%BC%8C%E8%80%8C%E6%AD%A4%E6%97%B6%E4%BB%A3%E4%BB%B7%E5%B7%B2%E7%BB%8F%E4%BB%98%E8%BF%87%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>等出了安全事故，再做一次复盘式的威胁建模</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E5%8F%AA%E8%A6%86%E7%9B%96%E5%B7%B2%E7%BB%8F%E5%BB%BA%E5%A5%BD%E3%80%81%E5%B7%B2%E7%BB%8F%E8%83%BD%E8%B7%91%E7%9A%84%E9%82%A3%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E8%AF%81%E6%98%8E%E7%9A%84%E6%98%AF%E3%80%8C%E5%AD%98%E5%9C%A8%E7%9A%84%E6%BC%8F%E6%B4%9E%E3%80%8D%EF%BC%9B%E5%A8%81%E8%83%81%E5%BB%BA%E6%A8%A1%E8%A6%81%E7%A9%B7%E4%B8%BE%E3%80%8C%E8%BF%98%E6%B2%A1%E5%8F%91%E7%94%9F%E7%9A%84%E5%8F%AF%E8%83%BD%E3%80%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E8%8C%83%E5%9B%B4%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>渗透测试报告出来之后，把里面的漏洞整理成威胁清单</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%B3%BB%E7%BB%9F%E5%9C%A8%E6%BC%94%E8%BF%9B%EF%BC%9A%E6%96%B0%E5%8A%A0%E4%B8%80%E4%B8%AA%E7%AC%AC%E4%B8%89%E6%96%B9%E7%99%BB%E5%BD%95%E3%80%81%E5%A4%9A%E5%BC%80%E6%94%BE%E4%B8%80%E4%B8%AA%E5%90%8E%E5%8F%B0%E5%85%A5%E5%8F%A3%EF%BC%8C%E4%BF%A1%E4%BB%BB%E8%BE%B9%E7%95%8C%E5%B0%B1%E5%8F%98%E4%BA%86%E3%80%82%E4%B8%80%E6%AC%A1%E6%80%A7%E7%9A%84%E6%96%87%E6%A1%A3%E4%BC%9A%E8%BF%85%E9%80%9F%E5%92%8C%E7%8E%B0%E5%AE%9E%E8%84%B1%E8%8A%82%E3%80%82">
+        <span class="k">D</span>
+        <span>只在上线前做一次，签字归档后就不再改动</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22wc%22%5D" data-explain="%E5%A1%AB%20wc%EF%BC%8C%E8%BE%93%E5%87%BA%203%E3%80%82wc%20-l%20%E7%BB%9F%E8%AE%A1%E8%A1%8C%E6%95%B0%EF%BC%8C%E6%98%AF%E6%A0%B8%E5%AF%B9%E5%A8%81%E8%83%81%E6%B8%85%E5%8D%95%E8%A7%84%E6%A8%A1%E6%9C%80%E7%9C%81%E4%BA%8B%E7%9A%84%E5%8A%9E%E6%B3%95%EF%BC%9A%E4%B8%80%E4%BB%BD%E7%99%BB%E5%BD%95%E5%8A%9F%E8%83%BD%E7%9A%84%E6%A8%A1%E5%9E%8B%E5%A6%82%E6%9E%9C%E5%8F%AA%E5%86%99%E5%87%BA%203%20%E6%9D%A1%E5%A8%81%E8%83%81%EF%BC%8C%E5%87%A0%E4%B9%8E%E5%8F%AF%E4%BB%A5%E8%82%AF%E5%AE%9A%E6%BC%8F%E4%BA%86%E6%95%B4%E7%B1%BB%EF%BC%88%E6%AF%94%E5%A6%82%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E3%80%8C%E5%90%A6%E8%AE%A4%E3%80%8D%E5%92%8C%E3%80%8C%E6%8B%92%E7%BB%9D%E6%9C%8D%E5%8A%A1%E3%80%8D%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要数出清单里有几行，用哪个命令配合 -l？把空补上。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'asset' 'threat' 'mitigation' | ____ -l</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>数行数、数字数的经典命令是两个字母，-l 表示只数行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="shell%20%E7%9A%84%20if%20%E8%AF%AD%E5%8F%A5%E5%BF%85%E9%A1%BB%E4%BB%A5%20fi%20%E6%94%B6%E5%B0%BE%E3%80%82%E5%B0%91%E4%BA%86%20fi%EF%BC%8C%E8%A7%A3%E9%87%8A%E5%99%A8%E4%B8%80%E7%9B%B4%E8%AF%BB%E5%88%B0%E6%96%87%E4%BB%B6%E6%9C%AB%E5%B0%BE%E9%83%BD%E6%B2%A1%E7%AD%89%E5%88%B0%E7%BB%93%E6%9D%9F%E6%A0%87%E8%AE%B0%EF%BC%8C%E6%8A%A5%20unexpected%20end%20of%20file%EF%BC%8C%E6%95%B4%E4%B8%AA%E8%84%9A%E6%9C%AC%E4%B8%80%E8%A1%8C%E9%83%BD%E4%B8%8D%E6%89%A7%E8%A1%8C%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E4%BD%A0%E7%94%9A%E8%87%B3%E8%BF%9E%20'in%20scope'%20%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%88%B0%EF%BC%8C%E5%AE%B9%E6%98%93%E8%AF%AF%E5%88%A4%E6%88%90%E9%80%BB%E8%BE%91%E5%86%99%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本想判断当前功能是否在建模范围内，运行时却报语法错误。请修好它。</div>
+  <pre class="ex-code"><code>scope='login'
+if [ &quot;$scope&quot; = 'login' ]
+then
+  echo 'in scope'
+else
+  echo 'out of scope'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>scope='login'
+if [ &quot;$scope&quot; = 'login' ]
+then
+  echo 'in scope'
+else
+  echo 'out of scope'
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="3" data-explain="%E8%BE%93%E5%87%BA%203%E3%80%82%E5%9B%9B%E8%A1%8C%E9%87%8C%20S-login%20%E5%87%BA%E7%8E%B0%E4%BA%86%E4%B8%A4%E6%AC%A1%EF%BC%8C%E5%8E%BB%E9%87%8D%E5%90%8E%E5%8F%AA%E5%89%A9%20S-login%E3%80%81T-login%E3%80%81I-login%20%E4%B8%89%E6%9D%A1%E3%80%82%E6%95%B4%E7%90%86%E5%A8%81%E8%83%81%E6%B8%85%E5%8D%95%E6%97%B6%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%E5%BE%88%E6%9C%89%E7%94%A8%EF%BC%9A%E5%90%8C%E4%B8%80%E6%9D%A1%E5%A8%81%E8%83%81%E8%A2%AB%E4%B8%A4%E4%B8%AA%E4%BA%BA%E5%90%84%E5%86%99%E4%BA%86%E4%B8%80%E9%81%8D%EF%BC%8C%E5%8E%BB%E9%87%8D%E5%89%8D%E5%90%8E%E7%9A%84%E6%95%B0%E5%AD%97%E5%B7%AE%E5%B0%B1%E6%98%AF%E9%87%8D%E5%A4%8D%E5%8A%B3%E5%8A%A8%E9%87%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令先去重再数行，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'S-login' 'T-login' 'S-login' 'I-login' | sort -u | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sort -u 等于先排序再去掉重复行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A8%81%E8%83%81%E6%A8%A1%E5%9E%8B%E7%9A%84%E8%AF%BB%E8%80%85%E6%98%AF%E5%BC%80%E5%8F%91%E3%80%81%E8%BF%90%E7%BB%B4%E5%92%8C%E5%86%B3%E7%AD%96%E8%80%85%EF%BC%8C%E4%BA%A4%E4%BB%98%E7%89%A9%E5%BA%94%E6%98%AF%E3%80%8C%E6%88%91%E4%BB%AC%E8%A6%81%E6%94%B9%E4%BB%80%E4%B9%88%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E5%85%88%E6%94%B9%E8%BF%99%E4%B8%AA%E3%80%8D%E3%80%82%E6%94%BB%E5%87%BB%E8%84%9A%E6%9C%AC%E6%97%A2%E4%B8%8D%E6%98%AF%E5%86%B3%E7%AD%96%E6%9D%90%E6%96%99%EF%BC%8C%E4%B9%9F%E8%B6%8A%E8%BF%87%E6%8E%88%E6%9D%83%E8%BE%B9%E7%95%8C%E3%80%82%E6%89%80%E6%9C%89%E9%AA%8C%E8%AF%81%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E9%87%8C%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下列哪一项不是威胁建模应该产出的内容？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%BB%BA%E6%A8%A1%E7%9A%84%E6%A0%B8%E5%BF%83%E4%BA%A7%E7%89%A9%E4%B9%8B%E4%B8%80%EF%BC%8C%E5%AE%83%E5%86%B3%E5%AE%9A%E4%BA%86%E4%BD%A0%E5%9C%A8%E5%93%AA%E4%BA%9B%E4%BD%8D%E7%BD%AE%E6%8F%90%E9%97%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>一张标出信任边界的数据流图</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%9C%80%E7%BB%88%E4%BA%A4%E4%BB%98%E7%89%A9%EF%BC%8C%E4%B9%9F%E6%98%AF%E5%88%AB%E4%BA%BA%E8%83%BD%E6%8E%A5%E7%9D%80%E7%94%A8%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>一份按风险排序、每条都带缓解措施的威胁清单</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%BB%BA%E6%A8%A1%E4%BA%A7%E5%87%BA%E7%9A%84%E6%98%AF%E5%86%B3%E7%AD%96%E6%9D%90%E6%96%99%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%94%BB%E5%87%BB%E5%B7%A5%E5%85%B7%EF%BC%9B%E8%80%8C%E4%B8%94%E5%AF%B9%E6%9C%AA%E6%8E%88%E6%9D%83%E7%B3%BB%E7%BB%9F%E7%BC%96%E5%86%99%E6%88%96%E8%BF%90%E8%A1%8C%E6%94%BB%E5%87%BB%E8%84%9A%E6%9C%AC%E6%98%AF%E8%BF%9D%E6%B3%95%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>一份可以对着真实站点直接执行的攻击脚本</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BF%AE%E5%AE%8C%E4%B9%8B%E5%90%8E%E8%BF%98%E5%89%A9%E5%A4%9A%E5%B0%91%E9%A3%8E%E9%99%A9%E3%80%81%E7%94%B1%E8%B0%81%E7%AD%BE%E5%AD%97%E6%8E%A5%E5%8F%97%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%86%99%E4%B8%8B%E6%9D%A5%EF%BC%8C%E5%90%A6%E5%88%99%E3%80%8C%E5%B7%B2%E4%BF%AE%E5%A4%8D%E3%80%8D%E5%8F%AA%E6%98%AF%E4%B8%AA%E8%AF%B4%E6%B3%95%E3%80%82">
+        <span class="k">D</span>
+        <span>每条威胁的残留风险与接受人</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>数据流图与信任边界：把系统画成一张能被审的图</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>printf '%s\n' 'browser&gt;api:post:credentials:encrypted:cross' 'api&gt;db:select:user-row:encrypted:cross' 'api&gt;sms:post:phone:plain:cross' 'api&gt;log:write:event:plain:internal' | awk -F: '$4==&quot;plain&quot; &amp;&amp; $5==&quot;cross&quot; {print $1}'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>api&gt;sms</code></div>
+  </div></div>
+  
+  <p class="prose">数据流图（DFD，data flow diagram）只用四种元素描述系统：外部实体（external entity，系统之外跟它交互的人或系统，例如浏览器、短信网关）、进程（process，真正处理数据的代码，例如 /login 接口）、数据存储（data store，放数据的地方，例如用户表、日志文件）、数据流（data flow，数据从一个元素移动到另一个元素的那条箭头）。多一个元素就不是标准 DFD 了。</p>
+    <p class="prose">信任边界（trust boundary）是 DFD 上最重要的一条线：它画在「数据的可信程度发生变化」的地方。浏览器里的数据全部由用户控制，进入你的服务之前必须先校验；短信网关的响应由第三方控制；数据库虽然在你机房里，但只有服务账号能连。每穿越一次边界，就意味着边界内侧必须重新验证一次。</p>
+    <p class="prose">以登录为例，至少有四条跨边界的流：浏览器 → /login 接口（互联网边界，数据完全由用户控制）、/login → 用户表（服务与数据存储的边界）、/login → 短信网关（第三方边界，响应不可全信）、服务端 → 浏览器的会话 Cookie（同一条互联网边界，方向相反，但同样会被篡改）。</p>
+    <p class="prose">画边界最常见的三个错误。第一，把边界画成网络拓扑：防火墙位置不等于信任边界，同一台机器上的两个进程也可能互不信任，比如面向公网的 Nginx 和只该听本地的管理接口。第二，只画主流程，漏掉找回口令、第三方登录回调、管理后台、备份和日志——这些恰恰最常出事。第三，每条流只写「谁到谁」，不写「带什么数据、要不要认证」，这样威胁无从问起。</p>
+    <p class="prose">一张 DFD 好不好，可以用一句话检验：图上每一条边，你都能当面回答「谁发起、带什么数据、过不过认证、跨不跨信任边界」。答不上来的那条边，就是下一条威胁的出生地。把这张图写成文本文件（一行一条流、冒号分隔字段），还能让 shell 帮你统计跨边界的流有几条。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DFD 只有四种元素：外部实体、进程、数据存储、数据流。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>信任边界画在可信程度发生变化的地方，不是画在防火墙或机柜上。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每条跨边界的流都要回答：谁发起、带什么数据、要不要认证、边界内侧有没有重新验证。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>漏画找回口令、第三方回调、管理后台、备份与日志，是威胁建模最常见的漏洞来源。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把图写成「源&gt;目标:动作:数据:加密:是否跨边界」的文本行，图就变成可以用 shell 统计和复查的数据。</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3" data-explain="%E8%BE%93%E5%87%BA%203%E3%80%82%E5%89%8D%E4%B8%89%E8%A1%8C%E4%BB%A5%20%3Across%20%E7%BB%93%E5%B0%BE%EF%BC%8C%E7%AC%AC%E5%9B%9B%E8%A1%8C%E4%BB%A5%20%3Ainternal%20%E7%BB%93%E5%B0%BE%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E8%AE%A1%E5%85%A5%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E6%95%B0%E7%9A%84%E6%98%AF%E3%80%8C%E8%B7%A8%E8%BE%B9%E7%95%8C%E7%9A%84%E6%B5%81%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E5%8A%A0%E5%AF%86%E7%9A%84%E6%B5%81%E3%80%8D%E2%80%94%E2%80%94%E5%8A%A0%E5%AF%86%E5%92%8C%E8%B7%A8%E7%95%8C%E6%98%AF%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E5%AD%97%E6%AE%B5%EF%BC%8C%E5%8A%A0%E5%AF%86%E7%9A%84%E6%B5%81%E4%B8%80%E6%A0%B7%E5%8F%AF%E8%83%BD%E8%A2%AB%E7%AF%A1%E6%94%B9%EF%BC%88%E6%AF%94%E5%A6%82%E5%8F%82%E6%95%B0%E6%B2%A1%E5%81%9A%E5%AE%8C%E6%95%B4%E6%80%A7%E6%A0%A1%E9%AA%8C%EF%BC%89%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%8B%E4%B8%80%E8%8A%82%E8%A6%81%E6%8C%89%E5%85%83%E7%B4%A0%E5%A5%97%20STRIDE%20%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令数的是「跨信任边界」的流有几条，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'browser&gt;api:post:credentials:encrypted:cross' 'api&gt;db:select:user-row:encrypted:cross' 'api&gt;sms:post:phone:plain:cross' 'api&gt;log:write:event:plain:internal' | grep -c ':cross$'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>$ 表示行尾，:cross 必须出现在整行最后。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E5%8F%A5%E5%88%A4%E6%8D%AE%EF%BC%9A%E8%BE%B9%E7%95%8C%E5%A4%84%E5%BF%85%E9%A1%BB%E9%87%8D%E6%96%B0%E9%AA%8C%E8%AF%81%E3%80%82%E5%87%A1%E6%98%AF%E3%80%8C%E5%A4%96%E9%9D%A2%E8%83%BD%E5%A1%9E%E8%BF%9B%E6%9D%A5%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%8D%E8%BF%9B%E5%85%A5%E4%BD%A0%E4%BF%A1%E4%BB%BB%E8%8C%83%E5%9B%B4%E7%9A%84%E6%AF%8F%E4%B8%80%E4%B8%AA%E7%82%B9%EF%BC%8C%E9%83%BD%E8%AF%A5%E6%9C%89%E4%B8%80%E6%9D%A1%E7%BA%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">信任边界应该画在哪里？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E8%BE%B9%E7%95%8C%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E6%8F%90%E9%86%92%E4%BD%A0%E3%80%8C%E8%BF%99%E9%87%8C%E5%BF%85%E9%A1%BB%E9%87%8D%E6%96%B0%E9%AA%8C%E8%AF%81%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E7%9A%84%E5%88%A4%E6%8D%AE%E6%98%AF%E4%BF%A1%E4%BB%BB%E5%80%BC%E7%9A%84%E5%8F%98%E5%8C%96%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%89%A9%E7%90%86%E4%BD%8D%E7%BD%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>画在数据的可信程度发生变化的地方，例如浏览器到服务、服务到第三方接口</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E4%B8%80%E5%8F%B0%E4%B8%BB%E6%9C%BA%E4%B8%8A%E7%9A%84%E4%B8%A4%E4%B8%AA%E8%BF%9B%E7%A8%8B%E5%AE%8C%E5%85%A8%E5%8F%AF%E8%83%BD%E4%BA%92%E4%B8%8D%E4%BF%A1%E4%BB%BB%EF%BC%9A%E8%B7%91%E5%9C%A8%200.0.0.0%20%E4%B8%8A%E7%9A%84%E7%AE%A1%E7%90%86%E6%8E%A5%E5%8F%A3%E5%92%8C%E5%8F%AA%E8%AF%A5%E5%90%AC%20127.0.0.1%20%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%B0%B1%E5%9C%A8%E5%90%8C%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>画在物理机或网卡的边界上，一台机器内部不需要边界</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E9%98%B2%E7%81%AB%E5%A2%99%E4%B8%80%E6%A0%B7%E6%9C%89%E4%BF%A1%E4%BB%BB%E5%8F%98%E5%8C%96%E3%80%82%E5%93%AA%E6%80%95%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%20SSH%20%E7%AB%AF%E5%8F%A3%E5%AF%B9%E5%A4%96%EF%BC%8C%E5%85%AC%E7%BD%91%E5%88%B0%20SSH%20%E8%BF%99%E4%B8%80%E6%AD%A5%E5%B0%B1%E6%98%AF%E4%B8%80%E6%9D%A1%E8%BE%B9%E7%95%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>只有部署了防火墙的系统才需要画信任边界</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%87%E7%BB%86%E4%BC%9A%E6%8A%8A%E5%9B%BE%E7%94%BB%E6%88%90%E4%BB%A3%E7%A0%81%E8%B0%83%E7%94%A8%E5%9B%BE%EF%BC%8C%E8%AF%BB%E8%80%85%E7%9C%8B%E4%B8%8D%E5%87%BA%E3%80%8C%E5%93%AA%E6%9D%A1%E6%95%B0%E6%8D%AE%E4%BB%8E%E4%B8%8D%E5%8F%AF%E4%BF%A1%E5%8C%BA%E5%9F%9F%E8%BF%9B%E5%85%A5%E4%BA%86%E5%8F%AF%E4%BF%A1%E5%8C%BA%E5%9F%9F%E3%80%8D%EF%BC%8C%E5%BB%BA%E6%A8%A1%E4%BB%B7%E5%80%BC%E5%8F%8D%E8%80%8C%E6%B6%88%E5%A4%B1%E3%80%82">
+        <span class="k">D</span>
+        <span>画在每一个函数调用之间，越细越安全</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%221%22%5D" data-explain="%E5%A1%AB%201%EF%BC%8C%E8%BE%93%E5%87%BA%20api%3Esms%E3%80%82cut%20-d%3A%20%E6%8C%89%E5%86%92%E5%8F%B7%E5%88%87%E5%88%86%EF%BC%8C%E7%AC%AC%E4%B8%80%E6%AE%B5%E5%B0%B1%E6%98%AF%E6%BA%90%E7%AB%AF%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AE%B5%E6%98%AF%E5%8A%A8%E4%BD%9C%20post%EF%BC%8C%E7%AC%AC%E4%B8%89%E6%AE%B5%E6%98%AF%E6%95%B0%E6%8D%AE%20phone%E3%80%82%E8%BF%99%E7%A7%8D%E6%8C%89%E5%9B%BA%E5%AE%9A%E5%AD%97%E6%AE%B5%E5%8F%96%E5%80%BC%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E8%AE%A9%E3%80%8C%E8%B0%81%E6%8A%8A%E6%95%B0%E6%8D%AE%E5%8F%91%E5%88%B0%E5%93%AA%E5%84%BF%E3%80%8D%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E8%A2%AB%20grep%E3%80%81sort%E3%80%81uniq%20%E7%BB%9F%E8%AE%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要取出一条流的源端（冒号前第一段），cut 的字段号该填几？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'api&gt;sms:post:phone:plain:cross' | cut -d: -f____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cut -f 的字段号从 1 开始数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="awk%20%E7%9A%84%E7%A8%8B%E5%BA%8F%E5%BF%85%E9%A1%BB%E7%94%A8%E5%8D%95%E5%BC%95%E5%8F%B7%E5%8C%85%E4%BD%8F%E3%80%82%E4%B8%8D%E5%8C%85%E7%9A%84%E6%97%B6%E5%80%99%20shell%20%E4%BC%9A%E5%85%88%E5%A4%84%E7%90%86%E5%AE%83%EF%BC%9A%244%20%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E6%9C%AA%E5%AE%9A%E4%B9%89%E7%9A%84%20shell%20%E5%8F%98%E9%87%8F%E5%B1%95%E5%BC%80%E6%88%90%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%7Bprint%20%E5%92%8C%20%7D%20%E5%8F%88%E8%A2%AB%E6%8B%86%E6%88%90%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E7%9A%84%E8%AF%8D%EF%BC%8Cawk%20%E6%94%B6%E5%88%B0%E7%9A%84%E6%98%AF%E6%AE%8B%E7%BC%BA%E7%9A%84%E7%A8%8B%E5%BA%8F%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20syntax%20error%E3%80%82%E5%8A%A0%E4%B8%8A%E5%8D%95%E5%BC%95%E5%8F%B7%E5%90%8E%E7%A8%8B%E5%BA%8F%E5%8E%9F%E6%A0%B7%E4%BC%A0%E7%BB%99%20awk%EF%BC%8C%E8%BE%93%E5%87%BA%20encrypted%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本想打印一条流的加密状态，运行时 awk 报语法错误。请修好。</div>
+  <pre class="ex-code"><code>flow='browser&gt;api:post:credentials:encrypted:cross'
+printf '%s\n' &quot;$flow&quot; | awk -F: {print $4}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>flow='browser&gt;api:post:credentials:encrypted:cross'
+printf '%s\n' &quot;$flow&quot; | awk -F: '{print $4}'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9B%9B%E5%85%83%E7%B4%A0%E6%98%AF%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%E3%80%81%E8%BF%9B%E7%A8%8B%E3%80%81%E6%95%B0%E6%8D%AE%E5%AD%98%E5%82%A8%E3%80%81%E6%95%B0%E6%8D%AE%E6%B5%81%E3%80%82%E6%8A%8A%E5%A8%81%E8%83%81%E7%94%BB%E8%BF%9B%E5%9B%BE%E9%87%8C%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%B7%B7%E6%B7%86%E2%80%94%E2%80%94%E5%9B%BE%E6%8F%8F%E8%BF%B0%E3%80%8C%E7%B3%BB%E7%BB%9F%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%E3%80%8D%EF%BC%8C%E5%A8%81%E8%83%81%E6%B8%85%E5%8D%95%E6%8F%8F%E8%BF%B0%E3%80%8C%E5%AE%83%E5%8F%AF%E8%83%BD%E6%80%8E%E4%B9%88%E5%9D%8F%E3%80%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E5%88%86%E5%BC%80%E6%89%8D%E8%83%BD%E5%88%86%E5%88%AB%E5%A4%8D%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下列哪一项不是 DFD 的四种基本元素之一？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%9B%9B%E7%A7%8D%E5%85%83%E7%B4%A0%E4%B9%8B%E4%B8%80%EF%BC%8C%E4%BB%A3%E8%A1%A8%E7%B3%BB%E7%BB%9F%E4%B9%8B%E5%A4%96%E4%B8%8E%E5%AE%83%E4%BA%A4%E4%BA%92%E7%9A%84%E4%BA%BA%E6%88%96%E7%B3%BB%E7%BB%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>外部实体</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%9B%9B%E7%A7%8D%E5%85%83%E7%B4%A0%E4%B9%8B%E4%B8%80%EF%BC%8C%E4%BB%A3%E8%A1%A8%E7%9C%9F%E6%AD%A3%E5%A4%84%E7%90%86%E6%95%B0%E6%8D%AE%E7%9A%84%E4%BB%A3%E7%A0%81%E5%8D%95%E5%85%83%E3%80%82">
+        <span class="k">B</span>
+        <span>进程</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%9B%9B%E7%A7%8D%E5%85%83%E7%B4%A0%E4%B9%8B%E4%B8%80%EF%BC%8C%E4%BB%A3%E8%A1%A8%E6%95%B0%E6%8D%AE%E5%BA%93%E3%80%81%E6%96%87%E4%BB%B6%E3%80%81%E7%BC%93%E5%AD%98%E8%BF%99%E7%B1%BB%E5%AD%98%E6%94%BE%E6%95%B0%E6%8D%AE%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>数据存储</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%A8%81%E8%83%81%E6%98%AF%E4%BD%A0%E5%9C%A8%E5%85%83%E7%B4%A0%E4%B8%8A%E3%80%8C%E9%97%AE%E5%87%BA%E6%9D%A5%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%9B%BE%E7%9A%84%E6%9E%84%E6%88%90%E5%85%83%E7%B4%A0%EF%BC%9B%E5%AE%83%E5%B1%9E%E4%BA%8E%20STRIDE%20%E9%82%A3%E4%B8%80%E5%B1%82%E3%80%82">
+        <span class="k">D</span>
+        <span>威胁</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="browser%3Eapi%0Aapi%3Edb" data-explain="%E8%BE%93%E5%87%BA%E4%B8%A4%E8%A1%8C%EF%BC%9Abrowser%3Eapi%20%E5%92%8C%20api%3Edb%E3%80%82%E7%AC%AC%E4%B8%89%E8%A1%8C%E7%AC%AC%E4%BA%8C%E6%AE%B5%E6%98%AF%20internal%EF%BC%8C%E4%B8%8D%E6%BB%A1%E8%B6%B3%E6%9D%A1%E4%BB%B6%E3%80%82%E8%BF%99%E7%B1%BB%E4%B8%80%E8%A1%8C%E4%B8%80%E6%9D%A1%E6%B5%81%E3%80%81%E6%AF%8F%E4%B8%AA%E5%AD%97%E6%AE%B5%E7%94%A8%E5%86%92%E5%8F%B7%E5%88%86%E5%BC%80%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E5%A5%BD%E5%A4%84%E6%98%AF%E4%BD%A0%E8%83%BD%E5%9C%A8%E8%AF%84%E5%AE%A1%E4%BC%9A%E4%B8%8A%E8%AE%A9%E4%BB%BB%E4%BD%95%E4%BA%BA%E8%B7%91%E5%90%8C%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%EF%BC%8C%E5%BE%97%E5%88%B0%E5%90%8C%E4%B8%80%E4%BB%BD%E8%B7%A8%E8%BE%B9%E7%95%8C%E6%B8%85%E5%8D%95%E2%80%94%E2%80%94%E5%A8%81%E8%83%81%E5%BB%BA%E6%A8%A1%E7%9A%84%E5%8F%AF%E5%A4%8D%E6%A0%B8%E6%80%A7%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B9%88%E6%9D%A5%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令打印出哪些流？逐行写出输出。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'browser&gt;api:cross' 'api&gt;db:cross' 'api&gt;log:internal' | awk -F: '$2==&quot;cross&quot; {print $1}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 的 -F: 表示按冒号切分，$2 是第二段。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>STRIDE 六类威胁：一张表把「哪里会出错」拆成六问</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>printf '%s\n' 'S spoofing authentication' 'T tampering integrity' 'R repudiation non-repudiation' 'I disclosure confidentiality' 'D denial availability' 'E elevation authorization' | awk '$3==&quot;authentication&quot; || $3==&quot;authorization&quot; {print toupper(substr($1,1,1)) &quot; -&gt; &quot; $3}'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>S -&gt; authentication
+E -&gt; authorization</code></div>
+  </div></div>
+  
+  <p class="prose">STRIDE 是一张检查表，把「系统可能怎么坏」分成六类，每一类对应一条被破坏的安全属性。它的价值在于把「大家想想有没有问题」这种空话，变成六个可以逐条回答的具体问题。</p>
+    <p class="prose">S = Spoofing 假冒，破坏的是认证（authentication，证明「你就是你说的那个人」）。典型：会话 Cookie 可被伪造、第三方登录回调可被伪造、撞库成功后直接以他人身份登录。</p>
+    <p class="prose">T = Tampering 篡改，破坏完整性（integrity，数据没被别人动过）。典型：改请求里的 user_id 或 role、改表单隐藏字段、改传输中的参数。</p>
+    <p class="prose">R = Repudiation 否认，破坏不可抵赖（non-repudiation，做过的事赖不掉）。典型：转账、改密、删数据这些高危操作没有审计日志，事后说不清是谁做的。</p>
+    <p class="prose">I = Information disclosure 信息泄露，破坏机密性（confidentiality，没授权的人看不到）。典型：登录错误提示区分「用户不存在」和「口令错误」（账号枚举）、日志里写明文口令、备份桶公开可下载。D = Denial of service 拒绝服务，破坏可用性（availability）。典型：登录接口没限速，被刷到所有人都进不去。E = Elevation of privilege 权限提升，破坏授权（authorization，你能不能做这件事）。典型：普通用户直接调管理接口、改 URL 里的 id 读到别人的数据（这类问题常被叫作 IDOR）。</p>
+    <p class="prose">光背字母容易混，实务里配一张「元素 × 威胁」对照表（STRIDE-per-element）：外部实体问 S 和 R（有人冒充它、它事后否认）；进程问全部六类；数据存储问 T、R、I、D；数据流问 T、I、D。这样你画完 DFD，每个元素都有一组必答问题，不会漏掉整类威胁。</p>
+    <p class="prose">STRIDE 的局限也要记住：它不排序（所以第 5 节要排序）、不擅长业务逻辑类问题（比如优惠券能不能叠加）、不覆盖隐私合规（那是 LINDDUN 一类方法）和供应链（要单独做依赖审查）。用 STRIDE 起步，但别把它当成威胁的全集。所有使用 STRIDE 得出的「可以这样打」的推演，只在你自己的实验环境、CTF 或明确授权靶场里验证。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>STRIDE 六类是假冒、篡改、否认、信息泄露、拒绝服务、权限提升，对应认证、完整性、不可抵赖、机密性、可用性、授权。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>STRIDE 是「安全属性被破坏」的清单，不是「攻击手法」的清单；同一个攻击可以同时落进两类。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>元素 × 威胁：外部实体问 S/R，进程问六类全部，数据存储问 T/R/I/D，数据流问 T/I/D。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每写完一份威胁表，先检查 S T R I D E 六个字母是不是都出现了，缺哪一类通常说明 DFD 漏了元素。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>STRIDE 不排序、不管业务逻辑与隐私合规，它是起点而不是威胁全集。</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%E3%80%82authentication%EF%BC%88%E8%AE%A4%E8%AF%81%EF%BC%89%E5%92%8C%20authorization%EF%BC%88%E6%8E%88%E6%9D%83%EF%BC%89%E9%83%BD%E4%BB%A5%20auth%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E4%BD%86%E5%AE%83%E4%BB%AC%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%B8%8D%E5%90%8C%E7%9A%84%E4%BA%8B%EF%BC%9A%E8%AE%A4%E8%AF%81%E5%9B%9E%E7%AD%94%E3%80%8C%E4%BD%A0%E6%98%AF%E8%B0%81%E3%80%8D%EF%BC%8C%E6%8E%88%E6%9D%83%E5%9B%9E%E7%AD%94%E3%80%8C%E4%BD%A0%E8%83%BD%E5%81%9A%E4%BB%80%E4%B9%88%E3%80%8D%E3%80%82%E6%B7%B7%E6%B7%86%E8%BF%99%E4%B8%A4%E4%B8%AA%E8%AF%8D%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%AE%B9%E6%98%93%E7%8A%AF%E7%9A%84%E9%94%99%EF%BC%8C%E5%AE%9E%E9%99%85%E6%BC%8F%E6%B4%9E%E9%87%8C%E3%80%8C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E4%BD%86%E6%B2%A1%E4%BA%BA%E6%A0%A1%E9%AA%8C%E8%A7%92%E8%89%B2%E3%80%8D%E5%B0%B1%E5%B1%9E%E4%BA%8E%E6%8E%88%E6%9D%83%E7%BC%BA%E5%A4%B1%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%AE%A4%E8%AF%81%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令数的是「被破坏的属性里含 auth 的」有几类，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'S:authentication' 'I:confidentiality' 'E:authorization' | awk -F: '$2 ~ /auth/ {n++} END {print n}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>正则 /auth/ 会同时匹配 authentication 和 authorization，因为两者都以 auth 开头。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="R%20%E5%B8%B8%E8%A2%AB%E5%BF%BD%E7%95%A5%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%8A%9F%E8%83%BD%E3%80%82%E4%BD%86%E5%8F%AA%E8%A6%81%E4%B8%9A%E5%8A%A1%E6%B6%89%E5%8F%8A%E9%92%B1%E3%80%81%E6%9D%83%E9%99%90%E5%8F%98%E6%9B%B4%E3%80%81%E6%95%B0%E6%8D%AE%E5%88%A0%E9%99%A4%EF%BC%8C%E5%B0%B1%E5%BF%85%E9%A1%BB%E6%9C%89%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%EF%BC%8C%E5%B9%B6%E4%B8%94%E6%97%A5%E5%BF%97%E6%9C%AC%E8%BA%AB%E8%A6%81%E9%98%B2%E7%AF%A1%E6%94%B9%E3%80%81%E4%B8%8E%E4%B8%9A%E5%8A%A1%E6%95%B0%E6%8D%AE%E5%88%86%E5%BC%80%E5%AD%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">「用户转账后否认自己操作过，而系统拿不出任何操作记录」属于 STRIDE 的哪一类？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%81%87%E5%86%92%E8%AF%B4%E7%9A%84%E6%98%AF%E8%BA%AB%E4%BB%BD%E8%A2%AB%E5%86%92%E5%85%85%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%E4%BA%89%E8%AE%AE%E6%98%AF%E3%80%8C%E6%98%AF%E4%B8%8D%E6%98%AF%E6%9C%AC%E4%BA%BA%E5%81%9A%E7%9A%84%E3%80%8D%EF%BC%8C%E8%80%8C%E7%B3%BB%E7%BB%9F%E7%BC%BA%E7%9A%84%E6%98%AF%E8%AE%B0%E5%BD%95%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%BA%AB%E4%BB%BD%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>S 假冒：有人冒充了这个用户</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AF%A1%E6%94%B9%E6%8C%87%E6%95%B0%E6%8D%AE%E8%A2%AB%E6%9C%AA%E6%8E%88%E6%9D%83%E4%BF%AE%E6%94%B9%E3%80%82%E8%8B%A5%E7%9C%9F%E6%9C%89%E6%94%B9%E5%8A%A8%E7%97%95%E8%BF%B9%E6%89%8D%E5%B1%9E%E4%BA%8E%E7%AF%A1%E6%94%B9%EF%BC%9B%E6%9C%AC%E4%BE%8B%E6%98%AF%E5%8E%8B%E6%A0%B9%E6%B2%A1%E6%9C%89%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">B</span>
+        <span>T 篡改：转账记录被改过</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82R%20%E7%B1%BB%E5%A8%81%E8%83%81%E7%9A%84%E9%98%B2%E5%BE%A1%E6%89%8B%E6%AE%B5%E5%B0%B1%E6%98%AF%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%EF%BC%9A%E8%B0%81%E3%80%81%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E3%80%81%E4%BB%8E%E5%93%AA%E4%B8%AA%20IP%E3%80%81%E5%81%9A%E4%BA%86%E5%93%AA%E4%B8%AA%E6%93%8D%E4%BD%9C%EF%BC%8C%E5%85%A8%E9%83%BD%E8%A6%81%E7%95%99%E7%97%95%E4%B8%94%E9%98%B2%E7%AF%A1%E6%94%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>R 否认：缺少不可抵赖的审计与留痕</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BF%A1%E6%81%AF%E6%B3%84%E9%9C%B2%E6%98%AF%E6%9C%BA%E5%AF%86%E6%80%A7%E8%A2%AB%E7%A0%B4%E5%9D%8F%EF%BC%8C%E6%96%B9%E5%90%91%E6%98%AF%E3%80%8C%E4%B8%8D%E8%AF%A5%E7%9C%8B%E5%88%B0%E7%9A%84%E4%BA%BA%E7%9C%8B%E5%88%B0%E4%BA%86%E3%80%8D%EF%BC%8C%E5%92%8C%E3%80%8C%E5%81%9A%E4%BA%86%E5%8D%B4%E4%B8%8D%E6%89%BF%E8%AE%A4%E3%80%8D%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>I 信息泄露：转账信息暴露了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22authorization%22%5D" data-explain="%E5%A1%AB%20authorization%EF%BC%8C%E8%BE%93%E5%87%BA%20authorization%E3%80%82%E7%94%A8%20case%20%E5%81%9A%E5%AD%97%E6%AF%8D%E5%88%B0%E5%B1%9E%E6%80%A7%E7%9A%84%E6%98%A0%E5%B0%84%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E6%8A%8A%E3%80%8C%E5%AF%B9%E7%85%A7%E8%A1%A8%E3%80%8D%E5%86%99%E6%88%90%E5%8F%AF%E6%89%A7%E8%A1%8C%E7%9A%84%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%EF%BC%9A%E4%BB%A5%E5%90%8E%E6%96%B0%E5%A2%9E%E5%A8%81%E8%83%81%E6%97%B6%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%AD%97%E6%AF%8D%E4%B8%8D%E5%9C%A8%E5%85%AD%E7%B1%BB%E9%87%8C%E5%B0%B1%E4%BC%9A%E8%B5%B0%20*)%20%E5%88%86%E6%94%AF%EF%BC%8C%E6%8F%90%E9%86%92%E4%BD%A0%E5%86%99%E9%94%99%E4%BA%86%E7%B1%BB%E5%88%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本把 STRIDE 字母映射到对应的安全属性，E 对应哪一项？把空补上。</div>
+  <pre class="ex-code"><code>letter='E'
+case &quot;$letter&quot; in
+  S) prop='authentication' ;;
+  E) prop='____' ;;
+esac
+printf '%s\n' &quot;$prop&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>权限提升破坏的是「你能不能做这件事」那条属性，英文以 auth 开头但不是 authentication。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="shell%20%E7%9A%84%20for%20%E5%BE%AA%E7%8E%AF%E7%94%A8%20do%20%E5%BC%80%E5%A7%8B%E5%BE%AA%E7%8E%AF%E4%BD%93%E3%80%81%E7%94%A8%20done%20%E7%BB%93%E6%9D%9F%E3%80%82%E5%B0%91%E4%BA%86%20done%EF%BC%8C%E8%A7%A3%E9%87%8A%E5%99%A8%E8%AF%BB%E5%88%B0%E6%96%87%E4%BB%B6%E6%9C%AB%E5%B0%BE%E8%BF%98%E5%9C%A8%E7%AD%89%E7%BB%93%E6%9D%9F%E6%A0%87%E8%AE%B0%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%A5%20syntax%20error%EF%BC%8C%E5%85%AD%E4%B8%AA%E5%AD%97%E6%AF%8D%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E4%BC%9A%E6%89%93%E5%8D%B0%E3%80%82%E8%BF%99%E7%B1%BB%E3%80%8C%E7%BB%93%E6%9E%84%E6%B2%A1%E9%97%AD%E5%90%88%E3%80%8D%E7%9A%84%E6%8A%A5%E9%94%99%EF%BC%8C%E6%8A%A5%E9%94%99%E8%A1%8C%E5%8F%B7%E5%BE%80%E5%BE%80%E5%9C%A8%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%88%AB%E8%A2%AB%E5%AE%83%E8%AF%AF%E5%AF%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本想把 STRIDE 六个字母逐个打印出来，运行时却报语法错误。请修好。</div>
+  <pre class="ex-code"><code>for l in S T R I D E
+do
+  printf '%s\n' &quot;$l&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>for l in S T R I D E
+do
+  printf '%s\n' &quot;$l&quot;
+done</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E5%BF%86%E5%8F%A3%E8%AF%80%EF%BC%9A%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%20S%2FR%EF%BC%8C%E8%BF%9B%E7%A8%8B%E5%85%AD%E7%B1%BB%E5%85%A8%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%AD%98%E5%82%A8%20T%2FR%2FI%2FD%EF%BC%8C%E6%95%B0%E6%8D%AE%E6%B5%81%20T%2FI%2FD%E3%80%82%E5%A5%97%E5%AE%8C%E8%BF%99%E5%BC%A0%E8%A1%A8%EF%BC%8C%E4%B8%80%E4%BB%BD%E5%AE%8C%E6%95%B4%E7%9A%84%E5%A8%81%E8%83%81%E6%B8%85%E5%8D%95%E8%87%AA%E7%84%B6%E5%B0%B1%E8%A6%86%E7%9B%96%E4%BA%86%E5%85%AD%E7%B1%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按「元素 × 威胁」对照表，DFD 里的「数据流」这个元素主要对应哪几类威胁？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="S%2FR%20%E7%BB%84%E5%90%88%E6%98%AF%E5%AF%B9%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%E7%9A%84%E6%8F%90%E9%97%AE%E6%96%B9%E5%BC%8F%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%95%B0%E6%8D%AE%E6%B5%81%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>S 和 R：冒充这条流的端点、否认发过</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E6%95%B0%E6%8D%AE%E6%B5%81%E7%9A%84%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%E5%B0%B1%E6%98%AF%EF%BC%9A%E8%B7%AF%E4%B8%8A%E8%A2%AB%E6%94%B9%E4%BA%86%E5%90%97%EF%BC%88T%EF%BC%89%E3%80%81%E8%A2%AB%E7%9C%8B%E5%88%B0%E4%BA%86%E5%90%97%EF%BC%88I%EF%BC%89%E3%80%81%E8%A2%AB%E5%88%87%E6%96%AD%E4%BA%86%E5%90%97%EF%BC%88D%EF%BC%89%E3%80%82">
+        <span class="k">B</span>
+        <span>T、I、D：传输中被篡改、被窃听、被中断</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%9C%89%E8%BF%9B%E7%A8%8B%E8%A6%81%E9%97%AE%E5%85%A8%E9%83%A8%E5%85%AD%E7%B1%BB%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%90%8C%E6%97%B6%E6%B6%89%E5%8F%8A%E8%BA%AB%E4%BB%BD%E3%80%81%E6%95%B0%E6%8D%AE%E3%80%81%E6%9D%83%E9%99%90%E5%92%8C%E5%8F%AF%E7%94%A8%E6%80%A7%EF%BC%9B%E6%95%B0%E6%8D%AE%E6%B5%81%E6%B2%A1%E6%9C%89%E3%80%8C%E6%9D%83%E9%99%90%E6%8F%90%E5%8D%87%E3%80%8D%E8%BF%99%E7%A7%8D%E9%97%AE%E6%B3%95%E3%80%82">
+        <span class="k">C</span>
+        <span>全部六类，和进程一样</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E7%94%A8%E6%80%A7%E5%8F%AA%E6%98%AF%E5%85%B6%E4%B8%AD%E4%B8%80%E9%9D%A2%E3%80%82%E6%98%8E%E6%96%87%E4%BC%A0%E8%BE%93%EF%BC%88I%EF%BC%89%E5%92%8C%E5%8F%82%E6%95%B0%E8%A2%AB%E6%94%B9%EF%BC%88T%EF%BC%89%E6%81%B0%E6%81%B0%E6%98%AF%E6%95%B0%E6%8D%AE%E6%B5%81%E4%B8%8A%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E4%B8%A4%E7%B1%BB%E5%A8%81%E8%83%81%E3%80%82">
+        <span class="k">D</span>
+        <span>只有 D：拒绝服务</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="6" data-explain="%E8%BE%93%E5%87%BA%206%E3%80%82%E4%B8%83%E6%9D%A1%E5%A8%81%E8%83%81%E9%87%8C%20S%20%E5%87%BA%E7%8E%B0%E4%BA%86%E4%B8%A4%E6%AC%A1%EF%BC%8C%E5%8E%BB%E9%87%8D%E5%90%8E%E5%89%A9%20S%20T%20R%20I%20D%20E%20%E5%85%AD%E7%A7%8D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%A0%B8%E5%AF%B9%E3%80%8C%E5%85%AD%E7%B1%BB%E6%98%AF%E5%90%A6%E9%83%BD%E8%A6%86%E7%9B%96%E3%80%8D%E7%9A%84%E5%8A%9E%E6%B3%95%EF%BC%9A%E6%95%B0%E5%87%BA%E6%9D%A5%E5%B0%8F%E4%BA%8E%206%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%89%E4%B8%80%E6%95%B4%E7%B1%BB%E5%A8%81%E8%83%81%E8%A2%AB%E4%BD%A0%E8%B7%B3%E8%BF%87%E4%BA%86%E2%80%94%E2%80%94%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%98%AF%E7%BC%BA%20R%EF%BC%88%E6%B2%A1%E6%83%B3%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%EF%BC%89%E5%92%8C%E7%BC%BA%20D%EF%BC%88%E6%B2%A1%E6%83%B3%E9%99%90%E9%80%9F%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令数的是威胁表里出现了几种不同的类别字母，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'S-spoofing' 'T-tampering' 'R-repudiation' 'I-disclosure' 'D-denial' 'E-elevation' 'S-session-replay' | cut -c1 | sort -u | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cut -c1 只取每行第一个字符，sort -u 去重。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>攻击面枚举：把「能碰到系统的每一条路」数清楚</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>printf '%s\n' 'login:public:no-auth' 'reset:public:no-auth' 'profile:public:auth' 'metrics:internal:no-auth' 'webhook:public:no-auth' | awk -F: '$2==&quot;public&quot; &amp;&amp; $3==&quot;no-auth&quot; {n++} END {print n &quot; unauthenticated public entry points&quot;}'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>3 unauthenticated public entry points</code></div>
+  </div></div>
+  
+  <p class="prose">攻击面（attack surface）是系统所有「可以被外部触碰」的入口总和。威胁说「可能怎么打」，攻击面说「从哪打」。两者相乘，才是你真正要处理的集合。</p>
+    <p class="prose">枚举按层走，一层都别落下。网络面：公网监听的端口、对外 API、Webhook 回调。应用面：表单、文件上传、跳转参数、第三方登录回调、忘记口令。数据面：数据库端口、备份文件、导出接口、日志里有没有敏感数据。运维面：管理后台、SSH、CI/CD、云控制台密钥、外包账号。供应链面：依赖包、CDN 上的第三方脚本、SaaS 集成。</p>
+    <p class="prose">每个入口记四个字段：入口是什么、谁可达（公网 / 内网 / 仅本机）、要不要认证、返回什么数据。四个字段里最关键的是「no-auth」的那些——未认证的公开入口，每一处都必须能回答「为什么它必须公开」。答不上来的，就该关掉或者加认证。</p>
+    <p class="prose">减少攻击面的手段按效果排序：删掉不用的功能和端口最彻底，等于把威胁一起删掉；其次是把入口收回内网或走统一网关；再往后是加认证与默认拒绝；最后才是加限速与监控。加 WAF、加日志属于「让剩下的入口更安全」，并不减少攻击面本身——入口还在，只是更难打。</p>
+    <p class="prose">自查工具只用来看自己的机器：ss -ltn 列出本机正在监听的 TCP 端口（-l 只看监听、-t 只看 TCP、-n 显示数字端口），curl 只对你自己的实验地址发请求，比如 127.0.0.1:8080。对他人主机做端口扫描或探测，即使只是「看看开了什么」，在没有书面授权的情况下也是违法的，这不是风格问题而是法律问题。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>攻击面 = 能被外部触碰的入口总和；威胁 = 可能怎么打。两者合起来才是工作清单。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>五层都要枚举：网络面、应用面、数据面、运维面、供应链面。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每个入口记四个字段：是什么、谁可达、要不要认证、返回什么数据；no-auth 的必须逐个解释为何公开。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>删功能删端口是最有效的减法，加 WAF 加日志只是让剩下的入口更安全。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>端口与服务探测只对自有资产做；未授权扫描他人主机违法。</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%E3%80%82profile%20%E8%99%BD%E7%84%B6%E6%98%AF%E5%85%AC%E7%BD%91%E5%8F%AF%E8%BE%BE%EF%BC%8C%E4%BD%86%E9%9C%80%E8%A6%81%E8%AE%A4%E8%AF%81%EF%BC%9Bmetrics%20%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AE%A4%E8%AF%81%EF%BC%8C%E4%BD%86%E5%8F%AA%E5%9C%A8%E5%86%85%E7%BD%91%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E9%83%BD%E6%98%AF%E5%BF%85%E7%AD%94%E9%A1%B9%EF%BC%8C%E7%BC%BA%E4%B8%80%E4%B8%AA%E5%B0%B1%E4%B8%8D%E7%AE%97%E3%80%8C%E6%9C%80%E8%AF%A5%E8%A7%A3%E9%87%8A%E7%9A%84%E5%85%A5%E5%8F%A3%E3%80%8D%E3%80%82%E5%AE%9E%E9%99%85%E5%BB%BA%E6%A8%A1%E6%97%B6%EF%BC%8C%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E9%80%9A%E5%B8%B8%E5%B0%B1%E6%98%AF%E4%BD%A0%E8%A6%81%E5%9C%A8%E8%AF%84%E5%AE%A1%E4%BC%9A%E4%B8%8A%E9%80%90%E4%B8%AA%E8%AF%B4%E6%98%8E%E7%9A%84%E5%90%8D%E5%8D%95%E9%95%BF%E5%BA%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令数出的是「公网可达且不需要认证」的入口，输出多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'login:public:no-auth' 'reset:public:no-auth' 'profile:public:auth' 'metrics:internal:no-auth' | awk -F: '$2==&quot;public&quot; &amp;&amp; $3==&quot;no-auth&quot; {n++} END {print n}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个条件必须同时成立：第二段是 public，并且第三段是 no-auth。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%94%BB%E5%87%BB%E9%9D%A2%E5%8F%AA%E7%9C%8B%E4%B8%80%E6%9D%A1%EF%BC%9A%E5%A4%96%E9%83%A8%E8%83%BD%E4%B8%8D%E8%83%BD%E9%80%9A%E8%BF%87%E6%9F%90%E7%A7%8D%E6%8A%80%E6%9C%AF%E6%89%8B%E6%AE%B5%E8%A7%A6%E7%A2%B0%E5%88%B0%E5%AE%83%E3%80%82%E8%A7%A6%E7%A2%B0%E4%B8%8D%E5%88%B0%E7%9A%84%E4%B8%9A%E5%8A%A1%E6%89%BF%E8%AF%BA%E3%80%81%E7%BB%84%E7%BB%87%E6%B5%81%E7%A8%8B%E4%B8%8D%E5%B1%9E%E4%BA%8E%E6%94%BB%E5%87%BB%E9%9D%A2%EF%BC%8C%E4%BD%86%E5%8F%AF%E8%83%BD%E5%B1%9E%E4%BA%8E%E9%A3%8E%E9%99%A9%E7%9A%84%E8%BE%93%E5%85%A5%E6%9D%A1%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下列哪一项不属于攻击面？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E7%BD%91%E7%BB%9C%E9%9D%A2%E5%85%A5%E5%8F%A3%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E4%BB%8E%E4%BB%BB%E4%BD%95%E5%9C%B0%E6%96%B9%E9%83%BD%E8%83%BD%E7%A2%B0%E5%88%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>公网监听的 443 端口和它后面的登录接口</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E9%80%9A%E5%B8%B8%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AE%A4%E8%AF%81%E5%B0%B1%E5%AF%B9%E5%A4%96%E5%85%AC%E5%BC%80%EF%BC%8C%E6%98%AF%E8%B4%A6%E5%8F%B7%E6%9E%9A%E4%B8%BE%E4%B8%8E%E7%9F%AD%E4%BF%A1%E8%BD%B0%E7%82%B8%E7%9A%84%E9%AB%98%E5%8F%91%E7%82%B9%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%BA%94%E7%94%A8%E9%9D%A2%E5%85%A5%E5%8F%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>忘记口令接口</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E8%BF%99%E6%98%AF%E5%95%86%E4%B8%9A%E6%9D%A1%E6%AC%BE%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%83%BD%E8%A2%AB%E8%A7%A6%E7%A2%B0%E7%9A%84%E6%8A%80%E6%9C%AF%E5%85%A5%E5%8F%A3%EF%BC%9B%E5%AE%83%E5%8F%AF%E8%83%BD%E5%BD%B1%E5%93%8D%E4%BD%A0%E5%AF%B9%E3%80%8C%E6%8B%92%E7%BB%9D%E6%9C%8D%E5%8A%A1%E3%80%8D%E7%9A%84%E5%AE%B9%E5%BF%8D%E5%BA%A6%EF%BC%8C%E4%BD%86%E6%9C%AC%E8%BA%AB%E4%B8%8D%E5%9C%A8%E6%94%BB%E5%87%BB%E9%9D%A2%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>「服务等级协议写的是 99.9%」这条业务承诺</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%95%B0%E6%8D%AE%E9%9D%A2%E5%85%A5%E5%8F%A3%EF%BC%8C%E8%80%8C%E4%B8%94%E5%B8%B8%E5%B8%B8%E6%98%AF%E6%9C%AA%E8%AE%A4%E8%AF%81%E7%9A%84%E2%80%94%E2%80%94%E4%BA%91%E4%B8%8A%E6%9C%80%E7%BB%8F%E5%85%B8%E7%9A%84%E4%B8%80%E7%B1%BB%E6%B3%84%E9%9C%B2%E5%B0%B1%E6%9D%A5%E8%87%AA%E5%85%AC%E5%BC%80%E7%9A%84%E5%AD%98%E5%82%A8%E6%A1%B6%E3%80%82">
+        <span class="k">D</span>
+        <span>能直连导出全库的备份桶</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22ss%22%5D" data-explain="%E5%A1%AB%20ss%EF%BC%8C%E8%BE%93%E5%87%BA%E7%9A%84%E6%98%AF%E6%9C%AC%E6%9C%BA%E7%9B%91%E5%90%AC%E6%9D%A1%E7%9B%AE%E6%95%B0%E3%80%82ss%20-ltn%20%E4%B8%89%E4%B8%AA%E5%8F%82%E6%95%B0%E5%88%86%E5%88%AB%E6%98%AF%EF%BC%9A%E5%8F%AA%E7%9C%8B%20LISTEN%20%E7%8A%B6%E6%80%81%E3%80%81%E5%8F%AA%E7%9C%8B%20TCP%E3%80%81%E7%AB%AF%E5%8F%A3%E6%98%BE%E7%A4%BA%E6%88%90%E6%95%B0%E5%AD%97%E8%80%8C%E4%B8%8D%E5%8E%BB%E6%9F%A5%E6%9C%8D%E5%8A%A1%E5%90%8D%E3%80%82%E5%81%9A%E6%94%BB%E5%87%BB%E9%9D%A2%E7%9B%98%E7%82%B9%E6%97%B6%EF%BC%8C%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E6%B0%B8%E8%BF%9C%E6%98%AF%E7%9C%8B%E6%B8%85%E3%80%8C%E6%88%91%E7%9A%84%E6%9C%BA%E5%99%A8%E5%88%B0%E5%BA%95%E5%9C%A8%E5%90%AC%E5%93%AA%E4%BA%9B%E7%AB%AF%E5%8F%A3%E3%80%8D%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%BC%80%E5%8F%91%E8%80%85%E5%B8%B8%E5%B8%B8%E4%B8%8D%E7%9F%A5%E9%81%93%E6%9F%90%E4%B8%AA%E4%BE%9D%E8%B5%96%E9%BB%98%E8%AE%A4%E5%BC%80%E4%BA%86%E4%B8%80%E4%B8%AA%E8%B0%83%E8%AF%95%E7%AB%AF%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要列出本机正在监听的 TCP 端口，用哪个命令？把空补上（只查自己的机器）。</div>
+  <pre class="ex-code"><code># 只查本机；不要对别人的主机扫描
+____ -ltn | wc -l</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>现代 Linux 上替代 netstat 的那个命令，两个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="if%20%E7%9A%84%E6%9D%A1%E4%BB%B6%E5%92%8C%E4%B8%BB%E4%BD%93%E4%B9%8B%E9%97%B4%E5%BF%85%E9%A1%BB%E6%9C%89%20then%E3%80%82shell%20%E4%B8%8D%E5%83%8F%20C%20%E9%82%A3%E6%A0%B7%E7%94%A8%E5%A4%A7%E6%8B%AC%E5%8F%B7%E5%88%92%E5%88%86%E4%BB%A3%E7%A0%81%E5%9D%97%EF%BC%8C%E7%BC%BA%E4%BA%86%20then%20%E5%AE%83%E4%BC%9A%E6%8A%8A%20echo%20'ok'%20%E5%BD%93%E6%88%90%E6%9D%A1%E4%BB%B6%E7%9A%84%E5%BB%B6%E7%BB%AD%EF%BC%8C%E7%9B%B4%E5%88%B0%E9%81%87%E5%88%B0%20fi%20%E6%89%8D%E6%8A%A5%20syntax%20error%20near%20unexpected%20token%E3%80%82%E8%A1%A5%E4%B8%8A%20then%20%E4%B9%8B%E5%90%8E%E8%BE%93%E5%87%BA%20ok%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本想判断自己的实验服务是否健康，运行时却报语法错误。请修好。</div>
+  <pre class="ex-code"><code>code=$(printf '%s' '200')
+if [ &quot;$code&quot; -eq 200 ]
+  echo 'ok'
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>code=$(printf '%s' '200')
+if [ &quot;$code&quot; -eq 200 ]
+then
+  echo 'ok'
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BC%98%E5%85%88%E7%BA%A7%EF%BC%9A%E5%88%A0%20%3E%20%E6%94%B6%EF%BC%88%E5%86%85%E7%BD%91%E5%8C%96%E3%80%81%E7%BB%9F%E4%B8%80%E7%BD%91%E5%85%B3%EF%BC%89%3E%20%E8%AE%A4%E8%AF%81%E4%B8%8E%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%20%3E%20%E9%99%90%E9%80%9F%E4%B8%8E%E7%9B%91%E6%8E%A7%E3%80%82%E5%BE%88%E5%A4%9A%E5%9B%A2%E9%98%9F%E4%B8%80%E4%B8%8A%E6%9D%A5%E5%B0%B1%E4%B9%B0%E8%AE%BE%E5%A4%87%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%9C%80%E6%9C%89%E6%95%88%E7%9A%84%E9%82%A3%E6%AD%A5%E6%98%AF%E6%89%BF%E8%AE%A4%E3%80%8C%E8%BF%99%E4%B8%AA%E5%8A%9F%E8%83%BD%E6%B2%A1%E4%BA%BA%E7%94%A8%EF%BC%8C%E4%B8%8B%E6%8E%89%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要真正减少攻击面，下面哪个动作最有效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="WAF%20%E5%8F%AA%E6%98%AF%E5%8A%A0%E4%BA%86%E4%B8%80%E5%B1%82%E6%A3%80%E6%9F%A5%EF%BC%8C%E5%85%A5%E5%8F%A3%E8%BF%98%E5%9C%A8%EF%BC%8C%E8%A7%84%E5%88%99%E9%85%8D%E9%94%99%E5%8F%8D%E8%80%8C%E4%BC%9A%E5%A4%9A%E4%B8%80%E5%A4%84%E5%8F%AF%E8%A2%AB%E7%BB%95%E8%BF%87%E7%9A%84%E7%BB%84%E4%BB%B6%EF%BC%9B%E5%AE%83%E4%B8%8D%E5%87%8F%E5%B0%91%E6%94%BB%E5%87%BB%E9%9D%A2%E3%80%82">
+        <span class="k">A</span>
+        <span>给所有入口前面加一层 WAF</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%85%A5%E5%8F%A3%E6%B6%88%E5%A4%B1%EF%BC%8C%E4%BE%9D%E9%99%84%E5%9C%A8%E5%AE%83%E4%B8%8A%E9%9D%A2%E7%9A%84%E6%95%B4%E7%B1%BB%E5%A8%81%E8%83%81%E4%B8%80%E8%B5%B7%E6%B6%88%E5%A4%B1%EF%BC%8C%E8%BF%99%E6%98%AF%E5%94%AF%E4%B8%80%E8%83%BD%E6%8A%8A%E5%A8%81%E8%83%81%E5%88%A0%E6%8E%89%E7%9A%84%E5%8A%A8%E4%BD%9C%E3%80%82">
+        <span class="k">B</span>
+        <span>删掉不再使用的功能和对外端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%8A%A0%E5%9B%BA%E5%87%AD%E6%8D%AE%E5%BC%BA%E5%BA%A6%EF%BC%8C%E6%8C%A1%E7%9A%84%E6%98%AF%E5%8F%A3%E4%BB%A4%E7%B1%BB%E5%A8%81%E8%83%81%EF%BC%8C%E5%85%A5%E5%8F%A3%E6%95%B0%E9%87%8F%E4%B8%80%E7%82%B9%E6%B2%A1%E5%8F%98%E3%80%82">
+        <span class="k">C</span>
+        <span>把口令长度要求提高到 20 位</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%8F%90%E5%8D%87%E5%8F%91%E7%8E%B0%E8%83%BD%E5%8A%9B%EF%BC%8C%E8%AE%A9%E4%BD%A0%E6%9B%B4%E5%BF%AB%E7%9F%A5%E9%81%93%E8%A2%AB%E6%89%93%EF%BC%8C%E4%BD%86%E4%B8%8D%E5%87%8F%E5%B0%91%E8%83%BD%E8%A2%AB%E6%89%93%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>部署更完整的日志和告警</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%EF%BC%9A443%20%E5%92%8C%208080%E3%80%82%E6%B3%A8%E6%84%8F%208080%20%E5%BE%80%E5%BE%80%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%98%E8%AE%B0%E7%9A%84%E9%82%A3%E4%B8%AA%E2%80%94%E2%80%94%E5%BE%88%E5%A4%9A%E6%A1%86%E6%9E%B6%E7%9A%84%E5%BC%80%E5%8F%91%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%88%96%E7%9B%91%E6%8E%A7%E9%9D%A2%E6%9D%BF%E9%BB%98%E8%AE%A4%E5%B0%B1%E8%B7%91%E5%9C%A8%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%94%E9%BB%98%E8%AE%A4%E6%B2%A1%E8%AE%A4%E8%AF%81%E3%80%82%E7%9B%98%E7%82%B9%E7%9A%84%E9%A1%BA%E5%BA%8F%E5%BB%BA%E8%AE%AE%E6%98%AF%E3%80%8C%E5%85%88%E5%A4%96%E9%83%A8%E5%8F%AF%E8%BE%BE%E3%80%81%E5%86%8D%E5%86%85%E9%83%A8%E3%80%81%E5%86%8D%E7%9C%8B%E6%9C%AC%E6%9C%BA%E7%9B%91%E5%90%AC%E3%80%8D%EF%BC%8C%E8%BF%99%E6%A0%B7%E6%9C%80%E8%AF%A5%E5%A4%84%E7%90%86%E7%9A%84%E4%B8%9C%E8%A5%BF%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%B7%B9%E6%B2%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令统计公网可达的端口条目，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' '443/tcp public' '22/tcp internal' '8080/tcp public' '5432/tcp internal' | grep -c 'public'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是含 public 的行数。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>威胁排序：用可能性乘影响，把「先修哪个」说清楚</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>printf '%s\n' 'S-01:4:5' 'T-01:3:4' 'I-01:5:2' 'E-01:2:4' | awk -F: '{printf &quot;%s %d\n&quot;, $1, $2*$3}' | sort -k2,2nr</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>S-01 20
+T-01 12
+I-01 10
+E-01 8</code></div>
+  </div></div>
+  
+  <p class="prose">威胁清单通常十几到几十条，而团队一周只能修两三条，所以必须排序。排序的目的不是给威胁贴一个漂亮分数，而是给出一个可辩护的顺序：为什么这条先修，那条可以等。</p>
+    <p class="prose">最快的方法是两个数相乘：可能性（likelihood）和影响（impact）各打 1-5 分，乘出 1-25 的风险分。5×5 的风险矩阵常把 12 分以上列为高危、6 到 11 列为中危、5 分以下列为低危。它快，但缺点是两个人对「4 分」的理解可能完全不同。</p>
+    <p class="prose">要更细就用 DREAD 五维：Damage 破坏力、Reproducibility 可复现性（每次都能成还是碰运气）、Exploitability 可利用性（要不要先登录、要不要内网位置、有没有现成工具）、Affected users 影响用户数、Discoverability 可发现性（攻击者多容易发现这里）。每维 1-10 分，取平均或求和。</p>
+    <p class="prose">评分必须有证据，不能凭感觉。每一分都要能指回一条具体事实：这个入口公网可达吗、要不要登录、需不需要特殊权限、有没有现成的公开利用方式。如果两个人对同一条威胁打分差 3 分以上，把这个分歧写进报告，别用平均值糊过去——分歧本身往往说明有一方掌握了对方不知道的信息。</p>
+    <p class="prose">同分怎么破？优先修「可利用性高 + 影响不可逆」的。比如「口令明文存库」和「登录接口没限速」同分时，前者应该先修：限速可以后补，已经泄露的口令收不回来。修完还要写残留风险：这条修完还剩什么、由谁签字接受。</p>
+    <p class="prose">还有一个容易混的点：CVSS 这类评分体系是给「已经确认的漏洞」用的，对「还没发生的威胁」用不上。威胁建模阶段用 5×5 矩阵或 DREAD，进了渗透测试阶段再用 CVSS，两者不要放在一张表里比大小。所有验证只在自有实验环境、CTF 或明确授权靶场进行。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>排序的目的不是分数，是给出一个能对团队解释的修复顺序。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>快就用可能性与影响各 1-5 相乘，细就用 DREAD 五维各 1-10。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每一分都要能指回证据；分歧超过 3 分要写进报告，不要取平均糊过去。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同分时优先修「可利用性高 + 影响不可逆」的，修完记录残留风险与接受人。</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CVSS 评的是已确认漏洞，威胁建模阶段用风险矩阵或 DREAD，别混着比。</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="20" data-explain="%E8%BE%93%E5%87%BA%2020%EF%BC%8C%E6%8C%89%205%C3%975%20%E7%9F%A9%E9%98%B5%E5%B1%9E%E4%BA%8E%E9%AB%98%E5%8D%B1%EF%BC%88%E2%89%A512%EF%BC%89%E3%80%820.7%20%E7%9A%84%E5%81%87%E8%AE%BE%E4%B8%8B%E6%94%BB%E5%87%BB%E8%80%85%E3%80%8C%E5%BE%88%E5%8F%AF%E8%83%BD%E3%80%8D%E8%83%BD%E5%81%9A%E5%88%B0%E3%80%81%E5%BD%B1%E5%93%8D%E6%98%AF%E3%80%8C%E5%85%A8%E7%AB%99%E8%B4%A6%E5%8F%B7%E5%8F%AF%E8%A2%AB%E6%8E%A5%E7%AE%A1%E3%80%8D%E2%80%94%E2%80%94%E8%BF%99%E7%A7%8D%E7%BB%84%E5%90%88%E5%BF%85%E9%A1%BB%E5%9C%A8%E4%B8%8A%E7%BA%BF%E5%89%8D%E4%BF%AE%EF%BC%8C%E6%B2%A1%E6%9C%89%E3%80%8C%E5%85%88%E8%A7%82%E5%AF%9F%E4%B8%80%E6%AE%B5%E6%97%B6%E9%97%B4%E3%80%8D%E7%9A%84%E4%BD%99%E5%9C%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面按「可能性 × 影响」算出的风险分是多少？</div>
+  <pre class="ex-code"><code>likelihood=4
+impact=5
+printf '%s\n' &quot;$((likelihood * impact))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>shell 的算术展开是 $(( ))，里面可以直接写变量名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BA%94%E7%BB%B4%E5%90%84%E7%AE%A1%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9ADamage%20%E7%AE%A1%E5%90%8E%E6%9E%9C%EF%BC%8CReproducibility%20%E7%AE%A1%E7%A8%B3%E5%AE%9A%E5%A4%8D%E7%8E%B0%EF%BC%8CExploitability%20%E7%AE%A1%E9%97%A8%E6%A7%9B%EF%BC%8CAffected%20users%20%E7%AE%A1%E8%8C%83%E5%9B%B4%EF%BC%8CDiscoverability%20%E7%AE%A1%E6%9A%B4%E9%9C%B2%E7%A8%8B%E5%BA%A6%E3%80%82%E6%89%93%E5%88%86%E6%97%B6%E6%AF%8F%E4%B8%80%E7%BB%B4%E9%83%BD%E8%A6%81%E8%83%BD%E5%86%99%E5%87%BA%E7%90%86%E7%94%B1%EF%BC%8C%E5%90%A6%E5%88%99%E4%BA%94%E7%BB%B4%E5%8F%AA%E6%98%AF%E6%8A%8A%E4%B8%BB%E8%A7%82%E6%8B%8D%E8%84%91%E8%A2%8B%E6%8D%A2%E6%88%90%E4%BA%86%E4%BA%94%E4%B8%AA%E4%B8%BB%E8%A7%82%E6%8B%8D%E8%84%91%E8%A2%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">DREAD 里的 Exploitability（可利用性）衡量的是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20Damage%EF%BC%88%E7%A0%B4%E5%9D%8F%E5%8A%9B%EF%BC%89%E8%BF%99%E4%B8%80%E7%BB%B4%EF%BC%8C%E5%92%8C%E3%80%8C%E6%89%93%E4%B8%8D%E6%89%93%E5%BE%97%E5%8A%A8%E3%80%8D%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>一旦成功，破坏有多大</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%8F%AF%E5%88%A9%E7%94%A8%E6%80%A7%E4%BD%8E%E4%B8%8D%E4%BB%A3%E8%A1%A8%E4%B8%8D%E4%BF%AE%EF%BC%8C%E4%BD%86%E5%AE%83%E5%86%B3%E5%AE%9A%E4%BA%86%E3%80%8C%E8%BF%99%E5%91%A8%E4%BC%9A%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%BA%BA%E7%9C%9F%E7%9A%84%E6%9D%A5%E5%81%9A%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者要付出多少前置条件才能真的把它做出来，例如是否需要先登录、是否要内网位置、有没有现成工具</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20Affected%20users%20%E8%BF%99%E4%B8%80%E7%BB%B4%E3%80%82%E4%B8%80%E4%B8%AA%E5%8F%AA%E5%BD%B1%E5%93%8D%E5%86%85%E9%83%A8%E6%B5%8B%E8%AF%95%E8%B4%A6%E5%8F%B7%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E7%A0%B4%E5%9D%8F%E5%8A%9B%E5%86%8D%E5%A4%A7%E4%B9%9F%E6%8E%92%E5%9C%A8%E5%90%8E%E9%9D%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>有多少用户会受影响</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20Discoverability%EF%BC%88%E5%8F%AF%E5%8F%91%E7%8E%B0%E6%80%A7%EF%BC%89%E3%80%82%E5%AE%83%E5%BD%B1%E5%93%8D%E3%80%8C%E5%A4%9A%E4%B9%85%E4%BC%9A%E8%A2%AB%E4%BA%BA%E6%B3%A8%E6%84%8F%E5%88%B0%E3%80%8D%EF%BC%8C%E4%B8%8D%E7%AD%89%E4%BA%8E%E3%80%8C%E5%A5%BD%E4%B8%8D%E5%A5%BD%E6%89%93%E3%80%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>别人多容易发现这里有问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22nr%22%5D" data-explain="%E5%A1%AB%20nr%EF%BC%8C%E8%BE%93%E5%87%BA%E9%A1%BA%E5%BA%8F%E6%98%AF%20S-01%2020%E3%80%81T-01%2012%E3%80%81I-01%2010%E3%80%82n%20%E5%92%8C%20r%20%E7%BC%BA%E4%B8%80%E4%B8%8D%E5%8F%AF%EF%BC%9A%E5%B0%91%E4%BA%86%20n%20%E4%BC%9A%E6%8C%89%E5%AD%97%E5%85%B8%E5%BA%8F%E6%AF%94%E8%BE%83%EF%BC%8C20%20%E4%BC%9A%E8%A2%AB%E5%88%A4%E6%88%90%E6%AF%94%203%20%E5%B0%8F%EF%BC%9B%E5%B0%91%E4%BA%86%20r%20%E5%B0%B1%E6%98%AF%E4%BB%8E%E4%BD%8E%E5%88%B0%E9%AB%98%EF%BC%8C%E6%9C%80%E9%AB%98%E5%8D%B1%E7%9A%84%E5%A8%81%E8%83%81%E8%A2%AB%E6%8E%92%E5%88%B0%E6%9C%80%E5%90%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要让 sort 按第 2 列做数值倒序（分数从高到低），补全选项。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'T-01 12' 'S-01 20' 'I-01 10' | sort -k2,2____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个字母：n 表示按数值比较，r 表示倒序。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%BC%BA%E4%BA%86%20n%EF%BC%8Csort%20%E6%8C%89%E5%AD%97%E5%85%B8%E5%BA%8F%E6%AF%94%E8%BE%83%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%9A%E5%AD%97%E7%AC%A6%208%20%E6%AF%94%202%20%E5%92%8C%201%20%E9%83%BD%E5%A4%A7%EF%BC%8C%E4%BA%8E%E6%98%AF%208%20%E5%88%86%E8%A2%AB%E6%8E%92%E5%88%B0%E6%9C%80%E5%89%8D%EF%BC%8C20%20%E5%88%86%E6%8E%92%E7%AC%AC%E4%BA%8C%EF%BC%8C%E6%95%B4%E4%B8%AA%E4%BC%98%E5%85%88%E7%BA%A7%E5%AE%8C%E5%85%A8%E5%8F%8D%E4%BA%86%E3%80%82%E5%8A%A0%E4%B8%8A%20n%20%E5%8F%98%E6%88%90%E6%95%B0%E5%80%BC%E6%AF%94%E8%BE%83%EF%BC%8C%E8%BE%93%E5%87%BA%E6%89%8D%E6%98%AF%20S-01%2020%E3%80%81T-01%2012%E3%80%81I-01%2010%E3%80%81E-01%208%E3%80%82%E8%BF%99%E6%98%AF%E6%8E%92%E5%BA%8F%E8%84%9A%E6%9C%AC%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E9%9D%99%E9%BB%98%E9%94%99%E8%AF%AF%E2%80%94%E2%80%94%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E4%BD%86%E7%BB%93%E8%AE%BA%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令想把风险分从高到低排，结果 8 分的威胁排在了 20 分前面。请修好。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'T-01 12' 'S-01 20' 'I-01 10' 'E-01 8' | sort -k2,2r</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'T-01 12' 'S-01 20' 'I-01 10' 'E-01 8' | sort -k2,2nr</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%89%93%E5%88%86%E4%B8%8D%E5%90%B5%E6%9E%B6%EF%BC%8C%E5%90%B5%E6%9E%B6%E6%89%8D%E8%AF%B4%E6%98%8E%E7%9C%9F%E5%9C%A8%E5%BB%BA%E6%A8%A1%E3%80%82%E6%8A%8A%E5%88%86%E6%AD%A7%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%EF%BC%8C%E7%94%A8%E4%B8%80%E6%9D%A1%E4%BA%8B%E5%AE%9E%E5%8E%BB%E8%A7%A3%E5%86%B3%E5%AE%83%EF%BC%8C%E6%AF%94%E5%8F%96%E5%B9%B3%E5%9D%87%E6%9C%89%E4%BB%B7%E5%80%BC%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于「给威胁打分」这件事，下面哪种做法是错的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AF%B9%E7%9A%84%E3%80%82%E5%8F%AF%E8%BE%A9%E6%8A%A4%E7%9A%84%E5%88%86%E6%95%B0%E6%89%8D%E7%BB%8F%E5%BE%97%E8%B5%B7%E8%AF%84%E5%AE%A1%E8%BF%BD%E9%97%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>每个分数都写一句理由，能指回「公网可达」「无需认证」这类具体事实</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%EF%BC%8C%E8%BF%99%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82%E5%88%86%E6%AD%A7%E5%BE%80%E5%BE%80%E6%84%8F%E5%91%B3%E7%9D%80%E6%9C%89%E4%B8%80%E6%96%B9%E7%9F%A5%E9%81%93%E5%AF%B9%E6%96%B9%E4%B8%8D%E7%9F%A5%E9%81%93%E7%9A%84%E4%BA%8B%E5%AE%9E%EF%BC%88%E6%AF%94%E5%A6%82%E9%82%A3%E4%B8%AA%E6%8E%A5%E5%8F%A3%E5%85%B6%E5%AE%9E%E5%AF%B9%E5%86%85%E7%BD%91%E5%BC%80%E6%94%BE%EF%BC%89%EF%BC%8C%E5%B9%B3%E5%9D%87%E5%80%BC%E4%BC%9A%E6%8A%8A%E5%85%B3%E9%94%AE%E4%BF%A1%E6%81%AF%E6%8A%B9%E6%8E%89%E3%80%82">
+        <span class="k">B</span>
+        <span>两人对同一条威胁打分差很多时，直接取平均值，不讨论</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AF%B9%E7%9A%84%E3%80%82%E6%94%B6%E4%B8%8D%E5%9B%9E%E6%9D%A5%E7%9A%84%E6%8D%9F%E5%A4%B1%EF%BC%88%E5%8F%A3%E4%BB%A4%E6%B3%84%E9%9C%B2%E3%80%81%E6%95%B0%E6%8D%AE%E5%A4%96%E6%B3%84%EF%BC%89%E4%BC%98%E5%85%88%E7%BA%A7%E9%AB%98%E4%BA%8E%E5%8F%AF%E4%BB%A5%E5%90%8E%E8%A1%A5%E7%9A%84%E5%8A%A0%E5%9B%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>同分时优先修可利用性高并且影响不可逆的那条</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AF%B9%E7%9A%84%E3%80%82%E6%B2%A1%E6%9C%89%E6%8E%A5%E5%8F%97%E4%BA%BA%E7%9A%84%E6%AE%8B%E7%95%99%E9%A3%8E%E9%99%A9%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E4%BA%BA%E8%B4%9F%E8%B4%A3%E3%80%82">
+        <span class="k">D</span>
+        <span>修完之后记录残留风险和接受人</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="6" data-explain="%E8%BE%93%E5%87%BA%206%E3%80%82%E4%BA%94%E7%BB%B4%E4%B9%8B%E5%92%8C%2030%EF%BC%8C%E5%B9%B3%E5%9D%87%206%20%E5%88%86%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%B8%AD%E7%AD%89%E5%81%8F%E4%B8%8B%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%8E%92%E5%9C%A8%E3%80%8C%E6%9C%AC%E8%BF%AD%E4%BB%A3%E4%BF%AE%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%9C%AC%E5%91%A8%E5%BF%85%E4%BF%AE%E3%80%8D%E3%80%82%E6%B3%A8%E6%84%8F%20shell%20%E7%9A%84%E9%99%A4%E6%B3%95%E6%98%AF%E6%95%B4%E9%99%A4%EF%BC%8C30%2F5%20%E6%AD%A3%E5%A5%BD%E6%98%AF%206%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%92%8C%E4%B8%8D%E8%83%BD%E8%A2%AB%E6%95%B4%E9%99%A4%EF%BC%8C%E5%B0%8F%E6%95%B0%E9%83%A8%E5%88%86%E4%BC%9A%E8%A2%AB%E7%9B%B4%E6%8E%A5%E4%B8%A2%E6%8E%89%EF%BC%8C%E5%86%99%E8%87%AA%E5%8A%A8%E5%8C%96%E8%AF%84%E5%88%86%E6%97%B6%E8%A6%81%E6%84%8F%E8%AF%86%E5%88%B0%E8%BF%99%E4%B8%80%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面按 DREAD 五维算平均分（整除），输出是多少？</div>
+  <pre class="ex-code"><code>d=8; r=6; e=5; a=7; disc=4
+printf '%s\n' &quot;$(( (d + r + e + a + disc) / 5 ))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>五维之和是 30，再除以 5。shell 的 / 是整除。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 11 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 11</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%E3%80%82%E7%94%A8%E3%80%8C%E5%AD%97%E6%AF%8D-%E6%8F%8F%E8%BF%B0%E3%80%8D%E8%BF%99%E7%A7%8D%E7%BC%96%E5%8F%B7%E5%86%99%E6%B3%95%EF%BC%8C%E5%A5%BD%E5%A4%84%E6%98%AF%E6%95%B4%E4%BB%BD%E6%B8%85%E5%8D%95%E5%8F%AF%E4%BB%A5%E6%8C%89%E7%B1%BB%E5%88%AB%E7%9B%B4%E6%8E%A5%E7%BB%9F%E8%AE%A1%EF%BC%9Agrep%20-c%20'%5ES-'%20%E6%95%B0%E5%81%87%E5%86%92%E3%80%81'%5ED-'%20%E6%95%B0%E6%8B%92%E7%BB%9D%E6%9C%8D%E5%8A%A1%E3%80%82%E5%86%99%E5%A8%81%E8%83%81%E7%BC%96%E5%8F%B7%E6%97%B6%E5%8A%A1%E5%9B%BA%E5%AE%9A%E6%A0%BC%E5%BC%8F%EF%BC%8C%E5%90%A6%E5%88%99%E7%BB%9F%E8%AE%A1%E8%84%9A%E6%9C%AC%E4%BC%9A%E7%BB%99%E4%BD%A0%E9%94%99%E8%AF%AF%E7%9A%84%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令数的是「假冒类」威胁有几条，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'S-login-cookie-forge' 'T-login-param-tamper' 'S-login-replay' 'I-login-error-leak' 'D-login-flood' | grep -c '^S-'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>^S- 只匹配行首是 S- 的那几行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%A1%BA%E5%BA%8F%E8%83%8C%E5%90%8E%E6%98%AF%E4%B8%80%E6%9D%A1%E5%9B%A0%E6%9E%9C%E9%93%BE%EF%BC%9A%E5%9B%BE%20%E2%86%92%20%E5%85%83%E7%B4%A0%20%E2%86%92%20%E6%8F%90%E9%97%AE%20%E2%86%92%20%E5%A8%81%E8%83%81%20%E2%86%92%20%E5%88%86%E6%95%B0%20%E2%86%92%20%E4%BF%AE%E5%A4%8D%E9%A1%BA%E5%BA%8F%E3%80%82%E4%BB%BB%E4%BD%95%E4%B8%80%E6%AD%A5%E8%B7%B3%E8%BF%87%EF%BC%8C%E6%9C%80%E5%90%8E%E9%82%A3%E5%BC%A0%E8%A1%A8%E9%83%BD%E4%BC%9A%E7%BC%BA%E4%B8%9C%E8%A5%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一个顺序是正确的威胁建模流程？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E5%A8%81%E8%83%81%E5%B0%B1%E6%97%A0%E4%BB%8E%E6%89%93%E5%88%86%E3%80%82%E6%8E%92%E5%BA%8F%E6%98%AF%E6%9C%80%E5%90%8E%E4%B8%80%E6%AD%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%AC%AC%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>先打分排序，再画图，最后列威胁</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E6%AF%8F%E4%B8%80%E6%AD%A5%E7%9A%84%E8%BE%93%E5%85%A5%E9%83%BD%E6%98%AF%E4%B8%8A%E4%B8%80%E6%AD%A5%E7%9A%84%E4%BA%A7%E7%89%A9%EF%BC%9A%E5%9B%BE%E5%86%B3%E5%AE%9A%E6%8F%90%E9%97%AE%E4%BD%8D%E7%BD%AE%EF%BC%8C%E9%97%AE%E9%A2%98%E4%BA%A7%E5%87%BA%E5%A8%81%E8%83%81%EF%BC%8C%E5%A8%81%E8%83%81%E6%89%8D%E6%9C%89%E5%88%86%E5%8F%AF%E6%89%93%E3%80%82">
+        <span class="k">B</span>
+        <span>定范围与资产 → 画 DFD 与信任边界 → 按元素套 STRIDE → 列攻击面 → 打分排序 → 复核</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%A0%B7%E4%BC%9A%E5%8F%AA%E5%86%99%E5%87%BA%E3%80%8C%E6%88%91%E4%BB%AC%E5%B7%B2%E7%BB%8F%E6%9C%89%E7%9A%84%E6%8E%A7%E5%88%B6%E6%8E%AA%E6%96%BD%E3%80%8D%E8%83%BD%E8%A6%86%E7%9B%96%E7%9A%84%E9%82%A3%E5%87%A0%E7%B1%BB%E5%A8%81%E8%83%81%EF%BC%8C%E6%95%B4%E7%B1%BB%E6%95%B4%E7%B1%BB%E5%9C%B0%E6%BC%8F%EF%BC%88%E5%B0%A4%E5%85%B6%E6%98%AF%20R%20%E5%92%8C%20D%EF%BC%89%E3%80%82">
+        <span class="k">C</span>
+        <span>先写好缓解措施，再回头找对应的威胁</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E5%8F%AA%E8%A6%86%E7%9B%96%E5%B7%B2%E5%AE%9E%E7%8E%B0%E3%80%81%E5%8F%AF%E8%BF%90%E8%A1%8C%E7%9A%84%E9%83%A8%E5%88%86%EF%BC%8C%E8%80%8C%E4%B8%94%E4%BA%A7%E5%87%BA%E7%9A%84%E6%98%AF%E6%BC%8F%E6%B4%9E%E4%B8%8D%E6%98%AF%E5%A8%81%E8%83%81%EF%BC%9B%E8%AE%BE%E8%AE%A1%E9%98%B6%E6%AE%B5%E7%9A%84%E9%A3%8E%E9%99%A9%E5%AE%83%E4%B8%80%E6%9D%A1%E9%83%BD%E8%A6%86%E7%9B%96%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>直接把渗透测试报告里的漏洞抄成威胁清单</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%99%BB%E5%BD%95%E5%A4%B1%E8%B4%A5%E4%B8%80%E5%BE%8B%E8%BF%94%E5%9B%9E%E5%90%8C%E4%B8%80%E5%8F%A5%E6%8F%90%E7%A4%BA%E3%80%81%E5%90%8C%E4%B8%80%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%81%E5%90%8C%E4%B8%80%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%EF%BC%8C%E6%98%AF%E8%BF%99%E6%9D%A1%E5%A8%81%E8%83%81%E7%9A%84%E7%BC%93%E8%A7%A3%E6%8E%AA%E6%96%BD%E3%80%82%E5%87%A1%E6%98%AF%E3%80%8C%E4%B8%8D%E5%90%8C%E8%BE%93%E5%85%A5%E4%BA%A7%E7%94%9F%E4%B8%8D%E5%90%8C%E5%93%8D%E5%BA%94%E3%80%8D%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E9%83%BD%E8%A6%81%E9%97%AE%E4%B8%80%E6%AC%A1%E4%BC%9A%E4%B8%8D%E4%BC%9A%E6%B3%84%E9%9C%B2%E4%BF%A1%E6%81%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录页对「用户不存在」和「口令错误」返回两种不同提示。这最贴近 STRIDE 的哪一类？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%8D%E5%90%8C%E6%8F%90%E7%A4%BA%E6%9C%AC%E8%BA%AB%E4%B8%8D%E4%BC%9A%E8%AE%A9%E4%BA%BA%E7%99%BB%E8%BF%9B%E6%9D%A5%EF%BC%8C%E5%AE%83%E6%B3%84%E9%9C%B2%E7%9A%84%E6%98%AF%E3%80%8C%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E5%AD%98%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%EF%BC%8C%E5%86%92%E5%85%85%E8%BF%98%E5%BE%97%E5%8F%A6%E6%89%BE%E5%87%AD%E6%8D%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>S 假冒：别人可以冒充这个用户登录</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E5%B8%B8%E8%A2%AB%E5%8F%AB%E4%BD%9C%E8%B4%A6%E5%8F%B7%E6%9E%9A%E4%B8%BE%EF%BC%8C%E6%B3%84%E9%9C%B2%E7%9A%84%E6%98%AF%E7%94%A8%E6%88%B7%E8%BA%AB%E4%BB%BD%E7%9A%84%E5%AD%98%E5%9C%A8%E6%80%A7%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%9C%BA%E5%AF%86%E6%80%A7%E8%A2%AB%E7%A0%B4%E5%9D%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>I 信息泄露：可以被用来枚举哪些手机号注册过</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9E%9A%E4%B8%BE%E7%A1%AE%E5%AE%9E%E4%BC%9A%E5%B8%A6%E6%9D%A5%E5%A4%A7%E9%87%8F%E8%AF%B7%E6%B1%82%EF%BC%8C%E4%BD%86%E8%BF%99%E6%9D%A1%E5%A8%81%E8%83%81%E7%9A%84%E7%9B%B4%E6%8E%A5%E5%90%8E%E6%9E%9C%E6%98%AF%E4%BF%A1%E6%81%AF%E6%B3%84%E9%9C%B2%EF%BC%8C%E6%89%93%E6%8C%82%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%8B%AC%E7%AB%8B%E5%A8%81%E8%83%81%E3%80%82">
+        <span class="k">C</span>
+        <span>D 拒绝服务：请求太多把接口打挂</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9E%9A%E4%B8%BE%E4%B8%8D%E4%BC%9A%E6%94%B9%E5%8F%98%E6%9D%83%E9%99%90%EF%BC%8C%E5%AE%83%E5%8F%AA%E5%91%8A%E8%AF%89%E4%BD%A0%E5%93%AA%E4%BA%9B%E8%B4%A6%E5%8F%B7%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%B8%BA%E5%90%8E%E9%9D%A2%E7%9A%84%E6%92%9E%E5%BA%93%E5%81%9A%E5%87%86%E5%A4%87%E3%80%82">
+        <span class="k">D</span>
+        <span>E 权限提升：普通用户变成了管理员</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22cross%22%5D" data-explain="%E5%A1%AB%20cross%EF%BC%8C%E8%BE%93%E5%87%BA%202%E3%80%82%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%80%E5%AE%9A%E8%A6%81%E5%8A%A0%20%24%EF%BC%9A%E5%A6%82%E6%9E%9C%E5%8F%AA%E5%86%99%20'%3Across'%EF%BC%8C%E9%82%A3%E4%B9%88%20'%3Across-internal'%20%E8%BF%99%E7%A7%8D%E4%B9%9F%E4%BC%9A%E8%A2%AB%E7%AE%97%E8%BF%9B%E5%8E%BB%E3%80%82%E5%A8%81%E8%83%81%E5%BB%BA%E6%A8%A1%E7%9A%84%E7%BB%9F%E8%AE%A1%E8%84%9A%E6%9C%AC%E4%B8%80%E6%97%A6%E5%AE%BD%E6%9D%BE%E5%8C%B9%E9%85%8D%EF%BC%8C%E4%BD%A0%E4%BC%9A%E5%9C%A8%E8%AF%84%E5%AE%A1%E4%BC%9A%E4%B8%8A%E7%BB%99%E5%87%BA%E4%B8%80%E4%B8%AA%E8%87%AA%E5%B7%B1%E9%83%BD%E8%A7%A3%E9%87%8A%E4%B8%8D%E6%B8%85%E7%9A%84%E6%95%B0%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要数出跨信任边界的流有几条，补全 grep 的模式。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'browser&gt;api:cross' 'api&gt;db:cross' 'api&gt;log:internal' | grep -c ':____$'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>字段最后一格的值是 cross，前面记得加冒号、后面用 $ 锚定行尾。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="40" data-explain="%E8%BE%93%E5%87%BA%2040%E3%80%82%E6%80%BB%E5%88%86%E6%9C%AC%E8%BA%AB%E6%84%8F%E4%B9%89%E4%B8%8D%E5%A4%A7%EF%BC%8C%E4%BD%86%E3%80%8C%E6%9F%90%E4%B8%80%E7%B1%BB%E5%A8%81%E8%83%81%E7%9A%84%E6%80%BB%E5%88%86%E5%8D%A0%E5%85%A8%E9%83%A8%E7%9A%84%E6%AF%94%E4%BE%8B%E3%80%8D%E5%BE%88%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%9A%E5%A6%82%E6%9E%9C%20S%20%E7%B1%BB%EF%BC%88%E8%AE%A4%E8%AF%81%EF%BC%89%E5%8D%A0%E4%BA%86%E4%B8%83%E6%88%90%E9%A3%8E%E9%99%A9%EF%BC%8C%E9%82%A3%E8%BF%99%E4%B8%AA%E8%BF%AD%E4%BB%A3%E5%B0%B1%E8%AF%A5%E9%9B%86%E4%B8%AD%E4%BF%AE%E8%AE%A4%E8%AF%81%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%88%86%E6%95%A3%E5%9C%B0%E6%AF%8F%E6%9D%A1%E9%83%BD%E6%94%B9%E4%B8%80%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令把三条威胁的风险分加起来，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'login-cookie 20' 'login-flood 8' 'login-reset 12' | awk '{s+=$2} END {print s}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 会把第二列当数字累加，END 块在所有行读完后执行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BC%93%E8%A7%A3%E6%8E%AA%E6%96%BD%E7%9A%84%E5%BC%BA%E5%BC%B1%E6%9C%89%E4%B8%80%E6%9D%A1%E7%BA%BF%EF%BC%9A%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AE%A9%E5%A8%81%E8%83%81%E6%B6%88%E5%A4%B1%EF%BC%88%E5%88%A0%E9%99%A4%E3%80%81%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%E3%80%81%E7%BB%93%E6%9E%84%E6%80%A7%E9%9A%94%E7%A6%BB%EF%BC%89%EF%BC%8C%E8%BF%98%E6%98%AF%E5%8F%AA%E8%83%BD%E8%AE%A9%E5%AE%83%E6%9B%B4%E9%9A%BE%E5%8F%91%E7%94%9F%EF%BC%88%E9%99%90%E9%80%9F%E3%80%81%E5%8A%A0%E9%AA%8C%E8%AF%81%E3%80%81%E7%9B%91%E6%8E%A7%EF%BC%89%E3%80%82%E6%8E%92%E5%BA%8F%E6%97%B6%E5%90%8C%E7%AD%89%E5%88%86%E6%95%B0%E7%9A%84%E4%B8%A4%E6%9D%A1%EF%BC%8C%E4%BC%98%E5%85%88%E9%80%89%E8%83%BD%E6%8A%8A%E5%A8%81%E8%83%81%E6%B6%88%E7%81%AD%E7%9A%84%E9%82%A3%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">「删掉一个不再使用的入口」和「给这个入口加限速」，区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%89%8D%E8%80%85%E6%B6%88%E7%81%AD%E6%94%BB%E5%87%BB%E9%9D%A2%EF%BC%8C%E5%90%8E%E8%80%85%E7%BC%A9%E5%B0%8F%E6%94%BB%E5%87%BB%E9%9D%A2%E6%9A%B4%E9%9C%B2%E7%9A%84%E6%97%B6%E9%97%B4%E7%AA%97%EF%BC%9B%E5%89%8D%E8%80%85%E9%9C%80%E8%A6%81%E6%94%B9%E9%9C%80%E6%B1%82%EF%BC%8C%E5%90%8E%E8%80%85%E9%80%9A%E5%B8%B8%E5%8F%AA%E6%98%AF%E4%B8%80%E8%A1%8C%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>前者是结构性消除，威胁随入口一起消失；后者只是降低发生的可能性，入口仍在</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E7%AD%89%E4%BB%B7%E3%80%82%E5%88%A0%E6%8E%89%E4%B9%8B%E5%90%8E%E8%BF%99%E6%9D%A1%E5%A8%81%E8%83%81%E5%9C%A8%E4%BD%A0%E7%9A%84%E7%B3%BB%E7%BB%9F%E9%87%8C%E4%B8%8D%E5%A4%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%8A%A0%E9%99%90%E9%80%9F%E4%B9%8B%E5%90%8E%E5%AE%83%E4%BB%8D%E7%84%B6%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%9B%B4%E9%9A%BE%E8%A7%A6%E5%8F%91%E3%80%82">
+        <span class="k">B</span>
+        <span>两者完全等价，都是缓解措施</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%99%90%E9%80%9F%E5%8F%AA%E9%99%8D%E4%BD%8E%E9%A2%91%E7%8E%87%EF%BC%8C%E5%88%86%E5%B8%83%E5%BC%8F%E6%9D%A5%E6%BA%90%E3%80%81%E6%85%A2%E9%80%9F%E8%AF%B7%E6%B1%82%E3%80%81%E4%BB%A5%E5%8F%8A%E3%80%8C%E9%99%90%E9%80%9F%E9%98%88%E5%80%BC%E8%AE%BE%E5%BE%97%E5%A4%AA%E5%AE%BD%E3%80%8D%E9%83%BD%E4%BC%9A%E8%AE%A9%E5%AE%83%E9%87%8D%E6%96%B0%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>只要加了限速，这条威胁就不存在了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A5%E5%BF%97%E6%98%AF%E6%A3%80%E6%B5%8B%E4%B8%8E%E8%BF%BD%E6%BA%AF%E6%89%8B%E6%AE%B5%EF%BC%88%E5%81%8F%20R%20%E7%B1%BB%EF%BC%89%EF%BC%8C%E5%AE%83%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E3%80%8C%E5%85%88%E4%BF%AE%E5%93%AA%E4%B8%AA%E3%80%8D%E7%9A%84%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">D</span>
+        <span>只要开了日志审计，就不需要再做排序</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="awk%20%E7%9A%84%E7%A8%8B%E5%BA%8F%E7%94%B1%E3%80%8C%E6%AF%8F%E8%A1%8C%E6%89%A7%E8%A1%8C%E4%B8%80%E6%AC%A1%E7%9A%84%E4%B8%BB%E5%9D%97%E3%80%8D%E5%92%8C%E3%80%8C%E5%85%A8%E9%83%A8%E8%AF%BB%E5%AE%8C%E6%89%8D%E6%89%A7%E8%A1%8C%E7%9A%84%20END%20%E5%9D%97%E3%80%8D%E7%BB%84%E6%88%90%E3%80%82%E8%BF%99%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%BB%E5%9D%97%E5%9C%A8%E7%B4%AF%E5%8A%A0%EF%BC%8C%E6%B2%A1%E6%9C%89%20END%20%E5%9D%97%E5%8E%BB%E6%89%93%E5%8D%B0%EF%BC%8C%E4%BA%8E%E6%98%AF%E7%B4%AF%E5%8A%A0%E7%BB%93%E6%9E%9C%E5%9C%A8%E7%A8%8B%E5%BA%8F%E7%BB%93%E6%9D%9F%E6%97%B6%E8%A2%AB%E4%B8%A2%E6%8E%89%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89%E2%80%94%E2%80%94%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B2%A1%E8%BE%93%E5%87%BA%EF%BC%8C%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E6%9C%80%E9%9A%BE%E5%8F%91%E7%8E%B0%E3%80%82%E5%8A%A0%E4%B8%8A%20END%20%7Bprint%20s%7D%20%E6%89%8D%E4%BC%9A%E8%BE%93%E5%87%BA%2032%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令想算出三条威胁的总分，运行完却什么都不输出。请修好。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'login 20' 'reset 12' | awk '{s+=$2}'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'login 20' 'reset 12' | awk '{s+=$2} END {print s}'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%E3%80%82%E8%BF%99%E6%9D%A1%E6%9F%A5%E8%AF%A2%E6%A8%A1%E6%8B%9F%E7%9A%84%E6%98%AF%E3%80%8C%E8%A7%92%E8%89%B2%E8%A2%AB%E5%86%99%E8%BF%9B%E4%BC%9A%E8%AF%9D%E3%80%81%E4%B8%94%E5%8F%AF%E4%BB%A5%E8%A2%AB%E7%AF%A1%E6%94%B9%E3%80%8D%E6%97%B6%E7%9A%84%E5%AE%A1%E8%AE%A1%E8%A7%86%E8%A7%92%EF%BC%9A%E4%BC%9A%E8%AF%9D%20101%20%E5%92%8C%20102%20%E5%B1%9E%E4%BA%8E%E5%90%8C%E4%B8%80%E4%B8%AA%E7%94%A8%E6%88%B7%EF%BC%8C%E5%8D%B4%E6%98%AF%E4%B8%8D%E5%90%8C%E8%A7%92%E8%89%B2%EF%BC%8C%E8%BF%99%E7%A7%8D%E3%80%8C%E5%90%8C%E4%B8%80%E7%94%A8%E6%88%B7%E4%B8%A4%E7%A7%8D%E8%A7%92%E8%89%B2%E3%80%8D%E7%9A%84%E8%AE%B0%E5%BD%95%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E5%8F%AF%E7%96%91%E4%BF%A1%E5%8F%B7%E3%80%82%E5%AF%B9%E5%BA%94%E7%9A%84%20E%20%E7%B1%BB%E5%A8%81%E8%83%81%E5%B0%B1%E6%98%AF%E3%80%8C%E8%A7%92%E8%89%B2%E5%AD%98%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%AF%E6%94%B9%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面命令数出「角色是 admin」的会话有几个，输出是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'session101 user=101 role=user' 'session102 user=101 role=admin' 'session103 user=99 role=admin' | awk '{for(i=1;i&lt;=NF;i++) if ($i==&quot;role=admin&quot;) n++} END {print n}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 用 NF 表示当前行的字段数，循环扫一遍再计数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E5%BA%8F%E7%9A%84%E6%84%8F%E4%B9%89%E5%B0%B1%E6%98%AF%E8%BF%99%E7%A7%8D%E6%97%B6%E5%88%BB%EF%BC%9A%E5%9B%9B%E6%9D%A1%E9%83%BD%E6%83%B3%E4%BF%AE%EF%BC%8C%E4%BD%86%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%E5%B7%A5%E6%97%B6%E3%80%82%E5%88%86%E6%95%B0%E7%BB%99%E5%87%BA%E9%A1%BA%E5%BA%8F%EF%BC%8C%E7%90%86%E7%94%B1%E7%BB%99%E5%87%BA%E8%A7%A3%E9%87%8A%EF%BC%8C%E4%B8%A4%E8%80%85%E9%83%BD%E8%A6%81%E8%83%BD%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四条登录威胁的打分是 S-01 20 分、E-01 18 分、T-01 12 分、I-01 10 分。应该先修哪条，理由是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%A2%E8%84%B8%E4%B8%8D%E6%98%AF%E5%88%A4%E6%8D%AE%E3%80%8210%20%E5%88%86%E6%98%AF%E5%9B%9B%E6%9D%A1%E9%87%8C%E6%9C%80%E4%BD%8E%E7%9A%84%EF%BC%8C%E5%85%88%E4%BF%AE%E5%AE%83%E4%BC%9A%E8%AE%A9%E6%9C%80%E9%AB%98%E9%A3%8E%E9%99%A9%E7%9A%84%E7%AA%97%E5%8F%A3%E7%BB%A7%E7%BB%AD%E6%95%9E%E5%BC%80%E3%80%82">
+        <span class="k">A</span>
+        <span>先修 I-01，因为信息泄露最丢脸</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%AD%94%E5%AF%B9%E4%BA%86%E3%80%82%E5%AE%83%E6%98%AF%E6%9C%80%E9%AB%98%E5%88%86%EF%BC%8C%E8%80%8C%E4%B8%94%E3%80%8C%E6%97%A0%E9%9C%80%E5%87%AD%E6%8D%AE%E5%8D%B3%E6%8E%A5%E7%AE%A1%E8%B4%A6%E5%8F%B7%E3%80%8D%E5%B1%9E%E4%BA%8E%E5%BD%B1%E5%93%8D%E4%B8%8D%E5%8F%AF%E9%80%86%E7%9A%84%E9%82%A3%E4%B8%80%E7%B1%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>先修 S-01（20 分）：会话 Cookie 可伪造意味着攻击者不需要口令就能以任意用户身份登录，可能性与影响双高</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A5%E9%87%8D%E7%A8%8B%E5%BA%A6%E8%A6%81%E9%9D%A0%E6%89%93%E5%88%86%E8%AF%B4%E6%B8%85%E8%80%8C%E4%B8%8D%E6%98%AF%E9%9D%A0%E5%90%8D%E8%AF%8D%E3%80%8218%20%E5%88%86%E5%BE%88%E9%AB%98%EF%BC%8C%E4%BD%86%E6%9C%AC%E8%BF%AD%E4%BB%A3%E8%B5%84%E6%BA%90%E5%8F%AA%E5%A4%9F%E4%B8%80%E6%9D%A1%E6%97%B6%EF%BC%8C%E4%BB%8D%E5%BA%94%E8%AE%A9%E4%BD%8D%E7%BB%99%2020%20%E5%88%86%E9%82%A3%E6%9D%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>先修 E-01，因为权限提升听起来最严重</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%89%E3%80%8C%E5%A5%BD%E4%BF%AE%E3%80%8D%E6%8E%92%E5%BA%8F%E4%BC%9A%E8%AE%A9%E6%B8%85%E5%8D%95%E5%81%8F%E7%A6%BB%E9%A3%8E%E9%99%A9%EF%BC%8C%E6%9C%80%E5%90%8E%E5%8F%98%E6%88%90%E6%8C%91%E8%BD%AF%E6%9F%BF%E5%AD%90%E3%80%82%E5%A5%BD%E4%BF%AE%E5%8F%AA%E5%BD%B1%E5%93%8D%E5%90%8C%E4%B8%80%E5%88%86%E6%95%B0%E5%86%85%E7%9A%84%E9%80%89%E6%8B%A9%E3%80%82">
+        <span class="k">D</span>
+        <span>先修最容易修的 T-01，快速做出成果</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22impact%22%5D" data-explain="%E5%A1%AB%20impact%EF%BC%8C%E8%BE%93%E5%87%BA%2012%E3%80%8212%20%E5%88%86%E5%9C%A8%205%C3%975%20%E7%9F%A9%E9%98%B5%E9%87%8C%E6%AD%A3%E5%A5%BD%E8%90%BD%E5%9C%A8%E9%AB%98%E5%8D%B1%E7%BA%BF%E4%B8%8A%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%85%B8%E5%9E%8B%E7%9A%84%E3%80%8C%E6%9C%AC%E8%BF%AD%E4%BB%A3%E5%BF%85%E4%BF%AE%E3%80%8D%E3%80%82%E6%8A%8A%E5%85%AC%E5%BC%8F%E5%86%99%E6%88%90%E8%84%9A%E6%9C%AC%E8%80%8C%E4%B8%8D%E6%98%AF%E6%AF%8F%E6%AC%A1%E6%89%8B%E7%AE%97%EF%BC%8C%E5%A5%BD%E5%A4%84%E6%98%AF%E5%9B%A2%E9%98%9F%E6%89%80%E6%9C%89%E4%BA%BA%E7%94%A8%E5%90%8C%E4%B8%80%E5%A5%97%E7%AE%97%E6%B3%95%EF%BC%8C%E6%8E%92%E5%BA%8F%E7%BB%93%E6%9E%9C%E6%89%8D%E5%8F%AF%E6%AF%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全风险分的计算公式：可能性乘影响。</div>
+  <pre class="ex-code"><code>likelihood=3
+impact=4
+risk=$(( likelihood * ____ ))
+printf '%s\n' &quot;$risk&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>公式里的第二个变量名，和 impact 这个英文单词一致。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%E7%9A%84%E5%86%85%E5%AE%B9%E4%B8%80%E5%BE%8B%E6%8C%89%E5%AD%97%E9%9D%A2%E5%A4%84%E7%90%86%EF%BC%8C%24threat%20%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%B1%95%E5%BC%80%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%BE%93%E5%87%BA%E7%9A%84%E6%98%AF%E3%80%8Cthreat%3A%20%24threat%E3%80%8D%E8%BF%99%E5%85%AD%E4%B8%AA%E5%AD%97%E7%AC%A6%E3%80%82%E8%A6%81%E5%B1%95%E5%BC%80%E5%8F%98%E9%87%8F%E5%BF%85%E9%A1%BB%E7%94%A8%E5%8F%8C%E5%BC%95%E5%8F%B7%E3%80%82%E7%94%9F%E6%88%90%E5%A8%81%E8%83%81%E6%B8%85%E5%8D%95%E3%80%81%E6%8A%A5%E5%91%8A%E3%80%81CSV%20%E7%9A%84%E8%84%9A%E6%9C%AC%E9%87%8C%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%9D%91%E4%BC%9A%E8%AE%A9%E6%95%B4%E4%BB%BD%E6%8A%A5%E5%91%8A%E5%85%85%E6%BB%A1%E6%9C%AA%E6%9B%BF%E6%8D%A2%E7%9A%84%E5%8D%A0%E4%BD%8D%E7%AC%A6%EF%BC%8C%E8%80%8C%E4%B8%94%E8%84%9A%E6%9C%AC%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本想把威胁描述展开成完整句子，运行结果却字面打印出 $threat。请修好。</div>
+  <pre class="ex-code"><code>threat='login flood'
+printf '%s\n' 'threat: $threat'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>threat='login flood'
+printf '%s\n' &quot;threat: $threat&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的实验环境里，为「手机号 + 口令 + 可选短信验证码」的登录功能完成一份完整的 STRIDE 威胁建模：写出资产与范围、用文本化 DFD 标出跨信任边界的流、列出攻击面、为六类威胁各写至少一条，并按「可能性 × 影响」排出 Top 5。</h2></div>
+  <p class="prose"><b>准备：</b>任意 Linux 环境（或 WSL / 自建虚拟机）带 bash 与 coreutils 即可，不需要联网、不需要靶场、不需要任何扫描工具。全程只在 ~/w02-lab 目录里读写你自己的实验文件，不对任何真实站点做请求或探测。如果某个入口的真实行为需要确认，只对你自己的实验服务发请求，例如 curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/login。仅限自己的实验环境 / CTF / 明确授权靶场。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建目录并锁定范围：写下 5 项资产与 4 类角色，存成 assets.txt（格式 资产:类型）。</li><li>画文本化 DFD：一行一条流，格式 源&gt;目标:动作:数据:加密状态:是否跨信任边界，至少 8 条，并且至少 3 条标为 cross。</li><li>列攻击面：entry.txt 每行 入口:谁可达:是否认证:返回数据，必须覆盖 Web 表单、对外 API、找回口令、第三方登录回调、管理后台、数据库、备份、CI 管道。</li><li>逐元素套 STRIDE：threats.csv 每行 编号,元素,类别,描述,likelihood,impact，至少 12 条，且 S T R I D E 六个类别每个至少 1 条。</li><li>算分并排序：用 awk 算 likelihood*impact，按分数倒序、同分按编号升序排出 Top 5，写进报告。</li><li>为 Top 5 的每一条写一条可落地的缓解措施，并注明修完之后还剩什么残留风险、由谁接受。</li><li>复核：跑一遍 verify 里的检查，把不通过的补齐，并在报告末尾写上适用范围声明。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>威胁条数够多：awk -F, 'END {print NR}' threats.csv 输出 ≥ 12。</span></li><li><input type="checkbox"><span>六类全覆盖：cut -d, -f3 threats.csv | sort -u | tr -d '\n' 的结果是 DEIRST（长度 6），少任何一个字母都说明漏了整类威胁。</span></li><li><input type="checkbox"><span>排序可复现：排序命令输出的第一行是 S-01,20，且前五行与你报告里写的 Top 5 完全一致。</span></li><li><input type="checkbox"><span>DFD 有跨界：grep -c ':cross$' flow.txt 输出 ≥ 3，且每一条 cross 流都能在 threats.csv 里指到至少一条威胁（指不到的，说明图里画了但没提问）。</span></li><li><input type="checkbox"><span>报告末尾有适用范围声明（仅限自己的实验环境 / CTF / 明确授权靶场），并且全文没有任何针对真实站点的探测或请求命令。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># W02 实验：为登录功能做 STRIDE 威胁建模并排序
+# 全程只读写 ~/w02-lab，不联网，不扫描任何主机
+mkdir -p ~/w02-lab &amp;&amp; cd ~/w02-lab
+
+# 1) 范围与资产：资产:类型
+cat &gt; assets.txt &lt;&lt;'EOF'
+phone-number:pii
+password-hash:credential
+session-cookie:credential
+reset-token:credential
+audit-log:evidence
+EOF
+
+# 2) DFD 的边：源&gt;目标:动作:数据:加密状态:是否跨信任边界
+cat &gt; flow.txt &lt;&lt;'EOF'
+browser&gt;api:post:phone+password:encrypted:cross
+browser&gt;api:get:session-cookie:encrypted:cross
+api&gt;userdb:select:password-hash:encrypted:cross
+api&gt;userdb:update:failed-counter:encrypted:cross
+api&gt;smsgateway:post:phone:plain:cross
+api&gt;logstore:write:login-event:plain:internal
+api&gt;cache:set:session-id:plain:internal
+oauth&gt;browser:redirect:code:encrypted:cross
+EOF
+
+# 3) 攻击面：入口:谁可达:是否认证:返回数据
+cat &gt; entry.txt &lt;&lt;'EOF'
+POST /login:public:no-auth:session
+POST /forgot:public:no-auth:reset-mail
+GET /oauth/callback:public:no-auth:session
+GET /admin/users:internal:auth:user-list
+tcp/5432 userdb:internal:auth:all-rows
+bucket backups/:public:no-auth:db-dump
+EOF
+
+# 4) STRIDE 威胁表：编号,元素,类别,描述,likelihood,impact（描述里不要出现逗号）
+cat &gt; threats.csv &lt;&lt;'EOF'
+S-01,session-cookie,S,会话 Cookie 未绑定设备可被伪造,4,5
+S-02,oauth-callback,S,伪造回调 code 换取他人会话,3,5
+S-03,sms-otp,S,验证码可重放未做一次性校验,4,4
+T-01,login-param,T,请求里的 role 参数可被改写,3,4
+T-02,failed-counter,T,失败计数可被清空绕过锁定,4,3
+R-01,audit-log,R,登录成功没有审计无法追溯,5,2
+R-02,admin-action,R,后台高危操作无二次确认与留痕,4,3
+I-01,login-error,I,错误提示区分账号是否存在,5,2
+I-02,backup-bucket,I,备份桶公开可下载全库,2,5
+I-03,logstore,I,日志里写入明文口令,3,4
+D-01,POST /login,D,登录接口未限速可打满连接,4,3
+D-02,sms-gateway,D,短信接口被刷造成费用与不可用,3,4
+E-01,GET /admin/users,E,直接访问后台接口未校验角色,3,5
+E-02,session-role,E,角色写在 Cookie 里可被篡改,2,5
+EOF
+
+# 5) 算风险分并排序（同分按编号升序，保证结果可复现）
+awk -F, '{printf &quot;%s,%d\n&quot;, $1, $5*$6}' threats.csv | sort -t, -k2,2nr -k1,1 | head -n 5
+# 预期前五行：S-01,20 / S-03,16 / E-01,15 / S-02,15 / D-01,12</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果六类里有哪一类一条都写不出来，别跳过——那通常说明 DFD 漏了元素：写不出 R（否认），往往是因为图里没画审计日志这个数据存储；写不出 D（拒绝服务），往往是因为没标出那个没限速的入口。回头补图，比硬凑一条威胁有用得多。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>登录功能威胁模型报告（含 Top 5 排序表）</h2></div>
+  <p class="brief">为「手机号 + 口令 + 可选短信验证码」登录功能写一份能直接进评审会的威胁模型报告：范围与资产、带信任边界的 DFD、攻击面清单、STRIDE 六类威胁表、按风险分排序的 Top 5 与缓解措施、残留风险与复核记录。报告只描述威胁与防御，不写针对真实系统的攻击步骤，所有验证都在自己的实验环境完成。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>报告含六个部分：范围与资产、DFD（≥8 条流并标出跨信任边界）、攻击面清单（每行含入口/谁可达/是否认证/返回数据）、STRIDE 威胁表（≥12 条，六类各 ≥1，每条标元素与类别）、Top 5 排序表、残留风险与复核记录。</li><li>每个分数都必须能指回一条具体证据（公网可达、无需认证、无需前置权限等），禁止只写「感觉很高」。</li><li>Top 5 每条都要有一条可落地的缓解措施，并写清缓解后还剩什么风险、由谁接受。</li><li>全部示例命令只使用 bash 与 coreutils，只读写自己的实验目录；报告里不得出现对真实站点或他人主机的探测、扫描、请求命令。</li><li>报告末尾写明适用范围（仅限自己的实验环境 / CTF / 明确授权靶场）与不覆盖的范围（例如隐私合规、供应链代码审计）。</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先写范围：一句话说清这个登录功能包含什么（手机号口令登录、短信验证码、找回口令、第三方回调、后台登录），不包含什么（注册风控、支付、隐私合规）。</li><li>列资产与角色：5 项资产各标一个类型（pii / credential / evidence），4 类角色（匿名访客、已登录用户、管理员、第三方身份提供方）。</li><li>画文本化 DFD：每条流写清源、目标、动作、带什么数据、加密与否、是否跨信任边界，凑齐至少 8 条并复查有没有漏掉找回口令与第三方回调。</li><li>列攻击面：按网络面、应用面、数据面、运维面、供应链面五层各写至少一条，每条都补齐四个字段，然后单独圈出 no-auth 的公开入口。</li><li>套 STRIDE：对每个 DFD 元素按对照表提问（外部实体 S/R、进程六类、数据存储 T/R/I/D、数据流 T/I/D），把问题写成威胁条目，边写边检查六类是否都有。</li><li>打分排序：likelihood 与 impact 各 1-5，乘出风险分，用 awk + sort 排出 Top 5，每一条补一句打分理由。</li><li>写缓解与残留风险：Top 5 每条配一条可落地措施（删除入口 / 加认证 / 加限速 / 加审计 / 绑定会话），并写清剩余风险和接受人。</li><li>复核：跑正文里的统计命令核对六类覆盖与 Top 5 顺序，把差异改回报告，最后补上适用范围声明。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code># 登录功能威胁模型报告
+
+## 1. 范围与资产
+- 范围内：
+- 不包含：
+- 资产（资产:类型）：
+  - 
+- 角色：匿名访客 / 已登录用户 / 管理员 / 第三方身份提供方
+
+## 2. 数据流图（文本化）
+格式：源&gt;目标:动作:数据:加密状态:是否跨信任边界
+
+```
+
+```
+
+## 3. 信任边界
+- 边界 A：
+- 边界 B：
+- 边界 C：
+
+## 4. 攻击面清单
+| 入口 | 谁可达 | 是否认证 | 返回数据 | 为什么要公开 |
+| --- | --- | --- | --- | --- |
+|  |  |  |  |  |
+
+## 5. STRIDE 威胁表
+| 编号 | 元素 | 类别 | 威胁描述 | likelihood | impact | 分数 |
+| --- | --- | --- | --- | --- | --- | --- |
+| S-01 |  | S |  |  |  |  |
+
+## 6. Top 5 排序表
+| 排名 | 编号 | 类别 | 分数 | 打这个分的证据 | 缓解措施 | 残留风险 / 接受人 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 |  |  |  |  |  |  |
+
+## 7. 复核记录
+- 六类覆盖检查：
+- Top 5 复算命令：
+- 上一次修订改了什么：
+
+## 8. 适用范围
+仅限自己的实验环境 / CTF / 明确授权靶场。不覆盖：隐私合规、供应链代码审计。</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code># 登录功能威胁模型报告
+
+## 1. 范围与资产
+范围内：手机号 + 口令登录、可选短信验证码、找回口令、第三方登录回调、后台登录。
+不包含：注册风控、支付、隐私合规（另案）。
+资产（资产:类型）：
+- phone-number:pii
+- password-hash:credential
+- session-cookie:credential
+- reset-token:credential
+- audit-log:evidence
+角色：匿名访客 / 已登录用户 / 管理员 / 第三方身份提供方。
+
+## 2. 数据流图（文本化）
+```
+browser&gt;api:post:phone+password:encrypted:cross
+browser&gt;api:get:session-cookie:encrypted:cross
+api&gt;userdb:select:password-hash:encrypted:cross
+api&gt;userdb:update:failed-counter:encrypted:cross
+api&gt;smsgateway:post:phone:plain:cross
+api&gt;logstore:write:login-event:plain:internal
+api&gt;cache:set:session-id:plain:internal
+oauth&gt;browser:redirect:code:encrypted:cross
+```
+统计跨边界流：grep -c ':cross$' flow.txt —— 输出 6，说明有六条流需要逐条提问。
+
+## 3. 信任边界
+- 边界 A（互联网 → 服务）：browser&gt;api 的两条流，数据完全由用户控制，边界内侧必须重新校验。
+- 边界 B（服务 → 数据存储）：api&gt;userdb 的两条流，服务账号之外不应有人能直连。
+- 边界 C（服务 → 第三方）：api&gt;smsgateway 与 oauth&gt;browser，第三方响应不可全信。
+
+## 4. 攻击面清单
+| 入口 | 谁可达 | 是否认证 | 返回数据 | 为什么要公开 |
+| --- | --- | --- | --- | --- |
+| POST /login | 公网 | 否 | 会话 | 必须公开，靠限速与失败计数兜住 |
+| POST /forgot | 公网 | 否 | 重置邮件 | 必须公开，靠限速与统一提示兜住 |
+| GET /oauth/callback | 公网 | 否 | 会话 | 必须公开，必须校验 state 与 code 一次性 |
+| GET /admin/users | 内网 | 是 | 用户列表 | 不应公网可达，需网关白名单 |
+| tcp/5432 userdb | 内网 | 是 | 全表 | 只允许服务账号所在网段 |
+| bucket backups/ | 公网 | 否 | 全库备份 | 不该公开，应立刻改为私有并加访问审计 |
+
+未认证公开入口共 4 条，逐条都要能回答「为什么必须公开」。
+
+## 5. STRIDE 威胁表（摘要，共 14 条）
+| 编号 | 元素 | 类别 | 威胁描述 | likelihood | impact |
+| --- | --- | --- | --- | --- | --- |
+| S-01 | session-cookie | S | 会话 Cookie 未绑定设备可被伪造 | 4 | 5 |
+| S-02 | oauth-callback | S | 伪造回调 code 换取他人会话 | 3 | 5 |
+| S-03 | sms-otp | S | 验证码可重放未做一次性校验 | 4 | 4 |
+| T-01 | login-param | T | 请求里的 role 参数可被改写 | 3 | 4 |
+| T-02 | failed-counter | T | 失败计数可被清空绕过锁定 | 4 | 3 |
+| R-01 | audit-log | R | 登录成功没有审计无法追溯 | 5 | 2 |
+| R-02 | admin-action | R | 后台高危操作无二次确认与留痕 | 4 | 3 |
+| I-01 | login-error | I | 错误提示区分账号是否存在 | 5 | 2 |
+| I-02 | backup-bucket | I | 备份桶公开可下载全库 | 2 | 5 |
+| I-03 | logstore | I | 日志里写入明文口令 | 3 | 4 |
+| D-01 | POST /login | D | 登录接口未限速可打满连接 | 4 | 3 |
+| D-02 | sms-gateway | D | 短信接口被刷造成费用与不可用 | 3 | 4 |
+| E-01 | GET /admin/users | E | 直接访问后台接口未校验角色 | 3 | 5 |
+| E-02 | session-role | E | 角色写在 Cookie 里可被篡改 | 2 | 5 |
+
+六类覆盖检查：cut -d, -f3 threats.csv | sort -u | tr -d '\n' 输出 DEIRST。
+
+## 6. Top 5 排序表
+| 排名 | 编号 | 类别 | 分数 | 证据 | 缓解措施 | 残留风险 / 接受人 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | S-01 | S | 20 | 会话 Cookie 是唯一凭据、无设备绑定、无需口令即可接管 | 会话 ID 服务端随机生成并绑定设备指纹，支持一键吊销全部会话 | 设备指纹可被伪造的低风险 / 安全负责人 |
+| 2 | S-03 | S | 16 | 验证码 5 分钟内可重复提交，无一次性校验 | 验证码一次有效、与手机号绑定、失败三次作废 | 短信被转发时仍可复用一次 / 安全负责人 |
+| 3 | E-01 | E | 15 | 后台接口在内网但无角色校验，任意已登录用户可直接请求 | 网关白名单 + 接口内强制角色校验（默认拒绝） | 内网被横向移动后仍可能触达 / 运维负责人 |
+| 4 | S-02 | S | 15 | 回调只校验 code 不校验 state，第三方流程可被伪造 | 强制 state 校验 + code 一次性 + 来源域名白名单 | 第三方自身被攻破导致的外溢 / 安全负责人 |
+| 5 | D-01 | D | 12 | 登录接口无速率限制、无验证码兜底，公网可达 | 按手机号与 IP 双维度限速 + 失败延迟 + 告警 | 分布式来源仍可慢速尝试 / 运维负责人 |
+
+复算命令：awk -F, '{printf &quot;%s,%d\n&quot;, $1, $5*$6}' threats.csv | sort -t, -k2,2nr -k1,1 | head -n 5
+输出首行：S-01,20
+
+## 7. 复核记录
+- 六类覆盖：DEIRST，六类齐全。
+- Top 5 与复算命令输出一致，同分条目按编号升序排列，结果可复现。
+- 上一轮遗漏：初版只有 9 条威胁，缺少 R 类（没有任何审计日志相关的流）；补上 api&gt;logstore 这条流之后才写出 R-01 与 R-02。
+
+## 8. 适用范围
+仅限自己的实验环境 / CTF / 明确授权靶场。不覆盖：隐私合规、供应链代码审计。</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>报告的六个部分齐全，DFD 至少 8 条流且标出了跨信任边界；攻击面清单每行四个字段都填了。</span></li><li><input type="checkbox"><span>STRIDE 表至少 12 条，六个类别各至少出现一次，每条都标了元素与类别。</span></li><li><input type="checkbox"><span>Top 5 与你实际运行 awk + sort 得到的顺序一致，且每条都有可指回事实的打分理由。</span></li><li><input type="checkbox"><span>全文没有针对真实站点的探测或请求命令，末尾有适用范围声明。</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 5×5 矩阵换成 DREAD 五维打分，重排一次 Top 5，然后写清两种算法的结论差异在哪里。</li><li>为同一功能画第二张 DFD，假设它接入两个第三方身份提供方，看信任边界多了几条、威胁表多了哪几类。</li><li>把报告做成一份可执行的检查脚本：输入 threats.csv，自动输出六类覆盖情况、Top 5、以及「no-auth 入口数量」，供 CI 在每次设计变更时跑一次。</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 41 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/security/index.html">← 安全基础目录</a>
+      <a class="btn btn-secondary" href="W01.html">← 第 1 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="W03.html">第 3 课：哈希与密码存储 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

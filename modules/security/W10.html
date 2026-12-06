@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日志与 SIEM · 安全基础 · 璃月实验室</title>
+<meta name="description" content="学完你能把三台机器、三种格式的日志拧成一条时间线，用一条带窗口和阈值的规则把暴力破解挑出来，并把留存期和防篡改写到能过审计。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="W10" data-module="security" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html" selected>6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/security/index.html">安全基础</a><span>/</span><span>第 10 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff4b4b">安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>日志与 SIEM</h1>
+    <p class="tagline">学完你能把三台机器、三种格式的日志拧成一条时间线，用一条带窗口和阈值的规则把暴力破解挑出来，并把留存期和防篡改写到能过审计。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：认证日志暴力破解调查与告警规则交付</span>
+      <span class="pill">先完成第 7 课（日志与监控），会在终端里用 grep、awk、sort、uniq 处理文本；本课所有命令只在你自己的实验机、CTF 靶场或明确授权的环境里跑。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清日志源的四种来源和三种常见格式，能把 syslog、JSON、access.log 归一化成同一种七字段记录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>从认证日志里认出暴力破解、密码喷洒、失败后成功三类痕迹，算出每个来源 IP 的失败次数、账号数和时间跨度</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>写出带阈值、时间窗口和抑制的告警规则，说清误报和漏报各自是怎么来的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按合规要求配好轮转与留存，用链式指纹证明归档日志没被改过，并把调查写成四段式结论</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>日志源与格式：把三种日志拧成一种记录</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>normalize.sh</span></div>
+    <pre class="code"><code>mkdir -p ~/lab/siem &amp;&amp; cd ~/lab/siem
+
+cat &gt; auth.log &lt;&lt;'EOF'
+Feb 12 02:14:05 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53210 ssh2
+Feb 12 02:14:09 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53214 ssh2
+Feb 12 02:15:00 lab-ubuntu sshd[2050]: Accepted password for oracle from 203.0.113.45 port 53220 ssh2
+EOF
+
+cat &gt; app.json &lt;&lt;'EOF'
+{&quot;ts&quot;:&quot;2026-02-12T02:14:30Z&quot;,&quot;host&quot;:&quot;web-01&quot;,&quot;user&quot;:&quot;oracle&quot;,&quot;action&quot;:&quot;login&quot;,&quot;result&quot;:&quot;deny&quot;,&quot;src&quot;:&quot;203.0.113.45&quot;}
+{&quot;ts&quot;:&quot;2026-02-12T02:16:10Z&quot;,&quot;host&quot;:&quot;web-01&quot;,&quot;user&quot;:&quot;oracle&quot;,&quot;action&quot;:&quot;login&quot;,&quot;result&quot;:&quot;allow&quot;,&quot;src&quot;:&quot;198.51.100.9&quot;}
+EOF
+
+cat &gt; access.log &lt;&lt;'EOF'
+203.0.113.45 - - [12/Feb/2026:02:14:31 +0000] &quot;POST /login HTTP/1.1&quot; 401 187
+198.51.100.9 - - [12/Feb/2026:02:16:11 +0000] &quot;POST /login HTTP/1.1&quot; 200 512
+EOF
+
+: &gt; events.tsv
+
+# 1) syslog 认证日志：时间没有年份，先用 date 补成 ISO，再按空格切字段
+while read -r mon day clock host prog msg; do
+  ts=$(date -d &quot;$day $mon 2026 $clock&quot; +%Y-%m-%dT%H:%M:%S)
+  prog=${prog%:}; prog=${prog%%[*}
+  case &quot;$msg&quot; in *Failed*) res=deny ;; *) res=allow ;; esac
+  user=${msg#* for }; user=${user%% from *}; user=${user#invalid user }
+  ip=${msg#* from }; ip=${ip%% *}
+  printf '%s|%s|%s|%s|login|%s|%s\n' &quot;$ts&quot; &quot;$prog&quot; &quot;$host&quot; &quot;$user&quot; &quot;$res&quot; &quot;$ip&quot;
+done &lt; auth.log &gt;&gt; events.tsv
+
+# 2) JSON 应用日志：字段名自带含义，按 key 取值
+while IFS= read -r line; do
+  get() { printf '%s' &quot;$line&quot; | sed -n &quot;s/.*\&quot;$1\&quot;:\&quot;\([^\&quot;]*\)\&quot;.*/\1/p&quot;; }
+  printf '%s|app|%s|%s|%s|%s|%s\n' &quot;$(get ts)&quot; &quot;$(get host)&quot; &quot;$(get user)&quot; &quot;$(get action)&quot; &quot;$(get result)&quot; &quot;$(get src)&quot;
+done &lt; app.json &gt;&gt; events.tsv
+
+# 3) nginx 访问日志：只有 IP 没有用户名，主体记成短横线，401 算 deny
+while read -r ip d1 d2 rest; do
+  raw=${rest#[}; raw=${raw%% *}
+  d=${raw%%/*}; r=${raw#*/}; mo=${r%%/*}; r=${r#*/}; y=${r%%:*}; hm=${r#*:}
+  ts=$(date -d &quot;$d $mo $y $hm&quot; +%Y-%m-%dT%H:%M:%S)
+  st=${rest##*\&quot; }; st=${st%% *}
+  case &quot;$st&quot; in 401) res=deny ;; *) res=allow ;; esac
+  printf '%s|nginx|web-01|-|http|%s|%s\n' &quot;$ts&quot; &quot;$res&quot; &quot;$ip&quot;
+done &lt; access.log &gt;&gt; events.tsv
+
+sort events.tsv | tee timeline.tsv
+echo &quot;---&quot;
+echo &quot;共 $(wc -l &lt; timeline.tsv) 条，来源: $(cut -d'|' -f2 timeline.tsv | sort -u | paste -sd, -)&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>2026-02-12T02:14:05|sshd|lab-ubuntu|oracle|login|deny|203.0.113.45
+2026-02-12T02:14:09|sshd|lab-ubuntu|oracle|login|deny|203.0.113.45
+2026-02-12T02:14:30Z|app|web-01|oracle|login|deny|203.0.113.45
+2026-02-12T02:14:31|nginx|web-01|-|http|deny|203.0.113.45
+2026-02-12T02:15:00|sshd|lab-ubuntu|oracle|login|allow|203.0.113.45
+2026-02-12T02:16:10Z|app|web-01|oracle|login|allow|198.51.100.9
+2026-02-12T02:16:11|nginx|web-01|-|http|allow|198.51.100.9
+---
+共 7 条，来源: app,nginx,sshd</code></div>
+  </div></div>
+  
+  <p class="prose">上一课你在同一台机器的 auth.log 里翻记录。真实环境里一次登录会同时留下好几份日志：被登录主机上的 sshd、前面的 nginx、应用自己写的 JSON、边界防火墙的会话表。SIEM（Security Information and Event Management，安全信息与事件管理，一个把多来源日志收进来、统一格式、存起来、按规则关联并告警的系统）要做的第一件事，就是把这些格式完全不同的行变成“同一种记录”。</p>
+    <p class="prose">一条归一化后的记录，七个字段就够用：时间、来源（哪个程序或设备记的）、主机、主体（账号）、动作、结果、来源 IP。字段固定下来以后，所有统计、筛选、关联都只面对一种形状，不用每写一条规则就重新解析一遍日志。这就是归一化（normalization）的价值：把“读得懂”变成“算得出”。</p>
+    <p class="prose">先认清三种最常见的格式。syslog 是纯文本，按 RFC 3164 的写法排：月、日、时:分:秒、主机名、程序[进程号]:、正文，它的时间戳没有年份（RFC 是互联网标准文档的编号，意思是“大家都照着这么写”的约定）。JSON 一行一个对象，字段名自带含义。nginx 的 access.log 是组合格式：客户端 IP、方括号里的时间、带引号的请求行、状态码、字节数。</p>
+    <p class="prose">归一化有三个坑，每一个都会让你的结论出错。第一，时间格式不统一：有的带年份有的不带，有的是本地时间有的是 UTC（世界协调时，日志里常以结尾的 Z 表示，比北京时间晚 8 小时）。第二，字段位置会漂移：一条记录里多出 invalid user 这两个词，账号就从第 9 个词变成第 11 个词。第三，主体可能根本不在日志里：access.log 没有用户名字段，只能记成短横线，要靠 IP 去和其它日志关联。</p>
+    <p class="prose">时间必须统一到同一种写法和同一个时区，否则排序就是错的。下面 demo 输出里有一行时间是 02:14:30Z，那个 Z 说明它是 UTC；把它和本地时间混在一个文件里排序，会差出八个小时。真实项目里的做法是：入库统一写 UTC，展示时再转成本地时间，并把这条约定写进文档。</p>
+    <p class="prose">安全边界：本课所有日志样本都是教学样本，或者你自己实验机上产生的记录。不要拿别人的系统日志做练习，也不要登录不属于你的机器去“造日志”。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SIEM = 收集 + 归一化 + 存储 + 关联 + 告警，第一步永远是归一化</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>统一记录七个字段：时间、来源、主机、主体、动作、结果、来源 IP</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三种常见格式：syslog 文本没有年份、JSON 字段名自带含义、access.log 没有用户名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三个坑：时间格式与时区不统一、字段位置会漂移、主体可能缺失</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>date -d 能把 Feb 12 02:14:05 补成带年份的 ISO 时间；排序前必须先统一时区</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="02%3A14%3A05%7Coracle%7C203.0.113.45%0A02%3A14%3A26%7Cbackup%7C203.0.113.45" data-explain="%E4%B8%89%E4%B8%AA%E5%8F%82%E6%95%B0%E5%B1%95%E5%BC%80%E6%98%AF%E6%B5%81%E6%B0%B4%E7%BA%BF%E4%BD%9C%E4%B8%9A%E3%80%82%E7%AC%AC%E4%B8%80%E6%AD%A5%E7%A0%8D%E5%89%8D%E7%BC%80%EF%BC%8C%E4%B8%A4%E6%9D%A1%E6%B6%88%E6%81%AF%E9%83%BD%E5%89%A9%E2%80%9C%E8%B4%A6%E5%8F%B7%20from%20IP%20port%20...%E2%80%9D%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%AD%A5%E7%A0%8D%E5%90%8E%E7%BC%80%EF%BC%8C%E5%89%A9%E4%B8%8B%E8%B4%A6%E5%8F%B7%EF%BC%88%E5%B8%A6%20invalid%20user%20%E7%9A%84%E9%82%A3%E6%9D%A1%E5%89%A9%E2%80%9Cinvalid%20user%20backup%E2%80%9D%EF%BC%89%EF%BC%9B%E7%AC%AC%E4%B8%89%E6%AD%A5%E5%A6%82%E6%9E%9C%E5%BC%80%E5%A4%B4%E6%98%AF%20invalid%20user%20%E5%B0%B1%E5%86%8D%E7%A0%8D%E6%8E%89%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%BE%97%E5%88%B0%20backup%E3%80%82%E4%B8%89%E6%AD%A5%E9%A1%BA%E5%BA%8F%E4%B8%8D%E8%83%BD%E6%8D%A2%EF%BC%9A%E5%85%88%E6%8A%8A%20from%20%E5%90%8E%E9%9D%A2%E7%9A%84%E7%A0%8D%E6%8E%89%EF%BC%8C%E6%89%8D%E6%95%A2%E6%8C%89%20invalid%20user%20%E7%A0%8D%E5%89%8D%E7%BC%80%EF%BC%8C%E5%90%A6%E5%88%99%E8%BF%9E%20IP%20%E4%B8%80%E8%B5%B7%E7%A0%8D%E6%8E%89%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8C%89%E5%AD%97%E6%AE%B5%E8%A7%A3%E6%9E%90%E6%AF%94%E6%8C%89%E4%BD%8D%E7%BD%AE%E5%8F%96%E8%AF%8D%E5%8F%AF%E9%9D%A0%E2%80%94%E2%80%94invalid%20user%20%E4%B8%80%E5%87%BA%E7%8E%B0%EF%BC%8C%E8%AF%8D%E7%9A%84%E4%BD%8D%E7%BD%AE%E5%B0%B1%E5%85%A8%E5%8F%98%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把两条 sshd 日志归一化。其中一条带 invalid user，账号还能被正确切出来吗？屏幕输出什么？</div>
+  <pre class="ex-code"><code>while read -r mon day clock host prog msg; do
+  user=${msg#* for }; user=${user%% from *}; user=${user#invalid user }
+  ip=${msg#* from }; ip=${ip%% *}
+  printf '%s|%s|%s\n' &quot;$clock&quot; &quot;$user&quot; &quot;$ip&quot;
+done &lt;&lt;'EOF'
+Feb 12 02:14:05 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53210 ssh2
+Feb 12 02:14:26 lab-ubuntu sshd[2042]: Failed password for invalid user backup from 203.0.113.45 port 53230 ssh2
+EOF</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>${msg#* for } 从头砍掉最短的一段“到 for 加空格为止”；${user%% from *} 从尾砍掉最长的一段；最后一行再把开头的 invalid user 去掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1%0A%E6%9D%A5%E6%BA%90%3A%20nginx%2Csshd" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%AD%9B%E5%87%BA%E4%B8%BB%E4%BD%93%E4%B8%BA%E7%A9%BA%E7%9A%84%E9%82%A3%E6%9D%A1%EF%BC%88nginx%EF%BC%89%EF%BC%8C%E5%8F%AA%E6%9C%89%201%20%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%201%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%8F%96%E6%9D%A5%E6%BA%90%E5%88%97%E5%8E%BB%E9%87%8D%E5%90%8E%E6%9C%89%E4%B8%A4%E4%B8%AA%E5%80%BC%EF%BC%8Cpaste%20-sd%2C%20%E6%8A%8A%E5%AE%83%E4%BB%AC%E6%8E%A5%E6%88%90%E4%B8%80%E8%A1%8C%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E5%90%88%E8%B5%B7%E6%9D%A5%E8%AF%B4%E6%98%8E%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%BF%99%E4%BB%BD%E6%97%B6%E9%97%B4%E7%BA%BF%E9%87%8C%E6%9C%89%E4%B8%80%E5%8D%8A%E7%9A%84%E4%BA%8B%E4%BB%B6%E6%B2%A1%E6%9C%89%E4%B8%BB%E4%BD%93%E5%AD%97%E6%AE%B5%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%9D%A0%20IP%20%E5%85%B3%E8%81%94%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%B3%E8%81%94%E7%9A%84%E9%92%A5%E5%8C%99%E5%BF%85%E9%A1%BB%E9%80%89%20IP%EF%BC%8C%E4%B8%8D%E8%83%BD%E9%80%89%E8%B4%A6%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两条归一化后的记录，一条主体是短横线（nginx 没有用户名）。下面两条命令分别打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;2026-02-12T02:14:05|sshd|lab-ubuntu|oracle|login|deny|203.0.113.45&quot; \
+  &quot;2026-02-12T02:14:31|nginx|web-01|-|http|deny|203.0.113.45&quot; &gt; timeline.tsv
+awk -F'|' '$4==&quot;-&quot;' timeline.tsv | wc -l
+echo &quot;来源: $(cut -d'|' -f2 timeline.tsv | sort -u | paste -sd, -)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第四列是主体，-F'|' 让它按竖线切成七段；cut -f2 取来源列，sort -u 去重，paste -sd, 用逗号把多行接成一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%BD%92%E4%B8%80%E5%8C%96%E4%B9%B0%E7%9A%84%E6%98%AF%E2%80%9C%E4%B8%80%E6%AC%A1%E8%A7%A3%E6%9E%90%E3%80%81%E5%88%B0%E5%A4%84%E5%8F%AF%E7%94%A8%E2%80%9D%E3%80%82%E6%B2%A1%E6%9C%89%E5%AE%83%EF%BC%8C%E4%BD%A0%E6%AF%8F%E5%8A%A0%E4%B8%80%E4%B8%AA%E6%9D%A5%E6%BA%90%E5%B0%B1%E8%A6%81%E9%87%8D%E5%86%99%E4%B8%80%E9%81%8D%E6%89%80%E6%9C%89%E8%A7%84%E5%88%99%EF%BC%8C%E8%A7%84%E5%88%99%E9%87%8C%E5%85%A8%E6%98%AF%E4%BD%8D%E7%BD%AE%E5%90%84%E4%B8%8D%E7%9B%B8%E5%90%8C%E7%9A%84%E5%AD%97%E6%AE%B5%EF%BC%8C%E8%AF%AF%E6%8A%A5%E4%BC%9A%E9%9A%8F%E7%9D%80%E6%9D%A5%E6%BA%90%E6%95%B0%E9%87%8F%E7%BA%BF%E6%80%A7%E5%A2%9E%E9%95%BF%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AE%B0%E4%BD%8F%E4%B8%A4%E4%B8%AA%E9%85%8D%E5%A5%97%E5%8A%A8%E4%BD%9C%EF%BC%9A%E7%BB%9F%E8%AE%A1%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E7%8E%87%EF%BC%88%E5%B0%8F%E6%95%B0%E7%82%B9%E5%90%8E%E9%82%A3%E5%87%A0%E4%BD%8D%E5%BE%80%E5%BE%80%E5%B0%B1%E6%98%AF%E6%BC%8F%E6%8E%89%E7%9A%84%E6%94%BB%E5%87%BB%EF%BC%89%EF%BC%8C%E5%8E%9F%E5%A7%8B%E6%97%A5%E5%BF%97%E5%8D%95%E7%8B%AC%E7%95%99%E5%AD%98%EF%BC%88%E5%BD%92%E4%B8%80%E5%8C%96%E5%90%8E%E7%9A%84%E8%AE%B0%E5%BD%95%E4%B8%A2%E4%BA%86%E5%AD%97%E6%AE%B5%E5%B0%B1%E6%97%A0%E6%B3%95%E5%9B%9E%E6%BA%AF%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么写告警规则之前，必须先把多来源日志归一化？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E5%BD%92%E4%B8%80%E5%8C%96%E7%9A%84%E6%A0%B8%E5%BF%83%E6%94%B6%E7%9B%8A%E3%80%82%E5%AD%97%E6%AE%B5%E5%9B%BA%E5%AE%9A%E6%88%90%E6%97%B6%E9%97%B4%E3%80%81%E6%9D%A5%E6%BA%90%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E4%B8%BB%E4%BD%93%E3%80%81%E5%8A%A8%E4%BD%9C%E3%80%81%E7%BB%93%E6%9E%9C%E3%80%81IP%20%E4%B8%83%E5%88%97%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%A7%84%E5%88%99%E9%87%8C%E5%8F%AA%E5%87%BA%E7%8E%B0%20%244%E3%80%81%246%E3%80%81%247%20%E8%BF%99%E7%B1%BB%E4%BD%8D%E7%BD%AE%EF%BC%8C%E6%8D%A2%E4%B8%80%E4%B8%AA%E6%9D%A5%E6%BA%90%E5%8F%AA%E8%A6%81%E8%A1%A5%E4%B8%80%E6%AE%B5%E8%A7%A3%E6%9E%90%E4%BB%A3%E7%A0%81%EF%BC%8C%E8%A7%84%E5%88%99%E6%9C%AC%E8%BA%AB%E4%B8%8D%E5%8A%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>因为规则只在一套统一字段上写一次，以后换日志来源或加来源都不用重写规则</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8E%8B%E7%BC%A9%E6%98%AF%20gzip%20%E5%92%8C%20logrotate%20%E7%9A%84%E4%BA%8B%E3%80%82%E5%BD%92%E4%B8%80%E5%8C%96%E4%B8%8D%E4%BD%86%E4%B8%8D%E5%87%8F%E5%B0%8F%E6%95%B0%E6%8D%AE%E9%87%8F%EF%BC%8C%E9%80%9A%E5%B8%B8%E8%BF%98%E4%BC%9A%E6%8A%8A%E5%AD%97%E6%AE%B5%E6%91%8A%E5%BC%80%E3%80%81%E8%A1%A5%E4%B8%8A%E7%BC%BA%E5%A4%B1%E5%80%BC%EF%BC%8C%E4%BD%93%E7%A7%AF%E5%8F%8D%E8%80%8C%E7%95%A5%E5%A2%9E%E3%80%82">
+        <span class="k">B</span>
+        <span>因为归一化能压缩日志，省磁盘空间</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BD%92%E4%B8%80%E5%8C%96%E5%8F%AA%E5%81%9A%E6%A0%BC%E5%BC%8F%E6%98%A0%E5%B0%84%EF%BC%8C%E4%B8%8D%E5%81%9A%E8%BF%87%E6%BB%A4%E3%80%82%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E7%9A%84%E8%A1%8C%E9%80%9A%E5%B8%B8%E6%98%AF%E8%A2%AB%E4%B8%A2%E6%8E%89%E6%88%96%E5%8E%9F%E6%A0%B7%E7%95%99%E4%B8%8B%EF%BC%8C%E4%BD%A0%E8%A6%81%E5%8D%95%E7%8B%AC%E7%BB%9F%E8%AE%A1%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E7%8E%87%E2%80%94%E2%80%94%E4%B8%8D%E7%BB%9F%E8%AE%A1%E5%B0%B1%E7%AD%89%E4%BA%8E%E4%B8%8D%E7%9F%A5%E9%81%93%E8%87%AA%E5%B7%B1%E5%9C%A8%E6%BC%8F%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>因为归一化会自动过滤掉格式错误的日志行</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%88%E8%A7%84%E5%85%B3%E5%BF%83%E7%9A%84%E6%98%AF%E7%95%99%E5%AD%98%E6%9C%9F%E9%99%90%E3%80%81%E5%AE%8C%E6%95%B4%E6%80%A7%E5%92%8C%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%EF%BC%8C%E8%B7%9F%E4%BD%A0%E5%86%85%E9%83%A8%E7%94%A8%E4%BB%80%E4%B9%88%E6%A0%BC%E5%BC%8F%E5%AD%98%E6%B2%A1%E5%85%B3%E7%B3%BB%E3%80%82%E5%8E%9F%E5%A7%8B%E6%97%A5%E5%BF%97%E5%8F%8D%E8%80%8C%E6%9B%B4%E8%A6%81%E7%95%99%E7%9D%80%E3%80%82">
+        <span class="k">D</span>
+        <span>因为不留存归一化后的日志就不符合合规要求</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-d%22%2C%22--date%22%5D" data-explain="date%20%E9%BB%98%E8%AE%A4%E6%89%93%E5%8D%B0%E2%80%9C%E7%8E%B0%E5%9C%A8%E2%80%9D%EF%BC%8C%E5%8A%A0%20-d%EF%BC%88%E6%88%96%20--date%EF%BC%89%E6%89%8D%E4%BC%9A%E5%8E%BB%E8%A7%A3%E6%9E%90%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82%E5%AE%83%E7%9A%84%E8%BE%93%E5%87%BA%E6%A0%BC%E5%BC%8F%E7%94%B1%20%2B%20%E5%8F%B7%E5%90%8E%E9%9D%A2%E7%9A%84%E6%A8%A1%E6%9D%BF%E5%86%B3%E5%AE%9A%EF%BC%8C%25Y-%25m-%25dT%25H%3A%25M%3A%25S%20%E5%B0%B1%E6%98%AF%202026-02-12T02%3A14%3A05%20%E8%BF%99%E7%A7%8D%20ISO%20%E5%86%99%E6%B3%95%E3%80%82%E8%A1%A5%E5%B9%B4%E4%BB%BD%E6%97%B6%E8%A6%81%E6%B3%A8%E6%84%8F%E5%8F%82%E6%95%B0%E9%A1%BA%E5%BA%8F%EF%BC%9A%E5%86%99%E6%88%90%20%222026%20Feb%2012%22%20%E6%9C%89%E4%BA%9B%E7%B3%BB%E7%BB%9F%E7%9A%84%20date%20%E4%BC%9A%E6%8A%A5%20invalid%20date%EF%BC%8C%E8%80%8C%20%2212%20Feb%202026%22%20%E5%92%8C%20%22Feb%2012%202026%22%20%E9%83%BD%E8%83%BD%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%BB%E6%88%90%E2%80%9C%E6%97%A5%20%E6%9C%88%20%E5%B9%B4%E2%80%9D%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%9C%80%E7%A8%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 date 的参数，让它解析给定的时间字符串，而不是打印当前时间。</div>
+  <pre class="ex-code"><code>ts=$(date ____ &quot;$day $mon 2026 $clock&quot; +%Y-%m-%dT%H:%M:%S)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个短选项一个字母，长选项是 --date。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82%E4%B8%80%E6%98%AF%E5%B9%B4%E4%BB%BD%E5%86%99%E6%AD%BB%E6%88%90%202025%EF%BC%9A%E6%97%A5%E5%BF%97%E4%B8%80%E4%BB%BD%E8%B7%A8%E5%B9%B4%E6%96%87%E4%BB%B6%E9%87%8C%E6%97%A2%E6%9C%89%E5%8E%BB%E5%B9%B4%E4%B9%9F%E6%9C%89%E4%BB%8A%E5%B9%B4%EF%BC%8C%E5%86%99%E6%AD%BB%E5%B0%B1%E5%85%A8%E9%94%99%EF%BC%8C%E8%80%8C%E4%B8%94%E9%94%99%E5%BE%97%E5%BE%88%E9%9A%90%E8%94%BD%E2%80%94%E2%80%94%E8%BE%93%E5%87%BA%E7%9A%84%E6%97%B6%E9%97%B4%E7%9C%8B%E7%9D%80%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%E3%80%82%E4%BA%8C%E6%98%AF%E6%9C%88%E4%BB%BD%E5%8E%9F%E6%A0%B7%E8%BE%93%E5%87%BA%EF%BC%9AFeb%20%E4%B8%8D%E6%98%AF%E6%95%B0%E5%AD%97%EF%BC%8C2025-Feb-12%20%E6%97%A2%E4%B8%8D%E8%83%BD%E5%92%8C%20ISO%20%E6%97%B6%E9%97%B4%E4%B8%80%E8%B5%B7%E6%8E%92%E5%BA%8F%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%B3%95%E7%9B%B4%E6%8E%A5%E5%96%82%E7%BB%99%E5%90%8E%E9%9D%A2%E6%8C%89%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E8%BE%83%E7%9A%84%E8%A7%84%E5%88%99%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E5%B9%B4%E4%BB%BD%E7%94%A8%E5%8F%82%E6%95%B0%E4%BC%A0%EF%BC%88%E9%BB%98%E8%AE%A4%E5%80%BC%E7%BB%99%E4%B8%80%E4%B8%AA%EF%BC%89%EF%BC%8C%E6%9C%88%E5%90%8D%E4%BA%A4%E7%BB%99%20date%20%E5%8E%BB%E8%A7%A3%E6%9E%90%E6%88%90%E6%95%B0%E5%AD%97%EF%BC%8C%E8%BE%93%E5%87%BA%E7%BB%9F%E4%B8%80%E6%88%90%20ISO%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段想把 syslog 的时间补成带年份的写法，但输出既不是数字月份也不是正确年份。改好它。</div>
+  <pre class="ex-code"><code># 把 auth.log 的时间补成带年份的写法
+while read -r mon day clock rest; do
+  echo &quot;2025-$mon-$day $clock&quot;
+done &lt; auth.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 年份从参数取（默认 2026），月名交给 date 转成数字，输出统一 ISO
+YEAR=${1:-2026}
+while read -r mon day clock rest; do
+  date -d &quot;$day $mon $YEAR $clock&quot; +%Y-%m-%dT%H:%M:%S
+done &lt; auth.log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E7%A7%8D%E6%A0%BC%E5%BC%8F%E5%A5%BD%E4%B8%8D%E5%A5%BD%E7%94%A8%EF%BC%8C%E5%B0%B1%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E2%80%9C%E5%8D%8A%E5%B9%B4%E5%90%8E%E5%8A%A0%E4%B8%80%E4%B8%AA%E6%96%B0%E5%AD%97%E6%AE%B5%EF%BC%8C%E6%88%91%E7%9A%84%E8%A7%A3%E6%9E%90%E4%BB%A3%E7%A0%81%E8%A6%81%E4%B8%8D%E8%A6%81%E5%85%A8%E6%94%B9%EF%BC%9F%E2%80%9DJSON%20%E7%AD%94%E6%A1%88%E6%98%AF%E2%80%9C%E4%B8%8D%E7%94%A8%E2%80%9D%EF%BC%8C%E6%8C%89%E4%BD%8D%E7%BD%AE%E7%9A%84%E6%A0%BC%E5%BC%8F%E7%AD%94%E6%A1%88%E6%98%AF%E2%80%9C%E5%85%A8%E9%83%BD%E8%A6%81%E6%94%B9%E2%80%9D%E3%80%82%E7%9C%9F%E5%AE%9E%E7%8E%AF%E5%A2%83%E9%87%8C%E4%B8%A4%E8%80%85%E5%BE%80%E5%BE%80%E5%B9%B6%E5%AD%98%EF%BC%9A%E7%BD%91%E7%BB%9C%E8%AE%BE%E5%A4%87%E5%92%8C%E7%B3%BB%E7%BB%9F%E6%97%A5%E5%BF%97%E5%A4%9A%E6%98%AF%E6%96%87%E6%9C%AC%EF%BC%8C%E8%87%AA%E5%AE%B6%E5%BA%94%E7%94%A8%E8%83%BD%E6%94%B9%E5%B0%B1%E6%94%B9%E6%88%90%20JSON%EF%BC%8C%E4%B8%AD%E9%97%B4%E5%BF%85%E8%BE%93%E7%9A%84%E5%BD%92%E4%B8%80%E5%8C%96%E5%B1%82%E6%8A%8A%E4%B8%A4%E8%80%85%E6%8F%89%E6%88%90%E4%B8%80%E7%A7%8D%E5%BD%A2%E7%8A%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面四种写法里，哪一种最适合直接建成索引、按字段查询？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AD%97%E6%AE%B5%E5%90%8D%E8%87%AA%E5%B8%A6%E5%90%AB%E4%B9%89%EF%BC%8C%E8%A7%A3%E6%9E%90%E7%A8%B3%E5%AE%9A%EF%BC%8C%E5%AD%97%E6%AE%B5%E9%A1%BA%E5%BA%8F%E5%8F%98%E4%BA%86%E4%B9%9F%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%8F%96%E5%80%BC%EF%BC%8C%E7%BC%BA%E5%AD%97%E6%AE%B5%E6%97%B6%E4%B9%9F%E5%8F%AA%E6%98%AF%E9%82%A3%E4%B8%80%E4%B8%AA%E9%94%AE%E6%B2%A1%E6%9C%89%E5%80%BC%E3%80%82%E8%BF%99%E6%98%AF%E6%9C%BA%E5%99%A8%E6%9C%80%E5%A5%BD%E5%A4%84%E7%90%86%E7%9A%84%E6%A0%BC%E5%BC%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>{&quot;ts&quot;:&quot;2026-02-12T02:14:30Z&quot;,&quot;user&quot;:&quot;oracle&quot;,&quot;result&quot;:&quot;deny&quot;}</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BD%8D%E7%BD%AE%E5%85%A8%E9%9D%A0%E7%BA%A6%E5%AE%9A%EF%BC%8C%E4%B8%80%E6%97%A6%E5%BA%94%E7%94%A8%E6%94%B9%E4%B8%80%E4%B8%8B%E6%B6%88%E6%81%AF%E6%A8%A1%E6%9D%BF%EF%BC%88%E6%AF%94%E5%A6%82%E5%8A%A0%E4%B8%8A%20invalid%20user%EF%BC%89%EF%BC%8C%E6%89%80%E6%9C%89%E6%8C%89%E4%BD%8D%E7%BD%AE%E5%8F%96%E5%AD%97%E6%AE%B5%E7%9A%84%E4%BB%A3%E7%A0%81%E5%90%8C%E6%97%B6%E5%A4%B1%E6%95%88%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E5%AD%97%E6%AE%B5%E5%90%8D%E5%8F%AF%E4%BB%A5%E8%87%AA%E8%AF%81%E3%80%82">
+        <span class="k">B</span>
+        <span>Feb 12 02:14:30 web-01 app: login deny</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%20access.log%20%E7%9A%84%E7%BB%84%E5%90%88%E6%A0%BC%E5%BC%8F%EF%BC%8C%E9%87%8C%E9%9D%A2%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E7%94%A8%E6%88%B7%E5%90%8D%E5%AD%97%E6%AE%B5%EF%BC%8C%E4%B8%BB%E4%BD%93%E5%8F%AA%E8%83%BD%E8%AE%B0%E6%88%90%E7%9F%AD%E6%A8%AA%E7%BA%BF%EF%BC%8C%E5%81%9A%E8%B4%A6%E5%8F%B7%E7%BB%B4%E5%BA%A6%E7%9A%84%E7%BB%9F%E8%AE%A1%E6%97%B6%E7%9B%B4%E6%8E%A5%E7%BC%BA%E4%B8%80%E5%8D%8A%E4%BF%A1%E6%81%AF%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">203.0.113.45 - - [12/Feb/2026:02:14:31] &quot;POST /login&quot; 401 187</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AB%96%E7%BA%BF%E5%88%86%E9%9A%94%E6%9C%AC%E8%BA%AB%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%8C%E9%97%AE%E9%A2%98%E6%98%AF%E8%BF%99%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%A4%E5%88%97%E3%80%81%E6%B2%A1%E6%9C%89%E5%AD%97%E6%AE%B5%E5%90%8D%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E6%9D%A5%E6%BA%90%E5%92%8C%E8%B4%A6%E5%8F%B7%EF%BC%8C%E9%9D%A0%E7%BA%A6%E5%AE%9A%E8%AE%B0%E4%BD%8F%E2%80%9C%E7%AC%AC%E4%B8%80%E5%88%97%E6%98%AF%E6%97%B6%E9%97%B4%E7%AC%AC%E4%BA%8C%E5%88%97%E6%98%AF%E7%BB%93%E6%9E%9C%E2%80%9D%EF%BC%8C%E5%8A%A0%E4%B8%80%E5%88%97%E5%B0%B1%E5%85%A8%E4%B9%B1%E3%80%82">
+        <span class="k">D</span>
+        <span>2026-02-12 02:14:30|deny</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>认证日志里的异常特征：爆破、喷洒、失败后成功</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>features.sh</span></div>
+    <pre class="code"><code>cd ~/lab/siem
+
+cat &gt; auth.log &lt;&lt;'EOF'
+Feb 12 02:14:05 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53210 ssh2
+Feb 12 02:14:09 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53214 ssh2
+Feb 12 02:14:14 lab-ubuntu sshd[2041]: Failed password for oracle from 203.0.113.45 port 53220 ssh2
+Feb 12 02:14:20 lab-ubuntu sshd[2041]: Failed password for oracle from 203.0.113.45 port 53226 ssh2
+Feb 12 02:14:26 lab-ubuntu sshd[2042]: Failed password for invalid user backup from 203.0.113.45 port 53230 ssh2
+Feb 12 02:14:31 lab-ubuntu sshd[2042]: Failed password for oracle from 203.0.113.45 port 53236 ssh2
+Feb 12 02:15:00 lab-ubuntu sshd[2050]: Accepted password for oracle from 203.0.113.45 port 53240 ssh2
+Feb 12 08:02:11 lab-ubuntu sshd[1155]: Accepted password for zhang from 192.168.56.10 port 51422 ssh2
+Feb 12 14:07:33 lab-ubuntu sshd[1301]: Invalid user admin from 198.51.100.7 port 44120
+Feb 12 14:07:33 lab-ubuntu sshd[1301]: Failed password for invalid user admin from 198.51.100.7 port 44120 ssh2
+Feb 12 14:08:02 lab-ubuntu sshd[1301]: Failed password for invalid user test from 198.51.100.7 port 44122 ssh2
+EOF
+
+# 只抽失败事件：来源 IP、账号、时间、分类
+awk '/Failed password/ {
+  u=$0; sub(/.* for (invalid user )?/,&quot;&quot;,u); sub(/ from .*/,&quot;&quot;,u)
+  ip=$0; sub(/.* from /,&quot;&quot;,ip); sub(/ .*/,&quot;&quot;,ip)
+  tag = ($0 ~ /invalid user/) ? &quot;无效账号&quot; : &quot;口令错误&quot;
+  printf &quot;%s|%s|%s|%s\n&quot;, ip, u, $3, tag
+}' auth.log | sort -t'|' -k1,1 -k3,3 &gt; fails.tsv
+
+echo &quot;== 按 IP 汇总 ==&quot;
+cut -d'|' -f1 fails.tsv | sort | uniq -c | sort -rn | while read -r n ip; do
+  accts=$(awk -F'|' -v t=&quot;$ip&quot; '$1==t{print $2}' fails.tsv | sort -u | paste -sd, -)
+  first=$(awk -F'|' -v t=&quot;$ip&quot; '$1==t{print $3}' fails.tsv | sort | head -1)
+  last=$(awk -F'|' -v t=&quot;$ip&quot; '$1==t{print $3}' fails.tsv | sort | tail -1)
+  printf '%-15s 失败 %s 次  账号[%s]  %s→%s\n' &quot;$ip&quot; &quot;$n&quot; &quot;$accts&quot; &quot;$first&quot; &quot;$last&quot;
+done
+
+echo &quot;== 失败之后有没有登录成功 ==&quot;
+cut -d'|' -f1 fails.tsv | sort -u | while read -r ip; do
+  if grep -q &quot;Accepted password for .* from $ip &quot; auth.log; then
+    echo &quot;$ip 紧接着有成功登录，要按已失陷处理&quot;
+  else
+    echo &quot;$ip 只有失败，暂时算未突破&quot;
+  fi
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 按 IP 汇总 ==
+203.0.113.45    失败 6 次  账号[backup,oracle]  02:14:05→02:14:31
+198.51.100.7    失败 2 次  账号[admin,test]  14:07:33→14:08:02
+== 失败之后有没有登录成功 ==
+198.51.100.7 只有失败，暂时算未突破
+203.0.113.45 紧接着有成功登录，要按已失陷处理</code></div>
+  </div></div>
+  
+  <p class="prose">判断异常之前要先有基线（baseline），也就是“平时是什么样”的量化描述。正常的认证日志有几个特征：登录集中在上班时间、来源是固定的几个内网地址、成功多失败少、账号就是那个人的账号、每台主机每天几十到几百条。异常不是“看着奇怪”，而是“和基线对不上”，所以基线必须先量出来，再谈异常。</p>
+    <p class="prose">第一类痕迹是暴力破解（brute force）：同一个来源 IP，对同一个或少数几个账号，在很短时间内高频失败。它的形状很固定——单位时间失败次数高、涉及账号少、时间集中（深夜居多）、源端口快速变化（每次连接都是新端口）。下面 demo 里 203.0.113.45 在 26 秒内失败 6 次、只碰 oracle 和 backup 两个账号，就是典型轮廓。</p>
+    <p class="prose">第二类是密码喷洒（password spraying），方向和爆破相反：用一个常见口令去试很多账号，每个账号只试一两次。它专门绕开“单账号失败 5 次就锁定”的策略，因为每个账号的失败次数都不高。看它的角度要从账号维度换成来源维度：同一个 IP 出现在很多不同账号的失败记录里，账号名往往是 admin、test、backup、oracle 这类常见名。</p>
+    <p class="prose">第三类最危险：失败后成功（failed-then-success）。同一个 IP 先失败若干次，紧接着出现 Accepted。这一条意味着口令真的被猜中了，必须按已失陷处理，不能记成“暴力破解未成功”。下面 demo 的第二步就是专门找这一条：谁既有失败又有成功，谁就要立刻走响应流程。</p>
+    <p class="prose">还有几类辅助信号值得一起看：invalid user（无效账号，说明对方在猜用户名）、非工作时间的成功登录、同一账号短时间里从两个地理上不可能同时到达的 IP 登录、sudo 失败次数突然变多、出现新建账号、SSH 会话异常短或异常长。</p>
+    <p class="prose">解析时最容易踩的坑：一条 Failed password for invalid user backup 里多了 invalid user 两个词，按固定位置取第 9 个词会得到 invalid，真正的账号在第 11 个词。不处理这个漂移，你会同时丢掉“猜用户名”的痕迹，又在报告里造出一个叫 invalid 的“账号”。</p>
+    <p class="prose">判定永远看“实体 + 时间窗”，不看孤立的次数。一天 100 次失败分散在 100 个 IP 上，多半是互联网背景噪声；5 分钟内 6 次来自同一个 IP，才像真的有人在试。安全边界：本课的痕迹识别是纯日志分析，不是让你去对任何真实主机做爆破；要练，就在自己的实验机上对自己（127.0.0.1）做几次失败登录，或者用官方靶场镜像。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>没有基线就没有异常；正常 = 上班时间 + 固定内网 IP + 成功多失败少</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>暴力破解：单 IP 对少数账号高频失败，时间集中、源端口快速变化</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>密码喷洒：单 IP 对很多账号各试一两次，专绕“单账号失败锁定”策略</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>失败后成功是最危险的一条，同 IP 先 deny 后 allow 要按已失陷处理</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>invalid user 会让账号字段右移两位；判定看实体加时间窗，不看孤立次数</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="oracle%0Ainvalid%0A---%0Aoracle%0Abackup" data-explain="%E6%8C%89%E4%BD%8D%E7%BD%AE%E5%8F%96%E8%AF%8D%E5%9C%A8%E7%AC%AC%E4%B8%80%E6%9D%A1%E4%B8%8A%E7%A2%B0%E5%B7%A7%E6%AD%A3%E7%A1%AE%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%B0%B1%E5%B4%A9%E4%BA%86%EF%BC%9A%E7%AC%AC%209%20%E4%B8%AA%E8%AF%8D%E6%98%AF%20invalid%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E8%B4%A6%E5%8F%B7%20backup%20%E8%A2%AB%E6%BC%8F%E6%8E%89%E3%80%82%E6%AD%A3%E5%88%99%E7%89%88%E6%9C%AC%E7%94%A8%20(invalid%20user%20)%3F%20%E6%8A%8A%E8%BF%99%E4%B8%AA%E5%8F%AF%E9%80%89%E5%89%8D%E7%BC%80%E4%B8%80%E8%B5%B7%E5%90%83%E8%BF%9B%E2%80%9C%E8%A6%81%E7%A0%8D%E6%8E%89%E7%9A%84%E5%89%8D%E7%BC%80%E2%80%9D%E9%87%8C%EF%BC%8C%E4%B8%A4%E6%9D%A1%E9%83%BD%E5%BE%97%E5%88%B0%E6%AD%A3%E7%A1%AE%E7%9A%84%E8%B4%A6%E5%8F%B7%E3%80%82%E5%AE%9E%E6%88%98%E5%90%8E%E6%9E%9C%E5%BE%88%E5%85%B7%E4%BD%93%EF%BC%9A%E6%8C%89%E4%BD%8D%E7%BD%AE%E5%8F%96%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E4%BC%9A%E5%87%BA%E7%8E%B0%E4%B8%80%E4%B8%AA%E5%8F%AB%20invalid%20%E7%9A%84%E2%80%9C%E8%B4%A6%E5%8F%B7%E2%80%9D%EF%BC%8C%E8%80%8C%E7%9C%9F%E6%AD%A3%E8%A2%AB%E9%80%90%E4%B8%AA%E7%8C%9C%E8%BF%87%E7%9A%84%20backup%E3%80%81admin%E3%80%81test%20%E5%85%A8%E9%83%A8%E6%B6%88%E5%A4%B1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同样是取账号，按固定位置取第 9 个词和用正则切前缀，结果不一样。两种写法各打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;Feb 12 02:14:05 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53210 ssh2&quot; \
+  &quot;Feb 12 02:14:26 lab-ubuntu sshd[2042]: Failed password for invalid user backup from 203.0.113.45 port 53230 ssh2&quot; &gt; a.txt
+awk '/Failed password/ {print $9}' a.txt
+echo &quot;---&quot;
+awk '/Failed password/ {u=$0; sub(/.* for (invalid user )?/,&quot;&quot;,u); sub(/ from .*/,&quot;&quot;,u); print u}' a.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一条消息里账号在第 9 个词，第二条里中间多了 invalid user 两个词，账号被推到第 11 个词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%20%20%20%20%20%203%20203.0.113.45%0A%20%20%20%20%20%201%20198.51.100.7%0A%E4%B8%8D%E5%90%8C%E8%B4%A6%E5%8F%B7%3A%20admin%2Cbackup%2Coracle" data-explain="uniq%20-c%20%E5%8F%AA%E7%BB%9F%E8%AE%A1%E7%9B%B8%E9%82%BB%E7%9A%84%E9%87%8D%E5%A4%8D%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E5%89%8D%E9%9D%A2%E5%BF%85%E9%A1%BB%E5%85%88%20sort%20%E6%8A%8A%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E6%8E%92%E5%88%B0%E4%B8%80%E8%B5%B7%EF%BC%9B%E5%86%8D%20sort%20-rn%20%E6%8C%89%E6%95%B0%E5%AD%97%E5%80%92%E5%BA%8F%EF%BC%8C%E6%9C%80%E6%B4%BB%E8%B7%83%E7%9A%84%E6%8E%92%E6%9C%80%E4%B8%8A%E9%9D%A2%E3%80%82%E4%B8%89%E4%B8%AA%E8%B4%A6%E5%8F%B7%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%98%AF%20sort%20-u%20%E7%9A%84%E5%AD%97%E5%85%B8%E5%BA%8F%EF%BC%88admin%E3%80%81backup%E3%80%81oracle%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%87%BA%E7%8E%B0%E9%A1%BA%E5%BA%8F%E3%80%82%E8%BF%99%E5%A5%97%E4%B8%89%E6%AE%B5%E5%BC%8F%EF%BC%88sort%20%E2%86%92%20uniq%20-c%20%E2%86%92%20sort%20-rn%EF%BC%89%E6%98%AF%E6%97%A5%E5%BF%97%E7%BB%9F%E8%AE%A1%E9%87%8C%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E7%BB%84%E5%90%88%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%AE%97%E8%B4%A6%E5%8F%B7%E6%95%B0%E3%80%81%E7%AB%AF%E5%8F%A3%E6%95%B0%E3%80%81URL%20%E6%95%B0%E9%83%BD%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按来源 IP 统计失败次数、再看涉及哪些账号。下面这段打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; f.tsv &lt;&lt;'EOF'
+203.0.113.45|oracle
+203.0.113.45|oracle
+203.0.113.45|backup
+198.51.100.7|admin
+EOF
+cut -d'|' -f1 f.tsv | sort | uniq -c | sort -rn
+echo &quot;不同账号: $(cut -d'|' -f2 f.tsv | sort -u | paste -sd, -)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>uniq -c 把计数顶在每行最前面，所以输出里数字和 IP 之间是一串空格；paste -sd, 用逗号把多行接成一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8C%BA%E5%88%86%E7%88%86%E7%A0%B4%E5%92%8C%E5%96%B7%E6%B4%92%E5%8F%AA%E7%9C%8B%E4%B8%80%E4%B8%AA%E7%BB%B4%E5%BA%A6%EF%BC%9A%E8%B4%A6%E5%8F%B7%E7%BB%B4%E5%BA%A6%E5%AF%86%E9%9B%86%E6%98%AF%E7%88%86%E7%A0%B4%EF%BC%8C%E6%9D%A5%E6%BA%90%E7%BB%B4%E5%BA%A6%E5%AF%86%E9%9B%86%EF%BC%88%E5%A4%9A%E8%B4%A6%E5%8F%B7%E3%80%81%E4%BD%8E%E6%AC%A1%E6%95%B0%EF%BC%89%E6%98%AF%E5%96%B7%E6%B4%92%E3%80%82%E5%AF%B9%E7%AD%96%E4%B9%9F%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%9A%E7%88%86%E7%A0%B4%E9%9D%A0%E2%80%9C%E5%8D%95%E8%B4%A6%E5%8F%B7%E5%A4%B1%E8%B4%A5%E9%94%81%E5%AE%9A%E2%80%9D%E5%B0%B1%E6%8C%A1%E5%BE%97%E4%BD%8F%EF%BC%8C%E5%96%B7%E6%B4%92%E5%BF%85%E9%A1%BB%E9%9D%A0%E2%80%9C%E5%8D%95%20IP%20%E6%B6%89%E5%8F%8A%E8%B4%A6%E5%8F%B7%E6%95%B0%E8%B6%85%E9%99%90%E2%80%9D%E6%88%96%E5%8F%A3%E4%BB%A4%E5%BC%BA%E5%BA%A6%E3%80%81%E4%BA%8C%E6%AC%A1%E9%AA%8C%E8%AF%81%E3%80%82%E8%BF%99%E6%9D%A1%E5%B7%AE%E5%BC%82%E5%9C%A8%E7%9C%9F%E5%AE%9E%E6%94%BB%E9%98%B2%E9%87%8C%E9%9D%9E%E5%B8%B8%E5%85%B3%E9%94%AE%EF%BC%8C%E5%BE%88%E5%A4%9A%E5%8D%95%E4%BD%8D%E5%8F%AA%E9%85%8D%E4%BA%86%E8%B4%A6%E5%8F%B7%E9%94%81%E5%AE%9A%EF%BC%8C%E7%BB%93%E6%9E%9C%E8%A2%AB%E5%96%B7%E6%B4%92%E4%B8%80%E8%B7%AF%E8%AF%95%E7%A9%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">日志显示：同一个 IP 在两小时里对 admin、test、guest、backup 各失败了 2 次，没有任何账号超过 3 次。这更像什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E5%96%B7%E6%B4%92%E7%9A%84%E5%BD%A2%E7%8A%B6%E2%80%94%E2%80%94%E6%9D%A5%E6%BA%90%E9%9B%86%E4%B8%AD%EF%BC%88%E5%8D%95%20IP%EF%BC%89%E3%80%81%E8%B4%A6%E5%8F%B7%E5%88%86%E6%95%A3%EF%BC%88%E5%A4%9A%E4%B8%AA%E5%B8%B8%E8%A7%81%E5%90%8D%EF%BC%89%E3%80%81%E6%AF%8F%E8%B4%A6%E5%8F%B7%E6%AC%A1%E6%95%B0%E4%BD%8E%E3%80%82%E5%AE%83%E4%B8%93%E9%97%A8%E7%BB%95%E5%BC%80%E2%80%9C%E5%8D%95%E8%B4%A6%E5%8F%B7%E5%A4%B1%E8%B4%A5%205%20%E6%AC%A1%E9%94%81%E5%AE%9A%E2%80%9D%E7%9A%84%E7%AD%96%E7%95%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E4%BB%8E%E6%9D%A5%E6%BA%90%E7%BB%B4%E5%BA%A6%E7%9C%8B%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E7%9C%8B%E6%AF%8F%E4%B8%AA%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%A4%B1%E8%B4%A5%E6%AC%A1%E6%95%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>密码喷洒：用一个常见口令轮着试很多账号，故意让每个账号的失败次数都很低</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9A%B4%E5%8A%9B%E7%A0%B4%E8%A7%A3%E7%9A%84%E7%89%B9%E5%BE%81%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E8%B4%A6%E5%8F%B7%E8%A2%AB%E9%AB%98%E9%A2%91%E5%B0%9D%E8%AF%95%E3%80%82%E8%BF%99%E9%87%8C%E6%AF%8F%E4%B8%AA%E8%B4%A6%E5%8F%B7%E5%8F%AA%E6%9C%89%202%20%E6%AC%A1%EF%BC%8C%E6%80%BB%E9%87%8F%E5%8D%B4%E5%88%86%E5%B8%83%E5%9C%A8%204%20%E4%B8%AA%E8%B4%A6%E5%8F%B7%E4%B8%8A%EF%BC%8C%E5%BD%A2%E7%8A%B6%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>对单个账号的暴力破解</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%90%E7%BB%B4%E8%BE%93%E9%94%99%E5%8F%AA%E4%BC%9A%E5%8F%91%E7%94%9F%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E8%B4%A6%E5%8F%B7%E4%B8%8A%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9C%A8%E5%90%8C%E4%B8%80%E6%97%B6%E9%97%B4%E6%AE%B5%E9%87%8C%E6%8A%8A%E4%B8%80%E4%B8%AA%20IP%20%E6%89%93%E5%88%B0%E5%9B%9B%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%9A%84%E3%80%81%E4%B8%94%E9%83%BD%E6%98%AF%20admin%2Ftest%2Fguest%2Fbackup%20%E8%BF%99%E7%B1%BB%E5%B8%B8%E8%A7%81%E5%90%8D%E7%9A%84%E8%B4%A6%E5%8F%B7%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>正常的运维人员输错口令</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%8C%E6%99%AF%E5%99%AA%E5%A3%B0%E9%80%9A%E5%B8%B8%E6%98%AF%E4%B8%80%E4%B8%AA%20IP%20%E5%8F%AA%E8%AF%95%E4%B8%80%E4%B8%A4%E6%AC%A1%E5%B0%B1%E6%8D%A2%E7%9B%AE%E6%A0%87%EF%BC%8C%E5%BE%88%E5%B0%91%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E4%B8%8A%E6%8C%89%E2%80%9C%E5%B8%B8%E8%A7%81%E8%B4%A6%E5%8F%B7%E5%90%8D%E6%B8%85%E5%8D%95%E2%80%9D%E9%80%90%E4%B8%AA%E8%AF%95%E3%80%82%E8%BF%99%E7%B1%BB%E8%A1%8C%E4%B8%BA%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%E7%9A%84%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E6%98%AF%E2%80%9C%E6%B2%A1%E6%9C%89%E6%8C%81%E7%BB%AD%E6%80%A7%E5%92%8C%E9%92%88%E5%AF%B9%E6%80%A7%E2%80%9D%EF%BC%8C%E8%BF%99%E9%87%8C%E4%B8%A4%E6%9D%A1%E9%83%BD%E4%B8%8D%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>互联网背景噪声，可以忽略</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22invalid%20user%22%2C%22invalid%5C%5Cs%2Buser%22%5D" data-explain="%E6%8B%AC%E5%8F%B7%E5%8A%A0%E9%97%AE%E5%8F%B7%E8%A1%A8%E7%A4%BA%E2%80%9C%E8%BF%99%E4%B8%80%E7%BB%84%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E4%B9%9F%E5%8F%AF%E8%83%BD%E4%B8%8D%E5%87%BA%E7%8E%B0%E2%80%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%90%8C%E4%B8%80%E4%B8%AA%E6%AD%A3%E5%88%99%E8%83%BD%E5%90%8C%E6%97%B6%E5%90%83%E6%8E%89%E5%B8%A6%E5%89%8D%E7%BC%80%E5%92%8C%E4%B8%8D%E5%B8%A6%E5%89%8D%E7%BC%80%E7%9A%84%E4%B8%A4%E7%A7%8D%E5%86%99%E6%B3%95%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E7%9A%84%E4%BD%8D%E7%BD%AE%E5%BF%85%E9%A1%BB%E5%9C%A8%20.*%20for%20%E4%B9%8B%E5%90%8E%E3%80%81%E5%B9%B6%E4%B8%94%E5%89%8D%E7%BC%80%E6%9C%AC%E8%BA%AB%E5%B8%A6%E4%B8%80%E4%B8%AA%E5%B0%BE%E9%9A%8F%E7%A9%BA%E6%A0%BC%EF%BC%8C%E5%90%A6%E5%88%99%E4%BC%9A%E8%BF%9E%E8%B4%A6%E5%8F%B7%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AF%8D%E4%B8%80%E8%B5%B7%E7%A0%8D%E6%8E%89%E3%80%82%E8%BF%99%E9%81%93%E9%A2%98%E7%9A%84%E6%9C%80%E5%B0%8F%E4%BB%B7%E5%80%BC%E6%98%AF%E8%AE%A9%E4%BD%A0%E8%AE%B0%E4%BD%8F%EF%BC%9A%E6%97%A5%E5%BF%97%E9%87%8C%E7%9A%84%E2%80%9C%E5%8F%AF%E9%80%89%E9%83%A8%E5%88%86%E2%80%9D%E6%98%AF%E8%A7%A3%E6%9E%90%20bug%20%E7%9A%84%E7%AC%AC%E4%B8%80%E6%9D%A5%E6%BA%90%EF%BC%8C%E5%86%99%E8%A7%A3%E6%9E%90%E5%99%A8%E6%97%B6%E5%85%88%E6%89%BE%E8%BF%99%E7%B1%BB%E5%8F%AF%E5%8F%98%E7%89%87%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 awk 里的可选前缀，让带 invalid user 的记录也能正确切出账号。</div>
+  <pre class="ex-code"><code>awk '/Failed password/ {
+  u=$0; sub(/.* for (____ )?/,&quot;&quot;,u); sub(/ from .*/,&quot;&quot;,u); print u
+}' auth.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个英文单词，中间一个空格，就是那条消息里多出来的那两个词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%E7%AC%AC%209%20%E4%B8%AA%E8%AF%8D%E5%BD%93%E8%B4%A6%E5%8F%B7%EF%BC%8C%E5%9C%A8%20Failed%20password%20for%20invalid%20user%20backup%20%E8%BF%99%E6%A0%B7%E7%9A%84%E8%A1%8C%E9%87%8C%EF%BC%8C%E7%AC%AC%209%20%E4%B8%AA%E8%AF%8D%E6%98%AF%20invalid%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E8%B4%A6%E5%8F%B7%20backup%20%E5%9C%A8%E7%AC%AC%2011%20%E4%B8%AA%E8%AF%8D%E3%80%82%E8%BF%99%E6%9D%A1%20bug%20%E7%9A%84%E5%90%8E%E6%9E%9C%E6%AF%94%E2%80%9C%E5%B0%91%E4%B8%80%E4%B8%AA%E8%B4%A6%E5%8F%B7%E2%80%9D%E6%9B%B4%E4%B8%A5%E9%87%8D%EF%BC%9A%E5%AE%83%E4%BC%9A%E8%AE%A9%E2%80%9C%E7%8C%9C%E7%94%A8%E6%88%B7%E5%90%8D%E2%80%9D%E8%BF%99%E4%B8%80%E7%B1%BB%E7%97%95%E8%BF%B9%E6%95%B4%E6%89%B9%E4%BB%8E%E6%8A%A5%E5%91%8A%E9%87%8C%E6%B6%88%E5%A4%B1%EF%BC%8C%E8%80%8C%E9%82%A3%E5%BE%80%E5%BE%80%E6%AD%A3%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E8%B8%A9%E7%82%B9%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%E3%80%82%E5%87%A1%E6%98%AF%E6%8C%89%E4%BD%8D%E7%BD%AE%E5%8F%96%E5%AD%97%E6%AE%B5%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E9%83%BD%E8%A6%81%E5%85%88%E9%97%AE%E4%B8%80%E5%8F%A5%E2%80%9C%E8%BF%99%E6%9D%A1%E6%B6%88%E6%81%AF%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8F%AF%E5%8F%98%E7%89%87%E6%AE%B5%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段统计“每个账号被猜了几次”，结果里冒出一个叫 invalid 的账号，真正的账号反而少了。改好它。</div>
+  <pre class="ex-code"><code># 统计每个账号被猜了几次
+awk '/Failed password/ {print $9}' auth.log | sort | uniq -c | sort -rn</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 用正则切掉固定前缀和固定后缀，再聚合
+awk '/Failed password/ {
+  u=$0; sub(/.* for (invalid user )?/,&quot;&quot;,u); sub(/ from .*/,&quot;&quot;,u)
+  print u
+}' auth.log | sort | uniq -c | sort -rn</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%A5%E9%87%8D%E7%A8%8B%E5%BA%A6%E5%8F%AA%E7%9C%8B%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E2%80%9C%E9%93%BE%E6%9D%A1%E8%B5%B0%E5%88%B0%E5%93%AA%E4%B8%80%E6%AD%A5%E4%BA%86%EF%BC%9F%E2%80%9D%E5%8F%AA%E6%9C%89%E5%A4%B1%E8%B4%A5%20%3D%20%E6%9C%AA%E7%AA%81%E7%A0%B4%EF%BC%9B%E5%A4%B1%E8%B4%A5%E5%90%8E%E6%9C%89%E6%88%90%E5%8A%9F%20%3D%20%E5%B7%B2%E5%A4%B1%E9%99%B7%EF%BC%9B%E6%88%90%E5%8A%9F%E5%90%8E%E5%8F%88%E8%A2%AB%E6%8B%92%20%3D%20%E5%8F%AF%E8%83%BD%E5%AF%B9%E6%96%B9%E6%8D%A2%E4%BA%86%E5%B7%A5%E5%85%B7%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E4%BD%A0%E8%BF%99%E8%BE%B9%E6%94%B9%E4%BA%86%E5%8F%A3%E4%BB%A4%E3%80%82%E8%BF%99%E4%B8%89%E6%A1%A3%E5%AF%B9%E5%BA%94%E7%9A%84%E5%A4%84%E7%BD%AE%E5%8A%9B%E5%BA%A6%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%8A%8A%E5%AE%83%E5%88%A4%E4%BD%8E%E4%BA%86%EF%BC%8C%E5%90%8E%E7%BB%AD%E6%89%80%E6%9C%89%E5%8A%A8%E4%BD%9C%E9%83%BD%E4%BC%9A%E4%B8%8D%E5%88%B0%E4%BD%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">日志显示同一个 IP 先失败 6 次，紧接着用 oracle 登录成功。接下来最该做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%A4%B1%E8%B4%A5%E5%90%8E%E7%B4%A7%E6%8E%A5%E6%88%90%E5%8A%9F%E6%98%AF%E5%85%A5%E4%BE%B5%E9%93%BE%E6%9D%A1%E6%9C%80%E5%85%B3%E9%94%AE%E7%9A%84%E4%B8%80%E7%8E%AF%EF%BC%8C%E5%85%88%E9%98%BB%E6%96%AD%E5%86%8D%E6%8E%92%E6%9F%A5%E8%83%BD%E6%8A%8A%E6%8D%9F%E5%A4%B1%E5%8E%8B%E5%88%B0%E6%9C%80%E5%B0%8F%EF%BC%9B%E5%90%8E%E7%BB%AD%E8%A1%8C%E4%B8%BA%E6%8E%92%E6%9F%A5%E5%86%B3%E5%AE%9A%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>按已失陷处理：封禁来源、吊销会话、重置该账号口令，再查该账号后续的 sudo 与新账号</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E5%9C%A8%E5%89%8D%E5%87%A0%E5%8D%81%E7%A7%92%E5%88%9A%E8%BF%9E%E7%BB%AD%E5%A4%B1%E8%B4%A5%206%20%E6%AC%A1%EF%BC%8C%E7%B4%A7%E6%8E%A5%E7%9D%80%E6%88%90%E5%8A%9F%EF%BC%8C%E4%B8%8E%E2%80%9C%E6%9C%AC%E4%BA%BA%E7%99%BB%E5%BD%95%E2%80%9D%E7%9A%84%E6%AD%A3%E5%B8%B8%E6%A8%A1%E5%BC%8F%E7%9F%9B%E7%9B%BE%E3%80%82%E6%8A%8A%E5%AE%83%E5%86%99%E6%88%90%E2%80%9C%E6%9C%AA%E6%88%90%E5%8A%9F%E2%80%9D%E5%B0%B1%E6%98%AF%E6%8A%8A%E7%BB%93%E8%AE%BA%E5%86%99%E5%8F%8D%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%B0%83%E6%9F%A5%E4%BA%8B%E6%95%85%E3%80%82">
+        <span class="k">B</span>
+        <span>记一条“暴力破解未成功”，因为最终登录有可能是本人</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%88%90%E5%8A%9F%E7%99%BB%E5%BD%95%E6%98%AF%E5%88%A4%E6%96%AD%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BF%9B%E5%8E%BB%E2%80%9D%E7%9A%84%E5%94%AF%E4%B8%80%E4%BE%9D%E6%8D%AE%EF%BC%8C%E6%BC%8F%E6%8E%89%E5%AE%83%EF%BC%8C%E6%95%B4%E4%BB%BD%E6%8A%A5%E5%91%8A%E5%B0%B1%E4%BB%8E%E2%80%9C%E5%B7%B2%E5%A4%B1%E9%99%B7%E2%80%9D%E9%99%8D%E7%BA%A7%E6%88%90%E2%80%9C%E6%9C%89%E4%BA%BA%E5%9C%A8%E8%AF%95%E2%80%9D%EF%BC%8C%E5%A4%84%E7%BD%AE%E5%8A%9B%E5%BA%A6%E5%85%A8%E9%94%99%E3%80%82">
+        <span class="k">C</span>
+        <span>只统计失败次数，成功登录属于正常业务不单独记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E8%B4%A6%E5%8F%B7%E4%BC%9A%E7%A0%B4%E5%9D%8F%E7%8E%B0%E5%9C%BA%EF%BC%8C%E8%AE%A9%E6%94%BB%E5%87%BB%E8%80%85%E8%BD%AC%E5%8E%BB%E5%88%AB%E7%9A%84%E8%B4%A6%E5%8F%B7%E3%80%81%E4%B9%9F%E8%AE%A9%E6%8E%92%E6%9F%A5%E5%A4%B1%E5%8E%BB%E9%94%9A%E7%82%B9%EF%BC%8C%E5%90%8C%E6%97%B6%E8%BF%98%E5%BD%B1%E5%93%8D%E5%90%88%E6%B3%95%E7%94%A8%E6%88%B7%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%85%88%E7%A6%81%E7%94%A8%E6%88%96%E9%87%8D%E7%BD%AE%E5%8F%A3%E4%BB%A4%E3%80%81%E5%B0%81%E7%A6%81%E6%9D%A5%E6%BA%90%E3%80%81%E4%BF%9D%E5%85%A8%E8%AF%81%E6%8D%AE%EF%BC%8C%E5%86%8D%E8%B0%88%E6%B8%85%E7%90%86%E3%80%82">
+        <span class="k">D</span>
+        <span>直接把这个账号删掉，从根上消除风险</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>关联分析与告警规则：条件、窗口、抑制</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>rules.sh</span></div>
+    <pre class="code"><code>cd ~/lab/siem
+
+# 归一化成 时间|IP|账号|结果
+awk '{
+  res = ($0 ~ /Failed/) ? &quot;deny&quot; : &quot;allow&quot;
+  u=$0; sub(/.* for (invalid user )?/,&quot;&quot;,u); sub(/ from .*/,&quot;&quot;,u)
+  ip=$0; sub(/.* from /,&quot;&quot;,ip); sub(/ .*/,&quot;&quot;,ip)
+  printf &quot;%s|%s|%s|%s\n&quot;, $3, ip, u, res
+}' auth.log | sort &gt; events.tsv
+
+# 规则：同一 IP 在 300 秒窗口内失败 &gt;=5 次告警一次；随后出现成功登录则升级
+awk -F'|' '
+function sec(t,  a) { split(t,a,&quot;:&quot;); return a[1]*3600+a[2]*60+a[3] }
+{
+  ip=$2; t=sec($1)
+  if ($4==&quot;deny&quot;) {
+    if (!(ip in wstart) || t-wstart[ip] &gt; 300) { wstart[ip]=t; wsstr[ip]=$1; cnt[ip]=0 }
+    cnt[ip]++
+    if (cnt[ip]&gt;=5 &amp;&amp; !(ip in alerted)) {
+      alerted[ip]=1; nalert++
+      printf &quot;ALERT 暴力破解 ip=%s 失败%d次 窗口 %s→%s\n&quot;, ip, cnt[ip], wsstr[ip], $1
+    } else if (ip in alerted) {
+      sup++
+    }
+  } else if (ip in alerted) {
+    nalert++
+    printf &quot;ALERT 失败后成功 ip=%s 账号=%s 时间=%s\n&quot;, ip, $3, $1
+  }
+}
+END { printf &quot;合计 告警 %d 条，抑制重复 %d 条（同一 IP 只报一次）\n&quot;, nalert, sup }
+' events.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>ALERT 暴力破解 ip=203.0.113.45 失败5次 窗口 02:14:05→02:14:26
+ALERT 失败后成功 ip=203.0.113.45 账号=oracle 时间=02:15:00
+合计 告警 2 条，抑制重复 1 条（同一 IP 只报一次）</code></div>
+  </div></div>
+  
+  <p class="prose">关联（correlation）是把散在不同日志里的同一件事拼成一条线：同一个 IP 在 sshd 里失败、在 nginx 里 401、在应用日志里 deny，三份日志说的是同一次尝试。人话：把几个本子上记的同一件事按时间排成一条故事线。关联的钥匙永远是“同一个实体”——IP、账号、主机名、会话 ID，选一个能在多份日志里都出现的字段。</p>
+    <p class="prose">一条能上线的规则要写清四件事：条件（匹配哪些事件）、阈值与窗口（多少次、在多长时间内）、动作（告警、阻断、开工单）、抑制（同一实体多久内不重复报）。只写“有失败就告警”，等于把日志直接倒进值班人的手机。</p>
+    <p class="prose">阈值和窗口是一对，必须一起调。阈值低、窗口短 → 误报（false positive，报出来的问题其实不是问题）多；阈值高、窗口长 → 漏报（false negative，真问题没被报出来）多。经验起点：同一 IP 5 分钟内失败不少于 5 次、同一账号 10 分钟内失败不少于 10 次、密码喷洒看“同一 IP 在 10 分钟内涉及的账号数不少于 10 个”。这些数字必须按自己环境的基线改，不能照抄。</p>
+    <p class="prose">误报和漏报是一对反向指标，调阈值只是把错误在两者之间搬家，没有“都消灭”的选项。可接受的标准很朴素：值班的人愿意每条都点开看一眼。一旦到了“太多了，先不看了”，这条规则就已经失效，不管它的技术实现多漂亮。</p>
+    <p class="prose">抑制（suppression）要按“同一实体 + 冷却时间”做。一个 IP 打了 5000 次，你要的是 1 条告警加一个计数，不是 5000 条；但冷却期过后它再来，还要能再报。千万别做成永久静音，那会把第二次、第三次攻击一起吞掉。</p>
+    <p class="prose">规则要用有已知答案的日志做“单元测试”：拿一批已知结果的记录跑一遍，看它报不报、报几条、报的是不是该报的那几条。做完这件事，你才敢把它挂到真实环境上。Sigma 是跨 SIEM 通用的一种规则写法（用 YAML 描述“什么日志、什么字段、什么条件”），各家 SIEM 再用转换器把它变成自己的查询语法；本课用 awk 手写同一套逻辑，是为了让你先懂机制，再看语法就不晕。</p>
+    <p class="prose">安全边界：写规则是为了发现异常、保护自己的系统。不要把它改造成针对别人的爆破脚本、扫描器或压测工具；所有规则验证都只在自己的实验环境、CTF 靶场或明确授权的目标上做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>关联 = 按同一个实体（IP、账号、主机、会话）把多来源多时间的记录串成一条线</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一条规则四件事：条件、阈值加窗口、动作、抑制</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>阈值低窗口短误报多，阈值高窗口长漏报多；调参就是把错误在两者之间搬家</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>抑制按“同一实体 + 冷却时间”，别做成永久静音</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>规则要用已知答案的日志做单元测试，报不报、报几条都要对得上</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="6%20203.0.113.45" data-explain="%E4%B8%8D%E5%8A%A0%E7%AA%97%E5%8F%A3%E5%B0%B1%E6%98%AF%E5%85%A8%E6%96%87%E4%BB%B6%E7%B4%AF%E8%AE%A1%EF%BC%8C%E5%BE%97%E5%88%B0%206%E3%80%82%E8%AF%AF%E5%AF%BC%E6%80%A7%E5%9C%A8%E4%BA%8E%EF%BC%9A%E5%89%8D%205%20%E6%AC%A1%E9%9B%86%E4%B8%AD%E5%9C%A8%2021%20%E7%A7%92%E5%86%85%EF%BC%8C%E7%AC%AC%206%20%E6%AC%A1%E5%8D%B4%E5%9C%A8%202%20%E5%88%86%2014%20%E7%A7%92%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%8C%89%E2%80%9C5%20%E5%88%86%E9%92%9F%E5%86%85%E5%A4%B1%E8%B4%A5%205%20%E6%AC%A1%E2%80%9D%E7%9A%84%E8%A7%84%E5%88%99%E5%AE%83%E4%BB%AC%E5%85%B6%E5%AE%9E%E5%B1%9E%E4%BA%8E%E4%B8%A4%E4%B8%AA%E7%AA%97%E5%8F%A3%E3%80%82%E5%85%A8%E9%87%8F%E8%AE%A1%E6%95%B0%E4%BC%9A%E6%8A%8A%E2%80%9C%E5%BE%88%E4%B9%85%E4%BB%A5%E5%89%8D%E9%9B%B6%E6%98%9F%E5%A4%B1%E8%B4%A5%E8%BF%87%E5%87%A0%E6%AC%A1%E2%80%9D%E4%B9%9F%E7%B4%AF%E8%BF%9B%E6%9D%A5%EF%BC%8C%E8%AE%A9%E4%BB%8A%E5%A4%A9%E7%9A%84%E6%94%BB%E5%87%BB%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%9B%B4%E6%97%A9%E5%B0%B1%E5%BC%80%E5%A7%8B%E4%BA%86%E2%80%94%E2%80%94%E8%B0%83%E6%9F%A5%E7%BB%93%E8%AE%BA%E9%87%8C%E7%9A%84%E6%97%B6%E9%97%B4%E7%BA%BF%E5%B0%B1%E9%94%99%E4%BA%86%E3%80%82%E6%89%80%E4%BB%A5%E8%AE%A1%E6%95%B0%E5%BF%85%E9%A1%BB%E5%B8%A6%E7%AA%97%E5%8F%A3%EF%BC%8C%E7%AA%97%E5%8F%A3%E5%86%85%E8%AE%A1%E6%95%B0%E6%89%8D%E6%98%AF%E2%80%9C%E9%80%9F%E7%8E%87%E2%80%9D%EF%BC%8C%E9%80%9F%E7%8E%87%E6%89%8D%E8%83%BD%E8%AF%B4%E6%98%8E%E8%BF%99%E6%98%AF%E6%94%BB%E5%87%BB%E8%BF%98%E6%98%AF%E5%A4%B1%E8%AF%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这里把一个 IP 的 6 次失败按“不加窗口”的方式计数。打印出什么？这个数字为什么有误导性？</div>
+  <pre class="ex-code"><code>cat &gt; e1.tsv &lt;&lt;'EOF'
+02:14:05|203.0.113.45|deny
+02:14:09|203.0.113.45|deny
+02:14:14|203.0.113.45|deny
+02:14:20|203.0.113.45|deny
+02:14:26|203.0.113.45|deny
+02:16:40|203.0.113.45|deny
+EOF
+awk -F'|' '/deny/{c[$2]++} END{for(i in c) print c[i], i}' e1.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>END 块只在整个文件读完后执行一次，把数组里每个 IP 的次数打出来；这里只有一个 IP。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%91%8A%E8%AD%A6%202%20%E6%9D%A1%EF%BC%8C%E5%85%B6%E4%B8%AD%E5%8D%87%E7%BA%A7%201%20%E6%9D%A1" data-explain="%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%A8%A1%E5%BC%8F%E5%B8%A6%20%5E%EF%BC%8C%E5%8F%AA%E6%95%B0%E4%BB%A5%20ALERT%20%E5%BC%80%E5%A4%B4%E7%9A%84%E8%A1%8C%EF%BC%8C%E9%81%BF%E5%85%8D%E6%AD%A3%E6%96%87%E9%87%8C%E5%BC%95%E7%94%A8%E2%80%9CALERT%20%E8%BF%99%E4%B8%AA%E8%AF%8D%E2%80%9D%E6%97%B6%E8%A2%AB%E7%AE%97%E8%BF%9B%E5%8E%BB%EF%BC%9B%E7%AC%AC%E4%BA%8C%E4%B8%AA%E6%A8%A1%E5%BC%8F%E4%B8%8D%E9%99%90%E4%BD%8D%E7%BD%AE%EF%BC%8C%E5%8F%AA%E6%95%B0%E5%90%AB%E2%80%9C%E5%A4%B1%E8%B4%A5%E5%90%8E%E6%88%90%E5%8A%9F%E2%80%9D%E7%9A%84%E8%A1%8C%E3%80%82%E8%BF%99%E7%A7%8D%E4%B8%80%E8%A1%8C%E6%B1%87%E6%80%BB%E9%80%82%E5%90%88%E7%9B%B4%E6%8E%A5%E6%94%BE%E8%BF%9B%E7%BB%93%E8%AE%BA%E6%91%98%E8%A6%81%EF%BC%9A%E8%AF%BB%E8%80%85%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%88%B0%202%20%E6%9D%A1%E5%91%8A%E8%AD%A6%E3%80%81%E5%85%B6%E4%B8%AD%201%20%E6%9D%A1%E5%B7%B2%E7%BB%8F%E5%8D%87%E7%BA%A7%E4%B8%BA%E5%A4%B1%E9%99%B7%EF%BC%8C%E4%B8%8D%E7%94%A8%E7%BF%BB%E6%98%8E%E7%BB%86%E3%80%82%E5%86%99%E8%A7%84%E5%88%99%E6%97%B6%E6%8A%8A%E5%91%8A%E8%AD%A6%E6%A0%BC%E5%BC%8F%E5%9B%BA%E5%AE%9A%E6%88%90%E2%80%9CALERT%20%E7%B1%BB%E5%9E%8B%20%E9%94%AE%3D%E5%80%BC%20%E2%80%A6%E2%80%9D%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E4%BA%8B%E5%90%8E%E8%83%BD%E7%94%A8%E8%BF%99%E7%A7%8D%E5%8A%9E%E6%B3%95%E6%9C%BA%E5%99%A8%E6%A0%B8%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">告警落盘后想确认有多少条、其中多少条是升级告警。下面这段打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; a.log &lt;&lt;'EOF'
+ALERT 暴力破解 ip=203.0.113.45 失败5次 窗口 02:14:05→02:14:26
+ALERT 失败后成功 ip=203.0.113.45 账号=oracle 时间=02:15:00
+EOF
+echo &quot;告警 $(grep -c '^ALERT' a.log) 条，其中升级 $(grep -c '失败后成功' a.log) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个 $( ) 各自先算出一个数字，再拼进同一句话；^ALERT 要求 ALERT 出现在行首。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%88%E5%80%BC%E8%B0%83%E4%BC%98%E7%9A%84%E5%AE%8C%E6%95%B4%E9%97%AD%E7%8E%AF%E6%98%AF%EF%BC%9A%E9%87%8F%E5%9F%BA%E7%BA%BF%20%E2%86%92%20%E5%AE%9A%E8%B5%B7%E7%82%B9%20%E2%86%92%20%E5%8E%86%E5%8F%B2%E5%9B%9E%E6%94%BE%20%E2%86%92%20%E7%9C%8B%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%88%E6%BC%8F%E6%8A%A5%E3%80%81%E8%AF%AF%E6%8A%A5%EF%BC%89%E2%86%92%20%E5%BE%AE%E8%B0%83%E3%80%82%E7%BC%BA%E4%BA%86%E2%80%9C%E5%9B%9E%E6%94%BE%E2%80%9D%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E4%BD%A0%E5%8F%AA%E6%98%AF%E5%9C%A8%E7%8C%9C%E3%80%82%E7%BB%8F%E9%AA%8C%E8%B5%B7%E7%82%B9%EF%BC%885%20%E5%88%86%E9%92%9F%205%20%E6%AC%A1%E3%80%8110%20%E5%88%86%E9%92%9F%E5%90%8C%E4%B8%80%E8%B4%A6%E5%8F%B7%2010%20%E6%AC%A1%E3%80%8110%20%E5%88%86%E9%92%9F%E5%86%85%E5%90%8C%E4%B8%80%20IP%20%E6%B6%89%E5%8F%8A%2010%20%E4%B8%AA%E8%B4%A6%E5%8F%B7%EF%BC%89%E5%8F%AA%E7%94%A8%E6%9D%A5%E5%81%9A%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%9B%9E%E6%94%BE%E7%9A%84%E8%BE%93%E5%85%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9C%80%E7%BB%88%E7%AD%94%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">第一次配暴力破解规则，阈值该怎么定？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E9%98%88%E5%80%BC%E6%98%AF%E8%B7%9F%E8%87%AA%E5%B7%B1%E5%9F%BA%E7%BA%BF%E6%AF%94%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8A%84%E6%9D%A5%E7%9A%84%E3%80%82%E7%94%A8%E5%8E%86%E5%8F%B2%E6%97%A5%E5%BF%97%E5%9B%9E%E6%94%BE%E8%83%BD%E5%90%8C%E6%97%B6%E7%9C%8B%E5%88%B0%E2%80%9C%E8%AF%A5%E6%8A%A5%E7%9A%84%E6%8A%A5%E4%BA%86%E6%B2%A1%E2%80%9D%E5%92%8C%E2%80%9C%E4%B8%8D%E8%AF%A5%E6%8A%A5%E7%9A%84%E6%8A%A5%E4%BA%86%E5%87%A0%E6%9D%A1%E2%80%9D%EF%BC%8C%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E6%89%8D%E5%86%B3%E5%AE%9A%E9%98%88%E5%80%BC%E8%83%BD%E4%B8%8D%E8%83%BD%E4%B8%8A%E7%BA%BF%E3%80%82">
+        <span class="k">A</span>
+        <span>先量自己环境里一周的正常失败分布，取一个明显偏离基线的值当起点，再用已知答案的日志回放验证</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8E%A8%E8%8D%90%E5%80%BC%E6%98%AF%E9%80%9A%E7%94%A8%E8%B5%B7%E7%82%B9%EF%BC%8C%E4%BD%86%E4%BD%A0%E7%8E%AF%E5%A2%83%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20VPN%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E8%87%AA%E5%8A%A8%E5%8C%96%E8%84%9A%E6%9C%AC%E3%80%81%E7%99%BB%E5%BD%95%E9%87%8F%E5%A4%9A%E5%A4%A7%EF%BC%8C%E9%83%BD%E4%BC%9A%E8%AE%A9%E5%90%8C%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%E4%BB%8E%E2%80%9C%E5%A4%AA%E7%81%B5%E6%95%8F%E2%80%9D%E5%8F%98%E6%88%90%E2%80%9C%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8A%A8%E2%80%9D%E3%80%82%E6%8A%84%E5%AE%8C%E4%B8%8D%E9%AA%8C%E8%AF%81%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%AF%AF%E6%8A%A5%E6%BC%8F%E6%8A%A5%E7%9A%84%E9%94%85%E4%BA%A4%E7%BB%99%E5%88%AB%E4%BA%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>抄厂商文档里的推荐值，厂商调过的肯定没错</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%8F%E6%9D%A1%E5%A4%B1%E8%B4%A5%E9%83%BD%E5%91%8A%E8%AD%A6%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%98%AF%E5%91%8A%E8%AD%A6%E6%B4%AA%E6%B0%B4%EF%BC%9B%E5%80%BC%E7%8F%AD%E7%9A%84%E4%BA%BA%E4%B8%89%E5%A4%A9%E5%86%85%E5%B0%B1%E4%BC%9A%E5%85%A8%E9%83%A8%E5%BF%BD%E7%95%A5%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%94%BB%E5%87%BB%E4%B9%9F%E8%B7%9F%E7%9D%80%E8%A2%AB%E5%BF%BD%E7%95%A5%E3%80%82%E8%BF%99%E5%9C%A8%E7%9C%9F%E5%AE%9E%E4%BA%8B%E6%95%85%E9%87%8C%E5%8F%8D%E5%A4%8D%E5%87%BA%E7%8E%B0%EF%BC%8C%E6%AF%94%E6%BC%8F%E6%8A%A5%E6%9B%B4%E5%B8%B8%E8%A7%81%E3%80%82">
+        <span class="k">C</span>
+        <span>阈值设成 1，宁可错杀不能漏报</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%8D%E5%90%91%E6%9E%81%E7%AB%AF%E3%80%82%E6%8B%BF%E5%88%B0%201000%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%E6%89%8D%E5%8F%8D%E5%BA%94%E7%9A%84%E7%AA%97%E5%8F%A3%E9%87%8C%EF%BC%8C%E5%BC%B1%E5%8F%A3%E4%BB%A4%E6%97%A9%E8%A2%AB%E7%8C%9C%E4%B8%AD%E4%BA%86%EF%BC%9B%E8%80%8C%E4%B8%94%E5%A4%B1%E8%B4%A5%20999%20%E6%AC%A1%E5%92%8C%200%20%E6%AC%A1%E5%9C%A8%E4%BD%A0%E7%9A%84%E6%8A%A5%E8%A1%A8%E9%87%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E4%B8%80%E6%A0%B7%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%94%BE%E5%BC%83%E5%8F%91%E7%8E%B0%E8%83%BD%E5%8A%9B%E3%80%82">
+        <span class="k">D</span>
+        <span>阈值设成 1000，这样绝对不会误报</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2260%22%5D" data-explain="%E5%85%A8%E9%83%A8%E6%8D%A2%E7%AE%97%E6%88%90%E7%A7%92%E4%BB%A5%E5%90%8E%EF%BC%8C%E7%AA%97%E5%8F%A3%E5%88%A4%E6%96%AD%E5%B0%B1%E5%8F%98%E6%88%90%E4%B8%A4%E4%B8%AA%E6%95%B4%E6%95%B0%E7%9B%B8%E5%87%8F%EF%BC%9At%20-%20wstart%20%3E%20300%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%B6%85%E8%BF%87%E4%BA%86%205%20%E5%88%86%E9%92%9F%EF%BC%8C%E8%AF%A5%E6%8A%8A%E7%AA%97%E5%8F%A3%E9%87%8D%E7%BD%AE%E3%80%82%E5%A6%82%E6%9E%9C%E6%8B%BF%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9B%B4%E6%8E%A5%E6%AF%94%E6%97%B6%E9%97%B4%EF%BC%8C%E4%BD%A0%E6%B2%A1%E6%B3%95%E7%AE%97%E2%80%9C%E7%9B%B8%E5%B7%AE%E5%A4%9A%E4%B9%85%E2%80%9D%EF%BC%8C%E5%8F%AA%E8%83%BD%E6%AF%94%E5%A4%A7%E5%B0%8F%E2%80%94%E2%80%94%E7%AE%97%E4%B8%8D%E5%87%BA%E9%80%9F%E7%8E%87%EF%BC%8C%E4%B9%9F%E5%B0%B1%E5%86%99%E4%B8%8D%E5%87%BA%E2%80%9CN%20%E7%A7%92%E5%86%85%E5%A4%B1%E8%B4%A5%20M%20%E6%AC%A1%E2%80%9D%E8%BF%99%E7%A7%8D%E8%A7%84%E5%88%99%E3%80%82%E6%B3%A8%E6%84%8F%E5%87%BD%E6%95%B0%E5%8F%82%E6%95%B0%E5%88%97%E8%A1%A8%E9%87%8C%E9%82%A3%E4%B8%AA%E5%A4%9A%E4%BD%99%E7%A9%BA%E6%A0%BC%E5%92%8C%E7%A9%BA%E5%8F%82%E6%95%B0%20a%20%E6%98%AF%E6%9C%89%E6%84%8F%E7%95%99%E7%9A%84%EF%BC%9Aawk%20%E9%87%8C%E5%B1%80%E9%83%A8%E5%8F%98%E9%87%8F%E5%B0%B1%E9%9D%A0%E8%BF%99%E7%A7%8D%E2%80%9C%E5%A4%9A%E5%86%99%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E2%80%9D%E7%9A%84%E5%8A%9E%E6%B3%95%E5%A3%B0%E6%98%8E%EF%BC%8C%E4%B8%8D%E7%84%B6%20a%20%E4%BC%9A%E5%8F%98%E6%88%90%E5%85%A8%E5%B1%80%E5%8F%98%E9%87%8F%EF%BC%8C%E5%A4%9A%E4%B8%AA%20IP%20%E4%B9%8B%E9%97%B4%E4%BA%92%E7%9B%B8%E6%B1%A1%E6%9F%93%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全把“时:分:秒”换算成秒的函数，好让规则能做窗口内的加减比较。</div>
+  <pre class="ex-code"><code>awk -F'|' '
+function sec(t,  a) { split(t,a,&quot;:&quot;); return a[1]*3600+a[2]*____+a[3] }
+{ print $1, sec($1) }' events.tsv</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一小时 3600 秒，那一分钟是多少秒？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%A7%84%E5%88%99%E6%9C%89%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82%E4%B8%80%E6%98%AF%E6%97%A5%E6%9C%9F%E5%86%99%E6%AD%BB%E6%88%90%20Feb%2012%EF%BC%9A%E7%AC%AC%E4%BA%8C%E5%A4%A9%E5%B0%B1%E8%B7%91%E4%B8%8D%E5%87%BA%E7%BB%93%E6%9E%9C%EF%BC%8C%E8%80%8C%E4%B8%94%E8%B7%A8%E5%B9%B4%E7%9A%84%E5%90%8C%E5%90%8D%E6%9C%88%E4%BB%BD%E4%BC%9A%E4%B8%B2%E6%95%B0%E6%8D%AE%E3%80%82%E4%BA%8C%E6%98%AF%E6%B2%A1%E6%9C%89%E9%98%88%E5%80%BC%E5%92%8C%E7%AA%97%E5%8F%A3%EF%BC%9A%E4%B8%80%E6%AC%A1%E8%BE%93%E9%94%99%E5%8F%A3%E4%BB%A4%E4%B9%9F%E5%91%8A%E8%AD%A6%EF%BC%8C%E6%94%BB%E5%87%BB%E6%89%93%205000%20%E6%AC%A1%E5%B0%B1%E7%BB%99%E4%BD%A0%205000%20%E6%9D%A1%E3%80%82%E4%B8%89%E6%98%AF%E6%B2%A1%E6%9C%89%E6%8A%91%E5%88%B6%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E5%8F%8D%E5%A4%8D%E6%8A%A5%EF%BC%8C%E5%80%BC%E7%8F%AD%E7%9A%84%E4%BA%BA%E5%8F%AA%E4%BC%9A%E6%8A%8A%E9%80%9A%E7%9F%A5%E5%85%B3%E6%8E%89%E3%80%82%E6%94%B9%E6%88%90%E2%80%9C%E5%90%8C%E4%B8%80%20IP%20%E5%9C%A8%20300%20%E7%A7%92%E7%AA%97%E5%8F%A3%E5%86%85%E7%B4%AF%E8%AE%A1%E5%88%B0%205%20%E6%AC%A1%E6%89%8D%E6%8A%A5%E3%80%81%E6%8A%A5%E8%BF%87%E5%B0%B1%E6%A0%87%E8%AE%B0%E2%80%9D%EF%BC%8C%E4%B8%80%E6%9D%A1%E5%91%8A%E8%AD%A6%E5%8A%A0%E4%B8%80%E4%B8%AA%E8%AE%A1%E6%95%B0%EF%BC%8C%E4%BF%A1%E6%81%AF%E9%87%8F%E6%AF%94%205000%20%E6%9D%A1%E5%A4%A7%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条规则看到失败就告警。它有三个问题，改好它。</div>
+  <pre class="ex-code"><code># 只要 2 月 12 日有失败就告警
+grep '^Feb 12' auth.log | grep 'Failed password' | while read -r l; do
+  echo &quot;ALERT $l&quot;
+done</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 阈值 + 窗口 + 抑制：同一 IP 300 秒内失败 &gt;=5 次只报一次
+awk -F'|' '
+function sec(t,  a) { split(t,a,&quot;:&quot;); return a[1]*3600+a[2]*60+a[3] }
+{
+  ip=$2; t=sec($1)
+  if ($4==&quot;deny&quot;) {
+    if (!(ip in wstart) || t-wstart[ip] &gt; 300) { wstart[ip]=t; cnt[ip]=0 }
+    cnt[ip]++
+    if (cnt[ip]&gt;=5 &amp;&amp; !(ip in alerted)) { alerted[ip]=1; print &quot;ALERT 暴力破解&quot;, ip, cnt[ip] }
+  }
+}' events.tsv</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%91%8A%E8%AD%A6%E7%9A%84%E4%B8%A4%E4%B8%AA%E6%AD%A3%E4%BA%A4%E5%B1%9E%E6%80%A7%E6%98%AF%E2%80%9C%E8%A6%86%E7%9B%96%E2%80%9D%E5%92%8C%E2%80%9C%E5%89%82%E9%87%8F%E2%80%9D%EF%BC%9A%E8%A6%86%E7%9B%96%E5%86%B3%E5%AE%9A%E6%BC%8F%E4%B8%8D%E6%BC%8F%EF%BC%8C%E5%89%82%E9%87%8F%E5%86%B3%E5%AE%9A%E4%BA%BA%E8%BF%98%E7%9C%8B%E4%B8%8D%E7%9C%8B%E3%80%82%E6%8A%91%E5%88%B6%E8%B0%83%E7%9A%84%E6%98%AF%E5%89%82%E9%87%8F%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%A6%86%E7%9B%96%E3%80%82%E8%AE%BE%E8%AE%A1%E6%97%B6%E8%AE%B0%E4%BD%8F%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E4%B8%80%E6%9D%A1%E8%83%BD%E8%AE%A9%E4%BA%BA%E7%AB%8B%E5%88%BB%E8%A1%8C%E5%8A%A8%E7%9A%84%E5%91%8A%E8%AD%A6%EF%BC%8C%E8%83%9C%E8%BF%87%20400%20%E6%9D%A1%E5%86%85%E5%AE%B9%E7%9B%B8%E5%90%8C%E3%80%81%E5%8F%AA%E4%BC%9A%E7%9D%A3%E4%BF%83%E4%BA%BA%E5%8E%BB%E9%9D%99%E9%9F%B3%E7%9A%84%E9%80%9A%E7%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个 IP 在 3 分钟里失败了 400 次，你的规则只发出一条告警。怎么评价这个结果？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%91%8A%E8%AD%A6%E7%9A%84%E7%9B%AE%E7%9A%84%E6%98%AF%E8%AE%A9%E4%BA%BA%E9%87%87%E5%8F%96%E8%A1%8C%E5%8A%A8%E3%80%82400%20%E6%9D%A1%E5%86%85%E5%AE%B9%E7%9B%B8%E5%90%8C%E7%9A%84%E9%80%9A%E7%9F%A5%E4%B8%8D%E4%BC%9A%E8%AE%A9%E4%BA%BA%E6%9B%B4%E5%BF%AB%E5%93%8D%E5%BA%94%EF%BC%8C%E5%8F%AA%E4%BC%9A%E8%AE%A9%E4%BA%BA%E5%85%B3%E6%8E%89%E9%80%9A%E7%9F%A5%E6%B8%A0%E9%81%93%EF%BC%9B%E8%80%8C%E2%80%9C%E5%A4%B1%E8%B4%A5%20400%20%E6%AC%A1%E2%80%9D%E8%BF%99%E4%B8%AA%E8%AE%A1%E6%95%B0%E5%B7%B2%E7%BB%8F%E5%AE%8C%E6%95%B4%E8%A1%A8%E8%BE%BE%E4%BA%86%E8%A7%84%E6%A8%A1%E3%80%82">
+        <span class="k">A</span>
+        <span>这是正确的抑制：一条告警带上失败次数，值班的人既能看清规模，又不会被 400 条通知淹掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%8C%E6%95%B4%E8%AE%B0%E5%BD%95%E6%98%AF%E6%97%A5%E5%BF%97%E7%9A%84%E6%9C%AC%E8%81%8C%EF%BC%8C%E5%91%8A%E8%AD%A6%E7%9A%84%E8%81%8C%E8%B4%A3%E6%98%AF%E2%80%9C%E5%80%BC%E5%BE%97%E4%BA%BA%E7%9C%8B%E4%B8%80%E7%9C%BC%E2%80%9D%E3%80%82%E6%8A%8A%E6%97%A5%E5%BF%97%E5%92%8C%E5%91%8A%E8%AD%A6%E6%B7%B7%E4%B8%BA%E4%B8%80%E8%B0%88%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%B0%B1%E6%98%AF%E5%91%8A%E8%AD%A6%E6%B4%AA%E6%B0%B4%EF%BC%8C%E6%9C%80%E5%90%8E%E6%B2%A1%E4%BA%BA%E7%9C%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>说明规则坏了，应该发 400 条才叫完整记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A4%E6%96%AD%E6%BC%8F%E6%8A%A5%E8%A6%81%E7%9C%8B%E2%80%9C%E4%BA%8B%E4%BB%B6%E7%B1%BB%E5%9E%8B%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E8%A6%86%E7%9B%96%E2%80%9D%EF%BC%8C%E4%B8%8D%E7%9C%8B%E6%9D%A1%E6%95%B0%E3%80%82%E8%BF%99%E7%B1%BB%E4%BA%8B%E4%BB%B6%E5%B7%B2%E7%BB%8F%E8%A2%AB%E8%A6%86%E7%9B%96%EF%BC%8C%E8%A7%84%E6%A8%A1%E7%94%B1%E6%AC%A1%E6%95%B0%E4%BD%93%E7%8E%B0%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E6%98%AF%E6%BC%8F%E6%8A%A5%E3%80%82%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%BC%8F%E6%8A%A5%E6%98%AF%E5%8F%A6%E4%B8%80%E7%A7%8D%E4%BA%8B%E4%BB%B6%E7%B1%BB%E5%9E%8B%E6%A0%B9%E6%9C%AC%E6%B2%A1%E8%A7%84%E5%88%99%E8%A6%86%E7%9B%96%E3%80%82">
+        <span class="k">C</span>
+        <span>说明规则漏报了，因为只报了 1 次</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%98%88%E5%80%BC%E9%99%8D%E5%88%B0%201%20%E5%B0%B1%E9%80%80%E5%8C%96%E6%88%90%E2%80%9C%E6%AF%8F%E6%9D%A1%E5%A4%B1%E8%B4%A5%E9%83%BD%E5%91%8A%E8%AD%A6%E2%80%9D%EF%BC%8C%E5%87%A0%E5%B0%8F%E6%97%B6%E5%86%85%E5%B0%B1%E8%83%BD%E6%8A%8A%E5%80%BC%E7%8F%AD%E7%9A%84%E4%BA%BA%E8%AE%AD%E7%BB%83%E6%88%90%E4%B8%8D%E7%9C%8B%E5%91%8A%E8%AD%A6%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E4%BA%8B%E6%95%85%E5%BD%A2%E6%80%81%E3%80%82">
+        <span class="k">D</span>
+        <span>应该把阈值降到 1 次，这样反应更快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>留存与合规：留多久、怎么防篡改</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>retention.sh</span></div>
+    <pre class="code"><code>mkdir -p ~/lab/siem/archive &amp;&amp; cd ~/lab/siem/archive
+
+# 留存策略写成 logrotate 片段：按天切、留 180 份、压缩
+cat &gt; siem-logs.conf &lt;&lt;'EOF'
+/var/log/siem/*.log {
+    daily
+    rotate 180
+    compress
+    delaycompress
+    missingok
+    notifempty
+    dateext
+    dateformat -%Y%m%d
+    create 0640 syslog adm
+}
+EOF
+
+r=$(awk '/^[[:space:]]*rotate/{print $2}' siem-logs.conf)
+echo &quot;留存: rotate ${r} 份 x daily = ${r} 天，约 $((r/30)) 个月&quot;
+
+# 归档：三天的日志压缩留档（-n 表示不写入时间戳，保证同样内容压出同样字节）
+for d in 2026-02-10 2026-02-11 2026-02-12; do
+  printf 'log line for %s\n' &quot;$d&quot; &gt; &quot;$d.log&quot;
+done
+gzip -n -f *.log
+echo &quot;归档: $(ls *.gz | wc -l) 份&quot;
+
+# 链式指纹：每条把上一条的摘要掺进来，改中间一条就会断链
+prev=$(printf '' | sha256sum | cut -d' ' -f1)
+: &gt; chain.sha256
+for f in $(ls *.gz | sort); do
+  cur=$( { cat &quot;$f&quot;; printf '%s' &quot;$prev&quot;; } | sha256sum | cut -d' ' -f1 )
+  printf '%s  %s\n' &quot;$cur&quot; &quot;$f&quot; &gt;&gt; chain.sha256
+  prev=$cur
+done
+
+check() {
+  prev=$(printf '' | sha256sum | cut -d' ' -f1); i=0; ok=0; bad=&quot;&quot;
+  for f in $(ls *.gz | sort); do
+    i=$((i+1))
+    cur=$( { cat &quot;$f&quot;; printf '%s' &quot;$prev&quot;; } | sha256sum | cut -d' ' -f1 )
+    want=$(sed -n &quot;${i}p&quot; chain.sha256 | cut -d' ' -f1)
+    if [ &quot;$cur&quot; = &quot;$want&quot; ]; then ok=$((ok+1)); else bad=&quot;$f&quot;; break; fi
+    prev=$cur
+  done
+  if [ -z &quot;$bad&quot; ]; then echo &quot;链校验: $ok/$i OK&quot;; else echo &quot;链校验: 断在 $bad&quot;; fi
+}
+
+check
+printf 'x' &gt;&gt; 2026-02-11.log.gz
+check</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>留存: rotate 180 份 x daily = 180 天，约 6 个月
+归档: 3 份
+链校验: 3/3 OK
+链校验: 断在 2026-02-11.log.gz</code></div>
+  </div></div>
+  
+  <p class="prose">留存（retention）是两件事：留多久、留成什么形态。留太短，出了事回头没有证据；留太长，磁盘、查询性能和个人信息暴露的风险一起上来。这条线不是自己拍的，是被合规要求和排障需要两头夹出来的。</p>
+    <p class="prose">常见的硬要求：《网络安全法》要求网络日志留存不少于六个月；等保 2.0（网络安全等级保护基本要求）对审计记录的留存与保护也有明确要求；PCI DSS（支付卡行业数据安全标准）要求至少留存一年、且最近三个月能随时调取。这些都是下限，具体数字以你所在行业和客户的合规清单为准，不要背一个数字到处套。</p>
+    <p class="prose">日志不能长成一个无限大的文件，要轮转（rotation）：按天或按大小切开，新的接着写，旧的压缩，更旧的归档，超期的删除。Linux 上做这件事的是 logrotate，配置里的 daily/weekly、rotate N、compress、dateext 几个参数，就决定了留多少份、留成什么名字、压不压缩。保留天数 = 份数 × 切换周期，算一下就知道够不够六个月。</p>
+    <p class="prose">时间必须准。跨机器关联全靠时间戳，所有主机都要跟同一个时间源同步（NTP，Network Time Protocol，网络时间协议）；两台机器差几分钟，关联分析就会把同一件事拆成两件，甚至把先后顺序排反。日志里最好能看出时区，最稳的做法是全链路统一用 UTC 写、展示时再转本地。</p>
+    <p class="prose">防篡改是留存里最容易被忽略的一半。攻击者进来后常做的一件事就是清痕迹：删 auth.log、停 rsyslog、清 shell 历史。对策不是把本地文件权限调紧就够了（root 照样能改），而是让日志实时外送到另一台受控的机器（远程 syslog 或日志服务器），本地删了远端还有；归档再算指纹。单文件指纹只能证明“这一份没变”，链式指纹（每条把上一条的摘要掺进来）能证明“整条链没断”，改中间任何一条都会断。</p>
+    <p class="prose">隐私与最小化：日志里会带用户名、IP、URL 参数，有时还有手机号。留存要有明确目的和期限，超期就删；对外提供日志样本要脱敏。留存得越久，数据泄露时的责任越大，这一点在合规评审里经常被问到。</p>
+    <p class="prose">合规检查可以落成脚本：留存天数够不够、压缩开没开、文件权限对不对、指纹在不在、时间偏移多大。能机器核对的就别靠人记——审计时要的是“能证明”，不是“我记得配过”。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>留存是“留多久 + 留成什么形态”，太短没证据，太长有成本与隐私风险</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>下限要求：日志不少于六个月，支付行业至少一年且近三个月可查，以自家合规清单为准</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>logrotate 的 daily/weekly + rotate N + compress + dateext 决定保留天数与命名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>所有主机跟同一时间源同步，全链路统一 UTC 写、展示时转本地</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>防篡改 = 实时外送到日志服务器 + 归档做链式指纹；超期删除、对外脱敏</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E4%BF%9D%E7%95%99%2012%20%E5%91%A8%EF%BC%8C%E7%BA%A6%2084%20%E5%A4%A9" data-explain="12%20%E4%BB%BD%E4%B9%98%207%20%E5%A4%A9%E7%AD%89%E4%BA%8E%2084%20%E5%A4%A9%EF%BC%8C%E4%B8%8D%E5%88%B0%E4%B8%89%E4%B8%AA%E6%9C%88%EF%BC%8C%E7%A6%BB%E2%80%9C%E4%B8%8D%E5%B0%91%E4%BA%8E%E5%85%AD%E4%B8%AA%E6%9C%88%E2%80%9D%E5%B7%AE%E4%B8%80%E5%8D%8A%E3%80%82%E8%A6%81%E5%90%88%E8%A7%84%E5%B0%B1%E5%BE%97%E6%94%B9%E9%85%8D%E7%BD%AE%EF%BC%9Adaily%20%E5%8A%A0%20rotate%20180%EF%BC%88%E7%BA%A6%20180%20%E5%A4%A9%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E4%BF%9D%E6%8C%81%20weekly%20%E4%BD%86%E6%8A%8A%20rotate%20%E6%8F%90%E5%88%B0%2026%EF%BC%88%E7%BA%A6%20182%20%E5%A4%A9%EF%BC%89%E3%80%82%E6%B3%A8%E6%84%8F%20rotate%20%E5%8F%AA%E7%AE%97%E2%80%9C%E5%8E%86%E5%8F%B2%E6%96%87%E4%BB%B6%E4%BB%BD%E6%95%B0%E2%80%9D%EF%BC%8C%E5%BD%93%E5%89%8D%E6%AD%A3%E5%9C%A8%E5%86%99%E7%9A%84%E9%82%A3%E4%B8%AA%E6%96%87%E4%BB%B6%E4%B8%8D%E7%AE%97%E5%9C%A8%E5%86%85%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%9E%E9%99%85%E8%A6%86%E7%9B%96%E5%A4%A9%E6%95%B0%E4%BC%9A%E6%AF%94%E8%BF%99%E4%B8%AA%E4%B9%98%E7%A7%AF%E7%95%A5%E5%A4%9A%E4%B8%80%E7%82%B9%E2%80%94%E2%80%94%E5%86%99%E6%8A%A5%E5%91%8A%E6%97%B6%E6%8C%89%E4%BF%9D%E5%AE%88%E5%80%BC%E7%AE%97%EF%BC%8C%E5%88%AB%E6%8A%8A%E8%BE%B9%E7%95%8C%E5%BD%93%E6%88%90%E7%BB%9D%E5%AF%B9%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人把轮转配成每周切一次、留 12 份。下面这段打印什么？这个配置满足“日志留存不少于六个月”吗？</div>
+  <pre class="ex-code"><code>cat &gt; r.conf &lt;&lt;'EOF'
+/var/log/siem/*.log {
+    weekly
+    rotate 12
+    compress
+}
+EOF
+r=$(awk '/^[[:space:]]*rotate/{print $2}' r.conf)
+echo &quot;保留 ${r} 周，约 $((r*7)) 天&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rotate 后面那个数字是“留几份历史”，weekly 表示每 7 天切一份，两者相乘才是天数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="6%20%E4%B8%AA%E6%9C%88%E7%BA%A6%20180%20%E5%A4%A9%0A12%20%E4%B8%AA%E6%9C%88%E7%BA%A6%20360%20%E5%A4%A9%0Adaily%20%2B%20rotate%20180%20%3D%206%20%E4%B8%AA%E6%9C%88" data-explain="%E5%85%AD%E4%B8%AA%E6%9C%88%E7%BA%A6%20180%20%E5%A4%A9%EF%BC%8C%E4%B8%80%E5%B9%B4%E7%BA%A6%20360%20%E5%A4%A9%EF%BC%88%E6%8C%89%2030%20%E5%A4%A9%E4%B8%80%E4%B8%AA%E6%9C%88%E4%BC%B0%EF%BC%89%E3%80%82180%20%E4%BB%BD%E6%8C%89%E5%A4%A9%E8%BD%AE%E8%BD%AC%E5%8F%AA%E8%A6%86%E7%9B%96%E5%85%AD%E4%B8%AA%E6%9C%88%EF%BC%8C%E5%88%9A%E5%A5%BD%E5%A4%9F%E6%B3%95%E5%AE%9A%E7%9A%84%E4%B8%8B%E9%99%90%EF%BC%8C%E4%BD%86%E4%B8%8D%E5%A4%9F%20PCI%20DSS%20%E7%9A%84%E4%B8%80%E5%B9%B4%E8%A6%81%E6%B1%82%E3%80%82%E7%9C%9F%E5%AE%9E%E5%81%9A%E6%B3%95%E6%98%AF%E2%80%9C%E5%9C%A8%E7%BA%BF%E4%BF%9D%E7%95%99%20%2B%20%E5%BD%92%E6%A1%A3%E4%BF%9D%E7%95%99%E2%80%9D%E4%B8%A4%E5%B1%82%EF%BC%9A%E5%9C%A8%E7%BA%BF%E7%95%99%20180%20%E5%A4%A9%E4%BE%9B%E9%9A%8F%E6%97%B6%E6%9F%A5%E8%AF%A2%EF%BC%8C%E5%86%8D%E6%8A%8A%E5%BD%92%E6%A1%A3%E5%8E%8B%E7%BC%A9%E5%90%8E%E5%AD%98%E5%88%B0%E5%AF%B9%E8%B1%A1%E5%AD%98%E5%82%A8%E6%88%96%E7%A3%81%E5%B8%A6%E7%95%99%E6%BB%A1%E4%B8%80%E5%B9%B4%E4%BB%A5%E4%B8%8A%E3%80%82%E8%AF%84%E4%BC%B0%E7%95%99%E5%AD%98%E5%A4%9F%E4%B8%8D%E5%A4%9F%EF%BC%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E5%85%88%E9%97%AE%E6%B8%85%E9%80%82%E7%94%A8%E5%93%AA%E5%A5%97%E8%A6%81%E6%B1%82%EF%BC%8C%E5%86%8D%E5%86%B3%E5%AE%9A%E5%9C%A8%E7%BA%BF%E7%95%99%E5%A4%9A%E5%B0%91%E3%80%81%E5%BD%92%E6%A1%A3%E7%95%99%E5%A4%9A%E5%B0%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">六个月和一年分别约等于多少天？按天轮转留 180 份够不够一年？下面这段打印什么？</div>
+  <pre class="ex-code"><code>for m in 6 12; do echo &quot;${m} 个月约 $((m*30)) 天&quot;; done
+echo &quot;daily + rotate 180 = $((180/30)) 个月&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>按月 30 天估算是工程惯例，写报告时说明这一点比精确到天更诚实；180/30 是整除。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%95%99%E5%AD%98%E8%AE%BE%E8%AE%A1%E8%A6%81%E8%83%BD%E5%9B%9E%E7%AD%94%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E7%95%99%E5%A4%9A%E4%B9%85%EF%BC%88%E5%90%88%E8%A7%84%E4%B8%8B%E9%99%90%E4%B8%8E%E6%8E%92%E9%9A%9C%E9%9C%80%E6%B1%82%E7%9A%84%E8%BE%83%E5%A4%A7%E8%80%85%EF%BC%89%E3%80%81%E7%95%99%E6%88%90%E4%BB%80%E4%B9%88%E5%BD%A2%E6%80%81%EF%BC%88%E5%9C%A8%E7%BA%BF%E5%8F%AF%E6%9F%A5%20%2B%20%E5%BD%92%E6%A1%A3%E5%8E%8B%E7%BC%A9%EF%BC%89%E3%80%81%E6%80%8E%E4%B9%88%E5%88%A0%EF%BC%88%E6%8C%89%E7%AD%96%E7%95%A5%E3%80%81%E6%9C%89%E8%AE%B0%E5%BD%95%EF%BC%89%E3%80%82%E5%8F%AA%E5%9B%9E%E7%AD%94%E7%AC%AC%E4%B8%80%E4%B8%AA%EF%BC%8C%E5%8D%8A%E5%B9%B4%E5%90%8E%E5%AE%A1%E8%AE%A1%E9%97%AE%E2%80%9C%E4%B8%8A%E4%B8%AA%E6%9C%88%2015%20%E5%8F%B7%E7%9A%84%E6%97%A5%E5%BF%97%E5%91%A2%E2%80%9D%EF%BC%8C%E4%BD%A0%E8%BF%98%E6%98%AF%E7%AD%94%E4%B8%8D%E4%B8%8A%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给一台新上的服务器配日志留存，最合理的做法是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%95%99%E5%AD%98%E6%9C%9F%E6%98%AF%E5%90%88%E8%A7%84%E4%B8%8B%E9%99%90%E5%92%8C%E6%8E%92%E9%9A%9C%E9%9C%80%E6%B1%82%E7%9A%84%E4%BA%A4%E9%9B%86%EF%BC%8C%E4%B8%A4%E8%80%85%E9%83%BD%E8%A6%81%E6%BB%A1%E8%B6%B3%EF%BC%9B%E5%88%A0%E9%99%A4%E4%B9%9F%E8%A6%81%E7%95%99%E7%97%95%EF%BC%8C%E5%9B%A0%E4%B8%BA%E2%80%9C%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%88%A0%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E5%AE%A1%E8%AE%A1%E8%A6%81%E7%9C%8B%E7%9A%84%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>先查适用的合规清单（比如不少于六个月），再按排障需要加长；超期按策略删除，并记录删除动作</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A5%E5%BF%97%E9%87%8C%E6%9C%89%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%81IP%E3%80%81URL%20%E5%8F%82%E6%95%B0%EF%BC%8C%E6%B0%B8%E4%B9%85%E4%BF%9D%E7%95%99%E7%AD%89%E4%BA%8E%E6%8A%8A%E4%B8%AA%E4%BA%BA%E4%BF%A1%E6%81%AF%E6%B0%B8%E4%B9%85%E6%9A%B4%E9%9C%B2%EF%BC%8C%E6%B3%84%E9%9C%B2%E6%97%B6%E7%9A%84%E8%B4%A3%E4%BB%BB%E5%92%8C%E8%8C%83%E5%9B%B4%E9%83%BD%E6%9C%80%E5%A4%A7%E5%8C%96%EF%BC%9B%E7%A3%81%E7%9B%98%E5%92%8C%E6%9F%A5%E8%AF%A2%E6%80%A7%E8%83%BD%E4%B9%9F%E4%BC%9A%E8%A2%AB%E6%8B%96%E5%9E%AE%EF%BC%8C%E5%90%88%E8%A7%84%E4%B8%8A%E4%B9%9F%E4%B8%8D%E9%BC%93%E5%8A%B1%E8%B6%85%E6%9C%9F%E4%BF%9D%E7%95%99%E3%80%82">
+        <span class="k">B</span>
+        <span>一律永久保留，反正最安全</span>
+      </button><button class="opt" data-ok="0" data-why="7%20%E5%A4%A9%E8%BF%9E%E4%B8%80%E6%AC%A1%E6%85%A2%E9%80%9F%E6%B8%97%E9%80%8F%E7%9A%84%E6%97%B6%E9%97%B4%E8%B7%A8%E5%BA%A6%E9%83%BD%E8%A6%86%E7%9B%96%E4%B8%8D%E4%BD%8F%EF%BC%8C%E6%9B%B4%E4%B8%8D%E6%BB%A1%E8%B6%B3%E4%B8%8D%E5%B0%91%E4%BA%8E%E5%85%AD%E4%B8%AA%E6%9C%88%E7%9A%84%E7%A1%AC%E8%A6%81%E6%B1%82%E3%80%82%E6%8E%92%E9%9A%9C%E9%9C%80%E6%B1%82%E5%8F%AA%E6%98%AF%E4%B8%8B%E9%99%90%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%85%A8%E9%83%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>只留 7 天，够排障就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%95%99%E5%AD%98%E6%9C%9F%E4%BA%A4%E7%BB%99%E6%B5%81%E9%87%8F%E6%B3%A2%E5%8A%A8%EF%BC%9A%E6%9F%90%E5%A4%A9%E6%97%A5%E5%BF%97%E6%9A%B4%E5%A2%9E%EF%BC%8C%E5%B0%B1%E6%8A%8A%E8%AF%81%E6%8D%AE%E5%88%A0%E4%BA%86%EF%BC%9B%E8%80%8C%E4%B8%94%E5%88%A0%E9%99%A4%E6%97%B6%E9%97%B4%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%9C%9F%EF%BC%8C%E5%AE%A1%E8%AE%A1%E6%97%B6%E8%AF%B4%E4%B8%8D%E6%B8%85%E2%80%9C%E4%B8%BA%E4%BB%80%E4%B9%88%E8%BF%99%E4%B8%89%E5%A4%A9%E7%9A%84%E6%97%A5%E5%BF%97%E6%B2%A1%E4%BA%86%E2%80%9D%E3%80%82%E5%AE%B9%E9%87%8F%E8%A6%81%E6%8F%90%E5%89%8D%E8%A7%84%E5%88%92%EF%BC%8C%E5%88%A0%E9%99%A4%E8%A6%81%E6%8C%89%E7%AD%96%E7%95%A5%E6%89%A7%E8%A1%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>磁盘剩多少就留多少，快满了自动删最旧的</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22rotate%22%5D" data-explain="rotate%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E7%9A%84%E6%98%AF%E2%80%9C%E4%BF%9D%E7%95%99%E5%87%A0%E4%BB%BD%E5%8E%86%E5%8F%B2%E2%80%9D%EF%BC%8C%E9%85%8D%E5%90%88%20daily%20%E5%B0%B1%E6%98%AF%20180%20%E5%A4%A9%E3%80%82%E8%A6%81%E6%8F%90%E9%86%92%E4%B8%A4%E4%B8%AA%E5%B8%B8%E8%A7%81%E8%AF%AF%E5%8C%BA%EF%BC%9A%E4%B8%80%E6%98%AF%E5%AE%83%E4%B8%8D%E5%8C%85%E6%8B%AC%E5%BD%93%E5%89%8D%E6%AD%A3%E5%9C%A8%E5%86%99%E7%9A%84%E9%82%A3%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E6%89%80%E4%BB%A5%E6%80%BB%E8%A6%86%E7%9B%96%E5%A4%A9%E6%95%B0%E4%BC%9A%E6%AF%94%E4%BB%BD%E6%95%B0%E7%95%A5%E5%A4%9A%E4%B8%80%E7%82%B9%E7%82%B9%EF%BC%9B%E4%BA%8C%E6%98%AF%E5%A6%82%E6%9E%9C%E5%90%8C%E6%97%B6%E5%86%99%E4%BA%86%20size%20%E5%92%8C%20daily%EF%BC%8Clogrotate%20%E4%BC%9A%E6%8C%89%E6%9B%B4%E9%A2%91%E7%B9%81%E7%9A%84%E6%9D%A1%E4%BB%B6%E5%88%87%EF%BC%8C%E4%BB%BD%E6%95%B0%E6%B6%88%E8%80%97%E5%BE%97%E6%AF%94%E9%A2%84%E6%9C%9F%E5%BF%AB%E3%80%82%E9%85%8D%E5%AE%8C%E7%94%A8%20logrotate%20-d%20%E5%B9%B2%E8%B7%91%E4%B8%80%E6%AC%A1%E7%9C%8B%E5%AE%83%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%E8%A1%8C%E4%B8%BA%EF%BC%8C%E6%AF%94%E4%BA%8B%E5%90%8E%E6%95%B0%E6%96%87%E4%BB%B6%E5%90%8D%E9%9D%A0%E8%B0%B1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 logrotate 的参数名，让它保留 180 份历史文件。</div>
+  <pre class="ex-code"><code>/var/log/siem/*.log {
+    daily
+    ____ 180
+    compress
+}</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>六个字母，英文“轮转”那个词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%9B%9B%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E4%B8%80%E6%98%AF%20rotate%202%20%E5%8F%AA%E7%95%99%E4%B8%A4%E5%A4%A9%EF%BC%8C%E8%BF%9C%E4%BD%8E%E4%BA%8E%E4%B8%8D%E5%B0%91%E4%BA%8E%E5%85%AD%E4%B8%AA%E6%9C%88%EF%BC%9B%E4%BA%8C%E6%98%AF%E6%B2%A1%E5%BC%80%20compress%EF%BC%8C180%20%E4%BB%BD%E4%B8%8D%E5%8E%8B%E7%BC%A9%E5%8D%A0%E7%9A%84%E7%A9%BA%E9%97%B4%E6%98%AF%E5%8E%8B%E7%BC%A9%E5%90%8E%E7%9A%84%E5%8D%81%E5%87%A0%E5%80%8D%EF%BC%9B%E4%B8%89%E6%98%AF%20create%200666%20%E8%AE%A9%E4%BB%BB%E4%BD%95%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E6%94%B9%E6%97%A5%E5%BF%97%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E6%94%BB%E5%87%BB%E8%80%85%E9%80%92%E4%B8%8A%E5%88%A0%E8%AF%81%E6%8D%AE%E7%9A%84%E6%9D%83%E9%99%90%EF%BC%88Ubuntu%20%E4%B8%8A%20auth.log%20%E7%9A%84%E5%B8%B8%E8%A7%81%E6%9D%83%E9%99%90%E7%BB%84%E5%90%88%E6%98%AF%200640%20root%20adm%EF%BC%89%EF%BC%9B%E5%9B%9B%E6%98%AF%E7%BC%BA%E5%B0%91%20missingok%20%E5%92%8C%20notifempty%EF%BC%8C%E6%97%A5%E5%BF%97%E6%9A%82%E6%97%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%88%96%E4%B8%BA%E7%A9%BA%E6%97%B6%E8%BD%AE%E8%BD%AC%E4%BC%9A%E6%8A%A5%E9%94%99%E7%94%9A%E8%87%B3%E4%BA%A7%E7%94%9F%E7%A9%BA%E6%96%87%E4%BB%B6%E3%80%82%E6%94%B9%E5%AE%8C%E8%BF%98%E8%A6%81%E9%85%8D%E4%B8%80%E6%9D%A1%E8%BF%9C%E7%A8%8B%E5%A4%96%E9%80%81%EF%BC%8C%E6%9C%AC%E5%9C%B0%E8%A2%AB%E5%88%A0%E6%97%B6%E8%BF%9C%E7%AB%AF%E6%89%8D%E6%9C%89%E5%A4%87%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这是某台服务器的 auth.log 轮转配置。它有四个问题，改好它。</div>
+  <pre class="ex-code"><code>/var/log/auth.log {
+    daily
+    rotate 2
+    create 0666 root root
+}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>/var/log/auth.log {
+    daily
+    rotate 180
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 root adm
+}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%B2%E7%AF%A1%E6%94%B9%E7%9A%84%E6%80%9D%E8%B7%AF%E6%98%AF%E8%AE%A9%E2%80%9C%E6%94%B9%E2%80%9D%E8%BF%99%E4%BB%B6%E4%BA%8B%E7%95%99%E4%B8%8B%E6%97%A0%E6%B3%95%E6%8E%A9%E7%9B%96%E7%9A%84%E7%97%95%E8%BF%B9%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%87%E6%9C%9B%E2%80%9C%E6%94%B9%E4%B8%8D%E4%BA%86%E2%80%9D%E3%80%82%E5%90%8C%E6%9C%BA%E7%9A%84%E4%B8%80%E5%88%87%E5%8A%A0%E5%9B%BA%E9%83%BD%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%90%8C%E6%9C%BA%E7%9A%84%20root%20%E7%BB%95%E8%BF%87%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E4%B8%A4%E6%9D%A1%E8%85%BF%E8%B5%B0%EF%BC%9A%E6%97%A5%E5%BF%97%E5%AE%9E%E6%97%B6%E7%A6%BB%E5%BC%80%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%EF%BC%88%E8%BF%9C%E7%A8%8B%20syslog%E3%80%81%E6%97%A5%E5%BF%97%E9%87%87%E9%9B%86%E5%99%A8%EF%BC%89%EF%BC%8C%E5%8A%A0%E4%B8%8A%E5%BD%92%E6%A1%A3%E6%8C%87%E7%BA%B9%E9%93%BE%EF%BC%88%E6%94%B9%E4%B8%AD%E9%97%B4%E4%B8%80%E6%9D%A1%E6%95%B4%E9%93%BE%E9%83%BD%E6%96%AD%EF%BC%89%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AF%B4%E6%97%B6%E9%97%B4%EF%BC%9A%E6%B2%A1%E6%9C%89%E7%BB%9F%E4%B8%80%E6%97%B6%E9%97%B4%E6%BA%90%EF%BC%8C%E6%97%A5%E5%BF%97%E6%8B%BC%E4%B8%8D%E5%87%BA%E5%8F%AF%E4%BF%A1%E6%97%B6%E9%97%B4%E7%BA%BF%EF%BC%8C%E5%AE%8C%E6%95%B4%E6%80%A7%E5%81%9A%E5%BE%97%E5%86%8D%E5%A5%BD%E4%B9%9F%E8%AF%B4%E6%98%8E%E4%B8%8D%E4%BA%86%E2%80%9C%E8%B0%81%E5%85%88%E8%B0%81%E5%90%8E%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要防“攻击者进来之后删日志”，最有效的一步是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%A4%96%E9%80%81%E8%A7%A3%E5%86%B3%E2%80%9C%E6%9C%AC%E5%9C%B0%E8%A2%AB%E5%88%A0%E2%80%9D%EF%BC%8C%E6%8C%87%E7%BA%B9%E8%A7%A3%E5%86%B3%E2%80%9C%E8%BF%9C%E7%AB%AF%E8%A2%AB%E6%94%B9%E2%80%9D%E3%80%82%E4%B8%A4%E8%80%85%E5%90%88%E8%B5%B7%E6%9D%A5%E6%89%8D%E5%8F%AB%E9%98%B2%E7%AF%A1%E6%94%B9%EF%BC%9A%E5%88%A0%E9%99%A4%E4%BC%9A%E7%BC%BA%E4%B8%80%E6%AE%B5%E3%80%81%E4%BF%AE%E6%94%B9%E4%BC%9A%E6%96%AD%E9%93%BE%EF%BC%8C%E4%B8%A4%E7%A7%8D%E6%89%8B%E6%B3%95%E9%83%BD%E8%83%BD%E8%A2%AB%E5%8F%91%E7%8E%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>日志实时外送到另一台受控的日志服务器，本地归档再算链式指纹</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%8C%A1%E4%BD%8F%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%80%E6%97%A6%E6%8B%BF%E5%88%B0%20root%EF%BC%88%E8%80%8C%E6%8B%BF%E5%88%B0%20root%20%E5%BE%80%E5%BE%80%E5%B0%B1%E6%98%AF%E5%85%A5%E4%BE%B5%E7%9A%84%E4%B8%8B%E4%B8%80%E6%AD%A5%EF%BC%89%EF%BC%8C%E7%85%A7%E6%A0%B7%E8%83%BD%E6%94%B9%E8%83%BD%E5%88%A0%E3%80%82%E6%9D%83%E9%99%90%E6%98%AF%E5%BF%85%E8%A6%81%E7%9A%84%E4%B8%80%E5%B1%82%EF%BC%8C%E4%BD%86%E5%8D%95%E9%9D%A0%E5%AE%83%E6%8C%A1%E4%B8%8D%E4%BD%8F%E6%9C%80%E6%9C%89%E5%8A%A8%E6%9C%BA%E7%9A%84%E9%82%A3%E7%B1%BB%E4%BA%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>把 /var/log/auth.log 的权限改成 600</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%8B%E5%8A%A8%E7%AD%89%E4%BA%8E%E4%BC%9A%E5%BF%98%EF%BC%9B%E6%94%BB%E5%87%BB%E5%A6%82%E6%9E%9C%E5%8F%91%E7%94%9F%E5%9C%A8%E5%BD%93%E5%A4%A9%E5%A4%87%E4%BB%BD%E4%B9%8B%E5%89%8D%EF%BC%8C%E8%A2%AB%E6%94%B9%E8%BF%87%E7%9A%84%E7%89%88%E6%9C%AC%E6%AD%A3%E5%A5%BD%E8%A2%AB%E4%BD%A0%E5%A4%87%E4%BB%BD%E4%B8%8B%E6%9D%A5%EF%BC%9BU%20%E7%9B%98%E6%9C%AC%E8%BA%AB%E6%B2%A1%E6%9C%89%E5%AE%8C%E6%95%B4%E6%80%A7%E6%A0%A1%E9%AA%8C%EF%BC%8C%E6%97%A0%E6%B3%95%E8%AF%81%E6%98%8E%E2%80%9C%E6%B2%A1%E8%A2%AB%E6%94%B9%E8%BF%87%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>每天手动备份到一个 U 盘</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E4%B8%AA%E6%9C%89%E7%94%A8%E7%9A%84%E5%8A%A0%E5%9B%BA%E6%89%8B%E6%AE%B5%EF%BC%8C%E4%BD%86%E5%90%8C%E6%9C%BA%E7%9A%84%20root%20%E5%8F%AF%E4%BB%A5%E5%85%88%20chattr%20-a%20%E5%86%8D%E6%94%B9%E3%80%82%E5%90%8C%E6%9C%BA%E9%98%B2%E6%8A%A4%E9%83%BD%E8%83%BD%E8%A2%AB%E5%90%8C%E6%9C%BA%20root%20%E7%BB%95%E8%BF%87%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%B3%E9%94%AE%E8%BF%98%E6%98%AF%E2%80%9C%E6%97%A5%E5%BF%97%E7%A6%BB%E5%BC%80%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E2%80%9D%E5%8A%A0%E2%80%9C%E6%94%B9%E5%8A%A8%E8%83%BD%E8%A2%AB%E9%AA%8C%E5%87%BA%E6%9D%A5%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>用 chattr +a 让文件只能追加</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>把痕迹写成结论：事实、影响、处置、证据</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>conclusion.sh</span></div>
+    <pre class="code"><code>cd ~/lab/siem
+
+# 上一节规则吐出来的告警，先落盘
+cat &gt; alert.log &lt;&lt;'EOF'
+ALERT 暴力破解 ip=203.0.113.45 失败5次 窗口 02:14:05→02:14:26
+ALERT 失败后成功 ip=203.0.113.45 账号=oracle 时间=02:15:00
+EOF
+
+n=$(grep -c '^ALERT' alert.log)
+ip=$(awk '/暴力破解/{print $3}' alert.log | cut -d'=' -f2)
+win=$(awk '/暴力破解/{print $6}' alert.log)
+acct=$(awk '/失败后成功/{print $4}' alert.log | cut -d'=' -f2)
+at=$(awk '/失败后成功/{print $5}' alert.log | cut -d'=' -f2)
+
+cat &gt; conclusion.md &lt;&lt;EOF
+# 认证日志调查结论
+
+## 一、事实（日志能直接证明的部分）
+- 共 $n 条告警，全部指向来源 $ip
+- 同一 IP 在 $win 内连续失败，随后 $at 用 $acct 登录成功
+- 判定：口令被猜中，账号 $acct 视为已失陷
+
+## 二、影响
+- 该账号可登录 $acct 所在主机，攻击者已具备内部立足点
+- 需排查失败窗口之后的 sudo、新建账号、外连行为
+
+## 三、处置
+- 立刻重置 $acct 口令，并吊销 $ip 的全部会话
+- 对 $ip 做边界封禁，保留封禁前后的日志
+- 开启登录失败锁定，口令改为 12 位以上随机串
+- 保留本次日志原件与指纹清单，供审计与复盘
+
+## 四、证据与留存
+- 原始日志未改动，归档日志保留 180 天，满足不少于六个月的要求
+EOF
+
+cat conclusion.md
+echo &quot;---&quot;
+echo &quot;结论自检: 小节 $(grep -c '^## ' conclusion.md) 个，处置 $(awk '/^## 三/{f=1;next}/^## /{f=0}f&amp;&amp;/^-/{c++}END{print c+0}' conclusion.md) 条&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code># 认证日志调查结论
+
+## 一、事实（日志能直接证明的部分）
+- 共 2 条告警，全部指向来源 203.0.113.45
+- 同一 IP 在 02:14:05→02:14:26 内连续失败，随后 02:15:00 用 oracle 登录成功
+- 判定：口令被猜中，账号 oracle 视为已失陷
+
+## 二、影响
+- 该账号可登录 oracle 所在主机，攻击者已具备内部立足点
+- 需排查失败窗口之后的 sudo、新建账号、外连行为
+
+## 三、处置
+- 立刻重置 oracle 口令，并吊销 203.0.113.45 的全部会话
+- 对 203.0.113.45 做边界封禁，保留封禁前后的日志
+- 开启登录失败锁定，口令改为 12 位以上随机串
+- 保留本次日志原件与指纹清单，供审计与复盘
+
+## 四、证据与留存
+- 原始日志未改动，归档日志保留 180 天，满足不少于六个月的要求
+---
+结论自检: 小节 4 个，处置 4 条</code></div>
+  </div></div>
+  
+  <p class="prose">调查的产出不是“我看了日志，感觉有人在爆破”，而是一份别人能复核的结论。结构固定四段：事实、影响、处置、证据与留存。读者可能是你的主管、值班同事，也可能是要签字的合规负责人，所以它必须同时满足“技术上站得住”和“非技术读者看得懂”。</p>
+    <p class="prose">事实段只写日志能直接证明的东西：哪台主机、哪个 IP、什么时间、失败多少次、涉及哪些账号、有没有成功登录。每个时间点后面都要能指到一条原始记录（文件名加时间戳，或行号）。下面 demo 里所有数字都是脚本从日志算出来的，没有一个手抄——手抄是调查报告最经典的错误来源。</p>
+    <p class="prose">区分事实和推断是专业与否的分界线。事实：02:15:00 该 IP 用 oracle 登录成功。推断：攻击者已获得 oracle 权限。推断必须写明依据和不确定度（比如“该账号后续有 sudo 记录，需进一步核实”），不能和事实揉在同一句里，更不能把推断写成“确定”。</p>
+    <p class="prose">影响判断看链条走到哪一步。只有失败没有成功 = 未突破，风险是“下一次可能成功”；失败后成功 = 已失陷，要立刻查该账号之后的 sudo、新建账号、计划任务、对外连接、敏感文件访问；成功后又被拒 = 可能对方换了工具，也可能你这边改了口令，要写清是哪种。</p>
+    <p class="prose">处置要有顺序：先切断（封禁来源、吊销会话），再止血（重置口令、开启失败锁定、上二次验证），再排查（该账号与主机的后续行为），最后补强（留存、监控规则、告警阈值）。顺序错了会把证据洗掉——先重建服务器再排查，等于把现场推平了才去找线索。</p>
+    <p class="prose">结论里的每个数字都要能自证：失败多少次、几个账号、时间跨度多长、从首次失败到登录成功隔了多少秒。最后一条数字往往最有说服力：26 秒内失败 6 次然后登录成功，比“被暴力破解了很多次”有力得多。</p>
+    <p class="prose">边界：报告里如果出现属于别人系统的 IP 或账号，做脱敏；处置动作只在你被授权的范围内执行，涉及第三方资产要交给你所在组织的安全响应负责人，不要自己去封别人的地址。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>结论四段：事实、影响、处置、证据与留存；事实只写日志能直接证明的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>时间线是骨架：首次异常、失败窗口、突破时间、之后的动作，每点都能指到原始记录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>事实和推断分开写，推断要带依据和不确定度</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>影响看链条走到哪一步：只失败是未突破，失败后成功是已失陷</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>处置顺序：切断 → 止血 → 排查 → 补强；所有数字由脚本从日志算出</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%B0%8F%E8%8A%82%203%20%E4%B8%AA%0A%E5%A4%84%E7%BD%AE%202%20%E6%9D%A1" data-explain="%E7%AC%AC%E4%B8%80%E8%8A%82%E7%BB%9F%E8%AE%A1%E4%BB%A5%E4%B8%A4%E4%B8%AA%E4%BA%95%E5%8F%B7%E5%BC%80%E5%A4%B4%E7%9A%84%E8%A1%8C%EF%BC%8C%E5%85%B1%203%20%E4%B8%AA%E5%B0%8F%E8%8A%82%E3%80%82%E7%AC%AC%E4%BA%8C%E8%8A%82%E6%9B%B4%E7%B2%BE%E7%BB%86%EF%BC%9Af%3D1%20%E8%A1%A8%E7%A4%BA%E2%80%9C%E7%8E%B0%E5%9C%A8%E5%9C%A8%E5%A4%84%E7%BD%AE%E8%BF%99%E4%B8%80%E8%8A%82%E9%87%8C%E2%80%9D%EF%BC%8C%E9%81%87%E5%88%B0%E4%B8%8B%E4%B8%80%E4%B8%AA%E4%BA%8C%E7%BA%A7%E6%A0%87%E9%A2%98%E6%97%B6%20f%3D0%20%E5%85%B3%E9%97%AD%EF%BC%8Cf%20%E4%B8%BA%E7%9C%9F%E4%B8%94%E8%A1%8C%E4%BB%A5%E5%87%8F%E5%8F%B7%E5%BC%80%E5%A4%B4%E6%89%8D%E8%AE%A1%E6%95%B0%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E6%95%B0%E5%88%B0%20c%E3%80%81d%20%E4%B8%A4%E6%9D%A1%E3%80%82%E6%9C%AB%E5%B0%BE%20n%2B0%20%E6%98%AF%E4%B8%BA%E4%BA%86%E7%A9%BA%E6%96%87%E4%BB%B6%E6%97%B6%E4%B9%9F%E6%89%93%E5%8D%B0%200%20%E8%80%8C%E4%B8%8D%E6%98%AF%E7%A9%BA%E8%A1%8C%E3%80%82%E8%BF%99%E7%B1%BB%E8%87%AA%E6%A3%80%E5%80%BC%E5%BE%97%E5%86%99%E8%BF%9B%E7%94%9F%E6%88%90%E8%84%9A%E6%9C%AC%E2%80%94%E2%80%94%E7%BB%93%E8%AE%BA%E7%9A%84%E7%BB%93%E6%9E%84%E5%92%8C%E6%9D%A1%E6%95%B0%E8%83%BD%E8%A2%AB%E6%9C%BA%E5%99%A8%E6%A0%B8%E5%AF%B9%EF%BC%8C%E6%AF%94%E4%BA%BA%E5%B7%A5%E9%80%9A%E8%AF%BB%E4%B8%80%E9%81%8D%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">结论写完后想机器核对“有几节、处置有几条”。下面这段打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; c.md &lt;&lt;'EOF'
+## 一、事实
+- a
+## 二、影响
+- b
+## 三、处置
+- c
+- d
+EOF
+echo &quot;小节 $(grep -c '^## ' c.md) 个&quot;
+echo &quot;处置 $(awk '/^## 三/{f=1;next}/^## /{f=0}f&amp;&amp;/^-/{n++}END{print n+0}' c.md) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>^## 要求井号在行首；awk 里 f 是个开关，遇到“三、处置”打开，遇到下一个二级标题关掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%A6%96%E6%AC%A1%E5%A4%B1%E8%B4%A5%2002%3A14%3A05%EF%BC%8C%E6%88%90%E5%8A%9F%2002%3A15%3A00" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%2002%3A14%3A05%20%E5%92%8C%2002%3A15%3A00%EF%BC%8C%E7%9B%B8%E5%B7%AE%2055%20%E7%A7%92%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E5%B0%B1%E6%98%AF%E7%BB%93%E8%AE%BA%E9%87%8C%E6%9C%80%E6%9C%89%E5%8A%9B%E7%9A%84%E4%B8%80%E5%8F%A5%EF%BC%9A%E2%80%9C%E4%BB%8E%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%A4%B1%E8%B4%A5%E5%88%B0%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E5%8F%AA%E7%94%A8%E4%BA%86%2055%20%E7%A7%92%E2%80%9D%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E5%BF%85%E9%A1%BB%20sort%20%E4%B9%8B%E5%90%8E%E5%86%8D%20head%EF%BC%8C%E5%90%A6%E5%88%99%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%E6%96%87%E4%BB%B6%E9%87%8C%E7%AC%AC%E4%B8%80%E8%A1%8C%E7%9A%84%E9%A1%BA%E5%BA%8F%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9C%80%E6%97%A9%E7%9A%84%E6%97%B6%E9%97%B4%E2%80%94%E2%80%94%E6%97%A5%E5%BF%97%E6%96%87%E4%BB%B6%E4%B8%8D%E4%BF%9D%E8%AF%81%E4%B8%A5%E6%A0%BC%E6%9C%89%E5%BA%8F%EF%BC%8C%E8%B7%A8%E6%9C%BA%E5%99%A8%E5%90%88%E5%B9%B6%E5%90%8E%E6%9B%B4%E4%B9%B1%E3%80%82%E6%8A%8A%E7%A7%92%E6%95%B0%E5%B7%AE%E6%8D%A2%E7%AE%97%E5%87%BA%E6%9D%A5%E6%98%AF%20(15-14)*60%20%2B%20(0-5)%20%2B%2060%20%3D%2055%20%E7%A7%92%EF%BC%8C%E4%B9%9F%E5%8F%AF%E4%BB%A5%E8%AE%A9%E8%84%9A%E6%9C%AC%E7%AE%97%EF%BC%9A%E6%8A%8A%E6%97%B6%E9%97%B4%E6%8D%A2%E6%88%90%E7%A7%92%E5%86%8D%E7%9B%B8%E5%87%8F%EF%BC%8C%E5%88%AB%E6%89%8B%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想从事件表里取“首次失败”和“登录成功”两个时间点。下面这段打印什么？这两个时间差多少秒？</div>
+  <pre class="ex-code"><code>cat &gt; e2.tsv &lt;&lt;'EOF'
+02:14:05|203.0.113.45|oracle|deny
+02:14:09|203.0.113.45|oracle|deny
+02:14:26|203.0.113.45|backup|deny
+02:15:00|203.0.113.45|oracle|allow
+14:08:02|198.51.100.7|test|deny
+EOF
+first=$(awk -F'|' '$4==&quot;deny&quot;{print $1}' e2.tsv | sort | head -1)
+ok=$(awk -F'|' '$4==&quot;allow&quot;{print $1}' e2.tsv | sort | head -1)
+echo &quot;首次失败 $first，成功 $ok&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sort 之后再 head -1 拿到最早的一个；两个 $( ) 分别算一次。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%86%99%E4%BA%8B%E5%AE%9E%E6%AE%B5%E7%9A%84%E6%A3%80%E9%AA%8C%E6%A0%87%E5%87%86%EF%BC%9A%E6%AF%8F%E4%B8%80%E5%8F%A5%E9%83%BD%E8%83%BD%E8%A2%AB%E4%B8%80%E6%9D%A1%E5%8E%9F%E5%A7%8B%E6%97%A5%E5%BF%97%E6%94%AF%E6%8C%81%EF%BC%8C%E5%B9%B6%E4%B8%94%E8%83%BD%E6%8C%87%E5%87%BA%E6%98%AF%E5%93%AA%E4%B8%80%E6%9D%A1%E3%80%82%E2%80%9C%E5%B7%B2%E6%8B%BF%E5%88%B0%20root%E2%80%9D%E8%BF%99%E7%B1%BB%E5%8F%A5%E5%AD%90%EF%BC%8C%E9%97%AE%E4%B8%80%E5%8F%A5%E2%80%9C%E5%93%AA%E6%9D%A1%E6%97%A5%E5%BF%97%E8%AF%81%E6%98%8E%E4%BA%86%E6%8F%90%E6%9D%83%E2%80%9D%E5%B0%B1%E5%B4%A9%E4%BA%86%E3%80%82%E6%8A%8A%E6%8E%A8%E6%96%AD%E6%98%8E%E7%A1%AE%E6%A0%87%E6%88%90%E6%8E%A8%E6%96%AD%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E6%8A%A5%E5%91%8A%E5%8F%98%E5%BC%B1%EF%BC%8C%E5%8F%8D%E8%80%8C%E8%AE%A9%E5%AE%83%E6%9B%B4%E5%8F%AF%E4%BF%A1%E2%80%94%E2%80%94%E8%AF%BB%E8%80%85%E7%9F%A5%E9%81%93%E4%BD%A0%E4%BB%80%E4%B9%88%E5%9C%B0%E6%96%B9%E6%9C%89%E5%BA%95%E3%80%81%E4%BB%80%E4%B9%88%E5%9C%B0%E6%96%B9%E8%BF%98%E9%9C%80%E8%A6%81%E8%A1%A5%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一句适合放进结论的“事实”段？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%89%8D%E5%8D%8A%E5%8F%A5%E6%98%AF%E6%97%A5%E5%BF%97%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AF%81%E6%98%8E%E7%9A%84%E4%BA%8B%E5%AE%9E%EF%BC%8C%E5%90%8E%E5%8D%8A%E5%8F%A5%E6%98%AF%E5%B8%A6%E4%BE%9D%E6%8D%AE%E5%92%8C%E4%B8%8D%E7%A1%AE%E5%AE%9A%E5%BA%A6%E7%9A%84%E6%8E%A8%E6%96%AD%EF%BC%8C%E4%B8%A4%E8%80%85%E5%88%86%E5%BC%80%E8%A1%A8%E8%BF%B0%EF%BC%8C%E8%AF%BB%E8%80%85%E8%83%BD%E5%88%86%E6%B8%85%E5%93%AA%E9%83%A8%E5%88%86%E6%98%AF%E7%A1%AE%E5%AE%9A%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>02:15:00 该 IP 用 oracle 登录成功，说明口令被猜中；是否已提权需查后续 sudo 记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A5%E5%BF%97%E9%87%8C%E6%B2%A1%E6%9C%89%E6%8F%90%E6%9D%83%E8%AE%B0%E5%BD%95%E3%80%81%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%90%8E%E9%97%A8%E8%AF%81%E6%8D%AE%EF%BC%8C%E8%BF%99%E6%98%AF%E6%83%B3%E8%B1%A1%E3%80%82%E6%8A%A5%E5%91%8A%E9%87%8C%E4%B8%80%E6%97%A6%E5%87%BA%E7%8E%B0%E6%97%A0%E6%B3%95%E8%AF%81%E5%AE%9E%E7%9A%84%E7%BB%93%E8%AE%BA%EF%BC%8C%E6%95%B4%E4%BB%BD%E6%8A%A5%E5%91%8A%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E9%83%BD%E4%BC%9A%E8%A2%AB%E8%B4%A8%E7%96%91%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者已经拿到 root 权限并植入了后门</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A2%E6%B2%A1%E6%9C%89%E6%97%B6%E9%97%B4%E4%B9%9F%E6%B2%A1%E6%9C%89%E6%95%B0%E5%AD%97%EF%BC%8C%E8%AF%BB%E8%80%85%E6%97%A0%E6%B3%95%E5%88%A4%E6%96%AD%E4%B8%A5%E9%87%8D%E7%A8%8B%E5%BA%A6%EF%BC%8C%E4%B9%9F%E6%97%A0%E6%B3%95%E6%8D%AE%E6%AD%A4%E6%8E%92%E6%9C%9F%E5%A4%84%E7%BD%AE%E3%80%82%E8%BF%99%E7%B1%BB%E5%8F%A5%E5%AD%90%E7%9C%8B%E8%B5%B7%E6%9D%A5%E2%80%9C%E7%A8%B3%E5%A6%A5%E2%80%9D%EF%BC%8C%E5%AE%9E%E9%99%85%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%86%99%E3%80%82">
+        <span class="k">C</span>
+        <span>可能有人在试密码，建议多关注一下</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BD%92%E8%B4%A3%E4%B8%8D%E6%98%AF%E6%8A%80%E6%9C%AF%E7%BB%93%E8%AE%BA%EF%BC%8C%E8%80%8C%E4%B8%94%E7%BC%BA%E8%AF%81%E6%8D%AE%E3%80%82%E8%B0%83%E6%9F%A5%E6%8A%A5%E5%91%8A%E5%86%99%E4%BA%8B%E5%AE%9E%E4%B8%8E%E5%BD%B1%E5%93%8D%EF%BC%9B%E8%B4%A3%E4%BB%BB%E8%AE%A4%E5%AE%9A%E4%B8%8D%E5%9C%A8%E6%97%A5%E5%BF%97%E8%83%BD%E8%AF%81%E6%98%8E%E7%9A%84%E8%8C%83%E5%9B%B4%E5%86%85%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%AF%A5%E7%94%B1%E5%88%86%E6%9E%90%E4%BA%BA%E5%8D%95%E6%96%B9%E9%9D%A2%E4%B8%8B%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>oracle 账号被盗，运维团队负有全部责任</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%5E-%22%2C%22%5E%5C%5C-%22%2C%22%5E-%2F%22%2C%22%5E-%20%22%5D" data-explain="%5E%20%E9%94%9A%E5%AE%9A%E8%A1%8C%E9%A6%96%EF%BC%8C-%20%E5%B0%B1%E6%98%AF%E9%82%A3%E4%B8%AA%E5%87%8F%E5%8F%B7%EF%BC%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E8%A1%A8%E7%A4%BA%E2%80%9C%E4%BB%A5%E5%87%8F%E5%8F%B7%E5%BC%80%E5%A4%B4%E7%9A%84%E8%A1%8C%E2%80%9D%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20Markdown%20%E7%9A%84%E5%88%97%E8%A1%A8%E9%A1%B9%E3%80%82%E5%89%8D%E9%9D%A2%E7%9A%84%20f%26%26%20%E4%BF%9D%E8%AF%81%E5%8F%AA%E5%9C%A8%E5%A4%84%E7%BD%AE%E8%BF%99%E4%B8%80%E8%8A%82%E9%87%8C%E8%AE%A1%E6%95%B0%E3%80%82%E5%86%99%E6%88%90%20%2F-%2F%20%E4%B8%8D%E5%B8%A6%20%5E%20%E7%9A%84%E8%AF%9D%EF%BC%8C%E6%AD%A3%E6%96%87%E9%87%8C%E5%87%BA%E7%8E%B0%E2%80%9C13%3A00-14%3A00%E2%80%9D%E8%BF%99%E7%A7%8D%E6%97%B6%E9%97%B4%E6%AE%B5%E4%B9%9F%E4%BC%9A%E8%A2%AB%E7%AE%97%E6%88%90%E4%B8%80%E6%9D%A1%E5%88%97%E8%A1%A8%E9%A1%B9%EF%BC%8C%E6%9D%A1%E6%95%B0%E5%B0%B1%E8%99%9A%E9%AB%98%E4%BA%86%E3%80%82%E8%87%AA%E6%A3%80%E8%84%9A%E6%9C%AC%E7%9A%84%E4%BB%B7%E5%80%BC%E5%85%A8%E5%9C%A8%E2%80%9C%E5%87%86%E2%80%9D%EF%BC%8C%E5%AE%81%E5%8F%AF%E6%AF%94%E4%BA%BA%E5%B0%91%E6%9F%A5%E5%87%A0%E9%A1%B9%EF%BC%8C%E4%B9%9F%E5%88%AB%E6%8A%A5%E4%B8%80%E4%B8%AA%E8%87%AA%E5%B7%B1%E9%83%BD%E4%B8%8D%E6%95%A2%E4%BF%A1%E7%9A%84%E5%81%87%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 awk 里的模式，让自检只统计“三、处置”这一节里的列表项条数。</div>
+  <pre class="ex-code"><code>echo &quot;处置 $(awk '/^## 三/{f=1;next}/^## /{f=0}f&amp;&amp;/____/{n++}END{print n+0}' conclusion.md) 条&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Markdown 的列表项以减号开头，^ 表示行首。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%8F%A5%E6%9C%89%E4%B8%89%E4%B8%AA%E6%AF%9B%E7%97%85%EF%BC%9A%E6%B2%A1%E6%9C%89%E6%97%B6%E9%97%B4%E7%BA%BF%EF%BC%88%E8%AF%BB%E8%80%85%E4%B8%8D%E7%9F%A5%E9%81%93%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E3%80%81%E6%8C%81%E7%BB%AD%E5%A4%9A%E4%B9%85%EF%BC%89%E3%80%81%E6%B2%A1%E6%9C%89%E6%95%B0%E5%AD%97%EF%BC%88%E6%97%A0%E6%B3%95%E5%88%A4%E6%96%AD%E8%A7%84%E6%A8%A1%EF%BC%89%E3%80%81%E6%8A%8A%E6%8E%A8%E6%96%AD%E5%86%99%E6%88%90%E7%A1%AE%E5%AE%9A%EF%BC%88%E2%80%9C%E6%9C%89%E4%BA%BA%E5%9C%A8%E7%88%86%E7%A0%B4%E2%80%9D%E5%88%B0%E5%BA%95%E6%98%AF%E8%AF%95%E4%BA%86%E8%BF%98%E6%98%AF%E8%BF%9B%E5%8E%BB%E4%BA%86%EF%BC%9F%EF%BC%89%E3%80%82%E5%9B%9B%E6%AE%B5%E5%BC%8F%E8%A1%A5%E9%BD%90%E4%BB%A5%E5%90%8E%EF%BC%8C%E8%AF%BB%E8%80%85%E8%83%BD%E9%A1%BA%E7%9D%80%E2%80%9C%E4%BA%8B%E5%AE%9E%20%E2%86%92%20%E5%BD%B1%E5%93%8D%20%E2%86%92%20%E5%A4%84%E7%BD%AE%20%E2%86%92%20%E8%AF%81%E6%8D%AE%E2%80%9D%E4%B8%80%E8%B7%AF%E8%AF%BB%E4%B8%8B%E5%8E%BB%EF%BC%8C%E6%AF%8F%E5%8F%A5%E9%83%BD%E6%9C%89%E5%87%BA%E5%A4%84%E3%80%82%E6%B3%A8%E6%84%8F%E4%BA%8B%E5%AE%9E%E6%AE%B5%E9%87%8C%E2%80%9C%E6%98%AF%E5%90%A6%E6%8F%90%E6%9D%83%E5%BE%85%E6%9F%A5%E2%80%9D%E8%BF%99%E5%8D%8A%E5%8F%A5%E5%BF%85%E9%A1%BB%E6%A0%87%E6%B3%A8%E4%B8%BA%E6%8E%A8%E6%96%AD%EF%BC%8C%E4%B8%8D%E8%A6%81%E5%92%8C%E2%80%9C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E2%80%9D%E5%86%99%E6%88%90%E5%B9%B6%E5%88%97%E7%9A%84%E4%BA%8B%E5%AE%9E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段结论一句话就写完了，既没有时间线也没有数字，还把推断写成了确定。改好它。</div>
+  <pre class="ex-code"><code># 调查结束，把结论追加到文件
+printf '%s\n' &quot;# 结论&quot; &quot;看起来有人在爆破，建议加强安全防护。&quot; &gt;&gt; conclusion.md</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 结论四段，数字全部从 events.tsv 和 alert.log 算出来
+{
+  printf '%s\n' &quot;# 认证日志调查结论&quot;
+  printf '%s\n' &quot;## 一、事实&quot;
+  printf '%s\n' &quot;- 失败 $(awk -F'|' '$6==\&quot;deny\&quot;' events.tsv | grep -c .) 次，全部来自 203.0.113.45&quot;
+  printf '%s\n' &quot;- 02:14:05 首次失败，02:15:00 用 oracle 登录成功，间隔 55 秒&quot;
+  printf '%s\n' &quot;## 二、影响&quot;
+  printf '%s\n' &quot;- oracle 视为已失陷；是否提权待查该账号之后的 sudo 记录（推断）&quot;
+  printf '%s\n' &quot;## 三、处置&quot;
+  printf '%s\n' &quot;- 重置 oracle 口令、吊销会话、封禁来源，再排查后续行为&quot;
+  printf '%s\n' &quot;## 四、证据与留存&quot;
+  printf '%s\n' &quot;- events.tsv 与 alert.log 为原始证据，归档保留 180 天&quot;
+} &gt;&gt; conclusion.md</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%84%E7%BD%AE%E9%A1%BA%E5%BA%8F%E7%9A%84%E8%AE%BE%E8%AE%A1%E5%8E%9F%E5%88%99%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%EF%BC%9A%E5%9C%A8%E4%B8%8D%E7%A0%B4%E5%9D%8F%E8%AF%81%E6%8D%AE%E7%9A%84%E5%89%8D%E6%8F%90%E4%B8%8B%EF%BC%8C%E5%B0%BD%E5%BF%AB%E7%BC%A9%E5%B0%8F%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E8%83%BD%E5%8A%9B%E3%80%82%E5%88%87%E6%96%AD%E5%85%88%E5%81%9A%EF%BC%88%E5%88%86%E9%92%9F%E7%BA%A7%EF%BC%89%EF%BC%8C%E6%AD%A2%E8%A1%80%E7%B4%A7%E9%9A%8F%EF%BC%88%E5%B0%8F%E6%97%B6%E7%BA%A7%EF%BC%89%EF%BC%8C%E6%8E%92%E6%9F%A5%E9%9C%80%E8%A6%81%E7%8E%B0%E5%9C%BA%E5%AE%8C%E6%95%B4%EF%BC%88%E5%BD%93%E5%A4%A9%EF%BC%89%EF%BC%8C%E8%A1%A5%E5%BC%BA%E6%98%AF%E9%95%BF%E6%9C%9F%EF%BC%88%E5%91%A8%E7%BA%A7%EF%BC%89%E3%80%82%E6%8A%8A%E6%8E%92%E6%9F%A5%E6%94%BE%E5%88%B0%E9%87%8D%E5%BB%BA%E4%B9%8B%E5%90%8E%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%A0%B4%E6%A1%88%E7%9A%84%E5%89%8D%E6%8F%90%E6%9D%A1%E4%BB%B6%E8%87%AA%E5%B7%B1%E6%8B%86%E6%8E%89%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">确认账号已失陷后，处置动作的顺序应该是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%88%E5%88%87%E6%96%AD%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E9%80%9A%E8%B7%AF%EF%BC%8C%E5%86%8D%E6%B6%88%E9%99%A4%E5%87%AD%E6%8D%AE%E5%8F%AF%E7%94%A8%E6%80%A7%EF%BC%8C%E7%84%B6%E5%90%8E%E5%9C%A8%E7%8E%B0%E5%9C%BA%E8%BF%98%E5%9C%A8%E7%9A%84%E5%89%8D%E6%8F%90%E4%B8%8B%E6%8E%92%E6%9F%A5%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4%EF%BC%8C%E6%9C%80%E5%90%8E%E8%A1%A5%E4%B8%8A%E9%95%BF%E6%9C%9F%E9%98%B2%E6%8A%A4%E3%80%82%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E4%BF%9D%E8%AF%81%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%9C%A8%E8%AF%81%E6%8D%AE%E8%A2%AB%E7%A0%B4%E5%9D%8F%E4%B9%8B%E5%89%8D%E5%AE%8C%E6%88%90%E3%80%82">
+        <span class="k">A</span>
+        <span>先封禁来源并吊销会话 → 再重置口令并开启二次验证 → 再排查该账号与主机的后续行为 → 最后补强留存与规则</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%87%8D%E8%A3%85%E4%BC%9A%E6%AF%81%E6%8E%89%E7%8E%B0%E5%9C%BA%EF%BC%9A%E4%B9%8B%E5%90%8E%E6%97%A0%E6%B3%95%E7%A1%AE%E8%AE%A4%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4%E3%80%81%E4%B9%9F%E6%97%A0%E6%B3%95%E7%9F%A5%E9%81%93%E8%BF%98%E6%9C%89%E6%B2%A1%E6%9C%89%E5%88%AB%E7%9A%84%E5%85%A5%E5%8F%A3%E3%80%82%E6%98%AF%E5%90%A6%E9%87%8D%E5%BB%BA%E5%BA%94%E8%AF%A5%E6%98%AF%E6%8E%92%E6%9F%A5%E5%90%8E%E7%9A%84%E5%86%B3%E5%AE%9A%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%AC%AC%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻重装整台服务器，一次性解决</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E8%B4%A6%E5%8F%B7%E4%BC%9A%E8%AE%A9%E6%94%BB%E5%87%BB%E8%80%85%E6%8D%A2%E7%94%A8%E5%88%AB%E7%9A%84%E5%87%AD%E6%8D%AE%EF%BC%8C%E4%B9%9F%E8%AE%A9%E4%BD%A0%E7%9A%84%E6%8E%92%E6%9F%A5%E5%A4%B1%E5%8E%BB%E9%94%9A%E7%82%B9%EF%BC%8C%E5%90%8C%E6%97%B6%E8%BF%98%E5%BD%B1%E5%93%8D%E5%90%88%E6%B3%95%E7%94%A8%E6%88%B7%E3%80%82%E5%BA%94%E5%85%88%E7%A6%81%E7%94%A8%E6%88%96%E9%87%8D%E7%BD%AE%E5%8F%A3%E4%BB%A4%EF%BC%8C%E5%B9%B6%E4%BF%9D%E7%95%99%E5%AE%A1%E8%AE%A1%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">C</span>
+        <span>先把被入侵的账号删掉，断掉它的入口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%80%9A%E6%8A%A5%E8%A6%81%E6%8C%89%E7%BA%A6%E5%AE%9A%E6%B5%81%E7%A8%8B%E5%92%8C%E8%8C%83%E5%9B%B4%E6%9D%A5%E3%80%82%E6%9C%AA%E6%A0%B8%E5%AE%9E%E7%9A%84%E7%BB%86%E8%8A%82%E6%89%A9%E6%95%A3%E4%BC%9A%E9%80%A0%E6%88%90%E8%AF%AF%E5%88%A4%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%AE%A9%E6%94%BB%E5%87%BB%E8%80%85%E5%AF%9F%E8%A7%89%E5%B7%B2%E8%A2%AB%E5%8F%91%E7%8E%B0%E8%80%8C%E5%8A%A0%E9%80%9F%E7%A0%B4%E5%9D%8F%E3%80%82%E9%A1%BA%E5%BA%8F%E5%BA%94%E5%BD%93%E6%98%AF%E5%86%85%E9%83%A8%E5%AE%9A%E7%BA%A7%E3%80%81%E6%8C%89%E6%B5%81%E7%A8%8B%E4%B8%8A%E6%8A%A5%EF%BC%8C%E5%86%8D%E5%AF%B9%E5%A4%96%E6%B2%9F%E9%80%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>先在群里通报全部细节，让大家一起看</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%A4%B1%E8%B4%A5%204%20%E6%AC%A1%EF%BC%8C%E6%9D%A5%E6%BA%90%202%20%E4%B8%AA" data-explain="%E4%BA%94%E6%9D%A1%E8%AE%B0%E5%BD%95%E9%87%8C%E4%B8%89%E6%9D%A1%20deny%20%E6%9D%A5%E8%87%AA%20203.0.113.45%E3%80%81%E4%B8%80%E6%9D%A1%20deny%20%E6%9D%A5%E8%87%AA%20198.51.100.7%E3%80%81%E4%B8%80%E6%9D%A1%20allow%20%E4%B8%8D%E7%AE%97%EF%BC%8C%E6%89%80%E4%BB%A5%E5%A4%B1%E8%B4%A5%204%20%E6%AC%A1%E3%80%81%E6%9D%A5%E6%BA%90%202%20%E4%B8%AA%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E6%98%AF%E7%BB%93%E8%AE%BA%E6%91%98%E8%A6%81%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%9A%E2%80%9C4%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%EF%BC%8C2%20%E4%B8%AA%E6%9D%A5%E6%BA%90%E2%80%9D%E2%80%94%E2%80%94%E5%8F%AA%E5%86%99%E6%80%BB%E6%95%B0%E4%B8%8D%E7%9C%8B%E5%88%86%E5%B8%83%EF%BC%8C%E4%BC%9A%E6%8A%8A%E2%80%9C2%20%E4%B8%AA%E6%9D%A5%E6%BA%90%E5%90%84%E5%A4%B1%E8%B4%A5%202%20%E6%AC%A1%E2%80%9D%E5%92%8C%E2%80%9C1%20%E4%B8%AA%E6%9D%A5%E6%BA%90%E5%A4%B1%E8%B4%A5%204%20%E6%AC%A1%E2%80%9D%E7%9C%8B%E6%88%90%E5%90%8C%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%8C%E8%80%8C%E5%AE%83%E4%BB%AC%E5%AF%B9%E5%BA%94%E7%9A%84%E5%A4%84%E7%BD%AE%E5%AE%8C%E5%85%A8%E4%B8%8D%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把五条归一化记录放在一起，数失败次数和来源个数。下面这段打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;02:14:05|203.0.113.45|oracle|deny&quot; &quot;02:14:09|203.0.113.45|oracle|deny&quot; \
+  &quot;02:14:26|203.0.113.45|backup|deny&quot; &quot;02:15:00|203.0.113.45|oracle|allow&quot; \
+  &quot;14:08:02|198.51.100.7|test|deny&quot; &gt; e.tsv
+echo &quot;失败 $(awk -F'|' '$4==&quot;deny&quot;' e.tsv | wc -l) 次，来源 $(awk -F'|' '$4==&quot;deny&quot;{print $2}' e.tsv | sort -u | wc -l) 个&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一个 $( ) 数行数，第二个先筛 IP 再去重再数行数；那条 allow 两头都不算。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%20%20%20%20%20%202%20a%0A%20%20%20%20%20%201%20b" data-explain="%E7%AD%9B%E5%AE%8C%20deny%20%E5%8F%AA%E5%89%A9%202%20%E6%9D%A1%20a%20%E5%92%8C%201%20%E6%9D%A1%20b%EF%BC%8C%E6%8E%92%E5%BA%8F%E5%90%8E%E7%9B%B8%E9%82%BB%EF%BC%8Cuniq%20-c%20%E5%88%86%E5%88%AB%E8%AE%A1%E6%88%90%202%20%E5%92%8C%201%EF%BC%8C%E5%86%8D%E6%8C%89%E6%95%B0%E5%AD%97%E5%80%92%E5%BA%8F%E6%8A%8A%20a%20%E6%8E%92%E5%89%8D%E9%9D%A2%E3%80%82%E6%B3%A8%E6%84%8F%E8%BE%93%E5%87%BA%E7%9A%84%E6%95%B0%E5%AD%97%E5%89%8D%E6%9C%89%E4%B8%80%E4%B8%B2%E7%A9%BA%E6%A0%BC%EF%BC%8C%E8%BF%99%E6%98%AF%20uniq%20-c%20%E7%9A%84%E5%9B%BA%E5%AE%9A%E5%AE%BD%E5%BA%A6%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%90%8E%E9%9D%A2%E8%A6%81%E6%8B%BF%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E5%81%9A%E6%AF%94%E8%BE%83%EF%BC%8C%E7%94%A8%20awk%20'%7Bprint%20%241%7D'%20%E5%8F%96%E5%87%BA%E6%9D%A5%E8%BD%AC%E6%88%90%E6%95%B4%E6%95%B0%EF%BC%8C%E5%88%AB%E7%9B%B4%E6%8E%A5%E6%8B%BF%E5%B8%A6%E7%A9%BA%E6%A0%BC%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E3%80%82%E8%BF%99%E6%9D%A1%E7%AE%A1%E9%81%93%E6%98%AF%E6%97%A5%E5%BF%97%E7%BB%9F%E8%AE%A1%E7%9A%84%E4%B8%BB%E5%8A%9B%E5%86%99%E6%B3%95%EF%BC%8C%E7%BB%83%E5%88%B0%E8%83%BD%E9%BB%98%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只看失败事件，按来源计数并按次数倒序。下面这条命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;a|deny&quot; &quot;a|deny&quot; &quot;a|allow&quot; &quot;b|deny&quot; &gt; x.tsv
+awk -F'|' '$2==&quot;deny&quot;{print $1}' x.tsv | sort | uniq -c | sort -rn</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 先筛掉 allow，剩下的两行 a 和一行 b 排序后相邻，uniq -c 才能正确计数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="300%2021600%2086400" data-explain="%E4%B8%89%E4%B8%AA%E6%95%B0%E5%AD%97%E5%88%86%E5%88%AB%E6%98%AF%20300%E3%80%8121600%E3%80%8186400%E3%80%82%E8%A7%84%E5%88%99%E9%87%8C%E7%9A%84%E7%AA%97%E5%8F%A3%E4%B8%80%E5%BE%8B%E7%94%A8%E7%A7%92%E8%A1%A8%E7%A4%BA%EF%BC%8C%E5%9B%A0%E4%B8%BA%E7%A7%92%E6%98%AF%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E7%9B%B8%E5%87%8F%E7%9A%84%E6%95%B4%E6%95%B0%EF%BC%9B%E7%94%A8%E2%80%9C5%20%E5%88%86%E9%92%9F%E2%80%9D%E8%BF%99%E7%A7%8D%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%B3%95%E5%8F%82%E4%B8%8E%E6%AF%94%E8%BE%83%E3%80%82%E5%86%99%E8%A7%84%E5%88%99%E6%97%B6%E6%8A%8A%E7%AA%97%E5%8F%A3%E5%81%9A%E6%88%90%E5%8F%98%E9%87%8F%EF%BC%88WINDOW%3D300%EF%BC%89%EF%BC%8C%E6%94%B9%E9%98%88%E5%80%BC%E5%8F%AA%E6%94%B9%E4%B8%80%E5%A4%84%EF%BC%8C%E4%B9%9F%E6%96%B9%E4%BE%BF%E5%9C%A8%E6%B3%A8%E9%87%8A%E9%87%8C%E5%86%99%E6%B8%85%E2%80%9C300%20%E7%A7%92%20%3D%205%20%E5%88%86%E9%92%9F%E2%80%9D%EF%BC%8C%E8%AE%A9%E5%8D%8A%E5%B9%B4%E5%90%8E%E6%8E%A5%E6%89%8B%E7%9A%84%E4%BA%BA%E4%B8%8D%E7%94%A8%E5%BF%83%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">告警规则里常用“5 分钟”“6 小时”“1 天”三种窗口，全换算成秒是多少？下面这条打印什么？</div>
+  <pre class="ex-code"><code>awk 'BEGIN{print 5*60, 6*60*60, 24*60*60}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一分钟 60 秒，一小时 3600 秒，一天 86400 秒；awk 的 print 多个值用逗号分隔，输出用空格隔开。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%89%80%E4%BB%A5%E6%97%B6%E9%97%B4%E5%90%8C%E6%AD%A5%E4%B8%8D%E6%98%AF%E8%BF%90%E7%BB%B4%E7%9A%84%E5%B0%8F%E4%BA%8B%EF%BC%8C%E8%80%8C%E6%98%AF%E5%AE%89%E5%85%A8%E5%88%86%E6%9E%90%E7%9A%84%E7%A1%AC%E5%89%8D%E6%8F%90%E3%80%82%E8%90%BD%E5%9C%B0%E4%B8%A4%E6%9D%A1%EF%BC%9A%E6%89%80%E6%9C%89%E4%B8%BB%E6%9C%BA%E6%8C%87%E5%90%91%E5%90%8C%E4%B8%80%E7%BB%84%20NTP%20%E6%BA%90%EF%BC%8C%E5%B9%B6%E6%8A%8A%E5%81%8F%E7%A7%BB%E9%87%8F%E6%9C%AC%E8%BA%AB%E4%B9%9F%E7%BA%B3%E5%85%A5%E7%9B%91%E6%8E%A7%EF%BC%88%E8%B6%85%E8%BF%87%E5%87%A0%E7%A7%92%E5%B0%B1%E5%91%8A%E8%AD%A6%EF%BC%89%EF%BC%9B%E6%97%A5%E5%BF%97%E7%BB%9F%E4%B8%80%E7%94%A8%20UTC%20%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%B1%95%E7%A4%BA%E6%97%B6%E5%86%8D%E8%BD%AC%E6%9C%AC%E5%9C%B0%E3%80%82%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E6%9C%89%E4%BA%BA%E6%8D%A2%E4%BA%86%E6%97%B6%E5%8C%BA%EF%BC%8C%E5%8E%9F%E5%A7%8B%E8%AE%B0%E5%BD%95%E4%B9%8B%E9%97%B4%E4%BB%8D%E7%84%B6%E5%8F%AF%E6%AF%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台主机的时钟差了 4 分钟，对日志关联分析的实际影响是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%B3%E8%81%94%E5%88%86%E6%9E%90%E5%AE%8C%E5%85%A8%E5%BB%BA%E7%AB%8B%E5%9C%A8%E6%97%B6%E9%97%B4%E6%88%B3%E4%B8%8A%E3%80%82%E5%B7%AE%204%20%E5%88%86%E9%92%9F%E8%B6%B3%E4%BB%A5%E8%AE%A9%E2%80%9C%E4%B8%BB%E6%9C%BA%20A%20%E5%85%88%E5%A4%B1%E8%B4%A5%E3%80%81%E4%B8%BB%E6%9C%BA%20B%20%E5%90%8E%E6%88%90%E5%8A%9F%E2%80%9D%E8%BF%99%E7%B1%BB%E5%85%B3%E9%94%AE%E5%9B%A0%E6%9E%9C%E5%85%B3%E7%B3%BB%E9%A2%A0%E5%80%92%EF%BC%8C%E6%88%96%E8%80%85%E8%AE%A9%E6%9C%AC%E8%AF%A5%E6%8B%BC%E5%9C%A8%E4%B8%80%E8%B5%B7%E7%9A%84%E4%B8%A4%E6%AC%A1%E5%8A%A8%E4%BD%9C%E5%90%84%E8%87%AA%E6%88%90%E6%A1%88%E3%80%82">
+        <span class="k">A</span>
+        <span>同一件事在两台机器上的时间对不上，关联会把它拆成两件，先后顺序也可能排反</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%B6%E9%92%9F%E5%81%8F%E7%A7%BB%E5%92%8C%E5%8E%8B%E7%BC%A9%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%EF%BC%8C%E5%8E%8B%E7%BC%A9%E7%8E%87%E5%8F%AA%E5%8F%96%E5%86%B3%E4%BA%8E%E5%86%85%E5%AE%B9%E9%87%8D%E5%A4%8D%E5%BA%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>只会让日志压缩得更大一些</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BD%AE%E8%BD%AC%E6%8C%89%E5%A4%A9%E6%88%96%E6%8C%89%E5%A4%A7%E5%B0%8F%E8%A7%A6%E5%8F%91%EF%BC%8C%E7%94%A8%E7%9A%84%E6%98%AF%E6%9C%AC%E6%9C%BA%E6%97%B6%E9%97%B4%EF%BC%8C%E8%B7%A8%E6%9C%BA%E5%99%A8%E6%97%B6%E9%92%9F%E4%B8%8D%E5%90%8C%E6%AD%A5%E4%B8%8D%E4%BC%9A%E8%AE%A9%E6%9C%AC%E6%9C%BA%E8%BD%AE%E8%BD%AC%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>会导致日志轮转失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%B6%E9%97%B4%E6%88%B3%E6%98%AF%E5%85%B3%E8%81%94%E7%9A%84%E5%94%AF%E4%B8%80%E9%92%A5%E5%8C%99%EF%BC%8C%E5%AE%83%E5%81%8F%E4%BA%86%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%B0%B1%E5%81%8F%E4%BA%86%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E8%BF%98%E7%89%B9%E5%88%AB%E9%9A%90%E8%94%BD%E2%80%94%E2%80%94%E6%97%A5%E5%BF%97%E5%86%85%E5%AE%B9%E7%9C%8B%E7%9D%80%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%EF%BC%8C%E5%8F%AA%E6%9C%89%E4%BA%A4%E5%8F%89%E6%AF%94%E5%AF%B9%E6%89%8D%E7%9C%8B%E5%BE%97%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>只影响显示格式，不影响分析结论</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="SIEM%20%E9%A1%B9%E7%9B%AE%E5%A4%B1%E8%B4%A5%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%8E%9F%E5%9B%A0%E4%B8%8D%E6%98%AF%E5%B7%A5%E5%85%B7%E4%B8%8D%E8%A1%8C%EF%BC%8C%E6%98%AF%E2%80%9C%E5%AD%97%E6%AE%B5%E6%B2%A1%E7%BB%9F%E4%B8%80%E5%B0%B1%E5%BC%80%E5%A7%8B%E5%86%99%E8%A7%84%E5%88%99%E2%80%9D%E3%80%82%E5%88%A4%E6%96%AD%E5%9C%B0%E5%9F%BA%E6%89%93%E5%A5%BD%E7%9A%84%E6%A0%87%E5%BF%97%E6%9C%89%E4%B8%89%E4%B8%AA%EF%BC%9A%E6%AF%8F%E4%B8%AA%E6%9D%A5%E6%BA%90%E9%83%BD%E6%9C%89%E8%A7%A3%E6%9E%90%E8%A7%84%E5%88%99%E3%80%81%E6%AF%8F%E4%B8%AA%E6%9D%A5%E6%BA%90%E7%9A%84%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E7%8E%87%E8%83%BD%E8%A2%AB%E7%9C%8B%E5%88%B0%E3%80%81%E6%97%B6%E9%97%B4%E5%85%A8%E9%83%A8%E7%BB%9F%E4%B8%80%E5%88%B0%E5%90%8C%E4%B8%80%E6%97%B6%E5%8C%BA%E3%80%82%E8%BF%99%E4%B8%89%E6%9D%A1%E5%88%B0%E4%BD%8D%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%AF%8F%E4%B8%80%E6%9D%A1%E8%A7%84%E5%88%99%E9%83%BD%E8%83%BD%E5%A4%8D%E7%94%A8%E5%90%8C%E4%B8%80%E6%89%B9%E5%AD%97%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个团队第一次搭 SIEM，要从三家云和两百台服务器收日志。第一步做什么最合理？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%A0%BC%E5%BC%8F%E5%92%8C%E6%97%B6%E5%8C%BA%E6%98%AF%E5%9C%B0%E5%9F%BA%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E7%8E%87%E6%98%AF%E5%9C%B0%E5%9F%BA%E7%9A%84%E8%B4%A8%E9%87%8F%E6%8C%87%E6%A0%87%E3%80%82%E5%85%88%E6%8A%8A%E8%BF%99%E4%B8%A4%E4%BB%B6%E4%BA%8B%E5%81%9A%E5%AE%9E%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%8A%A0%E8%A7%84%E5%88%99%E3%80%81%E5%8A%A0%E6%9D%A5%E6%BA%90%E9%83%BD%E6%98%AF%E7%BA%BF%E6%80%A7%E6%88%90%E6%9C%AC%EF%BC%9B%E8%B7%B3%E8%BF%87%E5%AE%83%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%AF%8F%E5%8A%A0%E4%B8%80%E4%B8%AA%E6%9D%A5%E6%BA%90%E9%83%BD%E8%A6%81%E8%BF%94%E5%B7%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>先定统一记录格式和时区，为每个来源写清解析规则，并统计每个来源的解析失败率</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AD%98%E4%B8%8B%E6%9D%A5%E5%8F%AA%E6%98%AF%E2%80%9C%E6%9C%89%E6%95%B0%E6%8D%AE%E2%80%9D%EF%BC%8C%E4%B8%8D%E7%AD%89%E4%BA%8E%E2%80%9C%E8%83%BD%E7%94%A8%E2%80%9D%E3%80%82%E6%B2%A1%E6%9C%89%E7%BB%9F%E4%B8%80%E6%A0%BC%E5%BC%8F%E5%92%8C%E7%B4%A2%E5%BC%95%EF%BC%8C%E5%87%BA%E4%BA%8B%E6%97%B6%E6%9F%A5%E4%B8%8D%E5%8A%A8%EF%BC%9B%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E4%B9%9F%E6%B2%A1%E4%BA%BA%E7%9F%A5%E9%81%93%EF%BC%8C%E7%AD%89%E5%88%B0%E8%A6%81%E7%94%A8%E6%89%8D%E5%8F%91%E7%8E%B0%E6%9F%90%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%9A%84%E6%97%A5%E5%BF%97%E4%B8%80%E7%9B%B4%E6%98%AF%E4%B9%B1%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>先把所有原始日志都存下来，等要用的时候再解析</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B7%A5%E5%85%B7%E8%A7%A3%E5%86%B3%E4%B8%8D%E4%BA%86%E5%AD%97%E6%AE%B5%E4%B8%8D%E7%BB%9F%E4%B8%80%E3%80%81%E6%97%B6%E5%8C%BA%E4%B8%8D%E4%B8%80%E8%87%B4%E3%80%81%E8%A7%A3%E6%9E%90%E8%A7%84%E5%88%99%E6%B2%A1%E4%BA%BA%E7%BB%B4%E6%8A%A4%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82%E6%8D%A2%E5%B7%A5%E5%85%B7%E5%B8%B8%E5%B8%B8%E5%8F%AA%E6%98%AF%E6%8A%8A%E5%90%8C%E6%A0%B7%E7%9A%84%E6%B7%B7%E4%B9%B1%E6%90%AC%E5%88%B0%E6%9B%B4%E8%B4%B5%E7%9A%84%E5%B9%B3%E5%8F%B0%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>直接买最贵的商业 SIEM，工具强就能解决问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%94%B6%E8%AE%A4%E8%AF%81%E6%97%A5%E5%BF%97%E5%B0%B1%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%90%8C%E4%B8%80%E4%BA%8B%E4%BB%B6%E5%9C%A8%20Web%20%E5%B1%82%E5%92%8C%E5%BA%94%E7%94%A8%E5%B1%82%E7%9A%84%E8%A1%A8%E7%8E%B0%EF%BC%8C%E5%85%B3%E8%81%94%E7%9A%84%E4%BB%B7%E5%80%BC%E7%9B%B4%E6%8E%A5%E6%B6%88%E5%A4%B1%EF%BC%9B%E8%80%8C%E4%B8%94%E5%BE%88%E5%A4%9A%E5%85%A5%E4%BE%B5%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BB%A5%E8%AE%A4%E8%AF%81%E5%A4%B1%E8%B4%A5%E5%BC%80%E5%9C%BA%E3%80%82%E8%81%9A%E7%84%A6%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%8F%AA%E7%9C%8B%E4%B8%80%E4%B8%AA%E6%9D%A5%E6%BA%90%E3%80%82">
+        <span class="k">D</span>
+        <span>只收认证日志，其他先不管，聚焦重点</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%91%8A%E8%AD%A6%E7%B3%BB%E7%BB%9F%E7%9A%84%E5%81%A5%E5%BA%B7%E6%8C%87%E6%A0%87%E4%B8%8D%E6%98%AF%E2%80%9C%E6%8A%A5%E4%BA%86%E5%A4%9A%E5%B0%91%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E5%80%BC%E7%8F%AD%E7%9A%84%E4%BA%BA%E6%84%BF%E4%B8%8D%E6%84%BF%E6%84%8F%E7%9C%8B%E2%80%9D%E3%80%82%E4%B8%80%E6%97%A6%E5%87%BA%E7%8E%B0%E2%80%9C%E5%85%88%E9%9D%99%E9%9F%B3%E5%86%8D%E8%AF%B4%E2%80%9D%EF%BC%8C%E8%A7%84%E5%88%99%E5%B0%B1%E5%B7%B2%E7%BB%8F%E5%A4%B1%E5%8E%BB%E4%BD%9C%E7%94%A8%E2%80%94%E2%80%94%E5%AE%83%E8%BF%98%E5%9C%A8%E8%B7%91%EF%BC%8C%E4%BD%86%E6%B2%A1%E4%BA%BA%E5%86%8D%E7%9C%8B%E3%80%82%E4%BF%AE%E5%A4%8D%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E6%8A%BD%E6%A0%B7%E7%9C%8B%E8%BF%99%20400%20%E6%9D%A1%E9%87%8C%E7%9C%9F%E9%97%AE%E9%A2%98%E7%9A%84%E6%AF%94%E4%BE%8B%E3%80%81%E6%89%BE%E5%87%BA%E5%99%AA%E5%A3%B0%E6%9D%A5%E6%BA%90%EF%BC%88%E6%9F%90%E5%8F%B0%E6%89%AB%E6%8F%8F%E5%99%A8%E3%80%81%E6%9F%90%E4%B8%AA%E8%87%AA%E5%8A%A8%E5%8C%96%E8%84%9A%E6%9C%AC%E3%80%81%E6%9F%90%E6%AE%B5%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%EF%BC%89%E3%80%81%E5%8A%A0%E7%99%BD%E5%90%8D%E5%8D%95%E6%88%96%E8%A1%A5%E6%8A%91%E5%88%B6%EF%BC%8C%E6%9C%80%E5%90%8E%E6%89%8D%E8%80%83%E8%99%91%E6%94%B9%E9%98%88%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">值班同事说“这条规则一天报 400 条，我已经把通知关掉了”。最合理的处理是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%B3%E9%80%9A%E7%9F%A5%E8%AF%B4%E6%98%8E%E8%A7%84%E5%88%99%E7%9A%84%E5%89%82%E9%87%8F%E5%B7%B2%E7%BB%8F%E8%B6%85%E6%A0%87%EF%BC%8C%E8%A7%84%E5%88%99%E4%BA%8B%E5%AE%9E%E4%B8%8A%E5%A4%B1%E6%95%88%E4%BA%86%E3%80%82%E5%A4%84%E7%90%86%E6%96%B9%E5%90%91%E6%98%AF%E6%8F%90%E9%AB%98%E4%BF%A1%E5%99%AA%E6%AF%94%EF%BC%88%E8%B0%83%E9%98%88%E5%80%BC%E3%80%81%E5%8A%A0%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%81%E6%94%B9%E6%8A%91%E5%88%B6%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%80%AA%E5%80%BC%E7%8F%AD%E7%9A%84%E4%BA%BA%E4%B8%8D%E7%9C%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>先看这 400 条里有多少是真问题，再调阈值或补抑制，让规则回到“每条都值得看”的水平</span>
+      </button><button class="opt" data-ok="0" data-why="400%20%E6%9D%A1%E5%86%85%E5%AE%B9%E7%9B%B8%E8%BF%91%E7%9A%84%E9%80%9A%E7%9F%A5%EF%BC%8C%E4%BA%BA%E4%B8%80%E5%AE%9A%E4%BC%9A%E5%BF%BD%E7%95%A5%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E5%8F%AF%E9%A2%84%E6%B5%8B%E7%9A%84%E8%A1%8C%E4%B8%BA%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%BA%AA%E5%BE%8B%E9%97%AE%E9%A2%98%E3%80%82%E5%8E%8B%E7%9D%80%E4%BA%BA%E7%9C%8B%EF%BC%8C%E5%8F%AA%E4%BC%9A%E8%AE%A9%E7%9C%9F%E6%94%BB%E5%87%BB%E6%B7%B7%E5%9C%A8%E5%99%AA%E5%A3%B0%E9%87%8C%E8%A2%AB%E4%B8%80%E8%B5%B7%E5%BF%BD%E7%95%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>要求值班同事必须每条都看，这是纪律问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E6%8E%89%E5%B0%B1%E5%BD%BB%E5%BA%95%E4%B8%A7%E5%A4%B1%E5%8F%91%E7%8E%B0%E8%83%BD%E5%8A%9B%EF%BC%8C%E7%AD%89%E4%BA%8E%E4%BB%8E%E4%B8%80%E4%B8%AA%E6%9E%81%E7%AB%AF%E8%B7%B3%E5%88%B0%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%9E%81%E7%AB%AF%E3%80%82%E8%A7%84%E5%88%99%E8%A6%81%E4%BF%AE%EF%BC%8C%E4%B8%8D%E8%A6%81%E6%89%94%E3%80%82">
+        <span class="k">C</span>
+        <span>把规则删掉，反正没用</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A5%E6%8A%A5%E7%9A%84%E5%BB%B6%E8%BF%9F%E5%AF%B9%E7%88%86%E7%A0%B4%E6%9D%A5%E8%AF%B4%E5%A4%AA%E6%85%A2%EF%BC%8C%E5%87%A0%E5%88%86%E9%92%9F%E5%B0%B1%E8%83%BD%E7%8C%9C%E4%B8%AD%E5%BC%B1%E5%8F%A3%E4%BB%A4%E3%80%82%E9%99%8D%E4%BD%8E%E9%A2%91%E6%AC%A1%E8%A6%81%E9%85%8D%E5%A5%97%E6%8F%90%E9%AB%98%E5%8D%95%E6%9D%A1%E5%91%8A%E8%AD%A6%E7%9A%84%E8%B4%A8%E9%87%8F%EF%BC%8C%E5%90%A6%E5%88%99%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%97%AE%E9%A2%98%E6%8E%A8%E8%BF%9F%E4%B8%80%E5%A4%A9%E3%80%82">
+        <span class="k">D</span>
+        <span>把通知改成只发日报，眼不见为净</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22compress%22%5D" data-explain="compress%20%E8%AE%A9%E8%BD%AE%E8%BD%AC%E5%87%BA%E6%9D%A5%E7%9A%84%E6%97%A7%E6%96%87%E4%BB%B6%E7%94%A8%20gzip%20%E5%8E%8B%E8%B5%B7%E6%9D%A5%EF%BC%8C%E6%96%87%E6%9C%AC%E6%97%A5%E5%BF%97%E9%80%9A%E5%B8%B8%E8%83%BD%E5%8E%8B%E5%88%B0%E5%8E%9F%E6%9D%A5%E7%9A%84%E5%8D%81%E5%88%86%E4%B9%8B%E4%B8%80%E5%88%B0%E4%BA%8C%E5%8D%81%E5%88%86%E4%B9%8B%E4%B8%80%E3%80%82%E9%85%8D%E5%A5%97%E5%B8%B8%E5%86%99%20delaycompress%EF%BC%9A%E5%AE%83%E8%AE%A9%E6%9C%80%E8%BF%91%E4%B8%80%E4%BB%BD%E5%85%88%E4%B8%8D%E5%8E%8B%EF%BC%8C%E9%81%BF%E5%85%8D%E8%BF%98%E5%9C%A8%E5%86%99%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%8A%8A%E6%97%A5%E5%BF%97%E5%86%99%E5%9D%8F%E3%80%82%E5%BC%80%E4%BA%86%E5%8E%8B%E7%BC%A9%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%9F%A5%E6%97%A7%E6%97%A5%E5%BF%97%E8%A6%81%E7%94%A8%20zgrep%20%E6%88%96%20zcat%EF%BC%8C%E5%88%AB%E5%86%8D%E7%9B%B4%E6%8E%A5%20grep%20%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%9B%B0%E6%83%91%EF%BC%9A%E6%98%8E%E6%98%8E%E6%9C%89%E6%97%A5%E5%BF%97%EF%BC%8Cgrep%20%E5%8D%B4%E4%BB%80%E4%B9%88%E4%B9%9F%E6%89%BE%E4%B8%8D%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 logrotate 参数，让切下来的历史日志压缩存放。</div>
+  <pre class="ex-code"><code>/var/log/siem/*.log {
+    daily
+    rotate 180
+    ____
+}</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>八个字母，英文“压缩”那个词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Accepted%22%5D" data-explain="Accepted%20%E6%98%AF%20sshd%20%E8%AE%B0%E5%BD%95%E6%88%90%E5%8A%9F%E8%AE%A4%E8%AF%81%E7%9A%84%E5%85%B3%E9%94%AE%E8%AF%8D%EF%BC%8C%E4%B8%A4%E7%A7%8D%E5%B8%B8%E8%A7%81%E5%BD%A2%E5%BC%8F%E6%98%AF%20Accepted%20password%EF%BC%88%E5%8F%A3%E4%BB%A4%E7%99%BB%E5%BD%95%EF%BC%89%E5%92%8C%20Accepted%20publickey%EF%BC%88%E5%AF%86%E9%92%A5%E7%99%BB%E5%BD%95%EF%BC%89%E3%80%82%E5%90%8E%E9%9D%A2%E7%9A%84%20.*%20from%20%24ip%20%E5%86%8D%E6%8E%A5%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%2010.0.0.5%20%E4%B8%8D%E4%BC%9A%E8%AF%AF%E5%8C%B9%E9%85%8D%E5%88%B0%2010.0.0.55%E2%80%94%E2%80%94%E9%82%A3%E4%B8%AA%E5%B0%BE%E9%9A%8F%E7%A9%BA%E6%A0%BC%E6%98%AF%E5%85%B3%E9%94%AE%EF%BC%8C%E5%B0%91%E4%BA%86%E5%AE%83%E5%B0%B1%E4%BC%9A%E6%8A%8A%E5%88%AB%E4%BA%BA%E7%9A%84%E6%88%90%E5%8A%9F%E7%99%BB%E5%BD%95%E7%AE%97%E5%88%B0%E8%BF%99%E4%B8%AA%20IP%20%E5%A4%B4%E4%B8%8A%E3%80%82%E5%86%99%E8%BF%99%E7%B1%BB%E8%B7%A8%E6%97%A5%E5%BF%97%E6%AF%94%E5%AF%B9%E6%97%B6%EF%BC%8C%E8%BE%B9%E7%95%8C%E5%AD%97%E7%AC%A6%E6%AF%94%E6%A8%A1%E5%BC%8F%E6%9C%AC%E8%BA%AB%E6%9B%B4%E5%AE%B9%E6%98%93%E5%87%BA%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全判断“失败之后有没有成功登录”的那半个模式。</div>
+  <pre class="ex-code"><code>if grep -q &quot;____ password for .* from $ip &quot; auth.log; then
+  echo &quot;$ip 有成功登录，要按已失陷处理&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sshd 记录成功登录时用的那个词，和 Failed 相对，首字母大写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%89%E7%A7%8D%E6%A0%BC%E5%BC%8F%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%20sort%EF%BC%8C%E6%8E%92%E7%9A%84%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%9AFeb%20%E5%BC%80%E5%A4%B4%E3%80%81%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%BC%80%E5%A4%B4%E3%80%81%E6%95%B0%E5%AD%97%E5%BC%80%E5%A4%B4%E7%9A%84%E8%A1%8C%E4%BC%9A%E6%8C%89%E5%AD%97%E7%AC%A6%E7%BC%96%E7%A0%81%E4%BA%A4%E9%94%99%EF%BC%8C%E8%B7%9F%E7%9C%9F%E5%AE%9E%E6%97%B6%E9%97%B4%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%85%88%E5%BD%92%E4%B8%80%E5%8C%96%EF%BC%88%E7%BB%9F%E4%B8%80%E5%AD%97%E6%AE%B5%E3%80%81%E7%BB%9F%E4%B8%80%E6%97%B6%E5%8C%BA%E3%80%81%E7%BB%9F%E4%B8%80%20ISO%20%E5%86%99%E6%B3%95%EF%BC%89%EF%BC%8C%E5%86%8D%E6%8E%92%E5%BA%8F%E5%90%88%E5%B9%B6%E3%80%82%E8%BF%99%E4%B8%80%E6%AD%A5%E5%81%9A%E9%94%99%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%89%80%E6%9C%89%E2%80%9C%E5%85%88%E5%A4%B1%E8%B4%A5%E5%90%8E%E6%88%90%E5%8A%9F%E2%80%9D%E7%9A%84%E5%88%A4%E6%96%AD%E9%83%BD%E6%98%AF%E5%9F%BA%E4%BA%8E%E9%94%99%E8%AF%AF%E9%A1%BA%E5%BA%8F%E5%BE%97%E5%87%BA%E7%9A%84%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%8F%AF%E8%83%BD%E6%98%AF%E5%8F%8D%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段想把三份日志拼成时间线，但直接拼完就排序。改好它。</div>
+  <pre class="ex-code"><code># 三份日志拼起来，按时间排好
+cat auth.log app.json access.log | sort &gt; timeline.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 先各自归一化到同一时区同一写法，再排序合并
+bash normalize.sh &gt; /dev/null
+sort events.tsv &gt; timeline.txt
+echo &quot;时间线 $(wc -l &lt; timeline.txt) 条，格式统一为 ISO UTC&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%8F%A5%E6%9C%89%E5%9B%9B%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E6%8A%8A%E6%8E%A8%E6%96%AD%EF%BC%88%E6%8B%BF%E5%88%B0%20root%EF%BC%89%E5%86%99%E6%88%90%E4%BA%8B%E5%AE%9E%EF%BC%8C%E6%97%A5%E5%BF%97%E9%87%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E6%8F%90%E6%9D%83%E8%AE%B0%E5%BD%95%EF%BC%9B%E6%B2%A1%E6%9C%89%E6%97%B6%E9%97%B4%E7%BA%BF%EF%BC%8C%E8%AF%BB%E8%80%85%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9C%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E2%80%9D%EF%BC%9B%E6%B2%A1%E6%9C%89%E6%95%B0%E5%AD%97%EF%BC%8C%E6%97%A0%E6%B3%95%E5%88%A4%E6%96%AD%E8%A7%84%E6%A8%A1%E5%92%8C%E4%B8%A5%E9%87%8D%E7%A8%8B%E5%BA%A6%EF%BC%9B%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E8%83%BD%E6%8C%87%E5%9B%9E%E5%8E%9F%E5%A7%8B%E6%97%A5%E5%BF%97%E7%9A%84%E7%BA%BF%E7%B4%A2%EF%BC%8C%E5%88%AB%E4%BA%BA%E6%97%A0%E6%B3%95%E5%A4%8D%E6%A0%B8%E3%80%82%E5%9B%9B%E6%AE%B5%E5%BC%8F%E5%8A%A0%E8%AF%81%E6%8D%AE%E6%8C%87%E9%92%88%E6%94%B9%E5%AE%8C%EF%BC%8C%E6%AF%8F%E5%8F%A5%E9%83%BD%E8%83%BD%E8%90%BD%E5%88%B0%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%E4%B8%8A%E3%80%82%E8%BF%99%E7%B1%BB%E5%8F%A5%E5%AD%90%E6%9C%80%E5%8D%B1%E9%99%A9%E7%9A%84%E5%9C%B0%E6%96%B9%E6%98%AF%E5%AE%83%E2%80%9C%E5%90%AC%E8%B5%B7%E6%9D%A5%E5%BE%88%E7%A1%AE%E5%AE%9A%E2%80%9D%E2%80%94%E2%80%94%E8%B6%8A%E7%A1%AE%E5%AE%9A%E3%80%81%E8%B6%8A%E6%B2%A1%E6%9C%89%E5%87%BA%E5%A4%84%EF%BC%8C%E8%B6%8A%E5%AE%B9%E6%98%93%E5%9C%A8%E5%A4%8D%E7%9B%98%E6%97%B6%E8%A2%AB%E6%89%93%E5%9B%9E%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份结论把推断写成了事实，也没有任何能指回原始日志的线索。改好它。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;# 结论&quot; &quot;确定是 203.0.113.45 干的，已经拿到 root 权限，建议直接报警。&quot; &gt; conclusion.md</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>{
+  printf '%s\n' &quot;# 认证日志调查结论&quot;
+  printf '%s\n' &quot;## 一、事实&quot;
+  printf '%s\n' &quot;- 02:14:05 到 02:14:31，203.0.113.45 对 oracle 与 backup 失败 6 次（见 events.tsv）&quot;
+  printf '%s\n' &quot;- 02:15:00 同一 IP 用 oracle 登录成功（见 events.tsv 第 7 条）&quot;
+  printf '%s\n' &quot;## 二、影响&quot;
+  printf '%s\n' &quot;- oracle 账号视为已失陷；是否提权需查该账号 02:15 之后的 sudo 记录（推断）&quot;
+  printf '%s\n' &quot;## 三、处置&quot;
+  printf '%s\n' &quot;- 重置口令、吊销会话、封禁来源，随后排查影响范围&quot;
+  printf '%s\n' &quot;## 四、证据与留存&quot;
+  printf '%s\n' &quot;- events.tsv、alert.log 为原始证据，归档保留 180 天&quot;
+} &gt; conclusion.md</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己控制的实验机上采集真实的登录日志，从中找出暴力破解的痕迹，产出一份带时间线、数字和处置清单的结论，并用一条可复跑的规则证明“再发生一次也能被发现”。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的 Linux 实验机（Ubuntu 22.04 虚拟机，或 WSL2），有 sudo 权限，装了 openssh-server。所有测试只针对 127.0.0.1 或你自己那台虚拟机的内网地址，绝不对任何第三方主机尝试登录，也不拿生产环境的日志做实验。安全边界：仅限自己的实验环境 / CTF / 明确授权靶场。不想装 sshd 的话，用第 2 节 demo 里的教学样本 auth.log 跑通全流程，并在报告里写明“本次使用教学样本”。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>定位日志源：确认认证日志在哪（Debian/Ubuntu 是 /var/log/auth.log，RedHat 系是 /var/log/secure），用 journalctl -u ssh 对照一下条数是否一致；记录文件路径、当前大小、时间戳有没有年份。</li><li>造或采日志：在自己的实验机上对自己做几次失败登录（ssh wronguser@127.0.0.1 之类，口令故意输错），再做一次正确登录，然后用 sudo 执行一条无害命令（比如 sudo id），最后看日志里留下了哪些行。只用 127.0.0.1，不碰别的地址。</li><li>归一化：把认证日志写成七字段的 events.tsv（时间|来源|主机|主体|动作|结果|IP），并把解析失败的行数打印出来，目标是 0。</li><li>特征统计：按来源 IP 算失败次数、涉及账号数、首次和末次失败时间；再单独找出“既有失败又有成功”的 IP。</li><li>套规则：用 300 秒窗口、5 次阈值、同 IP 只报一次 + 失败后成功升级，跑出 alert.log；把窗口改成 60 秒再跑一次，记下告警条数的变化。</li><li>写结论：生成 conclusion.md，四段式（事实、影响、处置、证据与留存），事实段的每个时间点都要能在 events.tsv 里找到同一条记录。</li><li>可复现性：把整套脚本再跑一遍，确认告警条数和结论里的数字完全一致；换一份样本再跑，确认规则不会因为文件名或日期变化而失灵。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>events.tsv 存在，且 awk -F'|' 'NF!=7' events.tsv | wc -l 输出 0，同时脚本打印的“解析失败”行数也是 0</span></li><li><input type="checkbox"><span>汇总表里有你实验机真实的失败次数，并且这个数字能和 grep -c 'Failed password' 单独数出来的结果对上（同一份输入、同一个数字）</span></li><li><input type="checkbox"><span>alert.log 里至少有 1 条暴力破解告警，行里带 IP、失败次数和窗口起止时间；如果日志里出现了失败后成功，必须还有一条升级告警；如果本次没有突破，结论里要写明“未出现成功登录”</span></li><li><input type="checkbox"><span>把窗口从 300 秒改成 60 秒后告警条数会变化（通常变多），你能说清变化的原因；这条对比写进报告，作为“窗口在调什么”的证据</span></li><li><input type="checkbox"><span>conclusion.md 有四段，事实段里每个时间点都能在 events.tsv 里找到对应记录；推断部分明确标注为推断</span></li><li><input type="checkbox"><span>归档指纹能复核：sha256sum 重算的结果和 chain.sha256 里的记录一致；把某个归档文件追加一个字节后再校验，能报出“断在哪个文件”</span></li><li><input type="checkbox"><span>报告开头写明日志源路径、采集时间、授权范围（只在自己的实验机 / 仅限 127.0.0.1），且全文不出现任何第三方主机的真实 IP 和账号</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 0) 授权与范围（写进报告开头）：只在自己这台实验机上做，目标固定 127.0.0.1
+uname -a; hostname; id
+
+# 1) 定位日志源
+ls -l /var/log/auth.log /var/log/secure 2&gt;/dev/null
+sudo journalctl -u ssh --no-pager -n 5
+sudo journalctl -u sshd --no-pager -n 5
+
+# 2) 造几次失败登录，再做一次成功登录（仅限本机 127.0.0.1）
+ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no wronguser@127.0.0.1
+ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no &quot;$USER&quot;@127.0.0.1
+sudo id
+
+# 3) 归一化 + 统计（脚本主体见 project 的 solution）
+bash w10.sh
+
+# 4) 单独确认几件事
+awk -F'|' 'NF!=7' events.tsv | wc -l
+awk -F'|' '$6==&quot;deny&quot;{print $7}' events.tsv | sort | uniq -c | sort -rn
+cut -d'|' -f2 events.tsv | sort -u | paste -sd, -
+
+# 5) 规则与结论
+awk -F'|' -f alert.rules events.tsv | tee alert.log
+grep -c '^ALERT' alert.log
+
+# 6) 留存与指纹
+awk '/^[[:space:]]*rotate/{print $2}' retention.conf
+sha256sum archive/*.gz
+
+# 7) 窗口敏感性对比：把 300 改成 60，看告警条数怎么变
+sed 's/300/60/g' alert.rules &gt; alert-60.rules
+awk -F'|' -f alert-60.rules events.tsv | grep -c '^ALERT'</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>日志没出现在 auth.log 里，先分清三种情况：容器里常常只写 stdout，要看 docker logs 或 journalctl；Ubuntu 22.04 的 ssh 服务名是 ssh 而不是 sshd，journalctl -u sshd 会报 unit not found；WSL2 默认没有 systemd 时 journalctl 不可用，直接读 /var/log/auth.log。date -d 报 invalid date，说明你的 date 不认“2026 Feb 12”这种年在前面的顺序，换成“12 Feb 2026”即可。如果实验机上根本没有任何失败登录记录，就用教学样本跑，并在报告里如实写明“本次使用教学样本，未在真实主机上触发失败登录”——不要假装自己跑过。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>认证日志暴力破解调查与告警规则交付</h2></div>
+  <p class="brief">你是值班的安全分析员，早上收到一条报警：一台服务器上有人试了很多次口令。你要在半天内交出一套四件套：归一化后的事件表、能量化的告警规则、一份四段式调查结论，以及一份合规的留存配置加归档指纹。全程只在你自己的实验机或教学样本上做，不碰任何真实业务系统，也不对任何第三方主机尝试登录。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>建 lab_w10 目录，把日志源写进报告：优先用本机真实的 /var/log/auth.log，读不到就回落到教学样本 auth.sample，并在报告里标明用的是哪种</li><li>生成 events.tsv，七列固定为 时间|来源|主机|主体|动作|结果|IP，并且统计解析失败行数（目标是 0）</li><li>输出按来源 IP 的失败汇总：失败次数、涉及账号、首次与末次失败时间，按失败次数倒序</li><li>写一个独立的规则文件 alert.rules（awk），实现 300 秒窗口、5 次阈值、同一 IP 只报一次，以及“失败后成功”升级告警</li><li>生成 investigation.md，四段式：事实、影响、处置、证据与留存；事实段的数字全部由脚本从 events.tsv 算出，不手抄</li><li>写 retention.conf（daily + rotate 180 + compress + dateext + 合理权限），并据此算出留存天数，确认满足不少于六个月</li><li>对归档算链式指纹写入 chain.sha256，并提供一个能复核的检查动作（改一个字节后能报出断在哪）</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先把日志源和采样时间写下来，再动手解析。落地顺序是：确认文件可读 → 看清一行有几个字段 → 才写解析代码；反过来先写代码再调试字段，会浪费大量时间在“为什么取到空值”上。</li><li>归一化脚本写完立刻验证两件事：events.tsv 每行都是 7 列（awk -F'|' 'NF!=7' 应该是 0 行），以及总条数和你单独 grep 出来的对数一致。这两个数字对不上，后面全是白做。</li><li>统计部分先只做“按 IP 计失败次数”这一件事，跑通再往里加“账号数”和“时间跨度”。每一步加完都 cat 一眼输出，别攒到最后一起看。</li><li>规则先写成最简单的版本（只做阈值计数），确认能报出那一条，再加窗口、加抑制、加升级。加一层就回放一次，这样一旦告警条数变了，你立刻知道是哪一层造成的。</li><li>结论最后写，但四段骨架先搭好。事实段的每个数字都用 $(...) 现算，不复制粘贴——手抄的数字在改完脚本之后必然过期，而报告一旦和脚本不一致，这份报告就废了。</li><li>收尾做两件事：把窗口改成 60 秒再跑一遍，把告警条数的变化写进报告（证明你理解窗口在调什么）；再复核一次指纹链，确认改了字节之后能报出断点。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=lab_w10
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 日志源：能读本机真实日志就用真的，否则用教学样本
+#    TODO 把 auth.sample 的 11 行内容写在下面这个 heredoc 里（见 lab 的样本）
+cat &gt; auth.sample &lt;&lt;'EOF'
+TODO: 粘贴教学样本
+EOF
+SRC=/var/log/auth.log
+if [ -r &quot;$SRC&quot; ]; then echo &quot;日志源: $SRC&quot;; else SRC=auth.sample; echo &quot;日志源: auth.sample&quot;; fi
+
+# 2) 归一化：TODO 用 while read 逐行解析，输出 时间|来源|主机|主体|动作|结果|IP
+#    要点：date -d 补年份、invalid user 前缀要吃掉、解析失败要计数
+: &gt; events.raw
+bad=0
+# TODO: while read -r mon day clock host prog msg; do ... done &lt; &quot;$SRC&quot;
+sort events.raw &gt; events.tsv
+rm -f events.raw
+echo &quot;解析失败 $bad 行，共 $(grep -c . events.tsv) 条事件&quot;
+
+# 3) 汇总：TODO 按 IP 统计失败次数、账号、首末时间
+
+# 4) 规则：TODO 写 alert.rules（awk 函数 sec + 窗口 + 阈值 + 抑制 + 升级）
+#    TODO awk -F'|' -f alert.rules events.tsv | tee alert.log
+
+# 5) 结论：TODO 生成 investigation.md 四段，数字全部用 $(...) 现算
+
+# 6) 留存：TODO 写 retention.conf，算出保留天数并确认够六个月
+
+# 7) 指纹：TODO 归档 events.tsv，算链式指纹写入 chain.sha256，并写一个 check 动作
+
+# 8) 自检：TODO 打印 events.tsv 列数异常行数、告警条数、结论小节数、指纹条数</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=lab_w10
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT&quot;; cd &quot;$ROOT&quot; || exit 1
+
+cat &gt; auth.sample &lt;&lt;'EOF'
+Feb 12 02:14:05 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53210 ssh2
+Feb 12 02:14:09 lab-ubuntu sshd[2040]: Failed password for oracle from 203.0.113.45 port 53214 ssh2
+Feb 12 02:14:14 lab-ubuntu sshd[2041]: Failed password for oracle from 203.0.113.45 port 53220 ssh2
+Feb 12 02:14:20 lab-ubuntu sshd[2041]: Failed password for oracle from 203.0.113.45 port 53226 ssh2
+Feb 12 02:14:26 lab-ubuntu sshd[2042]: Failed password for invalid user backup from 203.0.113.45 port 53230 ssh2
+Feb 12 02:14:31 lab-ubuntu sshd[2042]: Failed password for oracle from 203.0.113.45 port 53236 ssh2
+Feb 12 02:15:00 lab-ubuntu sshd[2050]: Accepted password for oracle from 203.0.113.45 port 53240 ssh2
+Feb 12 08:02:11 lab-ubuntu sshd[1155]: Accepted password for zhang from 192.168.56.10 port 51422 ssh2
+Feb 12 14:07:33 lab-ubuntu sshd[1301]: Invalid user admin from 198.51.100.7 port 44120
+Feb 12 14:07:33 lab-ubuntu sshd[1301]: Failed password for invalid user admin from 198.51.100.7 port 44120 ssh2
+Feb 12 14:08:02 lab-ubuntu sshd[1301]: Failed password for invalid user test from 198.51.100.7 port 44122 ssh2
+EOF
+
+SRC=/var/log/auth.log
+if [ -r &quot;$SRC&quot; ]; then echo &quot;日志源: $SRC（本机真实日志）&quot;; else SRC=auth.sample; echo &quot;日志源: auth.sample（教学样本）&quot;; fi
+
+: &gt; events.raw
+bad=0
+while read -r mon day clock host prog msg; do
+  case &quot;$msg&quot; in
+    *&quot;Failed password&quot;*|*&quot;Accepted&quot;*) ;;
+    *) continue ;;
+  esac
+  case &quot;$msg&quot; in
+    *&quot;Accepted&quot;*) res=allow ;;
+    *) res=deny ;;
+  esac
+  ts=$(date -d &quot;$day $mon 2026 $clock&quot; +%Y-%m-%dT%H:%M:%S 2&gt;/dev/null)
+  prog=${prog%:}; prog=${prog%%[*}
+  user=${msg#* for }; user=${user%% from *}; user=${user#invalid user }
+  ip=${msg#* from }; ip=${ip%% *}
+  if [ -z &quot;$ts&quot; ] || [ -z &quot;$user&quot; ] || [ -z &quot;$ip&quot; ]; then bad=$((bad+1)); continue; fi
+  printf '%s|%s|%s|%s|login|%s|%s\n' &quot;$ts&quot; &quot;$prog&quot; &quot;$host&quot; &quot;$user&quot; &quot;$res&quot; &quot;$ip&quot; &gt;&gt; events.raw
+done &lt; &quot;$SRC&quot;
+sort events.raw &gt; events.tsv
+rm -f events.raw
+echo &quot;解析失败 $bad 行，共 $(grep -c . events.tsv) 条事件&quot;
+
+echo &quot;== 按来源 IP 汇总（只看失败） ==&quot;
+awk -F'|' '$6==&quot;deny&quot;{print $7}' events.tsv | sort | uniq -c | sort -rn | while read -r n ip; do
+  accts=$(awk -F'|' -v t=&quot;$ip&quot; '$6==&quot;deny&quot;&amp;&amp;$7==t{print $4}' events.tsv | sort -u | paste -sd, -)
+  first=$(awk -F'|' -v t=&quot;$ip&quot; '$6==&quot;deny&quot;&amp;&amp;$7==t{print $1}' events.tsv | sort | head -1)
+  last=$(awk -F'|' -v t=&quot;$ip&quot; '$6==&quot;deny&quot;&amp;&amp;$7==t{print $1}' events.tsv | sort | tail -1)
+  printf '%-15s 失败 %s 次  账号[%s]  %s→%s\n' &quot;$ip&quot; &quot;$n&quot; &quot;$accts&quot; &quot;$first&quot; &quot;$last&quot;
+done
+
+cat &gt; alert.rules &lt;&lt;'AWK'
+function sec(t,  a) { split(t,a,&quot;:&quot;); return a[1]*3600+a[2]*60+a[3] }
+{
+  ip=$7; t=sec(substr($1,12,8))
+  if ($6==&quot;deny&quot;) {
+    if (!(ip in wstart) || t-wstart[ip] &gt; 300) { wstart[ip]=t; wsstr[ip]=substr($1,12,8); cnt[ip]=0; delete ac }
+    cnt[ip]++
+    ac[ip&quot;|&quot;$4]=1
+    if (cnt[ip]&gt;=5 &amp;&amp; !(ip in alerted)) {
+      alerted[ip]=1; nalert++
+      na=0; for (k in ac) { split(k,p,&quot;|&quot;); if (p[1]==ip) na++ }
+      printf &quot;ALERT 暴力破解 ip=%s 失败%d次 涉及账号%d个 窗口 %s→%s\n&quot;, ip, cnt[ip], na, wsstr[ip], substr($1,12,8)
+    } else if (ip in alerted) sup++
+  } else if (ip in alerted) {
+    nalert++
+    printf &quot;ALERT 失败后成功 ip=%s 账号=%s 时间=%s\n&quot;, ip, $4, substr($1,12,8)
+  }
+}
+END { printf &quot;合计 告警 %d 条，抑制重复 %d 条\n&quot;, nalert+0, sup+0 }
+AWK
+
+awk -F'|' -f alert.rules events.tsv &gt; alert.log
+cat alert.log
+
+n=$(grep -c '^ALERT' alert.log)
+ip=$(awk '/暴力破解/{print $3}' alert.log | cut -d'=' -f2)
+win=$(awk '/暴力破解/{print $7}' alert.log)
+acct=$(awk '/失败后成功/{print $4}' alert.log | cut -d'=' -f2)
+at=$(awk '/失败后成功/{print $5}' alert.log | cut -d'=' -f2)
+deny=$(awk -F'|' '$6==&quot;deny&quot;' events.tsv | grep -c .)
+acctn=$(awk -F'|' -v t=&quot;$ip&quot; '$6==&quot;deny&quot;&amp;&amp;$7==t{print $4}' events.tsv | sort -u | paste -sd, -)
+other=$(awk -F'|' '{if($6==&quot;deny&quot;)d[$7]=1; if($6==&quot;allow&quot;)a[$7]=1} END{for(i in d) if(!(i in a)) printf &quot;%s &quot;, i}' events.tsv | sed 's/ *$//')
+
+cat &gt; investigation.md &lt;&lt;EOF
+# 认证日志暴力破解调查结论
+
+## 一、事实（日志能直接证明的部分）
+- 日志源: $SRC，归一化后共 $(grep -c . events.tsv) 条登录事件，解析失败 $bad 行
+- 失败事件 $deny 次，最集中的来源是 $ip，涉及账号 $acctn
+- 该 IP 在 $win 内连续失败，随后 $at 用 $acct 登录成功
+- 只有失败、没有成功的来源: $other
+
+## 二、影响
+- $acct 账号视为已失陷：攻击者已取得这台主机上的普通用户立足点
+- 需排查 $at 之后的 sudo、新建账号、计划任务与对外连接
+
+## 三、处置
+- 立即重置 $acct 口令，吊销 $ip 的全部会话
+- 在边界封禁 $ip，保留封禁前后的日志备查
+- 开启登录失败锁定与二次验证，口令改为 12 位以上随机串
+- 对 $other 一并封禁，并核查它与其他资产有没有同类试探
+
+## 四、证据与留存
+- 原始日志未改动，events.tsv 与 alert.log 是一手证据
+- 按 retention.conf 每日轮转、保留 180 天（不少于六个月）
+- 归档指纹见 chain.sha256，链式校验能发现中间被改
+EOF
+
+cat &gt; retention.conf &lt;&lt;'EOF'
+/var/log/siem/*.log {
+    daily
+    rotate 180
+    compress
+    delaycompress
+    missingok
+    notifempty
+    dateext
+    create 0640 syslog adm
+}
+EOF
+r=$(awk '/^[[:space:]]*rotate/{print $2}' retention.conf)
+echo &quot;留存: ${r} 天，约 $((r/30)) 个月&quot;
+
+mkdir -p archive
+cp events.tsv archive/events-2026-02-12.tsv
+gzip -n -f archive/events-2026-02-12.tsv
+prev=$(printf '' | sha256sum | cut -d' ' -f1)
+: &gt; chain.sha256
+for f in $(ls archive/*.gz | sort); do
+  cur=$( { cat &quot;$f&quot;; printf '%s' &quot;$prev&quot;; } | sha256sum | cut -d' ' -f1 )
+  printf '%s  %s\n' &quot;$cur&quot; &quot;$f&quot; &gt;&gt; chain.sha256
+  prev=$cur
+done
+echo &quot;归档指纹: $(wc -l &lt; chain.sha256) 条&quot;
+
+echo &quot;== 交付自检 ==&quot;
+echo &quot;events.tsv 列数不是 7 的行: $(awk -F'|' 'NF!=7' events.tsv | wc -l)&quot;
+echo &quot;告警条数: $n&quot;
+echo &quot;结论小节: $(grep -c '^## ' investigation.md)&quot;
+echo &quot;指纹条数: $(wc -l &lt; chain.sha256)&quot;
+echo &quot;文件: $(ls | tr '\n' ' ')&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完不报错，开头打印日志源（真实日志或教学样本）；若用样本，investigation.md 里也写明了这一点</span></li><li><input type="checkbox"><span>events.tsv 每行 7 列，awk -F'|' 'NF!=7' 输出 0 行，并且“解析失败 0 行”</span></li><li><input type="checkbox"><span>按 IP 的汇总表里，失败次数最多的来源排第一，且带账号列表与首末失败时间</span></li><li><input type="checkbox"><span>alert.log 里恰好 2 条 ALERT（一条暴力破解、一条失败后成功）加 1 条合计行，合计行写明抑制了多少条重复</span></li><li><input type="checkbox"><span>investigation.md 有 4 个小节，事实段的每个数字都能在 events.tsv / alert.log 里对上；推断部分明确标注为推断</span></li><li><input type="checkbox"><span>retention.conf 算出的留存天数不少于 180 天，chain.sha256 有 1 条以上指纹，且改一个字节后校验能报出断点</span></li><li><input type="checkbox"><span>脚本连续跑两遍，输出完全一致（可复现）；把窗口 300 改成 60 后告警条数会变化，这个变化能解释清楚</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 alert.rules 扩成“密码喷洒”检测：同一 IP 在 600 秒内涉及不同账号数达到 10 个就告警，并让它在样本里报出 198.51.100.7</li><li>给 events.tsv 加一列“是否来自内网段”，用 awk 判断 IP 前两段是否属于 192.168/10./172.16-31，再用它区分内网横向与外网爆破，把结论里的影响判断写细一层</li><li>写一个 replay.sh：接受一个日志文件当参数，跑完全流程并输出“告警条数/失败总数/来源个数”三个数字，然后用三份不同样本各跑一次，确认规则不会因为文件名或日期变化而失灵</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/security/index.html">← 安全基础目录</a>
+      <a class="btn btn-secondary" href="W09.html">← 第 9 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="W11.html">第 11 课：事件响应流程 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

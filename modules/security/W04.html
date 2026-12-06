@@ -1,0 +1,1614 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对称/非对称与 PKI · 安全基础 · 璃月实验室</title>
+<meta name="description" content="用 openssl 亲手加密一份数据、签一个包、搭一条证书链，再把「证书校验失败」从一串报错翻译成人话。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="W04" data-module="security" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html" selected>6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/security/index.html">安全基础</a><span>/</span><span>第 4 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">51</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff4b4b">安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>对称/非对称与 PKI</h1>
+    <p class="tagline">用 openssl 亲手加密一份数据、签一个包、搭一条证书链，再把「证书校验失败」从一串报错翻译成人话。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">51 道练习</span>
+      <span class="pill green">项目：plan.sh：给三个数据场景出一份可执行的加密方案评审单</span>
+      <span class="pill">学完 W01–W03（安全心智与威胁模型、哈希与口令存储、端口扫描与服务识别），会用 Linux 终端做管道、重定向和 if 判断，装好 openssl（1.1.1 以上，建议 3.x）。不需要会写密码学代码。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 openssl 完成 AES 加解密，说清为什么对称加密的真难题是密钥分发而不是算法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能生成 RSA 与 ECC 密钥、签名并验签，看懂密钥长度、签名长度与安全强度之间的关系</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能自己搭出 root → intermediate → leaf 三级证书链，并用 openssl verify 与 s_client 验证它</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能读懂 verify 的错误码（9/10/18/19/20/21/62/64）与 depth，按固定顺序排查证书校验失败</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能为落盘、传输、签名三个场景各选一套方案，并说明密钥怎么来、失败时怎么办</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>对称加密：一把钥匙锁两边，难题全在分发</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>cd &quot;$(mktemp -d)&quot;
+printf 'card=4111111111111111\namount=199\n' &gt; plain.txt
+openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in plain.txt -out cipher.bin -pass pass:hunter2
+echo &quot;cipher_bytes=$(wc -c &lt; cipher.bin)&quot;
+printf 'magic='; head -c 8 cipher.bin; echo
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in cipher.bin -out dec.bin -pass pass:wrong 2&gt;/dev/null
+echo &quot;wrong_pass_rc=$?&quot;
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in cipher.bin -pass pass:hunter2 2&gt;/dev/null
+echo &quot;right_pass_rc=$?&quot;
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>cipher_bytes=64
+magic=Salted__
+wrong_pass_rc=1
+card=4111111111111111
+amount=199
+right_pass_rc=0</code></div>
+  </div></div>
+  
+  <p class="prose">加密要解决的是机密性（confidentiality）：数据还是那些数据，但除了我和我允许的人，谁都看不出内容。对称加密是其中最直白的一类——加密和解密用同一把密钥（key，就是一串够长、猜不出来的随机字节），锁门和开门是同一把钥匙。</p>
+    <p class="prose">现在的主流算法是 AES（Advanced Encryption Standard，高级加密标准）。它属于分组密码（block cipher）：把数据切成固定 16 字节一块，一块一块地算。密钥可以是 128、192 或 256 位，256 位就是 32 字节。位数越长越难暴力猜，代价只是一点点速度，今天没有理由不用 256。</p>
+    <p class="prose">分组密码只规定「怎么算一块」，实际使用还要选模式（mode，把很多块串成一条数据的规则）。ECB 最省事，但相同的明文块会产生相同的密文块，一张图片加密后仍能看出轮廓，等于白加密。CBC 用一个叫 IV（initialization vector，初始化向量）的随机值把第一块搅乱，之后逐块链接。GCM 更进一步：它在加密的同时生成一个校验标签，密文被改过一个字节，解密就直接失败——这种「加密与校验一体」的模式叫 AEAD（Authenticated Encryption with Associated Data，带认证的加密）。</p>
+    <p class="prose">数据长度不会总是 16 的整数倍，所以要填充（padding）：PKCS#7 规定缺几个字节就补几个「等于缺数」的字节。很多实现靠「填充对不对」来判断口令是否错误，这带来一个真实的历史教训：只要攻击者能反复区分「填充错」和「填充对」，他就能一个字节一个字节地把明文推出来，这类攻击叫 padding oracle。今天正确的做法是用 AEAD，或者先加密再做一次 MAC 校验。</p>
+    <p class="prose">人给的是口令，不是密钥。口令通常又短又能猜，不能直接当 AES 密钥用，于是需要 KDF（key derivation function，密钥派生函数）：PBKDF2 把口令加上随机盐（salt，一段随机数，让相同口令生成不同密钥），再迭代几十万次算出密钥。盐不需要保密，和密文存在一起就行；openssl enc 生成的密文头部那 8 个字节 Salted__ 就表示「后面跟着盐」。</p>
+    <p class="prose">到这里对称加密本身没问题，真正的麻烦是钥匙怎么送到对方手里，这叫密钥分发问题。两个人通信要一把共享密钥，那这把钥匙第一次怎么送？走网络可能被监听，写在邮件里等于公开，U 盘递送又覆盖不了规模。数量同样吓人：n 个人两两之间都要独立的钥匙，总数是 n(n-1)/2，10 个人 45 把，100 个人 4950 把。钥匙还要轮换、作废、审计。算法是公开的、数学是稳的，麻烦全在密钥管理。</p>
+    <p class="prose">这也是 TLS 不直接用对称加密起步、也不用非对称加密搬全部数据的原因：非对称运算慢，能处理的数据还有长度上限。真实做法是混合加密——先用非对称把一把临时对称密钥安全送到对面，之后整段会话都用 AES 这类对称算法跑。密钥分发问题是被非对称解决的，不是被更长的 AES 密钥解决的。</p>
+    <p class="prose">最后说清对称加密不解决什么。它保证「别人看不到」，但不保证「是谁发的」：共享同一把密钥的两个人都能造出一模一样的密文，第三方无法分辨是谁写的。要证明来源，需要一种只有一方能生成、其他人都能验证的东西——那是下一节的签名。</p>
+    <p class="prose">实操上今天必须守住几条：不要用 ECB；不要复用 IV 或 nonce；口令一定要 -pbkdf2 加盐迭代，别用 -nosalt；openssl enc 这个子命令根本不支持 AEAD（-aes-256-gcm 会直接报错），要 AEAD 就用库函数或 cms、age、gpg 这类工具；不要靠解密报错判断口令对不对，那正是 padding oracle 的入口。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对称加密用同一把密钥，AES 是主流算法，密钥长度 128/192/256 位</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>分组密码要配模式：ECB 会暴露结构，CBC 需要随机 IV，GCM 同时给加密与校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>口令不等于密钥，要用 PBKDF2 这类 KDF 加盐迭代派生</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>密文头部的 Salted__ 表示用了盐，解密要用同一个口令和同一套参数</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对称加密的真难题是密钥分发：n 人两两通信需要 n(n-1)/2 把钥匙</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>靠填充报错判断口令对错会泄露信息，真实系统用 AEAD 或先加密再 MAC</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对称加密不提供来源证明，谁持有密钥谁都能加密</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="bytes%3D32%0Amagic%3DSalted__" data-explain="11%20%E5%AD%97%E8%8A%82%E6%98%8E%E6%96%87%E6%8C%89%20PKCS%237%20%E8%A1%A5%205%20%E4%B8%AA%E5%AD%97%E8%8A%82%E5%87%91%E6%BB%A1%2016%20%E5%AD%97%E8%8A%82%E4%B8%80%E5%9D%97%EF%BC%8C%E5%86%8D%E5%8A%A0%2016%20%E5%AD%97%E8%8A%82%E7%9B%90%E5%A4%B4%E9%83%A8%EF%BC%8C%E5%85%B1%2032%20%E5%AD%97%E8%8A%82%E3%80%82%E5%A4%B4%E9%83%A8%20ASCII%20%E5%B0%B1%E6%98%AF%20Salted__%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E5%90%8E%E9%9D%A2%E8%B7%9F%E7%9D%80%E7%9B%90%EF%BC%8C%E8%AF%B7%E7%94%A8%E5%8F%A3%E4%BB%A4%E5%8A%A0%E7%9B%90%E6%B4%BE%E7%94%9F%E5%AF%86%E9%92%A5%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%E5%AE%83%E5%B0%B1%E7%9F%A5%E9%81%93%EF%BC%9A%E8%A7%A3%E5%AF%86%E5%BF%85%E9%A1%BB%E6%8F%90%E4%BE%9B%E5%90%8C%E4%B8%80%E4%B8%AA%E5%8F%A3%E4%BB%A4%EF%BC%8C%E8%80%8C%E4%B8%94%E5%8F%82%E6%95%B0%EF%BC%88%E8%BF%AD%E4%BB%A3%E6%AC%A1%E6%95%B0%E3%80%81%E6%91%98%E8%A6%81%EF%BC%89%E4%B9%9F%E8%A6%81%E5%AF%B9%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给一段 11 字节（user=alice 加一个换行）的明文用带盐的 AES-256-CBC 加密，密文一共多少字节？头部那 8 个字符是什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf 'user=alice\n' &gt; p.txt
+openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -in p.txt -out p.enc -pass pass:lab
+echo &quot;bytes=$(wc -c &lt; p.enc)&quot;
+printf 'magic='; head -c 8 p.enc; echo</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>16 字节的 salt 头部 + 把明文补到 16 的整数倍的填充。11 字节补到 16 字节。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%9D%9E%E5%AF%B9%E7%A7%B0%E7%AE%97%E6%B3%95%E7%9A%84%E5%AE%9A%E4%BD%8D%E6%98%AF%E3%80%8C%E8%A7%A3%E5%86%B3%E5%AF%86%E9%92%A5%E5%88%86%E5%8F%91%E5%92%8C%E8%BA%AB%E4%BB%BD%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%90%AC%E6%95%B0%E6%8D%AE%E3%80%8D%E3%80%82%E4%B8%80%E6%AC%A1%20RSA%20%E8%BF%90%E7%AE%97%E5%8F%AA%E8%83%BD%E5%A4%84%E7%90%86%E5%87%A0%E7%99%BE%E5%AD%97%E8%8A%82%EF%BC%8C%E8%BF%98%E8%A6%81%E5%81%9A%E6%A8%A1%E5%B9%82%E8%BF%90%E7%AE%97%EF%BC%8C%E6%AF%94%20AES%20%E6%85%A2%E5%87%A0%E4%B8%AA%E6%95%B0%E9%87%8F%E7%BA%A7%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%9F%E5%AE%9E%E5%8D%8F%E8%AE%AE%E9%83%BD%E6%98%AF%E6%B7%B7%E5%90%88%E5%8A%A0%E5%AF%86%EF%BC%9A%E9%9D%9E%E5%AF%B9%E7%A7%B0%E6%8A%8A%E4%B8%80%E6%8A%8A%E4%B8%B4%E6%97%B6%E5%AF%B9%E7%A7%B0%E5%AF%86%E9%92%A5%E5%AE%89%E5%85%A8%E9%80%81%E5%88%B0%E5%AF%B9%E9%9D%A2%EF%BC%8C%E4%B9%8B%E5%90%8E%E6%89%80%E6%9C%89%E6%95%B0%E6%8D%AE%E7%94%A8%20AES-GCM%20%E4%B9%8B%E7%B1%BB%E8%B7%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">TLS 用对称算法传输应用数据，而不是把整段数据交给 RSA 加密，主要原因是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ARSA-2048%20%E7%94%A8%20PKCS%231%20v1.5%20%E5%A1%AB%E5%85%85%E6%9C%80%E5%A4%9A%20245%20%E5%AD%97%E8%8A%82%EF%BC%8C%E7%94%A8%20OAEP-SHA256%20%E5%8F%AA%E6%9C%89%20190%20%E5%AD%97%E8%8A%82%EF%BC%8C%E9%80%9F%E5%BA%A6%E8%BF%98%E6%AF%94%20AES%20%E6%85%A2%E5%87%A0%E4%B8%AA%E6%95%B0%E9%87%8F%E7%BA%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>RSA 太慢，而且一次能加密的数据有硬上限，只适合用来协商/包裹对称密钥</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9ARSA-2048%20%E7%9B%AE%E5%89%8D%E6%B2%A1%E6%9C%89%E8%A2%AB%E5%AE%9E%E9%99%85%E6%94%BB%E7%A0%B4%EF%BC%8C%E9%97%AE%E9%A2%98%E5%9C%A8%E6%80%A7%E8%83%BD%E5%92%8C%E9%95%BF%E5%BA%A6%E4%B8%8A%E9%99%90%EF%BC%8C%E4%B8%8D%E5%9C%A8%E5%AE%89%E5%85%A8%E6%80%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>RSA 已经被攻破，只有对称算法是安全的</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E9%9A%8F%E6%9C%BA%E6%80%A7%E6%9D%A5%E8%87%AA%E5%AF%86%E9%92%A5%E7%94%9F%E6%88%90%EF%BC%8C%E4%B8%8E%E7%94%A8%E5%93%AA%E7%A7%8D%E7%AE%97%E6%B3%95%E6%97%A0%E5%85%B3%EF%BC%9BRSA%20%E7%94%A8%E7%9A%84%E4%B9%9F%E6%98%AF%E9%9A%8F%E6%9C%BA%E5%AF%86%E9%92%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>因为对称密钥的随机性更好，密文更难分析</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%BD%93%E7%84%B6%E8%83%BD%E5%81%9A%E9%9D%9E%E5%AF%B9%E7%A7%B0%E8%BF%90%E7%AE%97%E2%80%94%E2%80%94mTLS%20%E9%87%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B9%9F%E8%A6%81%E5%87%BA%E7%A4%BA%E8%AF%81%E4%B9%A6%E3%80%81%E5%81%9A%E7%AD%BE%E5%90%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>因为只有服务器端能做非对称运算，客户端做不了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-pbkdf2%22%5D" data-explain="-pbkdf2%20%E8%AE%A9%20openssl%20%E7%94%A8%20PBKDF2%20%E4%BB%8E%E5%8F%A3%E4%BB%A4%E6%B4%BE%E7%94%9F%E5%AF%86%E9%92%A5%EF%BC%8C%E9%85%8D%E5%90%88%20-salt%20%E7%94%9F%E6%88%90%E9%9A%8F%E6%9C%BA%E7%9B%90%E3%80%81-iter%20%E6%8C%87%E5%AE%9A%E8%BF%AD%E4%BB%A3%E6%AC%A1%E6%95%B0%E3%80%82%E4%B8%8D%E5%86%99%20-pbkdf2%20%E6%97%B6%E8%80%81%E7%89%88%E6%9C%AC%E4%BC%9A%E9%80%80%E5%8C%96%E6%88%90%E4%B8%80%E6%AC%A1%E6%80%A7%20MD5%20%E6%B4%BE%E7%94%9F%EF%BC%8C%E7%9B%90%E5%86%8D%E9%9A%8F%E6%9C%BA%E4%B9%9F%E6%8C%A1%E4%B8%8D%E4%BD%8F%E9%92%88%E5%AF%B9%E5%8F%A3%E4%BB%A4%E7%9A%84%E5%BF%AB%E9%80%9F%E7%88%86%E7%A0%B4%E3%80%82-iter%20200000%20%E6%98%AF%E4%BB%8A%E5%A4%A9%E7%9A%84%E4%B8%8B%E9%99%90%E7%BA%A7%E5%88%AB%EF%BC%8C%E7%9B%AE%E7%9A%84%E5%B0%B1%E6%98%AF%E8%AE%A9%E6%AF%8F%E6%AC%A1%E7%8C%9C%E6%B5%8B%E9%83%BD%E5%8F%98%E8%B4%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令要给口令派生加上盐和迭代（PBKDF2），横线处填 openssl enc 的选项。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf 'amount=199\n' &gt; p.txt
+openssl enc -aes-256-cbc ____ -iter 200000 -salt -in p.txt -out p.enc -pass pass:lab</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>选项名就是 PBKDF2 的小写，前面一个短横。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="rc%3D1%0A0" data-explain="%E9%94%99%E8%AF%AF%E5%8F%A3%E4%BB%A4%E6%B4%BE%E7%94%9F%E5%87%BA%E7%9A%84%E5%AF%86%E9%92%A5%E4%B8%8D%E5%AF%B9%EF%BC%8C%E8%A7%A3%E5%87%BA%E6%9D%A5%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E5%88%86%E7%BB%84%E5%A1%AB%E5%85%85%E4%B8%8D%E5%90%88%E6%B3%95%EF%BC%8Copenssl%20%E6%8A%A5%20bad%20decrypt%20%E5%B9%B6%E4%BB%A5%20rc%3D1%20%E9%80%80%E5%87%BA%E3%80%82%E8%A6%81%E7%95%99%E6%84%8F%E4%B8%A4%E7%82%B9%EF%BC%9A%E4%B8%80%E6%98%AF%20rc%3D1%20%E6%98%AF%E9%9D%A0%E5%A1%AB%E5%85%85%E5%88%A4%E6%96%AD%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E7%90%86%E8%AE%BA%E4%B8%8A%E5%AD%98%E5%9C%A8%201%2F256%20%E7%9A%84%E6%A6%82%E7%8E%87%E5%A1%AB%E5%85%85%E7%A2%B0%E5%B7%A7%E5%90%88%E6%B3%95%E3%80%81%E8%A7%A3%E5%87%BA%E4%B8%80%E5%A0%86%E5%9E%83%E5%9C%BE%E5%8D%B4%E8%BF%94%E5%9B%9E%200%EF%BC%9B%E4%BA%8C%E6%98%AF%20out.txt%20%E4%BE%9D%E7%84%B6%E8%A2%AB%E5%88%9B%E5%BB%BA%E4%BA%86%EF%BC%8C%E8%BF%99%E9%87%8C%E6%89%93%E5%8D%B0%E7%9A%84%200%20%E8%AF%B4%E6%98%8E%E5%AE%83%E6%98%AF%E4%B8%AA%E7%A9%BA%E6%96%87%E4%BB%B6%E2%80%94%E2%80%94%E4%B8%80%E6%97%A6%E5%A1%AB%E5%85%85%E7%A2%B0%E5%B7%A7%E5%90%88%E6%B3%95%EF%BC%8C%E5%90%8C%E6%A0%B7%E7%9A%84%E6%96%87%E4%BB%B6%E5%90%8D%E4%B8%8B%E5%B0%B1%E4%BC%9A%E6%98%AF%E4%B8%80%E5%A0%86%E4%B9%B1%E7%A0%81%E3%80%82%E6%89%80%E4%BB%A5%E8%84%9A%E6%9C%AC%E5%BF%85%E9%A1%BB%E9%9D%A0%E9%80%80%E5%87%BA%E7%A0%81%E5%88%A4%E6%96%AD%EF%BC%8C%E6%97%A2%E4%B8%8D%E8%83%BD%E7%9C%8B%E6%96%87%E4%BB%B6%E6%98%AF%E5%90%A6%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%83%BD%E7%9C%8B%E5%A4%A7%E5%B0%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用正确口令加密、用错误口令解密，脚本会打印什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+echo 'amount=199' &gt; p.txt
+openssl enc -aes-256-cbc -pbkdf2 -salt -in p.txt -out p.enc -pass pass:right 2&gt;/dev/null
+openssl enc -d -aes-256-cbc -pbkdf2 -in p.enc -out out.txt -pass pass:wrong 2&gt;/dev/null
+echo &quot;rc=$?&quot;
+wc -c &lt; out.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>解密的退出码非 0 时说明填充校验没过；注意 out.txt 仍然会被创建。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AF%B9%E7%A7%B0%E5%8A%A0%E5%AF%86%E8%A6%81%E6%B1%82%E5%8F%8C%E6%96%B9%E5%85%B1%E4%BA%AB%E5%90%8C%E4%B8%80%E6%8A%8A%E5%AF%86%E9%92%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AF%86%E9%92%A5%E6%95%B0%E7%AD%89%E4%BA%8E%E3%80%8C%E6%97%A0%E5%BA%8F%E5%AF%B9%E6%95%B0%E3%80%8D%EF%BC%9An(n-1)%2F2%E3%80%8210%20%E4%BA%BA%2045%20%E6%8A%8A%EF%BC%8C100%20%E4%BA%BA%204950%20%E6%8A%8A%EF%BC%8C1000%20%E4%BA%BA%E5%B0%86%E8%BF%91%2050%20%E4%B8%87%E6%8A%8A%E3%80%82%E8%BF%99%E4%B8%8D%E5%8F%AA%E6%98%AF%E5%AD%98%E5%82%A8%E9%97%AE%E9%A2%98%EF%BC%9A%E6%AF%8F%E4%B8%80%E6%8A%8A%E9%83%BD%E8%A6%81%E5%AE%89%E5%85%A8%E5%88%86%E5%8F%91%E3%80%81%E5%AE%9A%E6%9C%9F%E8%BD%AE%E6%8D%A2%E3%80%81%E7%A6%BB%E8%81%8C%E6%97%B6%E4%BD%9C%E5%BA%9F%E3%80%82%E8%BF%99%E7%A7%8D%E8%A7%84%E6%A8%A1%E5%8C%96%E7%AE%A1%E7%90%86%E6%88%90%E6%9C%AC%E6%AD%A3%E6%98%AF%E9%9D%9E%E5%AF%B9%E7%A7%B0%E5%8A%A0%E5%AF%86%E8%A6%81%E8%A7%A3%E5%86%B3%E7%9A%84%E6%A0%B8%E5%BF%83%E9%97%AE%E9%A2%98%E2%80%94%E2%80%94%E5%85%AC%E9%92%A5%E5%8F%AF%E4%BB%A5%E5%85%AC%E5%BC%80%E5%8F%91%E5%B8%83%EF%BC%8Cn%20%E4%B8%AA%E4%BA%BA%E5%8F%AA%E9%9C%80%E8%A6%81%20n%20%E5%AF%B9%E5%AF%86%E9%92%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">10 个人互相之间都要能私密通信，用对称加密一共需要多少把互不相同的密钥？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9An(n-1)%2F2%20%3D%2010*9%2F2%20%3D%2045%E3%80%82">
+        <span class="k">A</span>
+        <span>45 把</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A10%20%E6%8A%8A%E6%98%AF%E3%80%8C%E6%AF%8F%E4%BA%BA%E4%B8%80%E6%8A%8A%E8%87%AA%E5%B7%B1%E7%9A%84%E9%92%A5%E5%8C%99%E3%80%8D%EF%BC%8C%E4%BD%86%E5%AF%B9%E7%A7%B0%E5%8A%A0%E5%AF%86%E8%A6%81%E6%B1%82%E9%80%9A%E4%BF%A1%E5%8F%8C%E6%96%B9%E6%8C%81%E6%9C%89%E5%90%8C%E4%B8%80%E6%8A%8A%EF%BC%8C%E6%B2%A1%E6%B3%95%E8%BF%99%E6%A0%B7%E5%88%86%E3%80%82">
+        <span class="k">B</span>
+        <span>10 把</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A90%20%E6%98%AF%E7%AE%97%E6%88%90%E4%BA%86%E6%9C%89%E5%BA%8F%E5%AF%B9%EF%BC%88A%E2%86%92B%20%E4%B8%8E%20B%E2%86%92A%20%E7%AE%97%E4%B8%A4%E6%8A%8A%EF%BC%89%EF%BC%8C%E5%90%8C%E4%B8%80%E6%8A%8A%E5%AF%86%E9%92%A5%E5%8F%8C%E5%90%91%E4%BD%BF%E7%94%A8%EF%BC%8C%E8%A6%81%E9%99%A4%E4%BB%A5%202%E3%80%82">
+        <span class="k">C</span>
+        <span>90 把</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A100%20%E6%98%AF%E7%AE%97%E6%88%90%E4%BA%86%20n%C2%B2%EF%BC%8C%E6%8A%8A%E3%80%8C%E8%87%AA%E5%B7%B1%E5%92%8C%E8%87%AA%E5%B7%B1%E3%80%8D%E4%BB%A5%E5%8F%8A%E6%96%B9%E5%90%91%E9%83%BD%E9%87%8D%E5%A4%8D%E7%AE%97%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>100 把</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-pass%20pass%3Axxx%20%E4%BC%9A%E6%8A%8A%E5%8F%A3%E4%BB%A4%E6%9A%B4%E9%9C%B2%E5%9C%A8%E8%BF%9B%E7%A8%8B%E5%8F%82%E6%95%B0%E9%87%8C%EF%BC%88ps%E3%80%81%2Fproc%2F%3Cpid%3E%2Fcmdline%E3%80%81shell%20%E5%8E%86%E5%8F%B2%E3%80%81CI%20%E6%97%A5%E5%BF%97%E9%83%BD%E4%BC%9A%E7%95%99%E4%B8%8B%EF%BC%89%E3%80%82%E6%94%B9%E6%88%90%20-pass%20file%3A%E5%8F%A3%E4%BB%A4%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B9%B6%E6%8A%8A%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E6%9D%83%E9%99%90%E8%AE%BE%E6%88%90%20600%EF%BC%9B%E6%9B%B4%E4%B8%A5%E6%A0%BC%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%20-pass%20fd%3A%20%E6%88%96%20-pass%20stdin%20%E4%BB%8E%E7%AE%A1%E9%81%93%E8%AF%BB%EF%BC%8C%E5%8F%A3%E4%BB%A4%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%90%BD%E7%9B%98%E3%80%82%E6%B3%A8%E6%84%8F%E5%8F%A3%E4%BB%A4%E6%96%87%E4%BB%B6%E6%9C%AC%E8%BA%AB%E4%B8%8D%E8%83%BD%E8%BF%9B%E7%89%88%E6%9C%AC%E5%BA%93%EF%BC%8C.gitignore%20%E9%87%8C%E8%A6%81%E6%8C%A1%E4%BD%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本能跑通，但口令以明文形式出现在命令行里，同机的任何用户 ps 一下就能看到，命令历史里也留着。请改成不暴露口令的写法。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf 'amount=199\n' &gt; p.txt
+openssl enc -aes-256-cbc -pbkdf2 -salt -in p.txt -out p.enc -pass pass:hunter2</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf 'amount=199\n' &gt; p.txt
+printf 'hunter2\n' &gt; pass.txt
+chmod 600 pass.txt
+openssl enc -aes-256-cbc -pbkdf2 -salt -in p.txt -out p.enc -pass file:pass.txt</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="enc%3A%20AEAD%20ciphers%20not%20supported%0Aenc%3A%20Use%20-help%20for%20summary.%0Arc%3D1%0Ano_output_file" data-explain="openssl%20enc%20%E5%8F%AA%E6%94%AF%E6%8C%81%E4%BC%A0%E7%BB%9F%E5%88%86%E7%BB%84%E6%A8%A1%E5%BC%8F%EF%BC%88CBC%2FCTR%2FCFB%2FOFB%20%E7%AD%89%EF%BC%89%EF%BC%8C%E4%B8%80%E7%A2%B0%E5%88%B0%20AEAD%20%E5%B0%B1%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%EF%BC%9Aenc%3A%20AEAD%20ciphers%20not%20supported%EF%BC%8C%E5%B9%B6%E6%8F%90%E7%A4%BA%E7%9C%8B%20-help%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%201%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E4%BC%9A%E7%94%9F%E6%88%90%E8%BE%93%E5%87%BA%E6%96%87%E4%BB%B6%E3%80%82%E8%A6%81%20AEAD%20%E5%B0%B1%E7%94%A8%E7%A8%8B%E5%BA%8F%E9%87%8C%E7%9A%84%E5%BA%93%EF%BC%88Python%20%E7%9A%84%20cryptography%E3%80%81Go%20%E7%9A%84%20crypto%2Fcipher%E3%80%81Java%20%E7%9A%84%20Cipher%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E7%94%A8%20cms%E3%80%81age%E3%80%81gpg%20%E8%BF%99%E7%B1%BB%E5%B0%81%E8%A3%85%E5%A5%BD%E7%9A%84%E5%B7%A5%E5%85%B7%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E4%B8%AA%E8%AD%A6%E7%A4%BA%EF%BC%9A%E5%A6%82%E6%9E%9C%E4%BD%A0%E4%BB%A5%E4%B8%BA%E8%87%AA%E5%B7%B1%E5%9C%A8%E7%94%A8%20GCM%EF%BC%8C%E5%AE%9E%E9%99%85%E5%91%BD%E4%BB%A4%E9%9D%99%E9%BB%98%E9%80%80%E5%8C%96%E6%88%90%E4%BA%86%20CBC%EF%BC%8C%E9%82%A3%E5%AE%8C%E6%95%B4%E6%80%A7%E4%BF%9D%E6%8A%A4%E5%B0%B1%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在命令行里用 -aes-256-gcm（AEAD 模式）加密文件，会看到什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+echo 'amount=199' &gt; p.txt
+openssl enc -aes-256-gcm -pbkdf2 -in p.txt -out p.enc -pass pass:x 2&gt;&amp;1
+echo &quot;rc=$?&quot;
+ls p.enc 2&gt;/dev/null || echo &quot;no_output_file&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>AEAD 模式需要每块带认证标签，enc 子命令的数据流模型放不下它。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>非对称加密：公钥发出去，私钥留在手里</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key 2&gt;/dev/null
+openssl pkey -in rsa.key -pubout -out rsa.pub
+openssl pkey -in rsa.pub -pubin -text -noout | head -1
+printf 'release=1.0.0\nsha256=9f2c\n' &gt; msg.txt
+openssl dgst -sha256 -sign rsa.key -out msg.sig msg.txt
+echo &quot;sig_bytes=$(wc -c &lt; msg.sig)&quot;
+openssl dgst -sha256 -verify rsa.pub -signature msg.sig msg.txt
+printf 'release=1.0.0\nsha256=dead\n' &gt; evil.txt
+openssl dgst -sha256 -verify rsa.pub -signature msg.sig evil.txt 2&gt;/dev/null
+echo &quot;tampered_rc=$?&quot;
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Public-Key: (2048 bit)
+sig_bytes=256
+Verified OK
+Verification failure
+tampered_rc=1</code></div>
+  </div></div>
+  
+  <p class="prose">非对称加密（也叫公钥密码）用一对密钥：公钥可以随便公开，私钥只有自己知道，而且从公钥推不出私钥。这个性质一次解决两个对称做不到的事——密钥可以公开发放，以及可以做出「只有我能生成、所有人都能验证」的签名。</p>
+    <p class="prose">RSA 是最老牌的一个，安全性建立在大整数分解上：两个大素数乘起来容易，把乘积拆回两个素数极难。RSA-2048 表示模数是 2048 位（256 字节），这是今天的下限，新系统更常见 3072 或 4096。</p>
+    <p class="prose">ECC（椭圆曲线密码）建立在椭圆曲线上的离散对数问题。它的优势是「同等安全强度下短得多」：业界常用的粗略对照是 ECC 的 P-256 与 RSA-2048 大致同一档，而 P-256 的公钥只有 65 字节、签名只有 70 多字节，RSA-2048 的公钥 256 字节起步、签名固定 256 字节。所以手机、IoT、握手频繁的场景更偏好 ECC。注意位数不能直接相除比较，两种算法依赖的数学难题不同。</p>
+    <p class="prose">非对称运算很慢，比 AES 慢几个数量级，而且一次能处理的数据有硬上限：RSA-2048 用 PKCS#1 v1.5 填充最多 245 字节，用 OAEP-SHA256 填充只有 190 字节。所以它只干两件事——协商或包裹密钥，以及签名。想加密大量数据，正确姿势是信封加密：非对称只裹住 32 字节的对称密钥，数据交给 AES。</p>
+    <p class="prose">签名的方向要记牢：私钥签，公钥验。它能证明三件事——内容没被改过（完整性）、确实来自私钥持有者（来源）、对方事后不能否认（不可否认性，因为别人没有私钥）。但签名不隐藏内容：一份邮件签完名，正文照样是明文。</p>
+    <p class="prose">实际签名不是对整份文件做数学运算，而是先算摘要（digest，密码学哈希，比如 SHA-256 输出 32 字节），再对摘要签名。原因很实际：文件可能几个 G，非对称运算又慢又短；哈希还能把任意长度压成固定长度，顺便多加一层雪崩效应。</p>
+    <p class="prose">签名算法还要配填充或编码方案：RSA 常见 PKCS#1 v1.5（老、简单，历史上有过 Bleichenbacher 类攻击）和 PSS（现代、可证明安全）；ECC 用 ECDSA；更新的 EdDSA（Ed25519）更简单、常量时间实现，签名固定 64 字节，是新项目的首选。</p>
+    <p class="prose">长度是能手算的：RSA-2048 的签名固定 256 字节，正好等于模长；ECDSA P-256 的签名是 DER 编码，约 70 到 72 字节；Ed25519 固定 64 字节。做容量规划或者对固件包大小敏感时，这几个数字直接决定方案。</p>
+    <p class="prose">两个实操坑。一是 EdDSA 不接受外部摘要——Ed25519 内部已经做了哈希，用 openssl dgst -sha256 -sign 会报 Explicit digest not allowed with EdDSA operations，必须改用 openssl pkeyutl -sign -rawin。二是私钥管理：chmod 600、不进版本库、不放 Web 目录，需要口令保护时用 openssl pkey -aes256 把私钥本身加密。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>公钥可以公开，私钥只能自己留着；从公钥推私钥在计算上不可行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>RSA 靠大数分解，2048 位起步；ECC 靠离散对数，P-256 与 RSA-2048 大致同档</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>非对称运算慢且能处理的数据极小，只用于包裹密钥和签名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>签名是私钥签、公钥验，给出完整性、来源与不可否认性，但不给机密性</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先 SHA-256 摘要再签，签的是摘要而不是文件本身</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>RSA-2048 签名固定 256 字节，Ed25519 固定 64 字节</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EdDSA 不能用 dgst -sign，要用 pkeyutl -sign -rawin</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 8</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="Public-Key%3A%20(256%20bit)" data-explain="%E6%89%93%E5%8D%B0%20Public-Key%3A%20(256%20bit)%E3%80%82P-256%20%E7%9A%84%E7%A7%81%E9%92%A5%E6%98%AF%E4%B8%80%E4%B8%AA%20256%20%E4%BD%8D%E7%9A%84%E6%A0%87%E9%87%8F%EF%BC%8C%E5%85%AC%E9%92%A5%E6%98%AF%E6%9B%B2%E7%BA%BF%E4%B8%8A%E7%9A%84%E4%B8%80%E4%B8%AA%E7%82%B9%EF%BC%88%E6%9C%AA%E5%8E%8B%E7%BC%A9%E5%BD%A2%E5%BC%8F%E4%BB%A5%2004%20%E5%BC%80%E5%A4%B4%EF%BC%8C65%20%E5%AD%97%E8%8A%82%EF%BC%89%E3%80%82%E5%AF%B9%E6%AF%94%E4%B8%80%E4%B8%8B%EF%BC%9ARSA-2048%20%E7%9A%84%E7%A7%81%E9%92%A5%E5%A4%B4%E4%BC%9A%E6%98%AF%20Private-Key%3A%20(2048%20bit%2C%202%20primes)%EF%BC%8C%E5%85%AC%E9%92%A5%E5%85%89%E6%A8%A1%E6%95%B0%E5%B0%B1%20256%20%E5%AD%97%E8%8A%82%E3%80%82%E5%AE%89%E5%85%A8%E5%BC%BA%E5%BA%A6%E5%A4%A7%E8%87%B4%E5%90%8C%E4%B8%80%E6%A1%A3%EF%BC%8C%E4%BD%93%E7%A7%AF%E5%B7%AE%E4%BA%86%E4%B8%80%E4%B8%AA%E6%95%B0%E9%87%8F%E7%BA%A7%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E6%89%8B%E6%9C%BA%E3%80%81IoT%20%E5%92%8C%E7%9F%AD%E8%BF%9E%E6%8E%A5%E5%9C%BA%E6%99%AF%E5%81%8F%E7%88%B1%20ECC%20%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">生成一把 P-256 的椭圆曲线密钥并导出公钥，看公钥头信息的第一行会打印什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ec.key 2&gt;/dev/null
+openssl pkey -in ec.key -pubout -out ec.pub
+openssl pkey -in ec.pub -pubin -text -noout | head -1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>P-256 的密钥长度是 256 位，这一行直接写出来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%AD%BE%E5%90%8D%E7%9A%84%E6%96%B9%E5%90%91%E5%BF%85%E9%A1%BB%E8%AE%B0%E7%89%A2%EF%BC%9A%E7%A7%81%E9%92%A5%E7%AD%BE%E3%80%81%E5%85%AC%E9%92%A5%E9%AA%8C%E3%80%82%E5%AE%83%E7%BB%99%E5%87%BA%E4%B8%89%E6%A0%B7%E4%B8%9C%E8%A5%BF%E2%80%94%E2%80%94%E5%AE%8C%E6%95%B4%E6%80%A7%EF%BC%88%E6%94%B9%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%E5%B0%B1%E9%AA%8C%E4%B8%8D%E8%BF%87%EF%BC%89%E3%80%81%E6%9D%A5%E6%BA%90%EF%BC%88%E5%8F%AA%E6%9C%89%E7%A7%81%E9%92%A5%E6%8C%81%E6%9C%89%E8%80%85%E8%83%BD%E7%94%9F%E6%88%90%EF%BC%89%E3%80%81%E4%B8%8D%E5%8F%AF%E5%90%A6%E8%AE%A4%E6%80%A7%EF%BC%88%E4%BB%96%E4%B8%8D%E8%83%BD%E8%AF%B4%E3%80%8C%E4%B8%8D%E6%98%AF%E6%88%91%E7%AD%BE%E7%9A%84%E3%80%8D%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%88%AB%E4%BA%BA%E6%B2%A1%E6%9C%89%E7%A7%81%E9%92%A5%EF%BC%89%E3%80%82%E5%AE%83%E4%B8%8D%E7%BB%99%E5%87%BA%E6%9C%BA%E5%AF%86%E6%80%A7%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%9B%BF%E4%BB%A3%E4%BC%A0%E8%BE%93%E5%B1%82%E5%8A%A0%E5%AF%86%EF%BC%8C%E8%BF%99%E4%B8%A4%E4%BB%B6%E4%BA%8B%E8%A6%81%E5%88%86%E5%88%AB%E7%94%A8%E5%8A%A0%E5%AF%86%E5%92%8C%20TLS%20%E8%A7%A3%E5%86%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于数字签名能保证什么，下面哪句是准确的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%AE%8C%E6%95%B4%E6%80%A7%E4%B8%8E%E6%9D%A5%E6%BA%90%EF%BC%8C%E5%A4%96%E5%8A%A0%E4%B8%8D%E5%8F%AF%E5%90%A6%E8%AE%A4%E6%80%A7%EF%BC%88%E5%8F%AA%E6%9C%89%E7%A7%81%E9%92%A5%E6%8C%81%E6%9C%89%E8%80%85%E8%83%BD%E7%94%9F%E6%88%90%E8%BF%99%E4%B8%AA%E7%AD%BE%E5%90%8D%EF%BC%89%E3%80%82">
+        <span class="k">A</span>
+        <span>任何拿到公钥的人都能验证：内容没被改过，而且确实是私钥持有者签的</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AD%BE%E5%90%8D%E4%B8%8D%E5%8A%A0%E5%AF%86%E3%80%82%E9%82%AE%E4%BB%B6%E3%80%81%E5%8F%91%E5%B8%83%E5%8C%85%E7%AD%BE%E5%90%8D%E4%B9%8B%E5%90%8E%E6%AD%A3%E6%96%87%E7%85%A7%E6%A0%B7%E6%98%AF%E6%98%8E%E6%96%87%EF%BC%8C%E9%9C%80%E8%A6%81%E4%BF%9D%E5%AF%86%E8%A6%81%E5%8F%A6%E5%A4%96%E5%8A%A0%E5%AF%86%E3%80%82">
+        <span class="k">B</span>
+        <span>签名之后内容就对外保密了，别人看不到原文</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E9%AA%8C%E8%AF%81%E7%94%A8%E5%85%AC%E9%92%A5%EF%BC%8C%E7%A7%81%E9%92%A5%E5%8F%AA%E7%94%A8%E4%BA%8E%E7%94%9F%E6%88%90%E7%AD%BE%E5%90%8D%E3%80%82%E5%90%A6%E5%88%99%E5%8F%91%E5%B8%83%E6%96%B9%E6%B2%A1%E6%B3%95%E8%AE%A9%E6%89%80%E6%9C%89%E4%BA%BA%E9%AA%8C%E7%AD%BE%E3%80%82">
+        <span class="k">C</span>
+        <span>只有持有私钥的人才能验证签名</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AD%BE%E5%90%8D%E4%BF%9D%E6%8A%A4%E7%9A%84%E6%98%AF%E3%80%8C%E8%BF%99%E4%BB%BD%E6%96%87%E4%BB%B6%E6%98%AF%E8%B0%81%E5%8F%91%E7%9A%84%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E6%94%B9%E3%80%8D%EF%BC%8C%E4%B8%8D%E4%BF%9D%E6%8A%A4%E4%BC%A0%E8%BE%93%E8%BF%87%E7%A8%8B%E4%B8%8D%E8%A2%AB%E7%AA%83%E5%90%AC%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BF%9D%E6%8A%A4%E5%BD%93%E5%89%8D%E8%BF%99%E6%9D%A1%E8%BF%9E%E6%8E%A5%E7%9A%84%E5%AF%B9%E7%AB%AF%E8%BA%AB%E4%BB%BD%E3%80%82">
+        <span class="k">D</span>
+        <span>有了签名就不需要 TLS 了，可以明文传输</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-verify%22%5D" data-explain="-verify%20%E7%94%A8%E5%85%AC%E9%92%A5%E9%AA%8C%E8%AF%81%E7%AD%BE%E5%90%8D%EF%BC%9Aopenssl%20%E4%BC%9A%E5%85%88%E6%8C%89%20-sha256%20%E5%AF%B9%20msg.txt%20%E7%AE%97%E6%91%98%E8%A6%81%EF%BC%8C%E5%86%8D%E7%94%A8%20rsa.pub%20%E8%A7%A3%E5%BC%80%E7%AD%BE%E5%90%8D%E9%87%8C%E7%9A%84%E6%91%98%E8%A6%81%E5%B9%B6%E6%AF%94%E5%AF%B9%E3%80%82%E6%88%90%E5%8A%9F%E6%89%93%E5%8D%B0%20Verified%20OK%20%E4%B8%94%E9%80%80%E5%87%BA%E7%A0%81%200%EF%BC%8C%E5%A4%B1%E8%B4%A5%E6%89%93%E5%8D%B0%20Verification%20failure%20%E4%B8%94%E9%80%80%E5%87%BA%E7%A0%81%201%E3%80%82%E8%84%9A%E6%9C%AC%E9%87%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E7%9C%8B%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%8C%E5%88%AB%E5%8E%BB%20grep%20%E8%BE%93%E5%87%BA%E6%96%87%E5%AD%97%E2%80%94%E2%80%94%E4%B8%8D%E5%90%8C%E7%89%88%E6%9C%AC%E3%80%81%E4%B8%8D%E5%90%8C%E8%AF%AD%E8%A8%80%E7%8E%AF%E5%A2%83%E4%B8%8B%E7%9A%84%E6%8F%90%E7%A4%BA%E6%96%87%E6%A1%88%E6%9C%AA%E5%BF%85%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要验证 msg.txt 的 RSA 签名，横线处填 dgst 的验证选项。</div>
+  <pre class="ex-code"><code>openssl dgst -sha256 ____ rsa.pub -signature msg.sig msg.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>对应 -sign 的那个词，是它的反义。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Verification%20failure%0Arc%3D1" data-explain="%E6%89%93%E5%8D%B0%20Verification%20failure%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%201%E3%80%82%E5%8E%9F%E7%90%86%E6%98%AF%EF%BC%9A%E9%AA%8C%E7%AD%BE%E6%97%B6%E9%87%8D%E6%96%B0%E7%AE%97%20msg.txt%20%E7%9A%84%20SHA-256%EF%BC%8C%E5%BE%97%E5%88%B0%E6%96%B0%E6%91%98%E8%A6%81%EF%BC%8C%E4%B8%8E%E7%AD%BE%E5%90%8D%E9%87%8C%E6%81%A2%E5%A4%8D%E5%87%BA%E7%9A%84%E6%97%A7%E6%91%98%E8%A6%81%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E6%AF%94%E5%AF%B9%E5%A4%B1%E8%B4%A5%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E5%AE%8C%E6%95%B4%E6%80%A7%E4%BF%9D%E6%8A%A4%E7%9A%84%E8%90%BD%E7%82%B9%E2%80%94%E2%80%94%E7%AD%BE%E5%90%8D%E4%B8%8D%E6%98%AF%E3%80%8C%E7%BB%99%E6%96%87%E4%BB%B6%E7%9B%96%E4%B8%AA%E7%AB%A0%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E3%80%8C%E7%BB%99%E8%BF%99%E4%BB%BD%E6%96%87%E4%BB%B6%E7%9A%84%E6%91%98%E8%A6%81%E7%9B%96%E7%AB%A0%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E5%8F%91%E5%B8%83%E6%B5%81%E7%A8%8B%E9%87%8C%E7%AD%BE%E5%90%8D%E5%BF%85%E9%A1%BB%E8%A6%86%E7%9B%96%E7%89%88%E6%9C%AC%E5%8F%B7%E3%80%81%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%81%E5%93%88%E5%B8%8C%E6%B8%85%E5%8D%95%EF%BC%8C%E5%90%A6%E5%88%99%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E6%8D%A2%E5%8C%85%E7%95%99%E7%AD%BE%E5%90%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">签名之后改动文件内容再验签，脚本会打印什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key 2&gt;/dev/null
+openssl pkey -in rsa.key -pubout -out rsa.pub
+printf 'release=1.0.0\n' &gt; msg.txt
+openssl dgst -sha256 -sign rsa.key -out msg.sig msg.txt
+printf 'release=1.0.1\n' &gt; msg.txt
+openssl dgst -sha256 -verify rsa.pub -signature msg.sig msg.txt 2&gt;/dev/null
+echo &quot;rc=$?&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>签名绑定的是当时那份内容的摘要，内容一变摘要就变。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="EdDSA%20%E6%8A%8A%E5%93%88%E5%B8%8C%E6%AD%A5%E9%AA%A4%E5%81%9A%E8%BF%9B%E7%AE%97%E6%B3%95%E5%86%85%E9%83%A8%EF%BC%88Ed25519%20%E5%86%85%E9%83%A8%E5%B0%B1%E6%98%AF%20SHA-512%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%8E%A5%E5%8F%97%E5%A4%96%E9%83%A8%E5%85%88%E6%91%98%E8%A6%81%E5%86%8D%E7%AD%BE%E3%80%82%E7%94%A8%20openssl%20dgst%20-sign%20%E4%B8%80%E5%AE%9A%E4%BC%9A%E8%A2%AB%E6%8B%92%E3%80%82%E6%94%B9%E7%94%A8%20openssl%20pkeyutl%20-sign%2F-verify%20%E5%8A%A0%20-rawin%EF%BC%8C%E8%AE%A9%20pkeyutl%20%E7%9B%B4%E6%8E%A5%E8%AF%BB%E5%8E%9F%E5%A7%8B%E6%B6%88%E6%81%AF%E3%80%82RSA%2FECDSA%20%E6%89%8D%E6%9C%89%E3%80%8C%E5%85%88%E6%91%98%E8%A6%81%E5%86%8D%E7%AD%BE%E3%80%8D%E8%BF%99%E4%B8%AA%E4%B8%A4%E6%AD%A5%E8%BF%87%E7%A8%8B%EF%BC%8C%E6%89%80%E4%BB%A5%20dgst%20%E9%82%A3%E5%A5%97%E5%91%BD%E4%BB%A4%E5%AF%B9%E5%AE%83%E4%BB%AC%E6%9C%89%E6%95%88%E3%80%82%E7%AD%BE%E5%90%8D%E7%BB%93%E6%9E%9C%E6%98%AF%E5%9B%BA%E5%AE%9A%2064%20%E5%AD%97%E8%8A%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想用 Ed25519 给文件签名，但 openssl 报 invalid digest / Explicit digest not allowed with EdDSA operations。请改对。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm ED25519 -out ed.key 2&gt;/dev/null
+openssl pkey -in ed.key -pubout -out ed.pub
+printf 'v1.0.0\n' &gt; m.txt
+openssl dgst -sha256 -sign ed.key -out m.sig m.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm ED25519 -out ed.key 2&gt;/dev/null
+openssl pkey -in ed.key -pubout -out ed.pub
+printf 'v1.0.0\n' &gt; m.txt
+openssl pkeyutl -sign -inkey ed.key -rawin -in m.txt -out m.sig
+openssl pkeyutl -verify -pubin -inkey ed.pub -rawin -in m.txt -sigfile m.sig</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ECC%20%E7%9A%84%E4%BC%98%E5%8A%BF%E5%9C%A8%E3%80%8C%E5%90%8C%E7%AD%89%E5%AE%89%E5%85%A8%E5%BC%BA%E5%BA%A6%E4%B8%8B%E6%9B%B4%E5%B0%8F%E7%9A%84%E5%AF%86%E9%92%A5%E5%92%8C%E6%9B%B4%E5%BF%AB%E7%9A%84%E8%BF%90%E7%AE%97%E3%80%8D%EF%BC%9AP-256%20%E5%85%AC%E9%92%A5%2065%20%E5%AD%97%E8%8A%82%E3%80%81%E7%AD%BE%E5%90%8D%2070%20%E5%A4%9A%E5%AD%97%E8%8A%82%EF%BC%9BRSA-2048%20%E5%85%AC%E9%92%A5%20256%20%E5%AD%97%E8%8A%82%E4%BB%A5%E4%B8%8A%E3%80%81%E7%AD%BE%E5%90%8D%E5%9B%BA%E5%AE%9A%20256%20%E5%AD%97%E8%8A%82%E3%80%82%E5%AF%B9%E6%8F%A1%E6%89%8B%E9%A2%91%E7%B9%81%E3%80%81%E5%B8%A6%E5%AE%BD%E5%8F%97%E9%99%90%E3%80%81%E7%94%B5%E9%87%8F%E7%B4%A7%E5%BC%A0%E7%9A%84%E8%AE%BE%E5%A4%87%E5%B7%AE%E5%88%AB%E6%98%8E%E6%98%BE%E3%80%82%E4%BD%86%E4%B8%A4%E8%80%85%E4%B8%8D%E6%98%AF%E5%8F%96%E4%BB%A3%E5%85%B3%E7%B3%BB%EF%BC%9ARSA%20%E7%94%9F%E6%80%81%E8%80%81%E3%80%81%E5%85%BC%E5%AE%B9%E6%80%A7%E6%9C%80%E5%A5%BD%EF%BC%8C%E5%BE%88%E5%A4%9A%E8%80%81%E7%B3%BB%E7%BB%9F%E4%BB%8D%E5%8F%AA%E8%AE%A4%20RSA%20%E8%AF%81%E4%B9%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对比 ECC P-256 与 RSA-2048，下面哪句是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AP-256%20%E5%85%AC%E9%92%A5%2065%20%E5%AD%97%E8%8A%82%E3%80%81%E7%AD%BE%E5%90%8D%E7%BA%A6%2070-72%20%E5%AD%97%E8%8A%82%EF%BC%9BRSA-2048%20%E5%85%AC%E9%92%A5%20256%20%E5%AD%97%E8%8A%82%E8%B5%B7%E6%AD%A5%E3%80%81%E7%AD%BE%E5%90%8D%E5%9B%BA%E5%AE%9A%20256%20%E5%AD%97%E8%8A%82%E3%80%82">
+        <span class="k">A</span>
+        <span>安全强度大致在同一档，但 ECC 的密钥和签名都短得多</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E4%BD%8D%E6%95%B0%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E7%9B%B8%E9%99%A4%E6%AF%94%E8%BE%83%E3%80%82%E4%B8%A4%E7%A7%8D%E7%AE%97%E6%B3%95%E4%BE%9D%E8%B5%96%E7%9A%84%E6%95%B0%E5%AD%A6%E9%9A%BE%E9%A2%98%E4%B8%8D%E5%90%8C%EF%BC%88%E7%A6%BB%E6%95%A3%E5%AF%B9%E6%95%B0%20vs%20%E5%A4%A7%E6%95%B0%E5%88%86%E8%A7%A3%EF%BC%89%EF%BC%8C%E4%B8%9A%E7%95%8C%E5%B8%B8%E7%94%A8%E7%9A%84%E7%B2%97%E7%95%A5%E5%AF%B9%E7%85%A7%E6%98%AF%20P-256%20%E4%B8%8E%20RSA-2048%20%E5%90%8C%E6%A1%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>ECC P-256 的安全强度只有 RSA-2048 的八分之一，因为 256 是 2048 的八分之一</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%E3%80%82RSA%20%E8%A6%81%E5%81%9A%E5%A4%A7%E6%95%B0%E6%A8%A1%E5%B9%82%EF%BC%8CECC%20%E7%9A%84%E6%A0%87%E9%87%8F%E4%B9%98%E6%B3%95%E4%BE%BF%E5%AE%9C%E5%BE%97%E5%A4%9A%EF%BC%8C%E7%A7%BB%E5%8A%A8%E7%AB%AF%E6%9B%B4%E5%81%8F%E7%88%B1%20ECC%E3%80%82">
+        <span class="k">C</span>
+        <span>RSA-2048 运算更快，所以手机端都用 RSA</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9AECDSA%20%E5%92%8C%20EdDSA%20%E9%83%BD%E6%98%AF%E6%A0%87%E5%87%86%E7%9A%84%E7%AD%BE%E5%90%8D%E7%AE%97%E6%B3%95%EF%BC%8CTLS%20%E8%AF%81%E4%B9%A6%E9%87%8C%20ECDSA%20%E8%AF%81%E4%B9%A6%E9%9D%9E%E5%B8%B8%E5%B8%B8%E8%A7%81%E3%80%82">
+        <span class="k">D</span>
+        <span>ECC 只能用来协商密钥，不能做签名</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-pubout%22%5D" data-explain="-pubout%20%E8%A1%A8%E7%A4%BA%E8%BE%93%E5%87%BA%E5%85%AC%E9%92%A5%E9%83%A8%E5%88%86%EF%BC%88PEM%20%E7%BC%96%E7%A0%81%E7%9A%84%20SubjectPublicKeyInfo%EF%BC%89%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%20-in%20%E8%AF%BB%E7%A7%81%E9%92%A5%EF%BC%8C%E5%8A%A0%20-pubout%20%E5%B0%B1%E5%8F%AA%E5%86%99%E5%85%AC%E9%92%A5%E3%80%82%E9%85%8D%E5%A5%97%E7%9A%84%E8%BF%98%E6%9C%89%20-aes256%20%E4%B9%8B%E7%B1%BB%E7%BB%99%E7%A7%81%E9%92%A5%E5%8A%A0%E5%AF%86%E7%9A%84%E9%80%89%E9%A1%B9%EF%BC%9Aopenssl%20pkey%20-in%20rsa.key%20-aes256%20-out%20rsa.enc.key%EF%BC%8C%E8%BF%99%E6%A0%B7%E7%A7%81%E9%92%A5%E8%90%BD%E7%9B%98%E6%97%B6%E4%B9%9F%E6%9C%89%E5%8F%A3%E4%BB%A4%E4%BF%9D%E6%8A%A4%E3%80%82%E5%85%AC%E9%92%A5%E5%8F%AF%E4%BB%A5%E9%9A%8F%E4%BE%BF%E5%88%86%E5%8F%91%EF%BC%8C%E7%A7%81%E9%92%A5%E5%BF%85%E9%A1%BB%20chmod%20600%E3%80%81%E4%B8%8D%E8%BF%9B%E7%89%88%E6%9C%AC%E5%BA%93%E3%80%81%E4%B8%8D%E6%94%BE%E5%9C%A8%20Web%20%E7%9B%AE%E5%BD%95%E4%B8%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从私钥导出对应的公钥，横线处填选项。</div>
+  <pre class="ex-code"><code>openssl pkey -in rsa.key ____ -out rsa.pub</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>public output 的缩写，前面一个短横。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E3%80%8C%E7%A7%81%E9%92%A5%E5%8A%A0%E5%AF%86%E3%80%81%E5%85%AC%E9%92%A5%E8%A7%A3%E5%AF%86%E3%80%8D%E6%98%AF%E6%95%99%E7%A7%91%E4%B9%A6%E9%87%8C%E7%9A%84%E7%AE%80%E5%8C%96%E8%AF%B4%E6%B3%95%EF%BC%8C%E8%83%BD%E5%B8%AE%E5%8A%A9%E8%AE%B0%E5%BF%86%E6%96%B9%E5%90%91%EF%BC%8C%E4%BD%86%E7%9B%B4%E6%8E%A5%E7%85%A7%E7%9D%80%E5%AE%9E%E7%8E%B0%E4%BC%9A%E5%87%BA%E4%BA%8B%EF%BC%9A%E6%B2%A1%E6%9C%89%E6%91%98%E8%A6%81%E5%B0%B1%E6%97%A0%E6%B3%95%E7%BA%A6%E6%9D%9F%E9%95%BF%E5%BA%A6%E3%80%81%E6%B2%A1%E6%9C%89%E9%9A%8F%E6%9C%BA%E5%8C%96%E5%A1%AB%E5%85%85%EF%BC%88PSS%EF%BC%89%E5%B0%B1%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%95%B0%E5%AD%A6%E6%8A%80%E5%B7%A7%E4%BC%AA%E9%80%A0%E3%80%81%E6%B2%A1%E6%9C%89%E6%A0%BC%E5%BC%8F%E7%BA%A6%E6%9D%9F%E5%B0%B1%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%8B%BF%E5%8E%BB%E5%81%9A%E5%88%AB%E7%9A%84%E7%94%A8%E9%80%94%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E6%B0%B8%E8%BF%9C%E7%94%A8%E6%A0%87%E5%87%86%E6%96%B9%E6%A1%88%E2%80%94%E2%80%94RSA-PSS%E3%80%81ECDSA%E3%80%81Ed25519%EF%BC%8C%E9%80%9A%E8%BF%87%20openssl%20dgst%20%2F%20pkeyutl%20%E8%BF%99%E7%B1%BB%E6%88%90%E7%86%9F%E6%8E%A5%E5%8F%A3%E8%B0%83%E7%94%A8%EF%BC%8C%E4%B8%8D%E8%A6%81%E8%87%AA%E5%B7%B1%E6%8B%BC%E6%95%B0%E5%AD%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人把「用私钥加密、用公钥解密」当成签名，这个说法的问题在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E7%9B%B4%E6%8E%A5%E5%AF%B9%E6%B6%88%E6%81%AF%E5%81%9A%20RSA%20%E5%8E%9F%E5%A7%8B%E8%BF%90%E7%AE%97%E6%97%A2%E4%B8%8D%E5%AE%89%E5%85%A8%E4%B9%9F%E4%B8%8D%E5%AE%9E%E7%94%A8%EF%BC%8C%E6%A0%87%E5%87%86%E7%AD%BE%E5%90%8D%E6%96%B9%E6%A1%88%E5%8C%85%E5%90%AB%E6%91%98%E8%A6%81%E4%B8%8E%E5%A1%AB%E5%85%85%E3%80%82">
+        <span class="k">A</span>
+        <span>RSA 的原始运算确实可逆，但现代签名不是这么做的：要先做哈希和带随机性的填充（PSS），否则可以伪造、可以重放</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%A7%81%E9%92%A5%E5%BD%93%E7%84%B6%E8%83%BD%E5%8F%82%E4%B8%8E%E8%BF%90%E7%AE%97%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E7%AE%97%E3%80%8D%EF%BC%8C%E8%80%8C%E5%9C%A8%E3%80%8C%E7%AE%97%E5%87%BA%E6%9D%A5%E5%AE%89%E4%B8%8D%E5%AE%89%E5%85%A8%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>因为私钥根本不能用于加密，只能用于解密</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%8F%A5%E8%AF%9D%E7%82%B9%E5%88%B0%E4%BA%86%E8%A6%81%E5%AE%B3%E7%9A%84%E4%B8%80%E5%8D%8A%EF%BC%9A%E7%A1%AE%E5%AE%9E%E8%B0%81%E9%83%BD%E8%83%BD%E7%94%A8%E5%85%AC%E9%92%A5%E8%BF%98%E5%8E%9F%EF%BC%8C%E6%89%80%E4%BB%A5%E3%80%8C%E5%8F%AF%E8%BF%98%E5%8E%9F%E3%80%8D%E6%9C%AC%E8%BA%AB%E4%B8%8D%E6%9E%84%E6%88%90%E8%BA%AB%E4%BB%BD%E8%AF%81%E6%98%8E%EF%BC%8C%E5%BF%85%E9%A1%BB%E9%9D%A0%E5%93%88%E5%B8%8C%2B%E5%A1%AB%E5%85%85%2B%E6%A0%BC%E5%BC%8F%E7%BA%A6%E6%9D%9F%E3%80%82">
+        <span class="k">C</span>
+        <span>因为公钥是公开的，所以谁都能解密，等于没有签名</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AD%BE%E5%90%8D%E6%98%AF%E5%AF%86%E7%A0%81%E5%AD%A6%E8%BF%90%E7%AE%97%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%97%A5%E5%BF%97%E3%80%82">
+        <span class="k">D</span>
+        <span>因为签名不需要数学运算，只是记录一个时间戳</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>TLS 与证书链：谁来证明这把钥匙是这家的</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl verify -CAfile ca.crt -untrusted inter.crt srv.crt
+echo &quot;rc=$?&quot;
+openssl verify -CAfile ca.crt srv.crt 2&gt;&amp;1
+echo &quot;rc_no_inter=$?&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>srv.crt: OK
+rc=0
+CN=localhost
+error 20 at 0 depth lookup: unable to get local issuer certificate
+error srv.crt: verification failed
+rc_no_inter=2</code></div>
+  </div></div>
+  
+  <p class="prose">TLS 要在一条谁都能看的线路上同时保证机密性、完整性和身份。它用的是混合加密：握手阶段用非对称算法做认证和密钥协商，连接建立之后用对称算法（AES-GCM 或 ChaCha20-Poly1305）跑数据。每一条连接都用独立的临时密钥，这就是前向保密（PFS）的来源——服务器私钥以后泄露，历史流量也解不开。</p>
+    <p class="prose">非对称的软肋在于「我拿到的这个公钥，真的是这家公司的吗」。中间人完全可以把自的公钥递给你，你就对着中间人加密了。证书（certificate）就是解决这件事的：它是一张由 CA 签名过的文件，把「一个公钥」和「一个名字」绑在一起。</p>
+    <p class="prose">结构上它是 X.509：subject（这张证书说的是谁）、issuer（谁签的）、validity（有效期）、public key（公钥与算法）、extensions（用途、备用名等附加约束）、signature（CA 对以上所有字段的签名）。签名覆盖了全部字段，所以改任何一个字都会被发现。</p>
+    <p class="prose">CA（Certificate Authority，证书颁发机构）就是那个盖章机构，它的签名给了这张纸公信力。根证书（root CA）是自签的——自己给自己盖章，它之所以可信，纯粹因为你（操作系统或浏览器）事先把它装进了信任库。所有信任最终都落在这份预装清单上，这就是 Linux 上的 /etc/ssl/certs（Debian/Ubuntu 由 ca-certificates 包提供）。</p>
+    <p class="prose">现实中根证书的私钥不轻易动用，所以常见三层：root 只签 intermediate（中间证书），intermediate 签站点证书（leaf）。验证时从 leaf 往上走，一级级验证签名，直到走到一张「已在信任库里」的根证书为止。每一级还要检查：中间证书必须真的是 CA（basicConstraints CA:TRUE），否则任何人都能拿一张普通站点证书去签发别人的证书。</p>
+    <p class="prose">验证要查的不是一件事：签名能否逐级串到信任根；每张证书是否都在有效期内；leaf 的名字是否和你要访问的主机名匹配（看 SAN）；用途是否对得上（extendedKeyUsage 要有 serverAuth）；以及是否被吊销（CRL/OCSP，不少客户端在这步偷懒）。五个都过才算通过。</p>
+    <p class="prose">SAN（Subject Alternative Name，主题备用名称）才是现代客户端用来匹配域名的字段，可以写多个 DNS 名和 IP。CN（Common Name）里写的名字早就被主流客户端忽略——CN 写得再对，SAN 里没有那个域名，照样报不匹配。自签测试证书最常踩的第二个坑是：SAN 只写了 DNS:localhost，用 127.0.0.1 访问就报 IP 地址不匹配。</p>
+    <p class="prose">服务器必须把 leaf 和 intermediate 一起发下来（这叫 fullchain），因为客户端手上通常只有根证书。少了中间证书，客户端就串不成链，报的是 unable to verify the first certificate。这是线上最常见的证书故障，比过期还常见，而且往往表现为「浏览器能开、某个命令行工具不能开」这种诡异现象。</p>
+    <p class="prose">SNI（Server Name Indication）是握手时客户端先告诉服务器「我要访问哪个域名」，服务器据此挑证书。同一台 IP 上挂多个 HTTPS 站点就靠它。命令行测试时 -servername 就是在发 SNI；不发或者名字写错，服务器可能回一张完全不相干的证书，于是你看到「证书和域名完全不对应」这种更吓人的报错。</p>
+    <p class="prose">最后分清自签证书和私有 CA：单张自签证书要手动装进每个客户端的信任库，难维护、容易被当成「反正能连」而滥用；搭一个自己的 root，用它去签站点证书，客户端只需要信一次根——结构和公网 CA 完全一样，非常适合内网和实验环境，也是本课实验的做法。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TLS 握手用非对称做认证与协商，之后用对称加密跑数据，每连接独立密钥</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>证书是由 CA 签名的文件，把公钥和一个名字绑定在一起</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>信任链 root → intermediate → leaf，最终落到系统预装的根证书</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>验证查五件事：签名链、有效期、名字（SAN）、用途与约束、吊销</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>现代客户端只按 SAN 匹配域名，CN 已不作数</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>服务器要发 fullchain，漏掉中间证书就报 unable to verify the first certificate</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SNI 决定服务器回哪张证书，命令行测试要显式带 -servername</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 8</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="srv.crt%3A%20OK%0Arc_ok%3D0" data-explain="%E6%89%93%E5%8D%B0%20srv.crt%3A%20OK%20%E5%92%8C%20rc_ok%3D0%E3%80%82verify%20%E9%BB%98%E8%AE%A4%E5%8F%AA%E8%AE%A4%20-CAfile%20%E9%87%8C%E9%82%A3%E5%BC%A0%E4%BD%9C%E4%B8%BA%E4%BF%A1%E4%BB%BB%E9%94%9A%EF%BC%88root%EF%BC%89%EF%BC%8Cinter.crt%20%E5%B1%9E%E4%BA%8E%E3%80%8C%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E3%80%8D%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%94%A8%20-untrusted%20%E6%98%8E%E7%A1%AE%E6%8F%90%E4%BE%9B%EF%BC%8Copenssl%20%E6%89%8D%E4%BC%9A%E6%8B%BF%E5%AE%83%E5%8E%BB%E4%B8%B2%E9%93%BE%E3%80%82%E9%93%BE%E8%B5%B0%E9%80%9A%E7%9A%84%E6%9D%A1%E4%BB%B6%E6%98%AF%EF%BC%9Aleaf%20%E7%9A%84%20issuer%20%E6%98%AF%20inter%20%E7%9A%84%20subject%E3%80%81%E7%AD%BE%E5%90%8D%E9%AA%8C%E5%BE%97%E8%BF%87%E3%80%81inter%20%E6%98%AF%20CA%EF%BC%88basicConstraints%20CA%3ATRUE%EF%BC%89%E3%80%81inter%20%E7%9A%84%E7%AD%BE%E5%8F%91%E8%80%85%E6%98%AF%20root%20%E4%B8%94%E5%9C%A8%E4%BF%A1%E4%BB%BB%E9%94%9A%E9%87%8C%E3%80%82%E7%BC%BA%E4%BB%BB%E4%BD%95%E4%B8%80%E7%8E%AF%E9%83%BD%E4%BC%9A%E8%90%BD%E5%88%B0%20error%2020%20%E6%88%96%2021%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用自建的三级链（root → intermediate → leaf）验证站点证书，两条 verify 命令分别打印什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl verify -CAfile ca.crt -untrusted inter.crt srv.crt
+echo &quot;rc_ok=$?&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一条给了中间证书 (-untrusted)，第二条没给。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BF%A1%E4%BB%BB%E5%BA%93%E9%87%8C%E9%80%9A%E5%B8%B8%E5%8F%AA%E6%9C%89%E6%A0%B9%E8%AF%81%E4%B9%A6%EF%BC%8C%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E5%BF%85%E9%A1%BB%E7%94%B1%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%A8%E6%8F%A1%E6%89%8B%E6%97%B6%E4%B8%80%E8%B5%B7%E5%8F%91%E4%B8%8B%E6%9D%A5%EF%BC%88fullchain%EF%BC%89%E3%80%82%E6%BC%8F%E5%8F%91%E6%97%B6%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8B%BF%20leaf%20%E6%89%BE%E4%B8%8D%E5%88%B0%E8%83%BD%E7%AD%BE%E5%AE%83%E7%9A%84%20issuer%EF%BC%8C%E9%93%BE%E8%B5%B0%E4%B8%8D%E5%88%B0%E4%BF%A1%E4%BB%BB%E6%A0%B9%EF%BC%8C%E4%BA%8E%E6%98%AF%2020%2F21%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%83%BD%E5%BC%80%E3%80%81curl%20%E4%B8%8D%E8%83%BD%E5%BC%80%E3%80%8D%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E5%A4%9A%E5%8D%8A%E4%B8%8D%E5%9C%A8%E8%AF%81%E4%B9%A6%E6%9C%AC%E8%BA%AB%EF%BC%8C%E8%80%8C%E5%9C%A8%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%85%8D%E7%BD%AE%E9%87%8C%E5%B0%91%E4%BA%86%E4%B8%80%E8%A1%8C%20ssl_certificate%20%E7%9A%84%E6%8B%BC%E8%A3%85%E3%80%82%E6%8E%92%E6%9F%A5%E7%AC%AC%E4%B8%80%E6%AD%A5%E5%B0%B1%E6%98%AF%E6%95%B0%E4%B8%80%E4%B8%8B%E5%AF%B9%E9%9D%A2%E5%88%B0%E5%BA%95%E5%8F%91%E4%BA%86%E5%87%A0%E5%BC%A0%E8%AF%81%E4%B9%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务器只发了站点证书、没发中间证书，客户端最可能报什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%A4%E7%A7%8D%E7%A0%81%E9%83%BD%E6%8C%87%E5%90%91%E3%80%8C%E9%93%BE%E6%96%AD%E4%BA%86%E3%80%8D%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%8F%AA%E5%9C%A8%E9%AA%8C%E8%AF%81%E5%99%A8%E4%BB%8E%E5%93%AA%E4%B8%80%E6%AD%A5%E5%BC%80%E5%A7%8B%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>unable to verify the first certificate（21），或 unable to get local issuer certificate（20）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E9%82%A3%E6%98%AF%E6%9C%89%E6%95%88%E6%9C%9F%E9%97%AE%E9%A2%98%E3%80%82%E9%93%BE%E4%B8%8D%E5%AE%8C%E6%95%B4%E5%92%8C%E6%97%B6%E9%97%B4%E6%97%A0%E5%85%B3%EF%BC%8C%E6%8A%A5%E9%94%99%E6%96%87%E6%A1%88%E4%BC%9A%E6%98%8E%E7%A1%AE%E5%86%99%20expired%E3%80%82">
+        <span class="k">B</span>
+        <span>certificate has expired（10）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A62%20%E6%98%AF%E5%90%8D%E5%AD%97%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%88SAN%20%E9%87%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E5%9F%9F%E5%90%8D%EF%BC%89%EF%BC%8C%E5%92%8C%E9%93%BE%E5%AE%8C%E6%95%B4%E6%80%A7%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>hostname mismatch（62）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A18%20%E8%AF%B4%E6%98%8E%E5%AF%B9%E9%9D%A2%E5%8F%91%E6%9D%A5%E7%9A%84%E5%B0%B1%E6%98%AF%E4%B8%80%E5%BC%A0%E8%87%AA%E7%AD%BE%E8%AF%81%E4%B9%A6%EF%BC%8C%E6%A0%B9%2F%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E6%9C%AC%E8%BA%AB%E6%98%AF%E7%AD%BE%E8%BF%87%E7%9A%84%EF%BC%8C%E4%B8%8D%E5%B1%9E%E4%BA%8E%E8%87%AA%E7%AD%BE%E3%80%82">
+        <span class="k">D</span>
+        <span>self-signed certificate（18）</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-untrusted%22%5D" data-explain="-untrusted%20%E6%8F%90%E4%BE%9B%E7%9A%84%E8%AF%81%E4%B9%A6%E5%8F%AA%E7%94%A8%E4%BA%8E%E6%9E%84%E5%BB%BA%E9%93%BE%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E4%BF%A1%E4%BB%BB%E6%A0%B9%E3%80%82%E8%BF%99%E4%B8%AA%E5%8C%BA%E5%88%86%E5%BE%88%E9%87%8D%E8%A6%81%EF%BC%9A%E6%8A%8A%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E7%9B%B4%E6%8E%A5%E5%A1%9E%E8%BF%9B%20-CAfile%20%E4%B9%9F%E8%83%BD%E3%80%8C%E9%AA%8C%E8%BF%87%E3%80%8D%EF%BC%8C%E4%BD%86%E9%82%A3%E7%AD%89%E4%BA%8E%E6%8A%8A%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E6%8F%90%E5%8D%87%E4%B8%BA%E4%BF%A1%E4%BB%BB%E9%94%9A%EF%BC%8C%E5%AE%89%E5%85%A8%E6%80%A7%E5%B0%B1%E9%99%8D%E7%BA%A7%E4%BA%86%E2%80%94%E2%80%94%E4%B8%80%E6%97%A6%E8%BF%99%E6%8A%8A%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E7%9A%84%E7%A7%81%E9%92%A5%E6%B3%84%E9%9C%B2%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E7%BB%99%E4%BB%BB%E6%84%8F%E5%9F%9F%E5%90%8D%E7%AD%BE%E8%AF%81%E4%B9%A6%E8%80%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%85%A7%E6%A0%B7%E6%8E%A5%E5%8F%97%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E5%8F%AA%E4%BF%A1%E4%BB%BB%20root%EF%BC%8C%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E8%B5%B0%20-untrusted%EF%BC%88%E7%BA%BF%E4%B8%8A%E5%B0%B1%E6%98%AF%E7%94%B1%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E9%80%81%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要用中间证书参与验证，横线处填 verify 的选项。</div>
+  <pre class="ex-code"><code>openssl verify -CAfile ca.crt ____ inter.crt srv.crt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>字面意思：不作为信任锚、只用来帮忙串链。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="SAN%EF%BC%88Subject%20Alternative%20Name%EF%BC%89%E6%98%AF%E8%AF%81%E4%B9%A6%E9%87%8C%E7%9C%9F%E6%AD%A3%E7%94%A8%E4%BA%8E%E5%9F%9F%E5%90%8D%E5%8C%B9%E9%85%8D%E7%9A%84%E5%AD%97%E6%AE%B5%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%86%99%E5%A4%9A%E4%B8%AA%20DNS%20%E5%90%8D%E3%80%81IP%E3%80%81URI%E3%80%82CN%20%E6%98%AF%E5%8E%86%E5%8F%B2%E9%81%97%E7%95%99%EF%BC%9A%E6%97%A9%E6%9C%9F%E8%AF%81%E4%B9%A6%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%20CN%EF%BC%8C%E5%90%8E%E6%9D%A5%E4%B8%80%E4%B8%AA%E8%AF%81%E4%B9%A6%E8%A6%81%E8%A6%86%E7%9B%96%E5%A4%9A%E4%B8%AA%E5%9F%9F%E5%90%8D%EF%BC%88%E8%BF%98%E6%9C%89%E9%80%9A%E9%85%8D%E3%80%81IP%20%E8%AE%BF%E9%97%AE%EF%BC%89%EF%BC%8CSAN%20%E6%89%8D%E6%88%90%E4%B8%BA%E6%A0%87%E5%87%86%E3%80%82%E4%BB%8A%E5%A4%A9%E7%AD%BE%E8%AF%81%E4%B9%A6%E6%97%B6%20CN%20%E5%B8%B8%E8%A2%AB%E5%86%99%E6%88%90%E4%B8%BB%E5%9F%9F%E5%90%8D%EF%BC%8C%E4%BD%86%E6%A0%A1%E9%AA%8C%E5%AE%8C%E5%85%A8%E7%9C%8B%20SAN%EF%BC%9B%E5%8F%AA%E5%86%99%20CN%20%E4%B8%8D%E5%86%99%20SAN%20%E7%9A%84%E8%AF%81%E4%B9%A6%E5%9C%A8%E7%8E%B0%E4%BB%A3%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8A%E4%B8%80%E5%BE%8B%E4%B8%8D%E5%8C%B9%E9%85%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">证书里 CN=www.example.com、SAN=DNS:api.example.com，用 www.example.com 去访问会怎样？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ACN%20%E6%97%A9%E5%B7%B2%E9%80%80%E5%87%BA%E5%9F%9F%E5%90%8D%E5%8C%B9%E9%85%8D%EF%BC%8CSAN%20%E9%87%8C%E6%B2%A1%E6%9C%89%20www.example.com%20%E5%B0%B1%E6%98%AF%E4%B8%8D%E5%8C%B9%E9%85%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>校验失败，报 hostname mismatch（62），因为现代客户端只看 SAN</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E4%B8%BB%E6%B5%81%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%88%E6%B5%8F%E8%A7%88%E5%99%A8%E3%80%81curl%E3%80%81OpenSSL%201.1.1%2B%E3%80%81Java%20%E6%96%B0%E7%89%88%EF%BC%89%E9%83%BD%E4%B8%8D%E5%86%8D%E7%94%A8%20CN%20%E5%81%9A%E5%8C%B9%E9%85%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>校验通过，因为 CN 写得完全一致</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E4%B8%8E%20IP%20%E7%89%88%E6%9C%AC%E6%97%A0%E5%85%B3%EF%BC%8C%E7%BA%AF%E7%B2%B9%E6%98%AF%E5%90%8D%E5%AD%97%E5%8C%B9%E9%85%8D%E8%A7%84%E5%88%99%E3%80%82">
+        <span class="k">C</span>
+        <span>校验通过，但只在使用 IPv4 时通过</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%9C%89%E6%95%88%E6%9C%9F%E5%8F%AA%E6%98%AF%E4%BA%94%E4%B8%AA%E6%A3%80%E6%9F%A5%E9%A1%B9%E4%B9%8B%E4%B8%80%EF%BC%8C%E5%90%8D%E5%AD%97%E5%8C%B9%E9%85%8D%E6%98%AF%E7%8B%AC%E7%AB%8B%E7%9A%84%E4%B8%80%E9%A1%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>只要证书没过期就一定能通过</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="SAN%20%E5%B1%9E%E4%BA%8E%E6%89%A9%E5%B1%95%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%86%99%E8%BF%9B%E9%85%8D%E7%BD%AE%E6%AE%B5%E5%B9%B6%E8%AE%A9%20openssl%20%E7%9C%9F%E7%9A%84%E6%8A%8A%E5%AE%83%E6%94%BE%E8%BF%9B%E8%AF%81%E4%B9%A6%EF%BC%9A-req%20%E6%97%B6%E9%9D%A0%20req_extensions%EF%BC%8C%E8%87%AA%E7%AD%BE%E6%97%B6%E9%9D%A0%20x509_extensions%EF%BC%88%E6%88%96%E7%94%A8%20-extensions%20%E6%8C%87%E5%AE%9A%E6%AE%B5%E5%90%8D%EF%BC%89%E3%80%82%E6%94%B9%E5%AE%8C%E7%94%A8%20openssl%20x509%20-noout%20-ext%20subjectAltName%20%E5%A4%8D%E6%A0%B8%EF%BC%8C%E7%9C%8B%E5%88%B0%20DNS%3Alocalhost%20%E6%89%8D%E7%AE%97%E6%88%90%E5%8A%9F%E3%80%82%E7%94%A8%20IP%20%E8%AE%BF%E9%97%AE%E7%9A%84%E5%9C%BA%E6%99%AF%E8%BF%98%E8%A6%81%E5%86%99%20IP%3A127.0.0.1%EF%BC%8C%E5%90%A6%E5%88%99%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%9A%E6%8A%A5%20IP%20address%20mismatch%EF%BC%8864%EF%BC%89%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E8%87%AA%E7%AD%BE%E6%B5%8B%E8%AF%95%E8%AF%81%E4%B9%A6%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段配置生成出来的站点证书没有 SAN，浏览器连上去一定报 hostname mismatch。请把 SAN 补上，并确认证书里真的带了这个扩展。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+[dn]
+CN = localhost
+EOF
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl req -x509 -key srv.key -in srv.csr -out srv.crt -days 365 -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -in srv.crt -noout -ext subjectAltName</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+x509_extensions = v3
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+EOF
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl req -x509 -key srv.key -in srv.csr -out srv.crt -days 365 -config leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl x509 -in srv.crt -noout -ext subjectAltName</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BF%A1%E4%BB%BB%E5%BF%85%E9%A1%BB%E6%9C%89%E8%B5%B7%E7%82%B9%EF%BC%8C%E8%80%8C%E8%BF%99%E4%B8%AA%E8%B5%B7%E7%82%B9%E5%8F%AA%E8%83%BD%E6%98%AF%E3%80%8C%E4%BD%A0%E4%BA%8B%E5%85%88%E8%A3%85%E4%BA%86%E5%AE%83%E3%80%8D%E3%80%82root%20CA%20%E8%87%AA%E7%AD%BE%EF%BC%8C%E6%95%B0%E5%AD%A6%E4%B8%8A%E4%B8%8D%E8%83%BD%E8%87%AA%E8%AF%81%E6%B8%85%E7%99%BD%EF%BC%9B%E5%AE%83%E5%8F%AF%E4%BF%A1%E7%BA%AF%E7%B2%B9%E5%9B%A0%E4%B8%BA%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%2F%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%82%E5%95%86%E6%8A%8A%E5%AE%83%E6%94%BE%E8%BF%9B%E4%BA%86%E4%BF%A1%E4%BB%BB%E5%BA%93%EF%BC%88Linux%20%E4%B8%8A%E6%98%AF%20%2Fetc%2Fssl%2Fcerts%20%E4%B8%8B%E7%9A%84%20ca-certificates%20%E5%8C%85%EF%BC%89%E3%80%82%E7%94%B1%E6%AD%A4%E5%8F%AF%E4%BB%A5%E6%8E%A8%E5%87%BA%E4%B8%80%E6%9D%A1%E9%87%8D%E8%A6%81%E7%9A%84%E5%AE%9E%E8%B7%B5%E7%BB%93%E8%AE%BA%EF%BC%9A%E7%A7%81%E6%90%AD%E7%9A%84%20root%20%E6%83%B3%E8%A2%AB%E4%BF%A1%E4%BB%BB%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E8%A3%85%E5%88%B0%E6%AF%8F%E4%B8%AA%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E4%BB%BB%E4%BD%95%E8%83%BD%E5%BE%80%E4%BF%A1%E4%BB%BB%E5%BA%93%E5%86%99%E6%96%87%E4%BB%B6%E7%9A%84%E6%93%8D%E4%BD%9C%E9%83%BD%E7%AD%89%E4%BB%B7%E4%BA%8E%E8%8E%B7%E5%BE%97%E4%BA%86%E7%AD%BE%E5%8F%91%E4%BB%BB%E6%84%8F%E8%AF%81%E4%B9%A6%E7%9A%84%E6%9D%83%E5%8A%9B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">根证书（root CA）为什么会被信任？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%BF%A1%E4%BB%BB%E6%98%AF%E6%9C%89%E8%B5%B7%E7%82%B9%E7%9A%84%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%B5%B7%E7%82%B9%E5%B0%B1%E6%98%AF%E6%9C%AC%E5%9C%B0%E9%A2%84%E8%A3%85%E7%9A%84%E6%B8%85%E5%8D%95%E3%80%82">
+        <span class="k">A</span>
+        <span>因为它被预先安装在操作系统或浏览器的信任库里，客户端无条件相信它</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AD%BE%E5%90%8D%E7%AE%97%E6%B3%95%E5%92%8C%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E4%B8%80%E6%A0%B7%EF%BC%88RSA%2FECDSA%EF%BC%89%EF%BC%8C%E5%BC%BA%E5%BA%A6%E4%B8%8D%E5%9B%A0%E8%BA%AB%E4%BB%BD%E8%80%8C%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>因为它的签名在数学上比其他证书更强</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%87%AA%E7%AD%BE%E5%8F%AA%E6%98%AF%E7%BB%93%E6%9E%84%E7%89%B9%E5%BE%81%E3%80%82%E8%87%AA%E7%AD%BE%E8%AF%81%E4%B9%A6%E6%81%B0%E6%81%B0%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%8F%97%E4%BF%A1%E4%BB%BB%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AF%B9%E8%87%AA%E7%AD%BE%E7%AB%99%E7%82%B9%E6%8A%A5%E8%AD%A6%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>因为它自签，所以任何自签证书都自动受信任</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%E6%9C%BA%E5%88%B6%E3%80%82%E6%A0%A1%E9%AA%8C%E6%98%AF%E6%9C%AC%E5%9C%B0%E5%AE%8C%E6%88%90%E7%9A%84%EF%BC%8C%E4%B8%8D%E8%81%94%E7%BD%91%E6%9F%A5%E6%A0%B9%E8%AF%81%E4%B9%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>因为它由互联网上的根服务器实时投票确认</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-dates%22%5D" data-explain="-dates%20%E6%89%93%E5%8D%B0%20notBefore%20%E5%92%8C%20notAfter%20%E4%B8%A4%E4%B8%AA%20UTC%20%E6%97%B6%E9%97%B4%E3%80%82%E8%84%9A%E6%9C%AC%E9%87%8C%E5%88%A4%E6%96%AD%E3%80%8C%E6%98%AF%E5%90%A6%E5%BF%AB%E5%88%B0%E6%9C%9F%E3%80%8D%E4%B8%8D%E8%A6%81%E8%87%AA%E5%B7%B1%E8%A7%A3%E6%9E%90%E8%BF%99%E4%B8%A4%E8%A1%8C%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%88%E6%97%B6%E5%8C%BA%E3%80%81%E6%A0%BC%E5%BC%8F%E3%80%81%E5%A4%A7%E5%B0%8F%E6%9C%88%E9%83%BD%E8%83%BD%E5%9D%91%E4%BD%A0%EF%BC%89%EF%BC%8C%E7%94%A8%20-checkend%20%E7%A7%92%E6%95%B0%EF%BC%9Aopenssl%20x509%20-in%20srv.crt%20-noout%20-checkend%202592000%20%E5%9C%A8%2030%20%E5%A4%A9%E5%86%85%E4%BC%9A%E8%BF%87%E6%9C%9F%E6%97%B6%E9%80%80%E5%87%BA%E7%A0%81%E4%B8%BA%201%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%B9%B2%E5%87%80%E5%9C%B0%E6%8E%A5%E8%BF%9B%20if%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E5%81%9A%E8%AF%81%E4%B9%A6%E5%88%B0%E6%9C%9F%E8%87%AA%E5%8A%A8%E5%91%8A%E8%AD%A6%E6%9C%80%E7%9C%81%E4%BA%8B%E7%9A%84%E5%8A%9E%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要查看一张证书的生效与过期时间，横线处填 x509 的选项。</div>
+  <pre class="ex-code"><code>openssl x509 -in srv.crt -noout ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>输出两行：notBefore 和 notAfter。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="SNI%20%E8%A7%A3%E5%86%B3%E7%9A%84%E6%98%AF%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%A4%9A%E4%B8%AA%20HTTPS%20%E7%AB%99%E7%82%B9%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%9A%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%9C%A8%20ClientHello%20%E9%87%8C%E5%B8%A6%E4%B8%8A%E7%9B%AE%E6%A0%87%E5%9F%9F%E5%90%8D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%8D%AE%E6%AD%A4%E6%8C%91%E8%AF%81%E4%B9%A6%E3%80%82%E5%AE%83%E5%AF%B9%E6%8E%92%E6%9F%A5%E8%87%B3%E5%85%B3%E9%87%8D%E8%A6%81%E2%80%94%E2%80%94%E7%94%A8%20IP%20%E7%9B%B4%E8%BF%9E%E6%88%96%E5%90%8D%E5%AD%97%E5%86%99%E9%94%99%E6%97%B6%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AF%E8%83%BD%E5%9B%9E%E4%B8%80%E5%BC%A0%E4%B8%8D%E7%9B%B8%E5%B9%B2%E7%9A%84%E8%AF%81%E4%B9%A6%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BD%A0%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E3%80%8C%E8%AF%81%E4%B9%A6%E5%92%8C%E6%88%91%E8%AE%BF%E9%97%AE%E7%9A%84%E5%9F%9F%E5%90%8D%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8C%B9%E9%85%8D%E3%80%8D%E3%80%82%E5%91%BD%E4%BB%A4%E8%A1%8C%E6%B5%8B%E8%AF%95%E8%A6%81%E6%98%BE%E5%BC%8F%E5%B8%A6%E4%B8%8A%20-servername%EF%BC%9B%E8%80%81%E7%9A%84%20TLS%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E3%80%81%E6%9F%90%E4%BA%9B%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E3%80%81%E6%8C%89%20IP%20%E7%9B%B4%E8%BF%9E%E7%9A%84%E6%8E%A2%E6%B4%BB%E8%84%9A%E6%9C%AC%E9%83%BD%E5%8F%AF%E8%83%BD%E4%B8%8D%E5%8F%91%20SNI%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">SNI（Server Name Indication）在证书校验里起什么作用？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%80%E5%8F%B0%20IP%20%E4%B8%8A%E6%8C%82%E5%A4%9A%E4%B8%AA%E7%AB%99%E7%82%B9%E6%97%B6%E9%9D%A0%E5%AE%83%E5%88%86%E5%8F%91%E8%AF%81%E4%B9%A6%E3%80%82">
+        <span class="k">A</span>
+        <span>客户端在握手时告诉服务器要访问哪个域名，服务器据此选择返回哪张证书</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E4%BC%A0%E7%BB%9F%20SNI%20%E6%98%AF%E6%98%8E%E6%96%87%E7%9A%84%EF%BC%8C%E4%B8%AD%E9%97%B4%E4%BA%BA%E8%83%BD%E7%9C%8B%E5%88%B0%E5%9F%9F%E5%90%8D%EF%BC%9BECH%20%E6%89%8D%E5%B0%9D%E8%AF%95%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%B8%94%E5%B0%9A%E6%9C%AA%E6%99%AE%E5%8F%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>它加密了域名，让中间人看不到你访问哪个站点</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9ASNI%20%E5%8F%AA%E7%94%A8%E4%BA%8E%E9%80%89%E6%8B%A9%E8%AF%81%E4%B9%A6%EF%BC%8C%E6%9C%80%E7%BB%88%E5%8C%B9%E9%85%8D%E4%BB%8D%E7%84%B6%E7%9C%8B%E8%AF%81%E4%B9%A6%E9%87%8C%E7%9A%84%20SAN%E3%80%82">
+        <span class="k">C</span>
+        <span>它替代 SAN，成为新的域名匹配字段</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9ASNI%20%E5%8F%AA%E6%98%AF%E9%80%89%E8%AF%81%E4%B9%A6%EF%BC%8C%E4%BF%A1%E4%BB%BB%E4%BB%8D%E8%A6%81%E9%9D%A0%E9%93%BE%E9%AA%8C%E8%AF%81%E5%92%8C%E6%9C%AC%E5%9C%B0%E4%BF%A1%E4%BB%BB%E5%BA%93%E3%80%82">
+        <span class="k">D</span>
+        <span>它保证服务器证书一定是可信的</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>证书校验失败排查：把报错翻译成人话</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl s_server -accept 18443 -cert srv.crt -cert_chain inter.crt -key srv.key -www -quiet &gt;srv.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname localhost 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname wrong.example 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+echo | openssl s_client -connect 127.0.0.1:18443 -verify_hostname localhost 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+kill $SRV 2&gt;/dev/null
+wait $SRV 2&gt;/dev/null || true</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Verify return code: 0 (ok)
+Verify return code: 62 (hostname mismatch)
+Verify return code: 20 (unable to get local issuer certificate)</code></div>
+  </div></div>
+  
+  <p class="prose">证书校验失败是「昨天还好、今天就断了」最典型的一类，好在报错非常整齐：openssl verify 给 error &lt;码&gt; at &lt;深度&gt; depth lookup: &lt;说明&gt;，openssl s_client 给 Verify return code: &lt;码&gt; (&lt;说明&gt;)，curl 给退出码 60。文字会变，码不会，所以先记码。</p>
+    <p class="prose">最常撞的几个码：9 证书还没生效；10 证书已过期；18 是自签证书；19 链里有自签证书；20 找不到本地签发者（unable to get local issuer certificate）；21 无法验证第一张证书；62 主机名不匹配；64 IP 地址不匹配。</p>
+    <p class="prose">「深度」（depth）是从 leaf 数起的层数：0 是站点证书，1 是中间证书，2 是根。所以 error 10 at 0 depth 是站点证书过期，error 10 at 1 depth 是中间证书过期（中间证书有效期常常比站点证书短，续期时容易被漏掉），而 error 9 at 2 depth 说明连根证书都被认为还没生效——这几乎只能是本机时钟跑到了过去。</p>
+    <p class="prose">排查顺序要「先便宜后贵」：第一步看返回码；第二步数服务器到底发了几张证书（s_client -showcerts 配 grep -c &quot;BEGIN CERTIFICATE&quot;）；第三步看有效期（-dates、-checkend）；第四步看名字（-verify_hostname、-verify_ip 对着 SAN 核）；第五步确认根在不在客户端信任库里；最后才去查吊销和代理。</p>
+    <p class="prose">error 20 和 21 值得单独记。20 是「找不到能签它的上一级」，常见于客户端缺根，或者服务器发的链本身拼不起来；21 是「连第一张证书都验不了」，基本锁定服务器只发了 leaf。两者都指向链，但修法不同：21 去服务器补 fullchain，20 先查客户端信任库、再查是不是私有 CA 没装根。</p>
+    <p class="prose">时间问题最容易被忽略。证书有效期是 UTC 时间戳，客户端时钟偏一天就可能报 9 或 10。虚拟机快照恢复、树莓派没电池、容器基础镜像时间漂移、双系统时区搞错都会踩。先 date -u 看一眼，比换证书快一百倍。</p>
+    <p class="prose">-attime 让你不必等到过度日，就能复现某张证书在某个时间点的表现：给它一个 epoch 秒数（date +%s 得到的格式），openssl 就假装现在是那一刻。用它做「到期前 30 天自动告警」的回归测试，比改系统时间安全得多——改时钟会影响日志、证书签发、定时任务和集群一致性。</p>
+    <p class="prose">绝对不要用「跳过校验」来止血。curl -k、Python 的 verify=False、Java 自定义 TrustManager，全都等于告诉客户端「谁都可以冒充这台服务器」。中间人一旦成立，加密就只剩装饰。这类开关只允许出现在自己的实验环境、CTF 或明确授权的靶场里，而且必须显式标注用途与失效期限，禁止进生产。</p>
+    <p class="prose">还有一种「链是对的但客户端还是失败」：客户端走了企业代理，代理做 TLS 拦截并塞了自己的证书（企业 CA）；或者客户端带的 CA 包太旧不认识新根；或者服务端只支持客户端已禁用的旧 TLS 版本。这类要往网络路径和客户端版本上查，只盯证书本身会白忙。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先看返回码：verify 的 error N、s_client 的 Verify return code、curl 的 60</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>高频码：9 未生效、10 过期、18/19 自签、20 找不到签发者、21 链不完整、62 名字不符、64 IP 不符</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>depth 从 leaf 数起：0 站点证书、1 中间证书、2 根</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>排查顺序：返回码 → 链完整性 → 有效期 → 名字 → 信任库 → 代理与吊销</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>error 20/21 基本都是链的问题，21 优先怀疑服务器没发 fullchain</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>时间漂移会伪装成过期或未生效，先 date -u 再做别的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-attime 可复现任意时间点的校验结果，不必改系统时间</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>curl -k / verify=False 不是修复，是把身份校验整个删掉</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 9</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="CN%3Dlocalhost%0Aerror%2010%20at%200%20depth%20lookup%3A%20certificate%20has%20expired%0Aerror%20srv.crt%3A%20verification%20failed%0Arc%3D2" data-explain="%E6%89%93%E5%8D%B0%20CN%3Dlocalhost%E3%80%81error%2010%20at%200%20depth%20lookup%3A%20certificate%20has%20expired%E3%80%81error%20srv.crt%3A%20verification%20failed%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%202%E3%80%82%E5%85%B3%E9%94%AE%E5%9C%A8%E4%BA%8E%20depth%200%20%E2%80%94%E2%80%94%20%E4%BB%8E%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E6%95%B0%E8%B5%B7%E7%AC%AC%200%20%E5%B1%82%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20leaf%20%E6%9C%AC%E8%BA%AB%E8%BF%87%E6%9C%9F%E4%BA%86%E3%80%82%E5%A6%82%E6%9E%9C%E6%8D%A2%E4%B8%80%E5%BC%A0%E6%9C%89%E6%95%88%E6%9C%9F%E5%BE%88%E9%95%BF%E7%9A%84%E8%AF%81%E4%B9%A6%EF%BC%8Cdepth%20%E4%BC%9A%E5%BE%80%E4%B8%8A%E8%B5%B0%EF%BC%9Aerror%2010%20at%201%20depth%20%E8%AF%B4%E6%98%8E%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E8%BF%87%E6%9C%9F%EF%BC%8Cat%202%20depth%20%E8%AF%B4%E6%98%8E%E6%A0%B9%E8%BF%87%E6%9C%9F%E3%80%82%E8%BF%90%E7%BB%B4%E4%B8%8A%E3%80%8C%E6%A0%B9%E8%AF%81%E4%B9%A6%E8%BF%87%E6%9C%9F%E3%80%8D%E8%BF%99%E7%A7%8D%E4%BA%8B%E6%95%85%E7%A1%AE%E5%AE%9E%E5%8F%91%E7%94%9F%E8%BF%87%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%A0%B9%E7%9A%84%E6%9C%89%E6%95%88%E6%9C%9F%E5%8A%A8%E8%BE%84%E5%8D%81%E5%87%A0%E4%BA%8C%E5%8D%81%E5%B9%B4%EF%BC%8C%E6%B2%A1%E4%BA%BA%E7%9B%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 -attime 把校验时间拨到 2030 年，这张 2027 年到期的站点证书会报什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl verify -CAfile ca.crt -untrusted inter.crt -attime 1900000000 srv.crt 2&gt;&amp;1
+echo &quot;rc=$?&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-attime 的单位是 Unix epoch 秒，1900000000 大约是 2030 年 3 月。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%88%E7%94%A8%20-showcerts%20%E6%95%B0%E4%B8%80%E4%B8%8B%E5%AF%B9%E9%9D%A2%E5%8F%91%E4%BA%86%E5%87%A0%E5%BC%A0%E8%AF%81%E4%B9%A6%E6%9C%80%E7%9C%81%E6%97%B6%E9%97%B4%EF%BC%9A%E5%8F%AA%E5%8F%91%201%20%E5%BC%A0%EF%BC%88leaf%EF%BC%89%E5%9F%BA%E6%9C%AC%E5%B0%B1%E6%98%AF%2021%EF%BC%9B%E5%8F%91%E4%BA%86%E5%A4%9A%E5%BC%A0%E5%8D%B4%E4%BB%8D%E6%8A%A5%2020%EF%BC%8C%E5%B0%B1%E8%A6%81%E6%80%80%E7%96%91%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9A%84%E4%BF%A1%E4%BB%BB%E5%BA%93%E6%B2%A1%E8%A3%85%E5%AF%B9%E5%BA%94%E6%A0%B9%EF%BC%8C%E6%88%96%E8%80%85%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E7%9A%84%E7%AD%BE%E5%8F%91%E8%80%85%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%9C%A8%E4%BD%A0%E7%9A%84%E4%BF%A1%E4%BB%BB%E8%8C%83%E5%9B%B4%EF%BC%88%E7%A7%81%E6%9C%89%20CA%20%E5%9C%BA%E6%99%AF%E6%9C%80%E5%B8%B8%E8%A7%81%EF%BC%89%E3%80%82%E4%B8%A4%E6%9D%A1%E8%B7%AF%E7%BA%BF%E7%9A%84%E4%BF%AE%E6%B3%95%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%9A%E8%A1%A5%20fullchain%EF%BC%8C%E8%BF%98%E6%98%AF%E6%8A%8A%E6%A0%B9%E8%A3%85%E5%88%B0%E5%AE%A2%E6%88%B7%E7%AB%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">error 20（unable to get local issuer certificate）和 error 21（unable to verify the first certificate）的关键区别是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%A4%E8%80%85%E9%83%BD%E6%8C%87%E5%90%91%E9%93%BE%E9%97%AE%E9%A2%98%EF%BC%8C21%20%E6%9B%B4%E6%98%8E%E7%A1%AE%E5%9C%B0%E8%A1%A8%E7%A4%BA%E3%80%8C%E9%93%BE%E6%A0%B9%E6%9C%AC%E5%BB%BA%E7%AB%8B%E4%B8%8D%E8%B5%B7%E6%9D%A5%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>20 是找不到能签这张证书的上一级；21 是连第一张证书都没法验，通常因为服务器发的链不完整</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%BF%87%E6%9C%9F%E6%98%AF%2010%EF%BC%8C%E5%9F%9F%E5%90%8D%E4%B8%8D%E5%8C%B9%E9%85%8D%E6%98%AF%2062%E3%80%82">
+        <span class="k">B</span>
+        <span>20 表示证书过期，21 表示域名不对</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%A0%81%E5%92%8C%E8%AF%81%E4%B9%A6%E6%9D%A5%E6%BA%90%E6%97%A0%E5%85%B3%EF%BC%8C%E5%8F%AA%E5%92%8C%E9%AA%8C%E8%AF%81%E8%B5%B0%E5%88%B0%E4%BA%86%E5%93%AA%E4%B8%80%E6%AD%A5%E6%9C%89%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>20 只在自签证书上出现，21 只在商业证书上出现</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%8C%87%E5%90%91%E7%9A%84%E7%8E%AF%E8%8A%82%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E4%B9%9F%E4%B8%8D%E5%90%8C%E2%80%94%E2%80%9420%20%E5%85%88%E7%9C%8B%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BF%A1%E4%BB%BB%E5%BA%93%EF%BC%8C21%20%E5%85%88%E7%9C%8B%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E4%BA%86%E5%87%A0%E5%BC%A0%E8%AF%81%E4%B9%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>两者完全等价，可以互换理解</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-attime%22%5D" data-explain="-attime%20%E6%8E%A5%E6%94%B6%20Unix%20epoch%20%E7%A7%92%EF%BC%88date%20%2B%25s%20%E5%BE%97%E5%88%B0%E7%9A%84%E5%B0%B1%E6%98%AF%E8%BF%99%E7%A7%8D%E6%95%B0%EF%BC%89%EF%BC%8C%E8%AE%A9%20openssl%20%E7%94%A8%E6%8C%87%E5%AE%9A%E6%97%B6%E5%88%BB%E5%81%9A%E6%9C%89%E6%95%88%E6%9C%9F%E5%88%A4%E6%96%AD%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E7%9C%9F%E7%9A%84%E6%94%B9%E7%B3%BB%E7%BB%9F%E6%97%B6%E9%97%B4%E3%80%82%E8%BF%99%E5%9C%A8%E5%81%9A%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E6%97%B6%E9%9D%9E%E5%B8%B8%E6%9C%89%E7%94%A8%EF%BC%9A%E4%BD%A0%E5%8F%AF%E4%BB%A5%E9%AA%8C%E8%AF%81%E3%80%8C%E5%88%B0%E6%9C%9F%E5%89%8D%2030%20%E5%A4%A9%E5%91%8A%E8%AD%A6%E3%80%8D%E8%BF%99%E6%9D%A1%E9%80%BB%E8%BE%91%E5%9C%A8%E8%BE%B9%E7%95%8C%E6%97%A5%E6%9C%9F%E4%B8%8A%E7%9A%84%E8%A1%8C%E4%B8%BA%EF%BC%8C%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%A4%8D%E7%8E%B0%E3%80%8C%E7%94%A8%E6%88%B7%E6%8A%A5%E9%94%99%E4%BD%86%E4%BD%A0%E7%8E%B0%E5%9C%A8%E8%BF%9E%E4%B8%8D%E4%B8%8A%E3%80%8D%E7%9A%84%E5%8E%86%E5%8F%B2%E6%97%B6%E5%88%BB%E3%80%82%E6%AF%94%E6%94%B9%E7%B3%BB%E7%BB%9F%E6%97%B6%E9%92%9F%E5%AE%89%E5%85%A8%E5%BE%97%E5%A4%9A%E2%80%94%E2%80%94%E6%94%B9%E6%97%B6%E9%92%9F%E4%BC%9A%E5%BD%B1%E5%93%8D%E6%97%A5%E5%BF%97%E3%80%81%E8%AF%81%E4%B9%A6%E7%AD%BE%E5%8F%91%E3%80%81%E5%AE%9A%E6%97%B6%E4%BB%BB%E5%8A%A1%E5%92%8C%E9%9B%86%E7%BE%A4%E4%B8%80%E8%87%B4%E6%80%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要复现「这张证书在某天会失效」，横线处填 verify 的选项。</div>
+  <pre class="ex-code"><code>openssl verify -CAfile ca.crt -untrusted inter.crt ____ 1900000000 srv.crt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>at time，指定「假装现在是什么时间」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Verify%20return%20code%3A%2062%20(hostname%20mismatch)" data-explain="%E6%89%93%E5%8D%B0%20Verify%20return%20code%3A%2062%20(hostname%20mismatch)%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E9%93%BE%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%E3%80%81%E8%AF%81%E4%B9%A6%E6%B2%A1%E8%BF%87%E6%9C%9F%E3%80%81%E6%A0%B9%E4%B9%9F%E5%9C%A8%20-CAfile%20%E9%87%8C%EF%BC%8C%E5%94%AF%E4%B8%80%E7%9A%84%E9%97%AE%E9%A2%98%E5%B0%B1%E6%98%AF%E5%90%8D%E5%AD%97%E3%80%82%E8%BF%99%E8%A7%A3%E9%87%8A%E4%BA%86%E7%8E%B0%E5%9C%BA%E4%B8%80%E4%B8%AA%E5%B8%B8%E8%A7%81%E7%8E%B0%E8%B1%A1%EF%BC%9A%E7%94%A8%20IP%20%E7%9B%B4%E8%BF%9E%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E3%80%81%E6%8D%A2%E6%88%90%E5%9F%9F%E5%90%8D%E5%B0%B1%E6%8A%A5%E9%94%99%EF%BC%8C%E6%88%96%E8%80%85%E5%8F%8D%E8%BF%87%E6%9D%A5%E2%80%94%E2%80%94%E5%9B%A0%E4%B8%BA%E8%AF%81%E4%B9%A6%E5%8F%AA%E8%A6%86%E7%9B%96%E4%BA%86%E5%85%B6%E4%B8%AD%E4%B8%80%E7%A7%8D%E3%80%82%E7%94%A8%20-verify_hostname%20%E5%92%8C%20-verify_ip%20%E5%8F%AF%E4%BB%A5%E5%88%86%E5%88%AB%E9%AA%8C%E8%AF%81%20DNS%20%E5%90%8D%E5%92%8C%20IP%20%E7%9A%84%E5%8C%B9%E9%85%8D%EF%BC%8C%E6%8A%8A%E3%80%8C%E5%88%B0%E5%BA%95%E5%93%AA%E4%B8%AA%E5%90%8D%E5%AD%97%E6%B2%A1%E8%A2%AB%E8%A6%86%E7%9B%96%E3%80%8D%E9%97%AE%E6%B8%85%E6%A5%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把校验用的域名写成 wrong.example，握手结果如何？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl s_server -accept 18443 -cert srv.crt -cert_chain inter.crt -key srv.key -www -quiet &gt;srv.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname wrong.example 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+kill $SRV 2&gt;/dev/null
+wait $SRV 2&gt;/dev/null || true</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>证书的 SAN 只有 DNS:localhost，名字对不上就会触发 62。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="-k%20%2F%20verify%3DFalse%20%2F%20InsecureSkipVerify%20%E5%85%B3%E6%8E%89%E7%9A%84%E6%98%AF%E3%80%8C%E8%BF%99%E5%BC%A0%E8%AF%81%E4%B9%A6%E6%98%AF%E4%B8%8D%E6%98%AF%E6%88%91%E6%9C%9F%E5%BE%85%E7%9A%84%E9%82%A3%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%8D%E7%9A%84%E5%88%A4%E6%96%AD%E3%80%82%E5%85%B3%E6%8E%89%E4%B9%8B%E5%90%8E%EF%BC%8C%E4%BB%BB%E4%BD%95%E8%83%BD%E5%8A%AB%E6%8C%81%E6%B5%81%E9%87%8F%E7%9A%84%E4%BA%BA%E9%83%BD%E8%83%BD%E7%94%A8%E4%B8%80%E5%BC%A0%E8%87%AA%E5%B7%B1%E7%AD%BE%E7%9A%84%E8%AF%81%E4%B9%A6%E5%AE%8C%E6%88%90%E6%8F%A1%E6%89%8B%EF%BC%8C%E4%BD%A0%E4%BC%A0%E7%9A%84%E5%8F%A3%E4%BB%A4%E3%80%81%E4%BB%A4%E7%89%8C%E3%80%81%E4%B8%9A%E5%8A%A1%E6%95%B0%E6%8D%AE%E5%85%A8%E9%83%A8%E6%98%8E%E6%96%87%E6%9A%B4%E9%9C%B2%E5%9C%A8%E4%BB%96%E7%9C%BC%E5%89%8D%EF%BC%8C%E8%80%8C%E7%95%8C%E9%9D%A2%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E3%80%82%E8%BF%99%E7%B1%BB%E5%BC%80%E5%85%B3%E5%8F%AA%E5%85%81%E8%AE%B8%E5%87%BA%E7%8E%B0%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E9%87%8C%EF%BC%8C%E5%B9%B6%E4%B8%94%E5%BF%85%E9%A1%BB%E5%9C%A8%E4%BB%A3%E7%A0%81%E9%87%8C%E6%98%BE%E5%BC%8F%E6%A0%87%E6%B3%A8%E7%94%A8%E9%80%94%E4%B8%8E%E5%A4%B1%E6%95%88%E6%9C%9F%E9%99%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为了绕过证书报错，把客户端改成 curl -k（或 Python 的 verify=False），后果是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ATLS%20%E7%9A%84%E4%B8%89%E6%A0%B9%E6%94%AF%E6%9F%B1%E9%87%8C%E5%8E%BB%E6%8E%89%E4%BA%86%E6%9C%80%E9%87%8D%E8%A6%81%E7%9A%84%E4%B8%80%E6%A0%B9%E2%80%94%E2%80%94%E5%AF%B9%E7%AB%AF%E8%BA%AB%E4%BB%BD%E3%80%82">
+        <span class="k">A</span>
+        <span>身份校验被整个删掉，任何中间人都能用自己的证书冒充这台服务器，加密只剩下形式</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%A0%A1%E9%AA%8C%E6%98%AF%20TLS%20%E9%98%B2%E4%B8%AD%E9%97%B4%E4%BA%BA%E7%9A%84%E5%94%AF%E4%B8%80%E6%9C%BA%E5%88%B6%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8F%90%E7%A4%BA%E4%BF%A1%E6%81%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>只是少打印一行警告，安全性基本不变</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%B7%B3%E8%BF%87%E6%A0%A1%E9%AA%8C%E5%8F%8D%E8%80%8C%E6%9B%B4%E5%BF%AB%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E5%A4%B1%E5%8E%BB%E4%BF%9D%E6%8A%A4%E3%80%82">
+        <span class="k">C</span>
+        <span>会影响性能，因为要额外做一次解密</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E6%AD%A3%E6%98%AF%E5%88%A9%E7%94%A8%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E5%9C%A8%E5%85%AC%E7%BD%91%E8%B7%AF%E5%BE%84%E4%B8%8A%E5%A1%9E%E8%87%AA%E7%AD%BE%E8%AF%81%E4%B9%A6%E5%81%9A%E5%8A%AB%E6%8C%81%E3%80%82">
+        <span class="k">D</span>
+        <span>只在自签证书场景下才有风险，公网站点无所谓</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-k%20%E5%8F%AA%E6%98%AF%E8%AE%A9%20curl%20%E4%B8%8D%E6%A3%80%E6%9F%A5%EF%BC%8C%E5%B9%B6%E6%B2%A1%E6%9C%89%E8%AE%A9%E8%AF%81%E4%B9%A6%E5%8F%98%E5%AF%B9%E3%80%82%E6%8E%92%E6%9F%A5%E8%A6%81%E6%8B%BF%E5%88%B0%E3%80%8C%E6%A0%A1%E9%AA%8C%E7%A0%81%E3%80%8D%E6%9C%AC%E8%BA%AB%EF%BC%9Aopenssl%20s_client%20%E7%9A%84%20Verify%20return%20code%20%E4%BC%9A%E6%98%8E%E7%A1%AE%E5%91%8A%E8%AF%89%E4%BD%A0%200%E3%80%8120%E3%80%8121%20%E8%BF%98%E6%98%AF%2062%EF%BC%8C%E5%86%8D%E6%8C%89%E7%A0%81%E5%AE%9A%E6%80%A7%E3%80%82%E6%8A%8A%20-k%20%E6%8D%A2%E6%88%90%20-CAfile%EF%BC%88%E6%8C%87%E5%AE%9A%E8%AF%A5%E4%BF%A1%E4%BB%BB%E7%9A%84%20CA%EF%BC%89%E5%92%8C%20-verify_hostname%EF%BC%88%E6%98%BE%E5%BC%8F%E6%A0%B8%E5%AF%B9%E5%90%8D%E5%AD%97%EF%BC%89%EF%BC%8C%E6%89%8D%E6%98%AF%E4%BB%8E%E3%80%8C%E6%84%9F%E8%A7%89%E8%83%BD%E7%94%A8%E3%80%8D%E8%B5%B0%E5%88%B0%E3%80%8C%E7%9F%A5%E9%81%93%E4%B8%BA%E4%BB%80%E4%B9%88%E8%83%BD%E7%94%A8%E3%80%8D%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%A7%BF%E5%8A%BF%E3%80%82%E8%8B%A5%E7%94%A8%20curl%EF%BC%8C%E5%AF%B9%E5%BA%94%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E6%98%AF%20--cacert%20ca.crt%EF%BC%8C%E5%A4%B1%E8%B4%A5%E6%97%B6%E9%80%80%E5%87%BA%E7%A0%81%2060%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段排查脚本用 -k 把证书错误盖住了，等于什么都没查出来。请改成真去观察校验结果，把问题暴露出来。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+curl -s -k -o /dev/null https://127.0.0.1:18443/ &amp;&amp; echo site_ok
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl s_server -accept 18443 -cert srv.crt -cert_chain inter.crt -key srv.key -www -quiet &gt;srv.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname localhost 2&gt;&amp;1 | grep -E &quot;^Verify return code&quot;
+kill $SRV 2&gt;/dev/null
+wait $SRV 2&gt;/dev/null || true</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E3%80%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E7%AB%99%E7%82%B9%EF%BC%8CA%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%83%BD%E8%BF%9E%E3%80%81B%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8D%E8%83%BD%E8%BF%9E%E3%80%8D%E8%BF%99%E6%9D%A1%E7%BA%BF%E7%B4%A2%E4%BB%B7%E5%80%BC%E6%9E%81%E9%AB%98%EF%BC%8C%E5%AE%83%E7%9B%B4%E6%8E%A5%E6%8A%8A%E9%97%AE%E9%A2%98%E4%BB%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%AA%E5%88%B0%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BE%A7%EF%BC%9A%E4%BC%81%E4%B8%9A%20TLS%20%E6%8B%A6%E6%88%AA%E4%BB%A3%E7%90%86%E6%8A%8A%E8%AF%81%E4%B9%A6%E6%8D%A2%E6%88%90%E4%BA%86%E8%87%AA%E5%B7%B1%20CA%20%E7%AD%BE%E7%9A%84%EF%BC%88%E9%9C%80%E8%A6%81%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%A3%85%E4%BC%81%E4%B8%9A%E6%A0%B9%EF%BC%89%E3%80%81%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%87%AA%E5%B8%A6%E7%9A%84%20CA%20%E5%8C%85%E5%A4%AA%E6%97%A7%E4%B8%8D%E8%AE%A4%E8%AF%86%E6%96%B0%E6%A0%B9%E3%80%81%E8%80%81%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8D%E6%94%AF%E6%8C%81%E8%AF%A5%E7%AD%BE%E5%90%8D%E7%AE%97%E6%B3%95%E6%88%96%20TLS%20%E7%89%88%E6%9C%AC%E3%80%81%E5%AE%B9%E5%99%A8%E9%95%9C%E5%83%8F%E9%87%8C%E6%B2%A1%E8%A3%85%20ca-certificates%E3%80%82%E6%8E%92%E6%9F%A5%E5%8A%A8%E4%BD%9C%E6%98%AF%E6%8B%BF%20openssl%20%E6%88%96%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AF%BC%E5%87%BA%E5%AE%9E%E9%99%85%E6%94%B6%E5%88%B0%E7%9A%84%E9%93%BE%EF%BC%8C%E5%92%8C%E6%AD%A3%E5%B8%B8%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%94%B6%E5%88%B0%E7%9A%84%E9%93%BE%E9%80%90%E7%BA%A7%E6%AF%94%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台服务器上证书链完整、证书没过期，但某个客户端一直报校验失败，另一个客户端正常。最可能的方向是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E9%93%BE%E5%AF%B9%E4%BA%86%E8%BF%98%E5%A4%B1%E8%B4%A5%EF%BC%8C%E9%97%AE%E9%A2%98%E5%B0%B1%E5%9C%A8%E3%80%8C%E8%BF%99%E4%B8%AA%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BF%A1%E4%BB%80%E4%B9%88%E3%80%8D%E8%BF%99%E4%B8%80%E4%BE%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>客户端侧的信任库、代理或版本差异——比如企业代理插了自己的证书、旧客户端不认识新根</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%A7%81%E9%92%A5%E9%95%BF%E5%BA%A6%E4%B8%8D%E8%B6%B3%E4%BC%9A%E5%AF%BC%E8%87%B4%E6%8F%A1%E6%89%8B%E5%A4%B1%E8%B4%A5%EF%BC%8C%E6%8A%A5%E7%9A%84%E6%98%AF%E7%AE%97%E6%B3%95%E4%B8%8D%E5%8C%B9%E9%85%8D%E4%B9%8B%E7%B1%BB%E7%9A%84%E9%94%99%E8%AF%AF%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%AF%81%E4%B9%A6%E6%A0%A1%E9%AA%8C%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>服务器证书的私钥长度不够</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%A6%82%E6%9E%9C%20SAN%20%E9%87%8C%E7%BC%BA%E5%9F%9F%E5%90%8D%EF%BC%8C%E9%82%A3%E4%B8%AA%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%9A%E6%8A%A5%2062%EF%BC%8C%E8%80%8C%E4%B8%94%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B9%9F%E5%BA%94%E8%AF%A5%E6%8A%A5%2062%E3%80%82">
+        <span class="k">C</span>
+        <span>服务器的 SAN 里少写了域名</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AF%A1%E6%94%B9%E4%BC%9A%E5%AF%BC%E8%87%B4%E7%AD%BE%E5%90%8D%E9%AA%8C%E8%AF%81%E5%A4%B1%E8%B4%A5%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E5%A4%B1%E8%B4%A5%EF%BC%8C%E4%B8%8D%E4%BC%9A%E3%80%8C%E4%B8%80%E4%B8%AA%E6%AD%A3%E5%B8%B8%E4%B8%80%E4%B8%AA%E4%B8%8D%E6%AD%A3%E5%B8%B8%E3%80%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>证书一定被人篡改了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="depth%20%E6%98%AF%E4%BB%8E%20leaf%EF%BC%880%EF%BC%89%E5%BE%80%E4%B8%8A%E6%95%B0%EF%BC%9A0%20%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E3%80%811%20%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E3%80%812%20%E6%A0%B9%E3%80%82error%209%20at%202%20depth%20%E8%AF%B4%E6%98%8E%E8%BF%9E%E6%A0%B9%E8%AF%81%E4%B9%A6%E9%83%BD%E8%A2%AB%E8%AE%A4%E4%B8%BA%E3%80%8C%E8%BF%98%E6%B2%A1%E7%94%9F%E6%95%88%E3%80%8D%EF%BC%8C%E8%80%8C%E6%A0%B9%E8%AF%81%E4%B9%A6%E7%9A%84%E7%94%9F%E6%95%88%E6%97%A5%E6%9C%9F%E9%80%9A%E5%B8%B8%E5%9C%A8%E5%BE%88%E5%A4%9A%E5%B9%B4%E5%89%8D%E2%80%94%E2%80%94%E8%BF%99%E5%87%A0%E4%B9%8E%E5%8F%AA%E8%83%BD%E6%98%AF%E6%9C%AC%E5%9C%B0%E6%97%B6%E9%92%9F%E8%B7%91%E5%88%B0%E4%BA%86%E8%BF%87%E5%8E%BB%E3%80%82%E8%99%9A%E6%8B%9F%E6%9C%BA%E5%BF%AB%E7%85%A7%E6%81%A2%E5%A4%8D%E3%80%81%E6%A0%91%E8%8E%93%E6%B4%BE%E6%B2%A1%E7%94%B5%E6%B1%A0%E3%80%81%E5%AE%B9%E5%99%A8%E5%9F%BA%E7%A1%80%E9%95%9C%E5%83%8F%E6%97%B6%E9%92%9F%E6%BC%82%E7%A7%BB%E3%80%81%E5%8F%8C%E7%B3%BB%E7%BB%9F%E6%8D%A2%E6%97%B6%E5%8C%BA%E9%83%BD%E4%BC%9A%E8%B8%A9%E3%80%82%E5%85%88%20date%20-u%20%E5%AF%B9%E4%B8%80%E4%B8%8B%E7%9C%9F%E5%AE%9E%E6%97%B6%E9%97%B4%EF%BC%8C%E5%86%8D%20ntpdate%2Fchronyc%20%E6%A0%A1%E6%97%B6%EF%BC%8C%E6%AF%94%E6%8D%A2%E8%AF%81%E4%B9%A6%E5%BF%AB%E4%B8%80%E7%99%BE%E5%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">看到 error 9 at 2 depth lookup: certificate is not yet valid，最先该怀疑什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Adepth%202%20%E6%98%AF%E6%A0%B9%E8%AF%81%E4%B9%A6%EF%BC%8C%E6%A0%B9%E4%B8%8D%E5%8F%AF%E8%83%BD%E7%9C%9F%E7%9A%84%E8%BF%98%E6%B2%A1%E7%94%9F%E6%95%88%EF%BC%8C%E5%A4%9A%E5%8D%8A%E6%98%AF%E6%97%B6%E9%92%9F%2F%E6%97%B6%E5%8C%BA%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">A</span>
+        <span>本机系统时间不对：根证书的生效时间在未来，说明当前时钟比真实时间早</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E5%9C%A8%20depth%200%EF%BC%8C%E5%A6%82%E6%9E%9C%E7%9C%9F%E6%98%AF%E5%AE%83%EF%BC%8C%E4%BC%9A%E6%8A%A5%20at%200%20depth%E3%80%82">
+        <span class="k">B</span>
+        <span>站点证书刚签发，还没到生效时间</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%90%8A%E9%94%80%E6%98%AF%E5%8F%A6%E4%B8%80%E7%A7%8D%E9%94%99%E8%AF%AF%EF%BC%88revoked%EF%BC%89%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%8A%A5%20not%20yet%20valid%E3%80%82">
+        <span class="k">C</span>
+        <span>证书被吊销了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E6%9C%89%E6%95%88%E6%9C%9F%E5%88%A4%E6%96%AD%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%9C%AC%E5%9C%B0%E5%81%9A%EF%BC%8C%E7%94%A8%E7%9A%84%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9A%84%E6%97%B6%E9%92%9F%E3%80%82">
+        <span class="k">D</span>
+        <span>服务器的时间比客户端慢</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-checkend%20N%20%E7%9A%84%E8%AF%AD%E4%B9%89%E6%98%AF%E3%80%8C%E8%AF%81%E4%B9%A6%E5%9C%A8%20N%20%E7%A7%92%E5%86%85%E4%BC%9A%E8%BF%87%E6%9C%9F%E5%B0%B1%E8%BF%94%E5%9B%9E%E9%9D%9E%200%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%88%A4%E6%96%AD%E8%A6%81%E5%86%99%E6%88%90%E3%80%8C%E8%BF%94%E5%9B%9E%200%20%E2%86%92%20%E8%BF%98%E8%83%BD%E6%92%91%E5%A4%9F%20N%20%E7%A7%92%E3%80%8D%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%88%86%E6%94%AF%E7%9A%84%E8%BE%93%E5%87%BA%E4%B8%8D%E8%83%BD%E5%AF%B9%E8%B0%83%E3%80%82%E8%BF%99%E7%B1%BB%E8%84%9A%E6%9C%AC%E8%BF%98%E6%9C%89%E4%B8%80%E4%B8%AA%E5%B8%B8%E8%A7%81%E9%94%99%E8%AF%AF%E6%98%AF%E5%8E%BB%E8%A7%A3%E6%9E%90%20-enddate%20%E6%89%93%E5%8D%B0%E5%87%BA%E7%9A%84%E6%97%A5%E6%9C%9F%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%86%8D%E6%AF%94%E8%BE%83%EF%BC%88%E6%9C%88%E4%BB%BD%E7%BC%A9%E5%86%99%E3%80%81%E6%97%B6%E5%8C%BA%E3%80%81%E6%9C%AC%E5%9C%B0%E5%8C%96%E9%83%BD%E4%BC%9A%E5%9D%91%E4%BD%A0%EF%BC%89%EF%BC%8C%E5%8F%AA%E7%94%A8%E9%80%80%E5%87%BA%E7%A0%81%E6%9C%80%E7%A8%B3%E3%80%82%E6%83%B3%E5%90%8C%E6%97%B6%E7%9C%8B%E5%89%A9%E4%BD%99%E5%A4%A9%E6%95%B0%E5%8F%AF%E4%BB%A5%20openssl%20x509%20-in%20c.crt%20-noout%20-enddate%EF%BC%8C%E4%BD%86%E5%96%82%E7%BB%99%20if%20%E7%9A%84%E5%BF%85%E9%A1%BB%E6%98%AF%20-checkend%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段续期检查把 -checkend 的返回码用反了：一张 1 天后就过期的证书，它却打印「还能撑 30 天」。请改正判断逻辑。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN=localhost\n[v3]\nbasicConstraints=critical,CA:FALSE\nsubjectAltName=DNS:localhost\n' &gt; c.cnf
+openssl req -x509 -newkey rsa:2048 -nodes -keyout c.key -out c.crt -days 1 -config c.cnf &gt;/dev/null 2&gt;&amp;1
+if openssl x509 -in c.crt -noout -checkend 2592000 &gt;/dev/null 2&gt;&amp;1; then
+  echo &quot;cert is fine for 30 more days&quot;
+else
+  echo &quot;cert expires soon, renew now&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf '[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3\n[dn]\nCN=localhost\n[v3]\nbasicConstraints=critical,CA:FALSE\nsubjectAltName=DNS:localhost\n' &gt; c.cnf
+openssl req -x509 -newkey rsa:2048 -nodes -keyout c.key -out c.crt -days 1 -config c.cnf &gt;/dev/null 2&gt;&amp;1
+if openssl x509 -in c.crt -noout -checkend 2592000 &gt;/dev/null 2&gt;&amp;1; then
+  echo &quot;expiry=ok_30d&quot;
+else
+  echo &quot;expiry=renew_now&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>三个场景的选型：落盘、传输、签名</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key 2&gt;/dev/null
+openssl pkey -in rsa.key -pubout -out rsa.pub
+head -c 245 /dev/zero &gt; fits.bin
+head -c 246 /dev/zero &gt; over.bin
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in over.bin -out over.enc 2&gt;&amp;1 | head -1
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in fits.bin -out fits.enc 2&gt;/dev/null &amp;&amp; echo &quot;245_bytes_ok&quot;
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in over.bin -out over.enc 2&gt;/dev/null || echo &quot;246_bytes_rejected&quot;
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -pkeyopt rsa_padding_mode:oaep -in fits.bin -out oaep.enc 2&gt;/dev/null || echo &quot;oaep_overflow_for_245_bytes&quot; </code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Public Key operation error
+245_bytes_ok
+246_bytes_rejected
+oaep_overflow_for_245_bytes</code></div>
+  </div></div>
+  
+  <p class="prose">选方案之前先问三个问题，比背算法表有用得多：这份数据在哪儿（落盘、传输，还是对外发布）；要防的是谁（偷看的人、改内容的人，还是冒充来源的人）；密钥由谁生成、怎么分发、多久换一次。三个答案基本就决定了方案。</p>
+    <p class="prose">落盘（数据静止时）：用 AES-256-GCM 这类 AEAD，每份数据用独立的 nonce，密钥不跟数据放一处——放 KMS、系统钥匙串，或者至少一个 chmod 600 的独立文件。需要口令保护的场景用 PBKDF2 或 argon2 派生，并把迭代参数写进格式里，方便将来升级。备份、临时文件、日志同样要加密，否则等于没加密。</p>
+    <p class="prose">传输（数据在线上）：用 TLS 1.2/1.3，配上能通过校验的证书链。别把自签证书硬塞进生产，那会训练用户和程序都去忽略警告。服务之间用 mTLS（双方都出示证书），运维通道用 SSH，任何凭据都不要走明文 HTTP。</p>
+    <p class="prose">签名（要对外证明来源）：用 Ed25519 或 ECDSA P-256，需要兼容老系统时用 RSA-PSS（而不是 PKCS#1 v1.5）；私钥离线保存或用 HSM；验签方的公钥要预先固定在本地（随安装包分发，或带指纹 pin），绝不能让验签程序从同一个下载页去取公钥——那等于让攻击者把公钥和包一起换掉。</p>
+    <p class="prose">三者不是互相替代，而是一套组合：TLS 内部就是「非对称 + 对称」的混合；云上 KMS 的「信封加密」也是——非对称只裹住 32 字节的数据密钥，数据本体交给 AES。理解了这一点，就不会再问「为什么不用 RSA 加密整个数据库」。</p>
+    <p class="prose">取舍可以用一句话概括：对称快（GB/s 级）、要求双方共享密钥、能给机密性和（配合 MAC）完整性；非对称慢（加密只适合几百字节）、密钥可以公开发放、能给签名和密钥协商。哈希与 HMAC 不加密，只做完整性；而 HMAC 因为要共享密钥，无法向第三方证明来源。</p>
+    <p class="prose">HMAC 不是签名，这条考试爱考、工程里也常写错：HMAC 的验证者必须持有同一把密钥，所以能验证的人也能伪造，出了纠纷没有第三方能仲裁，而且为了让你验证，对方还得先拿到密钥（等于把签名能力一起交出去）。签名只有私钥持有者能生成，任何拿到公钥的人都能验证。</p>
+    <p class="prose">反模式清单建议贴在墙上：用 RSA 直接加密大文件（会被长度上限拒绝）、AES-ECB、IV/nonce 复用、密钥硬编码在代码或镜像里、拿 MD5 当完整性校验、curl -k / verify=False、把私钥和证书放在同一个 Web 目录、用同一把密钥加密所有租户的数据。它们的共同点是「密钥和数据一起暴露」，一旦拿到程序就等于拿到全部。</p>
+    <p class="prose">最后是交付检查单：算法与模式（写 AES-256-GCM，而不是笼统的「AES」）、密钥长度、密钥存在哪儿谁能取、轮换周期、以及校验失败时的行为（必须拒绝，绝不能降级放行）。把这五项写进评审单，方案才算真的说清楚了。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>选型先问三件事：数据在哪儿、防谁、密钥怎么来怎么换</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>落盘用 AES-256-GCM 之类 AEAD，密钥与密文分离存放，私钥文件 600</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>传输用 TLS 并保证证书链有效，服务之间可上 mTLS，别在生产塞自签</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>签名用 Ed25519/ECDSA/RSA-PSS，验签方公钥要预先固定，不能同源下载</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对称与非对称是组合关系：非对称包密钥、对称搬数据（信封加密）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HMAC 要共享密钥，能验证的人也能伪造，所以不能当签名用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>校验失败时必须拒绝；任何「跳过校验」的开关都等于取消身份认证</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="100B_ok%3D256%0A128B_ok%3D256" data-explain="%E4%B8%A4%E8%A1%8C%E9%83%BD%E4%BC%9A%E6%89%93%E5%8D%B0%EF%BC%9A100B_ok%3D256%E3%80%81128B_ok%3D256%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20RSA%20%E4%B8%8D%E9%80%82%E5%90%88%E6%90%AC%E6%95%B0%E6%8D%AE%E7%9A%84%E7%AC%AC%E4%B8%80%E5%B1%82%E5%8E%9F%E5%9B%A0%E2%80%94%E2%80%94%E6%97%A0%E8%AE%BA%E6%98%8E%E6%96%87%E5%A4%9A%E7%9F%AD%EF%BC%8C%E5%AF%86%E6%96%87%E9%83%BD%E5%9B%BA%E5%AE%9A%20256%20%E5%AD%97%E8%8A%82%EF%BC%9B%E7%AC%AC%E4%BA%8C%E5%B1%82%E5%8E%9F%E5%9B%A0%E6%98%AF%E4%B8%8A%E9%99%90%EF%BC%9APKCS%231%20v1.5%20%E5%A1%AB%E5%85%85%E6%9C%80%E5%A4%9A%20245%20%E5%AD%97%E8%8A%82%EF%BC%8COAEP-SHA256%20%E5%8F%AA%E6%9C%89%20190%20%E5%AD%97%E8%8A%82%EF%BC%8C%E8%B6%85%E8%BF%87%E7%9B%B4%E6%8E%A5%E6%8A%A5%20data%20too%20large%20for%20key%20size%E3%80%82%E6%89%80%E4%BB%A5%E5%B7%A5%E7%A8%8B%E4%B8%8A%E6%B0%B8%E8%BF%9C%E7%94%A8%E4%BF%A1%E5%B0%81%E5%8A%A0%E5%AF%86%EF%BC%9ARSA%20%E5%8F%AA%E8%A3%B9%E4%BD%8F%2032%20%E5%AD%97%E8%8A%82%E7%9A%84%E5%AF%B9%E7%A7%B0%E5%AF%86%E9%92%A5%EF%BC%8C%E6%95%B0%E6%8D%AE%E4%BA%A4%E7%BB%99%20AES%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 RSA-2048 分别加密 100 字节和 128 字节的数据，密文各多少字节？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key 2&gt;/dev/null
+openssl pkey -in rsa.key -pubout -out rsa.pub
+head -c 100 /dev/zero &gt; a.bin
+head -c 128 /dev/zero &gt; b.bin
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in a.bin -out a.enc 2&gt;/dev/null &amp;&amp; echo &quot;100B_ok=$(wc -c &lt; a.enc)&quot;
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in b.bin -out b.enc 2&gt;/dev/null &amp;&amp; echo &quot;128B_ok=$(wc -c &lt; b.enc)&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>RSA 的密文长度永远等于模长（2048 位 = 256 字节），与明文长短无关。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%90%BD%E7%9B%98%E5%9C%BA%E6%99%AF%E7%9A%84%E5%85%B3%E9%94%AE%E6%98%AF%E3%80%8C%E9%87%8F%E5%A4%A7%E3%80%81%E9%9C%80%E8%A6%81%E5%AE%8C%E6%95%B4%E6%80%A7%E3%80%81%E5%AF%86%E9%92%A5%E8%A6%81%E5%92%8C%E6%95%B0%E6%8D%AE%E5%88%86%E7%A6%BB%E3%80%8D%E3%80%82AES-256-GCM%20%E4%B8%80%E6%AC%A1%E8%BF%90%E7%AE%97%E5%90%8C%E6%97%B6%E7%BB%99%E5%87%BA%E5%AF%86%E6%96%87%E5%92%8C%E8%AE%A4%E8%AF%81%E6%A0%87%E7%AD%BE%EF%BC%8C%E6%80%A7%E8%83%BD%E5%9C%A8%20GB%2Fs%20%E7%BA%A7%EF%BC%8C%E6%94%B9%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%E5%B0%B1%E4%BC%9A%E8%A7%A3%E5%AF%86%E5%A4%B1%E8%B4%A5%EF%BC%9B%E6%95%B0%E6%8D%AE%E5%AF%86%E9%92%A5%E6%94%BE%20KMS%EF%BC%88%E6%88%96%E8%87%B3%E5%B0%91%E7%8B%AC%E7%AB%8B%E7%9A%84%20600%20%E6%96%87%E4%BB%B6%EF%BC%89%EF%BC%8C%E5%A4%87%E4%BB%BD%E4%BB%8B%E8%B4%A8%E4%B8%8A%E5%8F%AA%E6%9C%89%E5%AF%86%E6%96%87%E3%80%82%E7%94%A8%20CBC%20%E4%B9%9F%E8%83%BD%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%BD%86%E4%BD%A0%E5%BE%97%E8%87%AA%E5%B7%B1%E5%86%8D%E8%A1%A5%E4%B8%80%E4%B8%AA%20MAC%EF%BC%88%E5%85%88%E5%8A%A0%E5%AF%86%E5%90%8E%20MAC%EF%BC%89%EF%BC%8C%E5%B0%91%E4%B8%80%E6%AD%A5%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E5%AE%8C%E6%95%B4%E6%80%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份 10GB 的数据库备份要落盘保存，选哪个方案最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AAEAD%20%E5%85%BC%E9%A1%BE%E6%9C%BA%E5%AF%86%E6%80%A7%E4%B8%8E%E5%AE%8C%E6%95%B4%E6%80%A7%EF%BC%8C%E9%80%9F%E5%BA%A6%E5%A4%9F%E5%BF%AB%EF%BC%8C%E5%AF%86%E9%92%A5%E4%B8%8E%E6%95%B0%E6%8D%AE%E5%88%86%E7%A6%BB%E4%BE%BF%E4%BA%8E%E8%BD%AE%E6%8D%A2%E5%92%8C%E5%AE%A1%E8%AE%A1%E3%80%82">
+        <span class="k">A</span>
+        <span>AES-256-GCM 加密，数据密钥由 KMS 保管，密文和密钥分开存放</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9ARSA%20%E4%B8%80%E6%AC%A1%E6%9C%80%E5%A4%9A%E5%87%A0%E7%99%BE%E5%AD%97%E8%8A%82%EF%BC%8C10GB%20%E8%A6%81%E5%87%A0%E5%8D%83%E4%B8%87%E6%AC%A1%E6%A8%A1%E5%B9%82%E8%BF%90%E7%AE%97%EF%BC%8C%E6%85%A2%E5%88%B0%E4%B8%8D%E5%8F%AF%E8%A1%8C%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E5%AE%8C%E6%95%B4%E6%80%A7%E4%BF%9D%E8%AF%81%E3%80%82">
+        <span class="k">B</span>
+        <span>用 RSA-2048 逐块加密每个数据块</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%93%88%E5%B8%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%BB%BB%E4%BD%95%E6%8B%BF%E5%88%B0%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E7%9A%84%E4%BA%BA%E9%83%BD%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AF%BB%E5%87%BA%E5%85%A8%E9%83%A8%E5%86%85%E5%AE%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>用 SHA-256 对备份做哈希，哈希值存好即可</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%9B%BA%E5%AE%9A%20IV%20%E4%BC%9A%E8%AE%A9%E7%9B%B8%E5%90%8C%E6%98%8E%E6%96%87%E5%9D%97%E4%BA%A7%E7%94%9F%E7%9B%B8%E5%90%8C%E5%AF%86%E6%96%87%E5%9D%97%EF%BC%8C%E6%B3%84%E9%9C%B2%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%EF%BC%9BCBC%20%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%AE%8C%E6%95%B4%E6%80%A7%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>用 AES-256-CBC 且全库共用一个固定 IV</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BC%A0%E8%BE%93%E5%9C%BA%E6%99%AF%E7%9A%84%E4%B8%89%E4%BB%B6%E4%BA%8B%E2%80%94%E2%80%94%E6%9C%BA%E5%AF%86%E6%80%A7%E3%80%81%E5%AE%8C%E6%95%B4%E6%80%A7%E3%80%81%E5%AF%B9%E7%AB%AF%E8%BA%AB%E4%BB%BD%E2%80%94%E2%80%94%E5%8F%AA%E6%9C%89%20TLS%EF%BC%88%E6%88%96%E5%90%8C%E7%B1%BB%E7%9A%84%20SSH%2FQUIC%EF%BC%89%E4%B8%80%E8%B5%B7%E8%A7%A3%E5%86%B3%E3%80%82%E6%9C%80%E5%AE%B9%E6%98%93%E5%87%BA%E9%94%99%E7%9A%84%E6%98%AF%E7%AC%AC%E4%B8%89%E4%BB%B6%EF%BC%9A%E8%AF%81%E4%B9%A6%E9%93%BE%E4%B8%8D%E5%AE%8C%E6%95%B4%E3%80%81%E5%90%8D%E5%AD%97%E4%B8%8D%E5%8C%B9%E9%85%8D%E3%80%81%E7%94%A8%E4%BA%86%E8%87%AA%E7%AD%BE%EF%BC%8C%E9%83%BD%E4%BC%9A%E8%AE%A9%E8%BA%AB%E4%BB%BD%E6%A0%A1%E9%AA%8C%E5%A4%B1%E6%95%88%E3%80%82%E6%9C%8D%E5%8A%A1%E4%B9%8B%E9%97%B4%E5%8F%AF%E4%BB%A5%E5%9C%A8%20TLS%20%E4%B8%8A%E5%86%8D%E5%8A%A0%20mTLS%EF%BC%88%E5%8F%8C%E6%96%B9%E9%83%BD%E5%87%BA%E7%A4%BA%E8%AF%81%E4%B9%A6%EF%BC%89%EF%BC%8C%E6%8A%8A%E3%80%8C%E8%B0%81%E8%83%BD%E8%BF%9E%E6%88%91%E3%80%8D%E4%B9%9F%E7%BA%B3%E5%85%A5%E5%AF%86%E7%A0%81%E5%AD%A6%E6%A0%A1%E9%AA%8C%EF%BC%8C%E8%80%8C%E4%B8%8D%E5%8F%AA%E9%9D%A0%E7%BD%91%E7%BB%9C%E4%BD%8D%E7%BD%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">浏览器 ↔ 网站之间的传输加密，正确做法是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%8F%A1%E6%89%8B%E7%94%A8%E9%9D%9E%E5%AF%B9%E7%A7%B0%E5%81%9A%E8%AE%A4%E8%AF%81%E4%B8%8E%E5%AF%86%E9%92%A5%E5%8D%8F%E5%95%86%EF%BC%8C%E4%B9%8B%E5%90%8E%E7%94%A8%E5%AF%B9%E7%A7%B0%E7%AE%97%E6%B3%95%E8%B7%91%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>TLS 1.2/1.3，服务器提供能被校验通过的完整证书链，客户端正常校验证书</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%BF%99%E8%AE%AD%E7%BB%83%E7%94%A8%E6%88%B7%E5%BF%BD%E7%95%A5%E8%AD%A6%E5%91%8A%EF%BC%8C%E4%B8%80%E6%97%A6%E7%9C%9F%E8%A2%AB%E5%8A%AB%E6%8C%81%E4%B9%9F%E7%9C%8B%E4%B8%8D%E5%87%BA%E6%9D%A5%EF%BC%9B%E7%94%9F%E4%BA%A7%E7%8E%AF%E5%A2%83%E4%B8%8D%E5%8F%AF%E6%8E%A5%E5%8F%97%E3%80%82">
+        <span class="k">B</span>
+        <span>自己签一张证书装到服务器上，让所有用户点「继续访问」</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E9%95%BF%E5%BA%A6%E4%B8%8A%E9%99%90%E5%92%8C%E6%80%A7%E8%83%BD%E9%83%BD%E4%B8%8D%E5%85%81%E8%AE%B8%EF%BC%8C%E8%80%8C%E4%B8%94%E6%97%A0%E6%B3%95%E4%BF%9D%E8%AF%81%E5%AF%B9%E7%AB%AF%E8%BA%AB%E4%BB%BD%EF%BC%88%E4%B8%AD%E9%97%B4%E4%BA%BA%E5%8F%AF%E4%BB%A5%E6%8D%A2%E6%88%90%E8%87%AA%E5%B7%B1%E7%9A%84%E5%85%AC%E9%92%A5%EF%BC%89%E3%80%82">
+        <span class="k">C</span>
+        <span>用 RSA 公钥加密每个 HTTP 请求的正文</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9ABase64%20%E6%98%AF%E7%BC%96%E7%A0%81%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E9%83%BD%E8%83%BD%E8%A7%A3%E5%9B%9E%E6%9D%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>把数据 Base64 编码后再传</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-out%22%5D" data-explain="openssl%20rand%20-out%20data.key%2032%20%E7%94%9F%E6%88%90%2032%20%E5%AD%97%E8%8A%82%EF%BC%88256%20%E4%BD%8D%EF%BC%89%E9%9A%8F%E6%9C%BA%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%20AES-256%20%E9%9C%80%E8%A6%81%E7%9A%84%E5%AF%86%E9%92%A5%E9%95%BF%E5%BA%A6%E3%80%82-out%20%E8%A6%81%E5%9C%A8%E5%AD%97%E8%8A%82%E6%95%B0%E4%B9%8B%E5%89%8D%EF%BC%9B%E4%B8%8D%E5%8A%A0%20-out%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%8A%E4%BA%8C%E8%BF%9B%E5%88%B6%E5%86%99%E5%88%B0%E6%A0%87%E5%87%86%E8%BE%93%E5%87%BA%EF%BC%88%E7%BB%88%E7%AB%AF%E4%B8%8A%E4%BC%9A%E6%98%BE%E7%A4%BA%E4%B9%B1%E7%A0%81%EF%BC%8C%E9%87%8D%E5%AE%9A%E5%90%91%E5%88%B0%E6%96%87%E4%BB%B6%E6%89%8D%E6%AD%A3%E5%B8%B8%EF%BC%8C%E7%94%A8%20-hex%20%E5%88%99%E8%BE%93%E5%87%BA%2064%20%E4%B8%AA%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%AD%97%E7%AC%A6%EF%BC%89%E3%80%82%E7%94%9F%E6%88%90%E5%AE%8C%E8%AE%B0%E5%BE%97%20chmod%20600%EF%BC%8C%E5%B9%B6%E4%B8%94%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E7%BB%9D%E4%B8%8D%E8%83%BD%E8%BF%9B%E7%89%88%E6%9C%AC%E5%BA%93%E6%88%96%E9%95%9C%E5%83%8F%E5%B1%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要生成 32 字节的随机数据密钥，横线处填选项。</div>
+  <pre class="ex-code"><code>openssl rand ____ 32 -out data.key</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>写文件用 -out，后面跟文件名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="HMAC%20%E7%9A%84%E9%AA%8C%E8%AF%81%E8%80%85%E5%BF%85%E9%A1%BB%E6%8C%81%E6%9C%89%E5%90%8C%E4%B8%80%E6%8A%8A%E5%AF%86%E9%92%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E3%80%8C%E8%83%BD%E9%AA%8C%E8%AF%81%E7%9A%84%E4%BA%BA%E3%80%8D%3D%20%E3%80%8C%E8%83%BD%E4%BC%AA%E9%80%A0%E7%9A%84%E4%BA%BA%E3%80%8D%EF%BC%8C%E5%87%BA%E4%BA%86%E7%BA%A0%E7%BA%B7%E6%B2%A1%E6%9C%89%E7%AC%AC%E4%B8%89%E6%96%B9%E8%83%BD%E4%BB%B2%E8%A3%81%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AF%B9%E6%96%B9%E4%B8%BA%E4%BA%86%E9%AA%8C%E8%AF%81%E8%BF%98%E5%BE%97%E6%8B%BF%E5%88%B0%E4%BD%A0%E7%9A%84%E5%AF%86%E9%92%A5%EF%BC%88%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%AD%BE%E5%90%8D%E8%83%BD%E5%8A%9B%E4%B8%80%E8%B5%B7%E4%BA%A4%E5%87%BA%E5%8E%BB%EF%BC%89%E3%80%82%E7%AD%BE%E5%90%8D%E7%94%A8%E9%9D%9E%E5%AF%B9%E7%A7%B0%EF%BC%9A%E7%A7%81%E9%92%A5%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E6%89%8B%E9%87%8C%EF%BC%8C%E5%85%AC%E9%92%A5%E9%9A%8F%E5%8C%85%E5%88%86%E5%8F%91%EF%BC%8C%E4%BB%BB%E4%BD%95%E6%8B%BF%E5%88%B0%E5%85%AC%E9%92%A5%E7%9A%84%E4%BA%BA%E9%83%BD%E8%83%BD%E9%AA%8C%E8%AF%81%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%20Ed25519%EF%BC%88pkeyutl%20-sign%20-rawin%EF%BC%89%EF%BC%8C%E7%AD%BE%E5%87%BA%2064%20%E5%AD%97%E8%8A%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本用 HMAC 冒充数字签名发给客户，客户方无法用它向第三方证明「确实是你们发布的」。请改成真正的签名方案。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl rand -hex 32 &gt; mac.key
+printf 'pkg=app-1.0.0\n' &gt; pkg.txt
+openssl dgst -sha256 -mac HMAC -macopt file:mac.key -out pkg.mac pkg.txt
+echo shipped_with_pkg.mac_and_mac.key
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm ED25519 -out sign.key 2&gt;/dev/null
+openssl pkey -in sign.key -pubout -out sign.pub
+printf 'pkg=app-1.0.0\n' &gt; pkg.txt
+openssl pkeyutl -sign -inkey sign.key -rawin -in pkg.txt -out pkg.sig
+openssl pkeyutl -verify -pubin -inkey sign.pub -rawin -in pkg.txt -sigfile pkg.sig</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="HMAC%20%E6%8F%90%E4%BE%9B%E7%9A%84%E6%98%AF%E3%80%8C%E6%8C%81%E6%9C%89%E5%90%8C%E4%B8%80%E5%AF%86%E9%92%A5%E7%9A%84%E5%8F%8C%E6%96%B9%E4%B9%8B%E9%97%B4%E3%80%8D%E7%9A%84%E5%AE%8C%E6%95%B4%E6%80%A7%E6%A0%A1%E9%AA%8C%EF%BC%8C%E9%80%82%E5%90%88%20API%20%E8%AF%B7%E6%B1%82%E7%AD%BE%E5%90%8D%EF%BC%88%E5%8F%8C%E6%96%B9%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%9C%89%E5%85%B1%E4%BA%AB%E5%AF%86%E9%92%A5%EF%BC%89%E3%80%81Webhook%20%E5%9B%9E%E8%B0%83%E6%A0%A1%E9%AA%8C%E8%BF%99%E7%B1%BB%E5%9C%BA%E6%99%AF%E3%80%82%E4%B8%80%E6%97%A6%E9%9C%80%E8%A6%81%E3%80%8C%E5%90%91%E4%B8%8D%E6%8C%81%E6%9C%89%E5%AF%86%E9%92%A5%E7%9A%84%E7%AC%AC%E4%B8%89%E6%96%B9%E8%AF%81%E6%98%8E%E6%9D%A5%E6%BA%90%E3%80%8D%EF%BC%8CHMAC%20%E5%B0%B1%E6%97%A0%E8%83%BD%E4%B8%BA%E5%8A%9B%E2%80%94%E2%80%94%E5%9B%A0%E4%B8%BA%E5%AF%B9%E6%96%B9%E5%8F%AA%E8%A6%81%E6%8B%BF%E5%88%B0%E5%AF%86%E9%92%A5%E5%B0%B1%E8%83%BD%E7%94%9F%E6%88%90%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%E7%9A%84%20MAC%EF%BC%8C%E6%97%A0%E6%B3%95%E8%AF%81%E6%98%8E%E4%B8%8D%E6%98%AF%E4%BB%96%E5%81%9A%E7%9A%84%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%95%B0%E5%AD%97%E7%AD%BE%E5%90%8D%E7%9A%84%E4%B8%8D%E5%8F%AF%E6%9B%BF%E4%BB%A3%E4%B9%8B%E5%A4%84%EF%BC%9A%E7%A7%81%E9%92%A5%E5%94%AF%E4%B8%80%E6%8C%81%E6%9C%89%EF%BC%8C%E5%85%AC%E9%92%A5%E4%BA%BA%E4%BA%BA%E5%8F%AF%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 HMAC 不能当数字签名用？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E5%8F%AB%E3%80%8C%E5%AF%B9%E7%A7%B0%E3%80%8D%E5%B8%A6%E6%9D%A5%E7%9A%84%E6%A0%B9%E6%9C%AC%E9%99%90%E5%88%B6%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AE%9E%E7%8E%B0%E7%BB%86%E8%8A%82%E3%80%82">
+        <span class="k">A</span>
+        <span>验证 HMAC 必须持有同一把密钥，所以能验证的人也能伪造，第三方无法仲裁</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9AHMAC-SHA256%20%E7%9B%AE%E5%89%8D%E6%98%AF%E5%8F%AF%E9%9D%A0%E7%9A%84%E5%AE%8C%E6%95%B4%E6%80%A7%E7%AE%97%E6%B3%95%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E5%BC%BA%E5%BA%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 HMAC 的算法不够强，容易被碰撞</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9AHMAC%20%E5%AF%B9%E4%BB%BB%E6%84%8F%E5%AD%97%E8%8A%82%E6%B5%81%E9%83%BD%E9%80%82%E7%94%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 HMAC 只能处理文本，不能处理二进制文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9AHMAC%20%E7%94%A8%E7%9A%84%E6%AD%A3%E6%98%AF%E5%AF%B9%E7%A7%B0%E7%9A%84%E5%85%B1%E4%BA%AB%E5%AF%86%E9%92%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 HMAC 需要非对称密钥才能计算</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8F%8D%E6%A8%A1%E5%BC%8F%E7%9A%84%E6%A0%B8%E5%BF%83%E7%89%B9%E5%BE%81%E9%83%BD%E6%98%AF%E3%80%8C%E5%AF%86%E9%92%A5%E5%92%8C%E6%95%B0%E6%8D%AE%E4%B8%80%E8%B5%B7%E6%9A%B4%E9%9C%B2%E3%80%8D%EF%BC%9A%E7%A1%AC%E7%BC%96%E7%A0%81%E3%80%81%E5%86%99%E8%BF%9B%E5%90%8C%E4%B8%80%E4%B8%AA%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E3%80%81%E6%94%BE%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20S3%20%E6%A1%B6%E3%80%81%E5%90%8C%E4%B8%80%E4%B8%AA%E9%95%9C%E5%83%8F%E5%B1%82%E3%80%81%E5%90%8C%E4%B8%80%E4%B8%AA%20git%20%E4%BB%93%E5%BA%93%E3%80%82%E4%BB%8A%E5%A4%A9%E7%9A%84%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E5%88%B0%E4%BB%A3%E7%A0%81%E6%88%96%E9%95%9C%E5%83%8F%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E5%AF%86%E9%92%A5%EF%BC%8C%E5%8A%A0%E5%AF%86%E5%B0%B1%E5%8F%AA%E5%89%A9%E5%BF%83%E7%90%86%E5%AE%89%E6%85%B0%E3%80%82%E6%AD%A3%E7%A1%AE%E6%96%B9%E5%90%91%E6%98%AF%E5%AF%86%E9%92%A5%E4%B8%8E%E5%AF%86%E6%96%87%E5%88%86%E7%A6%BB%EF%BC%8C%E7%94%A8%20KMS%2FHSM%2F%E9%92%A5%E5%8C%99%E4%B8%B2%EF%BC%8C%E5%8A%A0%E4%B8%8A%E6%9D%83%E9%99%90%E3%80%81%E5%AE%A1%E8%AE%A1%E5%92%8C%E8%BD%AE%E6%8D%A2%E5%91%A8%E6%9C%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个做法属于必须避免的反模式？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%BB%BB%E4%BD%95%E6%8B%BF%E5%88%B0%E7%A8%8B%E5%BA%8F%E7%9A%84%E4%BA%BA%EF%BC%88%E5%8C%85%E6%8B%AC%E5%8F%8D%E7%BC%96%E8%AF%91%E5%AE%89%E8%A3%85%E5%8C%85%E7%9A%84%E4%BA%BA%EF%BC%89%E9%83%BD%E8%83%BD%E8%A7%A3%E5%87%BA%E5%85%A8%E9%83%A8%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%8A%A0%E5%AF%86%E5%BD%A2%E5%90%8C%E8%99%9A%E8%AE%BE%E3%80%82">
+        <span class="k">A</span>
+        <span>把 AES 密钥硬编码在应用源码里，和密文一起部署</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%E5%8F%8D%E9%9D%A2%EF%BC%9A%E8%BF%99%E6%AD%A3%E6%98%AF%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%EF%BC%8C%E9%87%8D%E5%A4%8D%E4%BD%BF%E7%94%A8%20nonce%20%E6%89%8D%E4%BC%9A%E8%87%B4%E5%91%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>用 AES-256-GCM 并让每条记录使用独立的随机 nonce</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%E5%8F%8D%E9%9D%A2%EF%BC%9A%E8%BF%99%E6%98%AF%E6%A0%87%E5%87%86%E7%9A%84%E4%BF%A1%E5%B0%81%E5%8A%A0%E5%AF%86%E5%AE%9E%E8%B7%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>把数据密钥放进 KMS，程序启动时申请一次性数据密钥</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%E5%8F%8D%E9%9D%A2%EF%BC%9A%E5%AF%86%E9%92%A5%E4%B8%8E%E5%AF%86%E6%96%87%E5%88%86%E7%A6%BB%E5%AD%98%E6%94%BE%E6%98%AF%E5%9F%BA%E6%9C%AC%E8%A6%81%E6%B1%82%E3%80%82">
+        <span class="k">D</span>
+        <span>对备份文件加密，并把密钥存在另一套系统里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%BF%99%E5%BC%A0%E5%AF%B9%E5%BA%94%E8%A1%A8%E5%80%BC%E5%BE%97%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%9A%E6%95%B0%E6%8D%AE%E9%9D%99%E6%AD%A2%20%E2%86%92%20%E5%AF%B9%E7%A7%B0%20AEAD%20%2B%20%E5%AF%86%E9%92%A5%E5%88%86%E7%A6%BB%EF%BC%9B%E6%95%B0%E6%8D%AE%E5%9C%A8%E7%BA%BF%E4%B8%8A%20%E2%86%92%20TLS%EF%BC%88%E5%86%85%E9%83%A8%E6%98%AF%E6%B7%B7%E5%90%88%E5%8A%A0%E5%AF%86%EF%BC%89%EF%BC%9B%E6%95%B0%E6%8D%AE%E8%A6%81%E8%AF%81%E6%98%8E%E6%9D%A5%E6%BA%90%20%E2%86%92%20%E9%9D%9E%E5%AF%B9%E7%A7%B0%E7%AD%BE%E5%90%8D%E3%80%82%E4%B8%89%E8%80%85%E7%9A%84%E5%88%86%E5%B7%A5%E6%BA%90%E8%87%AA%E5%90%84%E8%87%AA%E7%9A%84%E8%83%BD%E5%8A%9B%E8%BE%B9%E7%95%8C%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B9%A0%E6%83%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三个场景各选一个方案，哪个组合是对的？甲：笔记本上的客户资料要落盘加密；乙：手机 App 与后端 API 通信；丙：发布给客户的开源安装包要被验证来源。</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%90%BD%E7%9B%98%E8%A6%81%20AEAD%20%E5%AF%B9%E7%A7%B0%EF%BC%8C%E4%BC%A0%E8%BE%93%E8%A6%81%20TLS%EF%BC%8C%E6%9D%A5%E6%BA%90%E8%AF%81%E6%98%8E%E8%A6%81%E9%9D%9E%E5%AF%B9%E7%A7%B0%E7%AD%BE%E5%90%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>甲 AES-256-GCM，乙 TLS + 有效证书链，丙 Ed25519 签名 + 公钥固定分发</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9ARSA%20%E6%97%A0%E6%B3%95%E5%8A%A0%E5%AF%86%E5%A4%A7%E9%87%8F%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%98%8E%E6%96%87%20AES%20%E6%B2%A1%E6%9C%89%E5%AF%86%E9%92%A5%E5%88%86%E5%8F%91%EF%BC%8CHMAC%20%E6%97%A0%E6%B3%95%E5%90%91%E7%AC%AC%E4%B8%89%E6%96%B9%E8%AF%81%E6%98%8E%E6%9D%A5%E6%BA%90%E3%80%82">
+        <span class="k">B</span>
+        <span>甲 RSA-2048，乙 AES-256-GCM 直接传，丙 HMAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%90%BD%E7%9B%98%E4%B8%8D%E9%9C%80%E8%A6%81%20TLS%EF%BC%88%E6%B2%A1%E6%9C%89%E7%BD%91%E7%BB%9C%E5%AF%B9%E7%AB%AF%EF%BC%89%EF%BC%8C%E4%BC%A0%E8%BE%93%E7%94%A8%E8%A3%B8%20AES%20%E6%B2%A1%E6%9C%89%E5%AF%86%E9%92%A5%E5%8D%8F%E5%95%86%EF%BC%8C%E7%AD%BE%E5%90%8D%E6%9B%B4%E4%B8%8D%E6%98%AF%E5%AF%B9%E7%A7%B0%E5%8A%A0%E5%AF%86%E8%83%BD%E5%81%9A%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>甲 TLS，乙 AES-256-GCM，丙 AES-256-GCM</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%93%88%E5%B8%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8CBase64%20%E6%98%AF%E7%BC%96%E7%A0%81%EF%BC%8CMD5%20%E5%B7%B2%E4%B8%8D%E9%80%82%E5%90%88%E5%81%9A%E5%AE%89%E5%85%A8%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>甲 SHA-256，乙 Base64，丙 MD5 校验和</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="differ" data-explain="%E6%89%93%E5%8D%B0%20differ%E3%80%82HMAC-SHA256%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%98%AF%2032%20%E5%AD%97%E8%8A%82%EF%BC%8864%20%E4%B8%AA%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%AD%97%E7%AC%A6%EF%BC%89%EF%BC%8C%E5%AF%B9%E8%BE%93%E5%85%A5%E6%9E%81%E5%85%B6%E6%95%8F%E6%84%9F%EF%BC%9A%E5%86%85%E5%AE%B9%E5%8F%98%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%E5%9C%B0%E5%8F%98%E4%BA%86%EF%BC%88%E8%BF%99%E5%8F%AB%E9%9B%AA%E5%B4%A9%E6%95%88%E5%BA%94%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%20MAC%20%E5%8F%AA%E9%80%82%E5%90%88%E3%80%8C%E6%A0%A1%E9%AA%8C%E6%98%AF%E5%90%A6%E4%B8%80%E8%87%B4%E3%80%8D%EF%BC%8C%E4%B8%8D%E8%83%BD%E7%94%A8%E6%9D%A5%E6%AF%94%E5%AF%B9%E8%BF%91%E4%BC%BC%E5%86%85%E5%AE%B9%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E7%A1%AC%E7%BC%96%E7%A0%81%E5%AF%86%E9%92%A5%E7%AE%97%E5%87%BA%E7%9A%84%20MAC%20%E6%98%AF%E7%A1%AE%E5%AE%9A%E7%9A%84%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E5%9C%A8%E5%81%9A%20predict%20%E6%97%B6%E5%BE%88%E6%9C%89%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个密钥、两段不同的消息，分别算 HMAC，结果会怎样？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+printf 'release=1.0.0\n' &gt; a.txt
+printf 'release=1.0.1\n' &gt; b.txt
+A=$(openssl dgst -sha256 -mac HMAC -macopt hexkey:6b6579 a.txt | awk '{print $2}')
+B=$(openssl dgst -sha256 -mac HMAC -macopt hexkey:6b6579 b.txt | awk '{print $2}')
+[ &quot;$A&quot; = &quot;$B&quot; ] &amp;&amp; echo &quot;same&quot; || echo &quot;differ&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>HMAC 对输入敏感，改一个字符结果就完全不同。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="padding%20oracle%20%E7%9A%84%E8%A6%81%E7%82%B9%E6%98%AF%E3%80%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E5%8C%BA%E5%88%86%E5%A1%AB%E5%85%85%E5%AF%B9%E4%B8%8E%E9%94%99%E3%80%8D%E3%80%82%E5%8F%AA%E8%A6%81%E4%BD%A0%E7%9A%84%E7%B3%BB%E7%BB%9F%E5%9C%A8%E8%BF%99%E4%B8%AA%E5%B7%AE%E5%BC%82%E4%B8%8A%E7%BB%99%E5%87%BA%E5%8F%AF%E8%A7%82%E6%B5%8B%E7%9A%84%E4%BF%A1%E5%8F%B7%EF%BC%88%E4%B8%8D%E5%90%8C%E6%8A%A5%E9%94%99%E3%80%81%E4%B8%8D%E5%90%8C%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E3%80%81%E4%B8%8D%E5%90%8C%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%89%EF%BC%8CCBC%20%E7%9A%84%E5%A1%AB%E5%85%85%E5%B0%B1%E8%83%BD%E8%A2%AB%E9%80%90%E5%AD%97%E8%8A%82%E5%88%A9%E7%94%A8%E3%80%82%E9%98%B2%E5%BE%A1%E5%8A%9E%E6%B3%95%E4%B8%8D%E6%98%AF%E6%8A%8A%E6%8A%A5%E9%94%99%E8%97%8F%E8%B5%B7%E6%9D%A5%EF%BC%8C%E8%80%8C%E6%98%AF%E6%A0%B9%E6%9C%AC%E4%B8%8A%E4%B8%8D%E8%A6%81%E7%94%A8%E3%80%8C%E9%9D%A0%E5%A1%AB%E5%85%85%E5%88%A4%E6%96%AD%E3%80%8D%E7%9A%84%E6%A8%A1%E5%BC%8F%EF%BC%9A%E6%94%B9%E7%94%A8%20AEAD%EF%BC%88GCM%2FChaCha20-Poly1305%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E5%85%88%E5%8A%A0%E5%AF%86%E5%86%8D%E5%81%9A%E4%B8%80%E6%AC%A1%20MAC%EF%BC%8C%E5%B9%B6%E4%BF%9D%E8%AF%81%E6%89%80%E6%9C%89%E5%A4%B1%E8%B4%A5%E8%B7%AF%E5%BE%84%E7%9A%84%E8%A1%8C%E4%B8%BA%E4%B8%80%E8%87%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">靠「解密时填充报错」来判断口令对不对，风险是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ACBC%20%2B%20PKCS%237%20%E7%9A%84%E7%BB%8F%E5%85%B8%E9%97%AE%E9%A2%98%EF%BC%8CTLS%20%E5%8E%86%E5%8F%B2%E4%B8%8A%E5%A4%9A%E6%AC%A1%E5%9B%A0%E6%AD%A4%E5%87%BA%E4%BA%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>攻击者可以通过反复观察填充成功/失败，一点点推出明文（padding oracle），这是历史上真实发生过的一类攻击</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%BF%99%E6%98%AF%E5%AE%89%E5%85%A8%E6%BC%8F%E6%B4%9E%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%80%A7%E8%83%BD%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">B</span>
+        <span>会降低加密速度，但没有安全问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%A1%AB%E5%85%85%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%BC%9A%E8%AE%A9%E5%AF%86%E6%96%87%E5%8F%98%E9%95%BF%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E5%AE%83%E7%9A%84%E9%94%99%E8%AF%AF%E4%BF%A1%E6%81%AF%E6%B3%84%E9%9C%B2%E3%80%82">
+        <span class="k">C</span>
+        <span>会让密文变长，浪费存储</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E9%97%AE%E9%A2%98%E5%87%BA%E5%9C%A8%E6%A8%A1%E5%BC%8F%E7%9A%84%E7%94%A8%E6%B3%95%EF%BC%88CBC%20%2B%20%E5%A1%AB%E5%85%85%20%2B%20%E5%8F%AF%E5%8C%BA%E5%88%86%E7%9A%84%E9%94%99%E8%AF%AF%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%20AES%20%E7%AE%97%E6%B3%95%E6%9C%AC%E8%BA%AB%E3%80%82">
+        <span class="k">D</span>
+        <span>只影响老版本的 AES，新版本 AES 没有这个问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-pubout%22%5D" data-explain="-pubout%20%E8%BE%93%E5%87%BA%20PEM%20%E6%A0%BC%E5%BC%8F%E7%9A%84%E5%85%AC%E9%92%A5%E3%80%82%E4%BA%A4%E4%BB%98%E6%97%B6%E8%A6%81%E6%B3%A8%E6%84%8F%E4%B8%A4%E7%82%B9%EF%BC%9A%E4%B8%80%E6%98%AF%E7%A1%AE%E8%AE%A4%E7%9C%9F%E7%9A%84%E5%8F%AA%E6%98%AF%E5%85%AC%E9%92%A5%EF%BC%88%E4%B8%8D%E8%A6%81%E8%AF%AF%E5%8F%91%E7%A7%81%E9%92%A5%EF%BC%8C%E7%94%A8%20head%20-1%20%E7%9C%8B%E6%98%AF%20BEGIN%20PUBLIC%20KEY%20%E8%BF%98%E6%98%AF%20BEGIN%20PRIVATE%20KEY%EF%BC%89%EF%BC%9B%E4%BA%8C%E6%98%AF%E5%85%AC%E9%92%A5%E8%A6%81%E9%80%9A%E8%BF%87%E5%8F%AF%E4%BF%A1%E6%B8%A0%E9%81%93%E4%BA%A4%E4%BB%98%EF%BC%8C%E6%88%96%E8%80%85%E5%81%9A%E6%88%90%E6%8C%87%E7%BA%B9%E8%AE%A9%E4%B8%8B%E8%BD%BD%E6%96%B9%E6%A0%B8%E5%AF%B9%E2%80%94%E2%80%94%E5%90%A6%E5%88%99%E6%94%BB%E5%87%BB%E8%80%85%E6%8A%8A%E5%85%AC%E9%92%A5%E4%B8%80%E8%B5%B7%E6%9B%BF%E6%8D%A2%E6%8E%89%EF%BC%8C%E7%AD%BE%E5%90%8D%E5%86%8D%E6%AD%A3%E7%A1%AE%E4%B9%9F%E6%B2%A1%E6%84%8F%E4%B9%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">导出公钥给验签方，横线处填选项。</div>
+  <pre class="ex-code"><code>openssl pkey -in rsa.key ____ -out rsa.pub</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>public output。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%A7%81%E9%92%A5%E5%BA%94%E8%AF%A5%E6%98%AF%20600%EF%BC%88%E5%8F%AA%E6%9C%89%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%EF%BC%89%E3%80%82644%20%E6%84%8F%E5%91%B3%E7%9D%80%E7%BB%84%E5%92%8C%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E8%AF%BB%EF%BC%8C%E5%AF%BC%E5%85%A5%E5%9E%8B%E6%BC%8F%E6%B4%9E%E5%B0%B1%E6%98%AF%E8%BF%99%E6%A0%B7%E5%8F%91%E7%94%9F%E7%9A%84%E3%80%82%E8%BF%90%E7%BB%B4%E4%B8%8A%E8%BF%98%E8%A6%81%E5%8A%A0%E4%B8%80%E9%81%93%E8%87%AA%E5%8A%A8%E6%A3%80%E6%9F%A5%EF%BC%9A%E9%83%A8%E7%BD%B2%E8%84%9A%E6%9C%AC%E9%87%8C%E8%AF%BB%20stat%20-c%20'%25a'%20%E6%AF%94%E5%AF%B9%E6%9C%9F%E6%9C%9B%E5%80%BC%EF%BC%8C%E4%B8%8D%E5%90%88%E8%A7%84%E5%B0%B1%E6%8B%92%E7%BB%9D%E5%90%AF%E5%8A%A8%EF%BC%9B%E7%94%A8%20systemd%20%E7%9A%84%E8%AF%9D%E5%8F%AF%E4%BB%A5%E9%85%8D%20UMask%3D0077%EF%BC%8C%E8%AE%A9%E6%9C%8D%E5%8A%A1%E5%88%9B%E5%BB%BA%E7%9A%84%E6%96%87%E4%BB%B6%E9%BB%98%E8%AE%A4%E5%B0%B1%E6%98%AF%20600%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台机器上的私钥文件权限是 644，同机任何用户都能读走。请修掉，并让脚本以后能发现这种问题。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out server.key 2&gt;/dev/null
+chmod 644 server.key
+ls -l server.key</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out server.key 2&gt;/dev/null
+chmod 600 server.key
+mode=$(stat -c '%a' server.key)
+echo &quot;mode=$mode&quot;
+[ &quot;$mode&quot; = &quot;600&quot; ] &amp;&amp; echo &quot;key permission ok&quot; || echo &quot;key permission too open&quot;
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%9E%8B%E7%9C%8B%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E7%9B%AE%E6%A0%87%E5%B9%B3%E5%8F%B0%E7%9A%84%E5%85%BC%E5%AE%B9%E6%80%A7%EF%BC%88%E8%80%81%E7%B3%BB%E7%BB%9F%E5%8F%AA%E8%AE%A4%20RSA%EF%BC%89%E3%80%81%E7%AD%BE%E5%90%8D%E4%BD%93%E7%A7%AF%EF%BC%88%E5%9B%BA%E4%BB%B6%2FOTA%20%E5%9C%BA%E6%99%AF%E6%95%8F%E6%84%9F%EF%BC%89%E3%80%81%E5%AE%9E%E7%8E%B0%E9%A3%8E%E9%99%A9%EF%BC%88Ed25519%20%E6%98%AF%E5%B8%B8%E9%87%8F%E6%97%B6%E9%97%B4%E5%AE%9E%E7%8E%B0%EF%BC%8C%E5%A4%A9%E7%84%B6%E9%81%BF%E5%BC%80%E4%BE%A7%E4%BF%A1%E9%81%93%EF%BC%9BRSA%20%E9%9C%80%E8%A6%81%E5%B0%8F%E5%BF%83%E5%A1%AB%E5%85%85%E6%96%B9%E6%A1%88%EF%BC%8CPKCS%231%20v1.5%20%E6%9C%89%E8%BF%87%20Bleichenbacher%20%E7%B1%BB%E6%94%BB%E5%87%BB%E5%8E%86%E5%8F%B2%EF%BC%89%E3%80%82%E6%96%B0%E9%A1%B9%E7%9B%AE%E4%BC%98%E5%85%88%20Ed25519%EF%BC%9B%E5%BF%85%E9%A1%BB%E5%85%BC%E5%AE%B9%E8%80%81%E7%B3%BB%E7%BB%9F%E6%97%B6%E7%94%A8%20RSA-PSS%EF%BC%88%E4%B8%8D%E8%A6%81%E7%94%A8%20v1.5%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对比 Ed25519 与 RSA-2048 做发布包签名，下面哪对说法都对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E9%95%BF%E5%BA%A6%E3%80%81%E9%80%9F%E5%BA%A6%E3%80%81%E7%94%9F%E6%80%81%E5%85%BC%E5%AE%B9%E6%80%A7%E6%98%AF%E4%B8%89%E4%B8%AA%E7%8B%AC%E7%AB%8B%E7%BB%B4%E5%BA%A6%E3%80%82">
+        <span class="k">A</span>
+        <span>Ed25519 签名固定 64 字节、生成快；RSA-2048 签名固定 256 字节、兼容老系统更好</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E4%B8%A4%E8%80%85%E9%95%BF%E5%BA%A6%E8%AE%B0%E5%8F%8D%E4%BA%86%E3%80%82EdDSA%20%E7%9A%84%E7%AD%BE%E5%90%8D%E6%98%AF%2064%20%E5%AD%97%E8%8A%82%EF%BC%8CRSA%20%E7%AD%BE%E5%90%8D%E7%AD%89%E4%BA%8E%E6%A8%A1%E9%95%BF%20256%20%E5%AD%97%E8%8A%82%E3%80%82">
+        <span class="k">B</span>
+        <span>Ed25519 签名 256 字节；RSA-2048 签名 64 字节</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9AEd25519%20%E5%BD%93%E7%84%B6%E8%83%BD%E7%AD%BE%E5%90%8D%EF%BC%8C%E5%AE%83%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E7%AD%BE%E5%90%8D%E7%AE%97%E6%B3%95%E3%80%82">
+        <span class="k">C</span>
+        <span>Ed25519 只能验签不能签名；RSA 两者都行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9AEd25519%20%E5%86%85%E9%83%A8%E5%B7%B2%E7%BB%8F%E5%8C%85%E5%90%AB%E5%93%88%E5%B8%8C%EF%BC%8C%E4%B8%8D%E6%8E%A5%E5%8F%97%E5%A4%96%E9%83%A8%E6%91%98%E8%A6%81%EF%BC%88%E7%94%A8%20pkeyutl%20-rawin%EF%BC%89%EF%BC%9BRSA%2FECDSA%20%E6%89%8D%E9%9C%80%E8%A6%81%E5%85%88%E6%91%98%E8%A6%81%E3%80%82">
+        <span class="k">D</span>
+        <span>两者都必须搭配 SHA-256 先算摘要，不能直接用原始消息</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-showcerts%22%5D" data-explain="-showcerts%20%E4%BC%9A%E6%8A%8A%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E6%9D%A5%E7%9A%84%E6%95%B4%E6%9D%A1%E9%93%BE%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E7%94%A8%20grep%20-c%20%22BEGIN%20CERTIFICATE%22%20%E6%95%B0%E4%B8%80%E4%B8%8B%E5%B0%B1%E5%BE%97%E5%88%B0%E5%BC%A0%E6%95%B0%E3%80%82%E5%8F%AA%E8%BF%94%E5%9B%9E%201%20%E5%BC%A0%E5%9F%BA%E6%9C%AC%E5%8F%AF%E4%BB%A5%E7%A1%AE%E5%AE%9A%E6%98%AF%E3%80%8C%E5%8F%AA%E5%8F%91%E4%BA%86%20leaf%E3%80%81%E6%BC%8F%E4%BA%86%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E3%80%8D%EF%BC%8C%E8%BF%99%E6%98%AF%20error%2021%20%E7%9A%84%E7%BB%8F%E5%85%B8%E6%88%90%E5%9B%A0%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E6%98%AF%E6%8E%92%E6%9F%A5%E8%AF%81%E4%B9%A6%E9%93%BE%E6%95%85%E9%9A%9C%E6%9C%80%E5%BF%AB%E7%9A%84%E6%8C%87%E6%A0%87%EF%BC%8C%E6%AF%94%E9%80%90%E4%B8%AA%E6%AF%94%E5%AF%B9%20subject%2Fissuer%20%E7%9C%81%E4%BA%8B%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 46</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要查看服务器在握手时到底发了几张证书，横线处填 s_client 的选项。</div>
+  <pre class="ex-code"><code>echo | openssl s_client -connect 127.0.0.1:18443 ____ 2&gt;/dev/null | grep -c 'BEGIN CERTIFICATE'
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>show certificates。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%90%86%E8%A7%A3%E8%BF%99%E6%9D%A1%E8%AE%BE%E8%AE%A1%EF%BC%8C%E5%B0%B1%E8%83%BD%E7%90%86%E8%A7%A3%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8CTLS%20%E7%94%A8%E7%9A%84%E6%98%AF%20AES%20%E8%BF%98%E6%98%AF%20RSA%E3%80%8D%E8%BF%99%E4%B8%AA%E9%97%AE%E9%A2%98%E6%9C%AC%E8%BA%AB%E6%9C%89%E6%AF%9B%E7%97%85%EF%BC%9A%E6%8F%A1%E6%89%8B%E7%94%A8%20ECDHE%20%E5%81%9A%E5%AF%86%E9%92%A5%E5%8D%8F%E5%95%86%E3%80%81%E7%94%A8%E8%AF%81%E4%B9%A6%E5%81%9A%E8%BA%AB%E4%BB%BD%E8%AE%A4%E8%AF%81%EF%BC%8C%E7%84%B6%E5%90%8E%E5%8F%8C%E6%96%B9%E5%90%84%E8%87%AA%E7%AE%97%E5%87%BA%E5%90%8C%E4%B8%80%E6%8A%8A%E4%BC%9A%E8%AF%9D%E5%AF%86%E9%92%A5%EF%BC%8C%E4%B9%8B%E5%90%8E%E7%9A%84%E6%95%B0%E6%8D%AE%E5%85%A8%E7%94%A8%20AES-GCM%20%E6%88%96%20ChaCha20-Poly1305%20%E8%B7%91%E3%80%82%E6%AF%8F%E4%B8%80%E6%9D%A1%E8%BF%9E%E6%8E%A5%E3%80%81%E6%AF%8F%E4%B8%80%E6%AC%A1%E4%BC%9A%E8%AF%9D%E9%83%BD%E6%9C%89%E7%8B%AC%E7%AB%8B%E7%9A%84%E4%B8%B4%E6%97%B6%E5%AF%86%E9%92%A5%EF%BC%8C%E5%89%8D%E5%90%91%E4%BF%9D%E5%AF%86%EF%BC%88PFS%EF%BC%89%E5%B0%B1%E6%9D%A5%E8%87%AA%E8%BF%99%E9%87%8C%E2%80%94%E2%80%94%E5%8D%B3%E4%BD%BF%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%A7%81%E9%92%A5%E4%BB%A5%E5%90%8E%E6%B3%84%E9%9C%B2%EF%BC%8C%E5%8E%86%E5%8F%B2%E6%B5%81%E9%87%8F%E4%B9%9F%E8%A7%A3%E4%B8%8D%E5%BC%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 47</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">TLS 握手阶段用非对称算法、数据传输阶段用对称算法，这么设计的根本原因是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%A4%E4%B8%AA%E7%AE%97%E6%B3%95%E7%9A%84%E7%9F%AD%E6%9D%BF%E4%BA%92%E8%A1%A5%EF%BC%8C%E6%B7%B7%E5%90%88%E4%BD%BF%E7%94%A8%E6%89%8D%E5%90%8C%E6%97%B6%E6%BB%A1%E8%B6%B3%E5%AE%89%E5%85%A8%E4%B8%8E%E6%80%A7%E8%83%BD%E3%80%82">
+        <span class="k">A</span>
+        <span>非对称能解决「和陌生对端安全协商密钥」，但太慢太长；对称快但前提是双方已有共享密钥，正好由握手阶段解决</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E4%B8%A4%E8%80%85%E5%AE%89%E5%85%A8%E5%BC%BA%E5%BA%A6%E5%8F%AF%E4%BB%A5%E5%90%8C%E6%A1%A3%EF%BC%8C%E9%9D%9E%E5%AF%B9%E7%A7%B0%E6%89%BF%E6%8B%85%E7%9A%84%E6%98%AF%E5%AF%B9%E7%A7%B0%E6%97%A0%E6%B3%95%E6%89%BF%E6%8B%85%E7%9A%84%E5%AF%86%E9%92%A5%E5%8D%8F%E5%95%86%E4%B8%8E%E8%BA%AB%E4%BB%BD%E8%AE%A4%E8%AF%81%E3%80%82">
+        <span class="k">B</span>
+        <span>因为对称算法更安全，非对称算法只是摆设</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E9%9D%9E%E5%AF%B9%E7%A7%B0%E9%9A%8F%E6%97%B6%E5%8F%AF%E7%94%A8%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B2%A1%E5%BF%85%E8%A6%81%E5%9C%A8%E5%A4%A7%E9%87%8F%E6%95%B0%E6%8D%AE%E4%B8%8A%E7%94%A8%E5%AE%83%E3%80%82">
+        <span class="k">C</span>
+        <span>因为非对称算法在握手后会失效，只能用来打招呼</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%AE%9E%E9%99%85%E6%98%AF%E5%8F%8C%E6%96%B9%E5%85%B1%E5%90%8C%E5%8F%82%E4%B8%8E%E5%8D%8F%E5%95%86%EF%BC%88%E5%A6%82%20ECDHE%EF%BC%89%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B9%9F%E6%9C%89%E8%B4%A1%E7%8C%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>因为对称密钥必须由浏览器随机生成，服务器不能参与</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Verification%20failure%0Arc%3D1" data-explain="%E6%89%93%E5%8D%B0%20Verification%20failure%20%E5%92%8C%20rc%3D1%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%20EC%20P-256%20%E8%80%8C%E4%B8%8D%E6%98%AF%20RSA%EF%BC%8C%E6%98%AF%E6%83%B3%E8%AE%A9%E4%BD%A0%E7%9C%8B%E5%88%B0%E7%BB%93%E8%AE%BA%E4%B8%8E%E7%AE%97%E6%B3%95%E6%97%A0%E5%85%B3%EF%BC%9A%E6%97%A0%E8%AE%BA%20RSA%E3%80%81ECDSA%20%E8%BF%98%E6%98%AF%20Ed25519%EF%BC%8C%E7%AD%BE%E5%90%8D%E9%83%BD%E7%BB%91%E5%AE%9A%E5%86%85%E5%AE%B9%EF%BC%88%E6%88%96%E5%86%85%E5%AE%B9%E7%9A%84%E6%91%98%E8%A6%81%EF%BC%89%EF%BC%8C%E6%94%B9%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%B0%B1%E9%AA%8C%E4%B8%8D%E8%BF%87%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%E7%9A%84%E6%98%AF%E3%80%8C%E9%AA%8C%E4%B8%8D%E8%BF%87%E3%80%8D%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%9C%AC%E8%BA%AB%E4%B9%9F%E9%9C%80%E8%A6%81%E6%AD%A3%E7%A1%AE%E5%A4%84%E7%90%86%E2%80%94%E2%80%94%E5%BE%88%E5%A4%9A%E7%A8%8B%E5%BA%8F%E5%9C%A8%E9%AA%8C%E7%AD%BE%E5%A4%B1%E8%B4%A5%E5%90%8E%E5%8F%AA%E6%89%93%E6%97%A5%E5%BF%97%E7%BB%A7%E7%BB%AD%E8%B7%91%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 48</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">签名后把文件内容改一个字符再验签，会打印什么？</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out ec.key 2&gt;/dev/null
+openssl pkey -in ec.key -pubout -out ec.pub
+printf 'score=90\n' &gt; s.txt
+openssl dgst -sha256 -sign ec.key -out s.sig s.txt
+printf 'score=99\n' &gt; s.txt
+openssl dgst -sha256 -verify ec.pub -signature s.sig s.txt 2&gt;/dev/null
+echo &quot;rc=$?&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ECDSA 也一样：验的是摘要，内容变了摘要就变了。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AF%BB%20verify%20%E6%8A%A5%E9%94%99%E8%A6%81%E5%90%8C%E6%97%B6%E7%9C%8B%E4%B8%A4%E4%B8%AA%E6%95%B0%EF%BC%9A%E9%94%99%E8%AF%AF%E7%A0%81%EF%BC%88%E4%BB%80%E4%B9%88%E9%97%AE%E9%A2%98%EF%BC%89%E5%92%8C%20depth%EF%BC%88%E5%93%AA%E4%B8%80%E5%B1%82%E5%87%BA%E9%97%AE%E9%A2%98%EF%BC%89%E3%80%82%E6%9C%89%E6%95%88%E6%9C%9F%E9%97%AE%E9%A2%98%E5%B8%B8%E5%87%BA%E5%9C%A8%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E4%B8%8A%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%E7%9A%84%E6%9C%89%E6%95%88%E6%9C%9F%E5%BE%80%E5%BE%80%E6%AF%94%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E7%9F%AD%EF%BC%8C%E5%8D%B4%E6%AF%94%E6%A0%B9%E7%9F%AD%E5%BE%97%E5%A4%9A%EF%BC%8C%E8%BF%90%E7%BB%B4%E7%9B%AF%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E7%BB%AD%E6%9C%9F%E6%97%B6%E5%AE%B9%E6%98%93%E6%BC%8F%E6%8E%89%E5%AE%83%E3%80%82%E6%9F%A5%E6%B3%95%EF%BC%9Aopenssl%20x509%20-in%20inter.crt%20-noout%20-dates%EF%BC%8C%E6%88%96%E8%80%85%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9B%B4%E6%8E%A5%20-showcerts%20%E6%8A%8A%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E7%9A%84%E6%AF%8F%E4%B8%80%E5%BC%A0%E9%83%BD%20dump%20%E5%87%BA%E6%9D%A5%E9%80%90%E4%B8%AA%E7%9C%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 49</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">openssl verify 报 error 10 at 1 depth，说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Adepth%200%20%E6%98%AF%20leaf%EF%BC%8C1%20%E6%98%AF%E4%B8%AD%E9%97%B4%E8%AF%81%E4%B9%A6%EF%BC%8C2%20%E6%98%AF%E6%A0%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>从站点证书数起第 1 层（中间证书）已经过期</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AB%99%E7%82%B9%E8%AF%81%E4%B9%A6%E5%9C%A8%20depth%200%EF%BC%8C%E4%BC%9A%E6%8A%A5%20at%200%20depth%E3%80%82">
+        <span class="k">B</span>
+        <span>站点证书过期了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A10%20%E6%98%AF%E9%94%99%E8%AF%AF%E7%A0%81%EF%BC%88%E8%AF%81%E4%B9%A6%E5%B7%B2%E8%BF%87%E6%9C%9F%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%95%B0%E9%87%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>证书链里有 10 张证书</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E7%AE%97%E6%B3%95%E4%B8%8D%E6%94%AF%E6%8C%81%E6%98%AF%E5%8F%A6%E4%B8%80%E7%B1%BB%E9%94%99%E8%AF%AF%EF%BC%88unsupported%20certificate%20purpose%20%2F%20%E7%AE%97%E6%B3%95%E4%B8%8D%E5%8C%B9%E9%85%8D%E7%AD%89%EF%BC%89%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%8A%A5%20expired%E3%80%82">
+        <span class="k">D</span>
+        <span>第 1 张证书的签名算法不被支持</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%E8%A6%81%E8%83%BD%E5%8F%91%E7%8E%B0%E3%80%8C%E8%AF%81%E4%B9%A6%E6%8D%A2%E4%BA%BA%E4%BA%86%2F%E8%BF%87%E6%9C%9F%E4%BA%86%2F%E5%90%8D%E5%AD%97%E4%B8%8D%E5%AF%B9%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E5%B8%A6%E4%B8%8A%20-CAfile%EF%BC%88%E4%BF%A1%E8%B0%81%EF%BC%89%E5%92%8C%20-verify_hostname%EF%BC%88%E5%AF%B9%E8%B0%81%EF%BC%89%E3%80%82%E7%94%A8%20curl%20%E7%9A%84%E8%AF%9D%E5%AF%B9%E5%BA%94%E5%86%99%E6%B3%95%E6%98%AF%20--cacert%20ca.crt%EF%BC%8C%E6%A0%A1%E9%AA%8C%E5%A4%B1%E8%B4%A5%E6%97%B6%E9%80%80%E5%87%BA%E7%A0%81%2060%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%8D%AE%E6%AD%A4%E5%91%8A%E8%AD%A6%E3%80%82%E6%B3%A8%E6%84%8F%20-k%20%E5%9C%A8%E7%94%9F%E4%BA%A7%E7%9B%91%E6%8E%A7%E9%87%8C%E6%9C%80%E5%8D%B1%E9%99%A9%E7%9A%84%E5%9C%B0%E6%96%B9%E5%9C%A8%E4%BA%8E%EF%BC%9A%E5%AE%83%E4%BC%9A%E8%AE%A9%E4%B8%AD%E9%97%B4%E4%BA%BA%E5%8A%AB%E6%8C%81%E6%98%BE%E7%A4%BA%E4%B8%BA%20100%25%20%E5%81%A5%E5%BA%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 50</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段健康检查用 -k 跳过校验，等于把「是不是真身」这件事从监控里删掉了。请改成会真正校验证书的检查。</div>
+  <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+curl -s -k -o /dev/null -w 'status=%{http_code}\n' https://127.0.0.1:18443/ </code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cd &quot;$(mktemp -d)&quot;
+cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl s_server -accept 18443 -cert srv.crt -cert_chain inter.crt -key srv.key -www -quiet &gt;srv.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname localhost 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+kill $SRV 2&gt;/dev/null
+wait $SRV 2&gt;/dev/null || true</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AF%86%E9%92%A5%E5%88%86%E5%8F%91%E9%97%AE%E9%A2%98%E7%9A%84%E7%8E%B0%E4%BB%A3%E7%AD%94%E6%A1%88%E4%B8%8D%E6%98%AF%E3%80%8C%E6%B6%88%E7%81%AD%E5%AE%83%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E3%80%8C%E7%BC%A9%E5%B0%8F%E6%9A%B4%E9%9C%B2%E9%9D%A2%E3%80%8D%EF%BC%9A%E7%94%A8%E9%9D%9E%E5%AF%B9%E7%A7%B0%2F%E8%BF%AA%E8%8F%B2-%E8%B5%AB%E5%B0%94%E6%9B%BC%E5%8D%8F%E5%95%86%E5%87%BA%E4%B8%B4%E6%97%B6%E5%AF%86%E9%92%A5%EF%BC%88%E6%AF%8F%E6%AC%A1%E8%BF%9E%E6%8E%A5%E9%83%BD%E6%8D%A2%E3%80%81%E4%B8%8D%E8%90%BD%E5%9C%B0%EF%BC%89%E3%80%81%E6%8A%8A%E9%95%BF%E6%9C%9F%E5%AF%86%E9%92%A5%E6%94%B6%E8%BF%9B%20KMS%2FHSM%E3%80%81%E7%94%A8%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E5%92%8C%E5%AE%A1%E8%AE%A1%E6%8E%A7%E5%88%B6%E8%B0%81%E8%83%BD%E5%8F%96%E3%80%82%E7%90%86%E8%A7%A3%E8%BF%99%E6%9D%A1%E4%B8%BB%E7%BA%BF%EF%BC%8C%E5%BE%88%E5%A4%9A%E8%AE%BE%E8%AE%A1%E9%80%89%E6%8B%A9%E5%B0%B1%E9%A1%BA%E4%BA%86%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%20TLS%20%E6%AF%8F%E8%BF%9E%E6%8E%A5%E6%8D%A2%E5%AF%86%E9%92%A5%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BA%91%E6%9C%8D%E5%8A%A1%E7%BB%99%E4%BD%A0%E7%9A%84%E6%98%AF%E3%80%8C%E6%95%B0%E6%8D%AE%E5%AF%86%E9%92%A5%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%BB%E5%AF%86%E9%92%A5%E3%80%81%E4%B8%BA%E4%BB%80%E4%B9%88%E7%A7%81%E9%92%A5%E8%A6%81%E7%A6%BB%E7%BA%BF%E4%BF%9D%E5%AD%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 51</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于「密钥分发」这个对称加密的老问题，哪种理解是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E6%AD%A3%E6%98%AF%20TLS%20%E6%8F%A1%E6%89%8B%E5%9C%A8%E5%81%9A%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>非对称加密解决了它：公钥可以公开发布，私钥不出本机，双方由此协商出对称密钥</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%AF%86%E9%92%A5%E5%86%8D%E9%95%BF%E4%B9%9F%E8%A6%81%E9%80%81%E5%88%B0%E5%AF%B9%E6%96%B9%E6%89%8B%E9%87%8C%EF%BC%8C%E5%88%86%E5%8F%91%E7%8E%AF%E8%8A%82%E7%9A%84%E9%A3%8E%E9%99%A9%E4%B8%8E%E9%95%BF%E5%BA%A6%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>只要把 AES 密钥长度加到 512 位，密钥分发问题就消失了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E8%BD%AE%E6%8D%A2%E3%80%81%E7%A6%BB%E8%81%8C%E5%9B%9E%E6%94%B6%E3%80%81%E5%A4%9A%E7%A7%9F%E6%88%B7%E9%9A%94%E7%A6%BB%E3%80%81KMS%20%E6%9D%83%E9%99%90%EF%BC%8C%E9%83%BD%E6%98%AF%E5%AE%83%E7%9A%84%E7%8E%B0%E4%BB%A3%E5%BD%A2%E6%80%81%E3%80%82">
+        <span class="k">C</span>
+        <span>密钥分发问题在现代已经被彻底解决，不再需要考虑</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E7%9A%84%EF%BC%9A%E5%93%88%E5%B8%8C%E5%8D%95%E5%90%91%E4%B8%8D%E5%8F%AF%E9%80%86%EF%BC%8C%E5%AD%98%E4%BA%86%E5%93%88%E5%B8%8C%E5%B0%B1%E5%86%8D%E4%B9%9F%E5%8F%96%E4%B8%8D%E5%9B%9E%E5%AF%86%E9%92%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>用哈希把密钥存起来就能安全地分发</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的机器上搭一条 root → intermediate → leaf 的三级证书链，用它跑一个本地 TLS 服务，然后亲手制造并定位三种校验失败：链不完整、名字不匹配、证书过期。全程只监听 127.0.0.1。</h2></div>
+  <p class="prose"><b>准备：</b>任意 Linux/macOS，或 Windows 上的 WSL / Git Bash。先确认 openssl 是 1.1.1 或更新（openssl version）。新建一个空目录 ~/lab-w04 并进去，所有文件都生成在里面。端口用 18443，只绑定回环地址；如果被占用就换成 18444。本实验只操作自己机器上自建的证书，不涉及任何外部系统。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>生成一张自签的根证书 ca.crt（CA:TRUE），和它的私钥 ca.key</li><li>用根证书签发一张中间证书 inter.crt（CA:TRUE），再用中间证书签发站点证书 srv.crt（CA:FALSE，SAN 只有 DNS:localhost）</li><li>用 openssl verify 验证完整链通过，再去掉 -untrusted 复现 error 20</li><li>启动本地 s_server 并用 s_client 验证：正确名字返回 0，错误名字返回 62，不给 CAfile 返回 20</li><li>用 -attime 把校验时间拨到证书有效期之后，复现 error 10</li><li>写一段三行的检查脚本，依次输出链状态、剩余有效期、名字匹配结果，并对失败情况给出非 0 退出码</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>openssl x509 -in srv.crt -noout -subject -issuer 输出 subject=CN=localhost 和 issuer=CN=W04 Lab Intermediate CA，说明三级链签发正确</span></li><li><input type="checkbox"><span>openssl verify -CAfile ca.crt -untrusted inter.crt srv.crt 输出 srv.crt: OK 且退出码为 0</span></li><li><input type="checkbox"><span>openssl verify -CAfile ca.crt srv.crt 输出 error 20 at 0 depth lookup: unable to get local issuer certificate，退出码为 2——这就是客户端缺中间证书时的样子</span></li><li><input type="checkbox"><span>s_client 三行依次为 Verify return code: 0 (ok) / 62 (hostname mismatch) / 20 (unable to get local issuer certificate)，并且 -showcerts 计数为 2（说明服务器发了 leaf + 中间证书）</span></li><li><input type="checkbox"><span>openssl verify ... -attime 1900000000 输出 error 10 at 0 depth lookup: certificate has expired；健康检查三行输出 chain=ok / expiry=ok_30d / name=mismatch（因为证书的 SAN 只有 DNS:localhost，用 -verify_ip 127.0.0.1 必然不匹配）</span></li><li><input type="checkbox"><span>srv.key、ca.key、inter.key 的权限是 600（ls -l 显示 rw-------），脚本能对失败给出非 0 退出码或至少明确的失败行</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>cat &gt; ca.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+x509_extensions = v3
+[dn]
+CN = W04 Lab Root CA
+[v3]
+basicConstraints = critical,CA:TRUE
+keyUsage = critical,keyCertSign,cRLSign
+subjectKeyIdentifier = hash
+EOF
+cat &gt; leaf.cnf &lt;&lt;'EOF'
+[req]
+distinguished_name = dn
+prompt = no
+req_extensions = csr
+[dn]
+CN = localhost
+[csr]
+subjectAltName = DNS:localhost
+[v3]
+basicConstraints = critical,CA:FALSE
+keyUsage = critical,digitalSignature,keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:localhost
+subjectKeyIdentifier = hash
+authorityKeyIdentifier = keyid,issuer
+EOF
+echo &quot;== 1. root + intermediate + leaf ==&quot;
+openssl req -x509 -newkey rsa:2048 -nodes -keyout ca.key -out ca.crt -days 3650 -config ca.cnf &gt;/dev/null 2&gt;&amp;1
+sed 's/Root CA/Intermediate CA/' ca.cnf &gt; inter.cnf
+openssl req -new -newkey rsa:2048 -nodes -keyout inter.key -out inter.csr -config inter.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in inter.csr -CA ca.crt -CAkey ca.key -CAcreateserial -out inter.crt -days 1825 -extfile ca.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+openssl req -new -newkey rsa:2048 -nodes -keyout srv.key -out srv.csr -config leaf.cnf &gt;/dev/null 2&gt;&amp;1
+openssl x509 -req -in srv.csr -CA inter.crt -CAkey inter.key -CAcreateserial -out srv.crt -days 365 -extfile leaf.cnf -extensions v3 &gt;/dev/null 2&gt;&amp;1
+chmod 600 ca.key inter.key srv.key
+openssl x509 -in srv.crt -noout -subject -issuer -ext subjectAltName
+
+echo &quot;== 2. chain ok vs chain broken ==&quot;
+openssl verify -CAfile ca.crt -untrusted inter.crt srv.crt
+openssl verify -CAfile ca.crt srv.crt 2&gt;&amp;1 | tail -2
+
+echo &quot;== 3. TLS server (loopback only) ==&quot;
+openssl s_server -accept 18443 -cert srv.crt -cert_chain inter.crt -key srv.key -www -quiet &gt;srv.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname localhost 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_hostname wrong.example 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+echo | openssl s_client -connect 127.0.0.1:18443 -verify_hostname localhost 2&gt;/dev/null | grep &quot;^Verify return code&quot;
+echo | openssl s_client -connect 127.0.0.1:18443 -showcerts 2&gt;/dev/null | grep -c &quot;BEGIN CERTIFICATE&quot;
+
+echo &quot;== 4. simulate expiry with -attime ==&quot;
+openssl verify -CAfile ca.crt -untrusted inter.crt -attime 1900000000 srv.crt 2&gt;&amp;1 | tail -2
+
+echo &quot;== 5. three-line health check ==&quot;
+openssl verify -CAfile ca.crt -untrusted inter.crt srv.crt &gt;/dev/null 2&gt;&amp;1 &amp;&amp; echo &quot;chain=ok&quot; || echo &quot;chain=broken&quot;
+openssl x509 -in srv.crt -noout -checkend 2592000 &gt;/dev/null 2&gt;&amp;1 &amp;&amp; echo &quot;expiry=ok_30d&quot; || echo &quot;expiry=renew_now&quot;
+echo | openssl s_client -connect 127.0.0.1:18443 -CAfile ca.crt -verify_ip 127.0.0.1 2&gt;/dev/null | grep -q &quot;Verify return code: 0&quot; &amp;&amp; echo &quot;name=ok&quot; || echo &quot;name=mismatch&quot;
+
+kill $SRV 2&gt;/dev/null
+wait $SRV 2&gt;/dev/null || true
+echo &quot;lab done&quot; </code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>四个高频坑：一是端口 18443 被占，s_server 起不来，后面所有 s_client 都连不上——先 lsof -i:18443 或直接换端口；二是 s_server 只给 -cert 不给 -cert_chain，客户端就只收到 1 张证书，必然 20/21；三是证书的 SAN 只写了 DNS:localhost，所以用 127.0.0.1 访问一定 IP 地址不匹配（64），要么改用 localhost，要么在 leaf.cnf 里加 IP:127.0.0.1；四是 Windows Git Bash 下 -subj &quot;/CN=xxx&quot; 会被当成路径改写（变成 C:/Program Files/Git/CN=xxx）而报错，本实验用配置文件写法就是为了绕开它，如果你手写 -subj，先 export MSYS2_ARG_CONV_EXCL='*'。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>plan.sh：给三个数据场景出一份可执行的加密方案评审单</h2></div>
+  <p class="brief">团队有三个数据处理点要用密码学兜底：用户资料要落盘保存、内部服务之间要传输、对外发布的安装包要能证明来源。请你写一个能直接跑起来的 shell 脚本 plan.sh，打印一张三行方案表（场景 / 算法与模式 / 密钥怎么管 / 失败怎么办），并现场用 openssl 验证两条关键假设：非对称不能搬大数据（所以必须信封加密）、签名能发现内容被改。脚本必须能在干净的临时目录里反复运行，且只使用本机自建密钥。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>输出一张三行方案表，每行给出算法与模式（不能只写 AES 或 RSA）、密钥管理方式、校验失败时的行为</li><li>用一次真实的 RSA 操作证明「245 字节能包、246 字节会被拒」，并打印密文长度说明非对称密文长度固定</li><li>用一次真实的签名 + 篡改验签证明签名能发现改动，失败路径要输出明确的 pass/fail 字样</li><li>所有密钥 chmod 600，脚本用 mktemp -d 建临时目录并在退出时清理，不污染当前目录</li><li>set -eu 下不能中途崩掉；有失败分支时用 || 或 if 处理，最终退出码为 0</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先手敲一遍 RSA 的 -pkeyopt rsa_keygen_bits:2048 与 pkeyutl -encrypt，确认 245/246 字节的边界行为</li><li>手敲一遍 dgst -sign 与 dgst -verify，确认篡改后是 Verification failure 且退出码 1</li><li>把两步封装进脚本，用 printf 对齐打印方案表，加上 mktemp -d 与 trap 清理</li><li>用 bash -n 做语法检查，再跑三遍确认输出一致、临时目录没有残留</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# plan.sh - 三场景加密方案评审单 骨架 把下面三处 TODO 补完
+set -eu
+d=$(mktemp -d); cd &quot;$d&quot;; trap 'rm -rf &quot;$d&quot;' EXIT
+
+row() { printf '%-7s %-24s %-28s %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot; &quot;$4&quot;; }
+row scene algorithm key-guard failure-policy
+# TODO 1 补上 disk / wire / sign 三行 算法要写到模式一级 例如 AES-256-GCM
+# TODO 2 用一次 RSA-2048 加密证明非对称不能搬数据 试出 245 与 246 字节的边界
+# TODO 3 用一次签名加篡改验签证明签名能发现改动 失败时打印 pass 或 fail</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# plan.sh - 三场景加密方案评审单
+set -eu
+d=$(mktemp -d); cd &quot;$d&quot;; trap 'rm -rf &quot;$d&quot;' EXIT
+
+row() { printf '%-7s %-24s %-28s %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot; &quot;$4&quot;; }
+row scene algorithm key-guard failure-policy
+row disk &quot;AES-256-GCM&quot; &quot;data key in KMS, 0600 file&quot; &quot;refuse to write plaintext&quot;
+row wire &quot;TLS 1.3 (ECDHE+AES-GCM)&quot; &quot;fullchain + verify_hostname&quot; &quot;abort request, log code&quot;
+row sign &quot;Ed25519 (or RSA-PSS)&quot; &quot;private key offline / HSM&quot; &quot;reject package&quot;
+
+echo &quot;== assumption 1: RSA cannot move bulk data ==&quot;
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key 2&gt;/dev/null
+openssl pkey -in rsa.key -pubout -out rsa.pub
+chmod 600 rsa.key
+head -c 245 /dev/zero &gt; fits.bin
+head -c 246 /dev/zero &gt; over.bin
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in fits.bin -out fits.enc 2&gt;/dev/null \
+  &amp;&amp; echo &quot;check1 pass: 245 bytes wrapped, ciphertext=$(wc -c &lt; fits.enc) bytes&quot;
+openssl pkeyutl -encrypt -pubin -inkey rsa.pub -in over.bin -out over.enc 2&gt;/dev/null \
+  || echo &quot;check2 pass: 246 bytes rejected (envelope encryption required)&quot;
+
+echo &quot;== assumption 2: signature detects tampering ==&quot;
+printf 'pkg=app-1.0.0\nsha256=9f2c\n' &gt; pkg.txt
+openssl dgst -sha256 -sign rsa.key -out pkg.sig pkg.txt
+openssl dgst -sha256 -verify rsa.pub -signature pkg.sig pkg.txt
+printf 'pkg=app-1.0.0\nsha256=dead\n' &gt; pkg2.txt
+openssl dgst -sha256 -verify rsa.pub -signature pkg.sig pkg2.txt 2&gt;/dev/null \
+  &amp;&amp; echo &quot;check3 FAIL: tampered package accepted&quot; \
+  || echo &quot;check3 pass: tampered package rejected&quot;
+echo &quot;review sheet done&quot; </code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>bash plan.sh 退出码为 0，且输出包含 disk / wire / sign 三行，每行的算法都写到了模式层面（AES-256-GCM、TLS 1.3、Ed25519 或 RSA-PSS）</span></li><li><input type="checkbox"><span>输出中出现 check1 pass（245 字节被成功包裹）和 check2 pass（246 字节被拒绝），并能看到密文长度 256 字节</span></li><li><input type="checkbox"><span>输出中出现 Verified OK 与 check3 pass: tampered package rejected，篡改包没有被接受</span></li><li><input type="checkbox"><span>运行结束后当前目录没有残留密钥或临时文件，临时目录已被 trap 删除</span></li><li><input type="checkbox"><span>连续跑两次输出完全一致（除了随机密钥本身），说明脚本不依赖任何残留状态</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把签名算法换成 Ed25519（pkeyutl -sign -rawin），比较签名体积与命令写法，把差异写进评审单</li><li>给方案表补一列「轮换周期」，并加一段检查：用 openssl x509 -checkend 判断证书是否在 30 天内到期</li><li>把它改造成能接进 CI 的检查脚本：任何一项 check 失败就以非 0 退出，让流水线红灯</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 51 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/security/index.html">← 安全基础目录</a>
+      <a class="btn btn-secondary" href="W03.html">← 第 3 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="W05.html">第 5 课：认证与访问控制 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

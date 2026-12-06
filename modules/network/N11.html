@@ -1,0 +1,1124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DHCP 与 NAT · 网络 · 璃月实验室</title>
+<meta name="description" content="学完你能说清一台新电脑是怎么四步拿到地址的、给一个网段划出能落地的 DHCP 池和保留表，也能讲明白为什么内网几十台机器共用一个公网 IP 上得去、外面却进不来。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N11" data-module="network" data-lesson-xp="40">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 11 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">47</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>DHCP 与 NAT</h1>
+    <p class="tagline">学完你能说清一台新电脑是怎么四步拿到地址的、给一个网段划出能落地的 DHCP 池和保留表，也能讲明白为什么内网几十台机器共用一个公网 IP 上得去、外面却进不来。</p>
+    <div class="meta-row">
+      <span class="pill">45 分钟</span>
+      <span class="pill xp">40 XP</span>
+      <span class="pill blue">47 道练习</span>
+      <span class="pill green">项目：公司网段 DHCP + NAT 交付方案</span>
+      <span class="pill">先完成第 10 课；会打开终端、会用 ip addr 看自己机器的地址（N04 讲过 DNS 与 DHCP 的基础，N07 讲过路由与 VLAN）</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按顺序说出 DORA 四步，并解释第一步为什么源地址是 0.0.0.0、第三步为什么还要广播</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会算租约的 T1（50%）与 T2（87.5%），并用 ip addr 的 dynamic/valid_lft 与 ip route 的 proto dhcp 证明这个地址是租来的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按「基础设施保留段 + 地址池 + 留白」给网段划池子，写出 dnsmasq 的 dhcp-range 与 dhcp-host 保留条目，并说清为什么固定地址走保留而不是手工静态配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 conntrack、curl、iptables 看清 NAT/PAT 是在哪一层换的地址和端口，并列出 NAT 的六条限制</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会做一条可用的端口映射，说明 UPnP 为什么默认要关，并知道拿不到地址、映射不通各查哪几步</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>DORA 四步：地址是怎么自己跑到机器上的</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh · 抓一次完整的 DORA</span></div>
+    <pre class="code"><code>sudo tcpdump -i eth0 -n port 67 or port 68 -c 4</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on eth0, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+09:14:02.118374 IP 0.0.0.0.68 &gt; 255.255.255.255.67: BOOTP/DHCP, Request from 52:54:00:1f:2a:9c (oui Unknown), length 300
+09:14:02.121006 IP 10.20.0.1.67 &gt; 10.20.0.57.68: BOOTP/DHCP, Reply, length 311
+09:14:02.121884 IP 0.0.0.0.68 &gt; 255.255.255.255.67: BOOTP/DHCP, Request from 52:54:00:1f:2a:9c (oui Unknown), length 314
+09:14:02.124512 IP 10.20.0.1.67 &gt; 255.255.255.255.68: BOOTP/DHCP, Reply, length 311
+4 packets captured
+4 packets received by filter
+0 packets dropped by kernel</code></div>
+  </div></div>
+  
+  <p class="prose">新同事把笔记本插上网线，开机就能上网，没有任何人给他填 IP 地址。替他填的是一个叫 DHCP 的服务。DHCP（Dynamic Host Configuration Protocol，动态主机配置协议）就是局域网里“自动发地址”的那个角色；它发的地址只是借给你用一段时间，这段时间叫租约（lease，租用期）。</p>
+    <p class="prose">这套流程之所以要四步而不是一步，是因为双方一开始谁也不认识谁：服务器不知道谁会来要地址，客户端也不知道服务器在哪台机器上。所以第一步只能靠喊。喊用的是广播地址 255.255.255.255（同一网段里所有机器都能收到的那条信道）；服务端固定监听 UDP 67，客户端固定用 UDP 68，这两个端口是协议规定死的，不用猜。</p>
+    <p class="prose">四步的头字母合起来就是 DORA。① Discover（发现）：客户端从 0.0.0.0:68 发广播“有没有 DHCP 服务器？我要个地址”。源地址写成 0.0.0.0 不是笔误，是因为它此刻确实还没有地址。② Offer（提供）：服务器从自己的地址池里挑一个，回一条“这个地址先给你用”。③ Request（请求）：客户端可能收到好几条 Offer，但它只挑一条，然后再广播一次——“我选了这个服务器的这个地址”。④ ACK（确认）：被选中的服务器回“成交”，同时把网关、DNS 服务器、域名、租期一起塞进去。客户端把这几样附加信息都拿到，才算真能上网。</p>
+    <p class="prose">第三步为什么还要广播，是这四步里最容易被忽略的一点。局域网里可能不止一台 DHCP 服务器：老的没关掉、新加的还没下线，甚至有人私接了一个家用路由器。客户端广播“我选了 A 家的 10.20.0.57”，B 服务器听见了，就会把 10.20.0.57 从自己可发的名单里划掉，不再发出去。少了这一步，同一个地址可能被发给两个人，这叫 IP 冲突（两台机器用同一个地址，表现是时通时不通、抢来抢去）。</p>
+    <p class="prose">拿到地址之后还有两次续租，时间点写在协议里：租期一半的时候（T1，12 小时的租约就是第 6 小时）客户端向原来那台服务器单播发续租请求，服务器同意就回 ACK、计时器清零；到 87.5%（T2，12 小时的第 10.5 小时）还没续上，就改回广播，任何一台 DHCP 服务器都可以接手，这一步叫 REBINDING（重新绑定）。再不行租约到期，地址必须放弃，客户端回到 0.0.0.0 重新走一遍 DORA。所以“IP 没变”不等于“配置没变”，续租成功后租约是重新计时的。</p>
+    <p class="prose">站在本机看证据。ip -4 addr show dev eth0 里，地址后面跟着 dynamic 和 valid_lft，说明这个地址是租来的，valid_lft 就是租约剩余秒数；手工配的静态地址那个位置是空的。再看 ip route，默认路由那行末尾有 proto dhcp，说明这条路由也是 DHCP 顺手塞进来的，不是人写的。这两条输出放在一起，就是“我的地址是自动来的”的完整证据。</p>
+    <p class="prose">服务器侧的证据在租约文件里：dnsmasq 写 /var/lib/misc/dnsmasq.leases，ISC dhcpd 写 /var/lib/dhcp/dhcpd.leases，NetworkManager 的客户端写 /var/lib/dhcp/dhclient.leases（不同发行版路径略有差别，ls /var/lib/dhcp/ 看一眼就知道）。每行大体是“到期时间 MAC 地址 IP 地址 主机名 客户端 ID”，所以这是全公司谁在用哪个地址的一份实时账本。</p>
+    <p class="prose">最后是边界。抓 DHCP 的包，等于把整个广播域里每台机器的 MAC、主机名、想申请什么地址全都录下来，抄了一份花名册。所以只在自己的实验环境或拿到书面授权的网段里抓，抓完就删。下面所有命令都在自己的实验机上跑，地址统一用 10.20.0.0/24 这个不经过任何真实设备的私有网段举例。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DORA = Discover 广播找服务器、Offer 服务器给候选地址、Request 客户端广播选定、ACK 服务器确认并附上网关与 DNS</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>服务端 UDP 67、客户端 UDP 68；第一步源地址是 0.0.0.0，因为客户端还没有地址可用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>第三步仍然广播，是为了让其他 DHCP 服务器收回自己的候选地址，从根上避免 IP 冲突</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>租约到 50% 单播续租（T1），到 87.5% 转广播重新绑定（T2），真到期就重新走一遍 DORA</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip addr 里的 dynamic 与 valid_lft、ip route 里的 proto dhcp，是“地址和路由都是租来的”两个证据</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>抓 DHCP 等于抄一遍全网的 MAC 与主机名，只在自己有授权的网段做，用完删除</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="default%20via%2010.20.0.1%20dev%20eth0%20proto%20dhcp%20src%2010.20.0.57%20metric%20100" data-explain="%E8%BF%99%E6%9D%A1%E8%BE%93%E5%87%BA%E4%B8%80%E6%AC%A1%E4%BA%A4%E4%BB%A3%E4%BA%86%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E5%87%BA%E5%8E%BB%E7%9A%84%E4%B8%8B%E4%B8%80%E7%AB%99%E6%98%AF%2010.20.0.1%EF%BC%88%E7%BD%91%E5%85%B3%EF%BC%89%EF%BC%8C%E8%B5%B0%20eth0%20%E8%BF%99%E5%BC%A0%E7%BD%91%E5%8D%A1%EF%BC%8C%E8%BF%99%E6%9D%A1%E8%B7%AF%E7%94%B1%E7%94%B1%20DHCP%20%E4%B8%8B%E5%8F%91%EF%BC%88proto%20dhcp%EF%BC%89%E3%80%82%E6%9C%AC%E6%9C%BA%E5%9C%B0%E5%9D%80%2010.20.0.57%20%E4%B9%9F%E6%98%AF%20src%20%E5%AD%97%E6%AE%B5%E6%98%BE%E7%A4%BA%E7%9A%84%E3%80%82%E5%A6%82%E6%9E%9C%E6%94%B9%E6%88%90%E6%89%8B%E5%B7%A5%E9%85%8D%E7%BD%AE%E7%9A%84%E9%9D%99%E6%80%81%E8%B7%AF%E7%94%B1%EF%BC%8Cproto%20%E4%BC%9A%E5%8F%98%E6%88%90%20static%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E8%87%AA%E5%8A%A8%E6%9D%A5%E7%9A%84%E8%BF%98%E6%98%AF%E4%BA%BA%E9%85%8D%E7%9A%84%E2%80%9D%E7%9A%84%E5%88%86%E7%95%8C%E7%BA%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">机器刚连上网线，想确认默认路由是不是 DHCP 给的。路由表里只看第一行，会打印什么？</div>
+  <pre class="ex-code"><code>ip route | head -n 1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>排在最前面的通常是 default 那一行；proto dhcp 表示这条路由是 DHCP 下发的，不是人手写的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="dynamic" data-explain="grep%20-o%20%E5%8F%AA%E8%BE%93%E5%87%BA%E5%8C%B9%E9%85%8D%E5%88%B0%E7%9A%84%E7%89%87%E6%AE%B5%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%E7%9A%84%E5%B0%B1%E6%98%AF%20dynamic%20%E6%9C%AC%E8%BA%AB%E3%80%82%E5%AE%83%E5%87%BA%E7%8E%B0%E5%9C%A8%E2%80%9Cinet%2010.20.0.57%2F24%20brd%2010.20.0.255%20scope%20global%20dynamic%20eth0%E2%80%9D%E8%BF%99%E4%B8%80%E8%A1%8C%E9%87%8C%EF%BC%8C%E7%B4%A7%E6%8E%A5%E7%9D%80%E8%BF%98%E6%9C%89%E4%B8%80%E8%A1%8C%20valid_lft%2043132sec%EF%BC%8C%E4%B8%A4%E8%80%85%E5%90%88%E8%B5%B7%E6%9D%A5%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E7%94%B1%20DHCP%20%E5%8F%91%E6%94%BE%E3%80%81%E5%B9%B6%E4%B8%94%E7%A7%9F%E7%BA%A6%E8%BF%98%E5%89%A9%E5%9B%9B%E4%B8%87%E5%A4%9A%E7%A7%92%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从 ip addr 的输出里只挑那个关键字，用来证明这个地址是租来的而不是手工配的。</div>
+  <pre class="ex-code"><code>ip -4 addr show dev eth0 | grep -o 'dynamic'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>租来的地址这一位写 dynamic；手工配的静态地址这一位什么都没有。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%AD%A4%E5%88%BB%E5%A4%84%E4%BA%8E%E2%80%9C%E6%97%A0%E5%9C%B0%E5%9D%80%E2%80%9D%E7%8A%B6%E6%80%81%EF%BC%8C%E5%8F%AA%E8%83%BD%E7%94%A8%200.0.0.0%20%E5%BD%93%E6%BA%90%E5%9C%B0%E5%9D%80%E3%80%81255.255.255.255%20%E5%BD%93%E7%9B%AE%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%8A%8A%20Discover%20%E5%B9%BF%E6%92%AD%E5%87%BA%E5%8E%BB%E3%80%82%E7%AD%89%20Offer%20%E5%9B%9E%E6%9D%A5%EF%BC%8C%E5%AE%83%E6%89%8D%E7%9F%A5%E9%81%93%E8%AF%A5%E6%89%BE%E8%B0%81%E8%A6%81%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B9%9F%E6%89%8D%E6%9C%89%E4%BA%86%E5%8F%AF%E5%A1%AB%E7%9A%84%E5%80%99%E9%80%89%E5%9C%B0%E5%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">DORA 第一步 Discover 的源地址是 0.0.0.0，为什么不能写自己的地址？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E7%AC%AC%E4%B8%80%E6%AD%A5%E5%BF%85%E9%A1%BB%E5%B9%BF%E6%92%AD%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%9A%E8%BF%98%E6%B2%A1%E6%8B%BF%E5%88%B0%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%B0%B1%E6%B2%A1%E6%B3%95%E8%A2%AB%E5%AF%BB%E5%9D%80%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%9D%A0%E5%96%8A%EF%BC%8C%E8%80%8C%E6%BA%90%E5%9C%B0%E5%9D%80%E5%8F%AA%E8%83%BD%E5%A1%AB%E4%B8%80%E4%B8%AA%E5%8D%A0%E4%BD%8D%E7%AC%A6%E3%80%82">
+        <span class="k">A</span>
+        <span>因为此刻它还没有地址，0.0.0.0 就是“我没有地址”的意思，先把话喊出去再说</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%B0%E5%9D%80%E4%B8%8D%E6%98%AF%200.0.0.0%EF%BC%8C%E5%AE%83%E4%B9%9F%E8%BF%98%E4%B8%8D%E7%9F%A5%E9%81%93%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%98%AF%E8%B0%81%EF%BC%9B0.0.0.0%20%E5%9C%A8%E8%BF%99%E9%87%8C%E8%A1%A8%E7%A4%BA%E2%80%9C%E6%9C%AC%E6%9C%BA%E8%BF%98%E6%B2%A1%E6%9C%89%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9F%90%E4%B8%AA%E5%85%B7%E4%BD%93%E8%AE%BE%E5%A4%87%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 0.0.0.0 是 DHCP 服务器的专用地址，必须发给它</span>
+      </button><button class="opt" data-ok="0" data-why="0.0.0.0%20%E4%B8%8D%E4%BD%86%E6%B2%A1%E6%9C%89%E7%89%B9%E6%9D%83%EF%BC%8C%E5%BE%88%E5%A4%9A%E7%B3%BB%E7%BB%9F%E5%8F%8D%E8%80%8C%E4%BC%9A%E7%9B%B4%E6%8E%A5%E4%B8%A2%E5%BC%83%E6%BA%90%E5%9C%B0%E5%9D%80%E4%B8%BA%200.0.0.0%20%E7%9A%84%E5%8C%85%EF%BC%9B%E5%AE%83%E5%87%BA%E7%8E%B0%E5%9C%A8%E8%BF%99%E9%87%8C%E6%98%AF%E5%8D%8F%E8%AE%AE%E8%A7%84%E5%AE%9A%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%B8%BA%E4%BA%86%E7%BB%95%E6%A3%80%E6%9F%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>为了绕过防火墙，0.0.0.0 的包不会被检查</span>
+      </button><button class="opt" data-ok="0" data-why="DHCP%20%E8%B5%B0%20UDP%EF%BC%8C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%B2%A1%E6%9C%89%E6%8F%A1%E6%89%8B%EF%BC%9B%E6%BA%90%E5%9C%B0%E5%9D%80%E5%86%99%200.0.0.0%20%E6%98%AF%E8%A2%AB%E2%80%9C%E8%BF%98%E6%B2%A1%E6%9C%89%E5%9C%B0%E5%9D%80%E2%80%9D%E8%BF%99%E4%B8%AA%E4%BA%8B%E5%AE%9E%E9%80%BC%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E8%B7%9F%E5%BF%AB%E6%85%A2%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>因为这样速度更快，可以少一次握手</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="Request%20%E7%9A%84%E5%B9%BF%E6%92%AD%E6%98%AF%20DHCP%20%E9%98%B2%E5%86%B2%E7%AA%81%E7%9A%84%E5%85%B3%E9%94%AE%E8%AE%BE%E8%AE%A1%EF%BC%9A%E4%B8%80%E6%9D%A1%E6%B6%88%E6%81%AF%E5%90%8C%E6%97%B6%E5%91%8A%E8%AF%89%E2%80%9C%E6%88%91%E9%80%89%E4%B8%AD%E7%9A%84%E9%82%A3%E5%8F%B0%EF%BC%8C%E8%AF%B7%E7%A1%AE%E8%AE%A4%E2%80%9D%E5%92%8C%E2%80%9C%E5%85%B6%E4%BD%99%E7%9A%84%EF%BC%8C%E8%AF%B7%E6%8A%8A%E5%80%99%E9%80%89%E5%9C%B0%E5%9D%80%E6%94%B6%E5%9B%9E%E2%80%9D%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E4%B8%80%E6%AD%A5%E6%94%B9%E6%88%90%E5%8D%95%E6%92%AD%EF%BC%8C%E5%AE%89%E9%9D%99%E5%BE%85%E7%9D%80%E7%9A%84%E7%AC%AC%E4%BA%8C%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%BC%9A%E4%B8%80%E7%9B%B4%E4%BB%A5%E4%B8%BA%E9%82%A3%E4%B8%AA%E5%9C%B0%E5%9D%80%E8%BF%98%E6%B2%A1%E8%A2%AB%E7%94%A8%E6%8E%89%EF%BC%8C%E8%BF%9F%E6%97%A9%E5%8F%91%E9%87%8D%E5%A4%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">客户端已经收到 Offer 了，第三步 Request 为什么还要广播一次，而不是直接单播给选中的服务器？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E5%B9%BF%E6%92%AD%E7%9A%84%E7%9C%9F%E6%AD%A3%E7%9B%AE%E7%9A%84%EF%BC%9A%E4%B8%80%E6%AC%A1%E5%96%8A%E8%AF%9D%E5%90%8C%E6%97%B6%E5%AE%8C%E6%88%90%E2%80%9C%E7%A1%AE%E8%AE%A4%E9%80%89%E6%8B%A9%E2%80%9D%E5%92%8C%E2%80%9C%E9%80%9A%E7%9F%A5%E5%85%A8%E4%BD%93%E6%94%BE%E5%BC%83%E5%80%99%E9%80%89%E2%80%9D%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%8C%E4%BB%8E%E6%BA%90%E5%A4%B4%E9%81%BF%E5%85%8D%20IP%20%E5%86%B2%E7%AA%81%E3%80%82">
+        <span class="k">A</span>
+        <span>为了让局域网里其他 DHCP 服务器听到“我选了别人”，把已经许给它的地址收回去，避免同一个地址被发两次</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E5%B7%B2%E7%BB%8F%E7%9F%A5%E9%81%93%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%B0%E5%9D%80%E4%BA%86%EF%BC%8C%E5%AE%8C%E5%85%A8%E5%8F%AF%E4%BB%A5%E5%8D%95%E6%92%AD%EF%BC%9B%E5%B9%BF%E6%92%AD%E6%98%AF%E8%AE%BE%E8%AE%A1%E4%B8%8A%E4%B8%BB%E5%8A%A8%E9%80%89%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%A2%AB%E8%BF%AB%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>因为客户端此时还没拿到地址，技术上只能广播，没有别的选择</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B9%BF%E6%92%AD%E5%B9%B6%E4%B8%8D%E6%AF%94%E5%8D%95%E6%92%AD%E5%8F%AF%E9%9D%A0%EF%BC%8C%E9%87%8D%E4%BC%A0%E6%98%AF%E5%8F%A6%E4%B8%80%E5%A5%97%E6%9C%BA%E5%88%B6%EF%BC%88%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%87%AA%E5%B7%B1%E9%87%8D%E8%AF%95%EF%BC%89%EF%BC%9B%E5%8F%AF%E9%9D%A0%E6%80%A7%E4%B8%8D%E6%98%AF%E8%BF%99%E9%87%8C%E9%80%89%E5%B9%BF%E6%92%AD%E7%9A%84%E7%90%86%E7%94%B1%E3%80%82">
+        <span class="k">C</span>
+        <span>因为广播比单播更可靠，能自动重传</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%9C%89%E8%A2%AB%E9%80%89%E4%B8%AD%E7%9A%84%E9%82%A3%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9B%9E%20ACK%EF%BC%8C%E5%85%B6%E4%BB%96%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%90%AC%E5%88%B0%20Request%20%E5%B0%B1%E9%9D%99%E9%BB%98%E9%80%80%E5%87%BA%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9C%E6%AF%8F%E5%8F%B0%E9%83%BD%E5%9B%9E%E2%80%9D%E7%9A%84%E8%A7%84%E5%88%99%E3%80%82">
+        <span class="k">D</span>
+        <span>因为所有 DHCP 服务器都要对 Request 回一条 ACK，这样才公平</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22port%22%2C%22PORT%22%2C%22Port%22%5D" data-explain="%E5%AE%8C%E6%95%B4%E7%9A%84%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E6%98%AF%20port%2067%20or%20port%2068%EF%BC%9A67%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E3%80%8168%20%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%8COR%20%E8%A1%A8%E7%A4%BA%E4%B8%A4%E6%9D%A1%E4%BB%BB%E4%B8%80%E5%91%BD%E4%B8%AD%E5%B0%B1%E6%8A%93%E3%80%82%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%20and%EF%BC%8C%E8%A6%81%E6%B1%82%E4%B8%80%E4%B8%AA%E5%8C%85%E5%90%8C%E6%97%B6%E6%98%AF%2067%20%E5%92%8C%2068%20%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%88%90%E7%AB%8B%EF%BC%8Ctcpdump%20%E4%BC%9A%E4%B8%80%E6%9D%A1%E4%B8%8D%E6%89%93%E5%8D%B0%E3%80%81%E4%B8%80%E7%9B%B4%E6%8C%82%E7%9D%80%E7%AD%89%E4%BD%A0%E6%8C%89%20Ctrl%2BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只抓 DHCP 的报文，发四个包就停。补全过滤条件里的关键字（大小写要和命令一致）。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i eth0 -n ____ 67 or port 68 -c 4</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>tcpdump 里限定端口的写法是“关键字 端口号”，前后两个条件都用同一个词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22dynamic%22%2C%22DYNAMIC%22%2C%22Dynamic%22%5D" data-explain="ip%20addr%20%E9%87%8C%E5%8A%A8%E6%80%81%E5%9C%B0%E5%9D%80%E5%86%99%E6%88%90%E2%80%9Cscope%20global%20dynamic%20eth0%E2%80%9D%EF%BC%8C%E9%9D%99%E6%80%81%E5%9C%B0%E5%9D%80%E5%86%99%E6%88%90%E2%80%9Cscope%20global%20eth0%E2%80%9D%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%B0%B1%E5%9C%A8%20dynamic%20%E8%BF%99%E4%B8%AA%E8%AF%8D%E3%80%82%E5%AE%83%E5%90%8E%E9%9D%A2%E9%82%A3%E8%A1%8C%20valid_lft%2043132sec%20%E6%98%AF%E7%A7%9F%E7%BA%A6%E5%89%A9%E4%BD%99%E6%97%B6%E9%97%B4%EF%BC%8C%E4%B8%A4%E4%B8%AA%E4%B8%80%E8%B5%B7%E7%9C%8B%EF%BC%8C%E6%89%8D%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E6%98%AF%E8%B0%81%E7%BB%99%E7%9A%84%E3%80%81%E8%BF%98%E8%83%BD%E7%94%A8%E5%A4%9A%E4%B9%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认 eth0 上的地址是租来的，从 ip addr 那一行里把“租来的”这个标记挑出来。补全正则。</div>
+  <pre class="ex-code"><code>ip -4 addr show dev eth0 | grep -o 'scope global ____'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个英文单词，意思是“动态的”，和静态（static）相对。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="and%20%E8%A6%81%E6%B1%82%E5%90%8C%E4%B8%80%E4%B8%AA%E5%8C%85%E6%97%A2%E8%90%BD%E5%9C%A8%2067%20%E7%AB%AF%E5%8F%A3%E5%8F%88%E8%90%BD%E5%9C%A8%2068%20%E7%AB%AF%E5%8F%A3%EF%BC%8C%E7%89%A9%E7%90%86%E4%B8%8A%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%88%90%E7%AB%8B%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%87%E6%BB%A4%E5%99%A8%E7%9A%84%E7%BB%93%E6%9E%9C%E6%98%AF%E2%80%9C%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%8C%B9%E9%85%8D%E2%80%9D%E2%80%94%E2%80%94%E5%91%BD%E4%BB%A4%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E6%96%B0%E6%89%8B%E5%BE%88%E5%AE%B9%E6%98%93%E8%AF%AF%E5%88%A4%E6%88%90%E2%80%9C%E7%BD%91%E7%BB%9C%E9%87%8C%E6%B2%A1%E6%9C%89%20DHCP%E2%80%9D%E3%80%82DHCP%20%E7%9A%84%E4%B8%A4%E7%AB%AF%E6%98%AF%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%94%A8%20or%20%E8%BF%9E%E8%B5%B7%E6%9D%A5%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E7%9A%84%E7%89%B9%E7%82%B9%E6%98%AF%E6%B2%A1%E6%9C%89%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%B2%89%E9%BB%98%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%E2%80%9C%E5%91%BD%E4%BB%A4%E6%AD%A3%E5%B8%B8%E4%BD%86%E9%9B%B6%E8%BE%93%E5%87%BA%E2%80%9D%E6%97%B6%EF%BC%8C%E5%85%88%E5%9B%9E%E5%A4%B4%E6%A3%80%E6%9F%A5%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E6%9C%AC%E8%BA%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条抓包命令想抓 DHCP 的四步，结果屏幕上一直没有任何输出，只能按 Ctrl+C。改好它。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i eth0 -n port 67 and 68 -c 4</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i eth0 -n port 67 or port 68 -c 4</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>地址池、保留与中继：一台服务器管住整个网段</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh · 写两条配置后先做语法检查</span></div>
+    <pre class="code"><code>sudo tee -a /etc/dnsmasq.d/office.dhcp &gt;/dev/null &lt;&lt;'EOF'
+dhcp-range=10.20.0.100,10.20.0.249,255.255.255.0,12h
+dhcp-host=a4:5e:60:0b:31:12,10.20.0.30,printer-3f
+EOF
+sudo dnsmasq --test -C /etc/dnsmasq.conf</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>dnsmasq: syntax check OK.</code></div>
+  </div></div>
+  
+  <p class="prose">一次要发几十上百个地址，服务器不能乱发。它只从一个预先划好的范围里发，这个范围叫地址池（pool，有些设备里叫作用域 scope），比如 10.20.0.100 到 10.20.0.249。池子以外、同一个网段以内的地址，服务器一律不碰。</p>
+    <p class="prose">池子怎么划，先圈“绝不能被人借走”的地址：网关、交换机管理地址、服务器、打印机、AP（无线接入点）、摄像头、NVR（录像机）、任何以后要做端口映射的主机。圈出来的这一段叫保留段（也叫静态段），不进池子。剩下的连续一大段才是池子。中间最好再留一截空白，以后加设备才有地方放。</p>
+    <p class="prose">这些设备为什么不用手工填 IP，而是走“保留”？三个理由。① 集中一处改：换了一台新打印机，只在服务器的保留表里换一条 MAC，不用爬到天花板上去改设备。② 不会重复：手工填最容易出的错就是两个人填了同一个地址，而且是事后才炸。③ 配置与文档永远一致：保留表本身就是一份真实的地址账本，审计时导出来就能对。还有一个更硬的理由：第 4 节的端口映射依赖内网地址稳定——路由器把公网 8080 转到 10.20.0.57:80，哪天有个设备随机拿到了 .57，映射就指到别人身上了。</p>
+    <p class="prose">要强调的是，“保留”不等于“不用 DHCP”。客户端照样发 Discover，服务器只是每次都给它同一个地址。所以设备上一条静态配置都不用写，网关、DNS、域名、租期全部由服务器统一下发，改一次全网生效。</p>
+    <p class="prose">租期长短是取舍：访客区、会议室这种人换得快的地方租期短一点（1–2 小时），地址回收快、池子不容易被占满；固定工位的办公区可以长一点（8–24 小时），减少续租报文。但租期必须有个期限，不能“永久”，否则机器搬走了地址还一直挂在它名下，池子会慢慢漏光。</p>
+    <p class="prose">多个网段只有一台 DHCP 服务器怎么办？广播过不了路由器（第 7 课讲过，路由器不转发广播），所以办公楼三层三个 VLAN，客户端的 Discover 根本到不了服务器。办法是在每个网段放一个中继（DHCP relay，也叫 relay agent）：路由器收到本网段的广播，把它改成发往 DHCP 服务器的单播，并在包头里塞上 giaddr（这个请求来自哪个网段）和 option 82（来自哪个交换机的哪个口）。服务器靠 giaddr 决定从哪个池子里挑地址。</p>
+    <p class="prose">所以“一个网段一个池子”，网关和 DNS 也按网段分别下发：3 楼 VLAN 的网关是 10.20.3.1，访客 VLAN 的网关是 10.20.30.1，不能共用一份配置。option 82 还顺手解决了一个运维问题：报告里能写清“这个请求来自 3 楼 12 号口”，而不是只知道“有人拿不到地址”。</p>
+    <p class="prose">边界：池子一旦发出去就是承诺。想把池子改小，要等旧租约自然过期，否则会跟还在线的主机撞车。把池子大小划得刚好等于在线设备数，是最常见的规划错误——有人多开一台虚拟机、会议室多来两个人，就有设备拿不到地址了。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>地址池是服务器允许发放的连续范围，池子以外的地址服务器一律不碰</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>网关、交换机、服务器、打印机、AP、摄像头、要做端口映射的主机都放保留段，不进池子</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>保留固定地址的理由：集中一处改、不会重复、配置与文档一致，另外端口映射依赖内网地址稳定</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>保留不等于不用 DHCP：客户端照发 Discover，服务器每次给同一个地址，设备上不用写静态配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>租期长短看场景：访客短、固定工位长，但必须有期限，否则地址会被永久占住</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>广播过不了路由器，跨网段必须靠 relay + giaddr，一个网段配一个池子</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="10.20.0.57%0A10.20.0.30" data-explain="%E6%8C%89%E7%A9%BA%E6%A0%BC%E5%88%87%E5%88%97%E5%90%8E%E7%AC%AC%E4%B8%89%E5%88%97%E5%B0%B1%E6%98%AF%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%BD%E5%87%BA%2010.20.0.57%20%E5%92%8C%2010.20.0.30%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E4%BB%B7%E5%80%BC%E6%98%AF%E5%81%9A%E2%80%9C%E8%B4%A6%E6%9C%AC%E6%A0%B8%E5%AF%B9%E2%80%9D%EF%BC%9A%E6%8A%8A%E4%BF%9D%E7%95%99%E8%A1%A8%E9%87%8C%E7%99%BB%E8%AE%B0%E7%9A%84%E5%9C%B0%E5%9D%80%E5%92%8C%E7%A7%9F%E7%BA%A6%E6%96%87%E4%BB%B6%E9%87%8C%E5%AE%9E%E9%99%85%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E5%9C%B0%E5%9D%80%E5%90%84%E5%AF%BC%E4%B8%80%E4%BB%BD%EF%BC%8C%E5%81%9A%E4%B8%80%E6%AC%A1%E5%AF%B9%E6%AF%94%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%8F%91%E7%8E%B0%E6%9C%89%E6%B2%A1%E6%9C%89%E8%AE%BE%E5%A4%87%E6%8B%BF%E4%BA%86%E5%88%AB%E4%BA%BA%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%88%96%E8%80%85%E4%BF%9D%E7%95%99%E6%9D%A1%E7%9B%AE%E5%86%99%E9%94%99%E4%BA%86%20MAC%20%E5%AF%BC%E8%87%B4%E4%BF%9D%E7%95%99%E4%B8%8D%E7%94%9F%E6%95%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">租约文件每行是“到期时间 MAC IP 主机名”，想只把 IP 那一列抽出来核对。会打印哪几行？</div>
+  <pre class="ex-code"><code>printf '%s\n' '1727841932 52:54:00:1f:2a:9c 10.20.0.57 laptop-57' '1727840910 a4:5e:60:0b:31:12 10.20.0.30 printer-3f' | awk '{print $3}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 默认按空白切列，$1 是到期时间、$2 是 MAC，IP 是第三列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="150" data-explain="249%20%E5%87%8F%20100%20%E5%BE%97%20149%EF%BC%8C%E5%86%8D%E5%8A%A0%201%20%E6%98%AF%20150%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E8%A6%81%E8%B7%9F%E2%80%9C%E5%90%8C%E6%9C%9F%E5%9C%A8%E7%BA%BF%E7%9A%84%E5%91%98%E5%B7%A5%E8%AE%BE%E5%A4%87%E6%95%B0%E2%80%9D%E6%AF%94%EF%BC%9A120%20%E5%8F%B0%E8%AE%BE%E5%A4%87%E7%94%A8%20150%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%BF%98%E5%89%A9%2030%20%E4%B8%AA%E4%BD%99%E9%87%8F%EF%BC%8C%E5%A4%9F%E5%BA%94%E4%BB%98%E5%A4%9A%E5%BC%80%E7%9A%84%E8%99%9A%E6%8B%9F%E6%9C%BA%E3%80%81%E4%B8%B4%E6%97%B6%E6%9D%A5%E7%9A%84%E4%BA%BA%E5%92%8C%E8%AE%BE%E5%A4%87%E6%8D%A2%E4%BB%A3%E6%97%B6%E7%9A%84%E9%87%8D%E5%8F%A0%E6%9C%9F%E3%80%82%E5%A6%82%E6%9E%9C%E7%AE%97%E5%87%BA%E6%9D%A5%E6%98%AF%20120%20%E6%88%96%E6%9B%B4%E5%B0%91%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E6%B1%A0%E5%AD%90%E4%B8%80%E4%B8%8A%E7%BA%BF%E5%B0%B1%E4%BC%9A%E6%9C%89%E4%BA%BA%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%9C%B0%E5%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">办公网段池子从 10.20.0.100 划到 10.20.0.249，一共能发多少个地址？</div>
+  <pre class="ex-code"><code>echo $((249-100+1))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>端点都包含在内，所以减法之后要 +1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BF%9D%E7%95%99%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E2%80%9C%E9%9B%86%E4%B8%AD%E7%AE%A1%E7%90%86%E2%80%9D%EF%BC%9A%E5%9C%B0%E5%9D%80%E8%B4%A6%E6%9C%AC%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%E3%80%81%E5%9C%A8%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%EF%BC%8C%E6%8D%A2%E6%9C%BA%E5%8F%AA%E6%94%B9%E4%B8%80%E6%9D%A1%20MAC%EF%BC%8C%E5%AE%A1%E8%AE%A1%E6%97%B6%E8%83%BD%E5%AF%BC%E5%87%BA%EF%BC%8C%E4%B8%94%E5%92%8C%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%E8%BF%99%E7%A7%8D%E4%BE%9D%E8%B5%96%E5%9B%BA%E5%AE%9A%E5%9C%B0%E5%9D%80%E7%9A%84%E5%8A%9F%E8%83%BD%E8%87%AA%E5%8A%A8%E4%BF%9D%E6%8C%81%E4%B8%80%E8%87%B4%E3%80%82%E6%89%8B%E5%B7%A5%E9%9D%99%E6%80%81%E9%85%8D%E7%BD%AE%E4%B8%8D%E6%98%AF%E4%B8%8D%E8%83%BD%E7%94%A8%EF%BC%8C%E8%80%8C%E6%98%AF%E6%AF%8F%E5%8A%A0%E4%B8%80%E5%8F%B0%E8%AE%BE%E5%A4%87%E5%B0%B1%E5%A4%9A%E4%B8%80%E5%A4%84%E8%A6%81%E4%BA%BA%E8%AE%B0%E3%80%81%E8%A6%81%E4%BA%BA%E5%AF%B9%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么打印机、服务器这类设备要用 DHCP 保留固定地址，而不是直接在设备上填静态 IP？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%BF%9D%E7%95%99%E6%8A%8A%E2%80%9C%E8%B0%81%E7%94%A8%E5%93%AA%E4%B8%AA%E5%9C%B0%E5%9D%80%E2%80%9D%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%94%B6%E8%BF%9B%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E8%B4%A6%E6%9C%AC%EF%BC%8C%E6%94%B9%E4%B8%80%E5%A4%84%E7%94%9F%E6%95%88%EF%BC%8C%E8%BF%98%E8%83%BD%E5%AF%BC%E5%87%BA%E6%A0%B8%E5%AF%B9%EF%BC%8C%E8%BF%99%E6%AD%A3%E5%A5%BD%E8%A1%A5%E4%B8%8A%E6%89%8B%E5%B7%A5%E9%9D%99%E6%80%81%E9%85%8D%E7%BD%AE%E6%9C%80%E5%AE%B9%E6%98%93%E5%87%BA%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%9D%91%E3%80%82">
+        <span class="k">A</span>
+        <span>换设备时只改服务器上的一条记录，不用逐台改设备；地址表集中在一处，也不会两个人填同一个地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BF%9D%E7%95%99%E6%9D%A1%E7%9B%AE%E6%9C%AC%E8%BA%AB%E6%98%AF%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%9C%B0%E5%9D%80%E7%85%A7%E6%A0%B7%E6%9C%89%E7%A7%9F%E7%BA%A6%EF%BC%9B%E5%AE%83%E7%9A%84%E7%A8%B3%E5%AE%9A%E6%80%A7%E6%9D%A5%E8%87%AA%E2%80%9C%E6%AF%8F%E6%AC%A1%E9%83%BD%E5%8F%91%E5%90%8C%E4%B8%80%E4%B8%AA%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9D%A5%E8%87%AA%E4%B8%8D%E8%BF%87%E6%9C%9F%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 DHCP 保留的地址永远不会过期，比静态配置更稳</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9D%99%E6%80%81%E5%9C%B0%E5%9D%80%E5%AE%8C%E5%85%A8%E8%83%BD%E4%B8%8A%E7%BD%91%EF%BC%8C%E8%B7%AF%E7%94%B1%E5%8F%AA%E8%AE%A4%E5%9C%B0%E5%9D%80%E5%92%8C%E6%8E%A9%E7%A0%81%EF%BC%8C%E4%B8%8D%E5%85%B3%E5%BF%83%E5%AE%83%E6%98%AF%E6%80%8E%E4%B9%88%E9%85%8D%E7%BD%AE%E6%9D%A5%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>因为静态配置的地址上不了网，只有 DHCP 发的才能路由</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AE%BE%E5%A4%87%E5%BD%93%E7%84%B6%E8%83%BD%E9%85%8D%E9%9D%99%E6%80%81%20IP%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%80%81%E5%81%9A%E6%B3%95%EF%BC%9B%E9%80%89%E4%BF%9D%E7%95%99%E6%98%AF%E4%B8%BA%E4%BA%86%E7%AE%A1%E7%90%86%E6%88%90%E6%9C%AC%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%A2%AB%E7%A6%81%E6%AD%A2%E3%80%82">
+        <span class="k">D</span>
+        <span>因为设备上不允许配置静态 IP，这是协议规定</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%A7%84%E5%88%92%E7%9A%84%E4%B8%89%E6%9D%A1%E7%A1%AC%E5%BA%95%E7%BA%BF%EF%BC%9A%E4%BF%9D%E7%95%99%E6%AE%B5%E4%B8%8D%E8%83%BD%E5%92%8C%E6%B1%A0%E5%AD%90%E9%87%8D%E5%8F%A0%E3%80%81%E6%B1%A0%E5%AD%90%E5%AE%B9%E9%87%8F%E8%A6%81%E5%A4%A7%E4%BA%8E%E5%90%8C%E6%9C%9F%E5%9C%A8%E7%BA%BF%E8%AE%BE%E5%A4%87%E6%95%B0%E5%B9%B6%E7%95%99%E4%BD%99%E9%87%8F%E3%80%81%E6%9C%AB%E5%B0%BE%E7%95%99%E7%99%BD%E7%BB%99%E6%9C%AA%E6%9D%A5%E3%80%82%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%86%B3%E5%AE%9A%E2%80%9C%E4%BC%9A%E4%B8%8D%E4%BC%9A%E6%92%9E%E7%BD%91%E5%85%B3%E5%92%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%86%B3%E5%AE%9A%E2%80%9C%E4%BC%9A%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%BA%BA%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E7%AC%AC%E4%B8%89%E6%9D%A1%E5%86%B3%E5%AE%9A%E2%80%9C%E5%8D%8A%E5%B9%B4%E5%90%8E%E5%8A%A0%E8%AE%BE%E5%A4%87%E8%BF%98%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%B0%E6%96%B9%E6%94%BE%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">10.20.0.0/24 要给办公区用：1 台网关、4 台交换机、8 台服务器、3 台打印机、4 个 AP、8 个摄像头，员工笔记本和手机同期在线约 120 台。哪种划分最稳？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%9F%BA%E7%A1%80%E8%AE%BE%E6%96%BD%E5%85%A8%E5%9C%A8%E4%BF%9D%E7%95%99%E6%AE%B5%E9%87%8C%EF%BC%8C%E6%B1%A0%E5%AD%90%20150%20%E4%B8%AA%E5%AF%B9%20120%20%E5%8F%B0%E8%AE%BE%E5%A4%87%E7%95%99%E4%BA%86%2030%20%E4%B8%AA%E4%BD%99%E9%87%8F%EF%BC%8C%E6%9C%AB%E5%B0%BE%E8%BF%98%E7%95%99%E7%99%BD%E7%BB%99%E4%BB%A5%E5%90%8E%E6%89%A9%E5%AE%B9%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%83%BD%E7%85%A7%E9%A1%BE%E5%88%B0%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>保留段 10.20.0.2–10.20.0.99 全部留给基础设施，池子 10.20.0.100–10.20.0.249（150 个），.250–.254 留白</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E5%85%B3%E4%B9%8B%E5%A4%96%E7%9A%84%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%E9%83%BD%E5%8F%AF%E8%83%BD%E8%A2%AB%E5%80%9F%E8%B5%B0%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%92%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%80%E9%87%8D%E5%90%AF%E5%B0%B1%E5%8F%AF%E8%83%BD%E6%92%9E%E4%B8%8A%E5%88%AB%E4%BA%BA%E7%9A%84%E7%A7%9F%E7%BA%A6%EF%BC%8C%E2%80%9C%E8%87%AA%E8%A7%89%E2%80%9D%E4%B8%8D%E6%98%AF%E9%85%8D%E7%BD%AE%E9%A1%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>池子 10.20.0.2–10.20.0.254，谁先来谁拿，靠大家自觉不占别人的地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B1%A0%E5%AD%90%E5%8F%AA%E6%9C%89%2098%20%E4%B8%AA%EF%BC%8C%E8%A3%85%E4%B8%8D%E4%B8%8B%20120%20%E5%8F%B0%E8%AE%BE%E5%A4%87%EF%BC%9B%E8%80%8C%E4%B8%94%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%94%B9%E6%89%8B%E5%B7%A5%E9%85%8D%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%94%BE%E5%BC%83%E4%BA%86%E9%9B%86%E4%B8%AD%E7%AE%A1%E7%90%86%E7%9A%84%E6%89%80%E6%9C%89%E5%A5%BD%E5%A4%84%E3%80%82">
+        <span class="k">C</span>
+        <span>池子 10.20.0.2–10.20.0.99 发给员工，10.20.0.100 以后留给服务器手工配</span>
+      </button><button class="opt" data-ok="0" data-why="%E2%80%9Cping%20%E4%B8%8D%E9%80%9A%E5%B0%B1%E5%8F%91%E2%80%9D%E6%98%AF%E4%B8%8D%E5%8F%AF%E9%9D%A0%E7%9A%84%E7%8C%9C%E6%B5%8B%EF%BC%9A%E5%BE%88%E5%A4%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%92%8C%E6%89%93%E5%8D%B0%E6%9C%BA%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%9B%9E%20ICMP%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E7%A9%BA%E9%97%B2%E5%85%B6%E5%AE%9E%E5%9C%A8%E7%94%A8%EF%BC%8C%E6%9C%80%E5%90%8E%E5%B0%B1%E6%98%AF%E9%9A%8F%E6%9C%BA%E5%86%B2%E7%AA%81%E3%80%82">
+        <span class="k">D</span>
+        <span>不划池子，让服务器从 .2 到 .254 随机挑一个没被 ping 通的发出去</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2212h%22%2C%2212H%22%5D" data-explain="12h%20%E8%A1%A8%E7%A4%BA%E7%A7%9F%E7%BA%A6%2012%20%E5%B0%8F%E6%97%B6%E3%80%82%E6%8D%A2%E7%AE%97%E6%88%90%E7%BB%AD%E7%A7%9F%E6%97%B6%E9%97%B4%EF%BC%9AT1%20%E6%98%AF%2050%25%EF%BC%8C%E7%AC%AC%206%20%E5%B0%8F%E6%97%B6%E5%8D%95%E6%92%AD%E7%BB%AD%E7%A7%9F%EF%BC%9BT2%20%E6%98%AF%2087.5%25%EF%BC%8C%E7%AC%AC%2010.5%20%E5%B0%8F%E6%97%B6%E8%BD%AC%E5%B9%BF%E6%92%AD%E9%87%8D%E6%96%B0%E7%BB%91%E5%AE%9A%E3%80%82%E7%A7%9F%E6%9C%9F%E5%86%99%E5%BE%97%E8%B6%8A%E9%95%BF%EF%BC%8C%E7%BB%AD%E7%A7%9F%E6%8A%A5%E6%96%87%E8%B6%8A%E5%B0%91%E3%80%81%E5%9C%B0%E5%9D%80%E8%B6%8A%E7%A8%B3%E5%AE%9A%EF%BC%9B%E5%86%99%E5%BE%97%E8%B6%8A%E7%9F%AD%EF%BC%8C%E6%9C%BA%E5%99%A8%E6%90%AC%E8%B5%B0%E5%90%8E%E5%9C%B0%E5%9D%80%E5%9B%9E%E6%94%B6%E8%B6%8A%E5%BF%AB%E3%80%82%E8%AE%BF%E5%AE%A2%E5%8C%BA%E5%B8%B8%E7%94%A8%201h%E2%80%932h%EF%BC%8C%E5%9B%BA%E5%AE%9A%E5%B7%A5%E4%BD%8D%E5%B8%B8%E7%94%A8%208h%E2%80%9324h%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">池子从 .100 到 .249，掩码 255.255.255.0，租期写 12 小时。补全租期参数。</div>
+  <pre class="ex-code"><code>dhcp-range=10.20.0.100,10.20.0.249,255.255.255.0,____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>dnsmasq 里小时用小写 h 结尾，12 小时就是数字加 h。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2210.20.0.30%22%5D" data-explain="%E4%BF%9D%E7%95%99%E6%9D%A1%E7%9B%AE%E7%9A%84%E6%A0%BC%E5%BC%8F%E6%98%AF%20dhcp-host%3DMAC%2CIP%2C%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%8C%E9%9D%A0%20MAC%20%E8%AE%A4%E8%AE%BE%E5%A4%87%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8D%A2%E6%9C%BA%E5%99%A8%E5%8F%AA%E8%A6%81%E6%94%B9%E8%BF%99%E4%B8%80%E6%9D%A1%E3%80%82%E5%9C%B0%E5%9D%80%E8%A6%81%E6%8C%91%E4%BF%9D%E7%95%99%E6%AE%B5%E9%87%8C%E7%9A%84%EF%BC%9A%E5%A6%82%E6%9E%9C%E5%A1%AB%E6%88%90%E6%B1%A0%E5%AD%90%E9%87%8C%E7%9A%84%2010.20.0.150%EF%BC%8C%E6%B1%A0%E5%AD%90%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E6%8A%8A%E5%AE%83%E7%A7%9F%E7%BB%99%E6%9F%90%E5%8F%B0%E7%AC%94%E8%AE%B0%E6%9C%AC%E4%BA%86%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%E6%9C%BA%E5%92%8C%E7%AC%94%E8%AE%B0%E6%9C%AC%E6%8A%A2%E5%90%8C%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%82%E6%9C%80%E5%90%8E%E9%82%A3%E4%B8%AA%E4%B8%BB%E6%9C%BA%E5%90%8D%E4%BC%9A%E4%B8%80%E8%B5%B7%E5%87%BA%E7%8E%B0%E5%9C%A8%E7%A7%9F%E7%BA%A6%E6%96%87%E4%BB%B6%E5%92%8C%20DNS%20%E9%87%8C%EF%BC%8C%E6%96%B9%E4%BE%BF%E4%BB%A5%E5%90%8E%E8%AE%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 3 楼那台打印机加一条保留：MAC 是 a4:5e:60:0b:31:12，要固定成 10.20.0.30。补全地址。</div>
+  <pre class="ex-code"><code>dhcp-host=a4:5e:60:0b:31:12,____,printer-3f</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>地址必须落在保留段里（.2–.99），不能落在池子里，否则会跟正在发放的租约撞车。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%BB%8E%20.2%20%E5%BC%80%E5%A7%8B%E5%8F%91%EF%BC%8C%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%BD%91%E5%85%B3%20.1%20%E4%B9%8B%E5%A4%96%E7%9A%84%E4%BA%A4%E6%8D%A2%E6%9C%BA%E3%80%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%81%E6%89%93%E5%8D%B0%E6%9C%BA%E5%85%A8%E6%94%BE%E8%BF%9B%E4%BA%86%E5%8F%AF%E5%8F%91%E5%90%8D%E5%8D%95%E3%80%82dnsmasq%20%E5%92%8C%20ISC%20dhcpd%20%E9%BB%98%E8%AE%A4%E7%A1%AE%E5%AE%9E%E4%BC%9A%E5%9C%A8%E5%8F%91%E4%B9%8B%E5%89%8D%E5%85%88%20ping%20%E4%B8%80%E4%B8%8B%E8%AF%95%E6%8E%A2%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%AA%E4%BF%9D%E6%8A%A4%E9%9D%A0%E4%B8%8D%E4%BD%8F%EF%BC%9A%E5%A4%A7%E9%87%8F%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%92%8C%E7%BD%91%E7%BB%9C%E8%AE%BE%E5%A4%87%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%9B%9E%20ICMP%EF%BC%8C%E6%8E%A2%E6%B5%8B%E4%B8%8D%E5%88%B0%E5%B0%B1%E5%BD%93%E7%A9%BA%E9%97%B2%EF%BC%8C%E7%85%A7%E6%A0%B7%E6%8A%8A%E5%9C%B0%E5%9D%80%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E7%84%B6%E5%90%8E%E5%B0%B1%E6%98%AF%E6%8A%A2%E5%9C%B0%E5%9D%80%E3%80%82%E5%94%AF%E4%B8%80%E5%8F%AF%E9%9D%A0%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E8%AE%A9%E4%BF%9D%E7%95%99%E6%AE%B5%E5%92%8C%E6%B1%A0%E5%AD%90%E5%9C%A8%E9%85%8D%E7%BD%AE%E4%B8%8A%E7%89%A9%E7%90%86%E9%9A%94%E5%BC%80%EF%BC%8C%E4%BB%8E%20.100%20%E8%B5%B7%E5%8F%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份配置里池子把网关和服务器地址也覆盖进去了，一上线就会冲突。改成安全的范围。</div>
+  <pre class="ex-code"><code>dhcp-range=10.20.0.2,10.20.0.254,255.255.255.0,12h</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dhcp-range=10.20.0.100,10.20.0.249,255.255.255.0,12h</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>NAT 与 PAT：一个公网地址装下几十台机器</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh · 看出口地址，再看映射表里的两条流</span></div>
+    <pre class="code"><code>curl -s https://ifconfig.me/ip; echo
+sudo conntrack -L -p tcp | head -n 2</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>203.0.113.10
+tcp      6 431997 ESTABLISHED src=10.20.0.57 dst=93.184.216.34 sport=51234 dport=443 src=93.184.216.34 dst=203.0.113.10 sport=443 dport=51234 [ASSURED] mark=0 use=1
+tcp      6 431995 ESTABLISHED src=10.20.0.61 dst=93.184.216.34 sport=51234 dport=443 src=93.184.216.34 dst=203.0.113.10 sport=443 dport=51234 [ASSURED] mark=0 use=1
+conntrack v1.4.6 (conntrack-tools): 2 flow entries have been shown.</code></div>
+  </div></div>
+  
+  <p class="prose">先认识三类“不用申请就能用”的地址，叫私有地址（private address）：10.0.0.0/8、172.16.0.0/12、192.168.0.0/16。谁都能在自己局域网里随便用，代价是这些地址在公网上不被路由，带着它出门没人认识、也回不来。</p>
+    <p class="prose">把私有地址换成公网地址的那个动作叫 NAT（Network Address Translation，网络地址转换）：出口路由器把包头的源地址换成自己的公网地址，回来的包再把目的地址换回内网那台机器。它同时带来两个效果：省地址，以及挡住外面主动进来的连接。</p>
+    <p class="prose">几十台机器共用一个公网地址时，光换地址不够，还得换端口，这叫 PAT（Port Address Translation，端口地址转换，也叫 NAPT、地址端口复用）：路由器为每条外出的连接分配一个本机唯一的源端口，回来的包看目的端口就知道该交给谁。</p>
+    <p class="prose">举个例子。内网 10.20.0.57:51234 访问 93.184.216.34:443，出去时变成 203.0.113.10:40001 → 93.184.216.34:443；另一台 10.20.0.61 恰好也用了 51234 这个源端口，路由器就把它换成 40002。于是两台机器虽然源端口一样，映射表里仍是两条不同的记录，回来的包各回各家。这张表叫 conntrack（连接跟踪表），Linux 上用 sudo conntrack -L 能直接看到，iptables 的 -m state 和 nft 的 ct 都靠它工作。</p>
+    <p class="prose">三个容易混的词记住就会用：SNAT 改源地址（出去用），MASQUERADE 是 SNAT 的特例、自动取出口网卡的地址（家宽、动态 IP 用它，因为地址会变），DNAT 改目的地址（进来用，下一节的端口映射就是它）。</p>
+    <p class="prose">NAT 的限制才是这一节的重点，一共六条。① 外网不能主动进来：映射表里没有对应条目，进来的包不知道给谁，直接丢掉；想让外面访问内网服务，必须显式做端口映射。② 真实源 IP 丢失：服务器看到的所有请求都来自同一个公网地址，日志里分不出是谁，只能靠应用层自己带的标识（比如 X-Forwarded-For）。③ 端口是稀缺资源：一台路由器同时几千到几万条连接，表满了新连接就失败，“家用路由器连不上、重启就好”多半是这个。④ 有些协议天生不兼容：把 IP 地址写在载荷里的协议（FTP 主动模式、SIP、部分联机游戏）需要 ALG（Application Layer Gateway，应用层网关）帮忙改写，而 ALG 本身常年出 bug；没有端口的协议（比如 IPsec ESP）要么穿透失败，要么只能一对一映射。⑤ 双重 NAT 更难：运营商级 NAT（CGNAT）后面根本没有公网地址，端口映射无从谈起。⑥ 别把 NAT 当防火墙：它挡住的只是“没有映射的入站”，不做内容检查、不做认证、不留审计，做了映射的主机等于完全暴露。</p>
+    <p class="prose">看清它在哪一层，靠三条命令：curl -s https://ifconfig.me/ip 打出你出去的公网地址；traceroute -n -m 6 &lt;目标&gt; 看路径，第一跳是内网网关、之后就是公网跳（中间没有回复的星号往往是运营商设备不理 ICMP）；sudo conntrack -L 看这张换地址换端口的总表。</p>
+    <p class="prose">边界：查 conntrack、动 iptables 都在自己的实验机上做；对生产路由器的任何改动要走变更流程、有回滚方案。看别人的 NAT 表、扫别人的映射端口，都需要明确授权。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>私有地址三段：10.0.0.0/8、172.16.0.0/12、192.168.0.0/16，公网上不被路由</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>NAT 换地址，PAT 再换端口：靠“源地址 + 源端口”区分回来的包该给谁，这张表就是 conntrack</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SNAT/MASQUERADE 管出去，DNAT 管进来；MASQUERADE 自动取出口网卡地址，适合动态 IP</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>NAT 的第一限制是没有映射就进不来，第二限制是真实源 IP 丢失，日志里分不出是谁</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>端口会耗尽、带 IP 载荷的协议要 ALG、CGNAT 后面无法做映射，这三条是最常见的“配不通”的原因</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>NAT 不是防火墙：它只挡住未映射的入站，不做内容检查、认证和审计</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="203.0.113.10" data-explain="%E6%89%93%E5%8D%B0%E7%9A%84%E6%98%AF%E5%87%BA%E5%8F%A3%E5%9C%B0%E5%9D%80%20203.0.113.10%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9C%AC%E6%9C%BA%E7%9A%84%2010.20.0.57%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20NAT%20%E7%9A%84%E8%AF%81%E6%8D%AE%EF%BC%9A%E5%8C%85%E7%A6%BB%E5%BC%80%E7%BD%91%E5%85%B3%E6%97%B6%E6%BA%90%E5%9C%B0%E5%9D%80%E8%A2%AB%E6%8D%A2%E6%8E%89%E4%BA%86%E3%80%82%E6%8A%8A%E5%AE%83%E8%B7%9F%20ip%20-4%20addr%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%94%BE%E5%9C%A8%E4%B8%80%E8%B5%B7%E5%AF%B9%E6%AF%94%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%81%E4%B8%80%E4%B8%AA%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8CNAT%20%E5%9C%A8%E4%B8%AD%E9%97%B4%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E4%BA%8B%E5%B0%B1%E4%B8%80%E7%9B%AE%E4%BA%86%E7%84%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台机器的内网地址是 10.20.0.57，出口只有一个公网地址。问外面的服务“我看起来是谁”，会打印什么？</div>
+  <pre class="ex-code"><code>curl -s https://ifconfig.me/ip</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个网址返回的是请求方在公网上看到的源地址，也就是出口路由器的地址。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="3" data-explain="10.20.0.57%E3%80%81172.16.5.9%E3%80%81192.168.1.20%20%E4%B8%89%E8%A1%8C%E5%91%BD%E4%B8%AD%EF%BC%8C203.0.113.10%20%E6%98%AF%E6%96%87%E6%A1%A3%E9%87%8C%E5%BD%93%E7%A4%BA%E4%BE%8B%E7%94%A8%E7%9A%84%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%8D%E7%AE%97%E7%A7%81%E6%9C%89%E3%80%82%E8%BF%99%E6%9D%A1%E6%AD%A3%E5%88%99%E7%9A%84%E4%BB%B7%E5%80%BC%E6%98%AF%E6%8F%90%E9%86%92%E4%BD%A0%20172%20%E6%AE%B5%E7%9A%84%E8%BE%B9%E7%95%8C%EF%BC%9A172.16%E2%80%93172.31%20%E6%89%8D%E6%98%AF%E7%A7%81%E6%9C%89%EF%BC%8C172.32%20%E5%B0%B1%E4%B8%8D%E6%98%AF%E4%BA%86%EF%BC%8C%E5%86%99%E9%94%99%E8%BF%99%E4%B8%80%E6%AE%B5%E5%9C%A8%E5%81%9A%E5%9C%B0%E5%9D%80%E8%A7%84%E5%88%92%E6%97%B6%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%8A%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%E9%85%8D%E5%88%B0%E5%85%AC%E7%BD%91%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">判断四行地址里哪些是私有地址，数一数有几行。</div>
+  <pre class="ex-code"><code>printf '%s\n' 10.20.0.57 203.0.113.10 172.16.5.9 192.168.1.20 | grep -cE '^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>172 段只有 16 到 31 这十六个第二段才是私有地址，172.16.5.9 正好在里面。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="PAT%20%E6%8A%8A%E2%80%9C%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%20%2B%20%E6%BA%90%E7%AB%AF%E5%8F%A3%E2%80%9D%E6%8D%A2%E6%88%90%E2%80%9C%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%20%2B%20%E6%96%B0%E7%AB%AF%E5%8F%A3%E2%80%9D%E5%B9%B6%E8%AE%B0%E5%9C%A8%20conntrack%20%E9%87%8C%EF%BC%8C%E5%9B%9E%E6%9D%A5%E7%9A%84%E5%8C%85%E6%9F%A5%E8%A1%A8%E8%BF%98%E5%8E%9F%E3%80%82%E6%89%80%E4%BB%A5%E5%8D%B3%E4%BD%BF%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%A2%B0%E5%B7%A7%E7%94%A8%E4%BA%86%E5%90%8C%E4%B8%80%E4%B8%AA%E6%BA%90%E7%AB%AF%E5%8F%A3%EF%BC%88%E6%AF%94%E5%A6%82%E9%83%BD%E7%94%A8%2051234%EF%BC%89%EF%BC%8C%E8%B7%AF%E7%94%B1%E5%99%A8%E4%B9%9F%E4%BC%9A%E7%BB%99%E5%AE%83%E4%BB%AC%E5%88%86%E9%85%8D%E4%B8%8D%E5%90%8C%E7%9A%84%E5%85%AC%E7%BD%91%E7%AB%AF%E5%8F%A3%EF%BC%8C%E4%B8%8D%E4%BC%9A%E4%B8%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台内网机器同时访问同一个网站的 443 端口，回来的包为什么不会串到别人家？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%20PAT%20%E7%9A%84%E6%A0%B8%E5%BF%83%EF%BC%9A%E5%9C%B0%E5%9D%80%E4%B8%8D%E5%A4%9F%E7%94%A8%E6%97%B6%E9%9D%A0%E7%AB%AF%E5%8F%A3%E5%8C%BA%E5%88%86%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E8%83%BD%E6%89%BF%E8%BD%BD%E6%88%90%E5%8D%83%E4%B8%8A%E4%B8%87%E6%9D%A1%E8%BF%9E%E6%8E%A5%EF%BC%8C%E5%9B%9E%E6%9D%A5%E5%90%8E%E6%8C%89%E4%BA%94%E5%85%83%E7%BB%84%E8%BF%98%E5%8E%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>路由器给每条连接分配了本机唯一的源端口，映射表按“公网地址 + 公网端口 + 对端地址端口”精确对应回各自的机器</span>
+      </button><button class="opt" data-ok="0" data-why="MAC%20%E5%8F%AA%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%E5%B1%80%E5%9F%9F%E7%BD%91%E9%87%8C%E6%9C%89%E6%95%88%EF%BC%8C%E5%85%AC%E7%BD%91%E4%B8%8A%E7%9A%84%E5%8C%85%E6%A0%B9%E6%9C%AC%E5%B8%A6%E4%B8%8D%E5%88%B0%E5%AF%B9%E6%96%B9%E7%9A%84%20MAC%EF%BC%8C%E5%9B%9E%E6%9D%A5%E6%97%B6%E9%9D%A0%E7%9A%84%E6%98%AF%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%EF%BC%8C%E4%B8%8D%E6%98%AF%20MAC%E3%80%82">
+        <span class="k">B</span>
+        <span>因为每台机器的 MAC 地址不同，回来的包按 MAC 分发</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E7%AB%99%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%81%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%90%8C%E6%BA%90%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%AE%83%E4%B8%8D%E8%B4%9F%E8%B4%A3%E4%B9%9F%E4%B8%8D%E5%85%B3%E5%BF%83%E5%86%85%E7%BD%91%E6%9C%89%E5%87%A0%E5%8F%B0%E6%9C%BA%E5%99%A8%EF%BC%9B%E5%88%86%E5%8C%85%E6%98%AF%E8%B7%AF%E7%94%B1%E5%99%A8%E5%81%9A%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>因为网站的服务器会分别给两台机器回不同内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8F%A1%E6%89%8B%E8%83%BD%E7%A1%AE%E8%AE%A4%E2%80%9C%E8%BF%99%E6%9D%A1%E8%BF%9E%E6%8E%A5%E7%9A%84%E5%8F%A6%E4%B8%80%E7%AB%AF%E6%98%AF%E8%B0%81%E2%80%9D%EF%BC%8C%E4%BD%86%E5%9C%B0%E5%9D%80%E5%92%8C%E7%AB%AF%E5%8F%A3%E6%98%AF%E8%B0%81%E6%94%B9%E7%9A%84%E3%80%81%E6%80%8E%E4%B9%88%E8%BF%98%E5%8E%9F%EF%BC%8C%E4%BB%8D%E7%84%B6%E6%98%AF%20NAT%20%E8%A1%A8%E5%9C%A8%E5%81%9A%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8F%A1%E6%89%8B%E6%9C%AC%E8%BA%AB%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 TCP 有三次握手，握手时就把连接绑定了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="NAT%20%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E8%AE%BE%E5%A4%87%E3%80%82%E5%AE%83%E9%BB%98%E8%AE%A4%E4%B8%8D%E7%BB%99%E5%85%A5%E5%8F%A3%EF%BC%8C%E8%BF%99%E5%8F%AA%E6%98%AF%E7%9C%81%E5%9C%B0%E5%9D%80%E6%96%B9%E6%A1%88%E7%9A%84%E5%89%AF%E4%BA%A7%E5%93%81%EF%BC%9B%E4%B8%80%E6%97%A6%E4%B8%BA%E4%BA%86%E6%9F%90%E4%B8%AA%E6%9C%8D%E5%8A%A1%E5%81%9A%E4%BA%86%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%EF%BC%8C%E9%82%A3%E5%8F%B0%E4%B8%BB%E6%9C%BA%E5%B0%B1%E9%95%BF%E6%9C%9F%E6%9A%B4%E9%9C%B2%E5%9C%A8%E5%85%AC%E7%BD%91%E4%B8%8A%EF%BC%8C%E6%94%BB%E5%87%BB%E9%9D%A2%E5%92%8C%E7%9B%B4%E6%8E%A5%E5%85%AC%E7%BD%91%20IP%20%E6%B2%A1%E6%9C%89%E5%8C%BA%E5%88%AB%E3%80%82%E5%AE%89%E5%85%A8%E8%BE%B9%E7%95%8C%E8%A6%81%E9%9D%A0%E9%98%B2%E7%81%AB%E5%A2%99%E7%AD%96%E7%95%A5%E3%80%81%E8%AE%A4%E8%AF%81%E3%80%81%E6%9C%80%E5%B0%8F%E6%9A%B4%E9%9C%B2%E9%9D%A2%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E6%88%91%E4%BB%AC%E5%86%85%E7%BD%91%E5%9C%A8%20NAT%20%E5%90%8E%E9%9D%A2%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">“我们内网有 NAT，所以外面攻不进来”——这句话哪里不对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="NAT%20%E7%9A%84%E5%AE%89%E5%85%A8%E6%95%88%E6%9E%9C%E6%98%AF%E2%80%9C%E9%BB%98%E8%AE%A4%E6%B2%A1%E6%9C%89%E5%85%A5%E5%8F%A3%E2%80%9D%E7%9A%84%E5%89%AF%E4%BD%9C%E7%94%A8%EF%BC%8C%E4%B8%80%E6%97%A6%E5%BC%80%E4%BA%86%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%EF%BC%8C%E9%82%A3%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%9C%A8%E5%85%AC%E7%BD%91%E4%B8%8A%E5%B0%B1%E6%98%AF%E5%8F%AF%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE%E7%9A%84%EF%BC%8C%E8%80%8C%E4%B8%94%20NAT%20%E6%9C%AC%E8%BA%AB%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%A3%80%E6%B5%8B%E8%83%BD%E5%8A%9B%E3%80%82">
+        <span class="k">A</span>
+        <span>NAT 只是挡住了没有映射的入站连接，做了映射的主机照样全暴露；它也不做内容检查、认证和审计，不能当安全边界</span>
+      </button><button class="opt" data-ok="0" data-why="NAT%20%E5%AE%8C%E5%85%A8%E4%B8%8D%E7%A2%B0%E5%8A%A0%E5%AF%86%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%94%B9%E5%8C%85%E5%A4%B4%E9%87%8C%E7%9A%84%E5%9C%B0%E5%9D%80%E5%92%8C%E7%AB%AF%E5%8F%A3%EF%BC%9B%E5%8A%A0%E5%AF%86%E6%98%AF%20TLS%20%E7%9A%84%E4%BA%8B%EF%BC%8C%E8%B7%9F%20NAT%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>NAT 会加密流量，所以外面攻不进来是因为解不开</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%98%E8%AE%A4%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%EF%BC%9A%E9%BB%98%E8%AE%A4%E4%B8%8D%E6%98%A0%E5%B0%84%E4%BB%BB%E4%BD%95%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%89%80%E4%BB%A5%E5%A4%96%E7%BD%91%E8%BF%9B%E4%B8%8D%E6%9D%A5%E3%80%82%E5%8D%B1%E9%99%A9%E6%9D%A5%E8%87%AA%E2%80%9C%E6%9C%89%E4%BA%BA%E5%8A%A0%E4%BA%86%E6%98%A0%E5%B0%84%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%9D%A5%E8%87%AA%E9%BB%98%E8%AE%A4%E8%A1%8C%E4%B8%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>NAT 会把内网所有端口都映射出去，所以更危险</span>
+      </button><button class="opt" data-ok="0" data-why="NAT%20%E5%AF%B9%20TCP%E3%80%81UDP%E3%80%81ICMP%20%E9%83%BD%E5%81%9A%E8%BD%AC%E6%8D%A2%EF%BC%88%E5%90%84%E8%87%AA%E6%9C%89%E8%A1%A8%E9%A1%B9%EF%BC%89%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9CUDP%20%E5%A4%A9%E7%84%B6%E7%A9%BF%E9%80%8F%E2%80%9D%E8%BF%99%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>NAT 只对 TCP 生效，UDP 会被攻击者直接穿透</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22POSTROUTING%22%2C%22postrouting%22%2C%22Postrouting%22%5D" data-explain="POSTROUTING%20%E6%98%AF%E5%8C%85%E5%B7%B2%E7%BB%8F%E5%86%B3%E5%AE%9A%E4%BB%8E%E5%93%AA%E5%BC%A0%E7%BD%91%E5%8D%A1%E5%87%BA%E5%8E%BB%E4%B9%8B%E5%90%8E%E7%9A%84%E9%82%A3%E4%B8%80%E6%AD%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E6%94%B9%E6%BA%90%E5%9C%B0%E5%9D%80%E8%A6%81%E5%9C%A8%E8%BF%99%E9%87%8C%E5%81%9A%EF%BC%9BPREROUTING%20%E6%98%AF%E8%BF%9B%E6%9D%A5%E7%9A%84%E5%8C%85%E8%BF%98%E6%B2%A1%E5%86%B3%E5%AE%9A%E5%8E%BB%E5%93%AA%EF%BC%8C%E6%94%B9%E7%9B%AE%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%88DNAT%EF%BC%89%E5%9C%A8%E9%82%A3%E9%87%8C%E5%81%9A%E3%80%82MASQUERADE%20%E6%98%AF%20SNAT%20%E7%9A%84%E7%89%B9%E4%BE%8B%EF%BC%8C%E8%87%AA%E5%8A%A8%E5%8F%96%20-o%20%E6%8C%87%E5%AE%9A%E7%BD%91%E5%8D%A1%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E9%80%82%E5%90%88%E5%9C%B0%E5%9D%80%E4%BC%9A%E5%8F%98%E7%9A%84%E5%87%BA%E5%8F%A3%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%87%BA%E5%8F%A3%E6%98%AF%E5%9B%BA%E5%AE%9A%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%86%99%20SNAT%20--to-source%20203.0.113.10%20%E6%9B%B4%E7%9C%81%E4%B8%80%E7%82%B9%E5%BC%80%E9%94%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让内网 10.20.0.0/24 的机器都能从 eth0 出去（地址由出口网卡自动取）。补全 iptables 的链名。</div>
+  <pre class="ex-code"><code>sudo iptables -t nat -A ____ -o eth0 -j MASQUERADE</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>nat 表里管“出包之前改源地址”的那条链，名字是“路由之后”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22traceroute%22%2C%22TRACEROUTE%22%2C%22Traceroute%22%5D" data-explain="-n%20%E5%85%B3%E6%8E%89%E5%8F%8D%E5%90%91%E8%A7%A3%E6%9E%90%EF%BC%8C%E8%BE%93%E5%87%BA%E5%BF%AB%E8%80%8C%E4%B8%94%E4%B8%8D%E4%BC%9A%E8%A2%AB%20DNS%20%E6%8B%96%E4%BD%8F%EF%BC%9B-m%206%20%E6%8A%8A%E6%9C%80%E5%A4%A7%E8%B7%B3%E6%95%B0%E5%8E%8B%E5%88%B0%206%EF%BC%8C%E5%A4%9F%E7%9C%8B%E6%B8%85%E2%80%9C%E5%86%85%E7%BD%91%E7%BD%91%E5%85%B3%20%E2%86%92%20%E5%87%BA%E5%8F%A3%20%E2%86%92%20%E5%85%AC%E7%BD%91%E2%80%9D%E8%BF%99%E4%B8%89%E6%AE%B5%E5%B0%B1%E5%A4%9F%E4%BA%86%EF%BC%8C%E4%B8%8D%E7%94%A8%E7%AD%89%E6%BB%A1%2030%20%E8%B7%B3%E3%80%82%E8%B7%AF%E5%BE%84%E9%87%8C%E5%87%BA%E7%8E%B0%E4%B8%80%E4%B8%B2%E6%98%9F%E5%8F%B7%E9%80%9A%E5%B8%B8%E6%98%AF%E4%B8%AD%E9%97%B4%E8%AE%BE%E5%A4%87%E4%B8%8D%E5%9B%9E%20ICMP%EF%BC%8C%E4%B8%8D%E4%B8%80%E5%AE%9A%E6%98%AF%E6%96%AD%EF%BC%9B%E5%88%A4%E6%96%AD%E6%96%AD%E7%82%B9%E8%A6%81%E7%9C%8B%E2%80%9C%E4%BB%8E%E6%9F%90%E4%B8%80%E8%B7%B3%E5%BC%80%E5%A7%8B%E5%90%8E%E9%9D%A2%E5%85%A8%E6%98%AF%E6%98%9F%E5%8F%B7%E2%80%9D%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8D%95%E4%B8%AA%E6%98%9F%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">包出去了却打不开网站，想先看路径断在哪一跳。补全命令名（要求不做反向解析，最多 6 跳）。</div>
+  <pre class="ex-code"><code>____ -n -m 6 93.184.216.34</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Linux 上逐跳探测的命令，-n 表示不把 IP 反查成域名，-m 表示最多几跳。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="POSTROUTING%20%E8%BF%99%E6%9D%A1%E9%93%BE%E5%AD%98%E5%9C%A8%E4%BA%8E%20nat%20%E8%A1%A8%E9%87%8C%EF%BC%8C%E4%B8%8D%E5%8A%A0%20-t%20nat%20%E6%97%B6%20iptables%20%E6%93%8D%E4%BD%9C%E7%9A%84%E6%98%AF%E9%BB%98%E8%AE%A4%E7%9A%84%20filter%20%E8%A1%A8%EF%BC%8Cfilter%20%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%20POSTROUTING%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20No%20chain%2Ftarget%2Fmatch%20by%20that%20name.%20%E8%AE%B0%E4%BD%8F%E5%AF%B9%E5%BA%94%E5%85%B3%E7%B3%BB%EF%BC%9Afilter%20%E8%A1%A8%E7%AE%A1%E6%94%BE%E8%A1%8C%E4%B8%8E%E6%8B%A6%E6%88%AA%EF%BC%88INPUT%2FFORWARD%2FOUTPUT%EF%BC%89%EF%BC%8Cnat%20%E8%A1%A8%E7%AE%A1%E6%94%B9%E5%9C%B0%E5%9D%80%EF%BC%88PREROUTING%2FPOSTROUTING%EF%BC%89%E3%80%82%E6%94%B9%E5%9C%B0%E5%9D%80%E5%BF%98%E4%BA%86%20-t%20nat%20%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E7%8A%AF%E7%9A%84%E4%B8%80%E4%B8%AA%E9%94%99%EF%BC%8C%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%E9%87%8C%E9%82%A3%E4%B8%AA%20%E2%80%9Cchain%E2%80%9D%20%E5%B0%B1%E6%98%AF%E7%BA%BF%E7%B4%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令想给 10.20.0.0/24 做出口地址转换，结果直接报错 No chain/target/match by that name. 改好它。</div>
+  <pre class="ex-code"><code>sudo iptables -A POSTROUTING -o eth0 -j MASQUERADE</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>端口映射与 UPnP：把门打开，也得给门配把锁</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh · 只读：列出路由器上的 UPnP 映射</span></div>
+    <pre class="code"><code>upnpc -l</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>List of UPNP devices found on the network :
+ desc: http://192.168.1.1:5001/rootDesc.xml
+ st: urn:schemas-upnp-org:device:InternetGatewayDevice:1
+
+Found valid IGD : http://192.168.1.1:5001/ctl/IPConn
+Local LAN ip address : 192.168.1.57
+Connection Type : IP_Routed
+Status : Connected, uptime=86412s, LastConnectionError : ERROR_NONE
+ExternalIPAddress = 203.0.113.10
+ i protocol exPort-&gt;inAddr:inPort description remoteHost leaseTime
+ 0 TCP  8080-&gt;10.20.0.57:80  'lab-web' '' 0
+ 1 UDP  5000-&gt;10.20.0.57:5000  'lab-nas' '' 0
+GetGenericPortMappingEntry() returned 713 (SpecifiedArrayIndexInvalid)</code></div>
+  </div></div>
+  
+  <p class="prose">端口映射（port forwarding，正式说法叫端口转发或端口发布）= 在路由器上写一条规则：公网地址的某个端口，转给内网某台机器的某个端口。技术上它就是上一节的 DNAT，只不过源是外面、目的是内网。</p>
+    <p class="prose">一条真能用上的映射要同时满足五件事，缺一件就是“配了但不通”：① 出口真有公网地址（在运营商 NAT 后面就没有，这一点先确认，不然前面全白做）；② 规则写对——协议（TCP/UDP）、公网端口、内网地址、内网端口，四个都对；③ 内网主机地址稳定——这就是第 2 节要保留固定地址的直接理由；④ 内网服务监听在 0.0.0.0 而不是 127.0.0.1；⑤ 主机自己的防火墙放行这个端口。</p>
+    <p class="prose">在实验机上写出来长这样：sudo iptables -t nat -A PREROUTING -i eth0 -p tcp --dport 8080 -j DNAT --to-destination 10.20.0.57:80，再配合一条 FORWARD 放行。注意回家方向还要 SNAT/MASQUERADE（或者开启 hairpin/NAT 回流），否则会出现一个经典怪现象：从公司内网用公网地址访问自己的服务不通，而外面的人却能正常访问。原因是从内网发出去的包又绕回内网时，回来的包直接走了内网路由，没经过做转换的那台路由器，双向路径不对称。</p>
+    <p class="prose">DMZ 主机是端口映射的“全量版”：把某个内网地址的所有端口都转发过去。省事，但等于把整台机器放到公网上，只有确有必要、且主机本身加固过（系统更新、只跑必要服务、有日志）才用，而且最好单独放一个 VLAN。</p>
+    <p class="prose">UPnP（Universal Plug and Play，通用即插即用）里的 IGD 服务，加上苹果那套 NAT-PMP 和后继的 PCP，解决的是另一类需求：让内网程序自己请求路由器开洞，不用管理员登录。装个联机游戏、开个下载工具、加个摄像头，客户端一句话就把端口映射开好了，体验确实好。</p>
+    <p class="prose">风险也正在这里。① 任何程序都能开洞，包括恶意软件和勒索软件：它们可以借 UPnP 在自己被入侵的机器上开一个对外端口，做持久回连，完全不需要管理员权限。② 内网设备被顺手暴露：摄像头、NAS、打印机管理页，甚至路由器自己的管理口；网上能搜到的大量“公开摄像头”就是这么来的。③ 绕过变更管理与审计：路由器上凭空多出一条没人知道的映射，出事以后日志里查不到是谁、什么时候开的。④ UPnP 的实现本身有漏洞史（缓冲区溢出、未授权映射），它还是个对外应答的服务。</p>
+    <p class="prose">稳妥的做法：路由器上默认关闭 UPnP/NAT-PMP/PCP（内网联机游戏确实需要时单独评估，别整网都开）；真要对外提供服务就手工写映射、限定来源 IP、只开必要端口；定期导出映射表核对（upnpc -l 或路由器管理页）；被映射的主机单独放一个 VLAN，与办公网隔开。</p>
+    <p class="prose">边界提醒：下面用 upnpc -l 只是“读列表”，安全；而加映射的命令（upnpc -a）会真的在网关上开一个洞，只在自己实验室的路由器上用，绝不要在公司网关上试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>端口映射就是 DNAT：公网端口转内网地址的某个端口，方向是“外面进来”</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一条映射能通要五个条件同时成立：有公网地址、规则四项都对、内网地址稳定、服务监听 0.0.0.0、主机防火墙放行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>内网用公网地址访问自己的服务不通，多半是 hairpin/NAT 回流没配，不是映射写错了</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DMZ 主机等于把整台机器放到公网，只在确有需要且加固过时使用，并单独隔离</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>UPnP 让程序自己开洞：恶意软件能借它持久回连，摄像头与 NAS 被顺手暴露，且绕过变更审计</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>稳妥做法是默认关闭 UPnP、手工映射、限来源 IP、定期核对映射表</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="LISTEN%200%20%20%20%20%20%20511%20%20%20%20%20%20%20%20%20%20127.0.0.1%3A8080%20%20%20%20%20%20%200.0.0.0%3A*" data-explain="%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E7%9A%84%E6%9C%AC%E5%9C%B0%E5%9C%B0%E5%9D%80%E6%98%AF%20127.0.0.1%3A8080%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E8%BF%99%E4%B8%AA%E6%9C%8D%E5%8A%A1%E5%8F%AA%E6%8E%A5%E6%9C%AC%E6%9C%BA%E7%9A%84%E8%BF%9E%E6%8E%A5%E2%80%94%E2%80%94%E8%B7%AF%E7%94%B1%E5%99%A8%E6%8A%8A%E5%A4%96%E9%9D%A2%E7%9A%84%E8%AF%B7%E6%B1%82%E8%BD%AC%E5%88%B0%2010.20.0.57%3A8080%EF%BC%8C%E5%8C%85%E5%88%B0%E4%BA%86%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B9%9F%E8%BF%9B%E4%B8%8D%E4%BA%86%E5%8F%AA%E5%90%AC%E5%9B%9E%E7%8E%AF%E7%9A%84%E6%9C%8D%E5%8A%A1%E3%80%82%E6%98%A0%E5%B0%84%E6%B2%A1%E7%99%BD%E9%85%8D%EF%BC%8C%E4%BD%86%E8%A2%AB%E2%80%9C%E7%9B%91%E5%90%AC%E5%9C%B0%E5%9D%80%E2%80%9D%E8%BF%99%E4%B8%80%E5%85%B3%E6%8C%A1%E4%BD%8F%E4%BA%86%E3%80%82%E6%94%B9%E6%88%90%E7%9B%91%E5%90%AC%200.0.0.0%EF%BC%88%E6%88%96%E5%85%B7%E4%BD%93%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%89%E5%86%8D%E9%87%8D%E5%90%AF%E6%9C%8D%E5%8A%A1%EF%BC%8C%E6%98%A0%E5%B0%84%E7%AB%8B%E5%88%BB%E9%80%9A%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E9%85%8D%E4%BA%86%E4%B8%8D%E9%80%9A%E2%80%9D%E7%9A%84%E6%95%85%E9%9A%9C%E9%87%8C%EF%BC%8C%E5%AE%83%E5%87%BA%E7%8E%B0%E7%9A%84%E9%A2%91%E7%8E%87%E6%AF%94%E9%98%B2%E7%81%AB%E5%A2%99%E8%BF%98%E9%AB%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">映射写好了，外面却访问不到。先看内网服务绑在哪个地址上，这条命令会打印什么？</div>
+  <pre class="ex-code"><code>ss -ltn | grep ':8080'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Local Address:Port 那一列写的是什么地址，就代表只有哪些机器能连进来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="10.20.0.57%3A80" data-explain="%E7%AE%AD%E5%A4%B4%E5%B7%A6%E8%BE%B9%208080%20%E6%98%AF%E5%85%AC%E7%BD%91%E7%AB%AF%E5%8F%A3%EF%BC%88%E5%A4%96%E9%9D%A2%E4%BA%BA%E8%AE%BF%E9%97%AE%E7%9A%84%EF%BC%89%EF%BC%8C%E5%8F%B3%E8%BE%B9%2010.20.0.57%3A80%20%E6%98%AF%E5%86%85%E7%BD%91%E7%9B%AE%E6%A0%87%E5%92%8C%E5%AE%83%E8%87%AA%E5%B7%B1%E7%9A%84%E7%AB%AF%E5%8F%A3%E3%80%82%E8%AF%BB%E6%98%A0%E5%B0%84%E8%A1%A8%E6%B0%B8%E8%BF%9C%E5%85%88%E7%9C%8B%E6%96%B9%E5%90%91%EF%BC%9A%E5%B7%A6%E8%BE%B9%E5%85%AC%E7%BD%91%E3%80%81%E5%8F%B3%E8%BE%B9%E5%86%85%E7%BD%91%E3%80%82%E6%96%B9%E5%90%91%E8%AF%BB%E5%8F%8D%E4%BA%86%EF%BC%8C%E6%8E%92%E6%9F%A5%E5%B0%B1%E4%BC%9A%E4%B8%80%E8%B7%AF%E6%89%BE%E9%94%99%E5%9C%B0%E6%96%B9%E2%80%94%E2%80%94%E6%AF%94%E5%A6%82%E6%8A%8A%E5%85%AC%E7%BD%91%E7%AB%AF%E5%8F%A3%E5%BD%93%E6%88%90%E5%86%85%E7%BD%91%E7%AB%AF%E5%8F%A3%E5%8E%BB%20ss%20%E9%87%8C%E6%9F%A5%EF%BC%8C%E6%B0%B8%E8%BF%9C%E6%9F%A5%E4%B8%8D%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">路由器映射表里的一行长这样 8080-&gt;10.20.0.57:80。想只取箭头右边那一段（内网目标），会打印什么？</div>
+  <pre class="ex-code"><code>echo '8080-&gt;10.20.0.57:80' | cut -d'&gt;' -f2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cut -d'&gt;' 以 &gt; 为分隔符，-f2 取第二段；左边是公网端口，右边是内网目标。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%E6%8E%92%E6%9F%A5%E7%9A%84%E9%93%81%E5%BE%8B%E6%98%AF%E4%BB%8E%E9%87%8C%E5%BE%80%E5%A4%96%EF%BC%9A%E5%86%85%E7%BD%91%E8%87%AA%E6%B5%8B%20%E2%86%92%20%E7%9B%91%E5%90%AC%E5%9C%B0%E5%9D%80%20%E2%86%92%20%E4%B8%BB%E6%9C%BA%E9%98%B2%E7%81%AB%E5%A2%99%20%E2%86%92%20%E6%98%A0%E5%B0%84%E8%A7%84%E5%88%99%E4%B8%8E%E8%AE%A1%E6%95%B0%E5%99%A8%20%E2%86%92%20conntrack%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%AF%B9%E5%BA%94%E6%B5%81%20%E2%86%92%20%E5%85%AC%E7%BD%91%E4%BE%A7%E6%B5%8B%E8%AF%95%E3%80%82%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E6%83%B3%E8%AF%81%E6%98%8E%E2%80%9C%E8%BF%99%E4%B8%80%E5%B1%82%E6%98%AF%E5%A5%BD%E7%9A%84%E2%80%9D%EF%BC%8C%E4%B8%80%E5%B1%82%E5%B1%82%E5%BE%80%E5%A4%96%E6%8E%A8%EF%BC%8C%E6%89%8D%E4%B8%8D%E4%BC%9A%E5%9C%A8%E4%BA%94%E5%B1%82%E9%87%8C%E4%B9%B1%E6%92%9E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">映射配好了，外面访问仍失败。按“五件事”的顺序，最该先做的是哪一步？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%88%E7%A1%AE%E8%AE%A4%E2%80%9C%E6%9C%8D%E5%8A%A1%E6%9C%AC%E8%BA%AB%E5%9C%A8%E5%86%85%E7%BD%91%E5%8F%AF%E8%BE%BE%E2%80%9D%EF%BC%8C%E6%89%8D%E8%83%BD%E6%8A%8A%E9%97%AE%E9%A2%98%E8%8C%83%E5%9B%B4%E5%88%86%E6%88%90%E2%80%9C%E6%9C%8D%E5%8A%A1%E6%B2%A1%E8%B5%B7%E6%9D%A5%2F%E5%8F%AA%E7%BB%91%E5%9B%9E%E7%8E%AF%E2%80%9D%E5%92%8C%E2%80%9C%E6%98%A0%E5%B0%84%E6%88%96%E5%85%AC%E7%BD%91%E4%BE%A7%E6%9C%89%E9%97%AE%E9%A2%98%E2%80%9D%E4%B8%A4%E7%B1%BB%EF%BC%8C%E5%90%8E%E7%BB%AD%E6%8E%92%E6%9F%A5%E6%96%B9%E5%90%91%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>先在内网用 curl 访问 10.20.0.57:80 自测，再看 ss -ltn 里服务的监听地址是不是 0.0.0.0</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%B3%E9%98%B2%E7%81%AB%E5%A2%99%E6%98%AF%E6%9C%80%E9%87%8D%E7%9A%84%E5%8A%A8%E4%BD%9C%EF%BC%8C%E4%BC%9A%E5%BD%B1%E5%93%8D%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E7%9A%84%E6%89%80%E6%9C%89%E6%9C%8D%E5%8A%A1%EF%BC%9B%E8%80%8C%E4%B8%94%E5%BE%88%E5%8F%AF%E8%83%BD%E5%85%B3%E5%AE%8C%E8%BF%98%E6%98%AF%E4%B8%8D%E9%80%9A%EF%BC%8C%E9%97%AE%E9%A2%98%E5%9C%A8%E5%88%AB%E5%A4%84%EF%BC%8C%E9%A3%8E%E9%99%A9%E7%99%BD%E6%8B%85%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻把防火墙整条关掉，看是不是它拦的</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AB%AF%E5%8F%A3%E5%8F%B7%E6%9C%AC%E8%BA%AB%E6%9E%81%E5%B0%91%E6%98%AF%E5%8E%9F%E5%9B%A0%EF%BC%88%E9%99%A4%E9%9D%9E%E6%92%9E%E4%B8%8A%E8%BF%90%E8%90%A5%E5%95%86%E5%B0%81%E9%94%81%E7%9A%84%2080%2F443%EF%BC%89%EF%BC%8C%E5%9C%A8%E6%B2%A1%E7%A1%AE%E8%AE%A4%E5%86%85%E7%BD%91%E5%8F%AF%E8%BE%BE%E4%B9%8B%E5%89%8D%E6%8D%A2%E7%AB%AF%E5%8F%A3%E5%8F%AA%E4%BC%9A%E8%AE%A9%E5%8F%98%E9%87%8F%E6%9B%B4%E5%A4%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>先改公网端口换一个数字试试</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BA%BF%E8%B7%AF%E9%97%AE%E9%A2%98%E9%80%9A%E5%B8%B8%E8%A1%A8%E7%8E%B0%E4%B8%BA%E6%95%B4%E4%BD%93%E4%B8%8A%E4%B8%8D%E4%BA%86%E7%BD%91%EF%BC%8C%E8%80%8C%E8%BF%99%E9%87%8C%E8%83%BD%E4%B8%8A%E7%BD%91%E3%80%81%E5%8F%AA%E6%9C%89%E5%85%A5%E7%AB%99%E4%B8%8D%E9%80%9A%EF%BC%8C%E6%8A%8A%E8%B4%A3%E4%BB%BB%E6%8E%A8%E7%BB%99%E8%BF%90%E8%90%A5%E5%95%86%E6%98%AF%E8%B7%B3%E8%BF%87%E8%AF%81%E6%8D%AE%E7%9A%84%E7%8C%9C%E6%B5%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>先打电话给运营商，让他们查线路</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="UPnP%20%E7%9A%84%E8%AE%BE%E8%AE%A1%E7%9B%AE%E6%A0%87%E6%98%AF%E2%80%9C%E9%9B%B6%E9%85%8D%E7%BD%AE%E2%80%9D%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E6%8A%8A%E5%BC%80%E7%AB%AF%E5%8F%A3%E7%9A%84%E6%9D%83%E5%8A%9B%E4%BA%A4%E7%BB%99%E4%BA%86%E4%BB%BB%E6%84%8F%E7%A8%8B%E5%BA%8F%E3%80%82%E4%BC%81%E4%B8%9A%E7%8E%AF%E5%A2%83%E9%9C%80%E8%A6%81%E7%9A%84%E6%98%AF%E2%80%9C%E8%B0%81%E5%9C%A8%E5%93%AA%E5%8F%B0%E8%AE%BE%E5%A4%87%E4%B8%8A%E5%BC%80%E4%BA%86%E5%93%AA%E4%B8%AA%E7%AB%AF%E5%8F%A3%E2%80%9D%E5%8F%AF%E8%BF%BD%E6%BA%AF%EF%BC%8C%E6%89%80%E4%BB%A5%E9%BB%98%E8%AE%A4%E5%85%B3%E9%97%AD%E3%80%81%E9%9C%80%E8%A6%81%E6%97%B6%E7%94%B1%E7%AE%A1%E7%90%86%E5%91%98%E6%89%8B%E5%B7%A5%E5%86%99%E6%98%A0%E5%B0%84%EF%BC%8C%E5%B9%B6%E5%9C%A8%E5%8F%98%E6%9B%B4%E8%AE%B0%E5%BD%95%E9%87%8C%E7%95%99%E7%97%95%EF%BC%8C%E6%98%AF%E5%B8%B8%E8%A7%81%E8%A6%81%E6%B1%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么很多公司要求把路由器的 UPnP 默认关掉？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%9D%A1%E5%90%8C%E6%97%B6%E6%89%93%E4%B8%AD%E4%B8%89%E4%B8%AA%E8%A6%81%E5%AE%B3%EF%BC%9A%E6%9D%83%E9%99%90%EF%BC%88%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E5%B0%B1%E8%83%BD%E5%BC%80%E6%B4%9E%EF%BC%89%E3%80%81%E6%9A%B4%E9%9C%B2%E9%9D%A2%EF%BC%88%E6%91%84%E5%83%8F%E5%A4%B4%2FNAS%20%E8%A2%AB%E9%A1%BA%E6%89%8B%E5%85%AC%E5%BC%80%EF%BC%89%E3%80%81%E5%8F%AF%E5%AE%A1%E8%AE%A1%E6%80%A7%EF%BC%88%E5%A4%9A%E5%87%BA%E6%9D%A5%E7%9A%84%E6%98%A0%E5%B0%84%E6%B2%A1%E8%AE%B0%E5%BD%95%EF%BC%89%E3%80%82">
+        <span class="k">A</span>
+        <span>因为它允许任何内网程序自己请求开端口，恶意软件能借它做对外回连，还会绕过变更管理，让映射表上出现没人知道的洞</span>
+      </button><button class="opt" data-ok="0" data-why="UPnP%20%E7%9A%84%E5%8F%91%E7%8E%B0%E5%92%8C%E6%98%A0%E5%B0%84%E5%BC%80%E9%94%80%E6%9E%81%E5%B0%8F%EF%BC%8C%E8%B7%9F%E5%B8%A6%E5%AE%BD%E6%B2%A1%E5%85%B3%E7%B3%BB%EF%BC%9B%E5%85%B3%E5%AE%83%E6%98%AF%E4%B8%BA%E4%BA%86%E5%87%8F%E5%B0%91%E6%9A%B4%E9%9C%B2%E9%9D%A2%E5%92%8C%E4%B8%8D%E5%8F%AF%E6%8E%A7%E5%8F%98%E6%9B%B4%E3%80%82">
+        <span class="k">B</span>
+        <span>因为开着 UPnP 会让网速变慢一半</span>
+      </button><button class="opt" data-ok="0" data-why="UPnP%20%E4%B8%8D%E5%8A%A0%E5%AF%86%E4%BB%BB%E4%BD%95%E6%B5%81%E9%87%8F%EF%BC%8C%E5%AE%83%E5%8F%AA%E8%B4%9F%E8%B4%A3%E5%8D%8F%E5%95%86%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%EF%BC%9B%E6%8A%8A%E6%8E%92%E6%9F%A5%E9%9A%BE%E5%BD%92%E5%88%B0%E8%BF%99%E9%87%8C%E6%98%AF%E5%BC%A0%E5%86%A0%E6%9D%8E%E6%88%B4%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 UPnP 会加密全部内网流量，导致排查变难</span>
+      </button><button class="opt" data-ok="0" data-why="UPnP%20%E5%8F%AA%E5%BD%B1%E5%93%8D%E2%80%9C%E8%87%AA%E5%8A%A8%E5%BC%80%E6%98%A0%E5%B0%84%E2%80%9D%EF%BC%8C%E5%87%BA%E7%AB%99%E4%B8%8A%E7%BD%91%E9%9D%A0%20NAT%20%E6%9C%AC%E8%BA%AB%EF%BC%8C%E5%85%B3%E6%8E%89%20UPnP%20%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%AD%A3%E5%B8%B8%E4%B8%8A%E7%BD%91%E5%92%8C%E4%B8%8A%E7%BD%91%E9%80%9F%E5%BA%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>因为关掉之后内网就完全不能上网了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AF%B9%E5%A4%96%E5%8F%91%E5%B8%83%E6%9C%8D%E5%8A%A1%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%A7%BF%E5%8A%BF%E6%98%AF%E2%80%9C%E7%BC%A9%E5%B0%8F%E6%9A%B4%E9%9C%B2%E9%9D%A2%E2%80%9D%EF%BC%9A%E5%9B%BA%E5%AE%9A%E5%9C%B0%E5%9D%80%E4%BF%9D%E8%AF%81%E6%98%A0%E5%B0%84%E4%B8%8D%E6%BC%82%E7%A7%BB%E3%80%81%E9%9A%94%E7%A6%BB%20VLAN%20%E9%99%90%E5%88%B6%E8%A2%AB%E6%94%BB%E7%A0%B4%E5%90%8E%E7%9A%84%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4%E3%80%81%E5%8F%AA%E5%BC%80%E5%BF%85%E8%A6%81%E7%AB%AF%E5%8F%A3%E5%B9%B6%E6%8A%8A%E6%9D%A5%E6%BA%90%20IP%20%E6%94%B6%E7%B4%A7%E3%80%82DMZ%20%E5%92%8C%20UPnP%20%E9%83%BD%E5%B1%9E%E4%BA%8E%E6%8A%8A%E6%96%B9%E4%BE%BF%E6%94%BE%E5%9C%A8%E5%AE%89%E5%85%A8%E4%B9%8B%E5%89%8D%E7%9A%84%E5%81%9A%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">公司想对外发布一台内部测试站，最稳的做法是哪一个？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%9B%BA%E5%AE%9A%E5%9C%B0%E5%9D%80%E8%AE%A9%E6%98%A0%E5%B0%84%E4%B8%8D%E4%BC%9A%E6%8C%87%E9%94%99%E6%9C%BA%E5%99%A8%EF%BC%8C%E9%9A%94%E7%A6%BB%20VLAN%20%E6%8A%8A%E8%A2%AB%E6%9A%B4%E9%9C%B2%E4%B8%BB%E6%9C%BA%E7%9A%84%E9%A3%8E%E9%99%A9%E5%85%B3%E5%9C%A8%E5%B0%8F%E8%8C%83%E5%9B%B4%EF%BC%8C%E5%8F%AA%E5%BC%80%E5%BF%85%E8%A6%81%E7%AB%AF%E5%8F%A3%E5%B9%B6%E6%8A%8A%E6%9D%A5%E6%BA%90%E6%94%B6%E7%B4%A7%EF%BC%8C%E6%98%AF%E6%9A%B4%E9%9C%B2%E9%9D%A2%E6%9C%80%E5%B0%8F%E7%9A%84%E7%BB%84%E5%90%88%E3%80%82">
+        <span class="k">A</span>
+        <span>给这台机器在 DHCP 里做保留固定地址，单独放一个隔离 VLAN，只手工映射必要的 8080 → 80，并把来源限制在必要时段与必要网段</span>
+      </button><button class="opt" data-ok="0" data-why="DMZ%20%E4%B8%BB%E6%9C%BA%E7%AD%89%E4%BA%8E%E6%95%B4%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E5%85%AC%E7%BD%91%EF%BC%8C%E8%BF%9E%E7%AE%A1%E7%90%86%E7%AB%AF%E5%8F%A3%E3%80%81SSH%E3%80%81%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%80%E8%B5%B7%E6%9A%B4%E9%9C%B2%EF%BC%9B%E7%9C%81%E7%9A%84%E9%82%A3%E7%82%B9%E9%85%8D%E7%BD%AE%E4%BE%BF%E5%88%A9%E8%BF%9C%E4%B8%8D%E5%80%BC%E5%BE%97%E8%BF%99%E4%B8%AA%E9%A3%8E%E9%99%A9%E3%80%82">
+        <span class="k">B</span>
+        <span>把内网这台机器设成 DMZ 主机，所有端口都转发进去，以后加服务方便</span>
+      </button><button class="opt" data-ok="0" data-why="UPnP%20%E4%BC%9A%E6%8A%8A%E5%BC%80%E7%AB%AF%E5%8F%A3%E7%9A%84%E6%9D%83%E5%8A%9B%E4%BA%A4%E7%BB%99%E7%A8%8B%E5%BA%8F%E6%9C%AC%E8%BA%AB%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E5%90%8E%E6%97%A0%E6%B3%95%E8%BF%BD%E6%BA%AF%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E6%9D%A5%E6%BA%90%E9%99%90%E5%88%B6%EF%BC%8C%E6%AD%A3%E5%A5%BD%E8%BF%9D%E5%8F%8D%E2%80%9C%E6%9C%80%E5%B0%8F%E6%9A%B4%E9%9C%B2%E9%9D%A2%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>在路由器上打开 UPnP，让这台机器上的程序自己申请需要的端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%85%E7%BD%91%E4%B8%BB%E6%9C%BA%E9%85%8D%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E4%B8%8D%E4%BD%86%E4%B8%8D%E8%A7%A3%E5%86%B3%E8%B7%AF%E7%94%B1%E9%97%AE%E9%A2%98%EF%BC%88%E8%BF%90%E8%90%A5%E5%95%86%E4%B8%8D%E4%BC%9A%E6%8A%8A%E6%95%B4%E4%B8%AA%E5%85%AC%E7%BD%91%E6%AE%B5%E8%B7%AF%E7%94%B1%E7%BB%99%E4%BD%A0%EF%BC%89%EF%BC%8C%E8%BF%98%E4%BC%9A%E8%AE%A9%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%8F%8C%E5%90%91%E4%B8%8A%E7%BD%91%E6%9A%B4%E9%9C%B2%EF%BC%8C%E4%B8%94%E5%9C%B0%E5%9D%80%E5%86%B2%E7%AA%81%E9%A3%8E%E9%99%A9%E6%9E%81%E5%A4%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>把它的内网地址直接改成公网段的地址，绕开 NAT</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22DNAT%22%2C%22dnat%22%2C%22Dnat%22%5D" data-explain="DNAT%EF%BC%88Destination%20NAT%EF%BC%89%E6%94%B9%E7%9A%84%E6%98%AF%E7%9B%AE%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E8%83%BD%E6%94%BE%E5%9C%A8%20PREROUTING%EF%BC%88%E8%BF%9B%E6%9D%A5%E7%9A%84%E5%8C%85%E8%BF%98%E6%B2%A1%E5%86%B3%E5%AE%9A%E5%8E%BB%E5%93%AA%EF%BC%89%E6%88%96%20OUTPUT%EF%BC%88%E6%9C%AC%E6%9C%BA%E8%87%AA%E5%B7%B1%E5%8F%91%E5%87%BA%E7%9A%84%E5%8C%85%EF%BC%89%E9%87%8C%E3%80%82--to-destination%20%E5%90%8E%E9%9D%A2%E5%86%99%E5%86%85%E7%BD%91%E7%9B%AE%E6%A0%87%E5%9C%B0%E5%9D%80%E5%92%8C%E7%AB%AF%E5%8F%A3%E3%80%82%E6%94%B9%E5%AE%8C%E8%BF%98%E8%A6%81%E4%BF%9D%E8%AF%81%20FORWARD%20%E9%93%BE%E6%94%BE%E8%A1%8C%E8%BF%99%E6%9D%A1%E8%BD%AC%E5%8F%91%EF%BC%8C%E4%BB%A5%E5%8F%8A%E5%9B%9E%E7%A8%8B%E5%81%9A%20SNAT%2FMASQUERADE%EF%BC%8C%E5%90%A6%E5%88%99%E5%8C%85%E8%83%BD%E8%BF%9B%E5%8E%BB%E4%BD%86%E5%9B%9E%E4%B8%8D%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把公网 8080 的 TCP 请求转到内网 10.20.0.57:80。补全 nat 表里要用的目标。</div>
+  <pre class="ex-code"><code>sudo iptables -t nat -A PREROUTING -i eth0 -p tcp --dport 8080 -j ____ --to-destination 10.20.0.57:80</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>改目的地址的那个 target，和改源地址的 SNAT 正好是一对。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="POSTROUTING%20%E6%98%AF%E5%8C%85%E5%B7%B2%E7%BB%8F%E5%86%B3%E5%AE%9A%E4%BB%8E%E6%9F%90%E5%BC%A0%E7%BD%91%E5%8D%A1%E5%87%BA%E5%8E%BB%E4%B9%8B%E5%90%8E%E7%9A%84%E9%82%A3%E4%B8%80%E6%AD%A5%EF%BC%8C%E9%82%A3%E6%97%B6%E5%80%99%E6%94%B9%E7%9B%AE%E7%9A%84%E5%9C%B0%E5%9D%80%E5%B7%B2%E7%BB%8F%E6%B2%A1%E6%9C%89%E6%84%8F%E4%B9%89%E4%BA%86%E2%80%94%E2%80%94%E8%B7%AF%E7%94%B1%E6%97%A9%E5%81%9A%E5%AE%8C%E4%BA%86%E3%80%82DNAT%20%E5%BF%85%E9%A1%BB%E6%94%BE%E5%9C%A8%20PREROUTING%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E8%BF%98%E8%A1%A5%E4%BA%86%20-i%20eth0%EF%BC%8C%E6%8A%8A%E2%80%9C%E4%BB%8E%E5%93%AA%E5%BC%A0%E7%BD%91%E5%8D%A1%E8%BF%9B%E6%9D%A5%E2%80%9D%E9%99%90%E5%AE%9A%E4%BD%8F%EF%BC%8C%E5%85%8D%E5%BE%97%E6%9C%AC%E6%9C%BA%E8%87%AA%E5%B7%B1%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E6%B5%81%E9%87%8F%E4%B9%9F%E5%91%BD%E4%B8%AD%E6%98%A0%E5%B0%84%EF%BC%8C%E7%BB%95%E6%88%90%E4%B8%80%E4%B8%AA%E7%8E%AF%E3%80%82%E8%AE%B0%E4%BD%8F%E6%96%B9%E5%90%91%E5%AF%B9%E7%85%A7%EF%BC%9APREROUTING%20%E6%94%B9%E7%9B%AE%E7%9A%84%EF%BC%88%E8%BF%9B%E6%9D%A5%EF%BC%89%E3%80%81POSTROUTING%20%E6%94%B9%E6%BA%90%EF%BC%88%E5%87%BA%E5%8E%BB%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条想做端口映射的命令直接报错，日志里是 DNAT target only valid in PREROUTING and OUTPUT chains。改好它。</div>
+  <pre class="ex-code"><code>sudo iptables -t nat -A POSTROUTING -p tcp --dport 8080 -j DNAT --to-destination 10.20.0.57:80</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo iptables -t nat -A PREROUTING -i eth0 -p tcp --dport 8080 -j DNAT --to-destination 10.20.0.57:80</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>排障：拿不到地址、外面连不进来，各查哪几处</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh · 从服务器日志看一次完整握手</span></div>
+    <pre class="code"><code>sudo journalctl -u dnsmasq --no-pager -n 4</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Jan 14 09:20:41 gw dnsmasq-dhcp[812]: DHCPDISCOVER(eth1) 52:54:00:1f:2a:9c
+Jan 14 09:20:41 gw dnsmasq-dhcp[812]: DHCPOFFER(eth1) 10.20.0.57 52:54:00:1f:2a:9c
+Jan 14 09:20:41 gw dnsmasq-dhcp[812]: DHCPREQUEST(eth1) 10.20.0.57 52:54:00:1f:2a:9c
+Jan 14 09:20:41 gw dnsmasq-dhcp[812]: DHCPACK(eth1) 10.20.0.57 52:54:00:1f:2a:9c laptop-57</code></div>
+  </div></div>
+  
+  <p class="prose">这一节把前面四节拧成两条排障路径。第一个高频故障是“这台机器上不了网，而且地址看着很怪”。第二个是“服务配好了，外面连不进来”。两条路查的位置完全不同，先分清是哪一类，能省一大半时间。</p>
+    <p class="prose">拿不到地址时，先看 ip -4 addr show 里出现的是不是 169.254.x.x。这一段叫 APIPA（Automatic Private IP Addressing，自动私有地址）：客户端找不到 DHCP 服务器时自己编一个，特点是只能跟同网段里同样倒霉的机器说话，网关一个都通不了。看到 169.254 就不要再查 DNS、不要重装浏览器，问题在“没拿到地址”这一层。</p>
+    <p class="prose">顺着“没拿到”往下查五处：① 链路——网线插没插、Wi-Fi 关联上没、交换机口是不是划到了对的 VLAN；② 服务在不在听——sudo ss -ulnp | grep ':67' 要能看到 0.0.0.0:67；③ 服务器日志——池子满了会明说没地址可发，网段没配置会报“收到来自没有地址的网段的请求”；④ 防火墙有没有拦 UDP 68 和广播；⑤ 跨网段的话，中继配了没有。</p>
+    <p class="prose">dnsmasq 的日志是最快的证据，四步一步步按时间排着：DISCOVER、OFFER、REQUEST、ACK。缺哪一步就卡在哪一步——只有 DISCOVER 没有 OFFER，说明服务器没收到（链路、VLAN、防火墙）或者收到了却没地址可发（池子耗尽）；有 OFFER 没有 REQUEST，八成是客户端收到了别的服务器更好的 Offer，或者在用静态配置。</p>
+    <p class="prose">还有一种脏情况：局域网里有人私接了路由器当 DHCP，两台设备都在回 Offer，这就是 rogue DHCP（野 DHCP 服务器）。后果比“拿不到地址”严重得多——客户端的网关和 DNS 被指向陌生设备，等于整个网络的流量被劫持。抓包一看就能发现两个不同的服务器地址都在发 Offer。正规对策是交换机上开 DHCP snooping（只允许指定的信任端口发 DHCP 回应），而不是靠人去找那个路由器。</p>
+    <p class="prose">外面连不进来，从里往外一层层验，六步：① 内网自测 curl -I http://10.20.0.57:80，确认服务活着；② ss -ltn | grep ':80' 看监听地址是 0.0.0.0 还是 127.0.0.1；③ 主机防火墙（ufw status 或 iptables -S）有没有放行；④ 路由器映射规则在不在、计数器是不是 0（0 说明包根本没到这条规则）；⑤ conntrack 里有没有出现对应的 DNAT 流；⑥ 从公网侧测（用手机流量或外面主机 nc -vz），并留意运营商可能封了 80/443。</p>
+    <p class="prose">两条容易混的经验：能 ping 通公网 IP 不代表映射配通了（ping 走 ICMP，映射大多是 TCP）；能访问别人的网站不代表别人能访问你的服务（出站和入站是两个方向，规则是分开写的）。所以证据要分方向拿，别用一条输出证明两件相反的事。</p>
+    <p class="prose">记录方式还是老规矩，一张表：现象、命令、输出摘要、结论。看到 169.254 就写“地址未获取，排除 DNS”；看到 127.0.0.1:80 就写“服务只绑回环，映射不通的原因锁定在监听地址”。这份表就是交给主管的东西，也是下次同类故障的检查清单。</p>
+    <p class="prose">边界：抓包和端口测试只对自己管理的设备、或有书面授权的环境做；对生产网关的任何改动都走变更流程，先留回滚方案。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>169.254.x.x 是 APIPA 自配地址，意味着没拿到 DHCP 地址，先查链路、67 端口、池子和中继，不要查 DNS</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>服务器日志里 DISCOVER/OFFER/REQUEST/ACK 缺哪一步，就说明卡在哪一步</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>两台设备同时回 Offer 就是 rogue DHCP，客户端网关和 DNS 会被劫持，对策是交换机 DHCP snooping</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>端口映射不通按六步从里往外验：内网自测、监听地址、主机防火墙、映射计数器、conntrack、公网侧测试</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ping 通不等于映射通（ICMP 与 TCP 是两回事），出站通不等于入站通</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E6%89%93%E5%8D%B0%201%EF%BC%8C%E8%AF%B4%E6%98%8E%20eth0%20%E4%B8%8A%E7%A1%AE%E5%AE%9E%E6%9C%89%E4%B8%80%E4%B8%AA%20169.254%20%E5%BC%80%E5%A4%B4%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E6%B2%A1%E6%8B%BF%E5%88%B0%20DHCP%20%E5%9C%B0%E5%9D%80%E3%80%81%E8%87%AA%E5%B7%B1%E7%BC%96%E4%BA%86%E4%B8%80%E4%B8%AA%E3%80%82%E8%BF%99%E6%97%B6%E7%BD%91%E5%85%B3%E4%B8%80%E5%AE%9A%E4%B8%8D%E9%80%9A%EF%BC%8CDNS%20%E6%9B%B4%E8%B0%88%E4%B8%8D%E4%B8%8A%EF%BC%9B%E6%AD%A3%E7%A1%AE%E7%9A%84%E4%B8%8B%E4%B8%80%E6%AD%A5%E6%98%AF%E6%9F%A5%E9%93%BE%E8%B7%AF%E3%80%81%E6%9F%A5%20ss%20-ulnp%20%E9%87%8C%2067%20%E7%AB%AF%E5%8F%A3%E5%9C%A8%E4%B8%8D%E5%9C%A8%E5%90%AC%E3%80%81%E6%9F%A5%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%A5%E5%BF%97%E5%92%8C%E6%B1%A0%E5%AD%90%E4%BD%99%E9%87%8F%E3%80%82%E6%89%93%E5%8D%B0%200%20%E6%89%8D%E8%AF%B4%E6%98%8E%E5%9C%B0%E5%9D%80%E6%98%AF%E6%AD%A3%E5%B8%B8%E6%9D%A5%E7%9A%84%EF%BC%8C%E5%8F%AF%E4%BB%A5%E7%BB%A7%E7%BB%AD%E5%BE%80%E4%B8%8A%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">确认这台机器的地址是不是 APIPA 自配地址。会打印什么数字？</div>
+  <pre class="ex-code"><code>ip -4 addr show eth0 | grep -c 'inet 169.254'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是命中的行数，不是字符数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="DHCPREQUEST" data-explain="%E6%9C%80%E5%90%8E%E4%B8%A4%E8%A1%8C%E6%98%AF%20DHCPREQUEST%E3%80%81DHCPACK%EF%BC%8C%E5%8F%96%E7%AC%AC%E4%B8%80%E8%A1%8C%E5%B0%B1%E6%98%AF%20DHCPREQUEST%E3%80%82%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E5%9C%A8%E6%8E%92%E9%9A%9C%E6%97%B6%E6%98%AF%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%EF%BC%9A%E6%97%A5%E5%BF%97%E9%87%8C%E8%83%BD%E7%9C%8B%E5%88%B0%20DISCOVER%20%E5%92%8C%20OFFER%EF%BC%8C%E5%8D%B4%E5%A7%8B%E7%BB%88%E6%B2%A1%E6%9C%89%E5%90%8E%E9%9D%A2%E7%9A%84%20REQUEST%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%B2%A1%E6%9C%89%E6%8E%A5%E5%8F%97%E8%BF%99%E4%B8%AA%20Offer%EF%BC%88%E5%8F%AF%E8%83%BD%E6%94%B6%E5%88%B0%E4%BA%86%E5%88%AB%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%9B%B4%E5%A5%BD%E7%9A%84%E6%9D%A1%E4%BB%B6%EF%BC%8C%E6%88%96%E8%80%85%E5%AE%83%E6%9C%AC%E8%BA%AB%E6%98%AF%E9%9D%99%E6%80%81%E9%85%8D%E7%BD%AE%EF%BC%89%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E2%80%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%B2%A1%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E8%80%8C%E5%9C%A8%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%B2%A1%E9%80%89%E4%BD%A0%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按 DORA 顺序排好的四行，只取倒数第二行。会打印哪个名字？</div>
+  <pre class="ex-code"><code>printf '%s\n' DHCPDISCOVER DHCPOFFER DHCPREQUEST DHCPACK | tail -n 2 | head -n 1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>tail -n 2 取最后两行，再 head -n 1 取这两行里的第一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="APIPA%20%E5%9C%B0%E5%9D%80%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%8E%92%E9%99%A4%E4%BA%86%E2%80%9CDNS%20%E5%9D%8F%E4%BA%86%E2%80%9D%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%9D%8F%E4%BA%86%E2%80%9D%EF%BC%8C%E6%8C%87%E5%90%91%E2%80%9CDHCP%20%E8%BF%99%E4%B8%80%E5%B1%82%E6%B2%A1%E6%88%90%E2%80%9D%E3%80%82%E9%93%BE%E8%B7%AF%E3%80%81VLAN%E3%80%81%E6%9C%8D%E5%8A%A1%E5%99%A8%2067%20%E7%AB%AF%E5%8F%A3%E3%80%81%E6%B1%A0%E5%AD%90%E4%BD%99%E9%87%8F%E3%80%81%E4%B8%AD%E7%BB%A7%EF%BC%8C%E8%BF%99%E4%BA%94%E5%A4%84%E6%8C%89%E9%A1%BA%E5%BA%8F%E6%9F%A5%EF%BC%8C%E6%AF%8F%E4%B8%80%E5%A4%84%E7%9A%84%E6%A3%80%E6%9F%A5%E9%83%BD%E6%98%AF%E4%B8%80%E6%9D%A1%E8%83%BD%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E7%9A%84%E8%BE%93%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事的笔记本地址是 169.254.7.42，网关 ping 不通。第一步应该做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="169.254%20%E5%B7%B2%E7%BB%8F%E6%98%AF%E7%BB%93%E8%AE%BA%EF%BC%9A%E5%AE%83%E6%B2%A1%E6%8B%BF%E5%88%B0%E5%9C%B0%E5%9D%80%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%92%E6%9F%A5%E6%96%B9%E5%90%91%E6%98%AF%E2%80%9C%E4%B8%BA%E4%BB%80%E4%B9%88%E6%B2%A1%E6%8B%BF%E5%88%B0%E2%80%9D%EF%BC%8C%E4%BB%8E%E9%93%BE%E8%B7%AF%E5%92%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%A4%E5%A4%B4%E6%9F%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%BB%A7%E7%BB%AD%E5%BE%80%E4%B8%8A%E6%9F%A5%20DNS%20%E6%88%96%E5%BA%94%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>确认这台机器没拿到 DHCP 地址：查链路与 VLAN，再看 DHCP 服务器的 67 端口在不在听、日志里有没有地址可发</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%9E%E5%9C%B0%E5%9D%80%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8CDNS%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%B0%E5%9D%80%E4%BB%8E%E5%93%AA%E6%9D%A5%E7%9A%84%E9%83%BD%E4%B8%8D%E7%9F%A5%E9%81%93%EF%BC%8C%E6%94%B9%20DNS%20%E4%B8%8D%E5%8F%AF%E8%83%BD%E7%94%9F%E6%95%88%EF%BC%9B%E8%BF%99%E6%98%AF%E8%B7%B3%E5%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>先改 DNS 为 8.8.8.8 试试</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E8%87%AA%E5%B7%B1%E7%BC%96%E5%87%BA%20169.254%20%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%AF%B4%E6%98%8E%E7%BD%91%E5%8D%A1%E9%A9%B1%E5%8A%A8%E5%92%8C%E5%8D%8F%E8%AE%AE%E6%A0%88%E6%98%AF%E6%B4%BB%E7%9A%84%EF%BC%8C%E9%87%8D%E8%A3%85%E9%A9%B1%E5%8A%A8%E6%98%AF%E6%8B%BF%E5%A4%A7%E9%94%A4%E7%A0%B8%E5%B0%8F%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>先重装网卡驱动</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%8B%E5%8A%A8%E5%A1%AB%E4%B8%80%E4%B8%AA%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E5%9C%A8%E7%94%A8%E7%9A%84%E5%9C%B0%E5%9D%80%E4%BC%9A%E9%80%A0%E6%88%90%20IP%20%E5%86%B2%E7%AA%81%EF%BC%8C%E8%80%8C%E4%B8%94%E7%BB%95%E8%BF%87%E6%A0%B9%E5%9B%A0%E2%80%94%E2%80%94%E4%B8%8B%E6%AC%A1%E6%8D%A2%E4%B8%AA%E4%BA%BA%E3%80%81%E6%8D%A2%E5%8F%B0%E6%9C%BA%E5%99%A8%E8%BF%98%E6%98%AF%E5%90%8C%E6%A0%B7%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>先把这个地址改成 10.20.0.57，手动填上网关</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%86%85%E7%BD%91%E8%AE%BF%E9%97%AE%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E6%97%B6%EF%BC%8C%E5%8C%85%E4%BB%8E%E5%86%85%E7%BD%91%E7%9B%B4%E6%8E%A5%E5%8F%91%E7%BB%99%E5%86%85%E7%BD%91%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%88%E5%9B%A0%E4%B8%BA%E7%9B%AE%E6%A0%87%E5%B0%B1%E5%9C%A8%E5%90%8C%E7%BD%91%E6%AE%B5%EF%BC%89%EF%BC%8C%E5%9B%9E%E6%9D%A5%E7%9A%84%E5%8C%85%E4%B9%9F%E7%9B%B4%E6%8E%A5%E5%9B%9E%E5%86%85%E7%BD%91%EF%BC%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E7%BB%8F%E8%BF%87%E5%81%9A%20DNAT%20%E7%9A%84%E9%82%A3%E5%8F%B0%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%BA%90%E5%9C%B0%E5%9D%80%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%81%E8%BF%9E%E6%8E%A5%E5%A4%B1%E8%B4%A5%E3%80%82%E8%A7%A3%E5%86%B3%E5%8A%9E%E6%B3%95%E6%98%AF%E5%BC%80%E5%90%AF%20hairpin%2FNAT%20%E5%9B%9E%E6%B5%81%EF%BC%8C%E6%88%96%E8%80%85%E5%9C%A8%E5%86%85%E7%BD%91%20DNS%20%E9%87%8C%E6%8A%8A%E5%9F%9F%E5%90%8D%E7%9B%B4%E6%8E%A5%E8%A7%A3%E6%9E%90%E6%88%90%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%88split%20DNS%EF%BC%89%EF%BC%8C%E5%90%8E%E8%80%85%E6%9B%B4%E5%B8%B8%E8%A7%81%E4%B9%9F%E6%9B%B4%E7%9C%81%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">路由器的映射配好了，你在公司内网用公网地址访问不通，但外面的同事能正常打开。最可能是什么问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E2%80%9C%E5%A4%96%E9%9D%A2%E8%83%BD%E8%AE%BF%E9%97%AE%E3%80%81%E8%87%AA%E5%B7%B1%E4%BA%BA%E5%8F%8D%E8%80%8C%E4%B8%8D%E8%83%BD%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%E5%8E%9F%E5%9B%A0%EF%BC%9A%E6%98%A0%E5%B0%84%E6%9C%AC%E8%BA%AB%E6%98%AF%E5%A5%BD%E7%9A%84%EF%BC%8C%E7%BC%BA%E7%9A%84%E6%98%AF%E8%AE%A9%E5%86%85%E7%BD%91%E8%AE%BF%E9%97%AE%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E6%97%B6%E4%B9%9F%E8%B5%B0%E4%B8%80%E9%81%8D%E8%BD%AC%E6%8D%A2%EF%BC%88%E6%88%96%E5%85%81%E8%AE%B8%E5%9B%9E%E6%B5%81%EF%BC%89%E3%80%82">
+        <span class="k">A</span>
+        <span>hairpin/NAT 回流没配：内网发往公网地址的包绕回来时没经过做转换的路由器，回程路径不对称</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%96%E9%9D%A2%E7%9A%84%E4%BA%BA%E8%83%BD%E8%AE%BF%E9%97%AE%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%98%A0%E5%B0%84%E6%96%B9%E5%90%91%E5%92%8C%E7%AB%AF%E5%8F%A3%E6%98%AF%E5%AF%B9%E7%9A%84%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%98%A0%E5%B0%84%E9%94%99%E4%BA%86%EF%BC%8C%E5%A4%96%E9%9D%A2%E5%90%8C%E6%A0%B7%E6%89%93%E4%B8%8D%E5%BC%80%E3%80%82">
+        <span class="k">B</span>
+        <span>端口映射写错了，应该把公网端口改成 80</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E9%87%8C%E8%AE%BF%E9%97%AE%E7%9A%84%E6%98%AF%20IP%20%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%B2%A1%E7%BB%8F%E8%BF%87%20DNS%EF%BC%8C%E8%A7%A3%E6%9E%90%E9%94%99%E8%AF%AF%E8%A7%A3%E9%87%8A%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%AA%E7%8E%B0%E8%B1%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>内网 DNS 解析错了，公网地址被解析成内网地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E8%83%BD%EF%BC%8C%E4%BD%86%E8%BF%99%E5%8F%A5%E8%AF%9D%E5%B7%B2%E7%BB%8F%E6%AF%94%E2%80%9Chairpin%20%E6%B2%A1%E9%85%8D%E2%80%9D%E6%9B%B4%E7%BB%95%EF%BC%9B%E8%80%8C%E4%B8%94%E5%A6%82%E6%9E%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%98%B2%E7%81%AB%E5%A2%99%E5%8F%AA%E5%AF%B9%E5%A4%96%E7%BD%91%E5%BC%80%E6%94%BE%EF%BC%8C%E6%97%A5%E5%BF%97%E9%87%8C%E4%BC%9A%E7%9C%8B%E5%88%B0%E5%86%85%E7%BD%91%E6%9D%A5%E6%BA%90%E8%A2%AB%E6%8B%92%EF%BC%8C%E5%85%88%E6%9F%A5%E6%97%A5%E5%BF%97%E5%86%8D%E4%B8%8B%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>服务器上的防火墙只允许外网 IP，拒绝了内网来源</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22tcpdump%22%2C%22TCPDUMP%22%2C%22Tcpdump%22%5D" data-explain="tcpdump%20%E6%8A%93%E5%88%B0%E7%9A%84%E5%9B%9B%E6%9D%A1%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%20DORA%EF%BC%9A0.0.0.0.68%20%3E%20255.255.255.255.67%20%E6%98%AF%20Discover%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%2067%20%3E%20%E5%AE%A2%E6%88%B7%E7%AB%AF%2068%20%E6%98%AF%20Offer%EF%BC%8C%E5%86%8D%E6%9D%A5%E4%B8%80%E6%9D%A1%200.0.0.0.68%20%3E%20%E5%B9%BF%E6%92%AD%E6%98%AF%20Request%EF%BC%8C%E6%9C%80%E5%90%8E%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9B%9E%20ACK%E3%80%82%E7%9C%8B%E8%BF%99%E5%9B%9B%E4%B8%AA%E6%96%B9%E5%90%91%E5%B0%B1%E8%83%BD%E7%A1%AE%E8%AE%A4%E5%9B%9B%E6%AD%A5%E8%B5%B0%E5%AE%8C%E4%BA%86%E6%B2%A1%E6%9C%89%EF%BC%8C%E6%AF%94%E7%8C%9C%E6%97%A5%E5%BF%97%E6%9B%B4%E5%BF%AB%E3%80%82%E6%8A%93%E5%8C%85%E5%8F%AA%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%BD%91%E6%AE%B5%E5%81%9A%EF%BC%8C%E6%96%87%E4%BB%B6%E7%94%A8%E5%AE%8C%E5%88%A0%E9%99%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想亲眼看一次完整的 DORA 四步，抓六个包就停。补全命令名。</div>
+  <pre class="ex-code"><code>sudo ____ -i eth0 -n port 67 or port 68 -c 6</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Linux 上最常用的命令行抓包工具，-c 后面是要抓的包数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%223600%22%5D" data-explain="12%C3%973600%20%E6%98%AF%2043200%20%E7%A7%92%EF%BC%8C%E4%B8%80%E5%8D%8A%E5%B0%B1%E6%98%AF%2021600%20%E7%A7%92%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E7%AC%AC%206%20%E5%B0%8F%E6%97%B6%E3%80%82%E5%88%B0%E8%BF%99%E4%B8%80%E5%88%BB%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%9A%E5%8D%95%E6%92%AD%E5%90%91%E5%8E%9F%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%BB%AD%E7%A7%9F%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%B2%A1%E5%93%8D%E5%BA%94%EF%BC%8C%E5%AE%83%E4%BC%9A%E7%BB%A7%E7%BB%AD%E7%94%A8%E6%97%A7%E5%9C%B0%E5%9D%80%E9%87%8D%E8%AF%95%EF%BC%8C%E4%B8%80%E7%9B%B4%E6%92%91%E5%88%B0%20T2%EF%BC%8887.5%25%EF%BC%8C%E7%AC%AC%2010.5%20%E5%B0%8F%E6%97%B6%EF%BC%89%E6%89%8D%E6%94%B9%E5%B9%BF%E6%92%AD%E6%89%BE%E4%BB%BB%E4%BD%95%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%82%E6%89%80%E4%BB%A5%E5%9C%B0%E5%9D%80%E2%80%9C%E8%83%BD%E7%94%A8%E2%80%9D%E5%92%8C%E2%80%9C%E7%BB%AD%E4%B8%8A%E4%BA%86%E2%80%9D%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%EF%BC%8C%E6%97%A5%E5%BF%97%E9%87%8C%E7%9C%8B%E6%9C%89%E6%B2%A1%E6%9C%89%20ACK%20%E6%89%8D%E4%BD%9C%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">租约是 12 小时，算一下 T1（续租时间点）是多少秒。补全一小时等于多少秒。</div>
+  <pre class="ex-code"><code>echo $((12*____/2))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一小时是 3600 秒；T1 是租期的一半。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-t%20%E5%8F%AA%E5%88%97%20TCP%EF%BC%8C%E8%80%8C%20DHCP%20%E8%B5%B0%E7%9A%84%E6%98%AF%20UDP%EF%BC%8C%E6%89%80%E4%BB%A5%E7%94%A8%20-t%20%E6%9F%A5%2067%20%E7%AB%AF%E5%8F%A3%E6%B0%B8%E8%BF%9C%E6%98%AF%E7%A9%BA%E8%BE%93%E5%87%BA%E2%80%94%E2%80%94%E6%B3%A8%E6%84%8F%E5%AE%83%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E6%98%BE%E7%A4%BA%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BD%93%E6%88%90%E2%80%9C%E6%9C%8D%E5%8A%A1%E6%B2%A1%E8%B5%B7%E2%80%9D%E3%80%82-u%20%E6%89%8D%E5%88%97%20UDP%EF%BC%8C-l%20%E5%8F%AA%E5%88%97%E7%9B%91%E5%90%AC%EF%BC%8C-n%20%E4%B8%8D%E5%81%9A%E5%90%8D%E5%AD%97%E8%A7%A3%E6%9E%90%EF%BC%8C-p%20%E6%98%BE%E7%A4%BA%E8%BF%9B%E7%A8%8B%E3%80%82%E6%8D%A2%E6%88%90%20-ulnp%20%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%20dnsmasq%20%E7%9A%84%200.0.0.0%3A67%E3%80%82%E6%9F%A5%E7%AB%AF%E5%8F%A3%E5%89%8D%E5%85%88%E6%83%B3%E6%B8%85%E6%A5%9A%E5%8D%8F%E8%AE%AE%EF%BC%8C%E6%98%AF%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%95%99%E7%9A%84%E6%9C%80%E5%AE%9E%E7%94%A8%E7%9A%84%E4%B8%80%E8%AF%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认 DHCP 服务在不在听，这条命令什么都搜不到，于是误判成“服务没启动”。改好它。</div>
+  <pre class="ex-code"><code>sudo ss -tlnp | grep ':67'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ss -ulnp | grep ':67'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="155" data-explain="254%20%E5%87%8F%20100%20%E6%98%AF%20154%EF%BC%8C%E5%8A%A0%201%20%E5%BE%97%20155%E3%80%82%E8%AE%BF%E5%AE%A2%E8%AE%BE%E5%A4%87%E6%B5%81%E5%8A%A8%E6%80%A7%E5%A4%A7%E3%80%81%E5%8D%95%E6%AC%A1%E5%9C%A8%E7%BA%BF%E6%97%B6%E9%97%B4%E7%9F%AD%EF%BC%8C%E6%B1%A0%E5%AD%90%E8%A6%81%E6%8C%89%E2%80%9C%E5%B3%B0%E5%80%BC%E4%BA%BA%E6%95%B0%E2%80%9D%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%91%98%E5%B7%A5%E6%80%BB%E6%95%B0%E2%80%9D%E7%AE%97%EF%BC%8C%E8%BF%98%E8%A6%81%E7%95%99%E5%87%BA%E4%BD%99%E9%87%8F%E2%80%94%E2%80%94%E5%BC%80%E4%BC%9A%E6%97%B6%E4%B8%80%E6%AC%A1%E6%9D%A5%E4%B8%89%E5%8D%81%E4%B8%AA%E4%BA%BA%E7%9A%84%E5%9C%BA%E6%99%AF%EF%BC%8C%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E6%8A%8A%E6%B1%A0%E5%AD%90%E6%89%93%E6%BB%A1%E7%9A%84%E6%97%B6%E5%88%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">访客网段的池子从 10.20.30.100 划到 10.20.30.254，一共多少个地址？</div>
+  <pre class="ex-code"><code>echo $((254-100+1))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>端点都算进去，减完要 +1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="10.20.0.57" data-explain="%E5%8F%AA%E6%9C%89%2010.20.0.57%20%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AE%B5%E6%98%AF%2010%EF%BC%8C%E5%8F%A6%E5%A4%96%E4%B8%A4%E4%B8%AA%E7%AC%AC%E4%B8%80%E6%AE%B5%E5%88%86%E5%88%AB%E6%98%AF%20203%20%E5%92%8C%20172%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%9C%A8%E5%81%9A%E5%9C%B0%E5%9D%80%E5%8F%B0%E8%B4%A6%E6%97%B6%E5%BE%88%E5%AE%9E%E7%94%A8%EF%BC%9A%E6%8A%8A%E4%B8%80%E4%BB%BD%E6%B7%B7%E6%9D%82%E7%9A%84%E5%9C%B0%E5%9D%80%E6%B8%85%E5%8D%95%E6%8C%89%E7%BD%91%E6%AE%B5%E7%AD%9B%E5%BC%80%EF%BC%8C%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E5%93%AA%E4%BA%9B%E5%9C%B0%E5%9D%80%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%B1%9E%E4%BA%8E%E8%BF%99%E4%B8%AA%E7%BD%91%E6%AE%B5%EF%BC%88%E6%AF%94%E5%A6%82%E8%AF%AF%E9%85%8D%E7%9A%84%20192.168%20%E5%9C%B0%E5%9D%80%E6%B7%B7%E5%9C%A8%2010.20%20%E7%9A%84%E6%B8%85%E5%8D%95%E9%87%8C%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从三行地址里只留下第一段是 10 的那一行。会打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 10.20.0.57 203.0.113.10 172.16.5.9 | awk -F. '$1==10'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-F. 表示以点分列，$1==10 判断第一段是不是 10。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="37800" data-explain="43200%20%E7%A7%92%E7%9A%84%207%2F8%20%E6%98%AF%2037800%20%E7%A7%92%EF%BC%8C%E5%8D%B3%E7%AC%AC%2010.5%20%E5%B0%8F%E6%97%B6%E3%80%82%E6%97%B6%E9%97%B4%E7%BA%BF%E6%98%AF%EF%BC%9A%E7%AC%AC%206%20%E5%B0%8F%E6%97%B6%EF%BC%8821600%20%E7%A7%92%EF%BC%89%E5%8D%95%E6%92%AD%E7%BB%AD%E7%A7%9F%EF%BC%8C%E7%AC%AC%2010.5%20%E5%B0%8F%E6%97%B6%EF%BC%8837800%20%E7%A7%92%EF%BC%89%E8%BD%AC%E5%B9%BF%E6%92%AD%E6%89%BE%E4%BB%BB%E4%BD%95%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E7%AC%AC%2012%20%E5%B0%8F%E6%97%B6%EF%BC%8843200%20%E7%A7%92%EF%BC%89%E7%A7%9F%E7%BA%A6%E5%BD%BB%E5%BA%95%E5%88%B0%E6%9C%9F%E5%BF%85%E9%A1%BB%E9%87%8D%E6%96%B0%E8%B5%B0%20DORA%E3%80%82%E6%8E%92%E9%9A%9C%E6%97%B6%E8%83%BD%E6%8A%8A%E6%97%A5%E5%BF%97%E6%97%B6%E9%97%B4%E5%AF%B9%E4%B8%8A%E8%BF%99%E4%B8%89%E4%B8%AA%E7%82%B9%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%88%A4%E6%96%AD%E5%AE%83%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%BB%AD%E7%A7%9F%E8%BF%98%E6%98%AF%E5%B7%B2%E7%BB%8F%E6%8E%89%E5%88%B0%E9%87%8D%E6%96%B0%E8%8E%B7%E5%8F%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">12 小时的租约，T2（转广播重新绑定的时间点）是多少秒？</div>
+  <pre class="ex-code"><code>echo $((12*3600*7/8))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>T2 是租期的 87.5%，也就是 7/8。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E4%B8%8D%E6%98%AF%E2%80%9C%E9%87%8D%E8%A6%81%E4%B8%8D%E9%87%8D%E8%A6%81%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E5%9C%B0%E5%9D%80%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E5%86%99%E8%BF%9B%E5%88%AB%E5%A4%84%E7%9A%84%E9%85%8D%E7%BD%AE%E2%80%9D%E3%80%82%E7%BD%91%E5%85%B3%E5%9C%B0%E5%9D%80%E5%86%99%E5%9C%A8%E6%AF%8F%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%9A%84%E7%BD%91%E5%85%B3%E5%AD%97%E6%AE%B5%E9%87%8C%EF%BC%8C%E6%98%A0%E5%B0%84%E7%9B%AE%E6%A0%87%E5%86%99%E5%9C%A8%E8%B7%AF%E7%94%B1%E5%99%A8%E8%A7%84%E5%88%99%E9%87%8C%EF%BC%8C%E6%89%93%E5%8D%B0%E6%9C%BA%E5%9C%B0%E5%9D%80%E5%86%99%E5%9C%A8%E6%AF%8F%E5%8F%B0%E7%94%B5%E8%84%91%E7%9A%84%E6%89%93%E5%8D%B0%E9%98%9F%E5%88%97%E9%87%8C%E2%80%94%E2%80%94%E8%BF%99%E4%BA%9B%E5%9C%B0%E6%96%B9%E9%83%BD%E4%B8%8D%E6%96%B9%E4%BE%BF%E8%B7%9F%E7%9D%80%E5%8F%98%EF%BC%8C%E6%89%80%E4%BB%A5%E5%9C%B0%E5%9D%80%E5%BF%85%E9%A1%BB%E7%A8%B3%E3%80%82%E7%AC%94%E8%AE%B0%E6%9C%AC%E5%92%8C%E8%AE%BF%E5%AE%A2%E8%AE%BE%E5%A4%87%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%E5%A4%96%E9%83%A8%E4%BE%9D%E8%B5%96%EF%BC%8C%E4%BA%A4%E7%BB%99%E6%B1%A0%E5%AD%90%E8%87%AA%E5%8A%A8%E5%8F%91%E6%9C%80%E7%9C%81%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给一个网段做 DHCP 规划，下面哪些设备最适合放进保留段、并且理由最充分？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E4%BA%9B%E8%AE%BE%E5%A4%87%E7%9A%84%E5%85%B1%E5%90%8C%E7%82%B9%E6%98%AF%E2%80%9C%E5%9C%B0%E5%9D%80%E6%98%AF%E5%88%AB%E4%BA%BA%E7%9A%84%E9%85%8D%E7%BD%AE%E9%A1%B9%E2%80%9D%EF%BC%9A%E7%BD%91%E5%85%B3%E5%86%99%E5%9C%A8%E5%90%84%E6%9C%BA%E5%99%A8%E7%9A%84%E7%BD%91%E5%85%B3%E5%AD%97%E6%AE%B5%E9%87%8C%E3%80%81%E6%98%A0%E5%B0%84%E7%9B%AE%E6%A0%87%E5%86%99%E5%9C%A8%E8%B7%AF%E7%94%B1%E5%99%A8%E9%87%8C%E3%80%81%E6%89%93%E5%8D%B0%E6%9C%BA%E5%9C%B0%E5%9D%80%E5%86%99%E5%9C%A8%E6%AF%8F%E5%8F%B0%E7%94%B5%E8%84%91%E7%9A%84%E6%89%93%E5%8D%B0%E9%98%9F%E5%88%97%E9%87%8C%EF%BC%8C%E5%9C%B0%E5%9D%80%E4%B8%80%E5%8F%98%E5%B0%B1%E8%A6%81%E6%8C%A8%E4%B8%AA%E6%94%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>网关、交换机管理地址、服务器、打印机、AP、摄像头，以及任何以后要做端口映射的主机——它们要么被全网依赖，要么地址一变功能就失效</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AC%94%E8%AE%B0%E6%9C%AC%E6%98%AF%E6%B5%81%E5%8A%A8%E8%AE%BE%E5%A4%87%EF%BC%8C%E6%8D%A2%E4%BD%8D%E7%BD%AE%E3%80%81%E6%8D%A2%E4%BA%BA%E3%80%81%E5%A4%9A%E4%BA%BA%E5%85%B1%E7%94%A8%E5%BE%88%E5%B8%B8%E8%A7%81%EF%BC%8C%E5%9B%BA%E5%AE%9A%E5%9C%B0%E5%9D%80%E6%97%A2%E6%B5%AA%E8%B4%B9%E6%B1%A0%E5%AD%90%E5%8F%88%E6%AF%AB%E6%97%A0%E5%BF%85%E8%A6%81%EF%BC%9B%E5%AE%83%E4%BB%AC%E6%AD%A3%E6%98%AF%E6%B1%A0%E5%AD%90%E8%A6%81%E6%9C%8D%E5%8A%A1%E7%9A%84%E5%AF%B9%E8%B1%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>所有员工笔记本，因为笔记本最常用，应该优先保证拿到固定地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AE%BF%E5%AE%A2%E8%AE%BE%E5%A4%87%E6%81%B0%E6%81%B0%E6%9C%80%E4%B8%8D%E9%9C%80%E8%A6%81%E5%9B%BA%E5%AE%9A%EF%BC%8C%E8%80%8C%E4%B8%94%E5%BA%94%E8%AF%A5%E6%94%BE%E5%9C%A8%E5%8D%95%E7%8B%AC%E7%BD%91%E6%AE%B5%E3%80%81%E7%9F%AD%E7%A7%9F%E6%9C%9F%EF%BC%8C%E7%94%A8%E5%AE%8C%E5%B0%B1%E5%9B%9E%E6%94%B6%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">C</span>
+        <span>访客手机，因为它们连上来就要马上能用</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%A8%E4%BF%9D%E7%95%99%E7%AD%89%E4%BA%8E%E6%94%BE%E5%BC%83%20DHCP%20%E7%9A%84%E6%A0%B8%E5%BF%83%E4%BB%B7%E5%80%BC%EF%BC%88%E8%87%AA%E5%8A%A8%E5%88%86%E9%85%8D%E3%80%81%E5%9C%B0%E5%9D%80%E5%9B%9E%E6%94%B6%EF%BC%89%EF%BC%8C%E8%AE%BE%E5%A4%87%E4%B8%80%E5%A4%9A%E5%B0%B1%E5%8F%98%E6%88%90%E4%B8%80%E5%BC%A0%E6%89%8B%E5%B7%A5%E7%BB%B4%E6%8A%A4%E7%9A%84%E5%B7%A8%E5%9E%8B%E8%A1%A8%EF%BC%8C%E6%AF%94%E9%9D%99%E6%80%81%E9%85%8D%E7%BD%AE%E8%BF%98%E7%B4%AF%E3%80%82">
+        <span class="k">D</span>
+        <span>所有设备都放保留段，这样最整齐也最好管</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="T1%20%E7%9A%84%E8%AE%BE%E8%AE%A1%E6%98%AF%E6%8A%8A%E7%BB%AD%E7%A7%9F%E6%91%8A%E5%9C%A8%E7%A7%9F%E6%9C%9F%E7%9A%84%E5%90%8E%E5%8D%8A%E6%AE%B5%EF%BC%9A%E5%85%88%E5%8D%95%E6%92%AD%E6%89%BE%E5%8E%9F%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%88%E6%9C%80%E7%9C%81%E4%BA%8B%E3%80%81%E8%83%BD%E4%BF%9D%E6%8C%81%E5%9C%B0%E5%9D%80%E4%B8%8D%E5%8F%98%EF%BC%89%EF%BC%8C%E5%A4%B1%E8%B4%A5%E5%86%8D%E5%9C%A8%20T2%20%E8%BD%AC%E5%B9%BF%E6%92%AD%E6%89%BE%E4%BB%BB%E4%BD%95%E4%B8%80%E5%8F%B0%EF%BC%88%E4%BF%9D%E4%BD%8F%E8%BF%9E%E9%80%9A%E6%80%A7%EF%BC%89%EF%BC%8C%E5%AE%9E%E5%9C%A8%E4%B8%8D%E8%A1%8C%E6%89%8D%E9%87%8D%E6%96%B0%E8%B5%B0%20DORA%E3%80%82%E8%BF%99%E4%B8%AA%E6%B8%90%E8%BF%9B%E8%AE%BE%E8%AE%A1%E8%AE%A9%E2%80%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9F%AD%E6%9A%82%E4%B8%8D%E5%8F%AF%E7%94%A8%E2%80%9D%E4%B8%8D%E4%BC%9A%E7%AB%8B%E5%88%BB%E5%AF%BC%E8%87%B4%E5%A4%A7%E9%9D%A2%E7%A7%AF%E6%96%AD%E7%BD%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份 12 小时的租约，客户端在第 6 小时零 5 分做了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="T1%20%E4%B8%80%E5%88%B0%E5%B0%B1%E5%8D%95%E6%92%AD%E7%BB%AD%E7%A7%9F%EF%BC%8C%E8%BF%99%E6%98%AF%E6%AD%A3%E5%B8%B8%E8%B7%AF%E5%BE%84%EF%BC%9B%E5%A4%B1%E8%B4%A5%E4%B9%9F%E4%B8%8D%E6%98%AF%E7%AB%8B%E5%88%BB%E6%94%BE%E5%BC%83%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%80%8C%E6%98%AF%E7%95%99%E5%87%BA%E5%88%B0%2087.5%25%20%E7%9A%84%E7%BC%93%E5%86%B2%E6%97%B6%E9%97%B4%E7%BB%A7%E7%BB%AD%E5%B0%9D%E8%AF%95%E3%80%82">
+        <span class="k">A</span>
+        <span>向原来那台 DHCP 服务器单播发续租请求；服务器回 ACK 就继续用这个地址并重新计时，没回应就继续重试直到 T2</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E7%A7%9F%E7%BA%A6%E5%BD%BB%E5%BA%95%E5%88%B0%E6%9C%9F%E4%B9%8B%E5%90%8E%E6%89%8D%E5%81%9A%E7%9A%84%E4%BA%8B%E3%80%82T1%20%E5%8F%AA%E6%98%AF%E7%BB%AD%E7%A7%9F%E8%B5%B7%E7%82%B9%EF%BC%8C%E5%9C%B0%E5%9D%80%E8%BF%98%E5%9C%A8%E5%90%88%E6%B3%95%E4%BD%BF%E7%94%A8%E6%9C%9F%E5%86%85%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻放弃地址，重新发 Discover 走一遍 DORA</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B9%BF%E6%92%AD%E9%87%8D%E6%96%B0%E7%BB%91%E5%AE%9A%EF%BC%88REBINDING%EF%BC%89%E6%98%AF%20T2%EF%BC%8887.5%25%EF%BC%89%E6%89%8D%E5%BC%80%E5%A7%8B%E7%9A%84%EF%BC%9BT1%20%E9%98%B6%E6%AE%B5%E5%8F%AA%E6%89%BE%E5%8E%9F%E6%9D%A5%E9%82%A3%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>开始向所有 DHCP 服务器广播，寻找新的地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%A0%B7%E4%BC%9A%E4%B8%80%E7%9B%B4%E5%9C%A8%E8%BF%87%E6%9C%9F%E8%BE%B9%E7%BC%98%E6%B8%B8%E8%B5%B0%EF%BC%8C%E4%B8%80%E6%97%A6%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8D%E5%8F%AF%E7%94%A8%E5%B0%B1%E7%9B%B4%E6%8E%A5%E6%96%AD%E7%BD%91%EF%BC%9B%E5%8D%8F%E8%AE%AE%E8%A7%84%E5%AE%9A%20T1%20%E5%B0%B1%E8%A6%81%E4%B8%BB%E5%8A%A8%E7%BB%AD%E7%A7%9F%E3%80%82">
+        <span class="k">D</span>
+        <span>什么都不做，等租约自然到期</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%88%E7%A1%AE%E8%AE%A4%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E5%87%BA%E5%8F%A3%E5%9C%B0%E5%9D%80%E6%98%AF%E4%B8%8D%E6%98%AF%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%82curl%20-s%20https%3A%2F%2Fifconfig.me%2Fip%20%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E7%9A%84%E5%A6%82%E6%9E%9C%E8%90%BD%E5%9C%A8%2010%2F8%E3%80%81172.16%2F12%E3%80%81192.168%2F16%E3%80%81100.64%2F10%20%E8%BF%99%E4%BA%9B%E6%AE%B5%E9%87%8C%EF%BC%8C%E8%AF%B4%E6%98%8E%E4%BD%A0%E8%BF%98%E5%9C%A8%E5%88%AB%E4%BA%BA%E7%9A%84%20NAT%20%E5%90%8E%E9%9D%A2%EF%BC%8C%E6%98%A0%E5%B0%84%E4%BB%8E%E6%A0%B9%E4%B8%8A%E5%81%9A%E4%B8%8D%E4%BA%86%E3%80%82%E8%BF%99%E7%A7%8D%E6%83%85%E5%86%B5%E4%B8%8B%E5%8F%AA%E8%83%BD%E6%8D%A2%E5%A5%97%E9%A4%90%E8%A6%81%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%88%96%E8%80%85%E7%94%A8%E4%B8%AD%E7%BB%A7%2F%E9%9A%A7%E9%81%93%E6%96%B9%E6%A1%88%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%9C%A8%E8%B7%AF%E7%94%B1%E5%99%A8%E4%B8%8A%E5%8F%8D%E5%A4%8D%E6%94%B9%E8%A7%84%E5%88%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">家里宽带想给 NAS 做端口映射，结果路由器上根本没有“端口映射/虚拟服务器”这一项，或者填了也不生效。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="CGNAT%20%E4%B8%8B%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E5%85%B1%E7%94%A8%E4%B8%80%E4%B8%AA%E8%BF%90%E8%90%A5%E5%95%86%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%BD%A0%E8%B7%AF%E7%94%B1%E5%99%A8%E4%B8%8A%E7%9A%84%E2%80%9C%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E2%80%9D%E5%85%B6%E5%AE%9E%E4%B9%9F%E6%98%AF%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%A4%96%E9%9D%A2%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%B3%95%E6%8A%8A%E5%8C%85%E9%80%81%E5%88%B0%E4%BD%A0%E8%BF%99%E9%87%8C%EF%BC%8C%E4%BB%BB%E4%BD%95%E6%98%A0%E5%B0%84%E9%83%BD%E4%B8%8D%E4%BC%9A%E7%94%9F%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>宽带在运营商级 NAT（CGNAT）后面，你拿到的不是公网地址，映射无处落地；先确认出口地址是不是真的公网地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%E6%98%AF%E8%B7%AF%E7%94%B1%E5%99%A8%E4%B8%8A%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E8%B7%9F%20NAS%20%E7%9A%84%E5%9E%8B%E5%8F%B7%E6%97%A0%E5%85%B3%EF%BC%9BNAS%20%E5%8F%AA%E9%9C%80%E8%A6%81%E7%9B%91%E5%90%AC%E7%AB%AF%E5%8F%A3%E5%B0%B1%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>NAS 太旧，不支持端口映射</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A8%E6%80%81%E5%85%AC%E7%BD%91%20IP%20%E4%B9%9F%E8%83%BD%E5%81%9A%E6%98%A0%E5%B0%84%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%9C%B0%E5%9D%80%E4%BC%9A%E5%8F%98%EF%BC%8C%E5%8F%AF%E4%BB%A5%E7%94%A8%20DDNS%20%E8%B7%9F%E8%B8%AA%EF%BC%9B%E5%85%B3%E9%94%AE%E6%98%AF%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E7%A8%B3%E4%B8%8D%E7%A8%B3%E5%AE%9A%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>因为家里没有静态 IP，动态 IP 一定做不了映射</span>
+      </button><button class="opt" data-ok="0" data-why="NAT%20%E5%AF%B9%20TCP%E3%80%81UDP%20%E9%83%BD%E5%81%9A%E8%BD%AC%E6%8D%A2%EF%BC%8C%E6%98%A0%E5%B0%84%E8%A7%84%E5%88%99%E9%87%8C%E4%B9%9F%E6%98%AF%E5%88%86%E5%88%AB%E6%8C%87%E5%AE%9A%E7%9A%84%EF%BC%9B%E5%8D%8F%E8%AE%AE%E4%B8%8D%E6%98%AF%E8%BF%99%E9%87%8C%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 NAT 只支持 TCP，NAS 用的是 UDP</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%89%E5%85%A8%E7%AD%96%E7%95%A5%E8%A6%81%E8%83%BD%E8%90%BD%E5%9C%B0%EF%BC%8C%E9%9D%A0%E7%9A%84%E6%98%AF%E2%80%9C%E9%BB%98%E8%AE%A4%E6%9C%80%E5%B0%8F%20%2B%20%E4%BE%8B%E5%A4%96%E5%8F%AF%E8%BF%BD%E6%BA%AF%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E5%88%80%E5%88%87%E4%B9%9F%E4%B8%8D%E6%98%AF%E5%85%A8%E6%94%BE%E5%BC%80%E3%80%82%E5%85%B3%E9%97%AD%20UPnP%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E4%B8%BA%E4%B8%AA%E5%88%AB%E7%A1%AE%E6%9C%89%E9%9C%80%E8%A6%81%E7%9A%84%E5%BA%94%E7%94%A8%E6%89%8B%E5%B7%A5%E5%86%99%E6%98%A0%E5%B0%84%E3%80%81%E9%99%90%E5%AE%9A%E7%AB%AF%E5%8F%A3%E5%92%8C%E4%B8%BB%E6%9C%BA%E3%80%81%E8%AE%B0%E5%BD%95%E5%8F%98%E6%9B%B4%EF%BC%8C%E6%97%A2%E6%8E%A7%E5%88%B6%E4%BA%86%E6%9A%B4%E9%9C%B2%E9%9D%A2%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E6%8A%8A%E5%91%98%E5%B7%A5%E7%9A%84%E5%AE%9E%E9%99%85%E9%9C%80%E6%B1%82%E6%89%94%E5%9C%A8%E4%B8%80%E8%BE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">公司决定关闭路由器的 UPnP，但又有人抱怨联机游戏和某个下载工具不好用了。最合理的处理方式是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%97%A2%E4%BF%9D%E4%BD%8F%E4%BA%86%E2%80%9C%E8%B0%81%E5%BC%80%E4%BA%86%E4%BB%80%E4%B9%88%E7%AB%AF%E5%8F%A3%E5%8F%AF%E8%BF%BD%E6%BA%AF%E2%80%9D%EF%BC%8C%E5%8F%88%E6%BB%A1%E8%B6%B3%E4%BA%86%E7%9C%9F%E5%AE%9E%E9%9C%80%E6%B1%82%EF%BC%9B%E6%89%8B%E5%B7%A5%E6%98%A0%E5%B0%84%E8%BF%98%E8%83%BD%E9%A1%BA%E6%89%8B%E6%8A%8A%E6%9D%A5%E6%BA%90%E5%92%8C%E7%AB%AF%E5%8F%A3%E6%94%B6%E7%B4%A7%E5%88%B0%E6%9C%80%E5%B0%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>保持默认关闭，针对确实需要的游戏/工具单独手工写映射（限定端口与内网主机），并把这些映射记进变更记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%95%B4%E7%BD%91%E6%89%93%E5%BC%80%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%89%80%E6%9C%89%E5%86%85%E7%BD%91%E8%AE%BE%E5%A4%87%E5%BC%80%E6%B4%9E%E7%9A%84%E6%9D%83%E5%8A%9B%E4%BA%A4%E7%BB%99%E4%BB%BB%E6%84%8F%E7%A8%8B%E5%BA%8F%EF%BC%8C%E6%81%B6%E6%84%8F%E8%BD%AF%E4%BB%B6%E5%92%8C%E6%91%84%E5%83%8F%E5%A4%B4%E6%9A%B4%E9%9C%B2%E7%9A%84%E9%A3%8E%E9%99%A9%E9%87%8D%E6%96%B0%E5%9B%9E%E6%9D%A5%EF%BC%8C%E4%BB%A3%E4%BB%B7%E8%BF%9C%E5%A4%A7%E4%BA%8E%E4%BE%BF%E5%88%A9%E3%80%82">
+        <span class="k">B</span>
+        <span>整网重新打开 UPnP，毕竟员工体验最重要</span>
+      </button><button class="opt" data-ok="0" data-why="DMZ%20%E6%98%AF%E6%8A%8A%E6%95%B4%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E5%85%AC%E7%BD%91%EF%BC%8C%E6%AF%94%E5%BC%80%E4%B8%80%E4%B8%AA%20UPnP%20%E7%AB%AF%E5%8F%A3%E6%9A%B4%E9%9C%B2%E5%BE%97%E5%A4%9A%E5%BE%97%E5%A4%9A%EF%BC%8C%E5%B1%9E%E4%BA%8E%E7%94%A8%E6%9B%B4%E5%A4%A7%E7%9A%84%E9%A3%8E%E9%99%A9%E6%8D%A2%E6%9B%B4%E5%B0%8F%E7%9A%84%E9%BA%BB%E7%83%A6%E3%80%82">
+        <span class="k">C</span>
+        <span>给需要的那台机器配成 DMZ 主机，一劳永逸</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%BC%9A%E6%8A%8A%E9%97%AE%E9%A2%98%E6%8E%A8%E5%88%B0%E5%85%AC%E5%8F%B8%E6%8E%A7%E5%88%B6%E4%B8%8D%E5%88%B0%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8CVPN%20%E6%8E%A5%E5%85%A5%E5%90%8E%E4%B8%80%E6%A0%B7%E5%8F%97%E9%99%90%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E8%AE%B0%E5%BD%95%E5%8F%AF%E6%9F%A5%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%9B%9E%E9%81%BF%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>让员工自己在家里的路由器上开映射，公司不管</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22router%22%2C%22ROUTER%22%2C%22Router%22%5D" data-explain="option%3Arouter%EF%BC%88%E7%AD%89%E4%BB%B7%E4%BA%8E%20option%3A3%EF%BC%89%E5%B0%B1%E6%98%AF%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%E3%80%82%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%9C%A8%20DORA%20%E7%9A%84%20ACK%20%E9%87%8C%E6%94%B6%E5%88%B0%E5%AE%83%EF%BC%8C%E6%89%8D%E4%BC%9A%E6%8A%8A%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E6%8C%87%E5%90%91%2010.20.0.1%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%20ip%20route%20%E9%87%8C%20proto%20dhcp%20%E9%82%A3%E4%B8%80%E8%A1%8C%E7%9A%84%E6%9D%A5%E6%BA%90%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E7%BD%91%E6%AE%B5%E5%BF%85%E9%A1%BB%E4%B8%8B%E5%8F%91%E5%90%8C%E4%B8%80%E4%B8%AA%E7%BD%91%E5%85%B3%EF%BC%8C%E5%A4%9A%E4%B8%AA%20VLAN%20%E5%B0%B1%E8%A6%81%E5%A4%9A%E4%BB%BD%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%81%E9%87%8F%E4%BC%9A%E8%B5%B0%E5%88%B0%E9%94%99%E7%9A%84%E5%87%BA%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让客户端通过 DHCP 自动拿到网关 10.20.0.1。补全 dnsmasq 的选项名。</div>
+  <pre class="ex-code"><code>dhcp-option=option:____,10.20.0.1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>dnsmasq 里网关这个选项叫 router，也可以用数字 3。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22myip.opendns.com%22%5D" data-explain="%E6%9F%A5%E8%AF%A2%20myip.opendns.com%20%E5%BE%97%E5%88%B0%E7%9A%84%E6%98%AF%E2%80%9C%E8%A7%A3%E6%9E%90%E5%99%A8%E7%9C%8B%E5%88%B0%E7%9A%84%E4%BD%A0%E7%9A%84%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20NAT%20%E4%B9%8B%E5%90%8E%E7%9A%84%E5%87%BA%E5%8F%A3%E5%9C%B0%E5%9D%80%E3%80%82%E5%AE%83%E8%B7%9F%20curl%20ifconfig.me%2Fip%20%E6%98%AF%E4%B8%A4%E6%9D%A1%E4%BA%92%E7%9B%B8%E5%8D%B0%E8%AF%81%E7%9A%84%E8%AF%81%E6%8D%AE%EF%BC%9A%E4%B8%80%E4%B8%AA%E8%B5%B0%20DNS%E3%80%81%E4%B8%80%E4%B8%AA%E8%B5%B0%20HTTP%EF%BC%8C%E7%BB%93%E8%AE%BA%E4%B8%80%E8%87%B4%E6%89%8D%E8%AF%B4%E6%98%8E%E5%87%BA%E5%8F%A3%E5%9C%B0%E5%9D%80%E7%A1%AE%E5%AE%9E%E6%98%AF%E9%82%A3%E4%B8%AA%E3%80%82%E8%BF%99%E4%B8%AA%E6%8A%80%E5%B7%A7%E5%9C%A8%E7%A1%AE%E8%AE%A4%E2%80%9C%E5%88%B0%E5%BA%95%E6%9C%89%E6%B2%A1%E6%9C%89%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%88CGNAT%20%E5%88%A4%E6%96%AD%EF%BC%89%E6%97%B6%E7%89%B9%E5%88%AB%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认自己出去的公网地址（不装额外工具，用现成的 dig）。补全查询的名字。</div>
+  <pre class="ex-code"><code>dig +short ____ @resolver1.opendns.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这是 OpenDNS 提供的一个特殊名字，返回发起查询的那台机器的出口地址。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22POSTROUTING%22%2C%22postrouting%22%2C%22Postrouting%22%5D" data-explain="-v%20%E4%BC%9A%E6%89%93%E5%8D%B0%E6%AF%8F%E6%9D%A1%E8%A7%84%E5%88%99%E7%9A%84%E5%8C%85%E6%95%B0%E4%B8%8E%E5%AD%97%E8%8A%82%E6%95%B0%EF%BC%8C%E8%BF%99%E6%98%AF%E5%88%A4%E6%96%AD%E2%80%9C%E8%A7%84%E5%88%99%E5%88%B0%E5%BA%95%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E5%91%BD%E4%B8%AD%E2%80%9D%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E8%AF%81%E6%8D%AE%EF%BC%9A%E8%AE%A1%E6%95%B0%E4%B8%80%E7%9B%B4%E6%98%AF%200%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%8C%85%E6%B2%A1%E8%B5%B0%E5%88%B0%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%EF%BC%88%E5%8F%AF%E8%83%BD%E8%A2%AB%E5%89%8D%E9%9D%A2%E7%9A%84%E8%A7%84%E5%88%99%E6%8B%A6%E4%BA%86%EF%BC%8C%E6%88%96%E8%80%85%E6%A0%B9%E6%9C%AC%E6%B2%A1%E4%BB%8E%E8%BF%99%E4%B8%AA%E7%BD%91%E5%8D%A1%E5%87%BA%E5%8E%BB%EF%BC%89%E3%80%82%E6%8E%92%E7%AB%AF%E5%8F%A3%E6%98%A0%E5%B0%84%E6%97%B6%E7%9C%8B%20PREROUTING%20%E7%9A%84%20DNAT%20%E8%AE%A1%E6%95%B0%EF%BC%8C%E6%8E%92%E4%B8%8A%E7%BD%91%E9%97%AE%E9%A2%98%E6%97%B6%E7%9C%8B%20POSTROUTING%20%E7%9A%84%20MASQUERADE%20%E8%AE%A1%E6%95%B0%EF%BC%8C%E6%80%9D%E8%B7%AF%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">核对出口地址转换有没有命中，看 nat 表里那条链的包计数。补全链名。</div>
+  <pre class="ex-code"><code>sudo iptables -t nat -L ____ -n -v</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>改源地址、管出去的那条链。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Linux%20%E9%BB%98%E8%AE%A4%E4%B8%8D%E8%BD%AC%E5%8F%91%E5%88%AB%E4%BA%BA%E7%9A%84%E5%8C%85%EF%BC%9Aip_forward%3D0%20%E6%97%B6%EF%BC%8C%E4%BB%8E%E5%86%85%E7%BD%91%E8%BF%9B%E6%9D%A5%E5%87%86%E5%A4%87%E5%8F%91%E5%BE%80%E5%85%AC%E7%BD%91%E7%9A%84%E5%8C%85%E4%BC%9A%E8%A2%AB%E7%9B%B4%E6%8E%A5%E4%B8%A2%E6%8E%89%EF%BC%8CNAT%20%E8%A7%84%E5%88%99%E5%86%8D%E5%AF%B9%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%91%BD%E4%B8%AD%E2%80%94%E2%80%94%E5%9B%A0%E4%B8%BA%E8%BD%AC%E5%8F%91%E8%BF%99%E4%B8%80%E6%AD%A5%E5%B0%B1%E6%B2%A1%E8%BF%87%E3%80%82%E8%AE%BE%E6%88%90%201%20%E5%B0%B1%E6%89%93%E5%BC%80%E8%BD%AC%E5%8F%91%E3%80%82%E8%BF%99%E4%B8%AA%E8%AE%BE%E7%BD%AE%E9%87%8D%E5%90%AF%E4%BC%9A%E5%A4%B1%E6%95%88%EF%BC%8C%E6%89%80%E4%BB%A5%E7%94%9F%E4%BA%A7%E7%8E%AF%E5%A2%83%E8%A6%81%E5%86%99%E8%BF%9B%20%2Fetc%2Fsysctl.d%2F%20%E4%B8%8B%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E5%9C%A8%E5%91%BD%E4%BB%A4%E8%A1%8C%E6%95%B2%E4%B8%80%E6%AC%A1%E3%80%82%E8%AE%B0%E4%BD%8F%E9%A1%BA%E5%BA%8F%EF%BC%9A%E5%85%88%E5%BC%80%E8%BD%AC%E5%8F%91%EF%BC%8C%E5%86%8D%E8%B0%88%20NAT%20%E8%A7%84%E5%88%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 46</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台 Linux 网关做了 NAT，但内网机器完全上不了网，配置各条都写对了。先检查转发开关，把它改对。</div>
+  <pre class="ex-code"><code>sudo sysctl -w net.ipv4.ip_forward=0</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo sysctl -w net.ipv4.ip_forward=1</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="dnsmasq%20%E8%AE%A4%E7%9A%84%E9%80%89%E9%A1%B9%E5%90%8D%E6%98%AF%20router%EF%BC%88%E6%88%96%E6%95%B0%E5%AD%97%203%EF%BC%89%EF%BC%8C%E4%B8%8D%E8%AE%A4%20gateway%20%E8%BF%99%E4%B8%AA%E6%8B%BC%E6%B3%95%EF%BC%9B%E5%86%99%E6%88%90%20gateway%20%E5%B0%B1%E6%98%AF%E2%80%9C%E6%9C%AA%E7%9F%A5%E9%80%89%E9%A1%B9%E2%80%9D%EF%BC%8C%E8%AF%AD%E6%B3%95%E6%A3%80%E6%9F%A5%E7%9B%B4%E6%8E%A5%E6%8A%A5%20bad%20option%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E7%9A%84%E5%A5%BD%E5%A4%84%E6%98%AF%E5%90%AF%E5%8A%A8%E5%89%8D%E5%B0%B1%E8%83%BD%E5%8F%91%E7%8E%B0%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E6%AF%8F%E6%AC%A1%E6%94%B9%E5%AE%8C%E9%85%8D%E7%BD%AE%E5%85%88%E8%B7%91%20dnsmasq%20--test%EF%BC%8C%E6%AF%94%20restart%20%E5%90%8E%E7%9C%8B%E5%AE%83%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5%E5%86%8D%E5%9B%9E%E5%A4%B4%E6%89%BE%E8%A6%81%E5%BF%AB%E5%BE%97%E5%A4%9A%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AE%B0%E4%BD%8F%E4%B8%A4%E4%B8%AA%E5%B8%B8%E6%94%B9%E7%9A%84%EF%BC%9Aoption%3Adns-server%EF%BC%886%EF%BC%89%E3%80%81option%3Adomain-name%EF%BC%8815%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 47</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份 DHCP 配置语法检查不通过，报 dnsmasq: bad option at line 1。改好那一行。</div>
+  <pre class="ex-code"><code>dhcp-option=option:gateway,10.20.0.1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dhcp-option=option:router,10.20.0.1</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>为公司网段 10.20.0.0/24 规划一个能落地的 DHCP 池：划出保留段与池子、写出配置、验证租约真的发出去了，并写清“为什么必须保留固定地址”。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的 Linux 实验机（虚拟机最合适），装上 dnsmasq：sudo apt install dnsmasq。实验网段 10.20.0.0/24，网关与 DHCP 服务器都在 10.20.0.1 上，员工笔记本与手机同期在线约 120 台。如果只有一台物理机，就在虚拟机里加第二块网卡或用另一台虚拟机当客户端。设备清单：4 台交换机、8 台服务器、3 台打印机、4 个 AP、8 个摄像头，全部要固定地址。所有操作只在这台实验机和这个自建网段内进行，不要碰公司网络。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>把设备清单摊成一张表，算出三段地址：基础设施保留段、员工地址池、末尾留白；写进 plan.md 的地址分配表，每段写明起止和用途</li><li>用一条 awk 自检确认保留段（.1–.99）与池子（.100–.249）不重叠，把输出贴进 plan.md</li><li>写 /etc/dnsmasq.d/office.dhcp：dhcp-range、router、dns-server、domain-name、租期 12h，再加至少 4 条 dhcp-host 保留（打印机、文件服务器、AP、一台要做端口映射的主机各一条）</li><li>跑 sudo dnsmasq --test 通过语法检查，重启服务后用 ss -ulnp | grep ':67' 确认它在 0.0.0.0:67 监听</li><li>在一台客户端上 ip -4 addr show 看到 dynamic 和 valid_lft，地址落在 .100–.249；重启客户端一次，确认保留设备（比如 printer-3f）仍然拿到 .30，而池内设备可以换地址</li><li>用 sudo tcpdump -i eth0 -n port 67 or port 68 -c 4 抓一次完整 DORA，把四条记录贴进报告</li><li>写“为什么必须保留固定地址”一节，至少三条理由，再加一个“不保留会发生什么”的具体后果（比如端口映射指错机器、打印队列全部失效）</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>plan.md 里三段地址（保留段 / 池子 / 留白）互不重叠，awk 自检输出是 ok，不是 overlap</span></li><li><input type="checkbox"><span>sudo dnsmasq --test 输出 dnsmasq: syntax check OK.</span></li><li><input type="checkbox"><span>ss -ulnp 里能看到 0.0.0.0:67 在监听，并且能看到进程名 dnsmasq</span></li><li><input type="checkbox"><span>客户端 ip -4 addr show 里地址带 dynamic 和 valid_lft，且地址落在 10.20.0.100–10.20.0.249 之间</span></li><li><input type="checkbox"><span>tcpdump 抓到 Discover、Offer、Request、Ack 四条且顺序正确（第一条源地址是 0.0.0.0）</span></li><li><input type="checkbox"><span>保留设备重启后地址不变：租约文件里 52:54:00:7d:41:03 对应 10.20.0.10、a4:5e:60:0b:31:12 对应 10.20.0.30</span></li><li><input type="checkbox"><span>报告里“为什么保留固定地址”至少三条理由，其中一条明确提到端口映射或打印队列这类外部依赖</span></li><li><input type="checkbox"><span>全部操作只在自己实验网段内完成，抓包文件用完已删除</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 1 池子容量与重叠自检 (只算数, 不改任何配置)
+echo $((249-100+1))
+awk 'BEGIN{p1=100;p2=249;r1=1;r2=99; if (p1&lt;=r2 &amp;&amp; r1&lt;=p2) print &quot;overlap&quot;; else print &quot;ok&quot;}'
+
+# 2 写配置 (只在自己的实验机上做)
+sudo tee /etc/dnsmasq.d/office.dhcp &gt;/dev/null &lt;&lt;'EOF'
+dhcp-range=10.20.0.100,10.20.0.249,255.255.255.0,12h
+dhcp-option=option:router,10.20.0.1
+dhcp-option=option:dns-server,10.20.0.1
+dhcp-option=option:domain-name,lab.local
+dhcp-host=a4:5e:60:0b:31:12,10.20.0.30,printer-3f
+dhcp-host=52:54:00:7d:41:03,10.20.0.10,file-srv
+dhcp-host=52:54:00:9c:22:6e,10.20.0.40,ap-3f
+dhcp-host=52:54:00:1f:2a:9c,10.20.0.57,laptop-57
+dhcp-authoritative
+EOF
+
+# 3 语法检查, 重启, 确认在听
+sudo dnsmasq --test -C /etc/dnsmasq.conf
+sudo systemctl restart dnsmasq
+ss -ulnp | grep ':67'
+
+# 4 客户端侧与抓包 (只在实验网段内, 有授权时抓)
+ip -4 addr show dev eth0
+ip route | head -n 1
+sudo tcpdump -i eth0 -n port 67 or port 68 -c 4
+
+# 5 服务器侧账本: 谁在用哪个地址
+cat /var/lib/misc/dnsmasq.leases</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>算池子最容易错两处：一是保留段和池子重叠了（客户端拿到网关地址，全网立刻断），二是把 .0 和 .255 算进池子（网络地址和广播地址不能用）。先用 echo $((249-100+1)) 和那条 awk 自检把数算对，再动配置；配置改完一定先 dnsmasq --test，直接 restart 只会看到启动失败，还得回头猜是哪一行写错。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>公司网段 DHCP + NAT 交付方案</h2></div>
+  <p class="brief">给一家一百多人的公司出一份能直接照着配的方案：10.20.0.0/24 办公网段的 DHCP 池与保留表，出口只有一个公网地址（203.0.113.10），既要让内网正常上网，又要对外发布一个内部 web 服务。交付 plan.md 加一份验证记录，每条结论都要有命令和输出来支撑。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>地址分配表：保留段、池子、留白三段的起止与用途，并用 awk 自检不重叠、把输出贴进文档</li><li>可用的 DHCP 配置片段：dhcp-range、option:router、option:dns-server、租期，加至少 5 条 dhcp-host 保留，且 dnsmasq --test 通过</li><li>解释为什么这些设备要保留固定地址（至少三条理由），再给一个“不保留就会发生”的具体后果</li><li>NAT 部分说清 SNAT/MASQUERADE 与 DNAT 各管哪个方向，并写出公网 8080 → 10.20.0.57:80 这条映射，列出它能通需要同时满足的五个前提</li><li>UPnP 明确关闭，写出关闭理由（至少两条）与替代做法，并给一个“怎么发现映射表被人偷偷加过条目”的检查方法</li><li>验证记录至少四条：DORA 抓包、客户端 ip addr、conntrack 一条流、从公网侧测映射的结果，每条都附命令与真实输出</li><li>全文只涉及自己的实验环境；文档开头写明授权范围，命令里不出现真实可攻击的公网地址</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先画地址表，别急着写配置：把基础设施设备按段排（.1 网关、.2–.5 交换机、.10–.17 服务器、.20–.22 打印机、.30–.33 AP、.40–.47 摄像头），于是保留段到 .99 为止，池子从 .100 开始。</li><li>算容量并自检：echo $((249-100+1)) 得到 150，对 120 台设备留 30 个余量；awk 自检保留段与池子是否重叠，输出 ok 才继续。</li><li>写 /etc/dnsmasq.d/office.dhcp，五类选项齐全，保留条目里包含那台要做端口映射的主机；dnsmasq --test 通过后再 restart。</li><li>在客户端验证地址的来源：ip -4 addr 看 dynamic 与 valid_lft、ip route 看 proto dhcp、cat 租约文件确认 MAC 与 IP 的对应。</li><li>配出口：sysctl -w net.ipv4.ip_forward=1，POSTROUTING 上做 MASQUERADE，用 curl -s https://ifconfig.me/ip 与 conntrack -L 各留一条证据。</li><li>配入站：PREROUTING 上做 DNAT 到 10.20.0.57:80，确认内网服务监听 0.0.0.0、主机防火墙放行，再从公网侧测一次；最后关掉 UPnP/NAT-PMP 并在文档里写清检查和替代方案。</li><li>通读一遍交付文档：把每条“所以……”都能对上前面的命令输出，删掉所有没有证据支撑的断言。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code># plan.md 骨架 (照着填, 别留 TODO)
+
+## 0. 授权范围
+TODO: 写明只在自己的实验环境 (10.20.0.0/24) 内操作
+
+## 1. 地址分配表
+| 段 | 起止 | 数量 | 用途 |
+| --- | --- | --- | --- |
+| 保留段 | 10.20.0.1 - 10.20.0.99 | TODO | 网关 / 交换机 / 服务器 / 打印机 / AP / 摄像头 |
+| 池子 | TODO | TODO | 员工笔记本与手机 |
+| 留白 | TODO | TODO | 以后扩容 |
+
+自检: awk 'BEGIN{p1=100;p2=249;r1=1;r2=99; ...}' 输出 TODO
+
+## 2. DHCP 配置
+```
+dhcp-range=TODO
+dhcp-option=option:router,TODO
+dhcp-option=option:dns-server,TODO
+dhcp-option=option:domain-name,TODO
+dhcp-host=TODO  # 至少 5 条保留
+```
+dnsmasq --test 输出: TODO
+
+## 3. 为什么必须保留固定地址
+TODO: 三条理由 + 一个具体后果
+
+## 4. NAT
+- 出站: TODO (SNAT / MASQUERADE, 链名与命令)
+- 入站: TODO (DNAT, 公网 8080 -&gt; 10.20.0.57:80)
+- 这条映射能通的五个前提: TODO
+
+## 5. UPnP
+TODO: 关闭理由两条 + 替代做法 + 检查是否被人加过映射
+
+## 6. 验证记录
+| 现象/目的 | 命令 | 输出摘要 | 结论 |
+| --- | --- | --- | --- |
+| 地址是租来的 | TODO | TODO | TODO |
+| DORA 四步 | TODO | TODO | TODO |
+| 出口地址转换 | TODO | TODO | TODO |
+| 公网测映射 | TODO | TODO | TODO |
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code># 公司网段 DHCP + NAT 交付方案
+
+授权范围：本文全部操作只在自建实验环境 10.20.0.0/24（网关 10.20.0.1）内进行，未对任何第三方目标做扫描或端口测试。
+
+## 1. 地址分配表
+
+| 段 | 起止 | 数量 | 用途 |
+| --- | --- | --- | --- |
+| 保留段 | 10.20.0.1 – 10.20.0.99 | 99 | .1 网关、.2–.5 交换机、.10–.17 服务器、.20–.22 打印机、.30–.33 AP、.40–.47 摄像头 |
+| 池子 | 10.20.0.100 – 10.20.0.249 | 150 | 员工笔记本与手机（同期在线约 120 台，余量 30） |
+| 留白 | 10.20.0.250 – 10.20.0.254 | 5 | 以后加设备或临时调试 |
+
+容量与重叠自检：
+
+```
+$ echo $((249-100+1))
+150
+$ awk 'BEGIN{p1=100;p2=249;r1=1;r2=99; if (p1&lt;=r2 &amp;&amp; r1&lt;=p2) print &quot;overlap&quot;; else print &quot;ok&quot;}'
+ok
+```
+
+结论：保留段与池子不重叠，池子 150 个对 120 台设备留 30 个余量，末尾 5 个留白。
+
+## 2. DHCP 配置
+
+```
+dhcp-range=10.20.0.100,10.20.0.249,255.255.255.0,12h
+dhcp-option=option:router,10.20.0.1
+dhcp-option=option:dns-server,10.20.0.1
+dhcp-option=option:domain-name,lab.local
+dhcp-host=a4:5e:60:0b:31:12,10.20.0.30,printer-3f
+dhcp-host=52:54:00:7d:41:03,10.20.0.10,file-srv
+dhcp-host=52:54:00:9c:22:6e,10.20.0.40,ap-3f
+dhcp-host=52:54:00:33:1a:88,10.20.0.44,cam-lobby
+dhcp-host=52:54:00:1f:2a:9c,10.20.0.57,laptop-57
+dhcp-authoritative
+```
+
+```
+$ sudo dnsmasq --test -C /etc/dnsmasq.conf
+dnsmasq: syntax check OK.
+```
+
+## 3. 为什么必须保留固定地址
+
+1. **外部依赖不可改**：网关地址写在每台机器的网关字段里，端口映射的目标写在路由器规则里，打印机地址写在每台电脑的打印队列里。这些地方都不可能跟着 DHCP 随机发的地址一起变。
+2. **改一处而不是改一片**：打印机换了新机，只在 dhcp-host 里换一条 MAC；如果走手工静态配置，得爬到天花板上去改设备，还得同时改所有电脑的打印队列。
+3. **账本唯一**：保留表就是一份真实地址台账，审计时导出就能核对；手工静态配置的账本分散在几十台设备上，永远有一份是过期的。
+
+不保留的具体后果：某天 10.20.0.57 这个地址被一台新笔记本通过池子拿到，而路由器上“公网 8080 → 10.20.0.57:80”的映射还在，于是外部访问打到了这台笔记本上——服务中断的同时，那台笔记本被暴露到公网。
+
+## 4. NAT
+
+- 出站（SNAT/MASQUERADE）：nat 表 POSTROUTING 链，`iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE`；前提是 `sysctl -w net.ipv4.ip_forward=1`，否则转发这一步就被丢掉。
+- 入站（DNAT）：nat 表 PREROUTING 链，`iptables -t nat -A PREROUTING -i eth0 -p tcp --dport 8080 -j DNAT --to-destination 10.20.0.57:80`，再加 FORWARD 放行与回程 SNAT。
+
+这条映射能通需要同时满足五个前提：
+
+1. 出口真有公网地址 203.0.113.10（不是 CGNAT 后面的私有地址）；
+2. 规则四项都对：协议 TCP、公网端口 8080、内网地址 10.20.0.57、内网端口 80；
+3. 10.20.0.57 由 DHCP 保留固定，不会漂到别的机器；
+4. 内网服务监听 0.0.0.0:80 而不是 127.0.0.1:80；
+5. 主机防火墙放行 80。
+
+## 5. UPnP
+
+关闭理由：① 任何程序（含恶意软件）都能自己请求开洞做对外回连；② 摄像头、NAS、打印机管理页会被顺手暴露，且映射不进入变更记录，出事后无法追溯。
+
+替代做法：需要对外发布的服务由管理员手工写 DNAT，限定端口与来源 IP，并把被映射主机放在独立 VLAN。
+
+检查是否被人加过映射：`upnpc -l` 列出当前映射（只读），再和变更记录逐条对照；路由器管理页里的“端口映射/虚拟服务器”列表也要定期导出核对，出现陌生条目立即核查来源主机。
+
+## 6. 验证记录
+
+| 目的 | 命令 | 输出摘要 | 结论 |
+| --- | --- | --- | --- |
+| 地址是租来的 | `ip -4 addr show dev eth0` | inet 10.20.0.57/24 … dynamic eth0 / valid_lft 43132sec | 地址由 DHCP 发放，租约剩余约 12 小时 |
+| 路由也是 DHCP 给的 | `ip route \| head -n 1` | default via 10.20.0.1 dev eth0 proto dhcp src 10.20.0.57 metric 100 | 网关随 ACK 下发，不是手写 |
+| DORA 四步 | `sudo tcpdump -i eth0 -n port 67 or port 68 -c 4` | 0.0.0.0.68 &gt; 255.255.255.255.67 … 10.20.0.1.67 &gt; 10.20.0.57.68 … | 四步齐全，顺序正确 |
+| 出口地址转换 | `curl -s https://ifconfig.me/ip` | 203.0.113.10 | 内网地址出网关后被换成公网地址 |
+| 映射表里的流 | `sudo conntrack -L -p tcp` | src=10.20.0.57 … dst=203.0.113.10 | 出站连接在 conntrack 里有对应表项 |
+| 保留是否生效 | `cat /var/lib/misc/dnsmasq.leases` | 52:54:00:7d:41:03 10.20.0.10 file-srv | 服务器重启后仍是 .10，保留生效 |
+
+## 7. 复查
+
+把每条结论对照命令输出再读一遍：能用一条输出支撑的结论才算结论；没有输出的断言（比如“映射应该没问题”）一律删掉。文档里的三段地址互不重叠、池子有 30 个余量、五条映射前提逐条对上，就算可交付。</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>地址分配表三段起止清晰、互不重叠，awk 自检输出是 ok，池子容量大于 120 且有余量说明</span></li><li><input type="checkbox"><span>DHCP 配置片段能被 dnsmasq --test 通过，且保留条目不少于 5 条、包含要做端口映射的那台主机</span></li><li><input type="checkbox"><span>“为什么保留固定地址”至少三条理由，并给出一个能被验证的具体后果（映射指错机器或打印队列失效）</span></li><li><input type="checkbox"><span>NAT 部分把 SNAT/MASQUERADE 与 DNAT 的方向说对，并逐条列出映射能通的五个前提</span></li><li><input type="checkbox"><span>UPnP 关闭理由至少两条，替代做法与“怎么发现被偷加映射”的检查方法都写了具体命令</span></li><li><input type="checkbox"><span>验证记录不少于四条，每条都有命令与真实输出摘要，且结论能对上前面的输出</span></li><li><input type="checkbox"><span>文档开头写明授权范围，全文没有对第三方地址做扫描或端口探测</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把这份方案扩成两个 VLAN（办公 10.20.0.0/24、访客 10.20.30.0/24）：写两段 dhcp-range、两个 option:router，并说明为什么跨网段必须配 DHCP relay，以及 relay 上 giaddr 起什么作用。</li><li>给方案加一节“租约调优”：把访客网段租期改成 1h、办公网段保持 12h，用 T1/T2 的秒数说明两种选择的差别，并解释租期改短后池子回收更快的原因。</li><li>在一台实验路由器上故意打开 UPnP，用 upnpc -l 观察一个映射是怎么被程序自动加进去的（只在自己的实验环境），然后把发现写成“如何审计 UPnP 映射”的检查清单。</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 47 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N10.html">← 第 10 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N12.html">第 12 课：HTTP / HTTPS 与 TLS →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>哈希与密码存储 · 安全基础 · 璃月实验室</title>
+<meta name="description" content="把密码变成一串没法还原的字节：哈希、加盐、慢哈希，以及一套能扛住拖库的存储方案。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="W03" data-module="security" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html" selected>6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/security/index.html">安全基础</a><span>/</span><span>第 3 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">32</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff4b4b">安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>哈希与密码存储</h1>
+    <p class="tagline">把密码变成一串没法还原的字节：哈希、加盐、慢哈希，以及一套能扛住拖库的存储方案。</p>
+    <div class="meta-row">
+      <span class="pill">28 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">32 道练习</span>
+      <span class="pill green">项目：pwstore.py 与 design.md：一份能过评审的密码存储方案</span>
+      <span class="pill">学完本模块前两课（安全思维与攻击面、扫描与服务识别），会用 Linux 终端跑命令、会看退出码与管道；会一点 Python（函数、字典、异常）学本节实验更顺，不会也能照着改。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清哈希的五个性质，并用 md5sum / sha256sum 亲手看出定长、确定性与雪崩效应</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能解释碰撞与「MD5 为什么不能存密码」，分清抗碰撞与抗爆破是两种不同的强度</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能写出加盐 + scrypt/argon2id 的存储与验证代码，知道盐、参数为什么必须一起存</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用具体数字说明彩虹表、字典攻击与慢哈希的关系，并算出快慢哈希的成本差距</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按 NIST SP 800-63B 的思路设计一条可检查的密码策略，并指出强制轮换的副作用</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>哈希：把任意长度的输入压成定长指纹</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code># 输入一个字符和四个字符，摘要长度一样；同一输入连算两次，结果完全一样
+printf 'a\n' &gt; a.txt
+printf 'aaaa\n' &gt; b.txt
+md5sum a.txt b.txt | cut -c1-32 | awk '{print length($0), substr($0, 1, 8)}'
+md5sum a.txt | cut -c1-32
+md5sum a.txt | cut -c1-32</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>32 60b725f1
+32 e5828c56
+60b725f10c9c85c70d97880dfe8191b3
+60b725f10c9c85c70d97880dfe8191b3</code></div>
+  </div></div>
+  
+  <p class="prose">密码存储要解决的核心问题只有一个：服务器手里不该出现明文密码。人话版：数据库被搬走的那天，别人打开表看到的应该是没法直接拿去登录的东西。如果表里存的是明文，一次泄露就等于每个用户都把密码交了出来，而很多人会在别处用同一个密码，事故会顺着连锁扩散。</p>
+    <p class="prose">哈希函数（hash function）把任意长度的输入变成固定长度的一段输出，这段输出叫摘要（digest）。人话版：一台绞肉机，肉进去出来是肉馅，肉馅回不去肉。输入可以是一句话、一个文件、几十 GB 的视频，输出永远是同一个长度。</p>
+    <p class="prose">一个好哈希要同时具备几条性质。第一，定长：输入多长都吐固定长度。第二，确定性：同样的输入永远得到同样的输出，换机器、隔十年重算也一样。第三，单向性（one-way，也叫抗原像性）：从摘要反推输入在计算上做不到。第四，雪崩效应（avalanche effect）：输入改一个字符，输出面目全非，大约一半的位都会翻。第五，抗碰撞（collision resistance）：找不到两个不同的输入得到同一个摘要。最后两条常被混在一起说，其实分工不同：雪崩管「相邻输入别相似」，抗碰撞管「别人没法伪造出一份摘要相同的另一份内容」。</p>
+    <p class="prose">长度可以直接数出来：MD5 输出 128 bit，十六进制是 32 个字符；SHA-256 输出 256 bit，十六进制 64 个字符；SHA-1 是 160 bit、40 个字符。一位十六进制等于 4 bit，记住这个换算就够。所以看到一串 32 位十六进制，基本能判断是 MD5 摘要——这本身就是个信息泄露点，评审时别人一眼就能看出你在用什么算法。</p>
+    <p class="prose">碰撞在数学上一定存在。输出空间有限（128 bit 只有 2 的 128 次方种可能），输入无限，按鸽巢原理必有不同输入撞到同一个输出。所以「抗碰撞」说的不是「不存在碰撞」，而是「想找出一个碰撞，计算上不可行」。MD5 的问题正在于这件事已经不成立：2004 年起就有高效碰撞构造方法，现在造一对摘要相同的文件成本极低，甚至可以指定前缀；SHA-1 也在 2017 年被实际撞出（SHAttered）。结论很直接：MD5 与 SHA-1 都不能再用于密码、签名、证书、完整性校验。</p>
+    <p class="prose">哈希不等于加密（encryption）。加密有密钥，拿到密钥就能还原；哈希没有密钥也没有反函数，只有「再算一遍看对不对」。这条差别直接决定产品行为：忘记密码只能重置，不能把你原来的密码发给你。任何一家网站能把你的旧密码明文告诉你，说明它存的不是哈希，而是明文或可解密的形式——这是信任问题，不是功能亮点。</p>
+    <p class="prose">但「用了哈希」远远不等于「把密码存好了」。把 MD5 或 SHA-256 直接套在密码上会遇到两个致命问题：一是太快，攻击者一秒能算上百亿次，口令空间被轻松扫完；二是同一个密码永远得到同一个摘要，一张预先算好的表可以打穿全站。解决这两件事的办法，正好是后面两节：加盐，和换慢哈希。</p>
+    <p class="prose">最后一个实务细节：不要自己拼 md5(password + salt) 这种字符串。用现成的库函数（Python 的 hashlib.scrypt、bcrypt、argon2-cffi），盐、参数、编码、比较方式人家都设计好了。自己拼的算法通常死在几个地方：拼接顺序有歧义（ab 加 c 和 a 加 bc 撞成同一串）、没统一编码、用 == 比较摘要。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>哈希把任意长度输入压成定长摘要：单向、确定、有雪崩效应</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一位十六进制 = 4 bit，所以 MD5 是 32 个字符、SHA-256 是 64 个</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>碰撞一定存在，重要的是「实践上找不出来」；MD5 与 SHA-1 都已不成立</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>哈希不是加密：只能验证不能还原，所以忘记密码只能重置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>快哈希直接存密码 = 一秒上百亿次爆破 + 相同密码同摘要，必须加盐换慢哈希</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>别自己拼哈希字符串，用库函数；摘要比较用 hmac.compare_digest</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="6a0f0731d84afa4082031e3a72354991%0A36" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E6%91%98%E8%A6%81%E6%9C%AC%E4%BD%93%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%91%98%E8%A6%81%E5%8F%AA%E5%8F%8D%E6%98%A0%E5%86%85%E5%AE%B9%E3%80%81%E4%B8%8D%E5%8F%8D%E6%98%A0%E6%96%87%E4%BB%B6%E5%90%8D%EF%BC%9A%E5%86%85%E5%AE%B9%E4%B8%80%E6%A0%B7%EF%BC%8C%E6%96%87%E4%BB%B6%E5%8F%AB%E4%BB%80%E4%B9%88%E5%90%8D%E5%AD%97%E6%91%98%E8%A6%81%E9%83%BD%E4%B8%8D%E5%8F%98%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E9%80%82%E5%90%88%E5%81%9A%E5%86%85%E5%AE%B9%E6%A0%A1%E9%AA%8C%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82%E7%AC%AC%E4%BA%8C%E8%A1%8C%E7%9A%84%2036%20%3D%2032%20%E4%BD%8D%E6%91%98%E8%A6%81%20%2B%202%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E7%9A%84%E5%88%86%E9%9A%94%20%2B%201%20%E4%B8%AA%E7%9F%AD%E6%A8%AA%E7%BA%BF%20%2B%201%20%E4%B8%AA%E6%8D%A2%E8%A1%8C%E3%80%82%E6%B3%A8%E6%84%8F%E9%82%A3%E4%B8%AA%E5%88%86%E9%9A%94%E7%AC%A6%E5%9C%A8%E4%B8%8D%E5%90%8C%E5%AE%9E%E7%8E%B0%E9%87%8C%E5%8F%AF%E8%83%BD%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%88%E6%9C%89%E7%9A%84%E5%AE%9E%E7%8E%B0%E4%BC%9A%E6%89%93%E5%8D%B0%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%E5%8A%A0%E4%B8%80%E4%B8%AA%E6%98%9F%E5%8F%B7%E8%A1%A8%E7%A4%BA%E4%BB%A5%E4%BA%8C%E8%BF%9B%E5%88%B6%E6%A8%A1%E5%BC%8F%E8%AF%BB%E5%8F%96%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E5%88%AB%E8%AE%A9%E8%84%9A%E6%9C%AC%E4%BE%9D%E8%B5%96%E5%AE%83%EF%BC%8C%E7%94%A8%20cut%20-c1-32%20%E6%88%96%20cut%20-d'%20'%20-f1%20%E5%8F%AA%E5%8F%96%E6%91%98%E8%A6%81%E6%9C%80%E7%A8%B3%E3%80%82%E5%BE%88%E5%A4%9A%E4%BA%BA%E7%9B%B4%E6%8E%A5%E6%8A%8A%20md5sum%20%E7%9A%84%E6%95%B4%E8%A1%8C%E8%BE%93%E5%87%BA%E5%A1%9E%E8%BF%9B%E5%8F%98%E9%87%8F%EF%BC%8C%E5%B0%B1%E6%A0%BD%E5%9C%A8%E8%BF%99%E4%B8%AA%E3%80%8C%E5%B8%A6%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%8D%E4%B8%8A%EF%BC%8C%E6%9C%80%E5%90%8E%E6%8B%BF%E5%8E%BB%E6%AF%94%E8%BE%83%E6%B0%B8%E8%BF%9C%E4%B8%8D%E7%9B%B8%E7%AD%89%EF%BC%88%E6%9C%AC%E8%8A%82%E6%9C%80%E5%90%8E%E4%B8%80%E9%A2%98%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E5%9D%91%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一份内容，一次只截出摘要，一次数整行的字节数。会打印什么？</div>
+  <pre class="ex-code"><code>printf 'hunter2\n' &gt; pw.txt
+md5sum pw.txt | cut -c1-32
+printf 'hunter2\n' | md5sum | wc -c</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cut -c1-32 只留摘要；第二行数的是 md5sum 整行输出的字节数，从标准输入读时文件名位置是一个短横线。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="286755fad04869ca523320acce0dc6a4%0A530bbcd6551386c86cbc0ebc6b007cc4" data-explain="%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AF%8D%E4%B9%8B%E5%B7%AE%EF%BC%8C%E4%B8%A4%E4%B8%AA%E6%91%98%E8%A6%81%E7%9A%84%2032%20%E4%BD%8D%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%87%A0%E4%B9%8E%E6%AF%8F%E4%B8%80%E4%BD%8D%E9%83%BD%E5%8F%98%E4%BA%86%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E9%9B%AA%E5%B4%A9%E6%95%88%E5%BA%94%E3%80%82%E5%AE%83%E7%9A%84%E5%AE%9E%E9%99%85%E6%84%8F%E4%B9%89%E6%98%AF%EF%BC%9A%E7%9B%B8%E8%BF%91%E7%9A%84%E8%BE%93%E5%85%A5%E6%B2%A1%E6%9C%89%E7%9B%B8%E8%BF%91%E7%9A%84%E8%BE%93%E5%87%BA%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%B2%A1%E6%B3%95%E9%A1%BA%E7%9D%80%E6%91%98%E8%A6%81%E7%9A%84%E7%9B%B8%E4%BC%BC%E5%BA%A6%E5%8E%BB%E7%8C%9C%E6%98%8E%E6%96%87%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%B3%95%E9%9D%A0%E3%80%8C%E6%94%B9%E4%B8%80%E7%82%B9%E7%82%B9%E3%80%8D%E5%8E%BB%E9%80%BC%E8%BF%91%E4%B8%80%E4%B8%AA%E5%B7%B2%E7%9F%A5%E6%91%98%E8%A6%81%E3%80%82%E6%B3%A8%E6%84%8F%E9%A1%BA%E5%BA%8F%EF%BC%9Amd5sum%20%E6%8C%89%E5%8F%82%E6%95%B0%E7%BB%99%E5%87%BA%E7%9A%84%E9%A1%BA%E5%BA%8F%E8%BE%93%E5%87%BA%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E6%96%87%E4%BB%B6%E5%90%8D%E5%AD%97%E5%85%B8%E5%BA%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两个文件只差最后一个字母（r 换成 e）。下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>printf 'password\n' &gt; a.txt
+printf 'passwore\n' &gt; b.txt
+md5sum a.txt b.txt | cut -c1-32</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只改了一个字母，摘要会完全不一样；输出顺序跟着参数顺序，a.txt 在前。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%93%88%E5%B8%8C%E6%98%AF%E5%8D%95%E5%90%91%E7%9A%84%EF%BC%9A%E7%B3%BB%E7%BB%9F%E5%8F%AA%E8%83%BD%E5%88%A4%E6%96%AD%E3%80%8C%E4%BD%A0%E8%BF%99%E6%AC%A1%E8%BE%93%E5%85%A5%E7%9A%84%E5%AF%86%E7%A0%81%E7%AE%97%E5%87%BA%E6%91%98%E8%A6%81%E5%90%8E%E6%98%AF%E5%90%A6%E7%AD%89%E4%BA%8E%E5%AD%98%E4%B8%8B%E6%9D%A5%E7%9A%84%E9%82%A3%E4%B8%AA%E3%80%8D%EF%BC%8C%E6%B0%B8%E8%BF%9C%E6%8B%BF%E4%B8%8D%E5%87%BA%E5%8E%9F%E6%96%87%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E5%BF%98%E8%AE%B0%E5%AF%86%E7%A0%81%E3%80%8D%E7%9A%84%E4%BA%A7%E5%93%81%E5%BD%A2%E6%80%81%E5%8F%AA%E8%83%BD%E6%98%AF%E9%87%8D%E7%BD%AE%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E4%BB%BB%E4%BD%95%E8%83%BD%E6%8A%8A%E6%97%A7%E5%AF%86%E7%A0%81%E6%98%8E%E6%96%87%E5%8F%91%E7%BB%99%E4%BD%A0%E7%9A%84%E7%BD%91%E7%AB%99%EF%BC%8C%E9%83%BD%E8%AF%B4%E6%98%8E%E5%AE%83%E5%AD%98%E4%BA%86%E6%98%8E%E6%96%87%E6%88%96%E5%8F%AF%E8%A7%A3%E5%AF%86%E7%9A%84%E5%BD%A2%E5%BC%8F%EF%BC%8C%E8%BF%99%E5%BA%94%E5%BD%93%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%80%E6%9D%A1%E9%A3%8E%E9%99%A9%E4%BF%A1%E5%8F%B7%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%B4%B4%E5%BF%83%E5%8A%9F%E8%83%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户忘记密码，产品经理要求「把这个用户的密码取出来发给他」。从技术上为什么正规系统做不到？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E9%AA%8C%E8%AF%81%E9%9D%A0%E7%9A%84%E6%98%AF%E3%80%8C%E9%87%8D%E7%AE%97%E5%86%8D%E6%AF%94%E8%BE%83%E3%80%8D%EF%BC%8C%E7%B3%BB%E7%BB%9F%E4%BB%8E%E6%9D%A5%E6%B2%A1%E6%9C%89%E8%83%BD%E5%8A%9B%E4%BB%8E%E6%91%98%E8%A6%81%E8%BF%98%E5%8E%9F%E5%87%BA%E5%AF%86%E7%A0%81%E3%80%82">
+        <span class="k">A</span>
+        <span>因为表里存的是哈希，单向不可逆，只能重置不能找回</span>
+      </button><button class="opt" data-ok="0" data-why="HTTPS%20%E5%8F%AA%E4%BF%9D%E6%8A%A4%E4%BC%A0%E8%BE%93%E8%BF%87%E7%A8%8B%EF%BC%9B%E8%AF%B7%E6%B1%82%E5%88%B0%E8%BE%BE%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%90%8E%E5%B0%B1%E6%98%AF%E6%98%8E%E6%96%87%EF%BC%8C%E8%BF%99%E6%9D%A1%E8%A7%A3%E9%87%8A%E4%B8%8D%E4%BA%86%E3%80%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%96%E4%B8%8D%E5%9B%9E%E6%97%A7%E5%AF%86%E7%A0%81%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>因为传输用了 HTTPS，所以服务端看不到明文</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%86%E7%A0%81%E7%AE%A1%E7%90%86%E5%99%A8%E6%98%AF%E7%94%A8%E6%88%B7%E8%87%AA%E5%B7%B1%E5%AD%98%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%8C%E5%92%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%83%BD%E4%B8%8D%E8%83%BD%E5%8F%96%E5%9B%9E%E5%AF%86%E7%A0%81%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>因为密码被放进了密码管理器</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9B%90%E4%B8%8D%E6%98%AF%E8%A7%A3%E5%AF%86%E5%AF%86%E9%92%A5%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E8%AE%A9%E7%9B%B8%E5%90%8C%E5%AF%86%E7%A0%81%E7%AE%97%E5%87%BA%E4%B8%8D%E5%90%8C%E6%91%98%E8%A6%81%EF%BC%9B%E3%80%8C%E8%83%BD%E8%BF%98%E5%8E%9F%E3%80%8D%E8%BF%99%E4%B8%AA%E5%89%8D%E6%8F%90%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>因为哈希里加了盐，把盐去掉就能还原</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%A2%B0%E6%92%9E%EF%BC%88collision%EF%BC%89%E6%8C%87%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%E8%BE%93%E5%85%A5%E5%BE%97%E5%88%B0%E5%90%8C%E4%B8%80%E4%B8%AA%E6%91%98%E8%A6%81%E3%80%82MD5%20%E7%9A%84%E7%A2%B0%E6%92%9E%E5%B7%B2%E5%AE%9E%E7%94%A8%E5%8C%96%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E4%B8%8D%E8%83%BD%E5%86%8D%E5%BD%93%E3%80%8C%E5%86%85%E5%AE%B9%E5%94%AF%E4%B8%80%E6%A0%87%E8%AF%86%E3%80%8D%E7%94%A8%EF%BC%9A%E7%AD%BE%E5%90%8D%E3%80%81%E8%AF%81%E4%B9%A6%E3%80%81%E5%AE%8C%E6%95%B4%E6%80%A7%E6%A0%A1%E9%AA%8C%E3%80%81%E5%AF%86%E7%A0%81%E5%AD%98%E5%82%A8%E9%83%BD%E5%BE%97%E6%8D%A2%E6%8E%89%E3%80%82%E8%A6%81%E5%88%86%E6%B8%85%E4%B8%A4%E7%A7%8D%E5%BC%BA%E5%BA%A6%EF%BC%9A%E6%8A%97%E7%88%86%E7%A0%B4%E7%9C%8B%E3%80%8C%E5%BF%AB%E6%85%A2%20%2B%20%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9B%90%E3%80%8D%EF%BC%8C%E6%8A%97%E4%BC%AA%E9%80%A0%E4%B8%8E%E5%AE%8C%E6%95%B4%E6%80%A7%E7%9C%8B%E3%80%8C%E6%8A%97%E7%A2%B0%E6%92%9E%E3%80%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E4%B8%8D%E8%83%BD%E4%BA%92%E7%9B%B8%E6%9B%BF%E4%BB%A3%E2%80%94%E2%80%94%E6%8D%A2%20SHA-256%20%E8%A7%A3%E5%86%B3%E4%BA%86%E7%A2%B0%E6%92%9E%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BD%86%E7%9B%B4%E6%8E%A5%E6%8B%BF%E5%AE%83%E5%AD%98%E5%AF%86%E7%A0%81%E7%85%A7%E6%A0%B7%E4%B8%80%E7%A7%92%E9%92%9F%E8%A2%AB%E6%89%AB%E5%AE%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">评审报告里写着「MD5 已不安全」。下面哪种理解最准确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%95%BF%E5%BA%A6%E7%A1%AE%E5%AE%9E%E5%8F%AA%E6%9C%89%20128%20bit%EF%BC%8C%E4%BD%86%E9%9A%8F%E6%9C%BA%E7%A2%B0%E6%92%9E%E9%9C%80%E8%A6%81%202%20%E7%9A%84%2064%20%E6%AC%A1%E6%96%B9%E9%87%8F%E7%BA%A7%E6%A0%B7%E6%9C%AC%EF%BC%8C%E7%8E%B0%E5%AE%9E%E4%B8%AD%E6%B2%A1%E4%BA%BA%E8%BF%99%E4%B9%88%E6%94%BB%E5%87%BB%EF%BC%9B%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E3%80%8C%E6%A0%B7%E6%9C%AC%E5%A4%9A%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>摘要太短，样本一多就必然撞上，所以不能用</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E7%A2%B0%E6%92%9E%E5%B7%B2%E5%AE%9E%E7%94%A8%E5%8C%96%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E9%80%A0%E5%87%BA%E6%91%98%E8%A6%81%E7%9B%B8%E5%90%8C%E4%BD%86%E5%86%85%E5%AE%B9%E4%B8%8D%E5%90%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>已经能构造出两份内容不同、摘要相同的文件（甚至可指定前缀），所以摘要不能再用来证明两份内容相同</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%93%88%E5%B8%8C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%B2%A1%E6%9C%89%E9%80%86%E8%BF%90%E7%AE%97%EF%BC%8CMD5%20%E4%B9%9F%E4%B8%80%E6%A0%B7%EF%BC%9B%E8%A2%AB%E6%94%BB%E7%A0%B4%E7%9A%84%E6%98%AF%E6%8A%97%E7%A2%B0%E6%92%9E%E6%80%A7%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8D%95%E5%90%91%E6%80%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>摘要可以被逆向算出原文</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9AMD5%20%E6%9E%81%E5%BF%AB%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E4%B8%8D%E8%83%BD%E5%AD%98%E5%AF%86%E7%A0%81%E7%9A%84%E5%8E%9F%E5%9B%A0%E4%B9%8B%E4%B8%80%EF%BC%8C%E4%BD%86%E8%A2%AB%E5%BC%83%E7%94%A8%E7%9A%84%E4%B8%BB%E5%9B%A0%E6%98%AF%E7%A2%B0%E6%92%9E%E3%80%82">
+        <span class="k">D</span>
+        <span>MD5 只是算得慢，所以不适合做密码哈希</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2264%22%5D" data-explain="256%20bit%20%E9%99%A4%E4%BB%A5%204%20bit%20%E6%AF%8F%E5%AD%97%E7%AC%A6%20%3D%2064%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E3%80%82%E5%AF%B9%E6%AF%94%20MD5%EF%BC%9A128%20%E9%99%A4%E4%BB%A5%204%20%3D%2032%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E6%9D%A1%E6%8D%A2%E7%AE%97%E5%B0%B1%E4%B8%8D%E7%94%A8%E8%83%8C%E8%A1%A8%E6%A0%BC%EF%BC%9AHEX%20%E4%B8%80%E4%BD%8D%204%20bit%E3%80%81base64%20%E4%B8%80%E4%BD%8D%206%20bit%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AF%B4%E4%B8%80%E5%8F%A5%EF%BC%8C%E7%9C%8B%E5%87%BA%E3%80%8C%E8%BF%99%E6%98%AF%2032%20%E4%BD%8D%E8%BF%98%E6%98%AF%2064%20%E4%BD%8D%E3%80%8D%E4%B9%9F%E5%B0%B1%E8%83%BD%E5%8F%8D%E6%8E%A8%E5%AF%B9%E6%96%B9%E7%94%A8%E4%BA%86%E4%BB%80%E4%B9%88%E7%AE%97%E6%B3%95%EF%BC%8C%E8%80%8C%E5%AF%86%E7%A0%81%E5%AD%98%E5%82%A8%E7%94%A8%E7%9A%84%E7%AE%97%E6%B3%95%E6%9C%AC%E4%B8%8D%E8%AF%A5%E6%98%AF%E4%BD%A0%E9%9A%8F%E6%89%8B%E5%9C%A8%E6%97%A5%E5%BF%97%E9%87%8C%E6%9A%B4%E9%9C%B2%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">SHA-256 的摘要是 64 个十六进制字符。要让 cut 只留下摘要本身，横线处填什么数字？</div>
+  <pre class="ex-code"><code>printf 'password\n' &gt; pw.txt
+sha256sum pw.txt | cut -c1-____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一位十六进制字符表示 4 bit，256 除以 4 就得到字符数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%E5%8F%A0%E5%9C%A8%E4%B8%80%E8%B5%B7%E3%80%82%E4%B8%80%E6%98%AF%20echo%20%E9%BB%98%E8%AE%A4%E4%BC%9A%E8%A1%A5%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AE%97%E7%9A%84%E6%98%AF%E3%80%8Chunter2%20%E5%8A%A0%E6%8D%A2%E8%A1%8C%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8Chunter2%E3%80%8D%EF%BC%9B%E4%BA%8C%E6%98%AF%20md5sum%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%98%AF%E3%80%8C%E6%91%98%E8%A6%81%20%2B%20%E4%B8%A4%E4%B8%AA%E7%A9%BA%E6%A0%BC%20%2B%20%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%8D%EF%BC%8C%E4%BB%8E%E6%A0%87%E5%87%86%E8%BE%93%E5%85%A5%E8%AF%BB%E6%97%B6%E6%96%87%E4%BB%B6%E5%90%8D%E6%98%AF%E7%9F%AD%E6%A8%AA%E7%BA%BF%EF%BC%8C%E6%95%B4%E4%B8%B2%E5%A1%9E%E8%BF%9B%E5%8F%98%E9%87%8F%E5%B0%B1%E5%B8%A6%E4%B8%8A%E4%BA%86%E5%A4%9A%E4%BD%99%E5%AD%97%E7%AC%A6%E3%80%82%E6%94%B9%E6%B3%95%EF%BC%9Aprintf%20'%25s'%20%E4%B8%8D%E8%A1%A5%E6%8D%A2%E8%A1%8C%EF%BC%8Ccut%20-d'%20'%20-f1%20%E5%8F%AA%E5%8F%96%E6%91%98%E8%A6%81%E3%80%82%E8%BF%99%E7%B1%BB%E3%80%8C%E5%B7%AE%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%E3%80%8D%E7%9A%84%E5%9D%91%E5%9C%A8%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E9%87%8C%E6%9E%81%E5%B8%B8%E8%A7%81%EF%BC%9A%E6%B3%A8%E5%86%8C%E6%97%B6%E7%AE%97%E4%B8%80%E9%81%8D%E3%80%81%E7%99%BB%E5%BD%95%E6%97%B6%E7%AE%97%E4%B8%80%E9%81%8D%EF%BC%8C%E4%B8%A4%E8%BE%B9%E5%B7%AE%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%E7%AC%A6%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E9%83%BD%E7%99%BB%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%80%8C%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E8%AF%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想把密码的摘要存起来，结果变量里混进了空格和短横，后面拿去比较永远不相等。请修好它。</div>
+  <pre class="ex-code"><code>md5=$(echo hunter2 | md5sum)
+echo &quot;stored '$md5'&quot;
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>md5=$(printf '%s' 'hunter2' | md5sum | cut -d' ' -f1)
+echo &quot;stored '$md5'&quot;
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>加盐与慢哈希：同样的密码，存出两个样子</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>python3 - &lt;&lt;'PY'
+import hashlib, json, secrets
+
+PARAMS = {&quot;n&quot;: 2 ** 14, &quot;r&quot;: 8, &quot;p&quot;: 1, &quot;dklen&quot;: 32}
+
+
+def make(pw):
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(pw.encode(), salt=salt, n=PARAMS[&quot;n&quot;],
+                        r=PARAMS[&quot;r&quot;], p=PARAMS[&quot;p&quot;], dklen=PARAMS[&quot;dklen&quot;])
+    return &quot;scrypt&quot;, json.dumps(PARAMS), salt.hex(), dk.hex()
+
+
+for user in (&quot;alice&quot;, &quot;bob&quot;):
+    algo, params, salt, dk = make(&quot;correct horse battery&quot;)
+    print(user, algo, params, &quot;salt_len=%d&quot; % (len(salt) // 2), &quot;hash_len=%d&quot; % (len(dk) // 2))
+PY</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>alice scrypt {&quot;n&quot;: 16384, &quot;r&quot;: 8, &quot;p&quot;: 1, &quot;dklen&quot;: 32} salt_len=16 hash_len=32
+bob scrypt {&quot;n&quot;: 16384, &quot;r&quot;: 8, &quot;p&quot;: 1, &quot;dklen&quot;: 32} salt_len=16 hash_len=32</code></div>
+  </div></div>
+  
+  <p class="prose">盐（salt）是注册时随机生成的一串字节，和摘要一起存进数据库。人话版：每个密码在进绞肉机之前，先撒一包只有这道菜才有的调料，所以同样一块肉，出来的肉馅也不一样。盐不需要保密——数据库泄露时它会和摘要一起被拿走——它要的是「唯一」和「随机」。</p>
+    <p class="prose">盐解决三件事。第一，同一个密码在不同用户身上算出不同摘要，数据库里看不出「这两个人是同一个密码」。第二，让预先算好的表（下一节讲的彩虹表）没法复用：表是针对「没有盐」这种固定形式算的。第三，让攻击者无法「一次计算打穿全站」，只能一条记录一条记录地单独爆破。</p>
+    <p class="prose">盐不解决的问题也要说清：它不提高单个密码的强度。用户选了 123456，撒再多盐，攻击者用字典试一次也中。盐管「不能批量」，慢哈希管「每次都很贵」，策略管「别让密码太好猜」，三件事各管一段。</p>
+    <p class="prose">最经典的慢哈希是 bcrypt（1999 年，基于 Blowfish 密码算法）。它有个代价因子 cost，实际迭代 2 的 cost 次方轮，存下来的格式自带元数据：$2b$12$ 后面跟 22 个字符的盐和 31 个字符的摘要。要注意它的历史包袱：bcrypt 只处理前 72 字节，超出部分被静默截断，而且早期实现对包含 NUL 字节的输入会提前截断。所以长口令要么先做一次 SHA-256 再交给 bcrypt（编码成 base64 以避免 NUL），要么直接换 argon2id。</p>
+    <p class="prose">argon2 是 2015 年密码哈希竞赛（Password Hashing Competition）的胜出者，目前在 OWASP 的推荐里排前面，其中 argon2id 是通用首选。它除了迭代，还刻意占用大量内存，参数写成 m（内存 KiB）、t（轮数）、p（并行度），存储格式是 $argon2id$v=19$m=65536,t=3,p=4$salt$hash。刻意吃内存的一类算法叫 memory-hard（内存困难型），目的就是让靠大规模并行取胜的 GPU、ASIC 失去优势——你可以堆几千个核心，但内存带宽和容量堆不了那么便宜。</p>
+    <p class="prose">同一家族里还有几个选择：scrypt 也是 memory-hard，Python 标准库自带 hashlib.scrypt，不需要装任何东西，做实验最省事；PBKDF2 只有 CPU 迭代、不吃内存，抗 GPU 能力最弱，但它是 FIPS 认证环境里唯一稳妥的选择，也是老系统的常见配置。能自由选的时候优先 argon2id，其次 scrypt 或 bcrypt。</p>
+    <p class="prose">存储方案的关键不是「用了哪个算法」，而是「四个字段一起存」：算法名、参数、盐、摘要。为什么参数也要存？因为参数会随硬件升级：今年 n 用 2 的 14 次方，明年可能提到 2 的 17 次方。老记录必须用老参数才验得过，新记录用新参数，等用户下次登录成功、手里真的有明文密码时再悄悄按新参数重写这一行——这个做法叫 rehash on login（登录时重算），是唯一靠谱的渐进升级路径。</p>
+    <p class="prose">还有一个常被忽略的组件：pepper（胡椒粉）。它是一把放在应用侧、不存进数据库的密钥，参与计算后再存摘要。数据库单独泄露时它还在，攻击者少了这块拼图；但它不能替代盐，而且密钥轮换很麻烦，所以只在有密钥管理能力（KMS、HSM）的系统里做。</p>
+    <p class="prose">最后一行代码：比较摘要用 hmac.compare_digest，不要用 ==。普通字符串比较遇到第一个不同字节就返回，耗时随「前缀有多少位相同」变化，这叫计时攻击（timing attack）的立足点。虽然靠它猜出摘要的门槛不低，但这行代码成本为零，没理由不写。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>盐 = 每用户唯一的随机字节，与摘要一起存，不需要保密</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>盐让相同密码算出不同摘要，让预计算表无法复用，但不能提高单个密码强度</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>bcrypt 用 cost 因子（迭代 2 的 cost 次方），只处理前 72 字节</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>argon2id 与 scrypt 是 memory-hard，靠吃内存削弱 GPU 并行优势</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>algo、params、salt、pwhash 必须一起存；参数升级靠登录时重算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>比较摘要用 hmac.compare_digest，别用 ==（计时攻击）</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="00000000%2072f28348847cbc0f%0Affffffff%20f848f41382326267" data-explain="%E5%90%8C%E6%A0%B7%E7%9A%84%E5%AF%86%E7%A0%81%E9%85%8D%E4%B8%8D%E5%90%8C%E7%9A%84%E7%9B%90%EF%BC%8C%E5%BE%97%E5%88%B0%E4%B8%A4%E4%B8%AA%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E7%9A%84%E6%91%98%E8%A6%81%E2%80%94%E2%80%94%E7%9B%90%E7%9A%84%E4%BD%9C%E7%94%A8%E5%B0%B1%E8%BF%99%E4%B8%80%E5%8F%A5%E3%80%82%E5%B7%A5%E7%A8%8B%E5%90%AB%E4%B9%89%E6%9C%89%E4%B8%89%E5%B1%82%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E7%9C%8B%E4%B8%8D%E5%87%BA%E4%B8%A4%E4%B8%AA%E4%BA%BA%E5%90%8C%E5%AF%86%E7%A0%81%EF%BC%9B%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8D%E8%83%BD%E6%8A%8A%E4%B8%80%E6%AC%A1%E8%AE%A1%E7%AE%97%E7%94%A8%E4%BA%8E%E5%A4%9A%E4%B8%AA%E4%BA%BA%EF%BC%9B%E5%BD%A9%E8%99%B9%E8%A1%A8%E6%B2%A1%E6%B3%95%E5%A4%8D%E7%94%A8%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E4%B8%BA%E4%BA%86%E8%AE%A9%E7%BB%93%E6%9E%9C%E5%8F%AF%E5%A4%8D%E7%8E%B0%E6%89%8D%E6%8A%8A%E7%9B%90%E5%86%99%E6%AD%BB%EF%BC%8C%E7%9C%9F%E5%AE%9E%E4%BB%A3%E7%A0%81%E5%BF%85%E9%A1%BB%E7%94%A8%20secrets.token_bytes(16)%20%E6%AF%8F%E7%94%A8%E6%88%B7%E6%96%B0%E7%94%9F%E6%88%90%E4%B8%80%E5%8C%85%EF%BC%8C%E5%90%A6%E5%88%99%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%8A%A0%E7%9B%90%EF%BC%88%E6%9C%AC%E8%8A%82%E6%9C%80%E5%90%8E%E4%B8%80%E9%A2%98%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E9%94%99%E8%AF%AF%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一句密码，分别配两包不同的盐（这里把盐写死，方便复现）。会打印什么？</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import hashlib
+
+pw = b'correct horse'
+for s in ('00' * 16, 'ff' * 16):
+    dk = hashlib.scrypt(pw, salt=bytes.fromhex(s), n=2 ** 14, r=8, p=1, dklen=32)
+    print(s[:8], dk.hex()[:16])
+PY</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>盐是算法的输入之一，换盐等于把整个计算结果换掉；打印的是盐的前 8 个字符和摘要的前 16 个字符。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="bcrypt%20%E5%8F%AA%E7%9C%8B%E5%89%8D%2072%20%E5%AD%97%E8%8A%82%EF%BC%8C%E5%8E%86%E5%8F%B2%E4%B8%8A%E9%81%87%20NUL%20%E5%AD%97%E8%8A%82%E8%BF%98%E4%BC%9A%E6%8F%90%E5%89%8D%E6%88%AA%E6%96%AD%E3%80%82%E5%90%8E%E6%9E%9C%E4%B8%8D%E5%8F%AA%E6%98%AF%E3%80%8C%E5%BC%B1%E4%B8%80%E7%82%B9%E3%80%8D%EF%BC%9A%E7%94%A8%E6%88%B7%E4%BB%A5%E4%B8%BA%E6%94%B9%E4%BA%86%E5%AF%86%E7%A0%81%E6%9C%AB%E5%B0%BE%E5%B0%B1%E5%BE%88%E5%AE%89%E5%85%A8%EF%BC%8C%E5%AE%9E%E9%99%85%E7%AC%AC%2073%20%E5%AD%97%E8%8A%82%E4%B9%8B%E5%90%8E%E7%9A%84%E4%BB%BB%E4%BD%95%E6%94%B9%E5%8A%A8%E9%83%BD%E4%B8%8D%E5%BD%B1%E5%93%8D%E9%AA%8C%E8%AF%81%E3%80%82%E5%A4%84%E7%90%86%E5%8A%9E%E6%B3%95%E6%9C%89%E4%B8%A4%E7%A7%8D%E2%80%94%E2%80%94%E5%85%88%E5%AF%B9%E6%95%B4%E4%B8%B2%E5%8F%A3%E4%BB%A4%E5%81%9A%E4%B8%80%E6%AC%A1%20SHA-256%20%E5%86%8D%E7%94%A8%20base64%20%E7%BC%96%E7%A0%81%E5%90%8E%E4%BA%A4%E7%BB%99%20bcrypt%EF%BC%8C%E6%88%96%E8%80%85%E7%9B%B4%E6%8E%A5%E7%94%A8%20argon2id%20%2F%20scrypt%E3%80%82%E5%90%8C%E6%97%B6%E6%8A%8A%E9%95%BF%E5%BA%A6%E4%B8%8A%E9%99%90%E5%86%99%E8%BF%9B%E7%AD%96%E7%95%A5%E5%B9%B6%E5%9C%A8%E7%95%8C%E9%9D%A2%E4%B8%8A%E6%8B%A6%E4%BD%8F%EF%BC%8C%E5%88%AB%E8%AE%A9%E7%94%A8%E6%88%B7%E4%BB%A5%E4%B8%BA%E8%B6%85%E9%95%BF%E9%83%A8%E5%88%86%E7%94%9F%E6%95%88%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户设了一个 200 字节的长口令，后端用 bcrypt（$2b$12$...）。会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%A4%9A%E6%95%B0%E5%AE%9E%E7%8E%B0%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E8%80%8C%E6%98%AF%E9%9D%99%E9%BB%98%E6%88%AA%E6%96%AD%E2%80%94%E2%80%94%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%9D%91%E6%89%8D%E5%8D%B1%E9%99%A9%E3%80%82">
+        <span class="k">A</span>
+        <span>报错，bcrypt 会拒绝超过 72 字节的输入</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%B6%85%E8%BF%87%2072%20%E5%AD%97%E8%8A%82%E7%9A%84%E9%83%A8%E5%88%86%E8%A2%AB%E4%B8%A2%E6%8E%89%EF%BC%8C%E5%AE%89%E5%85%A8%E5%BC%BA%E5%BA%A6%E8%A2%AB%E8%99%9A%E9%AB%98%E6%8A%A5%E8%B4%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>只有前 72 字节参与计算，第 73 字节之后怎么改都能登录成功</span>
+      </button><button class="opt" data-ok="0" data-why="bcrypt%20%E6%B2%A1%E6%9C%89%E5%88%86%E5%9D%97%E6%9C%BA%E5%88%B6%EF%BC%8C%E5%AE%83%E5%8F%AA%E5%8F%96%E4%B8%80%E6%AC%A1%E8%BE%93%E5%85%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>自动分成多块分别计算再拼接起来</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BA%93%E4%B8%8D%E4%BC%9A%E5%81%B7%E5%81%B7%E6%8D%A2%E7%AE%97%E6%B3%95%EF%BC%9B%E7%94%A8%E5%93%AA%E4%B8%AA%E7%AE%97%E6%B3%95%E5%AE%8C%E5%85%A8%E7%94%B1%E4%BD%A0%E7%9A%84%E4%BB%A3%E7%A0%81%E5%86%B3%E5%AE%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>自动改用 argon2 处理超长口令</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22salt%22%5D" data-explain="%E5%A1%AB%20salt%EF%BC%8C%E8%BE%93%E5%87%BA%E7%9A%84%E6%98%AF%E5%BB%BA%E5%A5%BD%E7%9A%84%E8%A1%A8%E7%BB%93%E6%9E%84%E3%80%82%E7%9B%90%E4%B8%8D%E6%98%AF%E7%A7%98%E5%AF%86%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%92%8C%E6%91%98%E8%A6%81%E4%B8%80%E8%B5%B7%E5%AD%98%EF%BC%8C%E5%90%A6%E5%88%99%E6%B2%A1%E4%BA%BA%E8%83%BD%E9%87%8D%E7%AE%97%E9%AA%8C%E8%AF%81%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E3%80%8C%E5%8F%AA%E5%AD%98%20hash%20%E4%B8%8D%E5%AD%98%E7%9B%90%E3%80%8D%E4%B8%8A%E7%BA%BF%E5%90%8E%E6%89%80%E6%9C%89%E8%80%81%E7%94%A8%E6%88%B7%E9%83%BD%E7%99%BB%E4%B8%8D%E4%B8%8A%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82params%20%E5%90%8C%E7%90%86%E5%BF%85%E9%A1%BB%E5%AD%98%EF%BC%9A%E4%BB%A5%E5%90%8E%E6%8A%8A%20n%20%E4%BB%8E%202%20%E7%9A%84%2014%20%E6%AC%A1%E6%96%B9%E6%8F%90%E5%88%B0%202%20%E7%9A%84%2017%20%E6%AC%A1%E6%96%B9%EF%BC%8C%E8%80%81%E8%AE%B0%E5%BD%95%E4%BB%8D%E7%84%B6%E8%A6%81%E7%94%A8%E8%80%81%E5%8F%82%E6%95%B0%E9%AA%8C%E8%AF%81%EF%BC%8C%E4%B8%8D%E8%83%BD%E4%B8%80%E5%88%80%E5%88%87%E3%80%82algo%20%E4%B9%9F%E8%A6%81%E5%AD%98%EF%BC%8C%E5%90%A6%E5%88%99%E6%8D%A2%E7%AE%97%E6%B3%95%E9%82%A3%E5%A4%A9%E4%BD%A0%E4%BC%9A%E4%B8%8D%E7%9F%A5%E9%81%93%E6%80%8E%E4%B9%88%E5%A4%84%E7%90%86%E5%8E%86%E5%8F%B2%E6%95%B0%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">验证时必须能重算出同样的摘要，所以盐要跟记录一起存。建表语句里，横线处填这个字段名。</div>
+  <pre class="ex-code"><code>cur.execute(&quot;&quot;&quot;CREATE TABLE users (
+  username TEXT PRIMARY KEY,
+  algo     TEXT NOT NULL,
+  params   TEXT NOT NULL,
+  ____     BLOB NOT NULL,
+  pwhash   BLOB NOT NULL
+)
+cur.execute(sql)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>英文四个字母，就是「盐」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E5%B0%B1%E6%98%AF%E8%AE%A1%E6%97%B6%E6%94%BB%E5%87%BB%EF%BC%88timing%20attack%EF%BC%89%EF%BC%9A%E6%AF%94%E8%BE%83%E5%9C%A8%E5%85%88%E5%87%BA%E7%8E%B0%E5%B7%AE%E5%BC%82%E7%9A%84%E4%BD%8D%E7%BD%AE%E5%81%9C%E6%AD%A2%EF%BC%8C%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E5%BE%97%E8%B6%8A%E5%A4%9A%E8%80%97%E6%97%B6%E8%B6%8A%E9%95%BF%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E6%8D%AE%E6%AD%A4%E5%8F%AF%E4%BB%A5%E9%80%90%E5%AD%97%E8%8A%82%E8%AF%95%E6%8E%A2%EF%BC%8C%E6%8A%8A%E5%B7%A5%E4%BD%9C%E9%87%8F%E4%BB%8E%E3%80%8C%E7%8C%9C%E6%95%B4%E4%B8%AA%E6%91%98%E8%A6%81%E3%80%8D%E9%99%8D%E5%88%B0%E3%80%8C%E6%AF%8F%E4%B8%AA%E4%BD%8D%E7%BD%AE%E8%AF%95%20256%20%E6%AC%A1%E3%80%8D%E3%80%82Python%20%E9%87%8C%E7%94%A8%20hmac.compare_digest%20%E5%81%9A%E6%81%92%E5%AE%9A%E6%97%B6%E9%97%B4%E6%AF%94%E8%BE%83%EF%BC%8C%E4%B8%80%E6%AC%A1%E8%B0%83%E7%94%A8%E5%B0%B1%E5%A4%9F%EF%BC%9B%E5%90%8C%E4%B8%80%E4%B8%AA%E4%B9%A0%E6%83%AF%E4%B9%9F%E8%A6%81%E7%94%A8%E5%9C%A8%E4%B8%80%E6%AC%A1%E6%80%A7%E4%BB%A4%E7%89%8C%E3%80%81API%20key%E3%80%81HMAC%20%E7%AD%BE%E5%90%8D%E7%9A%84%E6%AF%94%E8%BE%83%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">验证密码时写 if got == stored: 比较两个摘要，有什么问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%BF%BD%E7%95%A5%E4%BA%86%E4%B8%80%E4%B8%AA%E4%BA%8B%E5%AE%9E%EF%BC%9A%E6%AF%94%E8%BE%83%E5%87%BD%E6%95%B0%E6%98%AF%E3%80%8C%E9%81%87%E5%88%B0%E4%B8%8D%E5%90%8C%E5%B0%B1%E8%BF%94%E5%9B%9E%E3%80%8D%E7%9A%84%EF%BC%8C%E8%80%97%E6%97%B6%E5%B9%B6%E4%B8%8D%E6%81%92%E5%AE%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>没问题，摘要相同就是相同，比快比慢都一样</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E5%B0%B1%E6%98%AF%E8%AE%A1%E6%97%B6%E6%94%BB%E5%87%BB%E7%9A%84%E5%85%A5%E5%8F%A3%EF%BC%8C%E9%80%90%E5%AD%97%E8%8A%82%E7%8C%9C%E6%AF%94%E6%95%B4%E4%BD%93%E7%A9%B7%E4%B8%BE%E4%BE%BF%E5%AE%9C%E5%BE%97%E5%A4%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>字符串比较会短路返回，耗时随相同的字节数变化，攻击者可借耗时逐字节试探</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%94%E8%BE%83%20bytes%20%E6%88%96%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E4%B8%B2%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E5%86%85%E5%AE%B9%E6%8A%9B%E5%BC%82%E5%B8%B8%E3%80%82">
+        <span class="k">C</span>
+        <span>会抛异常，因为摘要里可能有不可打印字节</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%91%98%E8%A6%81%E9%80%9A%E5%B8%B8%E6%8C%89%20bytes%20%E6%88%96%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E8%BE%83%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8C%E7%89%B9%E6%AE%8A%E5%AD%97%E7%AC%A6%E5%AF%BC%E8%87%B4%E6%AF%94%E8%BE%83%E9%94%99%E3%80%8D%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>摘要里可能有特殊字符导致比较结果出错</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2b%0A12" data-explain="%E8%BF%99%E6%AE%B5%E5%89%8D%E7%BC%80%E8%87%AA%E5%B8%A6%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%9A%E7%AC%AC%202%20%E6%AE%B5%E6%98%AF%E7%AE%97%E6%B3%95%E7%89%88%E6%9C%AC%202b%EF%BC%8C%E7%AC%AC%203%20%E6%AE%B5%E6%98%AF%E4%BB%A3%E4%BB%B7%E5%9B%A0%E5%AD%90%2012%EF%BC%88%E5%8D%B3%202%20%E7%9A%84%2012%20%E6%AC%A1%E6%96%B9%E8%BD%AE%E8%BF%AD%E4%BB%A3%EF%BC%89%EF%BC%8C%E5%86%8D%E5%BE%80%E5%90%8E%E6%98%AF%E7%9B%90%E5%92%8C%E6%91%98%E8%A6%81%E3%80%82%E4%BC%9A%E8%AF%BB%E5%89%8D%E7%BC%80%E5%BE%88%E5%AE%9E%E7%94%A8%EF%BC%9A%E8%AF%84%E5%AE%A1%E6%97%B6%E9%9A%8F%E6%89%8B%E7%9C%8B%E4%B8%80%E7%9C%BC%E5%B0%B1%E7%9F%A5%E9%81%93%E6%9F%90%E8%A1%8C%E8%AE%B0%E5%BD%95%E6%98%AF%E4%B8%8D%E6%98%AF%E3%80%8C%E5%A4%9A%E5%B9%B4%E5%89%8D%E7%9A%84%E4%BE%BF%E5%AE%9C%E5%8F%82%E6%95%B0%E3%80%8D%EF%BC%8C%E4%B9%9F%E6%89%8D%E7%9F%A5%E9%81%93%E8%BF%81%E7%A7%BB%E6%B8%85%E5%8D%95%E9%87%8C%E8%AF%A5%E6%8C%91%E5%93%AA%E4%BA%9B%E8%A1%8C%E3%80%82%E5%AE%83%E5%90%8C%E6%97%B6%E8%AF%B4%E6%98%8E%E3%80%8C%E5%8F%82%E6%95%B0%E5%BF%85%E9%A1%BB%E5%AD%98%E3%80%8D%E8%BF%99%E4%BB%B6%E4%BA%8B%E4%B8%8D%E6%98%AF%E6%B4%81%E7%99%96%E2%80%94%E2%80%94%E4%B8%8D%E5%AD%98%E5%8F%82%E6%95%B0%EF%BC%8C%E4%BD%A0%E8%BF%9E%E8%BF%99%E8%A1%8C%E6%98%AF%E6%80%8E%E4%B9%88%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%E9%83%BD%E4%B8%8D%E7%9F%A5%E9%81%93%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">数据库里某一行存着这样的记录。下面两条命令会打印什么？</div>
+  <pre class="ex-code"><code>rec='$2b$12$KIXQhE9Z0m3sQm0iV0hZ2eYK7hZ2mY0s0eK3q1pB0nR4tU6vW8xY'
+echo &quot;$rec&quot; | cut -d'$' -f2
+echo &quot;$rec&quot; | cut -d'$' -f3</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>以 $ 为分隔符切分；行首那个 $ 前面是空字段，所以第 1 段是空的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%94%99%EF%BC%8C%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%98%AF%E8%87%B4%E5%91%BD%E7%9A%84%EF%BC%9Aregister%20%E6%8A%8A%E7%9B%90%E4%B8%A2%E4%BA%86%EF%BC%88%E5%8F%AA%E8%BF%94%E5%9B%9E%E6%91%98%E8%A6%81%EF%BC%89%EF%BC%8Cverify%20%E5%8F%88%E8%87%AA%E5%B7%B1%E6%96%B0%E7%94%9F%E6%88%90%E4%B8%80%E5%8C%85%E7%9B%90%EF%BC%8C%E4%BA%8E%E6%98%AF%E3%80%8C%E5%90%8C%E4%B8%80%E5%AF%86%E7%A0%81%20%2B%20%E4%B8%8D%E5%90%8C%E7%9B%90%E3%80%8D%E5%BF%85%E7%84%B6%E5%BE%97%E5%88%B0%E4%B8%8D%E5%90%8C%E6%91%98%E8%A6%81%EF%BC%8C%E6%AD%A3%E7%A1%AE%E5%AF%86%E7%A0%81%E4%B9%9F%E6%B0%B8%E8%BF%9C%E9%AA%8C%E4%B8%8D%E8%BF%87%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%8A%E4%B8%80%E9%A2%98%E9%A2%84%E6%B5%8B%E9%A2%98%E6%BC%94%E7%A4%BA%E7%9A%84%E7%8E%B0%E8%B1%A1%E3%80%82%E7%AC%AC%E4%BA%8C%E4%B8%AA%E9%94%99%E6%98%AF%E7%94%A8%20%3D%3D%20%E6%AF%94%E8%BE%83%E3%80%82%E7%9B%90%E7%9A%84%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E5%8F%AA%E6%9C%89%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E6%B3%A8%E5%86%8C%E6%97%B6%E7%94%9F%E6%88%90%E4%B8%80%E6%AC%A1%EF%BC%8C%E8%B7%9F%E8%AE%B0%E5%BD%95%E6%B0%B8%E4%B9%85%E4%BF%9D%E5%AD%98%EF%BC%8C%E9%AA%8C%E8%AF%81%E6%97%B6%E5%8E%9F%E6%A0%B7%E5%8F%96%E5%87%BA%E6%9D%A5%E7%94%A8%E3%80%82%E6%94%B9%E5%AE%8C%E9%A1%BA%E4%BE%BF%E6%8A%8A%E6%AF%94%E8%BE%83%E6%8D%A2%E6%88%90%20hmac.compare_digest%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码注册时生成了盐，验证时又生成一包新的盐。正确密码也永远验不过，请修好。</div>
+  <pre class="ex-code"><code>import hashlib, secrets
+
+def register(pw):
+    salt = secrets.token_bytes(16)
+    return hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+
+def verify(pw, stored):
+    salt = secrets.token_bytes(16)
+    return hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32) == stored</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>import hashlib, hmac, secrets
+
+def register(pw):
+    salt = secrets.token_bytes(16)
+    dk = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return salt, dk                      # 盐要跟着记录一起存
+
+def verify(pw, salt, stored):
+    dk = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return hmac.compare_digest(dk, stored)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>彩虹表与慢哈希：攻击者手里有什么、你该拖慢什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>python3 - &lt;&lt;'PY'
+import hashlib
+
+# 攻击者事先算好的一张&quot;表&quot;，不带盐
+table = {hashlib.md5(w.encode()).hexdigest(): w
+         for w in ('123456', 'password', 'letmein')}
+
+# 没加盐：同一密码 = 同一摘要，表直接命中，还看得出两个人同密码
+nosalt = {'ann': hashlib.md5(b'password').hexdigest(),
+          'ben': hashlib.md5(b'password').hexdigest()}
+for u, h in nosalt.items():
+    print('nosalt', u, table.get(h, 'miss'))
+
+# 加了盐：表里的预计算全部对不上号
+salt = b'\x01\x02\x03'
+salted = {'ann': hashlib.md5(b'password' + salt).hexdigest()}
+for u, h in salted.items():
+    print('salted', u, table.get(h, 'miss'))
+PY</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>nosalt ann password
+nosalt ben password
+salted ann miss</code></div>
+  </div></div>
+  
+  <p class="prose">先想清楚攻击者站在哪儿。在线撞库要经过你的登录接口，受速率限制、失败计数、风控告警约束；而一旦数据库被拖走，攻击者就转成离线攻击：在自己机器上算，没有次数限制，不会触发任何告警，唯一的天花板是算力。所以「密码存得好不好」只在离线场景里被真正检验。</p>
+    <p class="prose">离线攻击的第一招不是穷举，是字典攻击：拿常见密码排行榜（123456、password、qwerty、iloveyou……）逐个试，再叠加变形规则（首字母大写、末尾加 1 或 !、字母换数字 a 变成 4 或 @、键盘序 1qaz2wsx）。真实世界的口令分布极不均匀，字典加规则往往能在前几百万次尝试里命中一大片。</p>
+    <p class="prose">彩虹表（rainbow table）是更狠的预计算：把「摘要 → 明文」的大表事先算好存起来，用时间-空间折中的办法（把多次哈希串成链、只存链头和链尾）用很小的存储覆盖天文数字的口令空间。它的成本模型是「算一次，打所有人」——只要目标系统不加盐，一张表可以同时破掉全网所有用相同算法的用户。这就是为什么早期那些「MD5 在线解密」网站能瞬间给出结果：它们不是算出来的，是查表查出来的。</p>
+    <p class="prose">盐为什么能杀死彩虹表：表是针对「某个固定输入形式」预先算出来的对应关系。每用户一包不同的盐之后，同一个密码在每个人身上算出的摘要都不一样，表里对不上号，攻击者只能针对「这一条记录 + 这一包盐」重新计算——一次预计算的投资回报瞬间归零。注意，杀死的只是「批量复用」，不是「计算本身」。</p>
+    <p class="prose">于是第二道防线是把每次计算变贵。慢哈希（slow hash）通过代价参数把单次耗时从微秒级抬到几十到几百毫秒；memory-hard 的 argon2id、scrypt 还要每次占用几十 MB 内存，而 GPU 的并行优势本质上靠「同时跑几千个轻量计算」，一旦每个计算都要几十 MB，显存容量和带宽就成了硬约束。这是为什么同样的硬件，爆破 MD5 是每秒上百亿次，爆破 argon2id 只能每秒几百到几千次。</p>
+    <p class="prose">把两组数字放在一起看更直观：8 位纯小写字母的口令空间是 26 的 8 次方，约 2.09e11。MD5 在单卡每秒 1e10 次的假设下，扫完整个空间只要 20 秒；同样空间在 scrypt（本机实测约 37 毫秒一次）下单核串行需要两百多年。这不是「稍微强一点」，是八个数量级的差距，也是慢哈希存在的全部理由。</p>
+    <p class="prose">但慢哈希救不了弱口令，这一点必须说透。攻击者不会老老实实穷举整个空间，他先试字典：123456 排在第一页，慢哈希只是让「这次尝试」贵了 0.03 秒，整体成本几乎不变。所以真实防线是「尝试次数 × 单次成本」两个因子同时抬高：慢哈希抬后者，密码策略压前者。只做一半，等于只锁了半扇门。</p>
+    <p class="prose">参数不是一劳永逸的。硬件每年变快，今天合适的 cost 三年后可能太便宜，所以参数要随记录存、随登录渐进升级（rehash on login）。另一头也有代价：单次验证从 2 毫秒变成 300 毫秒，登录接口的并发能力就掉两个数量级，攻击者甚至可以反过来用「发一堆登录请求」把你的 CPU 打满——慢哈希本身也是一个拒绝服务面，所以要配合限速。这个权衡正是下一节策略话题的起点。</p>
+    <p class="prose">边界说清楚：本节所有「攻击」演示都只在你自己生成的哈希上做，只在你自己的实验环境、CTF 或明确授权的靶场里跑。不要下载、使用、整理真实泄露的口令库，不要对任何真实站点做撞库或口令喷洒——那不是技术问题，是法律问题，和扫描那一课的红线是同一条。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>离线攻击没有次数限制，只受算力限制，所以存储方案要在离线场景下被检验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>字典攻击加变形规则先于穷举，真实口令分布极不均匀</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>彩虹表是预计算的「摘要 → 明文」表，成本模型是「算一次打全网」</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>加盐让预计算无法复用，把批量破解拆成逐条爆破</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>慢哈希与 memory-hard 抬高单次成本，对抗 GPU 并行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>慢哈希救不了弱口令：总成本 = 尝试次数 × 单次成本，两个因子都要抬</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="space%3D208827064576%0Amd5_seconds%3D20%0Ascrypt_years%3D244" data-explain="%E8%BE%93%E5%87%BA%2020%20%E7%A7%92%E5%92%8C%20244%20%E5%B9%B4%EF%BC%8C%E5%B7%AE%E4%BA%86%208%20%E4%B8%AA%E6%95%B0%E9%87%8F%E7%BA%A7%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E5%BF%AB%E5%93%88%E5%B8%8C%E4%B8%8D%E8%83%BD%E5%AD%98%E5%AF%86%E7%A0%81%E3%80%8D%E7%9A%84%E9%87%8F%E5%8C%96%E7%89%88%E6%9C%AC%EF%BC%9A%E4%B8%8D%E6%98%AF%E3%80%8C%E7%90%86%E8%AE%BA%E4%B8%8A%E4%B8%8D%E5%AE%89%E5%85%A8%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E3%80%8C%E4%BB%8A%E5%A4%A9%E4%B8%8B%E5%8D%88%E5%B0%B1%E8%83%BD%E6%89%AB%E5%AE%8C%E3%80%8D%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E6%98%AF%E3%80%8C%E6%89%AB%E5%AE%8C%E5%85%A8%E7%A9%BA%E9%97%B4%E3%80%8D%E7%9A%84%E7%AE%97%E6%B3%95%EF%BC%8C%E7%9C%9F%E5%AE%9E%E6%94%BB%E5%87%BB%E8%BF%98%E4%BC%9A%E5%85%88%E4%BB%8E%E5%AD%97%E5%85%B8%E5%92%8C%E5%8F%98%E5%BD%A2%E8%A7%84%E5%88%99%E5%85%A5%E6%89%8B%EF%BC%8C%E5%BE%80%E5%BE%80%E5%89%8D%E5%87%A0%E7%99%BE%E4%B8%87%E6%AC%A1%E5%B0%B1%E4%B8%AD%EF%BC%8C%E6%89%80%E4%BB%A5%E6%85%A2%E5%93%88%E5%B8%8C%E5%BF%85%E9%A1%BB%E9%85%8D%E7%AD%96%E7%95%A5%E2%80%94%E2%80%94%E8%BF%99%E4%B8%A4%E4%BB%B6%E4%BA%8B%E8%A7%A3%E5%86%B3%E7%9A%84%E6%98%AF%E4%B8%8D%E5%90%8C%E5%9B%A0%E5%AD%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">假设攻击者单卡每秒试 100 亿个 MD5，scrypt 单次约 37 毫秒。下面脚本会打印什么？</div>
+  <pre class="ex-code"><code>space=$((26 ** 8))
+rate=10000000000
+echo &quot;space=$space&quot;
+echo &quot;md5_seconds=$((space / rate))&quot;
+echo &quot;scrypt_years=$((space * 37 / 1000 / 31557600))&quot;
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>26 的 8 次方是 8 位纯小写字母的组合数；37 是毫秒，先除以 1000 换成秒，再除以一年约 31557600 秒。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%BD%A9%E8%99%B9%E8%A1%A8%E7%9A%84%E6%88%90%E6%9C%AC%E6%A8%A1%E5%9E%8B%E6%98%AF%E3%80%8C%E4%B8%80%E6%AC%A1%E9%A2%84%E8%AE%A1%E7%AE%97%EF%BC%8C%E6%89%93%E6%89%80%E6%9C%89%E7%9B%B8%E5%90%8C%E5%BD%A2%E5%BC%8F%E7%9A%84%E5%93%88%E5%B8%8C%E3%80%8D%E3%80%82%E5%8A%A0%E7%9B%90%E6%8A%8A%E3%80%8C%E4%B8%80%E8%A1%A8%E6%89%93%E5%85%A8%E7%BD%91%E3%80%8D%E6%8B%86%E6%88%90%E3%80%8C%E4%B8%80%E8%A1%A8%E5%8F%AA%E8%83%BD%E6%89%93%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%E3%80%8D%EF%BC%8C%E9%A2%84%E8%AE%A1%E7%AE%97%E7%9A%84%E6%8A%95%E8%B5%84%E5%9B%9E%E6%8A%A5%E5%BD%92%E9%9B%B6%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%83%BD%E9%80%80%E5%9B%9E%E9%80%90%E6%9D%A1%E7%88%86%E7%A0%B4%EF%BC%8C%E5%86%8D%E5%8F%A0%E5%8A%A0%E6%85%A2%E5%93%88%E5%B8%8C%E6%8A%AC%E9%AB%98%E7%9A%84%E5%8D%95%E6%AC%A1%E6%88%90%E6%9C%AC%E3%80%82%E8%BF%99%E4%B9%9F%E8%AF%B4%E6%98%8E%E7%9B%90%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%85%B3%E9%94%AE%E5%B1%9E%E6%80%A7%E6%98%AF%E5%94%AF%E4%B8%80%E5%92%8C%E9%9A%8F%E6%9C%BA%EF%BC%8C%E8%B7%9F%E4%BF%9D%E5%AF%86%E6%97%A0%E5%85%B3%EF%BC%9A%E7%9B%90%E5%94%AF%E4%B8%80%EF%BC%8C%E8%A1%A8%E5%B0%B1%E4%B8%8D%E8%83%BD%E5%A4%8D%E7%94%A8%EF%BC%9B%E7%9B%90%E9%9A%8F%E6%9C%BA%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%BF%9E%E3%80%8C%E6%8F%90%E5%89%8D%E9%92%88%E5%AF%B9%E6%9F%90%E5%8C%85%E7%9B%90%E7%AE%97%E8%A1%A8%E3%80%8D%E9%83%BD%E5%81%9A%E4%B8%8D%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么加盐能让彩虹表失效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%91%98%E8%A6%81%E9%95%BF%E5%BA%A6%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%EF%BC%8C%E5%8A%A0%E7%9B%90%E4%B8%8D%E6%94%B9%E5%8F%98%E8%BE%93%E5%87%BA%E9%95%BF%E5%BA%A6%EF%BC%9B%E9%95%BF%E5%BA%A6%E4%B9%9F%E4%B8%8D%E6%98%AF%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">A</span>
+        <span>因为盐把摘要变得更长，表存不下</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E9%A2%84%E8%AE%A1%E7%AE%97%E7%9A%84%E6%8A%95%E8%B5%84%E5%9B%9E%E6%8A%A5%E8%A2%AB%E6%8B%86%E6%88%90%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%E4%B8%80%E4%BB%BD%EF%BC%8C%E6%89%B9%E9%87%8F%E4%BC%98%E5%8A%BF%E6%B6%88%E5%A4%B1%E3%80%82">
+        <span class="k">B</span>
+        <span>因为表是对「固定输入形式」预先算好的，每用户不同盐使同一密码的摘要各不相同，表无法复用</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9B%90%E5%92%8C%E6%91%98%E8%A6%81%E4%B8%80%E8%B5%B7%E5%AD%98%E5%9C%A8%E8%A1%A8%E9%87%8C%EF%BC%8C%E6%B3%84%E9%9C%B2%E6%97%B6%E4%B8%80%E8%B5%B7%E8%A2%AB%E6%8B%BF%E8%B5%B0%EF%BC%9B%E7%9B%90%E4%BB%8E%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BF%9D%E5%AF%86%E3%80%82">
+        <span class="k">C</span>
+        <span>因为盐是保密的，攻击者拿不到</span>
+      </button><button class="opt" data-ok="0" data-why="GPU%20%E7%85%A7%E6%A0%B7%E8%83%BD%E7%AE%97%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%AF%8F%E6%9D%A1%E8%AE%B0%E5%BD%95%E9%83%BD%E5%BE%97%E5%8D%95%E7%8B%AC%E7%AE%97%EF%BC%8C%E6%97%A0%E6%B3%95%E6%89%B9%E9%87%8F%E5%A4%8D%E7%94%A8%E7%BB%93%E6%9E%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>因为加了盐就用不上 GPU 了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9C%8B%E6%80%BB%E6%88%90%E6%9C%AC%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E6%80%BB%E6%88%90%E6%9C%AC%20%3D%20%E9%9C%80%E8%A6%81%E5%B0%9D%E8%AF%95%E7%9A%84%E6%AC%A1%E6%95%B0%20%C3%97%20%E5%8D%95%E6%AC%A1%E5%B0%9D%E8%AF%95%E6%88%90%E6%9C%AC%E3%80%82%E6%85%A2%E5%93%88%E5%B8%8C%E6%8A%AC%E5%90%8E%E8%80%85%EF%BC%8C%E7%AD%96%E7%95%A5%E5%8E%8B%E5%89%8D%E8%80%85%E3%80%82%E5%8F%AA%E6%9C%89%E6%85%A2%E5%93%88%E5%B8%8C%EF%BC%8C%E5%BC%B1%E5%8F%A3%E4%BB%A4%E4%B8%80%E6%AC%A1%E5%91%BD%E4%B8%AD%EF%BC%9B%E5%8F%AA%E6%9C%89%E7%AD%96%E7%95%A5%EF%BC%8C%E4%B8%80%E6%97%A6%E6%95%B0%E6%8D%AE%E5%BA%93%E6%B3%84%E9%9C%B2%EF%BC%8CGPU%20%E5%85%89%E9%80%9F%E6%89%AB%E5%AE%8C%E3%80%82%E4%B8%A4%E4%B8%AA%E5%9B%A0%E5%AD%90%E9%83%BD%E8%A6%81%E6%8A%AC%EF%BC%8C%E7%BC%BA%E4%B8%80%E4%B8%AA%E5%B0%B1%E7%99%BD%E5%81%9A%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8C%E6%88%91%E4%BB%AC%E7%94%A8%E4%BA%86%20bcrypt%E3%80%8D%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E3%80%8C%E6%88%91%E4%BB%AC%E4%B8%8D%E6%8E%A5%E5%8F%97%20123456%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">系统已经换成了 argon2id、参数也够，为什么还要做密码策略？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="argon2id%20%E6%B2%A1%E6%9C%89%E8%BF%99%E7%B1%BB%E5%B7%B2%E7%9F%A5%E5%AE%9E%E7%94%A8%E6%BC%8F%E6%B4%9E%EF%BC%9B%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E7%AE%97%E6%B3%95%EF%BC%8C%E5%9C%A8%E4%BA%BA%E9%80%89%E5%AF%86%E7%A0%81%E7%9A%84%E6%96%B9%E5%BC%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>因为 argon2id 有已知漏洞</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%85%A2%E5%93%88%E5%B8%8C%E5%8E%8B%E4%B8%8D%E4%BD%8F%E3%80%8C%E5%B0%9D%E8%AF%95%E6%AC%A1%E6%95%B0%E6%9E%81%E5%B0%91%E3%80%8D%E7%9A%84%E5%BC%B1%E5%8F%A3%E4%BB%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>因为慢哈希只抬高「每次尝试的成本」，而 123456 排在字典第一页，一次就中</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%99%BB%E5%BD%95%E5%8F%98%E6%85%A2%E6%98%AF%E6%85%A2%E5%93%88%E5%B8%8C%E7%9A%84%E4%BB%A3%E4%BB%B7%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E9%9C%80%E8%A6%81%E7%AD%96%E7%95%A5%E3%80%8D%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>因为慢哈希让登录变慢，要用策略弥补体验</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BC%BA%E5%88%B6%E7%BB%84%E5%90%88%E8%A7%84%E5%88%99%E5%BE%80%E5%BE%80%E8%AE%A9%E5%AF%86%E7%A0%81%E6%9B%B4%E9%9A%BE%E8%AE%B0%EF%BC%9B%E9%95%BF%E5%BA%A6%E4%BC%98%E5%85%88%E6%89%8D%E6%98%AF%E3%80%8C%E5%A5%BD%E8%AE%B0%E5%8F%88%E5%BC%BA%E3%80%8D%E7%9A%84%E6%96%B9%E5%90%91%E3%80%82">
+        <span class="k">D</span>
+        <span>因为策略能让用户记得住密码</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2226%22%5D" data-explain="26%20%E7%9A%84%208%20%E6%AC%A1%E6%96%B9%20%3D%20208827064576%EF%BC%8C%E7%BA%A6%202.09e11%EF%BC%8C%E6%8A%98%E5%90%88%2037.6%20bit%E3%80%82%E6%8D%A2%E6%88%90%E5%A4%A7%E5%B0%8F%E5%86%99%E5%8A%A0%E6%95%B0%E5%AD%97%E5%8A%A0%E7%AC%A6%E5%8F%B7%EF%BC%88%E7%BA%A6%2094%20%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%89%E7%9A%84%208%20%E4%BD%8D%EF%BC%8C%E6%98%AF%2094%20%E7%9A%84%208%20%E6%AC%A1%E6%96%B9%E7%BA%A6%206.1e15%EF%BC%8C%E5%8D%B3%2052.4%20bit%E2%80%94%E2%80%94%E5%A2%9E%E9%95%BF%E7%9A%84%E5%8F%AA%E6%9C%89%2015%20bit%E3%80%82%E4%BD%86%E8%A6%81%E6%B3%A8%E6%84%8F%EF%BC%9A%E7%90%86%E8%AE%BA%E7%86%B5%E5%8F%AA%E6%98%AF%E4%B8%8A%E9%99%90%EF%BC%8C%E7%9C%9F%E5%AE%9E%E6%94%BB%E5%87%BB%E4%B8%8D%E4%BC%9A%E5%9D%87%E5%8C%80%E9%81%8D%E5%8E%86%E7%A9%BA%E9%97%B4%EF%BC%8C%E5%AE%83%E5%85%88%E8%AF%95%E5%AD%97%E5%85%B8%E5%92%8C%E9%94%AE%E7%9B%98%E5%BA%8F%EF%BC%8C%E6%89%80%E4%BB%A5%E3%80%8C%E6%98%AF%E5%90%A6%E8%90%BD%E5%9C%A8%E6%94%BB%E5%87%BB%E8%80%85%E5%AD%97%E5%85%B8%E9%87%8C%E3%80%8D%E6%AF%94%E3%80%8C%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9C%8B%E8%B5%B7%E6%9D%A5%E4%B9%B1%E4%B8%8D%E4%B9%B1%E3%80%8D%E9%87%8D%E8%A6%81%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">口令空间是「字符集大小的长度次方」。要让脚本算出 8 位纯小写字母的组合数，横线处填字符集大小。</div>
+  <pre class="ex-code"><code>charset=____
+len=8
+echo $((charset ** len))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>英文字母小写的个数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%E3%80%82%E6%B2%A1%E5%8A%A0%E7%9B%90%E7%9A%84%E7%B3%BB%E7%BB%9F%E9%87%8C%EF%BC%8Calice%20%E5%92%8C%20bob%20%E7%94%A8%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AF%86%E7%A0%81%EF%BC%8C%E4%B8%A4%E6%9D%A1%E8%AE%B0%E5%BD%95%E7%9A%84%E6%91%98%E8%A6%81%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%EF%BC%9A%E8%B0%81%E7%9C%8B%E4%B8%80%E7%9C%BC%E5%B0%B1%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%A4%E4%B8%AA%E4%BA%BA%E5%90%8C%E5%AF%86%E7%A0%81%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E7%AE%97%E4%B8%80%E6%AC%A1%E5%B0%B1%E5%90%8C%E6%97%B6%E7%A0%B4%E4%BA%86%E4%B8%A4%E4%B8%AA%E8%B4%A6%E5%8F%B7%E3%80%82%E8%BF%99%E7%A7%8D%E3%80%8C%E7%9B%B8%E5%90%8C%E5%AF%86%E7%A0%81%E5%8F%AF%E8%AF%86%E5%88%AB%E3%80%8D%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E5%8A%A0%E7%9B%90%E9%A1%BA%E5%B8%A6%E8%A7%A3%E5%86%B3%E7%9A%84%EF%BC%88%E4%B8%8A%E4%B8%80%E8%8A%82%E7%9A%84%E5%AE%9E%E9%AA%8C%E5%B7%B2%E7%BB%8F%E6%BC%94%E7%A4%BA%E8%BF%87%EF%BC%89%E3%80%82%E8%80%8C%E4%B8%94%E8%BF%99%E7%A7%8D%E7%B3%BB%E7%BB%9F%E8%BF%9E%E5%BD%A9%E8%99%B9%E8%A1%A8%E9%83%BD%E4%B8%8D%E7%94%A8%EF%BC%8C%E6%8B%BF%E7%8E%B0%E6%88%90%E7%9A%84%E5%AD%97%E5%85%B8%E8%A1%A8%E7%9B%B4%E6%9F%A5%E5%B0%B1%E8%A1%8C%E2%80%94%E2%80%94%E6%94%BB%E5%87%BB%E9%97%A8%E6%A7%9B%E4%BD%8E%E5%88%B0%E4%B8%8D%E9%9C%80%E8%A6%81%E6%8A%80%E6%9C%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三行记录来自一个「没加盐、直接 MD5」的系统。下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>printf 'alice %s\n' &quot;$(printf 'password\n' | md5sum | cut -c1-32)&quot; &gt; users.txt
+printf 'bob %s\n' &quot;$(printf 'password\n' | md5sum | cut -c1-32)&quot; &gt;&gt; users.txt
+printf 'carol %s\n' &quot;$(printf 'passwore\n' | md5sum | cut -c1-32)&quot; &gt;&gt; users.txt
+cut -d' ' -f2 users.txt | sort -u | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个用户里有两个人用了同一个密码，摘要完全一样，去重之后剩几条？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%85%A8%E5%B1%80%E5%9B%BA%E5%AE%9A%E7%9B%90%E5%8F%AA%E8%83%BD%E9%98%B2%E3%80%8C%E5%90%8C%E4%B8%80%E5%BC%A0%E8%A1%A8%E8%B7%A8%E7%AB%99%E5%A4%8D%E7%94%A8%E3%80%8D%EF%BC%8C%E5%9C%A8%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E7%AB%99%E5%86%85%E5%BD%A2%E5%90%8C%E6%B2%A1%E5%8A%A0%EF%BC%9A%E5%90%8C%E4%B8%80%E5%AF%86%E7%A0%81%E4%BB%8D%E7%84%B6%E6%98%AF%E5%90%8C%E4%B8%80%E6%91%98%E8%A6%81%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E9%92%88%E5%AF%B9%E8%BF%99%E4%B8%80%E5%8C%85%E7%9B%90%E4%B8%93%E9%97%A8%E9%A2%84%E8%AE%A1%E7%AE%97%E4%B8%80%E5%BC%A0%E8%A1%A8%EF%BC%8C%E5%B0%B1%E8%83%BD%E4%B8%80%E6%AC%A1%E6%89%93%E7%A9%BF%E5%85%A8%E7%AB%99%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E3%80%82%E7%9B%90%E7%9A%84%E5%94%AF%E4%B8%80%E6%80%A7%E8%A6%81%E6%B1%82%E6%98%AF%E3%80%8C%E6%AF%8F%E4%B8%AA%E7%94%A8%E6%88%B7%E3%80%81%E6%AF%8F%E4%BB%BD%E5%87%AD%E6%8D%AE%E4%B8%80%E5%8C%85%E3%80%8D%E2%80%94%E2%80%94%E6%94%B9%E5%AF%86%E7%A0%81%E6%97%B6%E4%B9%9F%E8%A6%81%E9%87%8D%E6%96%B0%E7%94%9F%E6%88%90%E3%80%82%E6%94%B9%E5%AE%8C%E8%AE%B0%E5%BE%97%E6%8A%8A%E7%9B%90%E5%92%8C%E6%91%98%E8%A6%81%E4%B8%80%E8%B5%B7%E8%BF%94%E5%9B%9E%E5%B9%B6%E5%AD%98%E8%BF%9B%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%90%A6%E5%88%99%E9%AA%8C%E8%AF%81%E6%97%B6%E5%8F%88%E6%8B%BF%E4%B8%8D%E5%88%B0%E7%9B%90%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码给全站所有用户用了同一包写死的盐。请改成每用户一包随机盐。</div>
+  <pre class="ex-code"><code>import hashlib
+
+SALT = b'myapp'          # 全站共用一包盐
+
+def hash_pw(pw):
+    return hashlib.scrypt(pw.encode(), salt=SALT, n=2 ** 14, r=8, p=1, dklen=32)</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>import hashlib, secrets
+
+def hash_pw(pw):
+    salt = secrets.token_bytes(16)          # 每个用户注册时新生成一包
+    dk = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return salt, dk                         # 盐跟摘要一起存</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>密码策略：让用户能记住，让攻击者算不动</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>check() {
+  pw=$1
+  len=${#pw}
+  case &quot;,password,123456,qwerty,letmein,&quot; in
+    *&quot;,$pw,&quot;*) echo &quot;$pw -&gt; fail banned&quot;; return ;;
+  esac
+  if [ &quot;$len&quot; -lt 12 ]; then
+    echo &quot;$pw -&gt; fail short($len)&quot;; return
+  fi
+  echo &quot;$pw -&gt; pass len=$len&quot;
+}
+check 'Passw0rd!'
+check 'correct horse battery staple'
+check 'qwerty'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Passw0rd! -&gt; fail short(9)
+correct horse battery staple -&gt; pass len=28
+qwerty -&gt; fail banned</code></div>
+  </div></div>
+  
+  <p class="prose">密码策略的目标有两个，别只记一个：一是让口令空间足够大（也就是熵够高），二是让攻击者拿不到摘要。人话版：既要让「猜中」的概率足够低，也要保证账本别被偷走，否则再强的密码也只是「别人要多算几年」。</p>
+    <p class="prose">熵（entropy）是衡量「猜中难度」的尺子，单位是 bit，算法是 log2(字符集大小 ^ 长度)，也就是「要猜中平均得试多少次」的二进制指数。8 位纯小写字母约 37.6 bit；8 位强制含大小写数字符号（约 94 个字符）约 52.4 bit；4 个从 7776 词表里随机挑的词约 51.7 bit。关键结论：把长度从 8 加到 12 比「必须含特殊字符」更划算，而随机词短语能用较少记忆量换来同等强度。</p>
+    <p class="prose">强制复杂度规则有个不太被提起的副作用：它会训练用户造 Passw0rd!、Summer2024! 这类模式。这些模式在攻击者的变形规则库里排得很靠前，实际强度和「看起来复杂」的印象完全不成正比；同时复杂的规则让人记不住，于是出现便签贴屏幕、全站同一个密码、周期性变形（Summer2024 改成 Summer2025）这些行为，整体风险反而上升。</p>
+    <p class="prose">目前业界参考的主流是 NIST SP 800-63B（美国标准与技术研究院的数字身份指南）。它的几条主张值得记住：最小长度 8 位但建议更长；不强制组合规则；不做周期性强制更换（除非有泄露迹象）；检查口令是否在泄露库里；支持粘贴和密码管理器；限制尝试次数并增加延迟；不要用「安全问题」（母亲的姓氏、第一只宠物这类信息在社交网络上到处都是）。</p>
+    <p class="prose">「检查已泄露口令」怎么做才安全？绝不能把用户输入的明文密码发给第三方。业界做法是 k-匿名查询：只把密码摘要的前 5 个十六进制字符发给服务端，拿回该前缀下的一大批摘要后缀，在本地比对。服务端永远看不到完整摘要，更看不到明文，上行只泄露 5 个字符的摘要前缀。这是「既能检查又不暴露」的经典折中。</p>
+    <p class="prose">限速要分层做：账号级（同一账号失败次数与指数退避）、来源 IP 级、全局级（整体失败率告警）。这里有个易被忽略的反作用：硬锁定可以被用来锁死别人的账号（攻击者故意输错把你的账号锁掉），所以现代做法更倾向指数退避加验证码，而不是「错五次锁一天」。锁定的代价要和业务场景一起评估。</p>
+    <p class="prose">存储侧的配套要求同样属于「策略」：日志里绝不写明文密码、重置令牌与会话 Cookie；重置令牌要有足够熵、一次性、短有效期；不要把密码放进 URL（会进访问日志、进 Referer、进浏览器历史）；改密码要重新生成盐；用户改密码后应使其他会话失效。</p>
+    <p class="prose">最后，策略必须落到可检查的规则上，否则只是一句口号。「请使用强密码」没法检查，但「长度 ≥ 12」「不在泄露口令表」「失败 5 次后指数退避」「MFA 覆盖率 ≥ 80%」都能写进监控与审计。评审时也别只问「有没有策略」，要问「这条策略怎么被验证、谁来复检」。</p>
+    <p class="prose">顺便把本课开头的问题收尾：为什么不能用 MD5 存密码？三条理由各自独立、都可验证——碰撞已实用化（摘要不再能证明内容相同）、速度太快（单卡每秒上百亿次，爆破成本几乎为零）、没有内建盐（相同密码同摘要，彩虹表与批量破解直接可用）。三条里任一条单独成立都足以否掉它，而它三条全中。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>策略两个目标：抬高口令熵、别让攻击者拿到摘要</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>熵 = 长度 × log2(字符集)；长度优先比强制组合规则更划算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>强制复杂度与定期更换会训练出 Passw0rd! 这类可预测模式</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>参考 NIST SP 800-63B：不强制组合、不周期更换、查泄露库、限速</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>查泄露口令用 k-匿名前缀查询，绝不把明文发给第三方</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>限速分层并指数退避，硬锁定会被用来锁死别人账号</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="37.6%0A52.4%0A51.7" data-explain="%E8%BE%93%E5%87%BA%2037.6%20%2F%2052.4%20%2F%2051.7%E3%80%82%E7%AC%AC%E4%B8%80%E8%A1%8C%E8%AF%B4%E6%98%8E%208%20%E4%BD%8D%E7%BA%AF%E5%B0%8F%E5%86%99%E5%8F%AA%E6%9C%89%2037.6%20bit%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%A1%8C%E8%AF%B4%E6%98%8E%E3%80%8C8%20%E4%BD%8D%E5%BF%85%E9%A1%BB%E5%90%AB%E5%A4%A7%E5%B0%8F%E5%86%99%E6%95%B0%E5%AD%97%E7%AC%A6%E5%8F%B7%E3%80%8D%E4%B9%9F%E5%8F%AA%E5%88%B0%2052.4%20bit%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E5%87%A0%E4%B9%8E%E6%B2%A1%E4%BA%BA%E8%AE%B0%E5%BE%97%E4%BD%8F%EF%BC%9B%E7%AC%AC%E4%B8%89%E8%A1%8C%E8%AF%B4%E6%98%8E%204%20%E4%B8%AA%E9%9A%8F%E6%9C%BA%E8%AF%8D%EF%BC%887776%20%E8%AF%8D%E8%A1%A8%E7%BA%A6%2051.7%20bit%EF%BC%89%E5%87%A0%E4%B9%8E%E8%BF%BD%E5%B9%B3%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A5%BD%E8%AE%B0%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E9%95%BF%E5%BA%A6%E4%BC%98%E5%85%88%E3%80%81%E4%B8%8D%E5%BC%BA%E5%88%B6%E7%BB%84%E5%90%88%E8%A7%84%E5%88%99%E3%80%8D%E8%83%8C%E5%90%8E%E7%9A%84%E7%AE%97%E6%9C%AF%E4%BE%9D%E6%8D%AE%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%A3%E5%91%B3%E9%97%AE%E9%A2%98%E3%80%82%E6%B3%A8%E6%84%8F%E7%86%B5%E5%8F%AA%E6%98%AF%E4%B8%8A%E9%99%90%EF%BC%9A%E5%8F%A3%E4%BB%A4%E8%8B%A5%E8%90%BD%E5%9C%A8%E5%AD%97%E5%85%B8%E9%87%8C%EF%BC%8C%E7%9C%9F%E5%AE%9E%E5%BC%BA%E5%BA%A6%E8%BF%9C%E4%BD%8E%E4%BA%8E%E8%AE%A1%E7%AE%97%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 awk 算三种方案的熵（单位 bit）。会打印什么？</div>
+  <pre class="ex-code"><code>for pair in '26 8' '94 8' '7776 4'; do
+  set -- $pair
+  awk -v c=&quot;$1&quot; -v l=&quot;$2&quot; 'BEGIN { printf &quot;%.1f\n&quot;, l * log(c) / log(2) }'
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 的 log() 是自然对数，除以 log(2) 就是换成以 2 为底；-v 传参可以避免引号嵌套。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%91%A8%E6%9C%9F%E6%80%A7%E5%BC%BA%E5%88%B6%E6%9B%B4%E6%8D%A2%E5%B7%B2%E8%A2%AB%20NIST%20SP%20800-63B%20%E6%98%8E%E7%A1%AE%E4%B8%8D%E6%8E%A8%E8%8D%90%EF%BC%9A%E5%AE%83%E6%8D%A2%E6%9D%A5%E7%9A%84%E6%94%B6%E7%9B%8A%E6%9C%89%E9%99%90%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E7%94%A8%E6%88%B7%E9%87%87%E7%94%A8%E5%8F%AF%E9%A2%84%E6%B5%8B%E5%8F%98%E5%BD%A2%EF%BC%88%E6%9C%AB%E5%B0%BE%E6%95%B0%E5%AD%97%E5%8A%A0%E4%B8%80%E3%80%81%E5%AD%A3%E8%8A%82%E6%8D%A2%E8%AF%8D%EF%BC%89%EF%BC%8C%E8%80%8C%E8%BF%99%E7%B1%BB%E5%8F%98%E5%BD%A2%E6%AD%A3%E5%A5%BD%E5%9C%A8%E6%94%BB%E5%87%BB%E8%80%85%E8%A7%84%E5%88%99%E5%BA%93%E7%9A%84%E5%89%8D%E5%87%A0%E9%A1%B5%E3%80%82%E6%9B%B4%E5%A5%BD%E7%9A%84%E7%BB%84%E5%90%88%E6%98%AF%EF%BC%9A%E5%8F%AA%E5%9C%A8%E6%9C%89%E6%B3%84%E9%9C%B2%E8%AF%81%E6%8D%AE%E6%97%B6%E5%BC%BA%E5%88%B6%E9%87%8D%E7%BD%AE%E3%80%81%E5%BC%BA%E5%88%B6%E5%A4%9A%E5%9B%A0%E7%B4%A0%E8%AE%A4%E8%AF%81%E3%80%81%E6%B3%A8%E5%86%8C%E6%97%B6%E6%A3%80%E6%9F%A5%E5%B7%B2%E6%B3%84%E9%9C%B2%E5%8F%A3%E4%BB%A4%E8%A1%A8%E3%80%81%E5%AF%B9%E5%BC%82%E5%B8%B8%E7%99%BB%E5%BD%95%E5%81%9A%E9%A3%8E%E6%8E%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">公司规范要求「每 90 天必须改密码，且不能与前 5 次相同」。这个做法的主要问题是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%BC%BA%E5%88%B6%E8%BD%AE%E6%8D%A2%E8%AE%AD%E7%BB%83%E5%87%BA%E5%8F%AF%E9%A2%84%E6%B5%8B%E7%9A%84%E6%A8%A1%E5%BC%8F%EF%BC%8C%E5%AE%9E%E9%99%85%E5%BC%BA%E5%BA%A6%E4%B8%8B%E9%99%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>会让用户写出 Summer2024! 改成 Summer2025! 这类可预测变形，或者把密码贴在屏幕上</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%8F%E4%BA%BA%2090%20%E5%A4%A9%E6%89%8D%E7%99%BB%E5%BD%95%E4%B8%80%E6%AC%A1%EF%BC%8C%E8%BF%99%E7%82%B9%E8%AE%A1%E7%AE%97%E9%87%8F%E4%B8%8E%E6%80%A7%E8%83%BD%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>服务器算哈希次数太多会变慢</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%9A%E6%9C%9F%E6%9B%B4%E6%8D%A2%E5%92%8C%E5%A4%A7%E5%B0%8F%E5%86%99%E8%A7%84%E5%88%99%E4%B9%8B%E9%97%B4%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>会违反「密码必须区分大小写」的要求</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E5%AF%86%E7%A0%81%E6%97%B6%E9%87%8D%E6%96%B0%E7%94%9F%E6%88%90%E7%9B%90%E6%98%AF%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%EF%BC%8C%E7%9B%90%E4%BD%93%E7%A7%AF%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>会让数据库里的盐变多，影响存储</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E5%B0%B1%E6%98%AF%20k-%E5%8C%BF%E5%90%8D%E6%9F%A5%E8%AF%A2%EF%BC%8C%E5%85%AC%E5%BC%80%E7%9A%84%E6%B3%84%E9%9C%B2%E5%8F%A3%E4%BB%A4%E6%9F%A5%E8%AF%A2%E6%9C%8D%E5%8A%A1%EF%BC%88%E6%AF%94%E5%A6%82%20Pwned%20Passwords%EF%BC%89%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B9%88%E8%AE%BE%E8%AE%A1%E7%9A%84%EF%BC%9A%E4%B8%8A%E8%A1%8C%E5%8F%AA%E6%9C%89%205%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E7%9A%84%E6%91%98%E8%A6%81%E5%89%8D%E7%BC%80%EF%BC%8C%E5%AF%B9%E5%BA%94%E6%88%90%E5%8D%83%E4%B8%8A%E4%B8%87%E6%9D%A1%E5%80%99%E9%80%89%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%97%A0%E6%B3%95%E5%8F%8D%E6%8E%A8%E4%BD%A0%E6%9F%A5%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%80%E4%B8%AA%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E8%BF%98%E8%A6%81%E6%B3%A8%E6%84%8F%EF%BC%9A%E6%9F%A5%E4%B8%8D%E9%80%9A%E6%97%B6%E8%A6%81%E3%80%8C%E6%94%BE%E8%A1%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8B%92%E7%BB%9D%E3%80%8D%EF%BC%88%E5%90%A6%E5%88%99%E7%AC%AC%E4%B8%89%E6%96%B9%E6%95%85%E9%9A%9C%E4%BC%9A%E6%8C%A1%E4%BD%8F%E6%89%80%E6%9C%89%E6%B3%A8%E5%86%8C%EF%BC%89%EF%BC%8C%E4%BB%A5%E5%8F%8A%E4%B8%8D%E8%A6%81%E5%9C%A8%E9%94%99%E8%AF%AF%E6%97%A5%E5%BF%97%E9%87%8C%E8%AE%B0%E5%BD%95%E8%A2%AB%E6%8B%92%E7%BB%9D%E7%9A%84%E5%AF%86%E7%A0%81%E6%9C%AC%E8%BA%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在注册时拒绝「已经泄露过的密码」，最稳妥的做法是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%98%8E%E6%96%87%E5%AF%86%E7%A0%81%E4%BA%A4%E7%BB%99%E7%AC%AC%E4%B8%89%E6%96%B9%EF%BC%8C%E8%BF%98%E4%BC%9A%E8%BF%9B%E5%AF%B9%E6%96%B9%E6%97%A5%E5%BF%97%EF%BC%8C%E7%BB%9D%E5%AF%B9%E4%B8%8D%E8%83%BD%E5%81%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>把用户输入的明文密码发给第三方查询接口</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Ak-%E5%8C%BF%E5%90%8D%E6%9F%A5%E8%AF%A2%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%B0%B8%E8%BF%9C%E7%9C%8B%E4%B8%8D%E5%88%B0%E6%98%8E%E6%96%87%EF%BC%8C%E4%B9%9F%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%AE%8C%E6%95%B4%E6%91%98%E8%A6%81%E3%80%82">
+        <span class="k">B</span>
+        <span>取密码摘要的前 5 个十六进制字符发送，拿回同前缀的一批摘要，在本地比对后缀</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%89%E7%94%A8%E4%BD%86%E8%A6%86%E7%9B%96%E4%B8%8D%E5%85%A8%EF%BC%9A%E7%9C%9F%E5%AE%9E%E6%B3%84%E9%9C%B2%E5%BA%93%E6%9C%89%E6%95%B0%E4%BA%BF%E6%9D%A1%EF%BC%8C%E6%9C%AC%E5%9C%B0%E5%B0%8F%E8%A1%A8%E6%BC%8F%E6%8E%89%E5%A4%AA%E5%A4%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>只在本地存一份常见密码表，表外的都不管</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%BC%BA%E5%88%B6%E5%8A%9B%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%81%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>让用户自己保证没用过泄露密码</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22compare_digest%22%5D" data-explain="%E5%A1%AB%20compare_digest%E3%80%82%E5%AE%83%E6%97%A0%E8%AE%BA%E4%B8%A4%E4%B8%AA%E8%BE%93%E5%85%A5%E6%98%AF%E5%90%A6%E7%9B%B8%E5%90%8C%E9%83%BD%E8%8A%B1%E4%B8%80%E6%A0%B7%E7%9A%84%E6%97%B6%E9%97%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BB%8E%E8%80%97%E6%97%B6%E4%B8%8A%E8%AF%BB%E4%B8%8D%E5%87%BA%E3%80%8C%E5%89%8D%E5%87%A0%E4%B8%AA%E5%AD%97%E8%8A%82%E5%AF%B9%E4%BA%86%E3%80%8D%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E5%87%BD%E6%95%B0%E4%B9%9F%E8%AF%A5%E7%94%A8%E5%9C%A8%E4%B8%80%E6%AC%A1%E6%80%A7%E4%BB%A4%E7%89%8C%E3%80%81API%20key%E3%80%81HMAC%20%E7%AD%BE%E5%90%8D%E7%9A%84%E6%AF%94%E8%BE%83%E4%B8%8A%E2%80%94%E2%80%94%E5%87%A1%E6%98%AF%E4%BD%A0%E4%B8%8D%E6%83%B3%E8%AE%A9%E5%AF%B9%E6%96%B9%E9%80%9A%E8%BF%87%E8%80%97%E6%97%B6%E7%8C%9C%E5%86%85%E5%AE%B9%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E9%83%BD%E5%88%AB%E7%94%A8%20%3D%3D%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E8%A6%81%E6%B1%82%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%E7%B1%BB%E5%9E%8B%E4%B8%80%E8%87%B4%EF%BC%88%E9%83%BD%E6%98%AF%20bytes%20%E6%88%96%E9%83%BD%E6%98%AF%20str%EF%BC%89%EF%BC%8C%E6%B7%B7%E7%94%A8%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%9B%20TypeError%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">验证时要用恒定时间比较，避免计时攻击。横线处填 Python 标准库 hmac 里的函数名。</div>
+  <pre class="ex-code"><code>import hmac
+ok = hmac.____(got, stored)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个单词，下划线连接，字面意思是「比较摘要」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Summer2024!%20-%3E%20%5B'short'%5D%0Acorrect%20horse%20battery%20staple%20-%3E%20%5B'ok'%5D%0Aaaaaaaaaaaaaaa%20-%3E%20%5B'banned'%2C%20'repeat'%5D" data-explain="Summer2024!%20%E5%8F%AA%E6%9C%89%2011%20%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E8%A2%AB%E9%95%BF%E5%BA%A6%E8%A7%84%E5%88%99%E6%8B%A6%E4%BD%8F%EF%BC%88%E9%A1%BA%E5%B8%A6%E8%AF%B4%E6%98%8E%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%BE%88%E5%A4%8D%E6%9D%82%E3%80%8D%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%AE%89%E5%85%A8%EF%BC%89%EF%BC%9B%E9%95%BF%E5%8F%A3%E4%BB%A4%E9%80%9A%E8%BF%87%EF%BC%9B14%20%E4%B8%AA%20a%20%E5%90%8C%E6%97%B6%E5%91%BD%E4%B8%AD%E9%BB%91%E5%90%8D%E5%8D%95%E5%92%8C%E3%80%8C%E8%BF%9E%E7%BB%AD%E4%B8%89%E5%AD%97%E7%AC%A6%E9%87%8D%E5%A4%8D%E3%80%8D%E3%80%82%E8%BF%99%E7%B1%BB%E5%87%BD%E6%95%B0%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E7%BB%99%E5%87%BA%E5%8F%AF%E8%AF%BB%E7%90%86%E7%94%B1%E2%80%94%E2%80%94%E7%94%A8%E6%88%B7%E7%9F%A5%E9%81%93%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A2%AB%E6%8B%92%EF%BC%8C%E6%89%8D%E4%B8%8D%E4%BC%9A%E5%8E%BB%E6%89%BE%E6%9C%80%E4%BD%8E%E6%88%90%E6%9C%AC%E7%9A%84%E7%BB%95%E8%BF%87%E6%96%B9%E5%BC%8F%EF%BC%88%E6%AF%94%E5%A6%82%E6%9C%AB%E5%B0%BE%E5%8A%A0%E4%B8%AA%201%EF%BC%89%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%A6%82%E6%9E%9C%E6%8B%92%E4%BA%86%E5%8D%B4%E4%B8%8D%E8%AF%B4%E5%8E%9F%E5%9B%A0%EF%BC%8C%E7%94%A8%E6%88%B7%E5%A4%A7%E6%A6%82%E7%8E%87%E4%BC%9A%E6%8A%8A%E5%AF%86%E7%A0%81%E6%94%B9%E5%BE%97%E6%9B%B4%E5%BC%B1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这个策略检查函数会打印什么？</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import re
+
+
+def check(pw, banned):
+    why = []
+    if len(pw) &lt; 12:
+        why.append('short')
+    if pw.lower() in banned:
+        why.append('banned')
+    if re.search(r'(.)\1\1', pw):
+        why.append('repeat')
+    print(pw, '-&gt;', why or ['ok'])
+
+
+check('Summer2024!', set())
+check('correct horse battery staple', set())
+check('aaaaaaaaaaaaaa', {'aaaaaaaaaaaaaa'})
+PY</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个检查按顺序追加理由；why or ['ok'] 表示只有在没有任何理由时才显示 ok。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%98%8E%E6%96%87%E5%AF%86%E7%A0%81%E4%B8%80%E6%97%A6%E8%BF%9B%E6%97%A5%E5%BF%97%EF%BC%8C%E5%B0%B1%E7%AD%89%E4%BA%8E%E4%BB%A5%E6%98%8E%E6%96%87%E5%BD%A2%E5%BC%8F%E9%95%BF%E6%9C%9F%E7%95%99%E5%AD%98%EF%BC%9A%E6%97%A5%E5%BF%97%E4%BC%9A%E8%A2%AB%E9%87%87%E9%9B%86%E3%80%81%E5%A4%87%E4%BB%BD%E3%80%81%E8%BD%AC%E5%8F%91%E7%BB%99%E7%AC%AC%E4%B8%89%E6%96%B9%E3%80%81%E8%A2%AB%E8%BF%90%E7%BB%B4%E5%92%8C%E5%BC%80%E5%8F%91%E9%9A%8F%E6%89%8B%E7%BF%BB%EF%BC%8C%E8%80%8C%E4%B8%94%E7%95%99%E5%AD%98%E6%9C%9F%E5%B8%B8%E5%B8%B8%E6%AF%94%E4%B8%9A%E5%8A%A1%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%98%E9%95%BF%E3%80%82%E6%97%A5%E5%BF%97%E9%87%8C%E5%8F%AA%E7%95%99%E5%8F%AF%E5%88%A4%E5%AE%9A%E7%9A%84%E5%85%83%E4%BF%A1%E6%81%AF%E2%80%94%E2%80%94%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%81%E5%AF%86%E7%A0%81%E9%95%BF%E5%BA%A6%E3%80%81%E7%BB%93%E6%9E%9C%E3%80%81%E6%9D%A5%E6%BA%90%20IP%E3%80%81%E8%80%97%E6%97%B6%EF%BC%9B%E7%BB%9D%E4%B8%8D%E8%AE%B0%E5%BD%95%E5%AF%86%E7%A0%81%E3%80%81%E9%87%8D%E7%BD%AE%E4%BB%A4%E7%89%8C%E3%80%81%E4%BC%9A%E8%AF%9D%20Cookie%E3%80%82%E8%BF%99%E6%9D%A1%E5%90%8C%E6%97%B6%E4%B9%9F%E6%98%AF%E5%90%88%E8%A7%84%E5%AE%A1%E8%AE%A1%E7%9A%84%E5%BF%85%E6%9F%A5%E9%A1%B9%EF%BC%8C%E5%B1%9E%E4%BA%8E%E3%80%8C%E4%B8%80%E6%AC%A1%E7%8A%AF%E9%94%99%E5%B0%B1%E6%97%A0%E6%B3%95%E8%A1%A5%E6%95%91%E3%80%8D%E7%9A%84%E7%B1%BB%E5%9E%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录接口把明文密码写进了日志。这是最严重的失误之一，请改掉它。</div>
+  <pre class="ex-code"><code>log.info('login user=%s pw=%s', username, password)
+ok = verify(username, password)
+return {'ok': ok}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>log.info('login attempt user=%s len=%d', username, len(password))
+ok = verify(username, password)
+log.info('login result user=%s ok=%s', username, ok)
+return {'ok': ok}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 8 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 8</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="1%0A2" data-explain="%E8%BE%93%E5%87%BA%201%20%E5%92%8C%202%EF%BC%9A%E4%B8%80%E6%9D%A1%E8%BF%98%E5%81%9C%E5%9C%A8%20MD5%EF%BC%8C%E4%B8%A4%E6%9D%A1%E8%BF%98%E5%9C%A8%E7%94%A8%E6%97%A7%E5%8F%82%E6%95%B0%20n%3D16384%E3%80%82%E8%BF%99%E7%B1%BB%E7%BB%9F%E8%AE%A1%E6%98%AF%E8%BF%81%E7%A7%BB%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%E2%80%94%E2%80%94%E5%85%88%E9%87%8F%E5%87%BA%E3%80%8C%E6%9C%89%E5%A4%9A%E5%B0%91%E6%9D%A1%E8%AE%B0%E5%BD%95%E8%AF%A5%E5%8D%87%E7%BA%A7%E3%80%8D%EF%BC%8C%E5%86%8D%E8%B0%88%E6%80%8E%E4%B9%88%E5%8D%87%E7%BA%A7%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E4%B8%AA%E6%A0%BC%E5%BC%8F%E8%AE%BE%E8%AE%A1%E6%95%99%E8%AE%AD%EF%BC%9Aparams%20%E9%87%8C%E5%B8%A6%E5%86%92%E5%8F%B7%E4%BC%9A%E8%AE%A9%E6%8C%89%E5%86%92%E5%8F%B7%E5%88%87%E5%88%86%E7%9A%84%E5%AD%97%E6%AE%B5%E5%8F%B7%E9%94%99%E4%BD%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E5%A4%9A%E7%94%A8%20JSON%20%E5%AD%98%E5%8F%82%E6%95%B0%EF%BC%8C%E6%88%96%E8%80%85%E7%94%A8%E4%B8%8D%E5%90%AB%E5%88%86%E9%9A%94%E7%AC%A6%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%88n16384%EF%BC%89%E3%80%82%E6%A0%BC%E5%BC%8F%E4%B8%80%E6%97%A6%E5%AE%9A%E4%B8%8B%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%89%80%E6%9C%89%E7%BB%9F%E8%AE%A1%E8%84%9A%E6%9C%AC%E9%83%BD%E8%A6%81%E8%B7%9F%E7%9D%80%E5%AE%83%E8%B5%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个系统的记录格式是 user:algo:params:hash。下面两条统计命令会打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; rec.txt &lt;&lt;'EOF'
+alice:scrypt:n=16384:aa
+bob:scrypt:n=16384:bb
+carol:md5:none:cc
+dave:scrypt:n=32768:dd
+EOF
+grep -c ':md5:' rec.txt
+grep -c ':n=16384:' rec.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是匹配行数，不是匹配次数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%88%E6%A0%BC%E7%9A%84%E5%AF%86%E7%A0%81%E5%AD%98%E5%82%A8%E8%A6%81%E5%9B%9B%E4%B8%AA%E8%A6%81%E7%B4%A0%E5%90%8C%E6%97%B6%E6%88%90%E7%AB%8B%EF%BC%9A%E6%85%A2%E5%93%88%E5%B8%8C%EF%BC%88argon2id%E3%80%81scrypt%E3%80%81bcrypt%EF%BC%89%E6%8C%A1%E4%BD%8F%E7%A6%BB%E7%BA%BF%E7%88%86%E7%A0%B4%EF%BC%9B%E6%AF%8F%E7%94%A8%E6%88%B7%E9%9A%8F%E6%9C%BA%E7%9B%90%E6%8C%A1%E4%BD%8F%E9%A2%84%E8%AE%A1%E7%AE%97%E4%B8%8E%E6%89%B9%E9%87%8F%E7%A0%B4%E8%A7%A3%EF%BC%9B%E5%8F%82%E6%95%B0%E9%9A%8F%E8%AE%B0%E5%BD%95%E5%AD%98%E4%BF%9D%E8%AF%81%E8%80%81%E7%94%A8%E6%88%B7%E8%BF%98%E8%83%BD%E9%AA%8C%E8%AF%81%EF%BC%9B%E7%99%BB%E5%BD%95%E6%97%B6%E6%8C%89%E9%9C%80%E9%87%8D%E7%AE%97%E6%94%AF%E6%8C%81%E6%B8%90%E8%BF%9B%E5%8D%87%E7%BA%A7%E3%80%82%E5%B0%91%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%EF%BC%8C%E6%96%B9%E6%A1%88%E9%83%BD%E4%BC%9A%E5%9C%A8%E6%9F%90%E4%B8%AA%E5%85%B7%E4%BD%93%E5%9C%BA%E6%99%AF%E4%B8%8B%E5%A1%8C%E6%8E%89%E3%80%82%E8%AF%84%E5%AE%A1%E6%97%B6%E6%8C%89%E8%BF%99%E5%9B%9B%E6%9D%A1%E9%80%90%E9%A1%B9%E6%89%93%E5%8B%BE%EF%BC%8C%E6%AF%94%E8%AE%A8%E8%AE%BA%E3%80%8C%E7%94%A8%E5%93%AA%E4%B8%AA%E7%AE%97%E6%B3%95%E6%9B%B4%E5%A5%BD%E3%80%8D%E6%9C%89%E6%95%88%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四个团队给出密码存储方案，哪个最稳妥？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="MD5%20%E7%A2%B0%E6%92%9E%E5%B7%B2%E5%AE%9E%E7%94%A8%E5%8C%96%E3%80%81%E9%80%9F%E5%BA%A6%E6%9E%81%E5%BF%AB%E3%80%81%E6%97%A0%E5%86%85%E5%BB%BA%E7%9B%90%EF%BC%8C%E4%B8%89%E6%9D%A1%E5%85%A8%E9%83%A8%E8%B8%A9%E4%B8%AD%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">users 表存 md5(password)</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E7%9B%90%E6%98%AF%E5%AF%B9%E7%9A%84%EF%BC%8C%E4%BD%86%20SHA-256%20%E6%98%AF%E5%BF%AB%E5%93%88%E5%B8%8C%EF%BC%8CGPU%20%E6%AF%8F%E7%A7%92%E4%B8%8A%E7%99%BE%E4%BA%BF%E6%AC%A1%EF%BC%8C%E6%8A%97%E7%88%86%E7%A0%B4%E4%B8%8D%E8%B6%B3%E2%80%94%E2%80%94%E5%81%9A%E5%AF%B9%E4%BA%86%E4%B8%80%E5%8D%8A%E5%BE%80%E5%BE%80%E6%AF%94%E5%AE%8C%E5%85%A8%E6%B2%A1%E5%81%9A%E6%9B%B4%E5%8D%B1%E9%99%A9%EF%BC%8C%E5%9B%A0%E4%B8%BA%E7%9C%8B%E8%B5%B7%E6%9D%A5%E3%80%8C%E5%B7%B2%E7%BB%8F%E5%8A%A0%E4%BA%86%E7%9B%90%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">users 表存 sha256(salt + password)，每用户随机盐</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%85%A2%E5%93%88%E5%B8%8C%E3%80%81%E6%AF%8F%E7%94%A8%E6%88%B7%E9%9A%8F%E6%9C%BA%E7%9B%90%E3%80%81%E5%8F%82%E6%95%B0%E9%9A%8F%E8%AE%B0%E5%BD%95%E5%AD%98%E3%80%81%E5%8F%AF%E6%B8%90%E8%BF%9B%E5%8D%87%E7%BA%A7%EF%BC%8C%E5%9B%9B%E8%A6%81%E7%B4%A0%E9%BD%90%E5%85%A8%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">users 表存 argon2id(password, salt, m=64MiB, t=3, p=4)，algo / params / salt / pwhash 一起存，登录成功时按需升级参数</span>
+      </button><button class="opt" data-ok="0" data-why="base64%20%E5%8F%AA%E6%98%AF%E7%BC%96%E7%A0%81%EF%BC%8C%E7%AD%89%E5%90%8C%E4%BA%8E%E6%98%8E%E6%96%87%EF%BC%8C%E6%B3%84%E9%9C%B2%E5%8D%B3%E5%85%A8%E7%A0%B4%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">users 表存 base64(password)</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%81%E7%A7%BB%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E6%AD%A3%E7%A1%AE%E6%97%B6%E6%9C%BA%EF%BC%9A%E7%94%A8%E6%88%B7%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E3%80%81%E6%98%8E%E6%96%87%E5%AF%86%E7%A0%81%E5%9C%A8%E6%89%8B%E7%9A%84%E9%82%A3%E4%B8%80%E7%9E%AC%E3%80%82%E5%81%9A%E6%B3%95%E6%98%AF%20verify%20%E7%94%A8%E8%AE%B0%E5%BD%95%E9%87%8C%E7%9A%84%E6%97%A7%E7%AE%97%E6%B3%95%EF%BC%8C%E9%80%9A%E8%BF%87%E5%90%8E%E7%AB%8B%E5%88%BB%E7%94%A8%E6%96%B0%E7%AE%97%E6%B3%95%E5%86%99%E5%85%A5%E5%90%8C%E4%B8%80%E8%A1%8C%EF%BC%88rehash%20on%20login%EF%BC%89%EF%BC%8C%E5%AF%B9%E9%95%BF%E6%9C%9F%E4%B8%8D%E7%99%BB%E5%BD%95%E7%9A%84%E8%B4%A6%E5%8F%B7%E7%94%A8%E5%BC%BA%E5%88%B6%E9%87%8D%E7%BD%AE%E5%85%9C%E5%BA%95%E3%80%82%E9%82%A3%E4%B8%AA%E3%80%8C%E6%8A%8A%20md5%20%E6%91%98%E8%A6%81%E5%86%8D%E5%93%88%E5%B8%8C%E4%B8%80%E6%AC%A1%E3%80%8D%E7%9A%84%E5%81%9A%E6%B3%95%E7%9C%8B%E7%9D%80%E5%BE%88%E8%81%AA%E6%98%8E%EF%BC%8C%E5%AE%9E%E9%99%85%E6%8A%8A%E5%BC%B1%E6%91%98%E8%A6%81%E6%8F%90%E5%8D%87%E6%88%90%E4%BA%86%E5%AF%86%E7%A0%81%E7%AD%89%E4%BB%B7%E7%89%A9%E2%80%94%E2%80%94%E8%AF%84%E5%AE%A1%E6%97%B6%E7%9C%8B%E5%88%B0%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%E8%A6%81%E7%AB%8B%E5%88%BB%E6%8B%A6%E4%B8%8B%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">系统当年用 MD5 加盐，现在要迁到 argon2id。最合理的迁移路径是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%B8%B8%E8%A7%81%E8%AF%AF%E5%8C%BA%EF%BC%9A%E8%BF%99%E6%A0%B7%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%E6%98%AF%20argon2(md5(%E5%AF%86%E7%A0%81))%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%BC%B1%E6%91%98%E8%A6%81%E5%8F%98%E6%88%90%E4%BA%86%E6%96%B0%E7%9A%84%E5%AF%86%E7%A0%81%E6%9C%AC%E4%BD%93%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E6%B3%84%E9%9C%B2%E5%90%8E%E6%94%BB%E5%87%BB%E8%80%85%E5%85%88%E7%88%86%E7%A0%B4%20MD5%20%E5%B0%B1%E5%85%A8%E7%A0%B4%EF%BC%8C%E6%85%A2%E5%93%88%E5%B8%8C%E7%99%BD%E5%81%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>写脚本把每条记录的 MD5 摘要再算一次 argon2id，直接替换</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8F%AA%E5%9C%A8%E3%80%8C%E6%89%8B%E9%87%8C%E7%9C%9F%E7%9A%84%E6%9C%89%E6%98%8E%E6%96%87%E5%AF%86%E7%A0%81%E3%80%8D%E7%9A%84%E9%82%A3%E4%B8%80%E5%88%BB%E9%87%8D%E7%AE%97%EF%BC%8C%E6%89%8D%E6%98%AF%E5%AE%89%E5%85%A8%E7%9A%84%E5%8D%87%E7%BA%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>用户下次登录成功时用明文密码重算 argon2id 并覆盖该行，长期不登录的账号给重置入口</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%9A%E5%8A%A1%E4%B8%8E%E7%94%A8%E6%88%B7%E4%BD%93%E9%AA%8C%E9%83%BD%E4%B8%8D%E5%8F%AF%E6%8E%A5%E5%8F%97%EF%BC%8C%E5%8E%86%E5%8F%B2%E6%95%B0%E6%8D%AE%E4%B9%9F%E7%99%BD%E7%99%BD%E4%B8%A2%E5%A4%B1%E3%80%82">
+        <span class="k">C</span>
+        <span>直接清空用户表，让所有人重新注册</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%8D%E5%90%91%E4%BB%A3%E7%90%86%E7%AE%A1%E7%9A%84%E6%98%AF%E6%B5%81%E9%87%8F%E4%B8%8E%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%EF%BC%8C%E8%A7%A3%E5%86%B3%E4%B8%8D%E4%BA%86%E5%AD%98%E5%82%A8%E4%BE%A7%E7%9A%84%E5%93%88%E5%B8%8C%E5%BC%BA%E5%BA%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>保持 MD5 不动，在前面加一层反向代理</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2212%22%5D" data-explain="%E8%BE%93%E5%87%BA%E7%B1%BB%E4%BC%BC%20%242b%2412%24%EF%BC%8C%E5%89%8D%E7%BC%80%E9%87%8C%E7%9A%84%2012%20%E5%B0%B1%E6%98%AF%20cost%E3%80%82cost%20%E6%AF%8F%E5%8A%A0%201%EF%BC%8C%E5%8D%95%E6%AC%A1%E8%80%97%E6%97%B6%E7%BF%BB%E5%80%8D%EF%BC%8C%E9%98%B2%E6%8A%A4%E5%BC%BA%E5%BA%A6%E4%B9%9F%E9%9A%8F%E4%B9%8B%E7%BF%BB%E5%80%8D%E3%80%82%E5%8F%96%E5%80%BC%E8%A6%81%E5%92%8C%E7%A1%AC%E4%BB%B6%E4%B8%8E%E5%B9%B6%E5%8F%91%E5%8C%B9%E9%85%8D%EF%BC%9A%E5%A4%AA%E4%BD%8E%E6%8C%A1%E4%B8%8D%E4%BD%8F%E7%88%86%E7%A0%B4%EF%BC%8C%E5%A4%AA%E9%AB%98%E4%BC%9A%E8%AE%A9%E7%99%BB%E5%BD%95%E6%8E%A5%E5%8F%A3%E8%A2%AB%E4%BA%BA%E7%94%A8%E3%80%8C%E4%B8%80%E6%89%B9%E6%85%A2%E5%93%88%E5%B8%8C%E8%AF%B7%E6%B1%82%E3%80%8D%E6%89%93%E6%BB%A1%20CPU%E2%80%94%E2%80%94%E6%85%A2%E5%93%88%E5%B8%8C%E6%9C%AC%E8%BA%AB%E4%B9%9F%E6%98%AF%E4%B8%80%E4%B8%AA%E6%8B%92%E7%BB%9D%E6%9C%8D%E5%8A%A1%E9%9D%A2%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E9%85%8D%E5%90%88%E9%99%90%E9%80%9F%E3%80%82%E5%8F%82%E6%95%B0%E4%B8%8D%E6%98%AF%E4%B8%80%E6%AC%A1%E5%AE%9A%E7%BB%88%E8%BA%AB%EF%BC%8C%E9%9A%8F%E8%AE%B0%E5%BD%95%E5%AD%98%E6%89%8D%E8%83%BD%E6%B8%90%E8%BF%9B%E5%8D%87%E7%BA%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">bcrypt 的代价因子决定迭代 2 的 cost 次方轮。要生成 cost=12 的哈希，横线处填数字。</div>
+  <pre class="ex-code"><code>python3 -c &quot;import bcrypt; print(bcrypt.hashpw(b'pw', bcrypt.gensalt(rounds=____)).decode()[:7])&quot;
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个两位数，现代服务器上单次约 0.2 到 0.3 秒。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="argon2id%202%0Abcrypt%201%0Amd5%201" data-explain="%E8%BE%93%E5%87%BA%E4%B8%89%E8%A1%8C%EF%BC%9Aargon2id%20%E4%B8%A4%E6%AC%A1%E3%80%81bcrypt%20%E4%B8%80%E6%AC%A1%E3%80%81md5%20%E4%B8%80%E6%AC%A1%E3%80%82%E8%BF%99%E9%87%8C%E5%BF%85%E9%A1%BB%E5%8A%A0%20sort%EF%BC%9Aawk%20%E9%81%8D%E5%8E%86%E5%85%B3%E8%81%94%E6%95%B0%E7%BB%84%E7%9A%84%E9%A1%BA%E5%BA%8F%E7%94%B1%E5%86%85%E9%83%A8%E5%93%88%E5%B8%8C%E5%86%B3%E5%AE%9A%EF%BC%8C%E6%AF%8F%E6%AC%A1%E8%BF%90%E8%A1%8C%E5%8F%AF%E8%83%BD%E4%B8%8D%E5%90%8C%EF%BC%8C%E5%86%99%E6%8A%A5%E5%91%8A%E6%88%96%E5%81%9A%E6%B5%8B%E8%AF%95%E6%96%AD%E8%A8%80%E6%97%B6%E4%B8%8D%E5%8A%A0%20sort%20%E5%B0%B1%E4%BC%9A%E5%BE%97%E5%88%B0%E3%80%8C%E6%97%B6%E5%A5%BD%E6%97%B6%E5%9D%8F%E3%80%8D%E7%9A%84%E7%BB%93%E6%9E%9C%E3%80%82%E7%BB%9F%E8%AE%A1%E6%9C%AC%E8%BA%AB%E7%9A%84%E6%84%8F%E4%B9%89%E6%98%AF%E7%BB%99%E5%87%BA%E8%BF%81%E7%A7%BB%E8%8C%83%E5%9B%B4%E2%80%94%E2%80%94%E8%BF%98%E6%9C%89%E4%B8%80%E6%9D%A1%20md5%20%E8%AE%B0%E5%BD%95%E6%B2%A1%E5%8A%A8%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%8E%92%E5%9C%A8%E4%B8%8B%E4%B8%80%E8%BD%AE%E6%B8%85%E5%8D%95%E7%9A%84%E7%AC%AC%E4%B8%80%E9%A1%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">统计每种算法出现了几次。下面命令会打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; rec.txt &lt;&lt;'EOF'
+alice argon2id
+bob argon2id
+carol md5
+dave bcrypt
+EOF
+awk '{c[$2]++} END {for (k in c) print k, c[k]}' rec.txt | sort</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 用数组当计数器；不加 sort 的话，关联数组的遍历顺序是不确定的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%8A%8A%E3%80%8C32%20%E4%BD%8D%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E6%91%98%E8%A6%81%E3%80%8D%E5%BD%93%E6%88%90%E4%BA%86%E6%96%B0%E5%AF%86%E7%A0%81%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%80%E6%97%A6%E6%B3%84%E9%9C%B2%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%85%88%E7%94%A8%20GPU%20%E7%88%86%E7%A0%B4%E8%BF%99%E4%BA%9B%20MD5%20%E6%91%98%E8%A6%81%E6%8B%BF%E5%88%B0%E5%8E%9F%E5%A7%8B%E5%AF%86%E7%A0%81%EF%BC%8C%E5%86%8D%E6%8B%BF%E5%8E%9F%E5%A7%8B%E5%AF%86%E7%A0%81%E7%AE%97%20argon2id%20%E5%B0%B1%E5%85%A8%E9%80%9A%E4%BA%86%EF%BC%8C%E6%85%A2%E5%93%88%E5%B8%8C%E9%82%A3%E4%B8%80%E5%B1%82%E5%AE%8C%E5%85%A8%E7%99%BD%E5%8A%A0%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%20rehash%20on%20login%EF%BC%9A%E5%85%88%E6%8C%89%E8%AE%B0%E5%BD%95%E9%87%8C%E7%9A%84%E6%97%A7%E7%AE%97%E6%B3%95%E9%AA%8C%E8%AF%81%EF%BC%8C%E9%80%9A%E8%BF%87%E5%90%8E%E7%AB%8B%E5%88%BB%E7%94%A8%E6%96%B0%E7%AE%97%E6%B3%95%E9%87%8D%E5%86%99%E8%BF%99%E4%B8%80%E8%A1%8C%E3%80%82%E6%8B%BF%E4%B8%8D%E5%88%B0%E6%98%8E%E6%96%87%E7%9A%84%E8%AE%B0%E5%BD%95%E5%8F%AA%E8%83%BD%E9%9D%A0%E5%BC%BA%E5%88%B6%E9%87%8D%E7%BD%AE%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%88%AB%E7%9A%84%E6%8D%B7%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段迁移脚本把旧的 MD5 摘要当成密码去算新哈希。请改成登录时重算。</div>
+  <pre class="ex-code"><code>for row in db.execute(&quot;SELECT username, pwhash FROM users WHERE algo='md5'&quot;):
+    new = scrypt(row.pwhash)                     # 直接把旧摘要算一遍
+    db.execute(&quot;UPDATE users SET algo='scrypt', pwhash=? WHERE username=?&quot;,
+               (new, row[0]))</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>def login(username, password):
+    row = get_user(username)                     # 含 algo / params / salt / pwhash
+    if not verify_old(password, row):            # 先用记录里的旧算法验证
+        return False
+    if row.algo != 'argon2id':                   # 验证通过后才升级
+        salt, new = hash_new(password)           # 这一刻手里有明文
+        save(username, 'argon2id', PARAMS, salt, new)
+    return True</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%B3%84%E9%9C%B2%E5%93%8D%E5%BA%94%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E6%AD%A2%E8%A1%80%EF%BC%88%E5%A0%B5%E4%BD%8F%E6%B3%84%E9%9C%B2%E7%82%B9%EF%BC%89%E2%86%92%20%E5%BC%BA%E5%88%B6%E9%87%8D%E7%BD%AE%E4%B8%8E%E9%80%9A%E7%9F%A5%EF%BC%88%E5%90%AB%E3%80%8C%E5%88%AB%E5%A4%84%E7%9B%B8%E5%90%8C%E5%AF%86%E7%A0%81%E4%B9%9F%E8%A6%81%E6%94%B9%E3%80%8D%E7%9A%84%E6%8F%90%E9%86%92%EF%BC%89%E2%86%92%20%E5%8F%96%E8%AF%81%E4%B8%8E%E5%A4%8D%E7%9B%98%20%E2%86%92%20%E5%8A%A0%E5%9B%BA%E3%80%82%E5%93%88%E5%B8%8C%E4%B8%8D%E6%98%AF%E5%85%8D%E6%AD%BB%E9%87%91%E7%89%8C%EF%BC%8C%E5%AE%83%E5%8F%AA%E4%BF%9D%E8%AF%81%E3%80%8C%E6%B2%A1%E6%9C%89%E7%AB%8B%E5%88%BB%E8%AF%BB%E5%87%BA%E6%98%8E%E6%96%87%E3%80%8D%E3%80%82%E5%90%8C%E6%97%B6%E8%A6%81%E7%9B%AF%E5%BC%82%E5%B8%B8%E7%99%BB%E5%BD%95%E3%80%81%E7%BB%99%E9%AB%98%E9%A3%8E%E9%99%A9%E8%B4%A6%E5%8F%B7%E4%B8%8A%E5%BC%BA%E5%88%B6%E5%A4%9A%E5%9B%A0%E7%B4%A0%E8%AE%A4%E8%AF%81%EF%BC%8C%E5%B9%B6%E5%9C%A8%E5%AF%B9%E5%A4%96%E8%AF%B4%E6%98%8E%E9%87%8C%E8%AE%B2%E6%B8%85%E4%BA%8B%E5%AE%9E%E8%BE%B9%E7%95%8C%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%94%A8%E3%80%8C%E5%B7%B2%E5%8A%A0%E5%AF%86%E3%80%8D%E8%BF%99%E7%A7%8D%E5%AE%B9%E6%98%93%E8%AF%AF%E5%AF%BC%E7%9A%84%E6%8E%AA%E8%BE%9E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户表被拖走（里面有 argon2id 记录和邮箱）。第一批必须做的事里，哪一项最关键？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%AD%A2%E8%A1%80%20%2B%20%E9%87%8D%E7%BD%AE%20%2B%20%E8%B7%A8%E7%AB%99%E6%8F%90%E9%86%92%EF%BC%8C%E6%98%AF%E6%B3%84%E9%9C%B2%E5%93%8D%E5%BA%94%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>立刻堵住泄露点，强制所有用户重置密码，并提醒他们在别处用过的相同密码也要改</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B9%E5%90%91%E5%AE%8C%E5%85%A8%E7%9B%B8%E5%8F%8D%EF%BC%9A%E8%BF%99%E4%BC%9A%E5%89%8A%E5%BC%B1%E7%8E%B0%E5%9C%A8%E5%94%AF%E4%B8%80%E8%BF%98%E5%9C%A8%E8%B5%B7%E4%BD%9C%E7%94%A8%E7%9A%84%E9%98%B2%E7%BA%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>把 argon2id 的 cost 降下来，让用户登录快一点</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%93%88%E5%B8%8C%E5%8F%AA%E5%87%8F%E6%85%A2%E7%88%86%E7%A0%B4%EF%BC%8C%E5%BC%B1%E5%8F%A3%E4%BB%A4%E4%BB%8D%E5%8F%AF%E8%83%BD%E5%BE%88%E5%BF%AB%E8%A2%AB%E7%A0%B4%EF%BC%9B%E8%BF%99%E7%A7%8D%E8%AF%B4%E6%B3%95%E4%BC%9A%E8%AF%AF%E5%AF%BC%E7%94%A8%E6%88%B7%E4%B8%8D%E5%8E%BB%E6%94%B9%E5%AF%86%E7%A0%81%E3%80%82">
+        <span class="k">C</span>
+        <span>在公告里强调「密码是哈希存储的，所以没事」</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%95%99%E8%AF%81%E6%8D%AE%E6%98%AF%E5%BF%85%E8%A6%81%E5%8A%A8%E4%BD%9C%E4%B9%8B%E4%B8%80%EF%BC%8C%E4%BD%86%E4%B8%8D%E8%83%BD%E5%9B%A0%E6%AD%A4%E6%8E%A8%E8%BF%9F%E6%AD%A2%E8%A1%80%E4%B8%8E%E9%80%9A%E7%9F%A5%EF%BC%8C%E9%A1%BA%E5%BA%8F%E4%B8%8D%E8%83%BD%E9%94%99%E3%80%82">
+        <span class="k">D</span>
+        <span>先给自己的数据库做一份备份留作取证，然后照常运行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0.00001%20alice%20md5%0A50%20carol%20argon2id%0A60%20bob%20bcrypt-10" data-explain="%E8%BE%93%E5%87%BA%E6%8C%89%E6%88%90%E6%9C%AC%E5%8D%87%E5%BA%8F%EF%BC%9AMD5%20%E5%87%A0%E4%B9%8E%E4%B8%BA%E9%9B%B6%E3%80%81argon2id%20%E7%BA%A6%2050%20ms%E3%80%81bcrypt%20cost%3D10%20%E7%BA%A6%2060%20ms%E3%80%82%E6%8A%8A%E8%BF%99%E5%BC%A0%E8%A1%A8%E7%BB%99%E9%9D%9E%E6%8A%80%E6%9C%AF%E7%9A%84%E5%90%8C%E4%BA%8B%E7%9C%8B%EF%BC%8C%E4%BB%96%E4%BB%AC%E7%AB%8B%E5%88%BB%E8%83%BD%E7%90%86%E8%A7%A3%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8CMD5%20%E5%87%A0%E5%8D%81%E7%A7%92%E8%83%BD%E6%89%AB%E5%AE%8C%E3%80%81argon2id%20%E8%A6%81%E5%87%A0%E7%99%BE%E5%B9%B4%E3%80%8D%E3%80%82%E4%B8%80%E4%B8%AA%E5%AE%9E%E7%8E%B0%E7%BB%86%E8%8A%82%E8%A6%81%E6%B3%A8%E6%84%8F%EF%BC%9Acase%20%E7%9A%84%E9%BB%98%E8%AE%A4%E5%88%86%E6%94%AF%E6%8A%8A%E4%B8%8D%E8%AE%A4%E8%AF%86%E7%9A%84%E7%AE%97%E6%B3%95%E8%AE%B0%E6%88%90%200%EF%BC%8C%E5%AE%9E%E9%99%85%E8%AF%84%E5%AE%A1%E8%84%9A%E6%9C%AC%E5%BA%94%E8%AF%A5%E6%8A%A5%E9%94%99%E8%80%8C%E4%B8%8D%E6%98%AF%E5%BD%93%200%E2%80%94%E2%80%94%E6%8A%8A%E6%9C%AA%E7%9F%A5%E7%AE%97%E6%B3%95%E5%BD%93%E6%88%90%E6%9C%80%E5%BF%AB%E7%9A%84%E5%A4%84%E7%90%86%EF%BC%8C%E4%BC%9A%E8%AE%A9%E7%BB%9F%E8%AE%A1%E7%BB%93%E6%9E%9C%E5%81%8F%E4%B9%90%E8%A7%82%EF%BC%8C%E6%BC%8F%E6%8E%89%E7%9C%9F%E6%AD%A3%E9%9C%80%E8%A6%81%E5%A4%84%E7%90%86%E7%9A%84%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把三条记录按「单次哈希成本」从低到高排序。会打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'alice md5' 'bob bcrypt-10' 'carol argon2id' | while read -r u a; do
+  case &quot;$a&quot; in
+    md5)       ms=0.00001 ;;
+    bcrypt-10) ms=60 ;;
+    argon2id)  ms=50 ;;
+    *)         ms=0 ;;
+  esac
+  printf '%s %s %s\n' &quot;$ms&quot; &quot;$u&quot; &quot;$a&quot;
+done | sort -n</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sort -n 按数值排序，取的是每行开头的数字；0.00001 最小，60 最大。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>为「用户名 + 密码」登录系统设计并跑通一套密码存储方案：建表、随机盐、慢哈希、恒定时间验证，并用同一份代码量化回答「为什么不能用 MD5」。</h2></div>
+  <p class="prose"><b>准备：</b>自己的 Linux / WSL / macOS 环境，python3 3.8 以上，只用标准库 hashlib、secrets、hmac、sqlite3，不需要联网也不需要 pip（想额外试 argon2id 可以 pip install argon2-cffi，装不上就用 scrypt 做完所有任务）。全程只在 ~/w03-lab 目录里读写自己的文件，账号和密码全部虚构。本实验不涉及任何真实站点、真实泄露口令库或撞库行为；所有「破解成本」都是在你刚生成的哈希上做算术，只允许在自己的实验环境 / CTF / 明确授权靶场里进行。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建目录与库表：users(username 主键, algo, params, salt, pwhash, updated_at) 与 login_audit(ts, username, ok)，用 init 和 schema 两个子命令确认列名，确认没有一列能放明文密码。</li><li>实现注册：用 secrets.token_bytes(16) 生成盐，用 hashlib.scrypt 算 32 字节摘要，把 algo、params、salt、pwhash 四个字段一起写进记录（params 用 JSON 序列化）。</li><li>用同一句密码注册两个账号，dump 出来对比，确认两行的 salt 与 pwhash 都不相同，并数出 salt 是 32 个十六进制字符、pwhash 是 64 个。</li><li>实现验证：从记录里取回 algo / params / salt，用本次输入重算摘要，再用 hmac.compare_digest 比较；正确密码为 True，改一个字符为 False，且输出里不出现密码原文。</li><li>跑 cost 子命令，把 MD5 与 scrypt 的破解时间放进同一张表，并在输出里写清假设（每秒尝试次数、单核串行、是否扫全空间）。</li><li>把 n 从 2 的 14 次方提到 2 的 15 次方（或改用 argon2id 的 m=65536, t=3, p=4），重新注册并验证，记录耗时变化，并在 design.md 里说明为什么参数不是越高越好（登录变慢、CPU 可被打满）。</li><li>实现 policy 子命令：长度至少 12、不在弱口令表、拒绝连续三字符重复，并对 'Passw0rd!' 给出具体拒绝理由，对 'correct horse battery staple' 输出 pass。</li><li>写 design.md 三小节：存什么、怎么验证、为什么不能用 MD5。第三节必须落到三条可验证的理由上，并贴上 cost 的真实输出作为量化依据。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>python3 pwstore.py dump 能列出两条记录：salt 是 32 个十六进制字符（16 字节），pwhash 是 64 个十六进制字符（32 字节），且两行的 salt 与 pwhash 都不相同（同一句密码没有算出同一个摘要）。</span></li><li><input type="checkbox"><span>python3 pwstore.py check alice 'correct horse battery' 输出 ok=True；把最后一位改掉再跑输出 ok=False；两次输出和数据库里都没有出现密码原文。</span></li><li><input type="checkbox"><span>python3 pwstore.py schema 输出的列只有 username / algo / params / salt / pwhash / updated_at，没有任何一列能放下明文密码。</span></li><li><input type="checkbox"><span>python3 pwstore.py cost 打印出 keyspace 26^8 = 208827064576、md5 的秒数是两位数、scrypt 是数百年量级，两者差距在 10^6 倍以上，并且输出里写明了假设条件。</span></li><li><input type="checkbox"><span>python3 pwstore.py policy 'Passw0rd!' 以 fail 开头并给出至少一条理由，policy 'correct horse battery staple' 以 pass 开头；design.md 能用三条可验证的理由说明为什么不能用 MD5（碰撞已实用化、速度太快、没有内建盐）。</span></li><li><input type="checkbox"><span>全部命令只读取和写入 ~/w03-lab 下的文件，没有访问任何真实站点，也没有使用任何真实泄露口令库。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/w03-lab
+cd ~/w03-lab
+
+# 1) 把原型写进文件（只依赖标准库，不需要联网、不需要 pip）
+cat &gt; pwstore.py &lt;&lt;'PY'
+#!/usr/bin/env python3
+&quot;&quot;&quot;pwstore.py - password storage prototype, standard library only.&quot;&quot;&quot;
+import hashlib
+import hmac
+import json
+import secrets
+import sqlite3
+import sys
+import time
+
+DB = &quot;pwstore.db&quot;
+ALGO = &quot;scrypt&quot;
+PARAMS = {&quot;n&quot;: 2 ** 14, &quot;r&quot;: 8, &quot;p&quot;: 1, &quot;dklen&quot;: 32}
+SALT_BYTES = 16
+WEAK = {&quot;password&quot;, &quot;12345678&quot;, &quot;qwerty&quot;, &quot;letmein&quot;, &quot;passw0rd!&quot;, &quot;iloveyou&quot;}
+
+
+def connect():
+    db = sqlite3.connect(DB)
+    db.execute(
+        &quot;CREATE TABLE IF NOT EXISTS users (&quot;
+        &quot; username TEXT PRIMARY KEY,&quot;
+        &quot; algo TEXT NOT NULL,&quot;
+        &quot; params TEXT NOT NULL,&quot;
+        &quot; salt BLOB NOT NULL,&quot;
+        &quot; pwhash BLOB NOT NULL,&quot;
+        &quot; updated_at TEXT NOT NULL)&quot;
+    )
+    db.execute(
+        &quot;CREATE TABLE IF NOT EXISTS login_audit (&quot;
+        &quot; ts TEXT NOT NULL, username TEXT NOT NULL, ok INTEGER NOT NULL)&quot;
+    )
+    return db
+
+
+def derive(password, salt, params):
+    return hashlib.scrypt(
+        password.encode(&quot;utf-8&quot;),
+        salt=salt,
+        n=params[&quot;n&quot;],
+        r=params[&quot;r&quot;],
+        p=params[&quot;p&quot;],
+        dklen=params[&quot;dklen&quot;],
+        maxmem=64 * 1024 * 1024,
+    )
+
+
+def cmd_init():
+    db = connect()
+    try:
+        names = [r[0] for r in db.execute(
+            &quot;SELECT name FROM sqlite_master WHERE type='table' ORDER BY name&quot;)]
+        print(&quot;schema ready:&quot;, DB)
+        for name in names:
+            print(&quot; table&quot;, name)
+    finally:
+        db.close()
+
+
+def cmd_schema():
+    db = connect()
+    try:
+        for row in db.execute(&quot;PRAGMA table_info(users)&quot;):
+            print(&quot; col %-10s %s&quot; % (row[1], row[2]))
+    finally:
+        db.close()
+
+
+def cmd_add(user, password):
+    salt = secrets.token_bytes(SALT_BYTES)
+    t0 = time.perf_counter()
+    pwhash = derive(password, salt, PARAMS)
+    ms = (time.perf_counter() - t0) * 1000
+    db = connect()
+    try:
+        db.execute(
+            &quot;INSERT OR REPLACE INTO users VALUES (?,?,?,?,?,datetime('now'))&quot;,
+            (user, ALGO, json.dumps(PARAMS), salt, pwhash),
+        )
+        db.commit()
+    finally:
+        db.close()
+    print(&quot;%s stored algo=%s salt=%s... hash=%s... %.0f ms&quot;
+          % (user, ALGO, salt.hex()[:8], pwhash.hex()[:8], ms))
+
+
+def cmd_check(user, password):
+    db = connect()
+    try:
+        row = db.execute(
+            &quot;SELECT algo, params, salt, pwhash FROM users WHERE username=?&quot;,
+            (user,)).fetchone()
+        if row is None:
+            print(&quot;%s ok=False (no such user)&quot; % user)
+            return
+        algo, params, salt, pwhash = row
+        got = derive(password, salt, json.loads(params)) if algo == ALGO else b&quot;&quot;
+        ok = hmac.compare_digest(got, pwhash)
+        db.execute(&quot;INSERT INTO login_audit VALUES (datetime('now'), ?, ?)&quot;,
+                   (user, 1 if ok else 0))
+        db.commit()
+    finally:
+        db.close()
+    print(&quot;%s ok=%s&quot; % (user, ok))
+
+
+def cmd_dump():
+    db = connect()
+    try:
+        rows = db.execute(
+            &quot;SELECT username, algo, params, salt, pwhash&quot;
+            &quot; FROM users ORDER BY username&quot;).fetchall()
+    finally:
+        db.close()
+    for user, algo, params, salt, pwhash in rows:
+        print(&quot;%-7s %-6s %s salt=%s hash=%s&quot;
+              % (user, algo, params, salt.hex(), pwhash.hex()))
+    print(&quot;rows&quot;, len(rows))
+
+
+def cmd_policy(password):
+    problems = []
+    if len(password) &lt; 12:
+        problems.append(&quot;too short, need &gt;= 12 chars&quot;)
+    if len(password.encode(&quot;utf-8&quot;)) &gt; 72:
+        problems.append(&quot;over 72 bytes, bcrypt would silently truncate&quot;)
+    if password.strip().lower() in WEAK:
+        problems.append(&quot;in the weak-password list&quot;)
+    if password.isalpha() and password.lower() == password:
+        problems.append(&quot;lowercase letters only, too predictable&quot;)
+    if problems:
+        print(&quot;fail:&quot;, &quot;; &quot;.join(problems))
+    else:
+        print(&quot;pass: chars=%d bytes=%d&quot;
+              % (len(password), len(password.encode(&quot;utf-8&quot;))))
+
+
+def cmd_cost():
+    space = 26 ** 8
+    md5_rate = 10 ** 10
+    t0 = time.perf_counter()
+    derive(&quot;benchmark&quot;, b&quot;s&quot; * SALT_BYTES, PARAMS)
+    per = time.perf_counter() - t0
+    md5_s = space // md5_rate
+    years = per * space / 31557600
+    print(&quot;keyspace 26^8      = %d&quot; % space)
+    print(&quot;md5    @1e10/s     = %d s  (assumed GPU rate)&quot; % md5_s)
+    print(&quot;scrypt @%.4f s/rec = %.0f years (single core)&quot; % (per, years))
+    print(&quot;slowdown vs md5    = %.0f x&quot; % (years * 31557600 / md5_s))
+
+
+def main(argv):
+    if not argv:
+        print(__doc__)
+        print(&quot;usage: pwstore.py init|schema|add USER PW|check USER PW|&quot;
+              &quot;dump|policy PW|cost&quot;)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == &quot;init&quot; and not rest:
+        cmd_init()
+    elif cmd == &quot;schema&quot; and not rest:
+        cmd_schema()
+    elif cmd == &quot;add&quot; and len(rest) == 2:
+        cmd_add(*rest)
+    elif cmd == &quot;check&quot; and len(rest) == 2:
+        cmd_check(*rest)
+    elif cmd == &quot;dump&quot; and not rest:
+        cmd_dump()
+    elif cmd == &quot;policy&quot; and len(rest) == 1:
+        cmd_policy(rest[0])
+    elif cmd == &quot;cost&quot; and not rest:
+        cmd_cost()
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(main(sys.argv[1:]))
+PY
+
+# 2) 建表并确认列名：没有一列能放下明文密码
+python3 pwstore.py init
+python3 pwstore.py schema
+
+# 3) 同一句密码注册两个账号：盐不同，摘要就不同
+python3 pwstore.py add alice 'correct horse battery'
+python3 pwstore.py add bob 'correct horse battery'
+python3 pwstore.py dump
+
+# 4) 验证：正确密码 True，改一个字符 False
+python3 pwstore.py check alice 'correct horse battery'
+python3 pwstore.py check alice 'correct horse batterz'
+
+# 5) 策略检查：给出可读理由，而不是只说一句强密码
+python3 pwstore.py policy 'correct horse battery staple'
+python3 pwstore.py policy 'Passw0rd!'
+
+# 6) 成本对比：同一份口令空间，换成慢哈希后差了多少个数量级
+python3 pwstore.py cost
+</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>四个最常见的坑：一是把盐丢掉、或者验证时重新生成一包盐，导致正确密码永远验不过（先把 dump 出来的 salt 和摘要对一遍）；二是拿 md5 摘要再去哈希来做「迁移」，等于把弱摘要变成新密码本体；三是用 == 比较摘要；四是 dump 里顺手把明文密码一起打印。每改一项就跑一次对应的子命令确认，别只看最后一行的输出。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>pwstore.py 与 design.md：一份能过评审的密码存储方案</h2></div>
+  <p class="brief">把实验里的原型整理成可以直接交给架构评审的交付物：一份只用标准库的 pwstore.py（注册、验证、导出、策略检查、成本对比），一份 design.md（存什么、怎么验证、为什么不能用 MD5、怎么从 MD5 迁移、参数怎么选），以及一段能复现的实测记录。所有账号与密码虚构，全程只在本机跑。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>pwstore.py 只依赖标准库，子命令至少包含 init、schema、add、check、dump、policy、cost；用法写错时要打印明确提示，而不是静默什么都不做。</li><li>表结构把 algo、params、salt、pwhash 分开存，验证只依赖记录里的这些字段——这样以后调参数或换算法，老记录仍然能登得上。</li><li>比较摘要必须用 hmac.compare_digest；任何输出、日志、异常信息里都不出现明文密码。</li><li>design.md 的「为什么不能用 MD5」要给出三条可验证理由，并贴上 cost 的真实输出作为量化依据（不是抄本课数字，而是你自己跑的）。</li><li>design.md 要有一段迁移方案：说明怎么从 MD5 记录迁到 argon2id（rehash on login），以及长期不登录的账号怎么处理。</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先建目录 ~/w03-lab，把 starter 的空壳跑起来，确认 init 会报 TODO 而不是一堆语法错误——骨架先通，再往里填。</li><li>实现 init 与 schema：建 users 与 login_audit 两张表，打印列名自查「有没有能放明文的一列」。</li><li>实现 add：生成 16 字节随机盐，用 scrypt 算 32 字节摘要，把 algo/params/salt/pwhash 一起写进表；用同一句密码注册两个账号。</li><li>实现 dump：打印每条记录的盐与摘要（含长度），检查两行是否完全不同；顺便确认没有打印明文。</li><li>实现 check：取回盐与参数重算，用 hmac.compare_digest 比较，并把结果写进 login_audit（审计字段只有时间、用户名、是否成功）。</li><li>实现 policy 与 cost：策略给出可读理由；成本对比写清假设，别把「本机测到的 37 毫秒」当成普适常数。</li><li>把 n 提到 2 的 15 次方或用 argon2id 重做一遍，记录耗时变化，把「为什么不是越高越好」写进 design.md。</li><li>写 design.md 的三节，最后补迁移方案，并贴上 cost 的真实输出与一句「本方案未覆盖什么」（例如没做多因素认证、没做泄露口令库查询）。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code># 先建一个能跑的空壳，再逐项补功能
+cd ~/w03-lab
+
+cat &gt; pwstore.py &lt;&lt;'PY'
+#!/usr/bin/env python3
+import hashlib, hmac, json, secrets, sqlite3, sys, time
+
+DB = &quot;pwstore.db&quot;
+PARAMS = {&quot;n&quot;: 2 ** 14, &quot;r&quot;: 8, &quot;p&quot;: 1, &quot;dklen&quot;: 32}
+
+
+def connect():
+    # TODO: 建 users 表，列必须有 algo / params / salt / pwhash
+    raise SystemExit(&quot;TODO: connect()&quot;)
+
+
+def cmd_init():
+    # TODO: 建表并打印已存在的表名
+    raise SystemExit(&quot;TODO: cmd_init()&quot;)
+
+
+def cmd_add(user, password):
+    # TODO: 随机盐 16 字节 + scrypt 32 字节摘要 + 把参数一起写进表
+    raise SystemExit(&quot;TODO: cmd_add()&quot;)
+
+
+def cmd_check(user, password):
+    # TODO: 按记录里的 algo/params/salt 重算，用 hmac.compare_digest 比较
+    raise SystemExit(&quot;TODO: cmd_check()&quot;)
+
+
+def cmd_dump():
+    # TODO: 打印每条记录，含盐长度与摘要长度（先别打印明文密码）
+    raise SystemExit(&quot;TODO: cmd_dump()&quot;)
+
+
+def cmd_policy(password):
+    # TODO: 长度 &gt;= 12、不在弱口令表、检查连续三字符重复
+    raise SystemExit(&quot;TODO: cmd_policy()&quot;)
+
+
+def cmd_cost():
+    # TODO: 同一口令空间下算 md5 与 scrypt 的破解时间，并写出假设
+    raise SystemExit(&quot;TODO: cmd_cost()&quot;)
+
+
+def main(argv):
+    if not argv:
+        print(&quot;usage: pwstore.py init|schema|add|check|dump|policy|cost&quot;)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    table = {&quot;init&quot;: cmd_init, &quot;dump&quot;: cmd_dump, &quot;cost&quot;: cmd_cost}
+    if cmd in table and not rest:
+        table[cmd]()
+        return 0
+    if cmd == &quot;add&quot; and len(rest) == 2:
+        cmd_add(*rest)
+        return 0
+    if cmd == &quot;check&quot; and len(rest) == 2:
+        cmd_check(*rest)
+        return 0
+    if cmd == &quot;policy&quot; and len(rest) == 1:
+        cmd_policy(rest[0])
+        return 0
+    print(&quot;bad usage&quot;)
+    return 2
+
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(main(sys.argv[1:]))
+PY
+
+python3 pwstore.py init     # 先让它报一条 TODO，跑通骨架再往里填
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code># 交付物 1：pwstore.py（完整版，已实测通过）
+#!/usr/bin/env python3
+&quot;&quot;&quot;pwstore.py - password storage prototype, standard library only.&quot;&quot;&quot;
+import hashlib
+import hmac
+import json
+import secrets
+import sqlite3
+import sys
+import time
+
+DB = &quot;pwstore.db&quot;
+ALGO = &quot;scrypt&quot;
+PARAMS = {&quot;n&quot;: 2 ** 14, &quot;r&quot;: 8, &quot;p&quot;: 1, &quot;dklen&quot;: 32}
+SALT_BYTES = 16
+WEAK = {&quot;password&quot;, &quot;12345678&quot;, &quot;qwerty&quot;, &quot;letmein&quot;, &quot;passw0rd!&quot;, &quot;iloveyou&quot;}
+
+
+def connect():
+    db = sqlite3.connect(DB)
+    db.execute(
+        &quot;CREATE TABLE IF NOT EXISTS users (&quot;
+        &quot; username TEXT PRIMARY KEY,&quot;
+        &quot; algo TEXT NOT NULL,&quot;
+        &quot; params TEXT NOT NULL,&quot;
+        &quot; salt BLOB NOT NULL,&quot;
+        &quot; pwhash BLOB NOT NULL,&quot;
+        &quot; updated_at TEXT NOT NULL)&quot;
+    )
+    db.execute(
+        &quot;CREATE TABLE IF NOT EXISTS login_audit (&quot;
+        &quot; ts TEXT NOT NULL, username TEXT NOT NULL, ok INTEGER NOT NULL)&quot;
+    )
+    return db
+
+
+def derive(password, salt, params):
+    return hashlib.scrypt(
+        password.encode(&quot;utf-8&quot;),
+        salt=salt,
+        n=params[&quot;n&quot;],
+        r=params[&quot;r&quot;],
+        p=params[&quot;p&quot;],
+        dklen=params[&quot;dklen&quot;],
+        maxmem=64 * 1024 * 1024,
+    )
+
+
+def cmd_init():
+    db = connect()
+    try:
+        names = [r[0] for r in db.execute(
+            &quot;SELECT name FROM sqlite_master WHERE type='table' ORDER BY name&quot;)]
+        print(&quot;schema ready:&quot;, DB)
+        for name in names:
+            print(&quot; table&quot;, name)
+    finally:
+        db.close()
+
+
+def cmd_schema():
+    db = connect()
+    try:
+        for row in db.execute(&quot;PRAGMA table_info(users)&quot;):
+            print(&quot; col %-10s %s&quot; % (row[1], row[2]))
+    finally:
+        db.close()
+
+
+def cmd_add(user, password):
+    salt = secrets.token_bytes(SALT_BYTES)
+    t0 = time.perf_counter()
+    pwhash = derive(password, salt, PARAMS)
+    ms = (time.perf_counter() - t0) * 1000
+    db = connect()
+    try:
+        db.execute(
+            &quot;INSERT OR REPLACE INTO users VALUES (?,?,?,?,?,datetime('now'))&quot;,
+            (user, ALGO, json.dumps(PARAMS), salt, pwhash),
+        )
+        db.commit()
+    finally:
+        db.close()
+    print(&quot;%s stored algo=%s salt=%s... hash=%s... %.0f ms&quot;
+          % (user, ALGO, salt.hex()[:8], pwhash.hex()[:8], ms))
+
+
+def cmd_check(user, password):
+    db = connect()
+    try:
+        row = db.execute(
+            &quot;SELECT algo, params, salt, pwhash FROM users WHERE username=?&quot;,
+            (user,)).fetchone()
+        if row is None:
+            print(&quot;%s ok=False (no such user)&quot; % user)
+            return
+        algo, params, salt, pwhash = row
+        got = derive(password, salt, json.loads(params)) if algo == ALGO else b&quot;&quot;
+        ok = hmac.compare_digest(got, pwhash)
+        db.execute(&quot;INSERT INTO login_audit VALUES (datetime('now'), ?, ?)&quot;,
+                   (user, 1 if ok else 0))
+        db.commit()
+    finally:
+        db.close()
+    print(&quot;%s ok=%s&quot; % (user, ok))
+
+
+def cmd_dump():
+    db = connect()
+    try:
+        rows = db.execute(
+            &quot;SELECT username, algo, params, salt, pwhash&quot;
+            &quot; FROM users ORDER BY username&quot;).fetchall()
+    finally:
+        db.close()
+    for user, algo, params, salt, pwhash in rows:
+        print(&quot;%-7s %-6s %s salt=%s hash=%s&quot;
+              % (user, algo, params, salt.hex(), pwhash.hex()))
+    print(&quot;rows&quot;, len(rows))
+
+
+def cmd_policy(password):
+    problems = []
+    if len(password) &lt; 12:
+        problems.append(&quot;too short, need &gt;= 12 chars&quot;)
+    if len(password.encode(&quot;utf-8&quot;)) &gt; 72:
+        problems.append(&quot;over 72 bytes, bcrypt would silently truncate&quot;)
+    if password.strip().lower() in WEAK:
+        problems.append(&quot;in the weak-password list&quot;)
+    if password.isalpha() and password.lower() == password:
+        problems.append(&quot;lowercase letters only, too predictable&quot;)
+    if problems:
+        print(&quot;fail:&quot;, &quot;; &quot;.join(problems))
+    else:
+        print(&quot;pass: chars=%d bytes=%d&quot;
+              % (len(password), len(password.encode(&quot;utf-8&quot;))))
+
+
+def cmd_cost():
+    space = 26 ** 8
+    md5_rate = 10 ** 10
+    t0 = time.perf_counter()
+    derive(&quot;benchmark&quot;, b&quot;s&quot; * SALT_BYTES, PARAMS)
+    per = time.perf_counter() - t0
+    md5_s = space // md5_rate
+    years = per * space / 31557600
+    print(&quot;keyspace 26^8      = %d&quot; % space)
+    print(&quot;md5    @1e10/s     = %d s  (assumed GPU rate)&quot; % md5_s)
+    print(&quot;scrypt @%.4f s/rec = %.0f years (single core)&quot; % (per, years))
+    print(&quot;slowdown vs md5    = %.0f x&quot; % (years * 31557600 / md5_s))
+
+
+def main(argv):
+    if not argv:
+        print(__doc__)
+        print(&quot;usage: pwstore.py init|schema|add USER PW|check USER PW|&quot;
+              &quot;dump|policy PW|cost&quot;)
+        return 2
+    cmd, rest = argv[0], argv[1:]
+    if cmd == &quot;init&quot; and not rest:
+        cmd_init()
+    elif cmd == &quot;schema&quot; and not rest:
+        cmd_schema()
+    elif cmd == &quot;add&quot; and len(rest) == 2:
+        cmd_add(*rest)
+    elif cmd == &quot;check&quot; and len(rest) == 2:
+        cmd_check(*rest)
+    elif cmd == &quot;dump&quot; and not rest:
+        cmd_dump()
+    elif cmd == &quot;policy&quot; and len(rest) == 1:
+        cmd_policy(rest[0])
+    elif cmd == &quot;cost&quot; and not rest:
+        cmd_cost()
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(main(sys.argv[1:]))
+
+# 交付物 2：design.md 的结论段
+
+# design.md 骨架（最后一节必须落三条可验证的理由）
+#
+# ## 1. 存什么
+# users(username, algo, params, salt, pwhash, updated_at)
+# - salt:   16 字节随机 -&gt; 存下来是 32 个十六进制字符
+# - pwhash: scrypt(n=16384, r=8, p=1, dklen=32) -&gt; 32 字节 -&gt; 64 个十六进制字符
+# - params 随记录存：以后调参不影响老用户登录
+#
+# ## 2. 怎么验证
+# 1) 取出该行的 algo / params / salt / pwhash
+# 2) 用本次输入的密码，按同样的参数和盐重算摘要
+# 3) hmac.compare_digest(重算结果, 存下来的摘要)
+# 4) 通过后再决定要不要按新参数重写这一行（rehash on login）
+#
+# ## 3. 为什么不能用 MD5
+# - 碰撞已实用化：能构造两份内容不同、摘要相同的文件，摘要不再能证明内容相同
+# - 速度太快：单卡每秒上百亿次，26^8 的口令空间几十秒扫完
+# - 没有内建盐：同一密码永远同一摘要，一张彩虹表可以打穿全站
+# 附：把 cost 的真实输出贴在下面作为量化依据
+
+# 实测记录（自己跑一遍，把真实数字填进来）
+# python3 pwstore.py init     -&gt; schema ready: pwstore.db
+# python3 pwstore.py schema   -&gt; 6 列，没有明文列
+# python3 pwstore.py add alice 'correct horse battery'    -&gt; salt 与 hash 各 8 位预览
+# python3 pwstore.py add bob   'correct horse battery'    -&gt; 同密码，salt 与 hash 都不同
+# python3 pwstore.py check alice 'correct horse battery'  -&gt; alice ok=True
+# python3 pwstore.py check alice 'correct horse batterz'  -&gt; alice ok=False
+# python3 pwstore.py policy 'Passw0rd!'                   -&gt; fail: too short ...
+# python3 pwstore.py cost   -&gt; md5 20 s / scrypt 数百年 / slowdown 1e8 量级
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>init / schema / add / check / dump / policy / cost 七个子命令都能跑，dump 的两条记录 salt 与 pwhash 各不相同。</span></li><li><input type="checkbox"><span>check 对正确密码输出 ok=True、改一个字符输出 ok=False；全程没有出现明文密码。</span></li><li><input type="checkbox"><span>cost 输出里 md5 是两位数秒、scrypt 是数百年量级，差距 10^6 倍以上，且写明了假设。</span></li><li><input type="checkbox"><span>design.md 三节齐全，第三节的三条理由都能对应到你自己跑出来的证据，迁移方案写清了 rehash on login。</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 verify 改成「按记录里的 algo 分发」的写法：同时支持 scrypt 与 argon2id 两种记录，制造两条不同算法的记录，确认两种都能登录，再演示其中一条按需升级。</li><li>加一个 rate_limit 表：同一用户名 5 分钟内失败 5 次就指数退避，并用一个循环模拟 8 次失败登录，打印每次的等待时间，讨论「硬锁定会被用来锁死别人账号」这个反作用。</li><li>把 dump 换成导出脱敏报表：只输出 username、algo、params、salt 长度、是否该升级，完全不输出摘要，模拟真实审计场景下能给别人看什么。</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 32 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/security/index.html">← 安全基础目录</a>
+      <a class="btn btn-secondary" href="W02.html">← 第 2 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="W04.html">第 4 课：对称/非对称与 PKI →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

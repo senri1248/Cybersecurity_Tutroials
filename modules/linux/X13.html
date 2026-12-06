@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络命令与排障：从本机端口查到对端抓包 · Linux · 璃月实验室</title>
+<meta name="description" content="学完你能用 ip、ss、curl、dig、tcpdump 把「服务起不来」和「外部连不上」两类故障拆成可验证的步骤。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X13" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 13 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>网络命令与排障：从本机端口查到对端抓包</h1>
+    <p class="tagline">学完你能用 ip、ss、curl、dig、tcpdump 把「服务起不来」和「外部连不上」两类故障拆成可验证的步骤。</p>
+    <div class="meta-row">
+      <span class="pill">45 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：netcheck.sh：只读网络体检脚本</span>
+      <span class="pill">会用终端敲命令和 sudo、看得懂 command not found 和 Permission denied 这类报错、知道管道 | 和 grep 怎么用。所有命令只在自己的实验机（自己装的虚拟机）、CTF 环境或明确授权的靶场上执行，不要对着别人的主机抓包或试探端口。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 ip addr 和 ip route 说清本机地址、网段和默认网关，判断是本机没网还是对端没通</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 ss -tlnp 看出哪个进程在监听哪个地址和端口，并读懂 0.0.0.0 与 127.0.0.1 的差别</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>知道 ping、traceroute、dig、curl、tcpdump 各自管哪一段，不再拿 ping 不通当唯一结论</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能为「本机服务起不来」和「外部连不上」各写出一条有顺序、有判据的排查链</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>先看清本机：ip addr 与 ip route</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x13-01-ip.sh</span></div>
+    <pre class="code"><code>ip -br addr
+ip route</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>lo               UNKNOWN        127.0.0.1/8 ::1/128
+eth0             UP             192.168.1.42/24 fe80::a00:27ff:fe41:9c2a/64
+default via 192.168.1.1 dev eth0 proto dhcp src 192.168.1.42 metric 100
+192.168.1.0/24 dev eth0 proto kernel scope link src 192.168.1.42 metric 100</code></div>
+  </div></div>
+  
+  <p class="prose">排障最忌讳一上来就猜。第一步永远是回答一个很笨的问题：这台机器现在到底配了什么地址、走哪条路出去。ip 是 iproute2 软件包里的网络配置工具，几乎每个现代发行版都自带，用一条 ip addr 就能把所有网卡和地址列出来。</p>
+    <p class="prose">输出里的 lo 是回环接口（loopback，本机访问自己用的虚拟网卡，地址固定是 127.0.0.1）。它不是真的网卡，网线拔了它也在，所以看到 lo 有地址不代表能上网。真正通向外面的那张叫物理网卡，名字可能是 eth0、ens33、enp0s3、wlan0，各发行版和虚拟机不完全一样，别死记 eth0。</p>
+    <p class="prose">eth0 那一行里的 192.168.1.42/24 要拆成两半看：192.168.1.42 是本机地址，/24 是子网掩码（用来算出这个网段有多大：/24 表示前 24 位是网络号，剩下 256 个地址，即 192.168.1.0 到 192.168.1.255）。同网段的机器可以直接互发，不同网段就得交给网关。</p>
+    <p class="prose">ip route 打印路由表（routing table，内核给每个目标地址挑出路的对照表）。第一行 default via 192.168.1.1 是默认路由（default route，本机不知道具体该发给谁时，统一交给 192.168.1.1 这个网关）。第二行 192.168.1.0/24 dev eth0 scope link 说明这个网段是直连的，直接发出去，不需要经过任何人。想确认某个具体地址会走哪条路，用 ip route get。</p>
+    <p class="prose">一个特别值得记住的地址：如果你的 IP 是 169.254.x.x 开头，说明 DHCP（自动分配地址的协议）没拿到地址，系统退而给自己编了个链路本地地址，这种状态下通常连不上任何东西，先去查网线、Wi-Fi 和 DHCP 服务。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip addr 看地址，ip route 看路由，ip route get 看某个目标具体走哪条路</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>lo 是回环接口，有地址只证明本机网络栈活着，不证明能上网</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>网卡名可能是 eth0 / ens33 / enp0s3 / wlan0，用 ip -br addr 一屏看全</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>地址是 169.254.x.x 说明 DHCP 失败，先修地址再谈别的</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="default%20via%20192.168.1.1%20dev%20eth0%20proto%20dhcp%20src%20192.168.1.42%20metric%20100%0A192.168.1.0%2F24%20dev%20eth0%20proto%20kernel%20scope%20link%20src%20192.168.1.42%20metric%20100" data-explain="ip%20route%20%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E6%89%93%E5%8D%B0%E8%B7%AF%E7%94%B1%E8%A1%A8%E3%80%82default%20%E9%82%A3%E4%B8%80%E8%A1%8C%E8%A1%A8%E7%A4%BA%E3%80%8C%E4%B8%8D%E7%9F%A5%E9%81%93%E5%8F%91%E7%BB%99%E8%B0%81%E5%B0%B1%E4%BA%A4%E7%BB%99%20192.168.1.1%E3%80%8D%EF%BC%9B192.168.1.0%2F24%20%E9%82%A3%E4%B8%80%E8%A1%8C%E6%98%AF%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%EF%BC%8Cscope%20link%20%E8%A1%A8%E7%A4%BA%E4%B8%8D%E7%94%A8%E7%BB%8F%E8%BF%87%E7%BD%91%E5%85%B3%E3%80%82metric%20%E6%98%AF%E4%BC%98%E5%85%88%E7%BA%A7%E6%95%B0%E5%AD%97%EF%BC%8C%E8%B6%8A%E5%B0%8F%E8%B6%8A%E4%BC%98%E5%85%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台机器用 DHCP 拿到了地址，网卡是 eth0。下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>ip route</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行是默认路由，第二行是直连网段；proto dhcp 说明地址是靠 DHCP 拿到的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="169.254.0.0%2F16%20%E6%98%AF%20IPv4%20%E7%9A%84%E9%93%BE%E8%B7%AF%E6%9C%AC%E5%9C%B0%E5%9C%B0%E5%9D%80%EF%BC%88APIPA%EF%BC%89%EF%BC%8C%E5%8F%AA%E5%9C%A8%20DHCP%20%E5%A4%B1%E8%B4%A5%E6%97%B6%E8%87%AA%E5%8A%A8%E7%94%9F%E6%88%90%EF%BC%8C%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E5%86%85%E5%8F%AF%E4%BB%A5%E4%BA%92%E9%80%9A%EF%BC%8C%E4%BD%86%E5%87%BA%E4%B8%8D%E4%BA%86%E7%BD%91%E3%80%82%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%85%88%E7%9C%8B%E9%93%BE%E8%B7%AF%E5%92%8C%20DHCP%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9F%A5%E7%AB%AF%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ip addr 显示 eth0 的地址是 169.254.23.9/16，这最可能说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E7%94%B1%E8%BF%90%E8%90%A5%E5%95%86%E5%88%86%E9%85%8D%EF%BC%8C169.254%20%E6%AE%B5%E6%98%AF%E4%BF%9D%E7%95%99%E7%9A%84%E7%A7%81%E6%9C%89%E5%85%9C%E5%BA%95%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%85%A8%E7%90%83%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E6%B2%A1%E6%8B%BF%E5%88%B0%E5%9C%B0%E5%9D%80%E7%9A%84%E8%AE%BE%E5%A4%87%E9%83%BD%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%EF%BC%8C%E5%AE%83%E4%B8%8D%E5%8F%AF%E8%B7%AF%E7%94%B1%E5%88%B0%E4%BA%92%E8%81%94%E7%BD%91%E3%80%82">
+        <span class="k">A</span>
+        <span>这是一个公网地址，可以直接被互联网访问</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E5%9B%BA%E5%AE%9A%E6%98%AF%20127.0.0.1%EF%BC%8C%E6%8C%82%E5%9C%A8%20lo%20%E4%B8%8A%EF%BC%9B169.254.x.x%20%E5%87%BA%E7%8E%B0%E5%9C%A8%E7%9C%9F%E5%AE%9E%E7%BD%91%E5%8D%A1%E4%B8%8A%EF%BC%8C%E5%90%AB%E4%B9%89%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>这是回环地址，说明网卡没插网线也很正常</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82169.254.0.0%2F16%20%E6%98%AF%E9%93%BE%E8%B7%AF%E6%9C%AC%E5%9C%B0%E5%9C%B0%E5%9D%80%E6%AE%B5%EF%BC%8C%E4%B8%93%E9%97%A8%E5%9C%A8%E8%87%AA%E5%8A%A8%E8%8E%B7%E5%8F%96%E5%9C%B0%E5%9D%80%E5%A4%B1%E8%B4%A5%E6%97%B6%E5%85%9C%E5%BA%95%EF%BC%8C%E8%BF%99%E7%A7%8D%E7%8A%B6%E6%80%81%E4%B8%8B%E4%B8%80%E8%88%AC%E4%B8%8A%E4%B8%8D%E4%BA%86%E7%BD%91%E3%80%82">
+        <span class="k">C</span>
+        <span>DHCP 没拿到地址，系统退而用了链路本地地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E5%85%B3%E9%80%9A%E5%B8%B8%E6%98%AF%20192.168.x.1%20%E8%BF%99%E7%B1%BB%E5%90%8C%E7%BD%91%E6%AE%B5%E5%9C%B0%E5%9D%80%E3%80%82%E7%9C%8B%E5%88%B0%20169.254%20%E8%A6%81%E5%85%88%E6%80%80%E7%96%91%E5%9C%B0%E5%9D%80%E8%8E%B7%E5%8F%96%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8E%BB%E6%94%B9%E7%BD%91%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>这说明网关地址配成了 169.254.23.1</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22route%22%2C%22r%22%2C%22ro%22%5D" data-explain="ip%20route%20%E6%89%93%E5%8D%B0%E8%B7%AF%E7%94%B1%E8%A1%A8%EF%BC%8C%E7%AE%80%E5%86%99%20ip%20r%20%E4%B9%9F%E7%AD%89%E4%BB%B7%E3%80%82%E4%B8%8E%E4%B9%8B%E5%AF%B9%E5%BA%94%E7%9A%84%20ip%20addr%20%E7%9C%8B%E5%9C%B0%E5%9D%80%E3%80%81ip%20link%20%E7%9C%8B%E7%BD%91%E5%8D%A1%E7%8A%B6%E6%80%81%E3%80%81ip%20neigh%20%E7%9C%8B%20ARP%20%E9%82%BB%E5%B1%85%E8%A1%A8%EF%BC%8C%E9%83%BD%E6%98%AF%20ip%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E4%B8%80%E4%B8%AA%E5%AF%B9%E8%B1%A1%E5%90%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想查看本机路由表，把 ip 后面的子命令补全：</div>
+  <pre class="ex-code"><code>ip ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>路由的英文是 route，ip 允许只写首字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ip%20%E7%9A%84%E8%AF%AD%E6%B3%95%E6%98%AF%20ip%20%E5%AF%B9%E8%B1%A1%20%E5%8A%A8%E4%BD%9C%20%5Bdev%20%E8%AE%BE%E5%A4%87%E5%90%8D%5D%E3%80%82%E7%9B%B4%E6%8E%A5%E5%86%99%20ip%20addr%20eth0%EF%BC%8Cip%20%E4%BC%9A%E6%8A%8A%20eth0%20%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E6%9C%AA%E7%9F%A5%E7%9A%84%E5%AD%90%E5%91%BD%E4%BB%A4%E5%AF%B9%E8%B1%A1%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20Object%20%22eth0%22%20is%20unknown%E3%80%82%E5%8A%A0%E4%B8%8A%20show%20dev%20%E6%89%8D%E8%A1%A8%E7%A4%BA%E3%80%8C%E6%98%BE%E7%A4%BA%20dev%20%E5%90%8E%E9%9D%A2%E8%BF%99%E5%8F%B0%E8%AE%BE%E5%A4%87%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生想只看 eth0 的地址，执行后报 Object &quot;eth0&quot; is unknown。改成能用的写法。</div>
+  <pre class="ex-code"><code>ip addr eth0</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip addr show dev eth0</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="192.168.1.99%20dev%20eth0%20src%20192.168.1.42%20uid%201000" data-explain="%E8%BE%93%E5%87%BA%E9%87%8C%E6%B2%A1%E6%9C%89%20via%EF%BC%8C%E8%AF%B4%E6%98%8E%20192.168.1.99%20%E5%92%8C%E6%9C%AC%E6%9C%BA%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20%2F24%20%E7%BD%91%E6%AE%B5%EF%BC%8C%E5%86%85%E6%A0%B8%E7%9B%B4%E6%8E%A5%E4%BB%8E%20eth0%20%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E6%BA%90%E5%9C%B0%E5%9D%80%E7%94%A8%20192.168.1.42%E3%80%82%E5%A6%82%E6%9E%9C%E6%9F%A5%E7%9A%84%E6%98%AF%208.8.8.8%EF%BC%8C%E8%BE%93%E5%87%BA%E9%87%8C%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%20via%20192.168.1.1%E3%80%82uid%201000%20%E6%98%AF%E4%BD%A0%E8%BF%90%E8%A1%8C%E5%91%BD%E4%BB%A4%E7%9A%84%E7%94%A8%E6%88%B7%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认 192.168.1.99 这个地址会怎么走，执行下面这条命令，输出是什么？</div>
+  <pre class="ex-code"><code>ip route get 192.168.1.99</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>同网段的目标是直连的，输出里不会出现 via。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%96%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%95%B2%20ifconfig%20%E5%B8%B8%E6%8A%A5%20command%20not%20found%EF%BC%8C%E8%BF%99%E4%B8%8D%E6%98%AF%E7%B3%BB%E7%BB%9F%E5%9D%8F%E4%BA%86%EF%BC%8C%E8%80%8C%E6%98%AF%E6%B2%A1%E8%A3%85%20net-tools%E3%80%82%E6%8D%A2%E6%88%90%20ip%20addr%20%E5%8D%B3%E5%8F%AF%EF%BC%8C%E4%B8%A4%E8%80%85%E4%BF%A1%E6%81%AF%E4%B8%80%E8%87%B4%EF%BC%8C%E5%8F%AA%E6%98%AF%20ip%20%E8%BE%93%E5%87%BA%E6%9B%B4%E7%BB%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 ip 和 ifconfig，哪个说法是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%AE%83%E4%BB%AC%E6%98%AF%E4%B8%A4%E5%A5%97%E7%8B%AC%E7%AB%8B%E7%9A%84%E5%B7%A5%E5%85%B7%EF%BC%8C%E8%BE%93%E5%87%BA%E6%A0%BC%E5%BC%8F%E3%80%81%E5%8F%AF%E7%94%A8%E5%8F%82%E6%95%B0%E9%83%BD%E4%B8%8D%E5%90%8C%EF%BC%8C%E5%90%8D%E5%AD%97%E4%B9%9F%E4%B8%8D%E4%BA%92%E4%B8%BA%E5%88%AB%E5%90%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>ifconfig 是 ip 的别名，两条命令输出完全一样</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E7%8E%B0%E4%BB%A3%E5%8F%91%E8%A1%8C%E7%89%88%E9%BB%98%E8%AE%A4%E5%8F%AA%E5%B8%A6%20iproute2%EF%BC%8Cnet-tools%20%E9%9C%80%E8%A6%81%E8%87%AA%E5%B7%B1%20apt%20install%20net-tools%20%E6%89%8D%E6%9C%89%E3%80%82">
+        <span class="k">B</span>
+        <span>ip 属于 iproute2，ifconfig 属于 net-tools，新系统常默认不装 net-tools</span>
+      </button><button class="opt" data-ok="0" data-why="ip%E3%80%81ss%20%E9%83%BD%E5%B1%9E%E4%BA%8E%20iproute2%EF%BC%9Bnet-tools%20%E9%87%8C%E6%98%AF%20ifconfig%E3%80%81netstat%E3%80%81route%20%E9%82%A3%E4%B8%80%E5%A5%97%E8%80%81%E5%B7%A5%E5%85%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>ip 命令属于 net-tools 包</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%BB%E6%93%8D%E4%BD%9C%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E5%B0%B1%E8%83%BD%E8%B7%91%EF%BC%9B%E9%9C%80%E8%A6%81%20root%20%E7%9A%84%E6%98%AF%E4%BF%AE%E6%94%B9%E7%B1%BB%E6%93%8D%E4%BD%9C%EF%BC%8C%E6%AF%94%E5%A6%82%20ip%20addr%20add%20%E6%88%96%20ip%20link%20set%E3%80%82">
+        <span class="k">D</span>
+        <span>只有 root 才能运行 ip addr，普通用户一定报错</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>谁在听端口：ss -tlnp</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x13-02-ss.sh</span></div>
+    <pre class="code"><code>sudo ss -tlnp</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>State  Recv-Q Send-Q Local Address:Port  Peer Address:Port Process
+LISTEN 0      128          0.0.0.0:22         0.0.0.0:*     users:((&quot;sshd&quot;,pid=812,fd=3))
+LISTEN 0      511          0.0.0.0:80         0.0.0.0:*     users:((&quot;nginx&quot;,pid=1093,fd=6),(&quot;nginx&quot;,pid=1092,fd=6),(&quot;nginx&quot;,pid=1091,fd=6))
+LISTEN 0      128        127.0.0.1:631        0.0.0.0:*     users:((&quot;cupsd&quot;,pid=734,fd=7))
+LISTEN 0      70         127.0.0.1:33060      0.0.0.0:*     users:((&quot;mysqld&quot;,pid=1533,fd=22))</code></div>
+  </div></div>
+  
+  <p class="prose">端口（port）是一台机器上用来区分不同服务的编号，范围 0 到 65535。服务要能被连上，必须先监听（listen）：它告诉内核「这个端口归我负责，有连接进来交给我」。没在监听的端口，谁来连都会被拒绝。所以「服务起不来」这类故障，第一现场就在监听列表里。</p>
+    <p class="prose">ss 属于 iproute2，是 socket statistics 的缩写，用来查看套接字（socket，内核里代表一条连接或一个监听点的数据结构）。它已经取代了老的 netstat，很多新系统默认不装 net-tools，所以 netstat 可能直接 command not found。</p>
+    <p class="prose">最常用的一组参数是 -tlnp，可以拆开记：-t 只看 TCP，-l 只看正在监听的，-n 端口显示数字不翻译成服务名（这样 80 就是 80，不会变成 http，省得你搞混），-p 显示占用端口的是哪个进程。再加上 -a 就是全部连接，去掉 -l 只留 -t 看的就是已经建立的连接。</p>
+    <p class="prose">Local Address:Port 这一列是全课最关键的判据。0.0.0.0:80 表示监听所有网卡的 80 端口，外面任何一台机器都能连；127.0.0.1:80 表示只听回环，只有本机能连，别人连一定失败。很多「本机好好的，外部就是连不上」的故障，原因就是服务只绑了 127.0.0.1。</p>
+    <p class="prose">还有两个细节。第一，-p 显示进程名需要权限：普通用户跑 ss -tlnp，只有属于自己的进程才会显示出 users 那一列，属主是 root 的服务可能只剩一行地址，什么进程名都看不到，这时候加上 sudo 再看。第二，LISTEN 状态下的 Recv-Q 和 Send-Q 不是收发缓冲区，而是当前排队等 accept 的连接数和队列上限，Send-Q 满了通常意味着服务忙到接不过来。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ss -tlnp 看 TCP 监听端口和占用它的进程，-n 让端口保持数字</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-p 要看到 root 进程的名字得用 sudo，普通用户只看得到自己的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>0.0.0.0:端口 对所有网卡开放，127.0.0.1:端口 只有本机能连</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>netstat 属于 net-tools，新系统常缺，用 ss 代替</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="LISTEN%200%20%20%20%20%20%20128%20%20%20%20%20%20%20%20127.0.0.1%3A631%20%20%20%20%20%20%20%200.0.0.0%3A*%20%20%20%20%20users%3A((%22cupsd%22%2Cpid%3D734%2Cfd%3D7))" data-explain="%E8%BF%99%E4%B8%80%E8%A1%8C%E6%98%BE%E7%A4%BA%20127.0.0.1%3A631%EF%BC%8C%E8%AF%B4%E6%98%8E%20cupsd%20%E5%8F%AA%E7%BB%91%E5%9C%A8%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E4%B8%8A%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%9C%AC%E6%9C%BA%E8%87%AA%E5%B7%B1%E7%9A%84%E8%BF%9B%E7%A8%8B%E8%83%BD%E8%BF%9E%E3%80%82%E5%88%AB%E7%9A%84%E6%9C%BA%E5%99%A8%E5%8F%91%E5%8C%85%E8%BF%87%E6%9D%A5%E6%97%B6%EF%BC%8C%E5%86%85%E6%A0%B8%E5%9C%A8%20eth0%20%E4%B8%8A%E6%89%BE%E4%B8%8D%E5%88%B0%E7%9B%91%E5%90%AC%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%E7%9A%84%E6%9C%8D%E5%8A%A1%EF%BC%8C%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%9B%9E%E4%B8%80%E4%B8%AA%E6%8B%92%E7%BB%9D%E5%8C%85%EF%BC%8C%E6%89%80%E4%BB%A5%E5%A4%96%E9%83%A8%E4%B8%80%E5%AE%9A%E8%BF%9E%E4%B8%8D%E4%B8%8A%E3%80%82%E8%BF%99%E4%B8%8D%E6%98%AF%E9%98%B2%E7%81%AB%E5%A2%99%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E6%94%B9%E9%98%B2%E7%81%AB%E5%A2%99%E4%B9%9F%E6%B2%A1%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">上一节的输出里，631 端口属于打印服务 cupsd。下面这条命令会打印哪一行，从这一行能判断外部机器能不能连上？</div>
+  <pre class="ex-code"><code>ss -tlnp | grep 631</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>看 Local Address:Port 里的地址是 0.0.0.0 还是 127.0.0.1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ss%20%E9%9C%80%E8%A6%81%E8%AF%BB%E5%8F%96%20%2Fproc%20%E4%B8%8B%E7%9B%B8%E5%85%B3%E8%BF%9B%E7%A8%8B%E7%9A%84%E4%BF%A1%E6%81%AF%EF%BC%8C%E8%B7%A8%E7%94%A8%E6%88%B7%E8%AF%BB%E5%8F%96%E8%A6%81%E6%9D%83%E9%99%90%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%92%E6%9F%A5%E6%9C%8D%E5%8A%A1%E6%97%B6%E4%B9%A0%E6%83%AF%E5%86%99%E6%88%90%20sudo%20ss%20-tlnp%EF%BC%8C%E4%B8%80%E6%AC%A1%E7%9C%8B%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">普通用户跑 ss -tlnp，发现 80 端口那一行的 Process 列是空的。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%97%A2%E7%84%B6%E8%BF%99%E4%B8%80%E8%A1%8C%E5%AD%98%E5%9C%A8%E4%B8%94%E7%8A%B6%E6%80%81%E6%98%AF%20LISTEN%EF%BC%8C%E5%B0%B1%E4%B8%80%E5%AE%9A%E6%9C%89%E8%BF%9B%E7%A8%8B%E5%9C%A8%E7%9B%91%E5%90%AC%EF%BC%9B%E5%86%85%E6%A0%B8%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%B7%B1%E5%87%AD%E7%A9%BA%E7%9B%91%E5%90%AC%E4%B8%9A%E5%8A%A1%E7%AB%AF%E5%8F%A3%E3%80%82">
+        <span class="k">A</span>
+        <span>说明 80 端口没有进程在监听，是内核自己在听</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%9B%E7%A8%8B%E6%AD%BB%E6%8E%89%E5%90%8E%E5%A5%97%E6%8E%A5%E5%AD%97%E4%BC%9A%E8%A2%AB%E5%86%85%E6%A0%B8%E9%87%8A%E6%94%BE%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%86%8D%E5%87%BA%E7%8E%B0%E5%9C%A8%20LISTEN%20%E5%88%97%E8%A1%A8%E9%87%8C%E3%80%82%E7%9C%8B%E5%88%B0%20LISTEN%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E6%9C%89%E6%B4%BB%E7%9D%80%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%8C%81%E6%9C%89%E5%AE%83%E3%80%82">
+        <span class="k">B</span>
+        <span>说明 nginx 已经被杀掉了，只剩残留的套接字</span>
+      </button><button class="opt" data-ok="0" data-why="-p%20%E4%B8%80%E7%9B%B4%E6%98%AF%E6%9C%89%E6%95%88%E5%8F%82%E6%95%B0%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%8F%97%E6%9D%83%E9%99%90%E9%99%90%E5%88%B6%E3%80%82%E7%94%A8%20sudo%20ss%20-tlnp%20%E5%B0%B1%E8%83%BD%E6%AD%A3%E5%B8%B8%E7%9C%8B%E5%88%B0%20users%3A((%22nginx%22%2Cpid%3D...))%E3%80%82">
+        <span class="k">C</span>
+        <span>ss 的 -p 参数已经废弃，现代系统不再显示进程</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%9F%A5%E7%9C%8B%E5%88%AB%E7%9A%84%E7%94%A8%E6%88%B7%E7%9A%84%E8%BF%9B%E7%A8%8B%E4%BF%A1%E6%81%AF%E9%9C%80%E8%A6%81%E7%9B%B8%E5%BA%94%E6%9D%83%E9%99%90%EF%BC%8C%E5%8A%A0%20sudo%20%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%E8%BF%9B%E7%A8%8B%E5%90%8D%E5%92%8C%20pid%E3%80%82">
+        <span class="k">D</span>
+        <span>显示进程信息需要权限，nginx 由 root 启动，普通用户看不到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22p%22%5D" data-explain="-p%20%E6%98%AF%20process%EF%BC%8C%E6%98%BE%E7%A4%BA%20users%3A((%22%E8%BF%9B%E7%A8%8B%E5%90%8D%22%2Cpid%3Dxx%2Cfd%3Dyy))%E3%80%82%E5%B0%91%E4%BA%86%E5%AE%83%EF%BC%8C%E4%BD%A0%E5%8F%AA%E7%9F%A5%E9%81%93%208080%20%E6%9C%89%E4%BA%BA%E5%90%AC%EF%BC%8C%E5%8D%B4%E4%B8%8D%E7%9F%A5%E9%81%93%E6%98%AF%E5%93%AA%E4%B8%AA%E7%A8%8B%E5%BA%8F%EF%BC%8C%E7%AD%89%E4%BA%8E%E5%B0%91%E4%BA%86%E4%B8%80%E5%8D%8A%E7%BA%BF%E7%B4%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想只看 TCP 的监听端口，并且把占用端口的进程一起显示出来，补上缺的那个参数：</div>
+  <pre class="ex-code"><code>sudo ss -tln____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>process 的首字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="netstat%20%E5%B1%9E%E4%BA%8E%20net-tools%20%E5%8C%85%EF%BC%8C%E5%BE%88%E5%A4%9A%E6%96%B0%E5%8F%91%E8%A1%8C%E7%89%88%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%AE%89%E8%A3%85%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%A5%20command%20not%20found%E3%80%82%E5%90%8C%E6%A0%B7%E7%9A%84%E9%9C%80%E6%B1%82%E7%94%A8%20ss%20-tlnp%EF%BC%8C%E5%AE%83%E5%B1%9E%E4%BA%8E%E9%BB%98%E8%AE%A4%E5%B0%B1%E6%9C%89%E7%9A%84%20iproute2%E3%80%82%E5%8A%A0%20sudo%20%E6%98%AF%E4%B8%BA%E4%BA%86%E8%83%BD%E7%9C%8B%E5%88%B0%20root%20%E8%BF%9B%E7%A8%8B%E7%9A%84%E5%90%8D%E5%AD%97%EF%BC%8C%E4%B8%8D%E5%8A%A0%E4%B9%9F%E8%83%BD%E7%94%A8%EF%BC%8C%E5%8F%AA%E6%98%AF%20Process%20%E5%88%97%E5%8F%AF%E8%83%BD%E7%A9%BA%E7%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生照着老教程敲 netstat，报 command not found。换成这台机器上能用的等价命令。</div>
+  <pre class="ex-code"><code>netstat -tlnp</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ss -tlnp</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BB%91%E5%AE%9A%E5%9C%B0%E5%9D%80%E5%86%B3%E5%AE%9A%E4%BA%86%E3%80%8C%E8%B0%81%E8%83%BD%E8%BF%9E%E8%BF%9B%E6%9D%A5%E3%80%8D%E3%80%82%E6%83%B3%E8%AE%A9%E5%A4%96%E9%83%A8%E8%AE%BF%E9%97%AE%E5%B0%B1%E7%BB%91%200.0.0.0%EF%BC%88%E6%88%96%E5%85%B7%E4%BD%93%E7%9A%84%E7%BD%91%E5%8D%A1%20IP%EF%BC%89%EF%BC%8C%E5%8F%AA%E7%BB%99%E6%9C%AC%E6%9C%BA%E7%94%A8%E5%B0%B1%E7%BB%91%20127.0.0.1%E3%80%82%E6%8E%92%E9%9A%9C%E6%97%B6%E5%85%88%E7%9C%8B%E8%BF%99%E4%B8%80%E5%88%97%EF%BC%8C%E8%83%BD%E7%9C%81%E6%8E%89%E5%90%8E%E9%9D%A2%E4%B8%80%E5%A4%A7%E5%8D%8A%E5%BC%AF%E8%B7%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同样在 8080 上起了一个服务，下面两种监听方式的区别是什么？
+0.0.0.0:8080 与 127.0.0.1:8080</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%820.0.0.0%20%E6%98%AF%E9%80%9A%E9%85%8D%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%BB%A3%E8%A1%A8%E6%9C%AC%E6%9C%BA%E6%89%80%E6%9C%89%E7%BD%91%E5%8D%A1%E5%9C%B0%E5%9D%80%EF%BC%9B127.0.0.1%20%E5%8F%AA%E8%A6%86%E7%9B%96%E5%9B%9E%E7%8E%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>0.0.0.0 表示所有网卡都接，127.0.0.1 表示只有本机能连</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B7%AE%E5%88%AB%E5%BE%88%E5%A4%A7%EF%BC%9A%E7%BB%91%20127.0.0.1%20%E7%9A%84%E6%9C%8D%E5%8A%A1%EF%BC%8C%E5%A4%96%E9%83%A8%E6%9C%BA%E5%99%A8%E4%B8%80%E5%AE%9A%E8%BF%9E%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%BF%99%E5%9C%A8%E6%8E%92%E9%9A%9C%E6%97%B6%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E3%80%8C%E6%9C%AC%E6%9C%BA%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%EF%BC%8C%E5%A4%96%E9%83%A8%E6%89%93%E4%B8%8D%E5%BC%80%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>两者完全等价，只是写法不同</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E6%90%9E%E5%8F%8D%E4%BA%86%E3%80%820.0.0.0%20%E6%89%8D%E6%98%AF%E9%80%9A%E9%85%8D%E6%89%80%E6%9C%89%E5%9C%B0%E5%9D%80%EF%BC%8C127.0.0.1%20%E6%98%AF%E5%94%AF%E4%B8%80%E7%9A%84%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">C</span>
+        <span>0.0.0.0 表示只监听 IPv4 的回环，127.0.0.1 表示监听所有网卡</span>
+      </button><button class="opt" data-ok="0" data-why="0.0.0.0%20%E6%98%AF%E5%90%88%E6%B3%95%E7%9A%84%E9%80%9A%E9%85%8D%E5%9C%B0%E5%9D%80%EF%BC%8Css%20%E8%BE%93%E5%87%BA%E9%87%8C%E9%9D%9E%E5%B8%B8%E5%B8%B8%E8%A7%81%EF%BC%8C%E4%BB%A3%E8%A1%A8%E7%9B%91%E5%90%AC%E5%85%A8%E9%83%A8%E6%9C%AC%E5%9C%B0%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">D</span>
+        <span>0.0.0.0 是非法写法，ss 里只会出现具体 IP</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="-n%20%E6%98%AF%20numeric%20%E7%9A%84%E6%84%8F%E6%80%9D%EF%BC%9A%E4%B8%8D%E8%A7%A3%E6%9E%90%E6%9C%8D%E5%8A%A1%E5%90%8D%E3%80%81%E4%B8%8D%E5%8F%8D%E6%9F%A5%E4%B8%BB%E6%9C%BA%E5%90%8D%E3%80%82%E6%8A%93%E5%8C%85%E5%92%8C%E6%8E%92%E9%9A%9C%E6%97%B6%E5%87%A0%E4%B9%8E%E6%80%BB%E8%A6%81%E5%8A%A0%EF%BC%8C%E4%B8%80%E6%98%AF%E5%BF%AB%EF%BC%88%E4%B8%8D%E7%94%A8%E7%AD%89%20DNS%EF%BC%89%EF%BC%8C%E4%BA%8C%E6%98%AF%E5%87%86%EF%BC%88%E9%81%BF%E5%85%8D%E7%AB%AF%E5%8F%A3%E5%8F%B7%E8%A2%AB%E7%BF%BB%E8%AF%91%E6%88%90%E5%90%8D%E5%AD%97%E5%90%8E%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ss 参数里，-n 的作用是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%98%BE%E7%A4%BA%E8%BF%9E%E6%8E%A5%E7%8A%B6%E6%80%81%E9%9D%A0%E7%9A%84%E6%98%AF%E5%8A%A0%E4%B8%8D%E5%8A%A0%20-l%EF%BC%8C%E4%BB%A5%E5%8F%8A%20state%20%E8%BF%87%E6%BB%A4%E8%A1%A8%E8%BE%BE%E5%BC%8F%EF%BC%8C%E8%B7%9F%20-n%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>只显示新建的连接</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8A%A0%E4%B8%8A%20-n%20%E5%90%8E%2022%20%E5%B0%B1%E6%98%BE%E7%A4%BA%2022%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%8F%98%E6%88%90%20ssh%EF%BC%9B%E5%9C%B0%E5%9D%80%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%8F%8D%E6%9F%A5%E4%B8%BB%E6%9C%BA%E5%90%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>端口和服务名都用数字显示，不做名称解析</span>
+      </button><button class="opt" data-ok="0" data-why="pid%20%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%E6%95%B0%E5%AD%97%EF%BC%9B-n%20%E7%AE%A1%E7%9A%84%E6%98%AF%E5%9C%B0%E5%9D%80%E5%92%8C%E7%AB%AF%E5%8F%A3%E5%8F%B7%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%BF%9B%E7%A8%8B%E5%8F%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>显示数字形式的 pid</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%9F%E8%AE%A1%E6%B1%87%E6%80%BB%E8%A6%81%E7%94%A8%20ss%20-s%EF%BC%9B-n%20%E5%8F%AA%E5%BD%B1%E5%93%8D%E6%98%BE%E7%A4%BA%E6%A0%BC%E5%BC%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>统计每个端口的连接数量</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>三层探测各管一段：ping、traceroute、dig</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x13-03-probe.sh</span></div>
+    <pre class="code"><code>ping -c 3 192.168.1.1</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>PING 192.168.1.1 (192.168.1.1) 56(84) bytes of data.
+64 bytes from 192.168.1.1: icmp_seq=1 ttl=64 time=1.12 ms
+64 bytes from 192.168.1.1: icmp_seq=2 ttl=64 time=0.98 ms
+64 bytes from 192.168.1.1: icmp_seq=3 ttl=64 time=1.03 ms
+
+--- 192.168.1.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2003ms
+rtt min/avg/max/mdev = 0.980/1.043/1.120/0.058 ms</code></div>
+  </div></div>
+  
+  <p class="prose">新手最常犯的错是拿一个 ping 下结论。ping 用的是 ICMP（Internet Control Message Protocol，网络层用来探路和报错的协议），它只回答一个问题：对端愿不愿意回我一小包探测数据。很多云主机和防火墙默认就把 ICMP 丢掉了，所以「ping 不通」和「服务不可用」是两件事。</p>
+    <p class="prose">ping 还有个使用习惯问题：不加 -c 它会一直发，得要 Ctrl+C 停；脚本里必须写 -c 3 这种次数限制，否则会卡死。输出里 0% packet loss 表示回包都回来了，time= 是往返延迟，单位毫秒。</p>
+    <p class="prose">traceroute 解决的是「路在哪一段断了」。它把 TTL（time to live，包最多还能经过几台路由器，每过一台减一，减到 0 就被丢弃）从 1 开始逐跳加一，让沿途每台路由器依次回一个「我这儿超时了」，于是拼出一条路径。默认它发的是 UDP 包到 33434 起的高端口，被防火墙挡掉时换成 -I 用 ICMP，或者 -T 用 TCP（需要 root，可以配 -p 443 伪装成网页流量）。输出里的 * * * 表示这一跳没回 ICMP 超时消息，不代表链路断了，经常只是那台设备被配置成不回。</p>
+    <p class="prose">dig 只管 DNS（Domain Name System，把域名翻译成 IP 的系统），它回答「这个名字解析成哪个地址」，完全不负责那个地址的端口通不通。常用写法：dig +short example.com 只要结果，dig @8.8.8.8 example.com 指定用哪个 DNS 服务器查，dig example.com MX 查邮件记录。查不到时先换一个 DNS 服务器再查一遍，就能区分是「本地 DNS 坏了」还是「这个域名真的没记录」。</p>
+    <p class="prose">把三者的分工摆在一起就清楚了：dig 管名字到地址，ping 管地址通不通（在 ICMP 允许的前提下），traceroute 管路径断在哪，ss 和 curl 管端口和协议。按这个顺序走，每一步都能得到一个能写进笔记的结论，而不是一锅粥。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ping 只证明 ICMP 这一条路，不通不等于服务不通；必须加 -c 限制次数</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>traceroute 用 TTL 逐跳探测，* * * 是没回 ICMP，不等于断线；被挡时换 -I 或 -T</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>dig 只回答名字解析，不回答端口是否开放；换 @服务器 可区分本地 DNS 与域名本身的问题</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>顺序是名字（dig）→ 主机（ping）→ 路径（traceroute）→ 端口（ss/curl/tcpdump）</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2%20packets%20transmitted%2C%202%20received%2C%200%25%20packet%20loss%2C%20time%201002ms" data-explain="%E7%BB%9F%E8%AE%A1%E8%A1%8C%E5%9B%BA%E5%AE%9A%E6%A0%BC%E5%BC%8F%E6%98%AF%E3%80%8C%E5%8F%91%E5%8C%85%E6%95%B0%20transmitted%E3%80%81%E6%94%B6%E5%8C%85%E6%95%B0%20received%E3%80%81%E4%B8%A2%E5%8C%85%E7%8E%87%20packet%20loss%E3%80%81%E8%80%97%E6%97%B6%E3%80%8D%E3%80%82%E4%B8%A4%E4%B8%AA%E9%83%BD%E5%9B%9E%E6%9D%A5%E4%BA%86%EF%BC%8C%E4%B8%A2%E5%8C%85%E7%8E%87%E5%B0%B1%E6%98%AF%200%25%E3%80%82%E4%B8%8D%E5%8A%A0%20-c%20%E7%9A%84%E8%AF%9D%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%BC%9A%E4%B8%80%E7%9B%B4%E8%B7%91%EF%BC%8C%E5%BE%97%E6%8C%89%20Ctrl%2BC%20%E6%89%8D%E5%81%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面这条命令，最终统计那一行会显示什么？</div>
+  <pre class="ex-code"><code>ping -c 2 192.168.1.1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-c 2 表示只发两个包。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ICMP%20%E5%92%8C%20TCP%20%E6%98%AF%E4%B8%A4%E5%A5%97%E4%B8%8D%E5%90%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%8C%E9%98%B2%E7%81%AB%E5%A2%99%E5%8F%AF%E4%BB%A5%E7%8B%AC%E7%AB%8B%E6%94%BE%E8%A1%8C%E6%88%96%E4%B8%A2%E5%BC%83%E3%80%82%E5%88%A4%E6%96%AD%E3%80%8C%E6%9C%8D%E5%8A%A1%E6%98%AF%E5%90%A6%E5%8F%AF%E7%94%A8%E3%80%8D%E8%A6%81%E7%9C%8B%E5%85%B7%E4%BD%93%E7%AB%AF%E5%8F%A3%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%20ping%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8Cping%20%E4%B8%8D%E9%80%9A%E6%89%80%E4%BB%A5%E6%9C%8D%E5%8A%A1%E6%8C%82%E4%BA%86%E3%80%8D%E6%98%AF%E4%B8%AA%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台云服务器上 ping 它的公网 IP 完全没反应，但用 curl 访问 80 端口正常返回 200。怎么解释？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%85%B3%E6%9C%BA%E7%9A%84%E8%AF%9D%2080%20%E7%AB%AF%E5%8F%A3%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%BA%BA%E5%BA%94%E7%AD%94%E3%80%82%E6%8B%BF%E5%88%B0%20200%20%E5%B0%B1%E6%98%AF%E7%9C%9F%E5%AE%9E%E5%93%8D%E5%BA%94%EF%BC%8Cping%20%E4%B8%8E%20TCP%20%E8%B5%B0%E7%9A%84%E6%98%AF%E4%B8%8D%E5%90%8C%E5%8D%8F%E8%AE%AE%E6%A0%88%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">A</span>
+        <span>说明这台服务器已经关机，curl 的 200 是缓存</span>
+      </button><button class="opt" data-ok="0" data-why="DNS%20%E9%94%99%E4%BC%9A%E8%A1%A8%E7%8E%B0%E4%B8%BA%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%EF%BC%88curl%20%E6%8A%A5%20(6)%EF%BC%89%EF%BC%8C%E8%80%8C%20curl%20%E6%8B%BF%E5%88%B0%E4%BA%86%20200%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%90%8D%E5%AD%97%E3%80%81%E5%9C%B0%E5%9D%80%E3%80%81%E7%AB%AF%E5%8F%A3%E5%85%A8%E9%80%9A%EF%BC%8C%E4%B8%8E%20DNS%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>说明本机 DNS 配置错了</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%98%B2%E7%81%AB%E5%A2%99%E5%B8%B8%E8%A7%81%E7%AD%96%E7%95%A5%E5%B0%B1%E6%98%AF%E5%8F%AA%E6%94%BE%E8%A1%8C%E5%BF%85%E8%A6%81%E7%AB%AF%E5%8F%A3%E3%80%81%E7%9B%B4%E6%8E%A5%E4%B8%A2%E5%BC%83%20ICMP%EF%BC%8C%E8%BF%99%E6%97%B6%20ping%20%E4%B8%8D%E9%80%9A%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%E3%80%82">
+        <span class="k">C</span>
+        <span>对端把 ICMP 丢了，但 TCP 端口照样开放，两者互不影响</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A6%82%E6%9E%9C%E5%8F%AA%E7%BB%91%E5%9C%A8%20127.0.0.1%EF%BC%8C%E5%A4%96%E9%83%A8%20curl%20%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%8B%BF%E5%88%B0%20200%E3%80%82%E8%83%BD%E6%8B%BF%E5%88%B0%E5%93%8D%E5%BA%94%E5%B0%B1%E8%AF%81%E6%98%8E%E7%9B%91%E5%90%AC%E5%9C%A8%E6%89%80%E6%9C%89%E7%BD%91%E5%8D%A1%E4%B8%8A%E3%80%82">
+        <span class="k">D</span>
+        <span>说明服务器的 80 端口实际是回环在听</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2Bshort%22%2C%22%2Bshort%20A%22%5D" data-explain="%2Bshort%20%E5%8F%AA%E8%BE%93%E5%87%BA%E7%BB%93%E6%9E%9C%E6%9C%AC%E8%BA%AB%EF%BC%8C%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E8%84%9A%E6%9C%AC%E6%88%96%E5%BF%AB%E9%80%9F%E6%A0%B8%E5%AF%B9%E3%80%82%E5%AE%8C%E6%95%B4%E7%9A%84%20dig%20%E8%BE%93%E5%87%BA%E9%87%8C%E6%9C%89%20QUESTION%E3%80%81ANSWER%E3%80%81AUTHORITY%20%E7%AD%89%E6%AE%B5%EF%BC%8C%E8%BF%98%E6%9C%89%20TTL%20%E5%92%8C%E6%9F%A5%E8%AF%A2%E8%80%97%E6%97%B6%EF%BC%8C%E6%97%A5%E5%B8%B8%E6%8E%92%E9%9A%9C%E5%85%88%E7%9C%8B%20%2Bshort%20%E5%B0%B1%E5%A4%9F%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想看解析出来的 IP、不要那一大堆段落，补上这个选项：</div>
+  <pre class="ex-code"><code>dig ____ example.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>加号开头的一个短选项，意思是「只给简短答案」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-c%20%E6%98%AF%20ping%20%E7%94%A8%E6%9D%A5%E9%99%90%E5%88%B6%E3%80%8C%E5%8F%91%E5%87%A0%E4%B8%AA%E5%8C%85%E3%80%8D%E7%9A%84%EF%BC%8Ctraceroute%20%E9%87%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E9%80%89%E9%A1%B9%EF%BC%88%E9%99%90%E5%88%B6%E6%AF%8F%E8%B7%B3%E6%8E%A2%E6%B5%8B%E6%AC%A1%E6%95%B0%E6%98%AF%20-q%EF%BC%89%E3%80%82traceroute%20%E9%99%90%E5%88%B6%E6%9C%80%E5%A4%A7%E8%B7%B3%E6%95%B0%E7%94%A8%20-m%EF%BC%88max%20TTL%EF%BC%89%E3%80%82%E6%B7%B7%E7%94%A8%E4%B8%8D%E5%90%8C%E5%91%BD%E4%BB%A4%E7%9A%84%E9%80%89%E9%A1%B9%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E9%94%99%E8%AF%AF%E4%B9%8B%E4%B8%80%EF%BC%8C%E6%8A%A5%20invalid%20option%20%E6%97%B6%E5%85%88%E7%94%A8%20man%20%E6%9F%A5%E4%B8%80%E7%9C%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生想限制最多走 5 跳，照着 ping 的写法敲了 -c，结果报 invalid option。改成正确写法。</div>
+  <pre class="ex-code"><code>traceroute -c 5 8.8.8.8</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>traceroute -m 5 8.8.8.8</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a.iana-servers.net.%0Ab.iana-servers.net." data-explain="NS%20%E8%AE%B0%E5%BD%95%E6%8C%87%E5%90%91%E7%9A%84%E6%98%AF%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%88authoritative%20nameserver%EF%BC%89%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E5%9F%9F%E7%9C%9F%E6%AD%A3%E7%9A%84%E3%80%8C%E6%A1%A3%E6%A1%88%E6%89%80%E5%9C%A8%E5%9C%B0%E3%80%8D%E3%80%82%E6%9C%AB%E5%B0%BE%E7%9A%84%E7%82%B9%E8%A1%A8%E7%A4%BA%E8%BF%99%E6%98%AF%E5%AE%8C%E6%95%B4%E5%9F%9F%E5%90%8D%EF%BC%88FQDN%EF%BC%89%EF%BC%8C%E5%88%AB%E5%BD%93%E6%88%90%E6%95%85%E9%9A%9C%E5%88%A0%E6%8E%89%E3%80%82%E4%B8%A4%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E9%A1%BA%E5%BA%8F%E5%9C%A8%E4%B8%8D%E5%90%8C%20DNS%20%E4%B8%8A%E5%8F%AF%E8%83%BD%E4%BA%92%E6%8D%A2%EF%BC%8C%E5%86%85%E5%AE%B9%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令只打印 example.com 的权威域名服务器，输出是什么？</div>
+  <pre class="ex-code"><code>dig +short NS example.com</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>NS 记录列出负责这个域的 DNS 服务器，注意结尾那个点。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="*%20*%20*%20%E5%8F%AA%E6%98%AF%E3%80%8C%E8%BF%99%E4%B8%80%E8%B7%B3%E6%B2%A1%E5%9B%9E%E6%88%91%E9%9C%80%E8%A6%81%E7%9A%84%20ICMP%20%E6%B6%88%E6%81%AF%E3%80%8D%E3%80%82%E5%88%A4%E6%96%AD%E8%B7%AF%E5%BE%84%E6%98%AF%E5%90%A6%E5%8F%AF%E7%94%A8%E7%9A%84%E4%BE%9D%E6%8D%AE%E6%98%AF%E7%BB%88%E7%82%B9%E6%9C%89%E6%B2%A1%E6%9C%89%E5%88%B0%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%AD%E9%97%B4%E6%AF%8F%E4%B8%80%E8%B7%B3%E6%98%AF%E4%B8%8D%E6%98%AF%E9%83%BD%E6%9C%89%E5%90%8D%E5%AD%97%E3%80%82%E9%81%87%E5%88%B0%E5%85%A8%20*%20%E6%83%B3%E5%86%8D%E7%A1%AE%E8%AE%A4%E6%97%B6%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%8D%A2%20-I%20%E6%88%96%20-T%20%E8%AF%95%E4%B8%80%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">traceroute 输出中间连续几行都是 * * *，最后一行能正常打印出目标 IP。这说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="traceroute%20%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%E7%BC%93%E5%AD%98%E6%9C%BA%E5%88%B6%E3%80%82%E6%96%AD%E9%93%BE%E7%9A%84%E8%AF%9D%20TTL%20%E9%80%92%E5%A2%9E%E6%8E%A2%E6%B5%8B%E4%B8%8D%E4%BC%9A%E5%9C%A8%E5%90%8E%E9%9D%A2%E7%AA%81%E7%84%B6%E6%81%A2%E5%A4%8D%E6%88%90%E5%8A%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>链路在那几跳断了，后面还能显示是因为缓存</span>
+      </button><button class="opt" data-ok="0" data-why="traceroute%20%E6%8E%A2%E6%B5%8B%E7%9A%84%E6%98%AF%E8%B7%AF%E5%BE%84%E5%8F%AF%E8%BE%BE%E6%80%A7%EF%BC%8C%E8%B7%9F%E7%9B%AE%E6%A0%87%E7%AB%AF%E5%8F%A3%E6%98%AF%E5%90%A6%E5%BC%80%E6%94%BE%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%8C%E9%9C%80%E8%A6%81%20ss%20%E6%88%96%20curl%20%E6%89%8D%E7%9C%8B%E5%BE%97%E5%88%B0%E7%AB%AF%E5%8F%A3%E7%8A%B6%E6%80%81%E3%80%82">
+        <span class="k">B</span>
+        <span>说明目标机器没有开 80 端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E5%88%B0%E8%BE%BE%E7%9B%AE%E6%A0%87%E5%B0%B1%E8%AF%B4%E6%98%8E%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E6%98%AF%E6%9C%89%E6%95%88%E7%9A%84%E3%80%82%E8%B7%AF%E7%94%B1%E9%94%99%E4%BA%86%E4%BC%9A%E8%A1%A8%E7%8E%B0%E4%B8%BA%E7%AC%AC%E4%B8%80%E8%B7%B3%E5%B0%B1%E5%A4%B1%E8%B4%A5%E6%88%96%20Network%20unreachable%E3%80%82">
+        <span class="k">C</span>
+        <span>说明本机路由表错了，需要重新加默认路由</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%BE%88%E5%A4%9A%E8%B7%AF%E7%94%B1%E5%99%A8%E5%92%8C%E9%98%B2%E7%81%AB%E5%A2%99%E9%85%8D%E7%BD%AE%E6%88%90%E4%B8%8D%E4%BA%A7%E7%94%9F%20ICMP%20%E8%B6%85%E6%97%B6%E5%9B%9E%E5%A4%8D%EF%BC%8C%E6%9C%80%E5%90%8E%E8%83%BD%E5%88%B0%E7%9B%AE%E6%A0%87%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%B7%AF%E6%98%AF%E9%80%9A%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>那几跳的设备不回 ICMP 超时消息，但路径整体是通的</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>curl：从「能连上」到「返回了什么」</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x13-04-curl.sh</span></div>
+    <pre class="code"><code>curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
+curl -sS -m 5 http://127.0.0.1:8081/</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>200
+curl: (7) Failed to connect to 127.0.0.1 port 8081: Connection refused</code></div>
+  </div></div>
+  
+  <p class="prose">ping 只能证明 IP 层有点反应，traceroute 只能证明路径存在，真正回答「这个服务现在能不能用」的是能说协议的工具。curl 是最通用的那一个：它按 URL 里的协议去连，HTTP 场景下会走完 TCP 握手、发请求、读响应，所以它成功就意味着这一整条路都通了。</p>
+    <p class="prose">几个必记的选项：-I 只发 HEAD 请求，只拿响应头（看状态码和 Content-Type 最省事）；-m 5 设置整个请求最多 5 秒，防止对着黑洞地址干等；-s 安静模式不显示进度条，加上第二个 S 变成 -sS 表示「安静但错误信息要显示」；-o /dev/null 把正文丢掉；-w '%{http_code}' 只打印状态码；-L 跟随 3xx 跳转；-v 打印握手细节，适合看请求到底发了什么。</p>
+    <p class="prose">比输出更有用的是退出码。curl 结束时会把结论写进 $?：0 表示整条请求成功，6 表示域名解析不了（Could not resolve host），7 表示连不上端口（Connection refused 之类），28 表示超时。这四个数字就是排障时的分层判据：看到 6 去查 DNS，看到 7 去查端口和监听地址，看到 28 去查防火墙和路由。用 curl -sS ... ; echo $? 就能把退出码打出来。</p>
+    <p class="prose">状态码也要会读。200 是正常返回；301/302 是跳转，加 -L 才跟过去；401/403 是权限或认证问题，说明服务活着但你没资格；404 是路径不对，但服务本身是通的；500/502/503 是服务端出错，其中 502 常见于「前面的 nginx 活着，后面的后端没起来」。把这些分清楚，你就不会把「页面 404」误判成「网站挂了」。</p>
+    <p class="prose">一个很实用的小技巧：curl --resolve example.com:80:127.0.0.1 http://example.com/ 可以强行把某个域名解析到你指定的 IP，用来验证「服务本身没问题，是 DNS 或负载均衡指错了」。另外要记住边界：curl 通了只证明这一条 TCP 加协议路径通，不代表别的端口也开，也不代表别的机器能连。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-I 只看响应头，-m 设超时，-sS 静默但显示错误，-L 跟随跳转</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>退出码是分层判据：6 域名、7 连不上、28 超时、0 成功</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>404 说明服务活着只是路径不对，502 常见于后端没起来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>--resolve 可以绕过 DNS 直接验证某个 IP 上的服务</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="200" data-explain="-w%20%E8%AE%A9%20curl%20%E6%8C%89%E4%BD%A0%E7%BB%99%E7%9A%84%E6%A0%BC%E5%BC%8F%E8%BE%93%E5%87%BA%EF%BC%8C%25%7Bhttp_code%7D%20%E5%B0%B1%E6%98%AF%E5%93%8D%E5%BA%94%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%82%E6%AD%A3%E6%96%87%E8%A2%AB%20-o%20%2Fdev%2Fnull%20%E6%89%94%E6%8E%89%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%8F%AA%E6%9C%89%20200%E3%80%82%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%E6%9C%80%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E8%84%9A%E6%9C%AC%E5%81%9A%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%EF%BC%9A%E5%86%85%E5%AE%B9%E5%B9%B2%E5%87%80%EF%BC%8C%E4%B8%80%E7%9C%BC%E8%83%BD%E6%AF%94%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">8080 上有一个正常工作的网页服务。下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-o /dev/null 丢掉正文，-w 只打印状态码。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9C%8B%E5%88%B0%20(7)%20%E5%B0%B1%E5%8E%BB%E7%9C%8B%20ss%20-tlnp%20%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%EF%BC%9A%E6%B2%A1%E6%9C%89%E5%B0%B1%E6%98%AF%E6%9C%8D%E5%8A%A1%E6%B2%A1%E8%B5%B7%E6%9D%A5%EF%BC%9B%E6%9C%89%E4%BD%86%E7%BB%91%E5%9C%A8%20127.0.0.1%20%E8%80%8C%E4%BD%A0%E8%BF%9E%E7%9A%84%E6%98%AF%E5%88%AB%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E9%82%A3%E5%B0%B1%E6%98%AF%E7%BB%91%E5%AE%9A%E5%9C%B0%E5%9D%80%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82%E4%B8%A4%E7%A7%8D%E6%83%85%E5%86%B5%E9%83%BD%E5%9C%A8%E5%90%8C%E4%B8%80%E6%9D%A1%E6%8E%92%E6%9F%A5%E9%93%BE%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">curl 报 curl: (7) Failed to connect to 127.0.0.1 port 8081: Connection refused，最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%80%80%E5%87%BA%E7%A0%81%207%20%E8%A1%A8%E7%A4%BA%20TCP%20%E5%B1%82%E8%BF%9E%E4%B8%8D%E4%B8%8A%EF%BC%8CConnection%20refused%20%E5%B0%B1%E6%98%AF%E5%86%85%E6%A0%B8%E5%9B%9E%E4%BA%86%E6%8B%92%E7%BB%9D%E5%8C%85%EF%BC%8C%E9%80%9A%E5%B8%B8%E6%98%AF%E6%B2%A1%E4%BA%BA%E5%9C%A8%E5%90%AC%E6%88%96%E8%A2%AB%E6%9C%AC%E6%9C%BA%E7%AD%96%E7%95%A5%E6%8B%92%E7%BB%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>8081 端口没有进程在监听，内核直接拒绝了连接</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E6%98%AF%E9%80%80%E5%87%BA%E7%A0%81%206%EF%BC%8C%E6%8A%A5%20Could%20not%20resolve%20host%EF%BC%8C%E8%80%8C%E4%B8%94%20127.0.0.1%20%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E8%A7%A3%E6%9E%90%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%98%AF%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">B</span>
+        <span>域名解析失败，找不到 127.0.0.1</span>
+      </button><button class="opt" data-ok="0" data-why="404%20%E6%98%AF%20HTTP%20%E5%B1%82%E7%9A%84%E6%AD%A3%E5%B8%B8%E5%93%8D%E5%BA%94%EF%BC%8Ccurl%20%E4%BC%9A%E6%8A%8A%E5%AE%83%E5%BD%93%E4%BD%9C%E6%88%90%E5%8A%9F%EF%BC%88%E9%80%80%E5%87%BA%E7%A0%81%200%EF%BC%89%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%8A%B6%E6%80%81%E7%A0%81%E4%B8%8D%E6%98%AF%20200%E3%80%82%E8%BF%9E%E6%8E%A5%E5%A4%B1%E8%B4%A5%E5%8F%91%E7%94%9F%E5%9C%A8%E6%9B%B4%E5%BA%95%E5%B1%82%E3%80%82">
+        <span class="k">C</span>
+        <span>服务返回了 404，所以 curl 认为连接失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%81%E4%B9%A6%E9%97%AE%E9%A2%98%E4%BC%9A%E6%8A%A5%20SSL%20certificate%20problem%EF%BC%8C%E5%AF%B9%E5%BA%94%E9%80%80%E5%87%BA%E7%A0%81%2060%20%E5%B7%A6%E5%8F%B3%EF%BC%9B%E8%80%8C%E4%B8%94%E8%BF%99%E9%87%8C%E7%94%A8%E7%9A%84%E6%98%AF%20http%20%E8%80%8C%E4%B8%8D%E6%98%AF%20https%EF%BC%8C%E5%8E%8B%E6%A0%B9%E6%B2%A1%E6%9C%89%E6%8F%A1%E6%89%8B%E7%8E%AF%E8%8A%82%E3%80%82">
+        <span class="k">D</span>
+        <span>TLS 证书过期，握手失败</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-I%22%2C%22--head%22%5D" data-explain="-I%20%E5%8F%91%E9%80%81%E7%9A%84%E6%98%AF%20HEAD%20%E8%AF%B7%E6%B1%82%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E5%9B%9E%E5%A4%B4%E9%83%A8%E4%B8%8D%E8%BF%94%E6%AD%A3%E6%96%87%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%88%E5%BF%AB%E5%8F%88%E7%9C%81%E5%B1%8F%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E5%92%8C%20-i%20%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%9A-i%20%E6%98%AF%E6%99%AE%E9%80%9A%E8%AF%B7%E6%B1%82%E5%8A%A0%E4%B8%8A%E6%8A%8A%E5%93%8D%E5%BA%94%E5%A4%B4%E4%B8%80%E8%B5%B7%E6%89%93%E5%8D%B0%EF%BC%8C%E6%AD%A3%E6%96%87%E8%BF%98%E5%9C%A8%EF%BC%9B-I%20%E6%98%AF%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%AF%B7%E6%B1%82%E6%AD%A3%E6%96%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想拿到响应头、不要网页正文，补上这个选项：</div>
+  <pre class="ex-code"><code>curl ____ http://127.0.0.1:8080/</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>大写字母 I，可以理解成 information。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="curl%20%E9%BB%98%E8%AE%A4%E4%B8%8D%E8%B7%9F%E9%9A%8F%203xx%20%E8%B7%B3%E8%BD%AC%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8B%BF%E5%88%B0%E7%9A%84%E6%B0%B8%E8%BF%9C%E6%98%AF%E9%87%8D%E5%AE%9A%E5%90%91%E5%93%8D%E5%BA%94%E6%9C%AC%E8%BA%AB%EF%BC%88301%EF%BC%89%E3%80%82%E5%8A%A0%20-L%EF%BC%88location%EF%BC%89%E6%89%8D%E4%BC%9A%E9%A1%BA%E7%9D%80%20Location%20%E5%A4%B4%E5%86%8D%E8%B5%B0%E4%B8%80%E6%AC%A1%EF%BC%8C%E6%9C%80%E7%BB%88%E7%8A%B6%E6%80%81%E7%A0%81%E5%8F%98%E6%88%90%E8%B7%B3%E8%BD%AC%E5%90%8E%E9%A1%B5%E9%9D%A2%E7%9A%84%20200%E3%80%82%E5%BF%98%E8%AE%B0%20-L%20%E6%98%AF%E8%A7%A3%E8%AF%BB%E7%8A%B6%E6%80%81%E7%A0%81%E6%97%B6%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">访问 /old 时 curl 打印 301，学生想看到跳转后最终页面的状态码，于是加了 -o /dev/null，结果还是 301。改成能拿到最终状态码的写法。</div>
+  <pre class="ex-code"><code>curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/old</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -sSL -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/old</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="curl%20%E7%9A%84%E7%BB%93%E8%AE%BA%E6%98%AF%E3%80%8C%E8%BF%99%E4%B8%80%E6%9D%A1%E8%BF%9E%E6%8E%A5%E5%8F%AF%E7%94%A8%E3%80%8D%EF%BC%8C%E8%BE%B9%E7%95%8C%E5%9C%A8%E8%BF%99%E9%87%8C%E3%80%82%E5%BE%88%E5%A4%9A%E8%AF%AF%E5%88%A4%E5%B0%B1%E5%87%BA%E5%9C%A8%E6%8A%8A%E3%80%8C80%20%E8%83%BD%E8%AE%BF%E9%97%AE%E3%80%8D%E6%8E%A8%E5%B9%BF%E6%88%90%E3%80%8C%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E3%80%8D%E3%80%82%E8%A6%81%E7%A1%AE%E8%AE%A4%E7%AB%AF%E5%8F%A3%E8%8C%83%E5%9B%B4%EF%BC%8C%E5%BE%97%E5%9B%9E%E5%88%B0%20ss%20%E6%88%96%E5%81%9A%E9%80%90%E4%B8%AA%E7%AB%AF%E5%8F%A3%E7%9A%84%E6%A3%80%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 curl 对某地址拿到了 200，下面哪个结论是它证明不了的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%83%BD%E6%8B%BF%E5%88%B0%20HTTP%20%E5%93%8D%E5%BA%94%E8%AF%B4%E6%98%8E%20TCP%20%E8%BF%9E%E6%8E%A5%E5%B7%B2%E7%BB%8F%E5%BB%BA%E7%AB%8B%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E6%98%AF%E8%A2%AB%E8%AF%81%E6%98%8E%E4%BA%86%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>从本机到这个地址的 TCP 三次握手成功了</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%94%E5%9B%9E%20200%20%E8%AF%B4%E6%98%8E%E5%BA%94%E7%94%A8%E5%B1%82%E6%AD%A3%E5%B8%B8%E5%93%8D%E5%BA%94%E4%BA%86%E8%BF%99%E6%AC%A1%E8%AF%B7%E6%B1%82%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E8%A2%AB%E8%AF%81%E6%98%8E%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>对端的应用层能正常处理请求</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E4%B8%80%E6%AC%A1%E8%AF%B7%E6%B1%82%E5%8F%AA%E8%AF%81%E6%98%8E%E4%BD%A0%E8%AE%BF%E9%97%AE%E7%9A%84%E8%BF%99%E4%B8%AA%E7%9B%AE%E6%A0%87%E7%AB%AF%E5%8F%A3%E5%8F%AF%E7%94%A8%EF%BC%8C%E5%88%AB%E7%9A%84%E7%AB%AF%E5%8F%A3%E7%8A%B6%E6%80%81%E8%A6%81%E7%94%A8%20ss%20%E6%88%96%E5%86%8D%20curl%20%E4%B8%80%E6%AC%A1%E6%89%8D%E7%9F%A5%E9%81%93%E3%80%82">
+        <span class="k">C</span>
+        <span>这台机器上其他端口也都开着</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%9E%E6%8E%A5%E9%83%BD%E5%AE%8C%E6%88%90%E4%BA%86%E5%B9%B6%E6%8B%BF%E5%88%B0%E5%93%8D%E5%BA%94%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%80%E8%B7%AF%E5%BE%84%E6%B2%A1%E6%9C%89%E8%A2%AB%E9%98%BB%E6%96%AD%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E5%90%8C%E6%A0%B7%E6%98%AF%E8%A2%AB%E8%AF%81%E6%98%8E%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>这条 HTTP 路径上没有把连接立刻掐断的防火墙</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="curl%3A%20(6)%20Could%20not%20resolve%20host%3A%20no-such-host.invalid" data-explain="%E9%80%80%E5%87%BA%E7%A0%81%206%20%E8%A1%A8%E7%A4%BA%E5%9F%9F%E5%90%8D%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E3%80%82%E8%BF%99%E4%B8%80%E8%A1%8C%E5%87%BA%E7%8E%B0%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%AF%B7%E6%B1%82%E8%BF%98%E6%B2%A1%E8%B5%B0%E5%88%B0%E7%BD%91%E7%BB%9C%E5%B1%82%EF%BC%8C%E5%85%88%E6%9F%A5%20DNS%EF%BC%9A%2Fetc%2Fresolv.conf%20%E9%87%8C%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%98%AF%E5%90%A6%E5%8F%AF%E8%BE%BE%E3%80%81%E5%9F%9F%E5%90%8D%E6%98%AF%E5%90%A6%E6%8B%BC%E9%94%99%E3%80%81%E8%A6%81%E4%B8%8D%E8%A6%81%E6%8D%A2%20%408.8.8.8%20%E5%86%8D%20dig%20%E4%B8%80%E6%AC%A1%E3%80%82%E5%A6%82%E6%9E%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E7%94%A8%20dig%20%E8%83%BD%E6%8B%BF%E5%88%B0%20IP%20%E8%80%8C%20curl%20%E6%8A%A5%206%EF%BC%8C%E5%B0%B1%E7%9C%8B%20%2Fetc%2Fnsswitch.conf%20%E5%92%8C%20%2Fetc%2Fhosts%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对一个根本不存在的域名发请求，会打印出什么错误行？（用 -sS 保留错误信息）</div>
+  <pre class="ex-code"><code>curl -sS -m 5 http://no-such-host.invalid/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>.invalid 是专门保留给「一定解析不到」的顶级域。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>tcpdump：确认包到底有没有出去和回来</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>x13-05-tcpdump.sh</span></div>
+    <pre class="code"><code>sudo tcpdump -i any -nn -c 3 'tcp port 8080'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>tcpdump: data link type LINUX_SLL2
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+09:15:02.118374 lo    In  IP 127.0.0.1.41254 &gt; 127.0.0.1.8080: Flags [S], seq 3125846390, win 65495, options [mss 65495,sackOK,TS val 2188317 ecr 0,nop,wscale 7], length 0
+09:15:02.118391 lo    In  IP 127.0.0.1.8080 &gt; 127.0.0.1.41254: Flags [S.], seq 1739083574, ack 3125846391, win 65483, options [mss 65495,sackOK,TS val 2188319 ecr 2188317,nop,wscale 7], length 0
+09:15:02.118412 lo    In  IP 127.0.0.1.41254 &gt; 127.0.0.1.8080: Flags [.], ack 1, win 512, options [nop,nop,TS val 2188319 ecr 2188319], length 0</code></div>
+  </div></div>
+  
+  <p class="prose">前面所有工具都是「发一个请求看结果」，tcpdump 换了个角度：它不主动发任何东西，只是把网卡上真实流过的包抓下来给你看。当你和对方各说各话时（「我发了」「我没收到」），只有抓包能定案。</p>
+    <p class="prose">它需要 root 或 CAP_NET_RAW 能力，因为直接读网卡属于特权操作，普通用户跑会报 permission denied。常用参数：-i any 抓所有网卡（也可以写 -i eth0、-i lo），-nn 同时关掉主机名和端口名的解析，-c 5 抓够 5 个包就停（不加会一直抓到 Ctrl+C），-w /tmp/cap.pcap 把原始包存成文件，-r /tmp/cap.pcap 再读回来分析，-A 把内容按文本打印出来。写完参数后面跟过滤表达式，比如 'tcp port 8080' 或者 'host 192.168.1.42 and port 22'。</p>
+    <p class="prose">读抓包先读 Flags。TCP 建连接要走三次握手：客户端发 [S]（SYN，我要连你），服务端回 [S.]（SYN-ACK，可以，我准备好了），客户端再回 [.]（ACK，收到）。断开连接时会出现 [F]；而 [R] 是 RST（重置，我不认这条连接）。</p>
+    <p class="prose">把两个头部抓在一起对比，判据非常干脆：看到 [S] 之后紧跟着 [R]，说明包到了这台机器，但目标端口上没有进程在听，内核替你回了拒绝；看到 [S] 一遍遍重发却始终没有 [S.] 也没有 [R]，说明包没到对端，或者回包被中间设备丢了 —— 前面那种是「服务没起」，后面那种是「路被挡了」，正好对应本课要区分的两类故障。</p>
+    <p class="prose">最后是安全边界：抓包会看到明文内容，包括可能出现的账号和 Cookie，所以只在自己拥有或明确授权的环境里抓，绝不抓别人的流量，也不要随手把 pcap 传到公开的地方。抓到的东西只用来定位问题，用完及时删掉。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tcpdump 只旁观不发包，需要 root；-i any 全接口，-nn 不解析名字，-c 限数量</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-w 存成 pcap，-r 读回来分析；-A 可直接看明文内容</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>[S] 后紧跟 [R] 表示端口没在听；只有 [S] 没有回应表示包没到或回包被挡</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>抓包会碰到明文数据，只在自己或授权的环境里做，pcap 用完删掉</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="09%3A20%3A11.402118%20lo%20%20%20%20In%20%20IP%20127.0.0.1%20%3E%20127.0.0.1%3A%20ICMP%20echo%20request%2C%20id%2023%2C%20seq%201%2C%20length%2064%0A09%3A20%3A11.402142%20lo%20%20%20%20In%20%20IP%20127.0.0.1%20%3E%20127.0.0.1%3A%20ICMP%20echo%20reply%2C%20id%2023%2C%20seq%201%2C%20length%2064" data-explain="ICMP%20%E7%9A%84%E5%9B%9E%E6%98%BE%E8%AF%B7%E6%B1%82%E5%8F%AB%20echo%20request%EF%BC%8C%E5%BA%94%E7%AD%94%E5%8F%AB%20echo%20reply%EF%BC%8C%E4%B8%A4%E8%BE%B9%E5%9C%B0%E5%9D%80%E9%83%BD%E6%98%AF%20127.0.0.1%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%B5%B0%E7%9A%84%E6%98%AF%E5%9B%9E%E7%8E%AF%E3%80%82%E5%9B%9E%E7%8E%AF%E4%B8%8A%E6%8A%93%E5%88%B0%E7%9A%84%E5%8C%85%E6%96%B9%E5%90%91%E9%83%BD%E6%98%BE%E7%A4%BA%20In%EF%BC%8C%E8%BF%99%E6%98%AF%20lo%20%E6%8E%A5%E5%8F%A3%E7%9A%84%E7%89%B9%E6%80%A7%EF%BC%8C%E4%B8%8D%E8%A6%81%E8%AF%AF%E4%BB%A5%E4%B8%BA%E5%8F%AA%E6%9C%89%E5%8D%95%E5%90%91%E6%B5%81%E9%87%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在另一个终端里对 127.0.0.1 执行一次 ping -c 1，同时用下面这条命令抓包，会抓到哪两种包？</div>
+  <pre class="ex-code"><code>sudo tcpdump -i lo -nn -c 2 'icmp'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ping 一次会发出一个请求包，并收到一个应答包。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%5BS%5D%20%E8%AF%B4%E6%98%8E%E8%AF%B7%E6%B1%82%E5%88%B0%E4%BA%86%EF%BC%8C%5BR%5D%20%E8%AF%B4%E6%98%8E%E5%86%85%E6%A0%B8%E5%9C%A8%E6%9B%BF%E4%B8%80%E4%B8%AA%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E7%9B%91%E5%90%AC%E8%80%85%E6%8B%92%E7%BB%9D%E3%80%82%E8%BF%99%E6%9D%A1%E5%88%A4%E6%8D%AE%E8%83%BD%E4%B8%80%E5%8F%A5%E8%AF%9D%E7%BB%93%E6%A1%88%EF%BC%9A%E4%B8%8D%E6%98%AF%E7%BD%91%E7%BB%9C%E9%97%AE%E9%A2%98%EF%BC%8C%E6%98%AF%E6%9C%AC%E6%9C%BA%E6%9C%8D%E5%8A%A1%E6%B2%A1%E8%B5%B7%E6%9D%A5%E3%80%82%E4%B8%8B%E4%B8%80%E6%AD%A5%E5%B0%B1%E6%98%AF%E5%8E%BB%E6%9F%A5%E6%9C%8D%E5%8A%A1%E8%BF%9B%E7%A8%8B%E5%92%8C%E5%AE%83%E7%9A%84%E6%97%A5%E5%BF%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在服务端抓包，看到客户端发来的 [S]，紧接着就是本机回的 [R]，之后再无下文。这说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%98%B2%E7%81%AB%E5%A2%99%E4%B8%A2%E5%BC%83%E7%9A%84%E8%AF%9D%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%B9%E6%9C%AC%E6%8A%93%E4%B8%8D%E5%88%B0%E8%BF%99%E4%B8%AA%20SYN%E3%80%82%E6%97%A2%E7%84%B6%E6%8A%93%E5%88%B0%E4%BA%86%20%5BS%5D%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E5%8C%85%E5%B7%B2%E7%BB%8F%E5%88%B0%E8%BE%BE%E6%9C%AC%E6%9C%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>中间防火墙把包丢了，所以没收到</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%B2%A1%E6%9C%89%E7%9B%91%E5%90%AC%E8%80%85%E6%97%B6%E5%86%85%E6%A0%B8%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%9B%9E%20RST%EF%BC%8C%E8%BF%99%E6%98%AF%E3%80%8C%E6%9C%8D%E5%8A%A1%E6%B2%A1%E8%B5%B7%E6%9D%A5%E3%80%8D%E7%9A%84%E7%A1%AE%E5%AE%9A%E6%80%A7%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>包到了本机，但那个端口没有进程在监听，内核回了拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%93%E5%8C%85%E6%98%BE%E7%A4%BA%E7%9A%84%E6%98%AF%E4%B8%80%E4%B8%AA%E5%85%B7%E4%BD%93%E5%88%B0%E8%BE%BE%E6%9C%AC%E6%9C%BA%E7%9A%84%20SYN%EF%BC%8CDNS%20%E5%B1%82%E9%9D%A2%E6%98%AF%E5%90%A6%E6%AD%A3%E7%A1%AE%E8%A6%81%E7%9C%8B%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%A7%A3%E6%9E%90%E5%87%BA%E7%9A%84%20IP%EF%BC%8C%E4%B8%8E%E8%BF%99%E9%87%8C%E7%9A%84%E5%88%A4%E6%96%AD%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>DNS 解析错了，客户端连到了错误的地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A6%82%E6%9E%9C%E8%BF%9B%E7%A8%8B%E6%9B%BE%E7%BB%8F%E5%9C%A8%E7%9B%91%E5%90%AC%E5%B9%B6%E5%B4%A9%E6%BA%83%EF%BC%8C%E7%AB%AF%E5%8F%A3%E4%BC%9A%E5%8F%98%E6%88%90%E6%97%A0%E4%BA%BA%E7%9B%91%E5%90%AC%EF%BC%8C%E6%95%88%E6%9E%9C%E5%90%8C%E6%A0%B7%E6%98%AF%E5%9B%9E%20RST%EF%BC%8C%E4%BD%86%E3%80%8C%E6%B2%A1%E5%9C%A8%E5%90%AC%E3%80%8D%E6%89%8D%E6%98%AF%E7%9B%B4%E6%8E%A5%E5%8E%9F%E5%9B%A0%EF%BC%9B%E5%85%88%20ss%20%E7%A1%AE%E8%AE%A4%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9B%91%E5%90%AC%E5%86%8D%E8%AF%B4%E5%B4%A9%E6%BA%83%E3%80%82">
+        <span class="k">D</span>
+        <span>服务端进程崩溃了，所以回 RST</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22nn%22%5D" data-explain="-n%20%E5%85%B3%E6%8E%89%E5%90%8D%E5%AD%97%E8%A7%A3%E6%9E%90%EF%BC%8C%E8%BF%9E%E5%86%99%E4%B8%A4%E4%B8%AA%20-nn%20%E5%B0%B1%E5%90%8C%E6%97%B6%E5%85%B3%E6%8E%89%E5%9C%B0%E5%9D%80%E5%92%8C%E7%AB%AF%E5%8F%A3%E3%80%82%E6%8A%93%E5%8C%85%E6%97%B6%E5%87%A0%E4%B9%8E%E5%BF%85%E5%8A%A0%EF%BC%9A%E5%B0%91%E4%B8%80%E6%AC%A1%20DNS%20%E6%9F%A5%E8%AF%A2%E5%B0%B1%E5%B0%91%E4%B8%80%E6%AC%A1%E5%8D%A1%E9%A1%BF%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%208080%20%E8%A2%AB%E6%98%BE%E7%A4%BA%E6%88%90%20http-alt%20%E8%BF%99%E7%A7%8D%E7%9C%8B%E4%B8%8D%E6%87%82%E7%9A%84%E5%90%8D%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 tcpdump 同时不解析主机名和端口名（避免它去查 DNS、显示更准），补上参数：</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -____ -c 5 'tcp port 8080'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个 n 连写，一个管主机名，一个管端口名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%8A%93%E5%8C%85%E8%A6%81%E7%9B%B4%E6%8E%A5%E8%AF%BB%E5%8F%96%E7%BD%91%E5%8D%A1%EF%BC%8C%E5%B1%9E%E4%BA%8E%E7%89%B9%E6%9D%83%E6%93%8D%E4%BD%9C%EF%BC%8C%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E8%83%BD%E5%8A%9B%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%A5%E6%9D%83%E9%99%90%E4%B8%8D%E8%B6%B3%E3%80%82%E5%8A%A0%E4%B8%8A%20sudo%20%E5%B0%B1%E6%9C%89%E4%BA%86%E3%80%82%E5%A6%82%E6%9E%9C%E5%B8%8C%E6%9C%9B%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E4%B9%9F%E8%83%BD%E6%8A%93%EF%BC%8C%E5%BE%97%E7%BB%99%E4%BA%8C%E8%BF%9B%E5%88%B6%E6%96%87%E4%BB%B6%E6%8E%88%E4%BA%88%20CAP_NET_RAW%20%E8%83%BD%E5%8A%9B%EF%BC%8C%E4%BD%86%E9%82%A3%E6%98%AF%E9%95%BF%E6%9C%9F%E6%94%BE%E5%AE%BD%E6%9D%83%E9%99%90%EF%BC%8C%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E9%87%8C%E7%94%A8%20sudo%20%E6%9B%B4%E7%9C%81%E4%BA%8B%E4%B9%9F%E6%9B%B4%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生直接用普通用户身份跑下面这条命令，报 permission denied。改成能正常抓包的写法。</div>
+  <pre class="ex-code"><code>tcpdump -i any -nn -c 5 'tcp port 8080'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 5 'tcp port 8080'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="-w%20%E5%AD%98%E6%88%90%20pcap%20%E7%9A%84%E5%A5%BD%E5%A4%84%E6%98%AF%E5%8E%9F%E5%A7%8B%E4%BF%A1%E6%81%AF%E4%B8%80%E7%82%B9%E4%B8%8D%E4%B8%A2%EF%BC%8C%E5%8F%AF%E4%BB%A5%E9%9A%8F%E6%97%B6%E7%94%A8%20tcpdump%20-r%20cap.pcap%20%E9%87%8D%E6%96%B0%E6%8C%89%E4%B8%8D%E5%90%8C%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E5%88%86%E6%9E%90%EF%BC%8C%E4%B9%9F%E8%83%BD%E6%8B%BF%E5%9B%BE%E5%BD%A2%E5%B7%A5%E5%85%B7%E6%89%93%E5%BC%80%E7%9C%8B%E3%80%82%E6%8E%92%E6%9F%A5%E5%81%B6%E5%8F%91%E9%97%AE%E9%A2%98%E5%B0%A4%E5%85%B6%E6%9C%89%E7%94%A8%EF%BC%8C%E5%85%88%E6%8A%93%E4%B8%8B%E6%9D%A5%E5%86%8D%E7%A0%94%E7%A9%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">tcpdump 的 -w 和 -r 分别做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%AD%89%E5%BE%85%E6%97%B6%E9%97%B4%E7%94%A8%20-G%20%E6%88%96%E8%B6%85%E6%97%B6%E6%8E%A7%E5%88%B6%EF%BC%9Btcpdump%20%E4%B9%9F%E6%B2%A1%E6%9C%89%E9%80%92%E5%BD%92%E7%9A%84%E6%A6%82%E5%BF%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>-w 等待指定秒数，-r 是否递归显示</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%80%89%E6%8E%A5%E5%8F%A3%E7%94%A8%20-i%EF%BC%8C%E4%B8%8E%20-w%E3%80%81-r%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>-w 只抓无线网卡，-r 只抓回环</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%BE%E7%A4%BA%E8%AF%A6%E7%BB%86%E7%A8%8B%E5%BA%A6%E9%9D%A0%20-v%E3%80%81-vv%20%E5%92%8C%20-A%EF%BC%9B-w%20%E6%98%AF%E6%8A%8A%E4%BA%8C%E8%BF%9B%E5%88%B6%E5%8C%85%E5%AD%98%E7%9B%98%E3%80%82">
+        <span class="k">C</span>
+        <span>-w 显示完整报文，-r 只显示摘要</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82write%20%2F%20read%20%E7%9A%84%E9%A6%96%E5%AD%97%E6%AF%8D%EF%BC%8C%E9%85%8D%E5%90%88%E4%BD%BF%E7%94%A8%E5%8F%AF%E4%BB%A5%E5%85%88%E5%9C%A8%E7%8E%B0%E5%9C%BA%E6%8A%93%E3%80%81%E4%BA%8B%E5%90%8E%E5%86%8D%E6%85%A2%E6%85%A2%E7%9C%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>-w 把抓到的包写进文件，-r 从文件读回来分析</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%93%E5%8C%85%E8%83%BD%E5%8A%9B%E7%AD%89%E4%BA%8E%E3%80%8C%E8%83%BD%E7%9C%8B%E8%A7%81%E6%B5%81%E7%BB%8F%E7%9A%84%E4%B8%80%E5%88%87%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%E4%B8%A5%E6%A0%BC%E9%99%90%E5%AE%9A%E8%8C%83%E5%9B%B4%EF%BC%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E6%9C%BA%E3%80%81CTF%20%E6%88%96%E4%B9%A6%E9%9D%A2%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E3%80%82%E6%8A%93%E5%88%B0%E7%9A%84%E6%96%87%E4%BB%B6%E6%8C%89%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%E5%A4%84%E7%90%86%EF%BC%8C%E7%94%A8%E5%AE%8C%E5%88%A0%E9%99%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于抓包这件事，下面哪种做法是可以的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%87%AA%E5%B7%B1%E6%8B%A5%E6%9C%89%E5%92%8C%E6%90%AD%E5%BB%BA%E7%9A%84%E7%8E%AF%E5%A2%83%EF%BC%8C%E6%8A%93%E5%8C%85%E6%98%AF%E4%B8%BA%E4%BA%86%E6%8E%92%E9%9A%9C%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%AD%A3%E5%B8%B8%E6%93%8D%E4%BD%9C%E3%80%82">
+        <span class="k">A</span>
+        <span>在自己搭建的虚拟机之间抓包，定位服务为什么连不上</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%B1%9E%E4%BA%8E%E5%97%85%E6%8E%A2%E4%BB%96%E4%BA%BA%E6%B5%81%E9%87%8F%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%BF%9D%E6%B3%95%EF%BC%8C%E4%B9%9F%E8%BF%9D%E5%8F%8D%E6%9C%AC%E8%AF%BE%E7%9A%84%E5%AE%89%E5%85%A8%E8%BE%B9%E7%95%8C%E3%80%82%E6%8A%93%E5%8C%85%E5%8F%AA%E8%83%BD%E5%9C%A8%E8%87%AA%E6%9C%89%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E9%87%8C%E8%BF%9B%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>在公共 Wi-Fi 下抓包，看看别人都在访问什么</span>
+      </button><button class="opt" data-ok="0" data-why="pcap%20%E9%87%8C%E5%8F%AF%E8%83%BD%E5%90%AB%E6%98%8E%E6%96%87%E5%87%AD%E6%8D%AE%E5%92%8C%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%A4%96%E5%8F%91%E5%B1%9E%E4%BA%8E%E6%B3%84%E9%9C%B2%E3%80%82%E9%9C%80%E8%A6%81%E6%B1%82%E5%8A%A9%E6%97%B6%E5%85%88%E8%84%B1%E6%95%8F%EF%BC%8C%E6%88%96%E5%8F%AA%E8%B4%B4%E5%85%B3%E9%94%AE%E5%87%A0%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>把公司内网抓到的 pcap 直接发到技术群里求人分析</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%9C%AA%E6%8E%88%E6%9D%83%E8%AE%BF%E9%97%AE%EF%BC%8C%E6%97%A0%E8%AE%BA%E6%98%AF%E5%90%A6%E6%88%90%E5%8A%9F%E9%83%BD%E4%B8%8D%E5%85%81%E8%AE%B8%E3%80%82%E6%8A%93%E5%88%B0%E5%87%AD%E6%8D%AE%E5%BA%94%E5%BD%93%E7%AB%8B%E5%8D%B3%E5%81%9C%E6%AD%A2%E3%80%81%E5%91%8A%E7%9F%A5%E8%B4%9F%E8%B4%A3%E4%BA%BA%E5%B9%B6%E5%88%A0%E9%99%A4%E6%9D%90%E6%96%99%E3%80%82">
+        <span class="k">D</span>
+        <span>抓包抓到明文密码后顺手试一下能不能登别人的账号</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="192.168.1.200%20dev%20eth0%20src%20192.168.1.42%20uid%201000" data-explain="%E8%BE%93%E5%87%BA%E9%87%8C%E5%8F%AA%E6%9C%89%20dev%20%E5%92%8C%20src%EF%BC%8C%E6%B2%A1%E6%9C%89%20via%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%86%85%E6%A0%B8%E5%88%A4%E5%AE%9A%E8%BF%99%E6%98%AF%E7%9B%B4%E8%BF%9E%E7%BD%91%E6%AE%B5%EF%BC%8C%E7%9B%B4%E6%8E%A5%E4%BB%8E%20eth0%20%E5%8F%91%E5%87%BA%E5%8E%BB%E3%80%82%E5%A6%82%E6%9E%9C%E7%9B%AE%E6%A0%87%E4%B8%8D%E5%9C%A8%E5%90%8C%E7%BD%91%E6%AE%B5%EF%BC%88%E6%AF%94%E5%A6%82%208.8.8.8%EF%BC%89%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E4%BC%9A%E5%B8%A6%E4%B8%8A%20via%20192.168.1.1%E3%80%82%E8%BF%99%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E8%83%BD%E7%AB%8B%E5%88%BB%E5%9B%9E%E7%AD%94%E3%80%8C%E5%88%B0%E5%BA%95%E8%B5%B0%E6%B2%A1%E8%B5%B0%E7%BD%91%E5%85%B3%E3%80%8D%EF%BC%8C%E6%AF%94%E7%9B%AF%E7%9D%80%E8%B7%AF%E7%94%B1%E8%A1%A8%E7%8C%9C%E5%BF%AB%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机地址是 192.168.1.42/24，要确认 192.168.1.200 的走法，下面命令输出什么？</div>
+  <pre class="ex-code"><code>ip route get 192.168.1.200</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>同网段的目标不需要经过网关，所以没有 via。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E5%88%A4%E6%8D%AE%E6%8A%8A%E3%80%8C%E6%9C%AC%E6%9C%BA%E6%AD%A3%E5%B8%B8%E3%80%8D%E5%92%8C%E3%80%8C%E5%A4%96%E9%83%A8%E4%B8%8D%E9%80%9A%E3%80%8D%E5%B9%B2%E5%87%80%E5%9C%B0%E5%88%86%E5%BC%80%EF%BC%9A%E5%85%88%E5%8E%BB%E6%9C%8D%E5%8A%A1%E7%AB%AF%20ss%20-tlnp%20%E7%9C%8B%20Local%20Address%20%E9%82%A3%E4%B8%80%E5%88%97%E6%98%AF%200.0.0.0%20%E8%BF%98%E6%98%AF%20127.0.0.1%E3%80%82%E6%94%B9%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E9%87%8C%E7%9A%84%E7%9B%91%E5%90%AC%E5%9C%B0%E5%9D%80%E5%90%8E%E9%87%8D%E5%90%AF%E6%9C%8D%E5%8A%A1%EF%BC%8C%E9%97%AE%E9%A2%98%E9%80%9A%E5%B8%B8%E5%B0%B1%E8%A7%A3%E5%86%B3%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务在本机 curl http://127.0.0.1:8080/ 返回 200，但从另一台机器访问 http://192.168.1.42:8080/ 报连接失败。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E9%87%8C%E7%94%A8%E7%9A%84%E6%98%AF%20IP%20%E5%9C%B0%E5%9D%80%E8%AE%BF%E9%97%AE%EF%BC%8C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%20DNS%E3%80%82DNS%20%E9%94%99%E4%BC%9A%E8%A1%A8%E7%8E%B0%E4%B8%BA%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%BF%9E%E6%8E%A5%E8%A2%AB%E6%8B%92%E7%BB%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>另一台机器的 DNS 配错了</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%9C%AC%E6%9C%BA%E8%83%BD%E8%BF%9E%E3%80%81%E5%A4%96%E9%83%A8%E8%BF%9E%E4%B8%8D%E4%B8%8A%EF%BC%8C%E6%98%AF%E7%BB%91%E5%AE%9A%E5%9C%B0%E5%9D%80%E9%97%AE%E9%A2%98%E7%9A%84%E5%85%B8%E5%9E%8B%E8%A1%A8%E7%8E%B0%EF%BC%8Css%20-tlnp%20%E4%B8%80%E7%9C%8B%E5%B0%B1%E8%83%BD%E7%A1%AE%E8%AE%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>服务只绑定了 127.0.0.1，没监听在 192.168.1.42 或 0.0.0.0 上</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%9B%E7%A8%8B%E5%B4%A9%E6%BA%83%E7%9A%84%E8%AF%9D%EF%BC%8C%E6%9C%AC%E6%9C%BA%20curl%20%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%BF%94%E5%9B%9E%20200%E3%80%82%E6%9C%AC%E6%9C%BA%E8%83%BD%E9%80%9A%E5%B0%B1%E8%AF%81%E6%98%8E%E8%BF%9B%E7%A8%8B%E6%B4%BB%E7%9D%80%E3%80%82">
+        <span class="k">C</span>
+        <span>服务端进程崩溃了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%89%B9%E6%9D%83%E7%AB%AF%E5%8F%A3%E6%98%AF%201024%20%E4%BB%A5%E4%B8%8B%E7%9A%84%E9%82%A3%E4%BA%9B%EF%BC%8C8080%20%E4%B8%8D%E5%9C%A8%E5%85%B6%E4%B8%AD%EF%BC%8C%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E7%BB%91%E5%AE%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>8080 是特权端口，普通用户不能监听</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-w%22%5D" data-explain="-w%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E6%96%87%E4%BB%B6%E5%90%8D%EF%BC%8C%E6%8A%8A%E5%8E%9F%E5%A7%8B%E5%8C%85%E5%86%99%E8%BF%9B%E5%8E%BB%E3%80%82%E4%B9%8B%E5%90%8E%E9%9A%8F%E6%97%B6%E5%8F%AF%E4%BB%A5%E7%94%A8%20tcpdump%20-r%20%2Ftmp%2Fcap.pcap%20-nn%20%E8%AF%BB%E5%9B%9E%E6%9D%A5%EF%BC%8C%E6%88%96%E8%80%85%E7%94%A8%E5%9B%BE%E5%BD%A2%E5%B7%A5%E5%85%B7%E6%89%93%E5%BC%80%E3%80%82%E6%B3%A8%E6%84%8F%E5%88%AB%E6%8A%8A%20pcap%20%E9%87%8C%E5%8F%AF%E8%83%BD%E5%90%AB%E6%98%8E%E6%96%87%E5%87%AD%E6%8D%AE%E7%9A%84%E6%96%87%E4%BB%B6%E9%9A%8F%E6%89%8B%E5%A4%96%E5%8F%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把抓到的包存成文件以后慢慢分析，补上参数：</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn ____ /tmp/cap.pcap 'tcp port 8080'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>write 的首字母，注意前面要带减号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="tcpdump%20%E6%B2%A1%E6%9C%89%20-limit%20%E8%BF%99%E4%B8%AA%E9%80%89%E9%A1%B9%EF%BC%8C%E9%99%90%E5%88%B6%E6%8A%93%E5%8C%85%E6%95%B0%E9%87%8F%E7%94%A8%E7%9A%84%E6%98%AF%20-c%EF%BC%88count%EF%BC%89%E3%80%82%E8%87%AA%E5%B7%B1%E7%8C%9C%E5%8F%82%E6%95%B0%E6%98%AF%E5%B8%B8%E8%A7%81%E6%AF%9B%E7%97%85%EF%BC%9A%E6%8A%A5%20invalid%20option%20%E6%97%B6%E5%85%88%20man%20tcpdump%20%E6%88%96%20tcpdump%20--help%20%E7%9C%8B%E4%B8%80%E7%9C%BC%EF%BC%8C%E6%AF%94%E5%8F%8D%E5%A4%8D%E8%AF%95%E9%94%99%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生想只抓 5 个包，自己编了一个 -limit 参数，报 invalid option。改成正确写法。</div>
+  <pre class="ex-code"><code>sudo tcpdump -i any -nn -limit 5 'tcp port 8080'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo tcpdump -i any -nn -c 5 'tcp port 8080'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%BB%98%E8%AE%A4%20traceroute%20%E5%8F%91%20UDP%20%E9%AB%98%E7%AB%AF%E5%8F%A3%EF%BC%8C%E9%81%87%E5%88%B0%E5%8F%AA%E6%94%BE%E8%A1%8C%E5%B0%91%E6%95%B0%E7%AB%AF%E5%8F%A3%E7%9A%84%E7%BD%91%E7%BB%9C%E5%9F%BA%E6%9C%AC%E5%85%A8%E7%81%AD%E3%80%82-T%20-p%20443%20%E6%8A%8A%E6%8E%A2%E6%B5%8B%E4%BC%AA%E8%A3%85%E6%88%90%E6%AD%A3%E5%B8%B8%E7%BD%91%E9%A1%B5%E6%B5%81%E9%87%8F%EF%BC%8C%E8%83%BD%E7%A9%BF%E8%BF%87%E5%8E%BB%E7%9C%8B%E5%88%B0%E8%B7%AF%E5%BE%84%E3%80%82%E8%BF%99%E7%B1%BB%E6%8E%A2%E6%B5%8B%E5%8F%AA%E8%83%BD%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E6%88%96%E6%8E%88%E6%9D%83%E9%9D%B6%E5%9C%BA%E4%B8%8A%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">某台主机只放行 TCP 443，其余全部丢弃。想探测它前面的路径，用哪个写法更可能出结果？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="ICMP%20%E5%AF%B9%E8%BF%99%E7%B1%BB%E5%8F%AA%E6%94%BE%E8%A1%8C%20443%20%E7%9A%84%E7%AD%96%E7%95%A5%E9%80%9A%E5%B8%B8%E4%B9%9F%E8%A2%AB%E4%B8%A2%E5%BC%83%EF%BC%8C%E6%8E%A2%E6%B5%8B%E7%BB%93%E6%9E%9C%E5%A4%9A%E5%8D%8A%E5%85%A8%E6%98%AF%20*%EF%BC%8C%E4%B8%8D%E5%A6%82%E8%B5%B0%20TCP%20%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>traceroute -I 目标地址</span>
+      </button><button class="opt" data-ok="0" data-why="ping%20%E5%8F%AA%E8%83%BD%E6%B5%8B%E7%BB%88%E7%82%B9%E6%98%AF%E5%90%A6%E5%9B%9E%20ICMP%EF%BC%8C%E5%AE%8C%E5%85%A8%E7%BB%99%E4%B8%8D%E5%87%BA%E8%B7%AF%E5%BE%84%E4%BF%A1%E6%81%AF%EF%BC%8C%E7%AD%96%E7%95%A5%E4%B8%80%E4%B8%A2%E5%B0%B1%E6%AF%AB%E6%97%A0%E8%BE%93%E5%87%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>ping -c 5 目标地址</span>
+      </button><button class="opt" data-ok="0" data-why="dig%20%E5%8F%AA%E6%9F%A5%20DNS%20%E8%AE%B0%E5%BD%95%EF%BC%8C%E8%B7%9F%E8%B7%AF%E5%BE%84%E6%8E%A2%E6%B5%8B%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AF%B9%20IP%20%E5%9C%B0%E5%9D%80%E6%89%A7%E8%A1%8C%20dig%20%E9%80%9A%E5%B8%B8%E4%BB%80%E4%B9%88%E9%83%BD%E6%9F%A5%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>dig 目标地址</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82-T%20%E7%94%A8%20TCP%20%E6%8E%A2%E6%B5%8B%EF%BC%8C%E9%85%8D%20-p%20443%20%E8%B5%B0%E6%94%BE%E8%A1%8C%E7%9A%84%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%9B%B4%E5%AE%B9%E6%98%93%E7%A9%BF%E8%BF%87%E5%8F%AA%E6%94%BE%E8%A1%8C%20443%20%E7%9A%84%E7%AD%96%E7%95%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>traceroute -T -p 443 目标地址</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22sudo%22%5D" data-explain="%E6%8A%93%E5%8C%85%E8%A6%81%E8%AF%BB%E7%BD%91%E5%8D%A1%EF%BC%8C%E5%B1%9E%E4%BA%8E%E7%89%B9%E6%9D%83%E6%93%8D%E4%BD%9C%E3%80%82sudo%20%E4%B8%B4%E6%97%B6%E6%8F%90%E6%9D%83%E6%89%A7%E8%A1%8C%E8%BF%99%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%8D%B3%E5%8F%AF%EF%BC%8C%E4%B8%8D%E7%94%A8%E6%95%B4%E5%9C%BA%E4%BC%9A%E8%AF%9D%E9%83%BD%E5%BC%80%E7%9D%80%20root%20shell%EF%BC%8C%E6%9D%83%E9%99%90%E7%94%A8%E5%BE%97%E8%B6%8A%E7%9F%AD%E8%B6%8A%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">普通用户跑 tcpdump 报权限不足，要在命令最前面补什么？</div>
+  <pre class="ex-code"><code>____ tcpdump -i any -nn -c 5 'tcp port 8080'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个字母，临时以管理员身份执行一条命令。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%20%20%20%20inet%20192.168.1.42%2F24%20brd%20192.168.1.255%20scope%20global%20dynamic%20eth0%0Adefault%20via%20192.168.1.1%20dev%20eth0%20proto%20dhcp%20src%20192.168.1.42%20metric%20100" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%E7%95%99%E4%B8%8B%E5%9C%B0%E5%9D%80%E8%A1%8C%EF%BC%9A192.168.1.42%2F24%EF%BC%8C%E5%85%B6%E4%B8%AD%20brd%20%E6%98%AF%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%8Cdynamic%20%E8%A1%A8%E7%A4%BA%E5%9C%B0%E5%9D%80%E6%98%AF%E5%8A%A8%E6%80%81%E8%8E%B7%E5%8F%96%E7%9A%84%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%8F%AA%E7%95%99%E4%B8%8B%E9%BB%98%E8%AE%A4%E8%B7%AF%E7%94%B1%E3%80%82%E8%BF%99%E4%B8%A4%E8%A1%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%E3%80%8C%E6%88%91%E5%9C%A8%E5%93%AA%E4%B8%AA%E7%BD%91%E6%AE%B5%E3%80%81%E4%BB%8E%E5%93%AA%E4%B8%AA%E7%BD%91%E5%85%B3%E5%87%BA%E5%8E%BB%E3%80%8D%EF%BC%8C%E6%98%AF%E5%86%99%E6%95%85%E9%9A%9C%E6%8A%A5%E5%91%8A%E6%97%B6%E6%9C%80%E8%AF%A5%E8%B4%B4%E8%BF%9B%E8%AF%81%E6%8D%AE%E7%9A%84%E5%86%85%E5%AE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">依次执行下面两条命令，屏幕上的输出是什么？</div>
+  <pre class="ex-code"><code>ip -4 addr show dev eth0 | grep inet
+ip route | grep '^default'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep inet 会把 addr 输出里那一行地址保留下来，行首的缩进也一起保留。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22c%22%5D" data-explain="-c%20%E6%8C%87%E5%AE%9A%E5%8F%91%E5%8C%85%E6%95%B0%E9%87%8F%EF%BC%8C%E5%88%B0%E6%95%B0%E5%B0%B1%E8%87%AA%E5%B7%B1%E9%80%80%E5%87%BA%E5%B9%B6%E6%89%93%E5%8D%B0%E7%BB%9F%E8%AE%A1%E3%80%82%E4%B8%8D%E5%8A%A0%20-c%20%E7%9A%84%20ping%20%E4%BC%9A%E4%B8%80%E7%9B%B4%E5%8F%91%E4%B8%8B%E5%8E%BB%EF%BC%8C%E6%94%BE%E8%BF%9B%E8%84%9A%E6%9C%AC%E9%87%8C%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E6%B0%B8%E8%BF%9C%E4%B8%8D%E7%BB%93%E6%9D%9F%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想让 ping 发 3 个包就停，补上参数：</div>
+  <pre class="ex-code"><code>ping -____ 3 192.168.1.1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>count 的首字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E9%93%BE%E7%9A%84%E6%A0%B8%E5%BF%83%E6%98%AF%E3%80%8C%E4%BB%8E%E4%BE%BF%E5%AE%9C%E7%9A%84%E8%A7%82%E5%AF%9F%E5%88%B0%E8%B4%B5%E7%9A%84%E8%A7%82%E5%AF%9F%E3%80%8D%EF%BC%9Ass%20%E4%B8%80%E7%A7%92%E5%87%BA%E7%BB%93%E6%9E%9C%EF%BC%8Ccurl%20%E4%B8%A4%E7%A7%92%EF%BC%8C%E6%8A%93%E5%8C%85%E8%A6%81%E5%BC%80%E7%AA%97%E5%8F%A3%E8%BF%98%E5%8F%AF%E8%83%BD%E8%B8%A9%E6%9D%83%E9%99%90%E3%80%82%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E8%A6%81%E5%86%99%E4%B8%8B%E4%B8%80%E4%B8%AA%E7%BB%93%E8%AE%BA%EF%BC%8C%E6%9C%80%E5%90%8E%E7%94%A8%E6%8A%93%E5%8C%85%E6%8A%8A%E3%80%8C%E5%8C%85%E5%88%B0%E4%BA%86%E6%B2%A1%E6%9C%89%E3%80%8D%E8%BF%99%E4%B8%80%E5%B1%82%E5%AE%9A%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">排「外部机器连不上本机服务」，下面哪个顺序最合理？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%8A%93%E5%8C%85%E4%BF%A1%E6%81%AF%E6%9C%80%E5%85%A8%E4%BD%86%E6%88%90%E6%9C%AC%E6%9C%80%E9%AB%98%E3%80%81%E5%99%AA%E9%9F%B3%E4%B9%9F%E6%9C%80%E5%A4%A7%E3%80%82%E5%85%88%E5%81%9A%E9%9B%B6%E6%88%90%E6%9C%AC%E7%9A%84%20ss%20%E5%92%8C%20curl%EF%BC%8C%E5%BE%80%E5%BE%80%E4%B8%A4%E5%88%86%E9%92%9F%E5%B0%B1%E8%83%BD%E5%AE%9A%E4%BD%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>先 tcpdump 抓一小时包，再回头考虑别的</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%87%8D%E8%A3%85%E4%BC%9A%E7%A0%B4%E5%9D%8F%E7%8E%B0%E5%9C%BA%EF%BC%8C%E8%BF%98%E5%8F%AF%E8%83%BD%E6%8A%8A%E6%9C%AC%E6%9D%A5%E5%B0%B1%E5%AF%B9%E7%9A%84%E9%85%8D%E7%BD%AE%E5%BC%84%E4%B9%B1%E3%80%82%E6%8E%92%E9%9A%9C%E7%AC%AC%E4%B8%80%E6%AD%A5%E6%B0%B8%E8%BF%9C%E6%98%AF%E8%A7%82%E5%AF%9F%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8A%A8%E6%89%8B%E6%94%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>先重装服务，再检查防火墙，最后才看端口</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E4%BB%8E%E6%9C%80%E5%8F%AF%E8%83%BD%E3%80%81%E6%9C%80%E4%BE%BF%E5%AE%9C%E7%9A%84%E4%B8%80%E6%AD%A5%E5%BC%80%E5%A7%8B%EF%BC%8C%E6%AF%8F%E6%AD%A5%E9%83%BD%E8%83%BD%E6%8E%92%E9%99%A4%E4%B8%80%E7%B1%BB%E5%8E%9F%E5%9B%A0%EF%BC%8C%E6%9C%80%E5%90%8E%E7%94%A8%E6%8A%93%E5%8C%85%E5%AE%9A%E6%A1%88%E3%80%82">
+        <span class="k">C</span>
+        <span>ss -tlnp 看有没有监听和绑定地址 → curl 本机回环 → ip addr/route 确认本机网络 → 服务端 tcpdump 看包到没到</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%20IP%20%E8%AE%BF%E9%97%AE%E6%97%B6%20DNS%20%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%8F%82%E4%B8%8E%EF%BC%9B%E7%9B%B2%E7%9B%AE%E9%87%8D%E5%90%AF%E4%BC%9A%E6%B8%85%E6%8E%89%E8%AF%81%E6%8D%AE%EF%BC%8C%E8%AE%A9%E9%97%AE%E9%A2%98%E6%9B%B4%E9%9A%BE%E5%A4%8D%E7%8E%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>先改 DNS 服务器，再依次重启所有网络服务</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-i%20%E6%98%AF%E3%80%8C%E6%AD%A3%E5%B8%B8%E8%AF%B7%E6%B1%82%EF%BC%8C%E4%BD%86%E6%8A%8A%E5%93%8D%E5%BA%94%E5%A4%B4%E4%B8%80%E5%B9%B6%E6%89%93%E5%8D%B0%E3%80%8D%EF%BC%8C%E6%AD%A3%E6%96%87%E7%85%A7%E6%A0%B7%E4%BC%9A%E8%BE%93%E5%87%BA%EF%BC%9B-I%20%E6%98%AF%E3%80%8C%E5%8F%AA%E5%8F%91%20HEAD%20%E8%AF%B7%E6%B1%82%EF%BC%8C%E5%8F%AA%E5%9B%9E%E5%A4%B4%E9%83%A8%E3%80%8D%E3%80%82%E4%B8%A4%E4%B8%AA%E9%80%89%E9%A1%B9%E5%8F%AA%E5%B7%AE%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8C%E6%95%88%E6%9E%9C%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%9A%E6%83%B3%E7%9C%8B%E7%8A%B6%E6%80%81%E7%A0%81%E5%92%8C%20Content-Type%20%E7%94%A8%20-I%EF%BC%8C%E6%83%B3%E7%9C%8B%E5%A4%B4%E5%92%8C%E6%AD%A3%E6%96%87%E7%9A%84%E5%AE%8C%E6%95%B4%E5%93%8D%E5%BA%94%E6%89%8D%E7%94%A8%20-i%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生想只看响应头，用了 -i，结果正文也一起刷屏了。改成只回头部的写法。</div>
+  <pre class="ex-code"><code>curl -i http://127.0.0.1:8080/</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -I http://127.0.0.1:8080/</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的实验机上人为造出「本机服务起不来」和「外部连不上」两类故障，各写出一条带判据的排查链，并用抓包给出定案证据。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己装的 Linux 虚拟机（Debian/Ubuntu/Kali 都可以），有 sudo 权限，装好 python3、curl、tcpdump（缺的话 sudo apt install tcpdump curl）。再准备第二台机器或宿主机，用来扮演「外部」。所有操作只在这台实验机和你自己的宿主机之间进行，不要扫描或试探任何其他地址。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>故障 A：先选一个没人用的端口 8081，不做任何准备，直接执行 curl -sS -m 5 http://127.0.0.1:8081/，记录 curl 的退出码和报错；再用 ss -tlnp 确认这个端口确实没有监听者，写出结论「服务没起来」的判据。</li><li>修复 A 并复现正常：用 python3 -m http.server 8081 起一个临时网页服务（前台运行，另开终端），再用 ss -tlnp、curl -sS -o /dev/null -w '%{http_code}\n' 两步验证它已经可用。</li><li>故障 B：停掉上一个服务，改成只绑回环启动 python3 -m http.server 8082 --bind 127.0.0.1；然后在宿主机或第二台机器上访问 http://&lt;实验机IP&gt;:8082/，会连不上。依次用 ss -tlnp 看绑定地址、curl 本机回环验证服务活着、ip addr 确认实验机地址，写出结论「绑定地址错了」的判据。</li><li>定案：在实验机上开一个窗口执行 sudo tcpdump -i any -nn -c 20 'tcp port 8082'，再从外部机器访问一次，观察是否出现 [S] 和紧跟的 [R]，把这两行抄进记录。</li><li>改成 python3 -m http.server 8082 --bind 0.0.0.0 重启，重复外部访问和抓包，对比前后两次抓包的区别，写出一段不超过 10 行的排查笔记。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>故障 A 阶段，你记录到的 curl 退出码是 7，且 ss -tlnp 'sport = :8081' 没有任何输出 —— 这两条一起构成「端口无人监听」的证据</span></li><li><input type="checkbox"><span>服务起来后，ss 输出里 Local Address 是 0.0.0.0:8081 或 *:8081，Process 列能看到 python3 和它的 pid，curl 状态码打印 200</span></li><li><input type="checkbox"><span>故障 B 阶段，ss 输出显示 127.0.0.1:8082，本机 curl 拿到 200，而外部机器访问失败，你能说出差别只在绑定地址这一列</span></li><li><input type="checkbox"><span>抓包里能看到外部发来的 [S] 后面紧跟本机回的 [R]；改成 0.0.0.0 之后同一次抓包里能看到完整的 [S] → [S.] → [.] 三次握手</span></li><li><input type="checkbox"><span>最终写出的排查笔记里，两类故障各有至少 3 条命令，每条命令后面注明它排除了哪种可能</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 故障 A
+curl -sS -m 5 http://127.0.0.1:8081/ ; echo &quot;exit=$?&quot;
+sudo ss -tlnp 'sport = :8081'
+
+# 起服务
+python3 -m http.server 8081
+
+# 验证
+sudo ss -tlnp 'sport = :8081'
+curl -sS -m 5 -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8081/
+
+# 故障 B 只绑回环
+python3 -m http.server 8082 --bind 127.0.0.1
+sudo ss -tlnp 'sport = :8082'
+ip -4 -br addr
+
+# 从外部机器访问失败后在实验机上抓包
+sudo tcpdump -i any -nn -c 20 'tcp port 8082'
+
+# 改成所有网卡监听后对比
+python3 -m http.server 8082 --bind 0.0.0.0</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果 ss 输出里什么都看不到，先确认服务是不是还在前台跑着（那个终端窗口有没有被关掉，或者是不是报错退出了）。如果从外部访问时连 [S] 都抓不到，先确认你访问的 IP 确实是实验机上 ip addr 显示的那个地址，再确认两台机器在同一网段、宿主机防火墙没有拦截。python3 起的是临时服务，实验做完按 Ctrl+C 停掉。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>netcheck.sh：只读网络体检脚本</h2></div>
+  <p class="brief">写一个不修改任何系统配置的排查脚本，输入「主机 + 端口」，按固定顺序打印出本机地址、路由、名字解析、本机监听情况、本机自连结果、目标连通结果，最后给出下一步该抓包的命令。目标是下次遇到「连不上」时，一条命令就能收集到所有第一手证据。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>接收两个参数：主机或域名、端口；参数缺失时打印用法并退出，不要带着空参数继续跑</li><li>必须包含 ip -br addr、ip route、ss -tlnp、curl 四项检查，缺一项算不达标</li><li>主机是 IP 时跳过 DNS 检查，是域名时用 dig +short 打印解析结果，两种情况都要有输出</li><li>整个脚本只读：不允许出现 ip addr add、iptables、systemctl restart 这类会改动系统的命令</li><li>最后一行要打印出可以直接复制执行的 tcpdump 抓包命令，带上本次的端口号</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>新建文件 netcheck.sh，第一行写 #!/usr/bin/env bash，保存后用 chmod +x netcheck.sh 加上执行权限</li><li>用 ${1:?用法...} 的写法处理两个参数，缺参数时让脚本自己报用法退出</li><li>按「本机地址 → 默认路由 → 名字解析 → 本机监听 → 自连 → 目标连接 → ICMP → 下一步」的顺序写七段输出，每段前面用 echo 打一个 == 标题 == 方便阅读</li><li>ss 那一行用 ss -tlnp &quot;sport = :$port&quot; 配合 grep -q LISTEN 判断有没有监听，并把匹配到的行原样打出来</li><li>curl 用 -sS -m 5 -o /dev/null -w 打印状态码，失败时用 || echo 提示退出码含义（6 域名、7 端口、28 超时）</li><li>拿本课的实验环境实测三种情况：端口没人听、绑了 127.0.0.1、绑了 0.0.0.0，确认脚本输出能把三种情况区分开</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# netcheck.sh 用法: ./netcheck.sh &lt;主机或域名&gt; &lt;端口&gt;
+set -u
+host=&quot;${1:?用法: ./netcheck.sh &lt;主机或域名&gt; &lt;端口&gt;}&quot;
+port=&quot;${2:?用法: ./netcheck.sh &lt;主机或域名&gt; &lt;端口&gt;}&quot;
+
+echo &quot;== 1) 本机地址 ==&quot;
+# 在这里补上查看地址的命令
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# netcheck.sh 只读排查 不改任何系统配置
+set -u
+host=&quot;${1:?用法: ./netcheck.sh &lt;主机或域名&gt; &lt;端口&gt;}&quot;
+port=&quot;${2:?用法: ./netcheck.sh &lt;主机或域名&gt; &lt;端口&gt;}&quot;
+
+echo &quot;== 1) 本机地址 ==&quot;
+ip -br addr
+
+echo &quot;== 2) 默认路由 ==&quot;
+ip route | grep '^default' || echo &quot;没有默认路由 出不了本机网段&quot;
+
+echo &quot;== 3) 名字解析 ==&quot;
+if [[ &quot;$host&quot; =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
+  echo &quot;$host 是 IP 地址 跳过解析&quot;
+else
+  dig +short &quot;$host&quot; | head -n 3
+fi
+
+echo &quot;== 4) 本机有没有在听 $port ==&quot;
+if ss -tlnp &quot;sport = :$port&quot; | grep -q LISTEN; then
+  ss -tlnp &quot;sport = :$port&quot;
+else
+  echo &quot;本机没有进程监听 $port&quot;
+fi
+
+echo &quot;== 5) 自己连自己 ==&quot;
+curl -sS -m 5 -o /dev/null -w 'local http_code=%{http_code}\n' &quot;http://127.0.0.1:$port/&quot; \
+  || echo &quot;连不上本机端口 退出码 7 通常是没人监听&quot;
+
+echo &quot;== 6) 连目标 $host:$port ==&quot;
+curl -sS -m 5 -o /dev/null -w 'target http_code=%{http_code}\n' &quot;http://$host:$port/&quot; \
+  || echo &quot;连不上目标 看上面 curl 的 (6) 域名 / (7) 端口 / (28) 超时&quot;
+
+echo &quot;== 7) ICMP 通不通 ==&quot;
+ping -c 2 -W 1 &quot;$host&quot; &gt;/dev/null 2&gt;&amp;1 &amp;&amp; echo &quot;ICMP 可达&quot; || echo &quot;ICMP 不可达 (不代表 TCP 不通)&quot;
+
+echo &quot;== 8) 下一步 在目标机器上抓包 ==&quot;
+echo &quot;sudo tcpdump -i any -nn -c 20 'tcp port $port'&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>不带参数运行 ./netcheck.sh 时打印用法并退出，不会继续往下执行；带两个参数时八段输出齐全、没有 command not found</span></li><li><input type="checkbox"><span>对本课实验环境里的三种状态分别跑一次（8081 无人监听、8082 绑 127.0.0.1、8082 绑 0.0.0.0），第 4 段和第 6 段的结论与实际情况一致</span></li><li><input type="checkbox"><span>脚本里不含任何写操作，用 grep -nE 'iptables|addr add|systemctl|rm ' netcheck.sh 查不到结果</span></li><li><input type="checkbox"><span>第 8 段打印的 tcpdump 命令里端口号与输入参数一致，可以原样复制执行</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加一个 -w 开关：只输出「有问题」的行（解析失败、端口没监听、curl 非 0 退出、ICMP 不可达），方便塞进监控脚本用 cron 每五分钟跑一次</li><li>再写一个 readcap.sh：把第 8 段打印的命令包装起来，自动把抓包结果存成 /tmp/cap-$port-$(date +%s).pcap 并打印文件名，抓完提示用 tcpdump -r 读回</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X12.html">← 第 12 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X14.html">第 14 课：Shell 变量与引号 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

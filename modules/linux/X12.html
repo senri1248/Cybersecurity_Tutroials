@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>归档、压缩与备份：从 tar/rsync 到一份真能恢复的备份 · Linux · 璃月实验室</title>
+<meta name="description" content="学完能把「归档」和「压缩」拆开看，写对 tar 的 -czf 顺序、按场景选 gzip/zstd/xz；也知道 rsync 靠什么判断文件变没变、--delete 能删掉什么；最后能搭出全量 + 增量 + 保留期的备份，并演练一次真正的恢复。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X12" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 12 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">30</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>归档、压缩与备份：从 tar/rsync 到一份真能恢复的备份</h1>
+    <p class="tagline">学完能把「归档」和「压缩」拆开看，写对 tar 的 -czf 顺序、按场景选 gzip/zstd/xz；也知道 rsync 靠什么判断文件变没变、--delete 能删掉什么；最后能搭出全量 + 增量 + 保留期的备份，并演练一次真正的恢复。</p>
+    <div class="meta-row">
+      <span class="pill">28 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">30 道练习</span>
+      <span class="pill green">项目：backup-plan.sh：全量 + 硬链接增量 + 保留期的一条命令备份</span>
+      <span class="pill">会 cd、ls、cp、mv，会用 sudo，知道管道和重定向（第 1、2、4 课的内容），并且已经在上一课里挂过一块盘、知道 df 和 du 的区别。实验需要一台自己的 Linux 虚拟机（或你有 root 的容器），会真的删文件、也会演示 --delete 的行为，所以只在自己的机器上做，绝不能在共享机、生产机或别人的机器上练。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>分清归档与压缩两件事，会用 tar 的 -c/-t/-x/-f/-v/-p/-C 与 --exclude，并说清 -f 为什么必须放在选项组最后</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按场景在 gzip、bzip2、xz、zstd 之间取舍（速度、压缩比、多核、兼容性），知道已压缩格式再压等于白烧 CPU</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清 rsync 默认靠「大小 + 修改时间」判断增量，懂 -c 的代价与尾部斜杠的语义差异</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能列出 --delete 的三种典型事故场景，并用 --dry-run、--max-delete、--backup-dir、挂载点检查作为护栏</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>搭出「全量 + 增量 + 保留期」的备份策略，并说清 tar 补丁链与 rsync --link-dest 快照在恢复方式上的区别</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把备份当动作而不是文件：会用 sha256sum 清单、gzip -t、恢复演练来证明备份真的可恢复</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>先拆开两件事：tar 归档，gzip 压缩</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>打一份 /srv/app 的归档，并且先证明它能读再决定信不信它</span></div>
+    <pre class="code"><code>$ tar -czf /backup/app-20240520.tar.gz -C /srv app
+$ du -sh /srv/app
+$ ls -lh /backup/app-20240520.tar.gz
+$ tar -tzf /backup/app-20240520.tar.gz | head -n 4
+$ tar -tzf /backup/app-20240520.tar.gz &gt; /dev/null; echo &quot;rc=$?&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>6.1M	/srv/app
+-rw-r--r-- 1 deploy deploy 4.2M May 20 10:31 /backup/app-20240520.tar.gz
+app/
+app/config.yml
+app/bin/run.sh
+app/logs/app.log
+rc=0</code></div>
+  </div></div>
+  
+  <p class="prose">备份的第一课是把两个动作分开。归档（archive）是把一棵目录树装进一个文件，同时保留每个文件的路径、权限、属主、时间戳和软链接关系。压缩（compress）是对一段字节流做熵编码，让它变短。tar 只做前者，它自己一点都不压。所以 app.tar 通常只比原目录小一点点（省掉每个文件块尾的浪费），而把 app.tar 改名成 app.tar.gz 除了骗过文件名，一个字节都不会少。</p>
+    <p class="prose">tar 有三副面孔，用一个字母切换：-c 创建（create，把文件装进去）、-t 列表（list，看里面有什么）、-x 提取（extract，把东西拿出来）。这三者互斥，同时给 -c 和 -x 会被 tar 拒绝。它们差不多总要配一个 -f，后面紧跟归档文件名——f 的意思就是 file。</p>
+    <p class="prose">参数顺序是这一课的第一个坑，也是面试和事故里的常客。带连字符- 的写法可以把短选项合并成一串，比如 -czf、-cjf、-cJf 都合法；但 -f 必须放在这一串的最后，因为它要吃掉紧跟其后的那个参数当文件名。写成 tar -fcz ... 或 tar -cfz ... 时，f 会把 z 当成归档名，于是你得到一个叫 z 的文件、压缩根本没启用，而你真正想要的那个文件名被当成要归档的成员去查找。</p>
+    <p class="prose">用 -C 指定目录，而不是 cd 过去再打包。tar -czf /backup/app.tar.gz -C /srv app 打出来的成员是 app/、app/config.yml 这样的相对路径，解压时配 tar -xzf ... -C /restore 就能干净地还原到指定目录。如果你直接 tar -czf app.tar.gz /srv/app，GNU tar 会打印 Removing leading / from member names 并静默地把开头的斜杠去掉——它其实在帮你，但你得知道它做了什么，否则恢复时路径就落到你不知道的地方去了。</p>
+    <p class="prose">校验是归档的一部分，不是可选项。三个动作要记住：tar -tzf x.tar.gz 列清单（顺便暴露截断的归档）、tar -tzf x.tar.gz &gt; /dev/null 只做完整性检查、gzip -t x.tar.gz 单测 gzip 这一层。tar 的退出码分三档：0 全好，1 有警告（典型是 file changed as we read it，说明读的时候文件被改了，归档里那一条是半截的），2 是致命错误。脚本里必须看退出码，否则一个被 kill 掉的归档也会显示「成功」。</p>
+    <p class="prose">排除也有讲究。--exclude 写在 -c 之后、源目录之前或之后其实位置无关，它匹配的是归档里的成员路径，所以写目录要带准前缀（--exclude='/srv/app/logs/*.log' 或相对的 'app/logs/*.log'）。排除项多就写成文件用 --exclude-from 或 -X 传给 tar；备份整个系统时固定要排除 /proc、/sys、/dev、/run 和你自己的备份目录，再加 --one-file-system 避免掉进别的挂载点。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>归档和压缩是两件事：tar 只打包，gzip/zstd/xz 才让体积变小；改名 .gz 不会压缩</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tar 三副面孔：-c 创建、-t 列表、-x 提取，三者互斥；都要配 -f 跟归档文件名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>短选项可以合并，但 -f 必须在这串的最后：-czf 合法，-cfz / -fcz 会把 z 当归档名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>打包与恢复都用 -C 定位目录，成员保持相对路径，才不会把数据散到奇怪的位置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>校验三连：tar -tzf 列表、tar -tzf &gt; /dev/null 完整性、gzip -t 压缩层；退出码 0/1/2 必须检查</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>备份整个系统要排除 /proc /sys /dev /run 与备份目录本身，并加 --one-file-system</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%AE%83%E4%BC%9A%E5%88%9B%E5%BB%BA%E4%B8%80%E4%B8%AA%E5%90%8D%E5%8F%AB%20z%20%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%88%E5%9C%A8%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E4%B8%8B%EF%BC%89%EF%BC%8C%E9%87%8C%E9%9D%A2%E8%A3%85%E7%9A%84%E6%98%AF%20%2Fsrv%2Fapp%20%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E8%80%8C%E4%B8%94%E6%98%AF%E6%9C%AA%E5%8E%8B%E7%BC%A9%E7%9A%84%20tar%EF%BC%9B%2Fbackup%2Fapp.tar.gz%20%E5%B9%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8Cls%20%E5%AF%B9%E5%AE%83%E6%8A%A5%20No%20such%20file%20or%20directory%E3%80%82%E5%8E%9F%E5%9B%A0%E5%B0%B1%E6%98%AF%20f%20%E6%8A%8A%E7%B4%A7%E8%B7%9F%E7%9A%84%20z%20%E5%BD%93%E6%88%90%E4%BA%86%E5%BD%92%E6%A1%A3%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%82" data-explain="-cfz%20%E8%A2%AB%E9%80%90%E4%B8%AA%E5%AD%97%E6%AF%8D%E8%A7%A3%E6%9E%90%EF%BC%9Ac%20%E8%A1%A8%E7%A4%BA%E5%88%9B%E5%BB%BA%EF%BC%8Cf%20%E8%A1%A8%E7%A4%BA%E4%B8%8B%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E6%98%AF%E5%BD%92%E6%A1%A3%E5%90%8D%EF%BC%8C%E4%BA%8E%E6%98%AF%20z%20%E6%88%90%E4%BA%86%E5%BD%92%E6%A1%A3%E5%90%8D%EF%BC%8Cz%20%E4%B9%9F%E5%B0%B1%E4%B8%8D%E5%86%8D%E8%A2%AB%E5%BD%93%E4%BD%9C%E5%8E%8B%E7%BC%A9%E5%BC%80%E5%85%B3%E3%80%82%E5%89%A9%E4%B8%8B%20%2Fbackup%2Fapp.tar.gz%20%E5%92%8C%20app%20%E9%83%BD%E5%8F%98%E6%88%90%E3%80%8C%E8%A6%81%E8%A3%85%E8%BF%9B%E5%8E%BB%E7%9A%84%E6%88%90%E5%91%98%E3%80%8D%EF%BC%8C%E5%89%8D%E8%80%85%E4%B8%8D%E5%AD%98%E5%9C%A8%E4%BC%9A%E6%89%93%E4%B8%80%E6%9D%A1%20Cannot%20stat%20%E8%AD%A6%E5%91%8A%E5%B9%B6%E8%AE%A9%E9%80%80%E5%87%BA%E7%A0%81%E5%8F%98%E6%88%90%202%E3%80%82%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E5%8F%AA%E6%9C%89%E4%B8%A4%E7%A7%8D%EF%BC%9Atar%20-czf%20%E5%BD%92%E6%A1%A3%E5%90%8D%20%E6%BA%90%EF%BC%8C%E6%88%96%E8%80%85%20tar%20-c%20-z%20-f%20%E5%BD%92%E6%A1%A3%E5%90%8D%20%E6%BA%90%E3%80%82%E5%88%A4%E6%96%AD%E5%8F%A3%E8%AF%80%E6%98%AF%E3%80%8Cf%20%E6%B0%B8%E8%BF%9C%E6%8C%A8%E7%9D%80%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%8D%EF%BC%8C%E7%9C%8B%E5%88%B0%20f%20%E5%90%8E%E9%9D%A2%E4%B8%8D%E6%98%AF%E6%96%87%E4%BB%B6%E5%90%8D%E5%B0%B1%E8%A6%81%E8%AD%A6%E8%A7%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同学把参数顺序写成了 tar -cfz，这条命令实际会做什么？</div>
+  <pre class="ex-code"><code>$ tar -cfz /backup/app.tar.gz -C /srv app
+$ ls -l z /backup/app.tar.gz</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>在合并的短选项里，f 是要吃一个参数的</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%BD%92%E6%A1%A3%E7%9B%B8%E5%85%B3%E7%9A%84%E4%B8%89%E4%B8%AA%E5%8A%A8%E4%BD%9C%E8%A6%81%E4%B8%80%E7%9C%BC%E5%88%86%E6%B8%85%EF%BC%9A-t%20%E7%9C%8B%E3%80%81-c%20%E5%81%9A%E3%80%81-x%20%E6%8B%86%E3%80%82%E6%8A%8A%20-t%20%E5%BD%93%E6%88%90%E9%BB%98%E8%AE%A4%E5%8A%A8%E4%BD%9C%E6%98%AF%E5%BE%88%E5%A4%9A%E4%BA%BA%E7%9A%84%E4%B9%A0%E6%83%AF%E6%80%A7%E9%94%99%E8%AF%AF%EF%BC%8C%E5%B0%A4%E5%85%B6%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E6%89%8B%E4%B8%80%E6%8A%96%E6%8A%8A%20-t%20%E5%86%99%E6%88%90%20-c%EF%BC%8C%E5%B0%B1%E4%BC%9A%E5%9C%A8%E6%B2%A1%E4%BA%BA%E6%B3%A8%E6%84%8F%E7%9A%84%E6%97%B6%E5%80%99%E6%8A%8A%E5%88%9A%E5%81%9A%E5%A5%BD%E7%9A%84%E5%A4%87%E4%BB%BD%E8%A6%86%E7%9B%96%E6%88%90%E7%A9%BA%E6%96%87%E4%BB%B6%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E3%80%8C%E5%85%88%E5%88%97%E6%B8%85%E5%8D%95%E5%86%8D%E5%88%A0%E9%99%A4%E3%80%8D%E8%BF%99%E7%A7%8D%E4%B9%A0%E6%83%AF%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%9A%E6%B8%85%E5%8D%95%E5%91%BD%E4%BB%A4%E6%9C%AC%E8%BA%AB%E6%98%AF%E5%8F%AA%E8%AF%BB%E7%9A%84%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%8A%8A%E4%BA%8B%E6%95%85%E6%94%BE%E5%A4%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想看看 /backup/app.tar.gz 里有哪些文件，一个字节都不想解到磁盘上。用哪条？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82t%20%E5%8F%AA%E5%88%97%E6%B8%85%E5%8D%95%EF%BC%8Cz%20%E8%B4%9F%E8%B4%A3%E8%A7%A3%20gzip%20%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%8Cf%20%E6%8C%87%E5%AE%9A%E5%BD%92%E6%A1%A3%EF%BC%9B%E5%AE%83%E4%B8%80%E8%B7%AF%E8%AF%BB%E6%B5%81%E4%BD%86%E4%B8%8D%E5%88%9B%E5%BB%BA%E4%BB%BB%E4%BD%95%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>tar -tzf /backup/app.tar.gz</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E6%8F%90%E5%8F%96%EF%BC%8C%E4%BC%9A%E7%9C%9F%E7%9A%84%E6%8A%8A%E6%96%87%E4%BB%B6%E8%A7%A3%E5%88%B0%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%A6%86%E7%9B%96%E5%90%8C%E5%90%8D%E6%96%87%E4%BB%B6%EF%BC%9B%E8%80%8C%E4%B8%94%E6%B8%85%E5%8D%95%E6%9C%AC%E8%BA%AB%E4%B9%9F%E4%BC%9A%E5%88%B7%E5%B1%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>tar -xzf /backup/app.tar.gz</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82c%20%E6%98%AF%E5%88%9B%E5%BB%BA%EF%BC%8C%E7%BC%BA%E6%BA%90%E7%9B%AE%E5%BD%95%E6%97%B6%E5%AE%83%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%EF%BC%9B%E6%9B%B4%E7%B3%9F%E7%9A%84%E6%98%AF%E5%A6%82%E6%9E%9C%E5%8F%82%E6%95%B0%E8%A1%A5%E5%85%A8%E4%BA%86%EF%BC%8C%E5%AE%83%E4%BC%9A%E7%94%A8%E7%A9%BA%E5%86%85%E5%AE%B9%E8%A6%86%E7%9B%96%E6%8E%89%E4%BD%A0%E5%94%AF%E4%B8%80%E7%9A%84%E5%A4%87%E4%BB%BD%E3%80%82">
+        <span class="k">C</span>
+        <span>tar -czf /backup/app.tar.gz</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82gzip%20-l%20%E5%8F%AA%E6%8A%A5%E5%8E%8B%E7%BC%A9%E5%89%8D%E5%90%8E%E7%9A%84%E5%A4%A7%E5%B0%8F%E5%92%8C%E5%8E%8B%E7%BC%A9%E6%AF%94%EF%BC%8C%E7%9C%8B%E4%B8%8D%E5%88%B0%E9%87%8C%E9%9D%A2%E6%9C%89%E5%93%AA%E4%BA%9B%E6%96%87%E4%BB%B6%E2%80%94%E2%80%94%E5%AE%83%E4%B8%8D%E7%9F%A5%E9%81%93%20tar%20%E7%9A%84%E7%BB%93%E6%9E%84%E3%80%82">
+        <span class="k">D</span>
+        <span>gzip -l /backup/app.tar.gz</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-C%22%5D" data-explain="-C%20%E6%98%AF%20tar%20%E8%87%AA%E5%B7%B1%E7%9A%84%E3%80%8C%E5%85%88%E5%88%87%E5%88%B0%E6%9F%90%E7%9B%AE%E5%BD%95%E3%80%8D%E9%80%89%E9%A1%B9%EF%BC%8C%E6%89%93%E5%8C%85%E5%92%8C%E8%A7%A3%E5%8E%8B%E4%B8%A4%E5%A4%B4%E9%83%BD%E8%83%BD%E7%94%A8%EF%BC%9A%E6%89%93%E5%8C%85%E6%97%B6%20tar%20-czf%20x.tar.gz%20-C%20%2Fsrv%20app%20%E8%AE%A9%E6%88%90%E5%91%98%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%20app%2F...%EF%BC%8C%E8%A7%A3%E5%8E%8B%E6%97%B6%20-C%20%2Frestore%20%E5%B0%B1%E6%8A%8A%E8%BF%99%E4%BA%9B%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E8%90%BD%E5%9C%A8%20%2Frestore%20%E4%B8%8B%E3%80%82%E5%85%BB%E6%88%90%E4%B8%A4%E5%A4%B4%E9%83%BD%E5%86%99%20-C%20%E7%9A%84%E4%B9%A0%E6%83%AF%EF%BC%8C%E5%BD%92%E6%A1%A3%E5%9C%A8%E4%B8%8D%E5%90%8C%E6%9C%BA%E5%99%A8%E4%B9%8B%E9%97%B4%E6%90%AC%E6%9D%A5%E6%90%AC%E5%8E%BB%E9%83%BD%E4%B8%8D%E4%BC%9A%E8%B7%91%E5%81%8F%E3%80%82%E6%B3%A8%E6%84%8F%20-C%20%E5%90%8E%E9%9D%A2%E7%9A%84%E7%9B%AE%E5%BD%95%E5%BF%85%E9%A1%BB%E4%BA%8B%E5%85%88%E5%AD%98%E5%9C%A8%EF%BC%8Ctar%20%E4%B8%8D%E4%BC%9A%E6%9B%BF%E4%BD%A0%20mkdir%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全选项：把归档解到一个干净目录 /restore，而不是散落在当前目录。</div>
+  <pre class="ex-code"><code>$ mkdir -p /restore
+$ tar -xzf /backup/app-20240520.tar.gz ____ /restore</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个大写字母，change directory 的意思</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="tar%20%E5%9C%A8%E6%89%93%E5%8C%85%E6%97%B6%E4%BC%9A%E6%8A%8A%E6%88%90%E5%91%98%E5%90%8D%E5%BC%80%E5%A4%B4%E7%9A%84%20%2F%20%E5%8E%BB%E6%8E%89%EF%BC%88%E8%BF%99%E5%B0%B1%E6%98%AF%E9%82%A3%E6%9D%A1%20Removing%20leading%20%2F%20%E8%AD%A6%E5%91%8A%E7%9A%84%E5%90%AB%E4%B9%89%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BD%92%E6%A1%A3%E9%87%8C%E5%AD%98%E7%9A%84%E6%98%AF%20etc%2F...%20%E5%92%8C%20var%2Fwww%2F...%20%E8%BF%99%E6%A0%B7%E7%9A%84%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82%E8%A7%A3%E5%8E%8B%E6%97%B6%E5%AE%83%E5%8F%AA%E8%AE%A4%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%EF%BC%8C%E4%BD%A0%E5%9C%A8%20%2Fhome%2Fbob%20%E9%87%8C%E8%A7%A3%E5%B0%B1%E8%90%BD%E5%9C%A8%20%2Fhome%2Fbob%20%E9%87%8C%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E4%B8%A4%E5%A4%B4%E9%83%BD%E7%94%A8%20-C%20%E6%8A%8A%E4%BD%8D%E7%BD%AE%E9%92%89%E6%AD%BB%EF%BC%9A%E6%89%93%E5%8C%85%E7%94%A8%20-C%20%2F%20%E8%AE%A9%E6%88%90%E5%91%98%E6%98%AF%E7%9B%B8%E5%AF%B9%20%2F%20%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E8%A7%A3%E5%8E%8B%E7%94%A8%20-C%20%2F%20%E6%98%8E%E7%A1%AE%E8%90%BD%E5%9C%A8%E6%A0%B9%E4%B8%8A%E3%80%82%E5%89%AF%E4%BD%9C%E7%94%A8%E6%98%AF%E8%A7%A3%E5%8E%8B%E4%BC%9A%E8%A6%86%E7%9B%96%E6%97%A2%E6%9C%89%E7%9A%84%20%2Fetc%20%E6%96%87%E4%BB%B6%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%9F%E6%9C%BA%E6%81%A2%E5%A4%8D%E5%89%8D%E8%A6%81%E5%85%88%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E6%9C%BA%E3%80%81%E6%9C%80%E5%A5%BD%E5%85%88%E5%81%9A%E4%B8%80%E4%BB%BD%E5%BD%93%E5%89%8D%E7%8A%B6%E6%80%81%E7%9A%84%E5%BF%AB%E7%85%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份归档是在 / 下打的，解压时却在 /home/bob 里执行，结果数据全跑到 /home/bob/etc 下面去了。请改成不依赖当前目录的写法。</div>
+  <pre class="ex-code"><code>$ tar -czf /backup/root.tar.gz /etc /var/www
+tar: Removing leading `/' from member names
+$ cd /home/bob &amp;&amp; tar -xzf /backup/root.tar.gz
+$ ls /home/bob</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>$ tar -czf /backup/root.tar.gz -C / etc var/www
+$ tar -xzf /backup/root.tar.gz -C /
+$ ls /etc/hostname</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%A7%A3%E5%8E%8B%E5%A4%B1%E8%B4%A5%E3%80%82tar%20-xzf%20%E4%BC%9A%E5%85%88%E6%8A%8A%E6%95%B0%E6%8D%AE%E6%B5%81%E5%96%82%E7%BB%99%20gzip%EF%BC%8Cgzip%20%E4%B8%80%E7%9C%8B%E5%BC%80%E5%A4%B4%E4%B8%8D%E6%98%AF%20gzip%20%E7%9A%84%E9%AD%94%E6%95%B0%201f%208b%EF%BC%8C%E7%AB%8B%E5%88%BB%E6%8A%A5%20gzip%3A%20stdin%3A%20not%20in%20gzip%20format%EF%BC%8Ctar%20%E6%8E%A5%E7%9D%80%E6%8A%A5%20Child%20returned%20status%201%20%E5%B9%B6%E4%BB%A5%E9%9D%9E%E9%9B%B6%E9%80%80%E5%87%BA%E7%A0%81%E7%BB%93%E6%9D%9F%EF%BC%9Bgzip%20-t%20%E5%90%8C%E6%A0%B7%E6%8A%A5%20not%20in%20gzip%20format%E3%80%82" data-explain="%E6%89%A9%E5%B1%95%E5%90%8D%E5%8F%AA%E6%98%AF%E7%BB%99%E4%BA%BA%E7%9C%8B%E7%9A%84%E7%BA%A6%E5%AE%9A%EF%BC%8C%E5%91%BD%E4%BB%A4%E7%9C%9F%E6%AD%A3%E7%9C%8B%E7%9A%84%E6%98%AF%E5%86%85%E5%AE%B9%E3%80%82gzip%20%E6%96%87%E4%BB%B6%E5%BC%80%E5%A4%B4%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%AD%97%E8%8A%82%201f%208b%EF%BC%8Czstd%20%E6%98%AF%2028%20b5%202f%20fd%EF%BC%8Cxz%20%E6%98%AF%20fd%2037%207a%2058%205a%EF%BC%8Ctar%20%E5%BD%92%E6%A1%A3%E5%88%99%E5%9C%A8%E5%81%8F%E7%A7%BB%20257%20%E5%A4%84%E6%9C%89%20ustar%20%E6%A0%87%E8%AE%B0%EF%BC%9Bfile%20%E5%91%BD%E4%BB%A4%E5%B0%B1%E6%98%AF%E8%AF%BB%E8%BF%99%E4%BA%9B%E6%9D%A5%E5%88%A4%E6%96%AD%E7%B1%BB%E5%9E%8B%E7%9A%84%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E5%8E%8B%E7%BC%A9%E6%B2%A1%E7%94%9F%E6%95%88%E3%80%8D%E5%92%8C%E3%80%8C%E5%8E%8B%E7%BC%A9%E6%A0%BC%E5%BC%8F%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%8D%E9%83%BD%E8%83%BD%E7%94%A8%E5%90%8C%E4%B8%80%E6%8B%9B%E8%AF%8A%E6%96%AD%EF%BC%9Afile%20app.tar.gz%20%E7%9C%8B%E4%B8%80%E7%9C%BC%EF%BC%8C%E6%88%96%E8%80%85%20gzip%20-t%20%E8%AF%95%E4%B8%80%E4%B8%8B%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E4%B9%9F%E6%88%90%E7%AB%8B%EF%BC%9A%E7%9C%9F%20gzip%20%E6%96%87%E4%BB%B6%E8%A2%AB%E6%94%B9%E5%90%8D%E6%88%90%20.tar%20%E4%B9%8B%E5%90%8E%EF%BC%8Ctar%20-tf%20%E4%BC%9A%E6%8A%A5%20This%20does%20not%20look%20like%20a%20tar%20archive%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人把没压缩的 app.tar 改名成 app.tar.gz，然后用 tar -xzf 去解，会怎样？</div>
+  <pre class="ex-code"><code>$ mv app.tar app.tar.gz
+$ tar -xzf app.tar.gz
+$ gzip -t app.tar.gz</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>决定格式的是文件内容里的魔数，不是扩展名</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>gzip、bzip2、xz、zstd：按场景挑一个</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>同一份 6.1M 的 /srv/app，三种压缩的体积与耗时（数字随机器而变，重点在量级差别）</span></div>
+    <pre class="code"><code>$ time tar -czf /tmp/app.tar.gz -C /srv app
+$ time tar -I 'zstd -T0 -19' -cf /tmp/app.tar.zst -C /srv app
+$ time tar -cJf /tmp/app.tar.xz -C /srv app
+$ ls -lhS /tmp/app.tar.*</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>real	0m2.104s
+user	0m2.051s
+sys	0m0.048s
+
+real	0m6.882s
+user	0m24.910s
+sys	0m0.402s
+
+real	0m46.315s
+user	0m45.870s
+sys	0m0.376s
+
+-rw-r--r-- 1 deploy deploy 2.9M May 20 10:44 /tmp/app.tar.xz
+-rw-r--r-- 1 deploy deploy 3.1M May 20 10:42 /tmp/app.tar.zst
+-rw-r--r-- 1 deploy deploy 4.2M May 20 10:31 /tmp/app.tar.gz</code></div>
+  </div></div>
+  
+  <p class="prose">压缩能不能省空间，取决于数据里有多少重复。文本、日志、JSON、SQL 导出、源码这类东西重复度高，通常能压到原体积的 15%–30%；而 jpg、png、mp4、zip、已压缩的 tar.gz 本身熵已经很高，再压一般只省 0%–2%，纯粹在烧 CPU。所以在给一个目录做备份之前，先看一眼里面都是什么类型的文件，比选算法更省时间。</p>
+    <p class="prose">四个常见选手的分工：gzip 最快、最通用，几乎所有工具和协议都认得，单线程，级别 -1 到 -9（默认 6）；bzip2 压缩比比 gzip 好一些但明显更慢，也是单线程，除了兼容老脚本，今天没什么理由默认选它；xz 压缩比最高，代价是最慢、解压也要吃内存，-T0 可以多线程；zstd 是近年的事实标准：压缩比接近 xz、速度快接近 gzip，原生支持多线程，级别 1–19，还有 --long 和 --ultra。</p>
+    <p class="prose">tar 里对应四个开关：-z 接 gzip、-j 接 bzip2、-J 接 xz、--zstd 接 zstd。要传算法自己的参数就用 -I（等价 --use-compress-program）指定一整条命令，比如 tar -I 'zstd -T0 -19' -cf app.tar.zst -C /srv app，或者 tar -I 'xz -T0 -9'。多核机器上这条区别很实在：gzip 只用一个核，压 20G 要等半小时；zstd -T0 会用满所有核。</p>
+    <p class="prose">取舍口诀可以按三个问题走：这份数据多久用一次、解压时能不能等、有没有人强制要求某种格式。给别人的交付物、要给老系统或 HTTP 服务用，选 gzip 最稳；自己的长期归档、空间紧张、机器闲着，选 xz 或 zstd -19；每天都在跑的大批量数据、要快要多核、还要随机取其中几个文件，选 zstd -T0 -3 这类低级别就够。级别不是越高越好：gzip -9 相比 -6 往往只多压 1%–2%，时间几乎翻倍。</p>
+    <p class="prose">压缩后就不能随机访问了，这一点常被忽略。tar.gz 里想取一个文件，必须从流头解压到那个位置，最后 tar 会把这一条给你，但中途的解压工作一分不少；xz 更明显，块越大中途定位越贵。所以「我只想恢复一个小配置文件」在最坏情况下等于解压整个归档。要避免这个代价，就用未压缩的 tar 加 --occurrence 之类去定位，或者干脆把备份做成目录镜像（下一节的 rsync 快照就是这种思路）。</p>
+    <p class="prose">最后是流式用法，它让压缩和传输合成一步：tar -czf - -C /srv app | ssh db2 'cat &gt; /backup/app.tar.gz' 直接在远端落一个归档，本地不产生中间文件。这时管道里任何一段失败都可能被掩盖，所以要 set -o pipefail，或显式检查 PIPESTATUS。同理，zstd 也能直接接管道：tar -cf - -C /srv app | zstd -T0 -o /backup/app.tar.zst。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>压缩收益取决于数据的重复度：文本能到 15%–30%，jpg/mp4/已压缩包几乎压不动</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>gzip 快而通用、单线程；xz 最省空间但最慢；zstd 兼顾速度与压缩比且原生多线程；bzip2 今天基本不必默认选</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tar 的四个开关：-z gzip、-j bzip2、-J xz、--zstd zstd；要传参数用 -I 'zstd -T0 -19'</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>级别有边际递减：-9 相对 -6 常常只多压 1%–2% 却慢一倍；优先考虑多线程而不是最高级别</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>压缩后不能随机访问，从大归档里取一个小文件的代价是解压整条流</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>流式归档 tar -czf - dir | ssh host 'cat &gt; x' 要用 set -o pipefail 或检查 PIPESTATUS，别只看最后一个退出码</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E9%80%89%E5%9E%8B%E8%A6%81%E6%8C%89%E7%BA%A6%E6%9D%9F%E6%8E%92%E5%BA%8F%EF%BC%9A%E5%85%88%E7%9C%8B%E7%AA%97%E5%8F%A3%E5%A4%9F%E4%B8%8D%E5%A4%9F%E3%80%81%E5%86%8D%E7%9C%8B%20CPU%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%AF%8C%E4%BD%99%E3%80%81%E6%9C%80%E5%90%8E%E6%89%8D%E6%AF%94%E5%8E%8B%E7%BC%A9%E6%AF%94%E3%80%82%E5%8D%95%E7%BA%BF%E7%A8%8B%E7%AE%97%E6%B3%95%EF%BC%88gzip%2Fbzip2%2Fxz%20%E5%9C%A8%E4%B8%8D%E5%8A%A0%20-T%20%E6%97%B6%EF%BC%89%E5%9C%A8%E5%A4%9A%E6%A0%B8%E6%9C%BA%E5%99%A8%E4%B8%8A%E7%AD%89%E4%BA%8E%E5%8F%AA%E7%94%A8%E5%9B%9B%E5%88%86%E4%B9%8B%E4%B8%80%E7%9A%84%E6%9C%BA%E5%99%A8%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%B5%AA%E8%B4%B9%E3%80%82%E6%B3%A8%E6%84%8F%20-I%20'zstd%20-T0%20-3'%20%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%E4%B8%8D%E8%83%BD%E7%9C%81%EF%BC%8C%E5%90%A6%E5%88%99%20tar%20%E4%BC%9A%E6%8A%8A%20-T0%20%E5%BD%93%E6%88%90%E8%87%AA%E5%B7%B1%E7%9A%84%E9%80%89%E9%A1%B9%E5%8E%BB%E8%A7%A3%E6%9E%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">每天有 6G 日志要打包归档，机器 4 核、只给了 1 小时窗口，体积能省当然好但不是第一优先。选哪个？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82zstd%20%E5%8E%9F%E7%94%9F%E5%A4%9A%E7%BA%BF%E7%A8%8B%EF%BC%8C-T0%20%E7%94%A8%E6%BB%A1%204%20%E6%A0%B8%EF%BC%8C%E4%BD%8E%E7%BA%A7%20-3%20%E9%80%9F%E5%BA%A6%E6%8E%A5%E8%BF%91%20gzip%20%E8%80%8C%E5%8E%8B%E7%BC%A9%E6%AF%94%E6%9B%B4%E5%A5%BD%EF%BC%8C1%20%E5%B0%8F%E6%97%B6%E7%AA%97%E5%8F%A3%E7%BB%B0%E7%BB%B0%E6%9C%89%E4%BD%99%E3%80%82">
+        <span class="k">A</span>
+        <span>tar -I 'zstd -T0 -3' -cf /backup/logs.tar.zst -C /var/log app</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82bzip2%20%E5%8D%95%E7%BA%BF%E7%A8%8B%E4%B8%94%E6%85%A2%EF%BC%8C6G%20%E5%BE%88%E5%8F%AF%E8%83%BD%E5%8E%8B%E4%B8%8D%E8%BF%9B%E7%AA%97%E5%8F%A3%EF%BC%8C%E5%8E%8B%E7%BC%A9%E6%AF%94%E8%BF%98%E4%B8%8D%E6%AF%94%20zstd%20%E5%A5%BD%EF%BC%8C%E6%98%AF%E5%9B%9B%E4%B8%AA%E9%87%8C%E6%9C%80%E4%B8%8D%E5%88%92%E7%AE%97%E7%9A%84%E9%80%89%E6%8B%A9%E3%80%82">
+        <span class="k">B</span>
+        <span>tar -cjf /backup/logs.tar.bz2 -C /var/log app</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82xz%20%E7%9C%81%E7%A9%BA%E9%97%B4%EF%BC%8C%E4%BD%86%E5%8D%95%E7%BA%BF%E7%A8%8B%E5%8E%8B%E7%BC%A9%206G%20%E6%96%87%E6%9C%AC%E6%9E%81%E6%85%A2%EF%BC%8C-T0%20%E4%B9%9F%E8%A6%81%E6%8C%89%E5%9D%97%E5%B9%B6%E8%A1%8C%E3%80%81%E5%86%85%E5%AD%98%E5%8D%A0%E7%94%A8%E9%AB%98%EF%BC%8C%E6%97%A5%E6%9B%B4%E4%BB%BB%E5%8A%A1%E9%87%8C%E9%A3%8E%E9%99%A9%E6%9C%80%E5%A4%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>tar -cJf /backup/logs.tar.xz -C /var/log app</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%99%BD%E7%84%B6%E6%9C%80%E5%BF%AB%E6%9C%80%E7%9C%81%20CPU%EF%BC%8C%E4%BD%86%E6%97%A5%E6%9B%B4%206G%20%E5%BD%92%E6%A1%A3%E4%BC%9A%E8%AE%A9%E5%A4%87%E4%BB%BD%E7%9B%98%E5%BE%88%E5%BF%AB%E5%90%83%E6%BB%A1%EF%BC%8C%E8%BF%99%E9%87%8C%E6%98%8E%E6%98%8E%E6%9C%89%E6%9B%B4%E4%BC%98%E8%A7%A3%EF%BC%9A%E5%A4%9A%E7%BA%BF%E7%A8%8B%20zstd%20%E5%87%A0%E4%B9%8E%E4%B8%8D%E9%A2%9D%E5%A4%96%E8%8A%B1%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>tar -cf /backup/logs.tar -C /var/log app，一点不压</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="app.tar%20%E4%B8%8D%E5%9C%A8%E4%BA%86%E3%80%82gzip%20%E9%BB%98%E8%AE%A4%E7%94%9F%E6%88%90%20app.tar.gz%20%E5%B9%B6%E5%88%A0%E6%8E%89%E5%8E%9F%E6%96%87%E4%BB%B6%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%83%E7%9A%84%E8%AE%BE%E8%AE%A1%EF%BC%9B%E6%83%B3%E4%BF%9D%E7%95%99%E5%8E%9F%E4%BB%B6%E8%A6%81%E5%8A%A0%20-k%EF%BC%88keep%EF%BC%89%EF%BC%9Agzip%20-k%20app.tar%E3%80%82" data-explain="gzip%E3%80%81bzip2%E3%80%81xz%E3%80%81zstd%20%E9%BB%98%E8%AE%A4%E9%83%BD%E6%98%AF%E3%80%8C%E5%8E%8B%E7%BC%A9%E5%90%8E%E6%9B%BF%E6%8D%A2%E5%8E%9F%E6%96%87%E4%BB%B6%E3%80%8D%EF%BC%88zstd%20%E8%BF%98%E8%A6%81%E6%98%BE%E5%BC%8F%E5%8A%A0%20--rm%20%E6%89%8D%E5%88%A0%EF%BC%8C%E8%BF%99%E7%82%B9%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%88%AB%E8%AE%B0%E6%B7%B7%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E5%86%99%20gzip%20%E4%B9%8B%E5%90%8E%E5%8F%88%E5%8E%BB%E8%AF%BB%E5%8E%9F%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B0%B1%E4%BC%9A%E8%B8%A9%E7%A9%BA%E3%80%82%E8%A6%81%E8%A7%A3%E5%9B%9E%E6%9D%A5%E7%94%A8%20gzip%20-d%20app.tar.gz%20%E6%88%96%20gunzip%20app.tar.gz%EF%BC%8C%E5%90%8C%E6%A0%B7%E9%BB%98%E8%AE%A4%E4%BC%9A%E5%88%A0%E6%8E%89%20.gz%EF%BC%9B%E6%83%B3%E4%B8%8D%E8%A7%A3%E5%8E%8B%E7%9B%B4%E6%8E%A5%E7%9C%8B%E5%86%85%E5%AE%B9%E7%94%A8%20zcat%EF%BC%8C%E6%83%B3%E6%90%9C%E9%87%8C%E9%9D%A2%E7%94%A8%20zgrep%E3%80%82%E5%88%A4%E6%96%AD%E5%BD%93%E5%89%8D%E7%8A%B6%E6%80%81%E6%9C%80%E5%BF%AB%E7%9A%84%E5%8A%9E%E6%B3%95%E6%98%AF%20ls%20%E4%B8%80%E7%9C%BC%E6%89%A9%E5%B1%95%E5%90%8D%EF%BC%8C%E5%86%8D%20file%20%E7%A1%AE%E8%AE%A4%E5%86%85%E5%AE%B9%E6%A0%BC%E5%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行 gzip app.tar 之后，app.tar 还在吗？想两个都留着该怎么办？</div>
+  <pre class="ex-code"><code>$ ls -l app.tar
+$ gzip app.tar
+$ ls -l app.tar*</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>gzip 的默认行为是替换，不是并存</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-t%22%5D" data-explain="gzip%20-t%20%E6%8A%8A%E6%95%B4%E4%B8%AA%20gzip%20%E6%B5%81%E8%A7%A3%E4%B8%80%E9%81%8D%E3%80%81%E4%B8%A2%E6%8E%89%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%8F%AA%E6%8A%A5%20OK%20%E6%88%96%20CRC%20%E9%94%99%E8%AF%AF%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%BF%9B%E8%84%9A%E6%9C%AC%E3%80%82%E5%AE%83%E5%AF%B9%E3%80%8C%E6%96%87%E4%BB%B6%E8%A2%AB%E6%88%AA%E6%96%AD%E3%80%8D%E3%80%8C%E4%BC%A0%E8%BE%93%E6%97%B6%E5%B0%91%E4%BA%86%E5%87%A0%E8%A1%8C%E3%80%8D%E3%80%8C%E7%A3%81%E7%9B%98%E5%86%99%E4%BA%86%E5%9D%8F%E5%9D%97%E3%80%8D%E8%BF%99%E7%B1%BB%E6%8D%9F%E5%9D%8F%E5%BE%88%E6%95%8F%E6%84%9F%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BC%9A%E6%A0%A1%E9%AA%8C%E5%B0%BE%E9%83%A8%E8%AE%B0%E5%BD%95%E7%9A%84%20CRC32%20%E5%92%8C%E5%8E%9F%E5%A7%8B%E9%95%BF%E5%BA%A6%E3%80%82%E9%85%8D%E5%A5%97%E7%9A%84%E6%98%AF%20tar%20-tzf%20%E5%BD%92%E6%A1%A3%E5%90%8D%20%3E%20%2Fdev%2Fnull%EF%BC%8C%E4%B8%A4%E8%80%85%E4%B8%80%E8%B5%B7%E8%B7%91%E5%B0%B1%E8%A6%86%E7%9B%96%E4%BA%86%E5%8E%8B%E7%BC%A9%E5%B1%82%E5%92%8C%E5%BD%92%E6%A1%A3%E5%B1%82%EF%BC%9B%E5%86%8D%E9%85%8D%E5%90%88%20sha256sum%20%E6%AF%94%E5%AF%B9%EF%BC%8C%E6%89%8D%E7%AE%97%E5%AE%8C%E6%95%B4%E7%9A%84%E4%B8%89%E5%B1%82%E6%A0%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全选项：只测试归档的 gzip 层有没有损坏，不输出内容也不写文件。</div>
+  <pre class="ex-code"><code>$ gzip ____ /backup/app-20240520.tar.gz &amp;&amp; echo ok</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>test 的首字母</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="jpg%E3%80%81png%E3%80%81mp4%E3%80%81mp3%20%E6%9C%AC%E8%BA%AB%E5%B7%B2%E7%BB%8F%E6%98%AF%E5%8E%8B%E7%BC%A9%E6%A0%BC%E5%BC%8F%EF%BC%8C%E7%86%B5%E5%BE%88%E9%AB%98%EF%BC%8C%E5%86%8D%E5%8E%8B%E5%87%A0%E4%B9%8E%E5%8F%AA%E7%A2%B0%E5%88%B0%E5%AE%B9%E5%99%A8%E5%A4%B4%EF%BC%8C%E6%94%B6%E7%9B%8A%E5%9C%A8%201%25%20%E4%B8%8A%E4%B8%8B%EF%BC%8C%E6%97%B6%E9%97%B4%E5%8D%B4%E6%8C%89%E5%B0%8F%E6%97%B6%E7%AE%97%E3%80%82%E5%88%A4%E6%96%AD%E5%8A%A8%E4%BD%9C%E5%BA%94%E8%AF%A5%E5%9C%A8%E5%8E%8B%E7%BC%A9%E4%B9%8B%E5%89%8D%EF%BC%9Afile%20%E6%88%96%20find%20%E7%9C%8B%E4%B8%80%E4%B8%8B%E7%B1%BB%E5%9E%8B%E5%88%86%E5%B8%83%EF%BC%8C%E6%88%96%E7%94%A8%20du%20%E4%B8%8E%20%60tar%20-cf%60%20%E5%87%BA%E7%9A%84%E4%BD%93%E7%A7%AF%E5%AF%B9%E6%AF%94%EF%BC%8C%E5%85%88%E5%B0%8F%E8%8C%83%E5%9B%B4%E8%AF%95%E5%8E%8B%E3%80%82%E8%BF%99%E7%B1%BB%E6%95%B0%E6%8D%AE%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E3%80%8C%E4%B8%8D%E5%8E%8B%E3%80%8D%E6%88%96%E3%80%8C%E4%BD%8E%E7%BA%A7%E5%88%AB%E5%BF%AB%E9%80%9F%E5%8E%8B%E3%80%8D%EF%BC%88zstd%20-1%20%2F%20gzip%20-1%20%E9%80%9A%E5%B8%B8%E5%87%A0%E7%A7%92%EF%BC%89%EF%BC%8C%E6%8A%8A%20CPU%20%E7%9C%81%E7%BB%99%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%96%87%E6%9C%AC%E6%95%B0%E6%8D%AE%E3%80%82%E8%BF%99%E4%B9%9F%E6%8F%90%E7%A4%BA%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%A7%86%E9%A2%91%E7%9B%91%E6%8E%A7%E3%80%81%E8%AE%BE%E8%AE%A1%E7%B4%A0%E6%9D%90%E8%BF%99%E7%B1%BB%E5%BD%92%E6%A1%A3%EF%BC%8C%E7%93%B6%E9%A2%88%E6%98%AF%E7%A3%81%E7%9B%98%E5%B8%A6%E5%AE%BD%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8E%8B%E7%BC%A9%E7%AE%97%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人花三小时把全是图片和视频的 /srv/media 用 xz -9 压了一遍，只省了 1%。请改成合理的做法。</div>
+  <pre class="ex-code"><code>$ tar -cJf /backup/media.tar.xz -C /srv media
+$ du -sh /srv/media /backup/media.tar.xz</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>$ tar -cf /backup/media.tar -C /srv media
+$ tar -I 'zstd -T0 -1' -cf /backup/media.tar.zst -C /srv media</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E5%8E%8B%E7%BC%A9%E6%A0%BC%E5%BC%8F%E7%9A%84%E7%BB%93%E6%9E%84%E6%80%A7%E4%BB%A3%E4%BB%B7%EF%BC%9Agzip%20%E7%9A%84%20deflate%20%E6%B5%81%E6%B2%A1%E6%9C%89%E7%B4%A2%E5%BC%95%EF%BC%8C%E6%83%B3%E8%B7%B3%E5%88%B0%E4%B8%AD%E9%97%B4%E5%BF%85%E9%A1%BB%E5%85%88%E8%A7%A3%E5%88%B0%E4%B8%AD%E9%97%B4%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E5%8F%AA%E6%81%A2%E5%A4%8D%E4%B8%80%E4%B8%AA%E5%B0%8F%E6%96%87%E4%BB%B6%E3%80%8D%E8%BF%99%E7%B1%BB%E9%9C%80%E6%B1%82%E4%BC%9A%E8%AE%A9%E5%A4%A7%E5%BD%92%E6%A1%A3%E5%BE%88%E5%B0%B4%E5%B0%AC%E2%80%94%E2%80%94%E7%94%A8%E6%9C%AA%E5%8E%8B%E7%BC%A9%20tar%EF%BC%88%E5%8F%AF%20seek%EF%BC%89%E6%88%96%E5%9C%A8%E5%A4%87%E4%BB%BD%E6%97%B6%E5%B0%B1%E6%8C%89%E7%9B%AE%E5%BD%95%E6%8B%86%E6%88%90%E5%A4%9A%E4%B8%AA%E5%B0%8F%E5%BD%92%E6%A1%A3%EF%BC%8C%E6%81%A2%E5%A4%8D%E9%80%9F%E5%BA%A6%E4%BC%9A%E5%A5%BD%E5%BE%88%E5%A4%9A%E3%80%82%E7%90%86%E8%A7%A3%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E4%B9%9F%E5%B0%B1%E7%90%86%E8%A7%A3%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8B%E4%B8%80%E8%8A%82%E7%9A%84%20rsync%20%E7%9B%AE%E5%BD%95%E9%95%9C%E5%83%8F%E5%9C%A8%E6%97%A5%E5%B8%B8%E6%81%A2%E5%A4%8D%E9%87%8C%E6%9B%B4%E5%8F%97%E6%AC%A2%E8%BF%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个 40G 的 app.tar.gz 里，你只想恢复其中的 app/config.yml。下面哪个说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%8C%87%E5%AE%9A%E6%88%90%E5%91%98%E6%98%AF%E6%94%AF%E6%8C%81%E7%9A%84%EF%BC%8Ctar%20%E4%BC%9A%E8%B7%B3%E8%BF%87%E4%B8%8D%E5%8C%B9%E9%85%8D%E7%9A%84%E6%88%90%E5%91%98%E3%80%81%E4%BD%86%20gzip%20%E5%B1%82%E5%BF%85%E9%A1%BB%E9%A1%BA%E5%BA%8F%E6%B5%81%E8%BF%87%EF%BC%8C%E8%B6%8A%E9%9D%A0%E5%90%8E%E7%9A%84%E6%96%87%E4%BB%B6%E8%B6%8A%E8%B4%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>可以 tar -xzf app.tar.gz app/config.yml，但 tar 必须从流头解压到那个位置，等于付掉大部分解压时间</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82tar%20%E6%94%AF%E6%8C%81%E6%8C%87%E5%AE%9A%E6%88%90%E5%91%98%E8%B7%AF%E5%BE%84%E7%9B%B4%E6%8E%A5%E6%8A%BD%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%B8%8D%E7%94%A8%E5%85%A8%E9%87%8F%E8%90%BD%E7%9B%98%EF%BC%9B%E4%BB%A3%E4%BB%B7%E5%9C%A8%E8%A7%A3%E5%8E%8B%E6%97%B6%E9%97%B4%EF%BC%8C%E4%B8%8D%E5%9C%A8%E7%A3%81%E7%9B%98%E5%8D%A0%E7%94%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>必须先把整个 40G 归档解到磁盘，再找那个文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82tar%20%E5%AE%8C%E5%85%A8%E6%94%AF%E6%8C%81%E6%8C%89%E6%88%90%E5%91%98%E6%8F%90%E5%8F%96%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B2%A1%E6%9C%89%E9%9A%8F%E6%9C%BA%E8%AE%BF%E9%97%AE%E7%9A%84%E4%BC%98%E5%8A%BF%EF%BC%9B%E9%87%8D%E5%81%9A%E5%BD%92%E6%A1%A3%E4%B8%8D%E6%98%AF%E5%BF%85%E9%9C%80%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%A9%BA%E9%97%B4%E6%8D%A2%E6%97%B6%E9%97%B4%E7%9A%84%E5%8F%A6%E4%B8%80%E7%A7%8D%E5%8F%96%E8%88%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>压缩归档不支持只取一个文件，只能重做一份不压缩的</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E4%B8%A4%E6%9D%A1%E8%B7%AF%E9%83%BD%E8%A6%81%E6%8A%8A%E6%95%B4%E6%9D%A1%E6%B5%81%E8%A7%A3%E4%B8%80%E9%81%8D%EF%BC%8C%E5%85%88%E8%90%BD%E7%9B%98%2040G%20%E5%86%8D%E8%A7%A3%E5%8E%8B%E5%8F%8D%E8%80%8C%E5%A4%9A%E8%8A%B1%E7%A3%81%E7%9B%98%20I%2FO%EF%BC%8C%E5%9C%A8%E7%A9%BA%E9%97%B4%E7%B4%A7%E5%BC%A0%E6%97%B6%E8%BF%98%E5%8F%AF%E8%83%BD%E6%8A%8A%E7%9B%98%E5%86%99%E6%BB%A1%E3%80%82">
+        <span class="k">D</span>
+        <span>用 gzip -d 解开再 tar -x，肯定比 tar -xzf 快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>rsync：增量、尾部斜杠与 --delete 的破坏力</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>第一次同步、第二次同步（几乎不传数据）、以及先用 -n 演练一次 --delete 会删什么</span></div>
+    <pre class="code"><code>$ rsync -av /srv/app/ /backup/snap/2024-05-20/
+$ rsync -av /srv/app/ /backup/snap/2024-05-21/
+$ rsync -avn --delete /srv/app/ /backup/snap/before-delete/
+$ du -sh /backup/snap</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>sending incremental file list
+./
+config.yml
+bin/run.sh
+logs/app.log
+
+sent 4,182,113 bytes  received 92 bytes  2,788,136.67 bytes/sec
+total size is 6,102,904  speedup is 1.46
+
+sending incremental file list
+./
+
+sent 1,204 bytes  received 12 bytes  2,432.00 bytes/sec
+total size is 6,102,904  speedup is 5068.86
+
+sending incremental file list
+./
+deleting logs/old-2024-04.log
+
+sent 3,102 bytes  received 62 bytes  6,328.00 bytes/sec
+total size is 6,102,904  speedup is 1966.91
+
+9.1M	/backup/snap</code></div>
+  </div></div>
+  
+  <p class="prose">rsync 解决的是「只搬差异」这件事：它把源和目标各扫一遍，逐文件比较，只传不一样的部分，还能中途续传、在传输中做压缩。它的默认判据非常朴素——大小相同并且修改时间（秒级）相同，就认为这个文件没变，跳过。注意它拿文件内容做过比较这件事根本不存在，除非你加 -c。</p>
+    <p class="prose">-c（--checksum）会让 rsync 对每个文件算一遍校验和再比，代价是两边所有文件都要完整读一遍，慢一个量级甚至更多，换来的是「内容一致就绝对不传」。它有用的场景很具体：文件时间戳不可靠（被 tar 解出来的、被 touch -d 改过的、从别的系统 rsync 过来的），或者你怀疑有同大小同时间但内容不同的文件。日常备份用默认的 size+mtime 就够了，而且正因为 mtime 参与判断，rsync 必须配 -t（-a 里已经含了），否则时间戳没保住，下次就会全量重传。</p>
+    <p class="prose">尾部斜杠是 rsync 最容易出事的地方，只有一条规则要背：源路径末尾带 / 表示「把里面的内容放进目标」，不带 / 表示「把这个目录本身放进目标」。rsync -a /srv/app/ /backup/x/ 得到 /backup/x/config.yml；rsync -a /srv/app /backup/x/ 得到 /backup/x/app/config.yml。目标路径带不带 / 无所谓。这条差异在脚本里尤其危险：你以为是同步内容，结果多套了一层目录，第二天恢复时到处找不到文件。</p>
+    <p class="prose">-a 是 rsync 最常用的预设，它等于 -rlptgoD（递归、保留软链接、权限、时间、属组、属主、设备与特殊文件）。但它不含 ACL 和扩展属性，要 -A 和 -X；硬链接要 -H。从服务器搬用户家目录、或者有 SELinux 标签要保住的，这几项就得补齐。另外 -v 会逐文件刷屏，脚本里更合适的是 -h --info=progress2 或干脆重定向到日志。本地备份不需要 -z（压缩只省带宽、不省 CPU，反而多花 CPU）；跨网络时 -z 有用，但在快网络上不加压缩可能更快。</p>
+    <p class="prose">--delete 是让目标变成源的精确镜像：源里没有的，目标里就删掉。它的三个典型事故场景几乎每年都在重演：一是源挂着的那块盘没挂上，源变成空目录，--delete 于是把备份清空；二是方向写反，rsync -a --delete 备份目录/ 数据目录/，把线上数据删成备份的样子；三是加了 --delete-excluded，把本来 --exclude 排除掉的文件也从目标删了。护栏有四个：先跑 --dry-run（-n）看会删什么、加 --max-delete=N 限制一次最多删多少、用 --backup --backup-dir=被删目录 把要删的先移走而不是真删、脚本里先 mountpoint -q 确认源在不在。</p>
+    <p class="prose">--link-dest 是增量备份的经典答案。rsync -a --link-dest=/backup/snap/prev /data/ /backup/snap/new/ 会让「没变的文件」在 new 里变成指向 prev 的硬链接，「变了的文件」才是新数据。结果是：每一层都是完整可用的镜像（恢复不用回放顺序），但磁盘只多占变化量。du -sh 各层都接近完整大小，而 du -sh 整个 /backup/snap 只有一份多一点点——这就是硬链接在起作用。rsnapshot、macOS 的 Time Machine 本地快照都是这个思路。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>rsync 默认判据是「大小 + 修改时间（秒级）」相同就跳过，完全不比内容；要严格比就用 -c，代价是两边全量读一遍</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>时间戳参与判断，所以必须保住 mtime（-a 里含 -t），否则下次会全量重传</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>尾部斜杠：src/ 同步内容，src 同步目录本身；目标路径的斜杠无所谓</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-a = -rlptgoD，不含 ACL / xattr / 硬链接，跨机搬家目录要补 -A -X -H</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>--delete 的三大事故：源盘没挂上空目录、方向写反、--delete-excluded；护栏是 -n 演练 + --max-delete + --backup-dir + mountpoint 检查</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>--link-dest 让每层快照都是完整镜像、只多占变化量，恢复不需要按顺序回放</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E4%B8%8D%E4%BC%9A%E5%86%8D%E4%BC%A0%E9%82%A3%204.1M%E3%80%82%E7%AC%AC%E4%BA%8C%E6%AC%A1%E5%8F%AA%E4%BC%9A%E4%BC%A0%E5%87%A0%E7%99%BE%E5%88%B0%E4%B8%80%E4%B8%A4%E5%8D%83%E5%AD%97%E8%8A%82%EF%BC%88%E7%9B%AE%E5%BD%95%E9%A1%B9%E7%9A%84%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%89%EF%BC%8C%E8%BE%93%E5%87%BA%E9%87%8C%20sent%201%2Cxxx%20bytes%EF%BC%8Cspeedup%20%E6%98%AF%E4%B8%AA%E5%BE%88%E5%A4%A7%E7%9A%84%E6%95%B0%EF%BC%8C%E6%96%87%E4%BB%B6%E6%B8%85%E5%8D%95%E9%87%8C%E5%8F%AA%E6%9C%89%20.%2F%20%E6%B2%A1%E6%9C%89%E5%85%B7%E4%BD%93%E6%96%87%E4%BB%B6%E3%80%82" data-explain="%E7%AC%AC%E4%BA%8C%E6%AC%A1%E8%BF%90%E8%A1%8C%E6%97%B6%E6%AF%8F%E4%B8%AA%E6%96%87%E4%BB%B6%E5%9C%A8%E4%B8%A4%E8%BE%B9%E5%A4%A7%E5%B0%8F%E7%9B%B8%E5%90%8C%E3%80%81mtime%20%E7%9B%B8%E5%90%8C%EF%BC%8Crsync%20%E7%9B%B4%E6%8E%A5%E5%88%A4%E5%AE%9A%E3%80%8C%E4%B8%8D%E7%94%A8%E4%BC%A0%E3%80%8D%EF%BC%8C%E5%8F%AA%E5%9C%A8%E7%9B%AE%E5%BD%95%E5%B1%82%E5%81%9A%E5%85%83%E6%95%B0%E6%8D%AE%E5%90%8C%E6%AD%A5%EF%BC%8C%E6%89%80%E4%BB%A5%20sent%20%E5%BE%88%E5%B0%8F%E3%80%81speedup%20%E5%BE%88%E5%A4%A7%EF%BC%88speedup%20%3D%20%E6%80%BB%E5%A4%A7%E5%B0%8F%20%2F%20%E5%AE%9E%E4%BC%A0%E9%87%8F%EF%BC%89%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%20mtime%20%E5%BE%88%E9%87%8D%E8%A6%81%EF%BC%9A%E5%A6%82%E6%9E%9C%E4%BD%A0%E6%94%B9%E6%88%90%20rsync%20-r%EF%BC%88%E4%B8%8D%E5%B8%A6%20-t%EF%BC%89%E5%90%8C%E6%AD%A5%EF%BC%8C%E7%9B%AE%E6%A0%87%E6%96%87%E4%BB%B6%E7%9A%84%20mtime%20%E4%BC%9A%E5%8F%98%E6%88%90%E5%BD%93%E5%89%8D%E6%97%B6%E9%97%B4%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AC%A1%E5%B0%B1%E5%85%A8%E9%83%BD%E4%B8%8D%E5%8C%B9%E9%85%8D%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%AF%8F%E6%AC%A1%E5%85%A8%E9%87%8F%E3%80%82%E6%83%B3%E9%AA%8C%E8%AF%81%E3%80%8C%E7%9C%9F%E7%9A%84%E6%B2%A1%E4%BC%A0%E6%95%B0%E6%8D%AE%E3%80%8D%E7%9C%8B%20speedup%20%E5%92%8C%20sent%EF%BC%8C%E6%83%B3%E5%BC%BA%E5%88%B6%E6%8C%89%E5%86%85%E5%AE%B9%E6%AF%94%E5%B0%B1%E5%8A%A0%20-c%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">刚同步完一遍，什么都没改动，立刻再跑一次同样的 rsync -av。它还会传那 4.1M 吗？</div>
+  <pre class="ex-code"><code>$ rsync -av /srv/app/ /backup/snap/2024-05-21/
+$ rsync -av /srv/app/ /backup/snap/2024-05-21/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rsync 比的是大小和修改时间，不是内容</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="dry-run%20%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E5%AE%83%E7%94%A8%E5%90%8C%E4%B8%80%E5%A5%97%E5%8F%82%E6%95%B0%E3%80%81%E5%90%8C%E4%B8%80%E6%9D%A1%E4%BB%A3%E7%A0%81%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%81%9A%E5%8A%A8%E4%BD%9C%EF%BC%8C%E6%89%80%E4%BB%A5%E6%BC%94%E7%BB%83%E7%9C%8B%E5%88%B0%E7%9A%84%E5%B0%B1%E6%98%AF%E7%9C%9F%E5%AE%9E%E8%A1%8C%E4%B8%BA%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%80%E5%AE%9A%E8%A6%81%E3%80%8C%E5%90%8C%E4%B8%80%E7%BB%84%E5%8F%82%E6%95%B0%E3%80%8D%EF%BC%9A%E5%BE%88%E5%A4%9A%E4%BA%BA%E7%94%A8%20-n%20--delete%20%E6%BC%94%E7%BB%83%E6%97%B6%E5%BF%98%E4%BA%86%E6%8A%8A%20--exclude%20%E4%B8%80%E8%B5%B7%E5%B8%A6%E4%B8%8A%EF%BC%8C%E7%9C%9F%E8%B7%91%E6%97%B6%E6%8E%92%E9%99%A4%E9%A1%B9%E4%B8%80%E5%8F%98%EF%BC%8C%E5%88%A0%E9%99%A4%E5%88%97%E8%A1%A8%E5%B0%B1%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E4%BA%86%E3%80%82%E5%86%8D%E9%85%8D%E4%B8%80%E4%B8%AA%20--max-delete%3D100%EF%BC%8C%E5%8D%B3%E4%BD%BF%E5%88%A4%E6%96%AD%E5%A4%B1%E8%AF%AF%EF%BC%8C%E4%B9%9F%E5%8F%AA%E4%BC%9A%E5%9C%A8%E5%88%A0%E5%88%B0%20100%20%E4%B8%AA%E6%96%87%E4%BB%B6%E6%97%B6%E5%81%9C%E4%B8%8B%E5%B9%B6%E6%8A%A5%E9%94%99%EF%BC%8C%E7%95%99%E4%B8%8B%E6%8A%A2%E6%95%91%E7%A9%BA%E9%97%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要给一份重要备份加 --delete 同步，动真格之前必须先做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82dry-run%20%E7%94%A8%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E7%9A%84%E5%8F%82%E6%95%B0%E8%B7%91%E4%B8%80%E9%81%8D%EF%BC%8C%E8%BE%93%E5%87%BA%20deleting%20%E8%A1%8C%E5%B0%B1%E6%98%AF%E7%9C%9F%E4%BC%9A%E5%88%A0%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%9B%E5%90%8C%E6%97%B6%E7%94%A8%20mountpoint%20-q%20%E6%88%96%20df%20%E7%A1%AE%E8%AE%A4%E6%BA%90%E6%98%AF%E9%82%A3%E5%9D%97%E7%9B%98%E8%80%8C%E4%B8%8D%E6%98%AF%E7%A9%BA%E7%9B%AE%E5%BD%95%E3%80%82">
+        <span class="k">A</span>
+        <span>先跑 rsync -avn --delete 同一组参数（-n 是 dry-run），逐行看会删哪些文件，并确认源挂载点在</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82--delete%20%E6%98%AF%E4%B8%8D%E5%8F%AF%E9%80%86%E7%9A%84%E5%88%A0%E9%99%A4%EF%BC%8C%E7%AD%89%E6%97%A5%E5%BF%97%E6%8A%A5%E9%94%99%E6%97%B6%E6%96%87%E4%BB%B6%E5%B7%B2%E7%BB%8F%E6%B2%A1%E4%BA%86%EF%BC%9B%E5%AE%9A%E6%97%B6%E4%BB%BB%E5%8A%A1%E9%87%8C%E6%9B%B4%E8%A6%81%E5%85%88%E6%BC%94%E7%BB%83%E3%80%81%E5%8A%A0%20--max-delete%20%E9%99%90%E5%88%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>直接把 --delete 加进 cron，出了问题再看日志</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-z%20%E5%8F%AA%E5%BD%B1%E5%93%8D%E4%BC%A0%E8%BE%93%E5%8E%8B%E7%BC%A9%EF%BC%8C%E5%92%8C%E5%88%A0%E9%99%A4%E8%AF%AD%E4%B9%89%E6%97%A0%E5%85%B3%EF%BC%9B%E5%AE%83%E6%97%A2%E4%B8%8D%E4%BC%9A%E6%9B%B4%E5%AE%89%E5%85%A8%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%9B%B4%E5%8D%B1%E9%99%A9%EF%BC%8C%E5%B1%9E%E4%BA%8E%E7%AD%94%E9%94%99%E6%96%B9%E5%90%91%E3%80%82">
+        <span class="k">C</span>
+        <span>加 -z 让删除传得更快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82rsync%20%E8%8B%A5%E4%BB%A5%20root%20%E8%BF%90%E8%A1%8C%E7%85%A7%E6%A0%B7%E8%83%BD%E5%88%A0%EF%BC%8C%E6%9D%83%E9%99%90%E4%BD%8D%E6%8C%A1%E4%B8%8D%E4%BD%8F%EF%BC%9B%E8%80%8C%E4%B8%94%E5%AE%83%E4%BC%9A%E8%AE%A9%E5%90%8C%E6%AD%A5%E6%9C%AC%E8%BA%AB%E5%A4%B1%E8%B4%A5%EF%BC%8C%E5%88%B6%E9%80%A0%E6%96%B0%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>先把目标目录 chmod 555 防止误删</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--link-dest%22%5D" data-explain="--link-dest%20%E6%8E%A5%E5%8F%97%E4%B8%80%E4%B8%AA%E5%B7%B2%E6%9C%89%E7%9A%84%E7%9B%AE%E5%BD%95%E4%BD%9C%E4%B8%BA%E5%8F%82%E7%85%A7%EF%BC%9A%E7%9B%AE%E6%A0%87%E7%AB%AF%E5%87%A1%E6%98%AF%E4%B8%8E%E5%8F%82%E7%85%A7%E7%9B%AE%E5%BD%95%E9%87%8C%E5%90%8C%E5%90%8D%E5%90%8C%E5%A4%A7%E5%B0%8F%E5%90%8C%20mtime%20%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E9%83%BD%E5%81%9A%E6%88%90%E6%8C%87%E5%90%91%E5%8F%82%E7%85%A7%E6%96%87%E4%BB%B6%E7%9A%84%E7%A1%AC%E9%93%BE%E6%8E%A5%EF%BC%9B%E5%89%A9%E4%B8%8B%E7%9A%84%E6%89%8D%E4%BB%8E%E6%BA%90%E5%A4%8D%E5%88%B6%E3%80%82%E6%89%80%E4%BB%A5%20inc-01%20%E6%98%AF%E4%B8%80%E4%BB%BD%E3%80%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%AE%8C%E6%95%B4%E3%80%81%E5%AE%9E%E9%99%85%E5%8F%AA%E5%A4%9A%E5%8D%A0%E5%8F%98%E5%8C%96%E9%87%8F%E3%80%8D%E7%9A%84%E5%BF%AB%E7%85%A7%E3%80%82%E6%81%A2%E5%A4%8D%E6%97%B6%E7%9B%B4%E6%8E%A5%20rsync%20-a%20%2Fbackup%2Fsnap%2Finc-01%2F%20%E5%88%B0%E7%9B%AE%E6%A0%87%E7%9B%AE%E5%BD%95%E5%8D%B3%E5%8F%AF%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E5%85%88%E6%81%A2%E5%A4%8D%20full%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E5%AE%83%E6%AF%94%20tar%20%E8%A1%A5%E4%B8%81%E9%93%BE%E7%9C%81%E5%BF%83%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82%E6%B3%A8%E6%84%8F%E5%8F%82%E7%85%A7%E8%B7%AF%E5%BE%84%E8%A6%81%E5%86%99%E6%88%90%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E6%88%96%E8%80%85%E7%9B%B8%E5%AF%B9%E7%9B%AE%E6%A0%87%E7%9B%AE%E5%BD%95%E7%9A%84%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%86%99%E9%94%99%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E4%BC%9A%E9%80%80%E5%8C%96%E6%88%90%E5%85%A8%E9%87%8F%E5%A4%8D%E5%88%B6%EF%BC%8C%E7%94%A8%20du%20-sh%20%E4%B8%80%E9%AA%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E6%9C%89%E6%B2%A1%E6%9C%89%E7%94%9F%E6%95%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全选项：让这次增量快照里没变的文件以硬链接指向上一层的文件，从而只占变化量。</div>
+  <pre class="ex-code"><code>$ rsync -a ____=/backup/snap/full /srv/app/ /backup/snap/inc-01/</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>link 加 dest，用两个短横线开头</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%BA%8B%E6%95%85%E9%93%BE%E6%98%AF%E8%BF%99%E6%A0%B7%E7%9A%84%EF%BC%9A%2Fdata%20%E7%9A%84%E7%9B%98%E6%B2%A1%E6%8C%82%E4%B8%8A%EF%BC%8C%2Fdata%20%E9%80%80%E5%9B%9E%E6%88%90%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E4%B8%8A%E4%B8%80%E4%B8%AA%E7%A9%BA%E7%9B%AE%E5%BD%95%EF%BC%8Crsync%20%E8%AE%A4%E4%B8%BA%E3%80%8C%E6%BA%90%E9%87%8C%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%8D%EF%BC%8C--delete%20%E4%BA%8E%E6%98%AF%E6%8A%8A%20%2Fmnt%2Fbackup%2Fdata%2F%20%E9%87%8C%E7%9A%84%E4%B8%80%E5%88%87%E5%88%A0%E9%99%A4%E2%80%94%E2%80%94%E5%A4%87%E4%BB%BD%E7%9B%98%E5%8F%98%E6%88%90%E4%BA%86%E6%9C%80%E6%96%B0%E7%8A%B6%E6%80%81%EF%BC%8C%E4%B9%9F%E5%8F%98%E6%88%90%E4%BA%86%E7%A9%BA%E3%80%82%E6%8A%A4%E6%A0%8F%E8%A6%81%E5%8F%A0%E4%B8%89%E5%B1%82%EF%BC%9A%E7%AC%AC%E4%B8%80%E6%AD%A5%20mountpoint%20-q%20%2Fdata%20%E5%88%A4%E6%96%AD%E6%BA%90%E6%98%AF%E4%B8%8D%E6%98%AF%E7%9C%9F%E7%9A%84%E9%82%A3%E5%9D%97%E7%9B%98%EF%BC%88%E5%9C%A8%E4%B8%8D%E5%9C%A8%E3%80%81%E7%A9%BA%E4%B8%8D%E7%A9%BA%E9%83%BD%E4%B8%8D%E8%83%BD%E9%9D%A0%E7%8C%9C%EF%BC%89%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%AD%A5%20--max-delete%3D100%20%E8%AE%A9%E5%AE%83%E5%9C%A8%E5%88%A0%E8%B6%85%E8%BF%87%20100%20%E4%B8%AA%E6%96%87%E4%BB%B6%E6%97%B6%E6%8A%A5%E9%94%99%E4%B8%AD%E6%AD%A2%EF%BC%8C%E4%B8%8D%E8%87%B3%E4%BA%8E%E4%B8%80%E6%AC%A1%E5%88%A0%E5%B9%B2%E5%87%80%EF%BC%9B%E7%AC%AC%E4%B8%89%E6%AD%A5%20--backup%20--backup-dir%20%E6%8A%8A%E8%A2%AB%E5%88%A0%E7%9A%84%E6%96%87%E4%BB%B6%E7%A7%BB%E5%88%B0%E4%B8%80%E4%B8%AA%E5%B8%A6%E6%97%A5%E6%9C%9F%E7%9A%84%20trash%20%E7%9B%AE%E5%BD%95%EF%BC%8C%E5%8D%B3%E4%BD%BF%E5%88%A4%E6%96%AD%E9%94%99%E4%BA%86%E4%B9%9F%E8%BF%98%E8%83%BD%E6%8D%9E%E5%9B%9E%E6%9D%A5%E3%80%82%E6%BC%94%E7%BB%83%E6%B0%B8%E8%BF%9C%E7%94%A8%20-n%20%E5%85%88%E8%B7%91%E4%B8%80%E9%81%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条 cron 里的备份把整份备份删光了（/data 那天没挂上，源变成了空目录）。请改成能挡住这种情况的写法。</div>
+  <pre class="ex-code"><code># cron: 0 3 * * *
+$ rsync -a --delete /data/ /mnt/backup/data/</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>$ mountpoint -q /data || { echo &quot;源未挂载，放弃备份&quot; &gt;&amp;2; exit 1; }
+$ rsync -a --delete --max-delete=100 --backup --backup-dir=/mnt/backup/trash/$(date +%F) /data/ /mnt/backup/data/</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%8A%8A%20app%20%E7%9A%84%E5%86%85%E5%AE%B9%E6%94%BE%E8%BF%9B%E4%BA%86%20%2Fbackup%2Fx%EF%BC%88%E5%BE%97%E5%88%B0%20%2Fbackup%2Fx%2Fconfig.yml%EF%BC%89%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%8A%8A%20app%20%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E6%9C%AC%E8%BA%AB%E6%94%BE%E8%BF%9B%E4%BA%86%20%2Fbackup%2Fx%EF%BC%88%E5%BE%97%E5%88%B0%20%2Fbackup%2Fx%2Fapp%2Fconfig.yml%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%20%2Fbackup%2Fx%20%E4%B8%8B%E4%BC%9A%E5%90%8C%E6%97%B6%E5%87%BA%E7%8E%B0%20config.yml%E3%80%81bin%E3%80%81logs%20%E5%92%8C%20app%20%E4%B8%80%E4%BB%BD%E3%80%82" data-explain="%E8%BF%99%E6%98%AF%20rsync%20%E5%94%AF%E4%B8%80%E5%BF%85%E9%A1%BB%E8%83%8C%E4%B8%8B%E6%9D%A5%E7%9A%84%E8%AF%AD%E4%B9%89%EF%BC%8C%E5%85%B6%E5%AE%83%E9%83%BD%E5%8F%AF%E4%BB%A5%E6%9F%A5%E6%96%87%E6%A1%A3%E3%80%82%E5%88%A4%E6%96%AD%E6%96%B9%E6%B3%95%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E6%8A%8A%E6%BA%90%E8%B7%AF%E5%BE%84%E6%83%B3%E6%88%90%E4%B8%80%E5%8F%A5%20cp%20%E2%80%94%E2%80%94%20cp%20-a%20%2Fsrv%2Fapp%2F.%20%2Fbackup%2Fx%2F%20%E7%9B%B8%E5%BD%93%E4%BA%8E%E5%B8%A6%E6%96%9C%E6%9D%A0%EF%BC%8Ccp%20-a%20%2Fsrv%2Fapp%20%2Fbackup%2Fx%2F%20%E7%9B%B8%E5%BD%93%E4%BA%8E%E4%B8%8D%E5%B8%A6%E3%80%82%E5%AE%9E%E9%99%85%E5%BD%B1%E5%93%8D%E6%9C%80%E5%A4%A7%E7%9A%84%E5%9C%BA%E5%90%88%E6%98%AF%E8%84%9A%E6%9C%AC%EF%BC%9A%E5%A4%87%E4%BB%BD%E8%84%9A%E6%9C%AC%E7%BA%A6%E5%AE%9A%E3%80%8C%E7%9B%AE%E6%A0%87%E5%BF%AB%E7%85%A7%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9B%B4%E6%8E%A5%E6%98%AF%E6%95%B0%E6%8D%AE%E5%86%85%E5%AE%B9%E3%80%8D%EF%BC%8C%E9%82%A3%E5%B0%B1%E5%BF%85%E9%A1%BB%E5%86%99%20src%2F%EF%BC%9B%E4%B8%80%E6%97%A6%E6%BC%8F%E4%BA%86%E6%96%9C%E6%9D%A0%EF%BC%8C%E6%81%A2%E5%A4%8D%E6%97%B6%E6%95%B0%E6%8D%AE%E4%BC%9A%E6%AF%94%E9%A2%84%E6%9C%9F%E6%B7%B1%E4%B8%80%E5%B1%82%EF%BC%8C%E8%80%8C%E5%A4%87%E4%BB%BD%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%AE%8C%E5%85%A8%E6%88%90%E5%8A%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两条命令只差源路径末尾的一个斜杠，结果有什么不同？</div>
+  <pre class="ex-code"><code>$ rsync -a /srv/app/ /backup/x/
+$ rsync -a /srv/app /backup/x/
+$ find /backup/x -maxdepth 2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>带斜杠是「里面的东西」，不带斜杠是「这个目录」</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>全量 + 增量 + 保留期：把备份变成策略</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>硬链接增量：两层各自 6.1M，合起来只占 6.3M；再看保留期要清掉哪一层</span></div>
+    <pre class="code"><code>$ ls /backup/snap
+$ rsync -a --link-dest=/backup/snap/2024-05-20 /srv/app/ /backup/snap/2024-05-21/
+$ du -sh /backup/snap/2024-05-20 /backup/snap/2024-05-21 /backup/snap
+$ find /backup/snap -maxdepth 1 -mindepth 1 -type d -name '20*' -mtime +30 -print</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>2024-05-19  2024-05-20  2024-05-21
+
+6.1M	/backup/snap/2024-05-20
+6.1M	/backup/snap/2024-05-21
+6.3M	/backup/snap
+
+/backup/snap/2024-05-19</code></div>
+  </div></div>
+  
+  <p class="prose">备份不是一条命令，是一套策略：多久做一次、保留多久、出事时怎么恢复。这三件事里最容易漏掉的是第三个。全量备份完整但慢、占空间；增量快、省空间，但恢复要按顺序回放；差异备份则介于两者之间。工程上的常见组合是「周期性全量 + 频繁增量 + 保留期轮换」，具体到 cron 就是每周日全量、周一到周六每日增量。</p>
+    <p class="prose">增量有两种完全不同的形态，务必分清。第一种是补丁链：tar -g snar -czf inc.tar.gz 只记录自上次以来新增或修改的文件，恢复时必须先全量、再按时间顺序一个个叠加，中间任何一层坏了，后面的层就恢复不完整。第二种是硬链接快照：rsync -a --link-dest=上一层 ... 每一层都是完整镜像，恢复时随便挑一层就行，校验也独立。前者适合搬到离线介质、体积最小；后者适合天天跑、恢复要快。选哪种取决于你更怕「介质不够用」还是更怕「恢复时被一层坏归档卡住」。</p>
+    <p class="prose">保留期别只写「删掉 30 天前的」。真实需求通常是分层的：最近 7 天每天一份、最近 4 周每周留一份、最近 12 个月每月留一份，再加上一年一份的归档。实现上最省事的是「按命名规则 + find -mtime 清理」，命名统一成 2024-05-20 或 20240520 这样的可排序格式（sort 之后时间顺序就是字符串顺序）。清理的三条硬规则：绝不删最新一层、删前先 -print 或 -n 演练、删除动作只在备份根目录的 snap 子目录内执行，且用 -- 把路径保护起来。</p>
+    <p class="prose">一致性是专业和业余的分水岭。正在被写入的文件拷出来可能是半截的，数据库尤其不能直接拷数据文件。正确做法是先让它自己导出一致快照：mysqldump --single-transaction、pg_dump、sqlite3 .backup，然后把导出文件纳入备份；文件系统层面则用 LVM 快照或 btrfs/zfs 快照，在快照上再做 rsync。tar 备份线上目录时常见 file changed as we read it 警告（退出码 1），它的意思正是「我读到一半文件被改了」，说明你的备份点并不严格一致。</p>
+    <p class="prose">最后是验证，也是绝大多数「备份事故」的真正原因：备份一直成功，恢复那天才发现不可用。要验证三件事——完整性（sha256sum 清单能 -c 通过、gzip -t 通过）、可恢复性（定期真的恢复到另一个目录或另一台机器，并比对哈希与文件数）、可感知性（失败必须告警，脚本退出码要有人看，否则连续 30 天失败也没人知道）。行业里的 3-2-1 原则（3 份副本、2 种介质、1 份异地）解决的是「同一块盘坏了全没了」这一类问题；RAID 和快照都不算备份，它们跟着同一套硬件和同一份文件系统一起坏。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>备份策略三要素：多久一次、保留多久、怎么恢复；缺了第三条就只是「有文件」</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>tar -g 是补丁链，必须按全量 → 增量顺序回放；rsync --link-dest 每层是完整镜像，任选一层即可恢复</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>保留期分层轮换：7 日 + 4 周 + 12 月；命名用可排序日期，清理用 find -mtime 且先 -print 演练</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一致性靠应用自己导出（mysqldump/pg_dump）或文件系统快照；tar 报 file changed as we read it 说明备份点不一致</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>验证三件事：完整性校验、恢复演练、失败告警；没演练过的备份等于没有备份</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>3-2-1 原则：3 份副本、2 种介质、1 份异地；RAID 与快照都不是备份</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%A1%A5%E4%B8%81%E9%93%BE%E7%9A%84%E6%9C%AC%E8%B4%A8%E6%98%AF%E3%80%8C%E5%85%A8%E9%87%8F%20%2B%20%E4%B8%80%E4%B8%B2%E7%9B%B8%E5%AF%B9%E5%B7%AE%E5%BC%82%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E9%A1%BA%E5%BA%8F%E5%B0%B1%E6%98%AF%E8%AF%AD%E4%B9%89%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E5%B1%82%E7%BC%BA%E5%A4%B1%E9%83%BD%E4%B8%8D%E5%8F%AF%E6%81%A2%E5%A4%8D%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A1%A5%E4%B8%81%E9%93%BE%E8%A6%81%E9%A2%9D%E5%A4%96%E8%AE%B0%E4%B8%80%E4%BB%BD%E6%B8%85%E5%8D%95%EF%BC%9A%E6%AF%8F%E5%B1%82%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%81%E5%87%A0%E5%8F%B7%E5%88%B0%E5%87%A0%E5%8F%B7%E3%80%81md5%20%E6%98%AF%E5%A4%9A%E5%B0%91%EF%BC%8C%E6%81%A2%E5%A4%8D%E5%89%8D%E5%85%88%E6%A0%B8%E5%AF%B9%E3%80%82%E7%9B%B8%E6%AF%94%E4%B9%8B%E4%B8%8B%20--link-dest%20%E5%BF%AB%E7%85%A7%E6%AF%8F%E5%B1%82%E9%83%BD%E8%87%AA%E6%B4%BD%EF%BC%8C%E6%81%A2%E5%A4%8D%E9%80%BB%E8%BE%91%E7%AE%80%E5%8D%95%E5%BE%97%E5%A4%9A%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E7%9C%81%E7%A9%BA%E9%97%B4%E3%80%8D%E5%92%8C%E3%80%8C%E6%81%A2%E5%A4%8D%E7%9C%81%E5%BF%83%E3%80%8D%E4%B9%8B%E9%97%B4%E7%9A%84%E5%8F%96%E8%88%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 tar -g 做的补丁链备份，要恢复到「三天前的状态」（全量 + 第 1、2 天增量，第 3 天的不算），正确顺序是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%A1%A5%E4%B8%81%E9%93%BE%E6%98%AF%E4%B8%8D%E5%8F%AF%E8%B7%B3%E8%BF%87%E7%9A%84%EF%BC%8C%E6%AF%8F%E4%B8%80%E5%B1%82%E5%8F%AA%E8%AE%B0%E5%BD%95%E7%9B%B8%E5%AF%B9%E4%B8%8A%E4%B8%80%E5%B1%82%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%8C%E5%BF%85%E9%A1%BB%E4%BB%8E%E5%85%A8%E9%87%8F%E6%89%93%E5%BA%95%E5%90%8E%E9%80%90%E5%B1%82%E5%8F%A0%E5%8A%A0%E3%80%82">
+        <span class="k">A</span>
+        <span>先恢复最新全量，再按时间顺序恢复第 1 天、第 2 天的增量</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%A2%9E%E9%87%8F%E5%8F%AA%E8%AE%B0%E5%BD%95%E7%9B%B8%E5%AF%B9%E4%B8%8A%E4%B8%80%E5%B1%82%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%8C%E7%AC%AC%201%20%E5%A4%A9%E7%9A%84%E6%94%B9%E5%8A%A8%E6%B2%A1%E5%9C%A8%E7%AC%AC%202%20%E5%A4%A9%E9%87%8C%E9%87%8D%E5%A4%8D%E5%87%BA%E7%8E%B0%EF%BC%8C%E8%B7%B3%E8%BF%87%E5%B0%B1%E7%AD%89%E4%BA%8E%E4%B8%A2%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>只恢复第 2 天的增量就够了，它包含之前的全部变化</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%A1%BA%E5%BA%8F%E9%A2%A0%E5%80%92%E4%BC%9A%E8%AE%A9%E5%85%A8%E9%87%8F%E6%8A%8A%E5%A2%9E%E9%87%8F%E5%86%85%E5%AE%B9%E8%A6%86%E7%9B%96%E6%8E%89%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A2%9E%E9%87%8F%E9%87%8C%E7%9A%84%E6%96%B0%E6%96%87%E4%BB%B6%E5%8F%AF%E8%83%BD%E5%9B%A0%E4%B8%BA%E7%9B%AE%E5%BD%95%E7%BB%93%E6%9E%84%E4%B8%8D%E5%AD%98%E5%9C%A8%E8%80%8C%E6%8A%A5%E9%94%99%E3%80%82">
+        <span class="k">C</span>
+        <span>先恢复第 2 天，再恢复全量覆盖一遍</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82tar%20%E5%8F%AA%E6%98%AF%E6%8C%89%E9%A1%BA%E5%BA%8F%E5%BE%80%E7%9B%AE%E5%BD%95%E9%87%8C%E5%86%99%E6%96%87%E4%BB%B6%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%90%88%E5%B9%B6%E6%88%96%E5%86%B2%E7%AA%81%E8%A7%A3%E5%86%B3%E9%80%BB%E8%BE%91%EF%BC%9B%E5%AE%83%E7%94%9A%E8%87%B3%E4%B8%8D%E4%BC%9A%E4%B8%BB%E5%8A%A8%E5%88%A0%E6%8E%89%E6%BA%90%E9%87%8C%E5%B7%B2%E5%88%A0%E9%99%A4%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">D</span>
+        <span>随便什么顺序都行，tar 会自动合并</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%A3%8E%E9%99%A9%E6%9C%89%E4%B8%89%E5%A4%84%EF%BC%9A%E4%B8%80%E6%98%AF%20-mtime%20%E7%9C%8B%E7%9A%84%E6%98%AF%E7%9B%AE%E5%BD%95%E8%87%AA%E8%BA%AB%E7%9A%84%E4%BF%AE%E6%94%B9%E6%97%B6%E9%97%B4%EF%BC%8C%E7%9B%AE%E5%BD%95%E9%87%8C%E6%96%B0%E5%A2%9E%E8%BF%87%E6%96%87%E4%BB%B6%E5%B0%B1%E4%BC%9A%E5%8F%98%E6%96%B0%EF%BC%8C%E5%8F%AF%E8%83%BD%E6%BC%8F%E5%88%A0%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%AF%AF%E5%88%A4%EF%BC%9B%E4%BA%8C%E6%98%AF%20-delete%20%E4%BC%9A%E7%9C%9F%E7%9A%84%E5%88%A0%EF%BC%8C%E6%B2%A1%E6%9C%89%E7%A1%AE%E8%AE%A4%E7%8E%AF%E8%8A%82%EF%BC%8C%E4%B8%80%E6%97%A6%E8%B7%AF%E5%BE%84%E5%86%99%E9%94%99%EF%BC%88%E6%AF%94%E5%A6%82%E5%BF%98%E4%BA%86%20-maxdepth%20%E6%88%96%20-name%20%E5%86%99%E6%88%90%20'*'%EF%BC%89%E5%B0%B1%E6%98%AF%E6%88%90%E7%89%87%E5%88%A0%E9%99%A4%EF%BC%9B%E4%B8%89%E6%98%AF%E5%A6%82%E6%9E%9C%E6%9C%80%E6%96%B0%E4%B8%80%E5%B1%82%E4%B9%9F%E3%80%8C%E5%A4%9F%E8%80%81%E3%80%8D%EF%BC%88%E6%AF%94%E5%A6%82%E5%A4%87%E4%BB%BD%E5%81%9C%E4%BA%86%E4%B8%A4%E4%B8%AA%E6%9C%88%EF%BC%89%EF%BC%8C%E5%AE%83%E4%BC%9A%E8%BF%9E%E5%94%AF%E4%B8%80%E5%8F%AF%E7%94%A8%E7%9A%84%E9%82%A3%E4%BB%BD%E4%B8%80%E8%B5%B7%E5%88%A0%E6%8E%89%E3%80%82" data-explain="%E5%AE%89%E5%85%A8%E7%9A%84%E5%86%99%E6%B3%95%E8%A6%81%E6%8B%86%E6%88%90%E4%B8%A4%E6%AD%A5%EF%BC%9A%E5%85%88%E7%94%A8%20-print%20%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E4%BA%BA%E5%B7%A5%E6%88%96%E6%97%A5%E5%BF%97%E8%BF%87%E4%B8%80%E9%81%8D%EF%BC%8C%E7%A1%AE%E8%AE%A4%E5%88%97%E8%A1%A8%E7%AC%A6%E5%90%88%E9%A2%84%E6%9C%9F%E5%86%8D%E6%94%B9%E6%88%90%20-delete%EF%BC%9B%E8%84%9A%E6%9C%AC%E9%87%8C%E8%BF%98%E8%A6%81%E9%A2%9D%E5%A4%96%E4%BF%9D%E6%8A%A4%E6%9C%80%E6%96%B0%E4%B8%80%E5%B1%82%EF%BC%88%E5%85%88%E7%AE%97%E5%87%BA%E6%9D%A5%E3%80%81%E5%BE%AA%E7%8E%AF%E6%97%B6%E8%B7%B3%E8%BF%87%EF%BC%89%E3%80%82%E5%8F%A6%E5%A4%96%E4%B8%A4%E4%B8%AA%E7%BB%86%E8%8A%82%EF%BC%9A-mtime%20%2B30%20%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E3%80%8C%E4%BF%AE%E6%94%B9%E6%97%B6%E9%97%B4%E6%97%A9%E4%BA%8E%2030%20%E4%B8%AA%2024%20%E5%B0%8F%E6%97%B6%E4%B9%8B%E5%89%8D%E3%80%8D%EF%BC%8C%E8%BE%B9%E7%95%8C%E6%8C%89%E6%95%B4%E5%A4%A9%E7%AE%97%EF%BC%8C%E5%81%9A%E4%BF%9D%E7%95%99%E6%9C%9F%E6%97%B6%E7%94%A8%20%2B30%20%E5%92%8C%20%2B31%20%E5%B7%AE%E4%B8%80%E5%A4%A9%E5%BE%88%E6%AD%A3%E5%B8%B8%EF%BC%9B%E7%94%A8%20-delete%20%E6%97%B6%E7%9B%AE%E5%BD%95%E5%BF%85%E9%A1%BB%E5%85%88%E7%A9%BA%EF%BC%88find%20%E4%BC%9A%E8%87%AA%E5%BA%95%E5%90%91%E4%B8%8A%E5%88%A0%EF%BC%89%EF%BC%8C%E5%A6%82%E6%9E%9C%E5%8F%AA%E6%83%B3%E5%88%A0%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%88%A0%E5%86%85%E5%AE%B9%EF%BC%8C-delete%20%E5%8F%8D%E8%80%8C%E4%BC%9A%E5%A4%B1%E8%B4%A5%E6%88%96%E9%80%A0%E6%88%90%E6%84%8F%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人用这条命令清理 30 天前的快照目录，会有什么问题？</div>
+  <pre class="ex-code"><code>$ find /backup/snap -maxdepth 1 -type d -name '20*' -mtime +30 -delete
+$ ls /backup/snap</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-mtime 是 mtime，不是「创建时间」；-delete 也不问你要不要</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-mtime%22%5D" data-explain="-mtime%20n%20%E6%8C%89%E3%80%8C%E4%BF%AE%E6%94%B9%E6%97%B6%E9%97%B4%E8%B7%9D%E7%8E%B0%E5%9C%A8%E5%A4%9A%E5%B0%91%E4%B8%AA%2024%20%E5%B0%8F%E6%97%B6%E3%80%8D%E7%AD%9B%EF%BC%9A-mtime%20%2B30%20%E6%98%AF%2030%20%E5%A4%A9%E4%BB%A5%E5%89%8D%EF%BC%8C-mtime%20-7%20%E6%98%AF%E6%9C%80%E8%BF%91%207%20%E5%A4%A9%E5%86%85%EF%BC%8C-mtime%200%20%E6%98%AF%2024%20%E5%B0%8F%E6%97%B6%E5%86%85%E3%80%82%E5%90%8C%E6%97%8F%E8%BF%98%E6%9C%89%20-atime%EF%BC%88%E8%AE%BF%E9%97%AE%E6%97%B6%E9%97%B4%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%A2%AB%20noatime%20%E6%8C%82%E8%BD%BD%E9%80%89%E9%A1%B9%E5%85%B3%E6%8E%89%EF%BC%89%E3%80%81-ctime%EF%BC%88inode%20%E5%8F%98%E6%9B%B4%E6%97%B6%E9%97%B4%EF%BC%89%E3%80%81-mmin%EF%BC%88%E6%8C%89%E5%88%86%E9%92%9F%EF%BC%89%E3%80%82%E4%BF%9D%E7%95%99%E6%9C%9F%E8%84%9A%E6%9C%AC%E9%87%8C%E6%8E%A8%E8%8D%90%E6%8A%8A%E5%A4%A9%E6%95%B0%E5%81%9A%E6%88%90%E5%8F%82%E6%95%B0%E5%B9%B6%E5%81%9A%E6%95%B4%E6%95%B0%E6%A0%A1%E9%AA%8C%EF%BC%8C%E9%85%8D%E5%90%88%20-print%20%E6%BC%94%E7%BB%83%EF%BC%9B%E4%B8%8D%E8%A6%81%E7%94%A8%20ls%20%7C%20head%2Fgrep%20%E7%A1%AC%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%96%87%E4%BB%B6%E5%90%8D%E6%8E%92%E5%BA%8F%E9%9D%A0%E4%B8%8D%E4%BD%8F%EF%BC%8C%E9%99%A4%E9%9D%9E%E4%BD%A0%E4%B8%A5%E6%A0%BC%E7%94%A8%E5%8F%AF%E6%8E%92%E5%BA%8F%E7%9A%84%E6%97%A5%E6%9C%9F%E5%91%BD%E5%90%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全条件：找出快照目录里早于 30 天的那些层（先只打印，不动手）。</div>
+  <pre class="ex-code"><code>$ find /backup/snap -maxdepth 1 -mindepth 1 -type d -name '20*' ____ +30 -print</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>modify time，前面有一个短横线</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%9B%B4%E6%8E%A5%20tar%20%2F%20%E4%BC%9A%E6%8E%89%E8%BF%9B%E4%B8%89%E4%B8%AA%E9%99%B7%E9%98%B1%EF%BC%9A%2Fproc%E3%80%81%2Fsys%E3%80%81%2Fdev%20%E6%98%AF%E5%86%85%E6%A0%B8%E7%9A%84%E8%99%9A%E6%8B%9F%E8%A7%86%E5%9B%BE%EF%BC%8C%E9%87%8C%E9%9D%A2%E7%9A%84%E4%B8%9C%E8%A5%BF%E9%9A%8F%E6%97%B6%E5%9C%A8%E5%8F%98%E3%80%81%E6%9C%89%E4%BA%9B%E6%A0%B9%E6%9C%AC%E8%AF%BB%E4%B8%8D%E4%BA%86%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BA%A7%E7%94%9F%E5%A4%A7%E9%87%8F%E8%AD%A6%E5%91%8A%E5%B9%B6%E6%8A%8A%E9%80%80%E5%87%BA%E7%A0%81%E9%A1%B6%E6%88%90%202%EF%BC%9B%2Fbackup%20%E8%87%AA%E5%B7%B1%E4%B9%9F%E5%9C%A8%20%2F%20%E4%B8%8B%E9%9D%A2%EF%BC%8C%E4%BC%9A%E6%8A%8A%E6%AD%A3%E5%9C%A8%E5%86%99%E7%9A%84%E5%BD%92%E6%A1%A3%E5%86%8D%E6%89%93%E8%BF%9B%E5%8E%BB%EF%BC%8C%E8%B6%8A%E6%89%93%E8%B6%8A%E5%A4%A7%E7%94%9A%E8%87%B3%E9%80%A0%E6%88%90%E7%A3%81%E7%9B%98%E5%86%99%E6%BB%A1%EF%BC%9B%E6%81%A2%E5%A4%8D%E6%97%B6%E6%8A%8A%E8%BF%99%E6%A0%B7%E7%9A%84%E5%BD%92%E6%A1%A3%E8%A7%A3%E5%88%B0%20%2F%20%E4%B8%8A%EF%BC%8C%E4%BC%9A%E8%A6%86%E7%9B%96%E8%BF%90%E8%A1%8C%E4%B8%AD%E7%9A%84%E7%B3%BB%E7%BB%9F%E6%96%87%E4%BB%B6%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%A6%BB%E7%BA%BF%E6%88%96%20chroot%20%E9%87%8C%E5%81%9A%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E6%8E%92%E9%99%A4%E8%99%9A%E6%8B%9F%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E3%80%81%E6%8E%92%E9%99%A4%E5%A4%87%E4%BB%BD%E7%9B%AE%E5%BD%95%E5%92%8C%E4%B8%B4%E6%97%B6%E7%9B%AE%E5%BD%95%E3%80%81%E5%8A%A0%20--one-file-system%20%E4%B8%8D%E8%B7%A8%E6%8C%82%E8%BD%BD%E7%82%B9%EF%BC%8C%E5%B9%B6%E4%B8%94%E7%94%A8%20-C%20%2F%20%E5%8A%A0%20'.%20'%20%E8%AE%A9%E6%88%90%E5%91%98%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82%E6%95%B4%E6%9C%BA%E5%A4%87%E4%BB%BD%E6%9B%B4%E9%80%82%E5%90%88%E7%94%A8%20rsync%20--one-file-system%20%E5%88%B0%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E7%94%A8%20LVM%20%E5%BF%AB%E7%85%A7%20%2B%20%E6%96%87%E4%BB%B6%E7%BA%A7%E5%A4%87%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条整机备份命令又慢又报警告，恢复时还会覆盖正在运行的系统。请改成合理写法。</div>
+  <pre class="ex-code"><code>$ tar -czf /backup/root.tar.gz /
+tar: Removing leading `/' from member names
+tar: /proc/sys/kernel/...: File removed before we read it
+tar: Exiting with failure status due to previous errors</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>$ tar -czf /backup/root-$(date +%F).tar.gz -C / \
+  --one-file-system \
+  --exclude='./proc/*' --exclude='./sys/*' --exclude='./dev/*' --exclude='./run/*' \
+  --exclude='./backup/*' --exclude='./tmp/*' .</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%AA%8C%E8%AF%81%E8%A6%81%E8%A6%86%E7%9B%96%E4%B8%89%E5%B1%82%EF%BC%9A%E5%AE%8C%E6%95%B4%E6%80%A7%EF%BC%88%E8%83%BD%E5%90%A6%E8%AF%BB%E5%87%BA%E3%80%81%E6%A0%A1%E9%AA%8C%E5%92%8C%E6%98%AF%E5%90%A6%E5%AF%B9%EF%BC%89%E3%80%81%E5%8F%AF%E6%81%A2%E5%A4%8D%E6%80%A7%EF%BC%88%E7%9C%9F%E7%9A%84%E6%81%A2%E5%A4%8D%E5%88%B0%E7%A9%BA%E7%9B%AE%E5%BD%95%2F%E5%8F%A6%E4%B8%80%E5%8F%B0%E6%9C%BA%E8%83%BD%E8%B5%B7%E6%9C%8D%E5%8A%A1%EF%BC%89%E3%80%81%E5%8F%AF%E6%84%9F%E7%9F%A5%E6%80%A7%EF%BC%88%E5%A4%B1%E8%B4%A5%E6%9C%89%E4%BA%BA%E7%9F%A5%E9%81%93%EF%BC%89%E3%80%82%E6%BC%94%E7%BB%83%E9%A2%91%E6%AC%A1%E8%A6%81%E8%B7%9F%20RTO%20%E5%8C%B9%E9%85%8D%EF%BC%8C%E8%87%B3%E5%B0%91%E8%A6%81%E8%BF%9C%E7%9F%AD%E4%BA%8E%E3%80%8C%E5%8F%91%E7%8E%B0%E6%95%B0%E6%8D%AE%E4%B8%A2%E5%A4%B1%E5%88%B0%E5%BF%85%E9%A1%BB%E6%81%A2%E5%A4%8D%E3%80%8D%E7%9A%84%E9%97%B4%E9%9A%94%E3%80%82%E5%8F%A6%E5%A4%96%E6%8A%8A%E6%9C%80%E8%BF%91%E4%B8%80%E6%AC%A1%E6%88%90%E5%8A%9F%E6%81%A2%E5%A4%8D%E7%9A%84%E6%97%B6%E9%97%B4%E5%86%99%E8%BF%9B%E4%B8%80%E4%B8%AA%E5%9B%BA%E5%AE%9A%E6%96%87%E4%BB%B6%EF%BC%88%E6%AF%94%E5%A6%82%20%2Fbackup%2FRESTORE-LOG.md%EF%BC%89%EF%BC%8C%E8%AE%A9%E5%AE%83%E5%8F%98%E6%88%90%E5%8F%AF%E8%A7%81%E7%9A%84%E6%8C%87%E6%A0%87%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%AE%B0%E5%BF%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">什么情况才能说「备份是有效的」？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%8F%AF%E6%81%A2%E5%A4%8D%E6%80%A7%E5%8F%AA%E8%83%BD%E9%9D%A0%E6%81%A2%E5%A4%8D%E6%BC%94%E7%BB%83%E8%AF%81%E6%98%8E%EF%BC%8C%E5%93%88%E5%B8%8C%E5%92%8C%E6%96%87%E4%BB%B6%E6%95%B0%E6%8A%8A%E3%80%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%81%A2%E5%A4%8D%E4%BA%86%E3%80%8D%E5%8F%98%E6%88%90%E3%80%8C%E7%A1%AE%E8%AE%A4%E4%B8%80%E8%87%B4%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>从备份完整恢复过一次，并用 sha256sum 清单和文件数核对一致，同时还记录了演练时间</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%80%80%E5%87%BA%E7%A0%81%200%20%E4%B9%9F%E5%8F%AF%E8%83%BD%E4%BA%A7%E5%87%BA%E7%A9%BA%E5%BD%92%E6%A1%A3%E6%88%96%E5%8D%8A%E4%B8%AA%E5%BD%92%E6%A1%A3%EF%BC%88%E4%BE%8B%E5%A6%82%E6%BA%90%E7%9B%AE%E5%BD%95%E7%A9%BA%E4%BA%86%E3%80%81%E8%A2%AB%20kill%20%E4%B8%AD%E9%80%94%E9%80%80%E5%87%BA%E4%BD%86%E8%BF%94%E5%9B%9E%200%EF%BC%89%EF%BC%8C%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E8%A6%86%E7%9B%96%E5%86%85%E5%AE%B9%E5%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>备份脚本每天 exit 0，日志里没有报错</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%88%AA%E6%96%AD%E7%9A%84%E5%BD%92%E6%A1%A3%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%9C%89%E5%87%A0%E4%B8%AA%20G%EF%BC%9B%E5%A4%A7%E5%B0%8F%E6%AD%A3%E5%B8%B8%E5%AE%8C%E5%85%A8%E4%B8%8D%E8%83%BD%E8%AF%81%E6%98%8E%E8%83%BD%E8%A7%A3%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%BF%85%E9%A1%BB%E8%BF%87%20gzip%20-t%20%2F%20tar%20-tzf%20%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>备份文件存在，而且大小不是 0</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%80%9F%E5%BA%A6%E5%BF%AB%E5%8F%AA%E8%AF%B4%E6%98%8E%E5%A4%A7%E9%83%A8%E5%88%86%E6%96%87%E4%BB%B6%E8%A2%AB%E8%B7%B3%E8%BF%87%EF%BC%9B%E8%B7%B3%E8%BF%87%E6%98%AF%E5%90%A6%E5%90%88%E7%90%86%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E5%B7%B2%E7%BB%8F%E6%8D%9F%E5%9D%8F%E5%8D%B4%E6%97%B6%E9%97%B4%E6%88%B3%E7%9B%B8%E5%90%8C%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E9%83%BD%E6%97%A0%E4%BB%8E%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">D</span>
+        <span>用 rsync 同步过一遍，速度很快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E4%BB%BD%E6%96%B9%E6%A1%88%E5%A4%9F%E4%B8%8D%E5%A4%9F%EF%BC%8C%E5%B0%B1%E9%97%AE%E5%9B%9B%E5%8F%A5%EF%BC%9A%E5%A4%9A%E4%B9%85%E4%B8%80%E6%AC%A1%E3%80%81%E4%BF%9D%E7%95%99%E5%A4%9A%E4%B9%85%E3%80%81%E5%9D%8F%E4%BA%86%E4%BB%8E%E5%93%AA%E6%81%A2%E5%A4%8D%E3%80%81%E6%80%8E%E4%B9%88%E8%AF%81%E6%98%8E%E8%83%BD%E6%81%A2%E5%A4%8D%E3%80%82%E5%9B%9B%E5%8F%A5%E9%83%BD%E8%83%BD%E7%AD%94%E4%B8%8A%E6%89%8D%E5%8F%AB%E7%AD%96%E7%95%A5%EF%BC%8C%E5%90%A6%E5%88%99%E5%8F%AA%E6%98%AF%E4%B8%80%E5%A0%86%E5%91%BD%E4%BB%A4%E3%80%82RAID%E3%80%81%E5%BF%AB%E7%85%A7%E3%80%81%E5%90%8C%E6%AD%A5%E7%9B%98%E9%83%BD%E5%8F%AA%E8%A7%A3%E5%86%B3%E5%85%B6%E4%B8%AD%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E6%8A%8A%E5%AE%83%E4%BB%AC%E5%BD%93%E6%88%90%E5%A4%87%E4%BB%BD%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%AE%A4%E7%9F%A5%E9%94%99%E8%AF%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给一台跑着业务的机器设计备份，下面哪个组合最完整？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%AE%83%E5%90%8C%E6%97%B6%E7%BB%99%E5%87%BA%E4%BA%86%E9%A2%91%E7%8E%87%E3%80%81%E4%BF%9D%E7%95%99%E6%9C%9F%E3%80%81%E5%BC%82%E5%9C%B0%E5%92%8C%E9%AA%8C%E8%AF%81%EF%BC%8C%E7%AC%A6%E5%90%88%203-2-1%20%E7%B2%BE%E7%A5%9E%EF%BC%8C%E4%B9%9F%E5%9B%9E%E7%AD%94%E4%BA%86%E3%80%8C%E6%80%8E%E4%B9%88%E6%81%A2%E5%A4%8D%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>每周全量 + 每日增量，保留 7 日 / 4 周 / 12 月，异地存一份，每月做一次恢复演练并记录结果</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%90%8C%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%9A%84%E4%B8%A4%E5%9D%97%E7%9B%98%E4%B8%8D%E6%98%AF%E4%B8%A4%E7%A7%8D%E4%BB%8B%E8%B4%A8%E3%80%81%E6%9B%B4%E4%B8%8D%E6%98%AF%E5%BC%82%E5%9C%B0%EF%BC%9B%E6%9C%BA%E5%99%A8%E6%95%B4%E4%BD%93%E6%8D%9F%E5%9D%8F%E6%88%96%E8%AF%AF%E5%88%A0%E4%BC%9A%E5%90%8C%E6%97%B6%E5%BD%B1%E5%93%8D%E4%B8%A4%E4%BB%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>每天 rsync -a --delete 到同机的另一块盘</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%A4%87%E4%BB%BD%E5%92%8C%E6%BA%90%E5%9C%A8%E5%90%8C%E4%B8%80%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E4%B8%8A%EF%BC%8C%E7%A3%81%E7%9B%98%E5%86%99%E6%BB%A1%E6%88%96%E8%AF%AF%E5%88%A0%E7%9B%AE%E5%BD%95%E4%BC%9A%E4%B8%80%E8%B5%B7%E4%B8%A2%EF%BC%9B%E8%80%8C%E4%B8%94%20tar%20%E6%8A%8A%E5%A4%87%E4%BB%BD%E7%9B%AE%E5%BD%95%E4%B9%9F%E6%89%93%E8%BF%9B%E5%8E%BB%E7%9A%84%E7%BB%8F%E5%85%B8%E5%9D%91%E5%B0%B1%E5%9C%A8%E7%9C%BC%E5%89%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>每天把 tar.gz 放在原目录的 bak 子目录里，文件名带日期</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82RAID%20%E5%8F%AA%E9%98%B2%E5%8D%95%E7%9B%98%E7%89%A9%E7%90%86%E6%95%85%E9%9A%9C%EF%BC%8C%E9%98%B2%E4%B8%8D%E4%BA%86%E8%AF%AF%E5%88%A0%E3%80%81%E5%8B%92%E7%B4%A2%E5%8A%A0%E5%AF%86%E3%80%81%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E6%8D%9F%E5%9D%8F%E5%92%8C%E6%95%B4%E6%9C%BA%E4%B8%A2%E5%A4%B1%EF%BC%8C%E5%AE%83%E4%B8%8D%E6%98%AF%E5%A4%87%E4%BB%BD%E3%80%82">
+        <span class="k">D</span>
+        <span>用 RAID1 镜像两个盘，就算有备份了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="tar%20%E4%BC%9A%E6%8A%A5%20Cannot%20stat%20%2F%20Cannot%20chdir%20%E5%B9%B6%E5%A4%B1%E8%B4%A5%EF%BC%8C%E4%BD%86%20ssh%20%E9%82%A3%E5%A4%B4%E5%8F%AA%E6%98%AF%E5%BF%A0%E5%AE%9E%E5%9C%B0%E5%86%99%E4%BA%86%E4%B8%80%E4%B8%AA%E5%BE%88%E5%B0%8F%E7%9A%84%E4%B8%8D%E5%AE%8C%E6%95%B4%E6%96%87%E4%BB%B6%E5%B9%B6%E6%AD%A3%E5%B8%B8%E9%80%80%E5%87%BA%EF%BC%8C%E6%89%80%E4%BB%A5%20echo%20%24%3F%20%E8%BE%93%E5%87%BA%200%E2%80%94%E2%80%94%E8%84%9A%E6%9C%AC%E4%BC%9A%E8%AE%A4%E4%B8%BA%E5%A4%87%E4%BB%BD%E6%88%90%E5%8A%9F%EF%BC%8C%E8%80%8C%E5%AE%9E%E9%99%85%E4%B8%8A%E8%BF%9C%E7%AB%AF%E5%8F%AA%E6%8B%BF%E5%88%B0%E4%B8%80%E4%B8%AA%E5%9D%8F%E5%BD%92%E6%A1%A3%E3%80%82" data-explain="%E7%AE%A1%E9%81%93%E9%87%8C%E6%AF%8F%E4%B8%80%E6%AE%B5%E5%90%84%E8%B7%91%E5%90%84%E7%9A%84%EF%BC%8C%E9%BB%98%E8%AE%A4%20%24%3F%20%E5%8F%AA%E5%8F%8D%E6%98%A0%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%EF%BC%88%E8%BF%99%E9%87%8C%E6%98%AF%20ssh%EF%BC%89%E3%80%82%E8%A6%81%E5%AE%88%E4%BD%8F%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%9C%89%E4%B8%89%E4%B8%AA%E5%8A%9E%E6%B3%95%EF%BC%9A%E8%84%9A%E6%9C%AC%E5%BC%80%E5%A4%B4%20set%20-o%20pipefail%20%E8%AE%A9%E7%AE%A1%E9%81%93%E9%87%8C%E4%BB%BB%E4%B8%80%E5%A4%B1%E8%B4%A5%E5%B0%B1%E6%95%B4%E4%BD%93%E5%A4%B1%E8%B4%A5%EF%BC%9B%E6%88%96%E8%80%85%E7%94%A8%20%24%7BPIPESTATUS%5B0%5D%7D%20%E6%98%BE%E5%BC%8F%E5%8F%96%20tar%20%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%9B%E6%88%96%E8%80%85%E5%9C%A8%E8%BF%9C%E7%AB%AF%E8%90%BD%E7%9B%98%E5%90%8E%E7%AB%8B%E5%88%BB%E5%81%9A%20gzip%20-t%20%E6%A0%A1%E9%AA%8C%E5%B9%B6%E6%A3%80%E6%9F%A5%E6%96%87%E4%BB%B6%E5%A4%A7%E5%B0%8F%E3%80%82%E6%B5%81%E5%BC%8F%E5%86%99%E6%B3%95%E5%BE%88%E6%96%B9%E4%BE%BF%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E5%A4%B1%E8%B4%A5%E4%BF%A1%E5%8F%B7%E5%AE%B9%E6%98%93%E8%A2%AB%E5%90%83%E6%8E%89%EF%BC%8C%E8%80%8C%E5%A4%87%E4%BB%BD%E8%BF%99%E4%B8%AA%E5%9C%BA%E6%99%AF%E6%81%B0%E6%81%B0%E6%9C%80%E4%B8%8D%E8%83%BD%E5%AE%B9%E5%BF%8D%E3%80%8C%E5%81%87%E6%88%90%E5%8A%9F%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条流式备份命令在 tar 失败（源目录不存在）时会怎样？脚本会认为成功吗？</div>
+  <pre class="ex-code"><code>$ tar -czf - -C /srv app | ssh db2 'cat &gt; /backup/app.tar.gz'
+$ echo $?</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>管道的退出码默认只看最后一段</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22sha256sum%22%5D" data-explain="sha256sum%20-c%20%E8%AF%BB%E6%B8%85%E5%8D%95%E9%87%8C%E7%9A%84%E3%80%8C%E5%93%88%E5%B8%8C%20%2B%20%E8%B7%AF%E5%BE%84%E3%80%8D%EF%BC%8C%E5%9C%A8%E5%B7%A5%E4%BD%9C%E7%9B%AE%E5%BD%95%E4%B8%8B%E9%80%90%E4%B8%AA%E9%87%8D%E7%AE%97%E5%B9%B6%E6%AF%94%E5%AF%B9%EF%BC%8C%E5%85%A8%E9%83%A8%E9%80%9A%E8%BF%87%E5%B0%B1%E8%BE%93%E5%87%BA%E6%AF%8F%E4%B8%AA%E6%96%87%E4%BB%B6%E7%9A%84%20OK%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E6%B2%A1%E6%9C%89%20FAILED%20%E5%8D%B3%E9%80%80%E5%87%BA%E7%A0%81%200%EF%BC%9B%E6%9C%89%E5%A4%B1%E8%B4%A5%E5%B0%B1%E6%89%93%E5%8D%B0%20FAILED%20%E5%B9%B6%E8%BF%94%E5%9B%9E%201%E3%80%82%E6%B8%85%E5%8D%95%E9%87%8C%E7%9A%84%E8%B7%AF%E5%BE%84%E6%98%AF%E7%9B%B8%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E6%89%80%E4%BB%A5%20cd%20%E5%88%B0%E6%81%A2%E5%A4%8D%E7%9B%AE%E5%BD%95%E9%87%8C%E6%89%A7%E8%A1%8C%E6%98%AF%E5%85%B3%E9%94%AE%E3%80%82%E7%94%9F%E6%88%90%E9%82%A3%E4%B8%80%E7%AB%AF%E5%86%99%E6%88%90%20(%20cd%20%2Fbackup%2Fsnap%2Fxxx%20%26%26%20find%20.%20-type%20f%20-print0%20%7C%20sort%20-z%20%7C%20xargs%20-0%20-r%20sha256sum%20)%20%3E%20sums.sha256%EF%BC%8C%E5%8A%A0%20sort%20%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E6%B8%85%E5%8D%95%E7%A8%B3%E5%AE%9A%E5%8F%AF%E6%AF%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令：恢复完成后，用当初生成的校验清单逐文件核对内容是否一致。</div>
+  <pre class="ex-code"><code>$ cd /restore/app &amp;&amp; ____ -c /backup/full-01.sha256</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>生成清单也是这个命令，把 gzip 换成哈希算法名</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%9C%89%E5%9B%9B%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E4%B8%80%E6%98%AF%20tar%20%E6%8E%A5%E4%BA%86%E7%AE%A1%E9%81%93%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%E8%A2%AB%20tee%20%E8%A6%86%E7%9B%96%EF%BC%8Ctar%20%E5%A4%B1%E8%B4%A5%E4%B9%9F%E7%9C%8B%E4%B8%8D%E5%87%BA%E6%9D%A5%EF%BC%9B%E4%BA%8C%E6%98%AF%E5%9B%BA%E5%AE%9A%E6%96%87%E4%BB%B6%E5%90%8D%EF%BC%8C%E6%AF%8F%E6%AC%A1%E8%A6%86%E7%9B%96%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E6%97%B6%E8%BF%9E%E3%80%8C%E6%98%A8%E5%A4%A9%E9%82%A3%E4%BB%BD%E3%80%8D%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%9B%E4%B8%89%E6%98%AF%E6%B2%A1%E6%9C%89%20set%20-e%EF%BC%8C%E4%B8%AD%E9%97%B4%E5%A4%B1%E8%B4%A5%E8%84%9A%E6%9C%AC%E7%BB%A7%E7%BB%AD%E5%BE%80%E4%B8%8B%E8%B5%B0%EF%BC%8C%E6%9C%80%E5%90%8E%E4%BB%8D%E4%BB%A5%200%20%E9%80%80%E5%87%BA%EF%BC%9B%E5%9B%9B%E6%98%AF%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%A0%A1%E9%AA%8C%EF%BC%8C%E5%9D%8F%E5%BD%92%E6%A1%A3%E4%B9%9F%E7%AE%97%E6%88%90%E5%8A%9F%E3%80%82%E6%94%B9%E6%B3%95%E9%80%90%E6%9D%A1%E5%AF%B9%E5%BA%94%EF%BC%9A%E5%8E%BB%E6%8E%89%E7%AE%A1%E9%81%93%E5%B9%B6%E6%A3%80%E6%9F%A5%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%88%E6%88%96%20pipefail%EF%BC%89%E3%80%81%E6%96%87%E4%BB%B6%E5%90%8D%E5%B8%A6%E6%97%B6%E9%97%B4%E6%88%B3%E3%80%81%E5%8A%A0%20set%20-euo%20pipefail%E3%80%81%E7%94%A8%20gzip%20-t%20%E5%92%8C%20tar%20-tzf%20%E5%90%84%E6%A0%A1%E9%AA%8C%E4%B8%80%E9%81%8D%E5%86%8D%E8%90%BD%20sha256%20%E6%B8%85%E5%8D%95%E3%80%82%E6%9B%B4%E5%AE%8C%E6%95%B4%E4%B8%80%E7%82%B9%E8%BF%98%E5%BA%94%E6%8A%8A%E7%BB%93%E6%9E%9C%E5%86%99%E8%BF%9B%E6%97%A5%E5%BF%97%E5%B9%B6%E7%94%A8%E5%91%8A%E8%AD%A6%E9%80%9A%E7%9F%A5%E5%87%BA%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个每日备份脚本看起来天天成功，但从没检查过归档是否可读。请补上能让它「失败就报错」的写法。</div>
+  <pre class="ex-code"><code>#!/bin/bash
+cd /srv &amp;&amp; tar -czf /backup/app.tar.gz app | tee /backup/last.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>#!/bin/bash
+set -euo pipefail
+STAMP=$(date +%Y%m%d-%H%M%S)
+tar -czf &quot;/backup/app-$STAMP.tar.gz&quot; -C /srv app
+sha256sum &quot;/backup/app-$STAMP.tar.gz&quot; &gt; &quot;/backup/app-$STAMP.tar.gz.sha256&quot;
+gzip -t &quot;/backup/app-$STAMP.tar.gz&quot; &amp;&amp; tar -tzf &quot;/backup/app-$STAMP.tar.gz&quot; &gt; /dev/null</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%E4%B8%80%E6%9D%A1%EF%BC%9A%E7%9B%AE%E6%A0%87%E9%87%8C%E7%9A%84%20cache%20%E7%9B%AE%E5%BD%95%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%88%A0%E4%B9%9F%E4%B8%8D%E8%A2%AB%E5%90%8C%E6%AD%A5%EF%BC%8C%E4%BC%9A%E4%B8%80%E7%9B%B4%E7%95%99%E7%9D%80%E4%B8%8A%E6%AC%A1%E7%9A%84%E6%A0%B7%E5%AD%90%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%EF%BC%9A--delete-excluded%20%E8%AE%A9%E8%A2%AB%E6%8E%92%E9%99%A4%E7%9A%84%20cache%20%E4%B9%9F%E8%BF%9B%E5%85%A5%E5%88%A0%E9%99%A4%E8%8C%83%E5%9B%B4%EF%BC%8C%E7%9B%AE%E6%A0%87%E7%AB%AF%EF%BC%88%E5%A4%87%E4%BB%BD%E4%B8%8A%EF%BC%89%E7%9A%84%20cache%20%E7%9B%AE%E5%BD%95%E4%BC%9A%E8%A2%AB%E5%88%A0%E6%8E%89%E3%80%82%E5%A4%87%E4%BB%BD%E5%8F%8D%E8%80%8C%E5%8F%98%E5%B0%91%E4%BA%86%E3%80%82" data-explain="%E9%BB%98%E8%AE%A4%E6%83%85%E5%86%B5%E4%B8%8B%E8%A2%AB%20--exclude%20%E6%8E%92%E9%99%A4%E7%9A%84%E8%B7%AF%E5%BE%84%E5%AF%B9%20rsync%20%E6%98%AF%E4%B8%8D%E5%8F%AF%E8%A7%81%E7%9A%84%EF%BC%9A%E6%97%A2%E4%B8%8D%E4%BB%8E%E6%BA%90%E5%90%8C%E6%AD%A5%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%A2%AB%20--delete%20%E6%B3%A2%E5%8F%8A%E3%80%82--delete-excluded%20%E7%94%A8%E6%9D%A5%E7%9C%8B%E4%BC%BC%E7%9F%9B%E7%9B%BE%E7%9A%84%E9%9C%80%E6%B1%82%E2%80%94%E2%80%94%E3%80%8C%E8%BF%99%E4%BA%9B%E6%96%87%E4%BB%B6%E6%88%91%E4%BB%A5%E5%90%8E%E4%B8%8D%E5%A4%87%E4%BB%BD%E4%BA%86%EF%BC%8C%E6%8A%8A%E4%BB%A5%E5%89%8D%E5%A4%87%E4%BB%BD%E7%9A%84%E4%B9%9F%E6%B8%85%E5%B9%B2%E5%87%80%E3%80%8D%E2%80%94%E2%80%94%E5%AE%83%E7%A1%AE%E5%AE%9E%E8%83%BD%E8%85%BE%E5%87%BA%E7%A9%BA%E9%97%B4%EF%BC%8C%E4%BD%86%E5%AE%83%E6%8A%8A%E3%80%8C%E6%8E%92%E9%99%A4%E3%80%8D%E4%BB%8E%E3%80%8C%E5%BF%BD%E7%95%A5%E3%80%8D%E5%8D%87%E7%BA%A7%E6%88%90%E4%BA%86%E3%80%8C%E6%B8%85%E9%99%A4%E3%80%8D%EF%BC%8C%E5%9C%A8%E5%A4%87%E4%BB%BD%E5%9C%BA%E6%99%AF%E9%87%8C%E8%A6%81%E6%A0%BC%E5%A4%96%E5%B0%8F%E5%BF%83%EF%BC%9A%E6%89%8B%E4%B8%80%E6%8A%96%E6%8A%8A%20--exclude%3D'*'%20%E5%86%99%E6%88%90%E6%8E%92%E9%99%A4%E5%85%A8%E9%83%A8%EF%BC%8C%E9%85%8D%E5%90%88%20--delete-excluded%20%E5%B0%B1%E6%98%AF%E6%B8%85%E7%A9%BA%E5%A4%87%E4%BB%BD%E3%80%82%E6%BC%94%E7%BB%83%E6%97%B6%E5%8A%A1%E5%BF%85%E5%B8%A6%E5%90%8C%E4%B8%80%E7%BB%84%E5%8F%82%E6%95%B0%EF%BC%8C%E5%8C%85%E6%8B%AC%E6%8E%92%E9%99%A4%E9%A1%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一组命令，第二次多加了一个 --delete-excluded，效果有什么不同？</div>
+  <pre class="ex-code"><code>$ rsync -a --delete --exclude='cache' /data/ /mnt/backup/data/
+$ rsync -a --delete --delete-excluded --exclude='cache' /data/ /mnt/backup/data/</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>--exclude 的默认含义是「两边都不管」，加上 delete-excluded 就变成「源里不算，目标里要删」</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%9E%8B%E6%B0%B8%E8%BF%9C%E6%8C%89%E7%BA%A6%E6%9D%9F%E6%8E%92%E5%BA%8F%EF%BC%8C%E4%B8%8D%E5%90%8C%E5%9C%BA%E6%99%AF%E7%BB%93%E8%AE%BA%E5%8F%AF%E4%BB%A5%E5%AE%8C%E5%85%A8%E7%9B%B8%E5%8F%8D%EF%BC%9A%E6%97%A5%E6%9B%B4%E5%A4%A7%E6%89%B9%E9%87%8F%E8%A6%81%E5%BF%AB%E5%B0%B1%20zstd%20-3%EF%BC%9B%E9%95%BF%E6%9C%9F%E5%86%B7%E5%BD%92%E6%A1%A3%E7%9C%81%E7%A9%BA%E9%97%B4%E5%B0%B1%20zstd%20-19%20%E6%88%96%20xz%20-9%EF%BC%9B%E7%BB%99%E5%88%AB%E4%BA%BA%2F%E7%BB%99%E8%80%81%E7%B3%BB%E7%BB%9F%E5%B0%B1%20gzip%EF%BC%9B%E5%B7%B2%E5%8E%8B%E7%BC%A9%E5%AA%92%E4%BD%93%E5%B0%B1%E4%B8%8D%E5%8E%8B%E3%80%82%E8%BF%99%E9%87%8C%E8%BF%98%E6%9C%89%E4%B8%80%E4%B8%AA%E9%9A%90%E6%80%A7%E6%88%90%E6%9C%AC%E5%AE%B9%E6%98%93%E5%BF%BD%E7%95%A5%EF%BC%9A%E8%A7%A3%E5%8E%8B%E9%80%9F%E5%BA%A6%E5%B0%B1%E6%98%AF%E6%81%A2%E5%A4%8D%E6%97%B6%E9%97%B4%EF%BC%8C%E5%8E%8B%E7%BC%A9%E6%AF%94%E9%AB%98%E4%BD%86%E8%A7%A3%E5%8E%8B%E6%9E%81%E6%85%A2%E7%9A%84%E6%A0%BC%E5%BC%8F%E5%9C%A8%E7%81%BE%E9%9A%BE%E6%81%A2%E5%A4%8D%E6%97%B6%E4%BC%9A%E6%94%BE%E5%A4%A7%E5%81%9C%E6%9C%BA%E6%97%B6%E9%97%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要每月归档一批 500G 的代码与文档到对象存储，最看重存储成本和解压速度。选哪种压缩？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E9%95%BF%E6%9C%9F%E5%BD%92%E6%A1%A3%E7%A9%BA%E9%97%B4%E6%95%8F%E6%84%9F%E6%97%B6%E9%80%89%E9%AB%98%E5%8E%8B%E7%BC%A9%E6%AF%94%EF%BC%9Bzstd%20%E7%9A%84%E8%A7%A3%E5%8E%8B%E9%80%9F%E5%BA%A6%E6%98%8E%E6%98%BE%E4%BC%98%E4%BA%8E%20xz%EF%BC%8C%E6%81%A2%E5%A4%8D%E7%AA%97%E5%8F%A3%E6%9B%B4%E7%9F%AD%EF%BC%8C%E8%BF%98%E8%83%BD%20-T0%20%E5%B9%B6%E8%A1%8C%E5%8E%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>zstd -19（或 xz -9），前者解压快得多，压缩比也接近</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%BC%E5%AE%B9%E6%80%A7%E8%BF%99%E9%87%8C%E4%B8%8D%E6%98%AF%E7%BA%A6%E6%9D%9F%EF%BC%8Cgzip%20%E5%8E%8B%E7%BC%A9%E6%AF%94%E6%98%8E%E6%98%BE%E4%B8%8D%E5%A6%82%20zstd%2Fxz%EF%BC%8C%E9%95%BF%E6%9C%9F%E5%AD%98%20500G%20%E4%BC%9A%E5%A4%9A%E8%8A%B1%E4%B8%8D%E5%B0%91%E5%AD%98%E5%82%A8%E8%B4%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>gzip -9，兼容性最好</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82bzip2%20%E6%97%A2%E4%B8%8D%E5%A6%82%20xz%20%E5%8E%8B%E5%BE%97%E5%B0%8F%EF%BC%8C%E5%8F%88%E6%AF%94%20zstd%20%E6%85%A2%EF%BC%8C%E4%BB%8A%E5%A4%A9%E5%9C%A8%E5%8E%8B%E7%BC%A9%E6%AF%94%E5%92%8C%E9%80%9F%E5%BA%A6%E4%B8%A4%E4%B8%AA%E7%BB%B4%E5%BA%A6%E4%B8%8A%E9%83%BD%E6%B2%A1%E4%BC%98%E5%8A%BF%E3%80%82">
+        <span class="k">C</span>
+        <span>bzip2 -9，老牌压缩工具可靠</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%96%87%E6%9C%AC%E7%B1%BB%E6%95%B0%E6%8D%AE%E8%83%BD%E5%8E%8B%E5%88%B0%2020%25%20%E5%B7%A6%E5%8F%B3%EF%BC%8C%E4%B8%8D%E5%8E%8B%E7%BC%A9%E6%97%A2%E5%A4%9A%E8%8A%B1%E5%AD%98%E5%82%A8%E5%8F%88%E5%A4%9A%E8%8A%B1%E5%B8%A6%E5%AE%BD%EF%BC%8C%E4%B8%8E%E3%80%8C%E6%9C%80%E7%9C%8B%E9%87%8D%E6%88%90%E6%9C%AC%E3%80%8D%E7%9B%B4%E6%8E%A5%E5%86%B2%E7%AA%81%E3%80%82">
+        <span class="k">D</span>
+        <span>不压缩，直接上传</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%9E%8B%E6%97%B6%E9%97%AE%E8%87%AA%E5%B7%B1%E6%9B%B4%E6%80%95%E4%BB%80%E4%B9%88%EF%BC%9A%E6%80%95%E7%A9%BA%E9%97%B4%E4%B8%8D%E5%A4%9F%EF%BC%8C%E5%B0%B1%E6%8E%A5%E5%8F%97%E3%80%8C%E6%81%A2%E5%A4%8D%E8%A6%81%E5%B0%8F%E5%BF%83%E6%8C%89%E9%A1%BA%E5%BA%8F%E3%80%81%E4%B8%AD%E9%97%B4%E4%B8%80%E5%B1%82%E5%9D%8F%E4%BA%86%E5%BE%88%E9%BA%BB%E7%83%A6%E3%80%8D%E7%9A%84%E8%A1%A5%E4%B8%81%E9%93%BE%EF%BC%8C%E9%80%82%E5%90%88%E6%90%AC%E5%88%B0%E7%A6%BB%E7%BA%BF%E7%A3%81%E5%B8%A6%E6%88%96%E5%BC%82%E5%9C%B0%EF%BC%9B%E6%80%95%E6%81%A2%E5%A4%8D%E6%97%B6%E6%89%8B%E5%BF%99%E8%84%9A%E4%B9%B1%EF%BC%8C%E5%B0%B1%E7%94%A8%20link-dest%20%E5%BF%AB%E7%85%A7%EF%BC%8C%E7%A3%81%E7%9B%98%E5%A4%9A%E5%8D%A0%E4%B8%80%E7%82%B9%E6%8D%A2%E6%81%A2%E5%A4%8D%E7%AE%80%E5%8D%95%EF%BC%8C%E8%BF%98%E8%83%BD%E9%9A%8F%E6%89%8B%E6%A0%A1%E9%AA%8C%E4%BB%BB%E6%84%8F%E4%B8%80%E5%B1%82%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E5%B8%B8%E8%A7%81%E5%81%9A%E6%B3%95%E6%98%AF%E4%B8%A4%E8%80%85%E5%B9%B6%E5%AD%98%EF%BC%9A%E6%97%A5%E5%B8%B8%E7%94%A8%E5%BF%AB%E7%85%A7%EF%BC%8C%E5%AE%9A%E6%9C%9F%E6%8A%8A%E6%9F%90%E4%B8%80%E5%B1%82%E6%89%93%E6%88%90%20tar%20%E5%BD%92%E6%A1%A3%E6%90%AC%E5%88%B0%E5%BC%82%E5%9C%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 tar -g 补丁链和 rsync --link-dest 快照，下面哪个说法准确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%A4%E8%80%85%E6%9C%80%E6%A0%B8%E5%BF%83%E7%9A%84%E5%8F%96%E8%88%8D%EF%BC%9A%E4%B8%80%E6%98%AF%E7%9C%81%E7%A9%BA%E9%97%B4%E3%80%81%E6%81%A2%E5%A4%8D%E5%A4%8D%E6%9D%82%EF%BC%9B%E4%B8%80%E6%98%AF%E6%81%A2%E5%A4%8D%E7%AE%80%E5%8D%95%E3%80%81%E7%A3%81%E7%9B%98%E5%8D%A0%E7%94%A8%E6%8C%89%E5%B1%82%E7%AE%97%E3%80%82">
+        <span class="k">A</span>
+        <span>补丁链只占变化量但恢复要按顺序回放；link-dest 每层都是完整镜像，恢复挑一层即可，但每层的元数据与目录项更多</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82tar%20%E5%A2%9E%E9%87%8F%E5%8F%AA%E5%90%AB%E7%9B%B8%E5%AF%B9%E4%B8%8A%E4%B8%80%E5%B1%82%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%8C%E5%8D%95%E7%8B%AC%E6%81%A2%E5%A4%8D%E4%B8%80%E5%B1%82%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%AE%8C%E6%95%B4%E6%95%B0%E6%8D%AE%EF%BC%9B%E4%BB%BB%E9%80%89%E4%B8%80%E5%B1%82%E7%9A%84%E5%8F%AA%E6%9C%89%E7%A1%AC%E9%93%BE%E6%8E%A5%E5%BF%AB%E7%85%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>两者本质一样，都可以任选一层恢复</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E7%94%A8%E7%A1%AC%E9%93%BE%E6%8E%A5%E6%8C%87%E5%90%91%E6%9C%AA%E5%8F%98%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E7%A3%81%E7%9B%98%E4%B8%8A%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%E6%95%B0%E6%8D%AE%EF%BC%9Bdu%20%E5%90%84%E5%B1%82%E7%9C%8B%E7%9D%80%E6%8E%A5%E8%BF%91%E5%AE%8C%E6%95%B4%EF%BC%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E5%8F%AA%E5%A4%9A%E5%8F%98%E5%8C%96%E9%87%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>link-dest 会把文件复制两份，所以更占空间</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%AF%8F%E5%B1%82%E5%8F%AA%E8%AE%B0%E5%BD%95%E7%9B%B8%E5%AF%B9%E4%B8%8A%E4%B8%80%E5%B1%82%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%8C%E8%B7%B3%E8%BF%87%E4%BB%BB%E4%BD%95%E4%B8%80%E5%B1%82%E9%83%BD%E4%BC%9A%E4%B8%A2%E6%94%B9%E5%8A%A8%EF%BC%8C%E6%81%A2%E5%A4%8D%E5%BF%85%E9%A1%BB%E4%B8%A5%E6%A0%BC%E6%8C%89%E9%A1%BA%E5%BA%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>补丁链可以随便跳过某一层，因为 tar 会记录全部历史</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22mountpoint%22%5D" data-explain="mountpoint%20-q%20%E6%A3%80%E6%9F%A5%E8%B7%AF%E5%BE%84%E6%9C%AC%E8%BA%AB%E6%98%AF%E4%B8%8D%E6%98%AF%E4%B8%80%E4%B8%AA%E6%8C%82%E8%BD%BD%E7%82%B9%EF%BC%8C%E6%98%AF%E5%88%99%E8%BF%94%E5%9B%9E%200%EF%BC%8C%E5%90%A6%E5%88%99%E9%9D%9E%200%EF%BC%8C-q%20%E8%AE%A9%E5%AE%83%E4%B8%8D%E6%89%93%E5%8D%B0%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%B5%8C%E8%BF%9B%20if%20%E6%88%96%20%7C%7C%20%E9%87%8C%E3%80%82%E5%AE%83%E6%8C%A1%E7%9A%84%E6%AD%A3%E6%98%AF%E9%82%A3%E4%B8%AA%E7%BB%8F%E5%85%B8%E4%BA%8B%E6%95%85%EF%BC%9A%2Fdata%20%E7%9A%84%E7%9B%98%E6%B2%A1%E6%8C%82%E4%B8%8A%EF%BC%8C%2Fdata%20%E9%80%80%E5%9B%9E%E6%88%90%E6%A0%B9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E4%B8%8A%E7%9A%84%E7%A9%BA%E7%9B%AE%E5%BD%95%EF%BC%8C%E6%8E%A5%E7%9D%80%20rsync%20--delete%20%E6%8A%8A%E5%A4%87%E4%BB%BD%E6%B8%85%E7%A9%BA%E3%80%82%E5%90%8C%E7%B1%BB%E6%8A%A4%E6%A0%8F%E8%BF%98%E6%9C%89%20df%20-P%20%2Fsrv%2Fdata%20%E7%9C%8B%E8%AE%BE%E5%A4%87%E5%90%8D%E5%AF%B9%E4%B8%8D%E5%AF%B9%E3%80%81findmnt%20%2Fsrv%2Fdata%20%E6%A0%B8%E5%AF%B9%E6%8C%82%E8%BD%BD%E6%9D%A5%E6%BA%90%EF%BC%8C%E4%BB%A5%E5%8F%8A%E7%BB%99%E6%BA%90%E7%9B%AE%E5%BD%95%E5%8A%A0%E4%B8%80%E4%B8%AA%E5%9B%BA%E5%AE%9A%E6%A0%87%E8%AE%B0%E6%96%87%E4%BB%B6%EF%BC%88%E6%AF%94%E5%A6%82%20.mount-ok%EF%BC%89%E5%B9%B6%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E6%A3%80%E6%9F%A5%E5%AE%83%E6%98%AF%E5%90%A6%E5%AD%98%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令：在备份脚本里判断某个目录是不是独立挂载点，不是就报警退出（这是 --delete 最关键的一道护栏）。</div>
+  <pre class="ex-code"><code>$ ____ -q /srv/data || { echo &quot;源未挂载&quot; &gt;&amp;2; exit 1; }</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个命令名，-q 表示安静模式只回退出码</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="echo%20done%20%E4%B8%8D%E4%BC%9A%E6%89%A7%E8%A1%8C%E3%80%82tar%20%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%201%EF%BC%88%E6%9C%89%E8%AD%A6%E5%91%8A%E4%BD%86%E5%BD%92%E6%A1%A3%E5%9F%BA%E6%9C%AC%E5%8F%AF%E7%94%A8%EF%BC%89%EF%BC%8C%E5%9C%A8%20set%20-e%20%E4%B8%8B%E8%BF%99%E5%B7%B2%E7%BB%8F%E7%AE%97%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%BD%93%E5%9C%BA%E9%80%80%E5%87%BA%EF%BC%9B%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E5%85%B6%E5%AE%9E%E5%B7%B2%E7%BB%8F%E7%94%9F%E6%88%90%EF%BC%8C%E4%BD%86%E4%B8%8D%E5%AE%8C%E6%95%B4%EF%BC%8C%E5%90%8E%E7%BB%AD%E7%9A%84%E6%A0%A1%E9%AA%8C%E3%80%81%E6%B8%85%E7%90%86%E3%80%81%E5%91%8A%E8%AD%A6%E9%83%BD%E4%B8%8D%E4%BC%9A%E8%B7%91%E3%80%82" data-explain="tar%20%E7%9A%84%E4%B8%89%E6%A1%A3%E9%80%80%E5%87%BA%E7%A0%81%E8%A6%81%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%9A0%20%E6%AD%A3%E5%B8%B8%E3%80%811%20%E6%9C%89%E8%AD%A6%E5%91%8A%EF%BC%88%E5%85%B8%E5%9E%8B%E5%B0%B1%E6%98%AF%E8%AF%BB%E7%9A%84%E6%97%B6%E5%80%99%E6%96%87%E4%BB%B6%E8%A2%AB%E6%94%B9%EF%BC%8C%E6%88%96%E8%80%85%E6%9C%89%E4%BA%9B%E6%96%87%E4%BB%B6%E6%97%A0%E6%B3%95%E8%AF%BB%E5%8F%96%EF%BC%89%E3%80%812%20%E8%87%B4%E5%91%BD%E9%94%99%E8%AF%AF%EF%BC%88%E6%89%93%E4%B8%8D%E5%BC%80%E5%BD%92%E6%A1%A3%E3%80%81%E5%86%99%E4%B8%8D%E8%BF%9B%E5%8E%BB%EF%BC%89%E3%80%82set%20-e%20%E6%8A%8A%E6%89%80%E6%9C%89%E9%9D%9E%200%20%E9%83%BD%E5%BD%93%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%BF%99%E5%9C%A8%E8%BF%99%E9%87%8C%E6%97%A2%E6%95%91%E4%BA%86%E4%BD%A0%EF%BC%88%E4%B8%8D%E5%AE%8C%E6%95%B4%E5%A4%87%E4%BB%BD%E4%B8%8D%E4%BC%9A%E9%9D%99%E9%BB%98%E9%80%9A%E8%BF%87%EF%BC%89%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%AF%AF%E4%BC%A4%EF%BC%88%E6%96%87%E4%BB%B6%E5%9C%A8%E5%8F%98%E5%8A%A8%E5%85%B6%E5%AE%9E%E6%98%AF%E5%B8%B8%E6%80%81%EF%BC%89%E3%80%82%E6%9B%B4%E7%BB%86%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E6%98%BE%E5%BC%8F%E5%88%A4%E6%96%AD%EF%BC%9Arc%3D%24%3F%3B%20case%20%24rc%20in%200)%20%3B%3B%201)%20echo%20%22WARN%20%E6%9C%89%E6%96%87%E4%BB%B6%E5%9C%A8%E5%8F%98%E5%8A%A8%EF%BC%8C%E5%BD%92%E6%A1%A3%E4%B8%8D%E4%B8%A5%E6%A0%BC%E4%B8%80%E8%87%B4%22%20%3B%3B%20*)%20exit%203%20%3B%3B%20esac%E3%80%82%E8%A6%81%E9%81%BF%E5%85%8D%E8%BF%99%E4%B8%AA%E9%97%AE%E9%A2%98%E6%9C%AC%E8%BA%AB%EF%BC%8C%E5%B0%B1%E5%BE%97%E5%9C%A8%E4%B8%80%E8%87%B4%E6%80%A7%E4%B8%8A%E5%81%9A%E5%8A%9F%E8%AF%BE%EF%BC%9A%E5%85%88%E5%81%9C%E5%86%99%E3%80%81%E6%88%96%E7%94%A8%E5%BA%94%E7%94%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AF%BC%E5%87%BA%EF%BC%88mysqldump%20--single-transaction%EF%BC%89%E3%80%81%E6%88%96%E7%94%A8%20LVM%2F%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%BF%AB%E7%85%A7%E5%86%8D%E5%A4%87%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">线上目录一直在写，tar 备份时打印了 file changed as we read it，脚本里又写着 set -e。会发生什么？</div>
+  <pre class="ex-code"><code>$ set -e
+$ tar -czf /backup/app.tar.gz -C /srv app
+tar: app/logs/app.log: file changed as we read it
+$ echo done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>set -e 看的是退出码非 0，tar 的「有警告」正是退出码 1</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%97%AE%E9%A2%98%E5%87%BA%E5%9C%A8%20-r%20%E5%8F%AA%E9%80%92%E5%BD%92%E5%A4%8D%E5%88%B6%E5%86%85%E5%AE%B9%EF%BC%8C%E4%B8%8D%E5%B8%A6%E6%9D%83%E9%99%90%E3%80%81%E6%97%B6%E9%97%B4%E3%80%81%E5%B1%9E%E4%B8%BB%EF%BC%9Btar%20%E4%B8%8D%E5%8A%A0%20-p%20%E6%97%B6%E8%A7%A3%E5%8E%8B%E4%BC%9A%E6%8C%89%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E7%9A%84%20umask%20%E9%87%8D%E6%96%B0%E8%AE%BE%E5%AE%9A%E6%9D%83%E9%99%90%E3%80%82%E5%85%83%E6%95%B0%E6%8D%AE%E8%A6%81%E4%BF%9D%E4%BD%8F%E6%9C%89%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%B7%91%E5%A4%87%E4%BB%BD%E7%9A%84%E8%BA%AB%E4%BB%BD%E5%BF%85%E9%A1%BB%E6%9C%89%E8%AF%BB%E6%9D%83%E9%99%90%EF%BC%88%E9%80%9A%E5%B8%B8%E8%A6%81%20sudo%EF%BC%89%EF%BC%8C%E4%BC%A0%E8%BE%93%2F%E6%89%93%E5%8C%85%E8%A6%81%E5%B8%A6%E5%B1%9E%E6%80%A7%EF%BC%88rsync%20%E7%9A%84%20-a%EF%BC%8C%E6%88%96%E8%A1%A5%20-H%20%E7%A1%AC%E9%93%BE%E6%8E%A5%E3%80%81-A%20ACL%E3%80%81-X%20xattr%EF%BC%9Btar%20%E7%9A%84%20-p%EF%BC%89%EF%BC%8C%E8%B7%A8%E6%9C%BA%E5%99%A8%E8%BF%98%E8%A6%81%E8%80%83%E8%99%91%20uid%20%E6%98%AF%E5%90%A6%E4%B8%80%E8%87%B4%E2%80%94%E2%80%94%E4%B8%8D%E5%90%8C%E6%9C%BA%E5%99%A8%E4%B8%8A%E5%90%8C%E5%90%8D%E7%94%A8%E6%88%B7%E5%8F%AF%E8%83%BD%E5%AF%B9%E5%BA%94%E4%B8%8D%E5%90%8C%20uid%EF%BC%8C%E8%BF%99%E6%97%B6%20--numeric-ids%20%E8%AE%A9%20rsync%20%E6%8C%89%E6%95%B0%E5%AD%97%E6%90%AC%E8%BF%90%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E5%90%8D%E5%AD%97%E6%98%A0%E5%B0%84%E3%80%82%E6%81%A2%E5%A4%8D%E6%97%B6%E5%90%8C%E7%90%86%EF%BC%8C%E7%94%A8%20sudo%20tar%20-xpf%20%E6%88%96%20sudo%20rsync%20-a%20%E6%89%8D%E8%83%BD%E6%8A%8A%E5%B1%9E%E4%B8%BB%E7%9C%9F%E7%9A%84%E5%86%99%E5%9B%9E%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用普通账号做的备份，恢复后所有文件属主都变成了 deploy、权限也丢了。请改成能保住元数据的写法。</div>
+  <pre class="ex-code"><code>$ rsync -r /srv/app/ /backup/snap/full/
+$ tar -cf /backup/app.tar -C /srv app</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>$ sudo rsync -aHAX --numeric-ids /srv/app/ /backup/snap/full/
+$ sudo tar -cpf /backup/app.tar -C /srv app
+$ sudo tar -xpf /backup/app.tar -C /restore</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在 /srv/app 上做一份能真正恢复的备份：先做一次全量归档并校验，再改数据做一次增量（硬链接快照 + tar 补丁链各走一遍），最后把备份恢复到一个干净目录，用备份时刻的 sha256 清单逐文件确认恢复结果与当时的源完全一致。做完你手里有的不是「备份文件在哪」这个印象，而是一份可重复、可验证的恢复演练记录。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的 Linux 虚拟机（有 root 的容器也可以），装好 tar、gzip、rsync、coreutils、zstd（可选）。准备 /srv/app 当业务数据目录，另有一块独立盘或目录 /backup 当备份区；同一块盘也能把流程走通，但它不满足「介质分离」，做完心里要有数。开工前给虚拟机打快照，因为本课会真的删文件、也会演示 --delete 的删除行为。全程只在自己有权处置的机器上做，绝不能在共享机、生产机或别人的机器上练。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>造一份假数据：mkdir -p /srv/app/bin /srv/app/logs /srv/app/data，用 printf 写几个文件（config.yml、bin/run.sh、logs/app.log、logs/old-2024-04.log、data/users.csv），再 du -sh /srv/app 看体积。</li><li>留下「原始指纹」：cd /srv/app 后执行 find . -type f -print0 | sort -z | xargs -0 -r sha256sum &gt; /srv/baseline-01.sha256，然后 wc -l /srv/baseline-01.sha256 确认文件数。</li><li>全量归档并三重校验：tar -czf /backup/full-01.tar.gz -C /srv app；接着 gzip -t /backup/full-01.tar.gz、tar -tzf /backup/full-01.tar.gz | wc -l、sha256sum /backup/full-01.tar.gz &gt; /backup/full-01.tar.gz.sha256，三条都过才继续。</li><li>全量镜像快照（给增量做基准）：mkdir -p /backup/snap，然后 rsync -a /srv/app/ /backup/snap/full/；用 du -sh /backup/snap/full 和 rsync -a /srv/app/ /backup/snap/full/ 再跑一次（应只传几百字节）确认它是增量的。</li><li>制造变化：往 config.yml 追加一行、rm /srv/app/logs/old-2024-04.log、新建 data/new-2024-05.csv；改完立刻再生成一份备份时刻的指纹 /srv/baseline-02.sha256（这才是恢复后要比对的基准）。</li><li>增量一（硬链接快照）：先 rsync -avn --link-dest=/backup/snap/full /srv/app/ /backup/snap/inc-01/ 看清单，确认只动那几个文件；去掉 -n 真跑；再用 du -sh /backup/snap/inc-01 与 du -sh /backup/snap 对比，理解「每层看起来都是完整大小，合起来只多变化量」。</li><li>增量二（tar 补丁链，看清代价）：rm -f /backup/snar；tar -g /backup/snar -czf /backup/tar-full.tar.gz -C /srv app；再 echo 一行进 config.yml 后 tar -g /backup/snar -czf /backup/tar-inc-01.tar.gz -C /srv app；用 ls -lh 对比两个归档大小。</li><li>恢复演练一（快照路径）：mkdir -p /restore/mirror，rsync -a /backup/snap/inc-01/ /restore/mirror/；cd /restore/mirror 后执行 sha256sum -c /srv/baseline-02.sha256，要求全 OK。</li><li>恢复演练二（归档路径）：mkdir -p /restore/fromtar，先 tar -xzf /backup/tar-full.tar.gz -C /restore/fromtar，再 tar -xzf /backup/tar-inc-01.tar.gz -C /restore/fromtar，然后 diff -r /restore/mirror /restore/fromtar/app 看两者差在哪（注意不带 -g 解压时，源里删掉的文件不会自动消失）。</li><li>登记演练结果：把恢复时间、两份恢复点的文件数、sha256sum -c 的结论写进 /backup/RESTORE-LOG.md；再执行一次 find /backup/snap -maxdepth 1 -mindepth 1 -type d -mtime +30 -print，确认保留期只打印、不动手（真实脚本里快照名是日期，所以会再加 -name '20*' 过滤）。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>gzip -t /backup/full-01.tar.gz 没有输出且 echo $? 为 0；sha256sum -c /backup/full-01.tar.gz.sha256 输出 OK —— 归档既没截断也没被改动</span></li><li><input type="checkbox"><span>cd /restore/mirror &amp;&amp; sha256sum -c /srv/baseline-02.sha256 每个文件都 OK、没有 FAILED —— 恢复结果与备份时刻的源字节级一致（注意 baseline-02 是改完数据之后才生成的）</span></li><li><input type="checkbox"><span>ls /restore/mirror 里没有 logs/old-2024-04.log，有 data/new-2024-05.csv —— 说明快照忠实记录了「删了旧文件、加了新文件」这个状态，而不是把历史都留着</span></li><li><input type="checkbox"><span>du -sh /backup/snap/inc-01 接近完整大小，而 du -sh /backup/snap 只是略大于一层 —— 硬链接生效，增量只多占变化量</span></li><li><input type="checkbox"><span>diff -r /restore/mirror /restore/fromtar/app 的差异只有两处且都能解释：config.yml 差第 7 步多加的那一行（补齐链时才写进去），fromtar 里可能还留着源里删掉的 old-2024-04.log（不带 -g 解压不会删文件）—— 这正好证明补丁链的结果取决于你回放到哪一层</span></li><li><input type="checkbox"><span>ls -lh /backup/tar-inc-01.tar.gz 明显小于 /backup/tar-full.tar.gz，且只有 tar-inc 一份时先解它会缺文件 —— 补丁链必须按顺序回放</span></li><li><input type="checkbox"><span>find ... -mtime +30 -print 只打印不删除，ls /backup/snap 里的快照仍在 —— 保留期演练不破坏数据</span></li><li><input type="checkbox"><span>/backup/RESTORE-LOG.md 里记录了演练时间、文件数和校验结论 —— 备份有了「最近一次成功恢复」这个可核对的证据</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p /srv/app/bin /srv/app/logs /srv/app/data
+printf 'port: 8080\nmode: prod\n' &gt; /srv/app/config.yml
+printf '#!/bin/sh\necho run\n' &gt; /srv/app/bin/run.sh
+printf 'start ok\n' &gt; /srv/app/logs/app.log
+printf 'old\n' &gt; /srv/app/logs/old-2024-04.log
+printf 'id,name\n1,ann\n' &gt; /srv/app/data/users.csv
+du -sh /srv/app
+
+cd /srv/app &amp;&amp; find . -type f -print0 | sort -z | xargs -0 -r sha256sum &gt; /srv/baseline-01.sha256
+wc -l /srv/baseline-01.sha256
+
+tar -czf /backup/full-01.tar.gz -C /srv app
+gzip -t /backup/full-01.tar.gz
+tar -tzf /backup/full-01.tar.gz | wc -l
+sha256sum /backup/full-01.tar.gz &gt; /backup/full-01.tar.gz.sha256
+
+mkdir -p /backup/snap
+rsync -a /srv/app/ /backup/snap/full/
+du -sh /backup/snap/full
+rsync -a /srv/app/ /backup/snap/full/
+
+printf 'workers: 4\n' &gt;&gt; /srv/app/config.yml
+rm /srv/app/logs/old-2024-04.log
+printf 'id,name\n1,ann\n2,bob\n' &gt; /srv/app/data/new-2024-05.csv
+cd /srv/app &amp;&amp; find . -type f -print0 | sort -z | xargs -0 -r sha256sum &gt; /srv/baseline-02.sha256
+
+rsync -avn --link-dest=/backup/snap/full /srv/app/ /backup/snap/inc-01/
+rsync -av --link-dest=/backup/snap/full /srv/app/ /backup/snap/inc-01/
+du -sh /backup/snap/inc-01 /backup/snap
+
+rm -f /backup/snar
+tar -g /backup/snar -czf /backup/tar-full.tar.gz -C /srv app
+printf 'debug: off\n' &gt;&gt; /srv/app/config.yml
+tar -g /backup/snar -czf /backup/tar-inc-01.tar.gz -C /srv app
+ls -lh /backup/tar-full.tar.gz /backup/tar-inc-01.tar.gz
+
+mkdir -p /restore/mirror
+rsync -a /backup/snap/inc-01/ /restore/mirror/
+cd /restore/mirror &amp;&amp; sha256sum -c /srv/baseline-02.sha256
+
+mkdir -p /restore/fromtar
+tar -xzf /backup/tar-full.tar.gz -C /restore/fromtar
+tar -xzf /backup/tar-inc-01.tar.gz -C /restore/fromtar
+diff -r /restore/mirror /restore/fromtar/app
+
+find /backup/snap -maxdepth 1 -mindepth 1 -type d -mtime +30 -print</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>按这五处对症：一、tar 报 Cannot open / Not found in archive，先看 -f 后面紧跟的是不是文件名（-cfz 这类顺序错会把 z 当文件名）。二、解压后多出一层目录，检查打包时是不是漏了 -C 或成员带了绝对路径，用 tar -tzf 看成员前缀就能确认。三、sha256sum -c 全是 FAILED，八成是清单里的相对路径和当前目录对不上，cd 到正确的目录再执行（清单是用 cd 目录 &amp;&amp; find . 生成的，路径带 ./）。四、rsync --link-dest 没省空间，检查参照路径是否写对、是否指向了一个已存在且内容相同的快照；也可以用 ls -li 看两层同名文件的 inode 是否相同，相同才是硬链接。五、恢复后发现少了文件，先分辨是「快照里就没有」（备份时刻源里确实没有）还是「有但没恢复」（排除规则、--delete、目录层级问题），用 tar -tzf 和 rsync -n 对照清单查。真机上动 --delete 之前，永远先跑一遍 -n，并确认源挂载点在线。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>backup-plan.sh：全量 + 硬链接增量 + 保留期的一条命令备份</h2></div>
+  <p class="brief">写一个可以反复运行、默认不写盘（dry-run）、加 --apply 才真动作的备份脚本：每次运行在目标盘上创建一层带时间戳的快照，用 --link-dest 指向上一次快照实现「只占变化量」的增量；同时做前置安全检查（源在不在、是否为空、目标是否在源里面、有没有并发实例）、跑完生成 sha256 清单并自校验、最后按保留天数清理过期快照但永不删最新一层。目标是让你以后不必每次手敲 rsync 参数，也不会在某个凌晨因为少了一道检查把备份删空。仅在自己有权处置的机器上运行。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>三个位置参数 SRC DST KEEP_DAYS，加可选 --apply；参数数量不对、KEEP_DAYS 不是整数时打印用法并退出码 2</li><li>默认 dry-run：用 rsync -n 打印将要同步的内容，并列出将要删除的过期快照；只有带 --apply 才真正 mkdir 快照、真同步、真删除</li><li>每次运行创建 DST/snap/$(date +%Y%m%d-%H%M%S)，用 --link-dest 指向 snap 下最新的那一层；找不到上一层时退化成全量，并在日志里写明</li><li>前置安全检查：源目录存在且非空（空目录直接拒绝，防的是「盘没挂上」）；DST 不能位于 SRC 内部；DST 不是独立挂载点时打印 WARN 但不阻断；用 mkdir 原子锁防止两个实例同时跑，拿不到锁退出码 4</li><li>用 rsync -a --numeric-ids --delete 同步；同步后生成 sha256 清单到 DST/logs/&lt;时间戳&gt;.sha256，并用 sha256sum -c 自校验；文件数为 0 或校验失败时退出码 3</li><li>保留期：只处理 DST/snap 下匹配 '20*-*' 的目录，删除 -mtime +KEEP_DAYS 的层，跳过最新一层；删除前逐个打印路径，且用 rm -rf -- 保护路径；全程日志写到 DST/logs/&lt;时间戳&gt;.log，退出码 0/2/3/4 含义写在脚本头注释里</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>第一步：搭骨架与参数校验。set -uo pipefail（不要 -e，你要自己按段处理失败）；解析 SRC、DST、KEEP、--apply；用 case 校验 KEEP 只含数字，不合法就 exit 2。</li><li>第二步：前置检查。源存在且 ls -A 非空；mkdir -p DST/snap DST/logs；用 cd + pwd 拿到两个绝对路径，再用 case 判断 DST 是否落在 SRC 内（注意两个路径都补上末尾的 / 再比前缀）；mountpoint -q 不通过时只打 WARN，因为同一块盘也能演练。</li><li>第三步：拿锁。用 mkdir &quot;$DST/.backup.lock&quot; 做原子创建，失败就说明有实例在跑，exit 4；成功后写 trap 'rmdir ...' EXIT，保证异常退出也能放开。</li><li>第四步：算快照路径与上一层。STAMP=$(date +%Y%m%d-%H%M%S)；PREV 用 find &quot;$DST/snap&quot; -maxdepth 1 -mindepth 1 -type d -name '20*-*' | sort | tail -n 1 取最新一层（sort 之后时间顺序就是字符串顺序）。组装数组 RS=( -a --numeric-ids --delete )，有 PREV 就追加 --link-dest，非 --apply 再追加 -n。</li><li>第五步：执行与校验。真跑时先 mkdir -p &quot;$SNAP&quot;，再 rsync &quot;${RS[@]}&quot; &quot;$SRC_ABS/&quot; &quot;$SNAP/&quot; 2&gt;&amp;1 | tee -a &quot;$LOG&quot;，用 PIPESTATUS[0] 取 rsync 的退出码，非 0 就 exit 3；然后 cd 进快照生成 sha256 清单、数文件数、用 sha256sum -c --quiet 自校验，失败 exit 3。</li><li>第六步：保留期与收尾。只列 DST/snap 下匹配 '20*-*' 且 -mtime +KEEP 的目录，跳过等于最新一层的那条，逐个打印再 rm -rf -- 删除；最后打印恢复命令 rsync -a --numeric-ids $SNAP/ /恢复目标/。然后在虚拟机上演练：先跑 dry-run 看计划，再造一个假的一次快照，最后真跑一次，用 sha256sum -c 验证恢复。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# backup-plan.sh: 全量 + 硬链接增量 + 保留期
+# 用法: ./backup-plan.sh SRC DST KEEP_DAYS [--apply]
+# 默认 dry-run，只打印计划；加 --apply 才真正写盘和删除
+# 退出码: 0 成功 / 2 参数或前置检查失败 / 3 同步或校验失败 / 4 已有实例在跑
+# 仅限自有实验环境或明确授权的机器运行
+set -uo pipefail
+
+usage() { echo &quot;用法: $0 SRC DST KEEP_DAYS [--apply]&quot; &gt;&amp;2; exit 2; }
+[ $# -ge 3 ] || usage
+
+SRC=${1%/}
+DST=${2%/}
+KEEP=$3
+APPLY=0
+[ &quot;${4:-}&quot; = &quot;--apply&quot; ] &amp;&amp; APPLY=1
+
+case &quot;$KEEP&quot; in ''|*[!0-9]*) echo &quot;KEEP_DAYS 必须是整数: $KEEP&quot; &gt;&amp;2; exit 2 ;; esac
+
+# TODO: 检查 SRC 存在且非空
+# TODO: mkdir -p &quot;$DST/snap&quot; &quot;$DST/logs&quot;，取两个绝对路径，判断 DST 是否在 SRC 内部
+# TODO: mountpoint -q 不通过时打 WARN
+
+LOCK=&quot;$DST/.backup.lock&quot;
+# TODO: mkdir 原子锁；失败 exit 4；成功后 trap 里 rmdir
+
+STAMP=$(date +%Y%m%d-%H%M%S)
+SNAP=&quot;$DST/snap/$STAMP&quot;
+LOG=&quot;$DST/logs/$STAMP.log&quot;
+
+# TODO: 用 find + sort + tail 取最新一层作为 PREV
+# TODO: 组装 RS=( -a --numeric-ids --delete )，按需追加 --link-dest 和 -n
+
+# TODO: --apply 时 mkdir -p &quot;$SNAP&quot;，跑 rsync 并用 PIPESTATUS[0] 判退出码
+# TODO: 生成 sha256 清单、数文件数、sha256sum -c 自校验
+# TODO: 保留期：只删 snap 下 '20*-*' 且 -mtime +KEEP 的层，跳过最新一层
+# TODO: 打印恢复命令并 exit 0
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# backup-plan.sh: 全量 + 硬链接增量 + 保留期
+# 用法: ./backup-plan.sh SRC DST KEEP_DAYS [--apply]
+# 默认 dry-run，只打印计划；加 --apply 才真正写盘和删除
+# 退出码: 0 成功 / 2 参数或前置检查失败 / 3 同步或校验失败 / 4 已有实例在跑
+# 仅限自有实验环境或明确授权的机器运行
+set -uo pipefail
+
+usage() { echo &quot;用法: $0 SRC DST KEEP_DAYS [--apply]&quot; &gt;&amp;2; exit 2; }
+[ $# -ge 3 ] || usage
+
+SRC=${1%/}
+DST=${2%/}
+KEEP=$3
+APPLY=0
+[ &quot;${4:-}&quot; = &quot;--apply&quot; ] &amp;&amp; APPLY=1
+
+case &quot;$KEEP&quot; in ''|*[!0-9]*) echo &quot;KEEP_DAYS 必须是整数: $KEEP&quot; &gt;&amp;2; exit 2 ;; esac
+
+[ -d &quot;$SRC&quot; ] || { echo &quot;源目录不存在: $SRC&quot; &gt;&amp;2; exit 2; }
+[ -n &quot;$(ls -A &quot;$SRC&quot; 2&gt;/dev/null)&quot; ] || { echo &quot;源目录为空，拒绝备份: $SRC&quot; &gt;&amp;2; exit 2; }
+
+mkdir -p &quot;$DST/snap&quot; &quot;$DST/logs&quot; || { echo &quot;无法创建备份目录: $DST&quot; &gt;&amp;2; exit 2; }
+SRC_ABS=$(cd &quot;$SRC&quot; &amp;&amp; pwd) || exit 2
+DST_ABS=$(cd &quot;$DST&quot; &amp;&amp; pwd) || exit 2
+
+case &quot;$DST_ABS/&quot; in
+  &quot;$SRC_ABS/&quot;*) echo &quot;备份目录不能位于源目录内部: $DST_ABS&quot; &gt;&amp;2; exit 2 ;;
+esac
+
+if command -v mountpoint &gt;/dev/null 2&gt;&amp;1 &amp;&amp; ! mountpoint -q &quot;$DST_ABS&quot;; then
+  echo &quot;WARN $DST_ABS 不是独立挂载点，先确认它是你要写的盘&quot; &gt;&amp;2
+fi
+
+LOCK=&quot;$DST/.backup.lock&quot;
+if ! mkdir &quot;$LOCK&quot; 2&gt;/dev/null; then
+  echo &quot;已有备份在运行（锁目录 $LOCK），本次退出&quot; &gt;&amp;2
+  exit 4
+fi
+trap 'rmdir &quot;$LOCK&quot; 2&gt;/dev/null' EXIT
+
+STAMP=$(date +%Y%m%d-%H%M%S)
+SNAP=&quot;$DST/snap/$STAMP&quot;
+LOG=&quot;$DST/logs/$STAMP.log&quot;
+
+PREV=$(find &quot;$DST/snap&quot; -maxdepth 1 -mindepth 1 -type d -name '20*-*' 2&gt;/dev/null | sort | tail -n 1)
+
+RS=( -a --numeric-ids --delete )
+[ -n &quot;$PREV&quot; ] &amp;&amp; RS+=( --link-dest=&quot;$PREV&quot; )
+[ &quot;$APPLY&quot; -eq 1 ] || RS+=( -n )
+
+echo &quot;== 源: $SRC_ABS&quot;
+echo &quot;== 快照: $SNAP&quot;
+echo &quot;== 基准(link-dest): ${PREV:-无，本次是全量}&quot;
+echo &quot;== 保留期: $KEEP 天，永不删最新一层&quot;
+if [ &quot;$APPLY&quot; -eq 1 ]; then echo &quot;== 模式: 实际执行&quot;; else echo &quot;== 模式: dry-run（加 --apply 才真写）&quot;; fi
+
+echo &quot;-- rsync --&quot;
+if [ &quot;$APPLY&quot; -eq 1 ]; then
+  mkdir -p &quot;$SNAP&quot; || { echo &quot;无法创建快照目录: $SNAP&quot; &gt;&amp;2; exit 3; }
+fi
+rsync &quot;${RS[@]}&quot; &quot;$SRC_ABS/&quot; &quot;$SNAP/&quot; 2&gt;&amp;1 | tee -a &quot;$LOG&quot;
+rc=${PIPESTATUS[0]}
+if [ &quot;$rc&quot; -ne 0 ]; then echo &quot;同步失败 rc=$rc，详见 $LOG&quot; &gt;&amp;2; exit 3; fi
+
+if [ &quot;$APPLY&quot; -eq 0 ]; then
+  echo &quot;-- 将要删除的过期快照（dry-run，不实际删除）--&quot;
+  find &quot;$DST/snap&quot; -maxdepth 1 -mindepth 1 -type d -name '20*-*' -mtime +&quot;$KEEP&quot; -print
+  exit 0
+fi
+
+SUMS=&quot;$DST/logs/$STAMP.sha256&quot;
+( cd &quot;$SNAP&quot; &amp;&amp; find . -type f -print0 | sort -z | xargs -0 -r sha256sum ) &gt; &quot;$SUMS&quot; 2&gt;&gt;&quot;$LOG&quot;
+COUNT=$(wc -l &lt; &quot;$SUMS&quot;)
+echo &quot;-- 文件数: $COUNT  清单: $SUMS&quot; | tee -a &quot;$LOG&quot;
+if [ &quot;$COUNT&quot; -eq 0 ]; then echo &quot;快照是空的，判定失败&quot; &gt;&amp;2; exit 3; fi
+if ! ( cd &quot;$SNAP&quot; &amp;&amp; sha256sum -c --quiet &quot;$SUMS&quot; ) &gt;&gt;&quot;$LOG&quot; 2&gt;&amp;1; then
+  echo &quot;校验失败，详见 $LOG&quot; &gt;&amp;2; exit 3
+fi
+echo &quot;-- 校验通过&quot; | tee -a &quot;$LOG&quot;
+
+ALL=$(find &quot;$DST/snap&quot; -maxdepth 1 -mindepth 1 -type d -name '20*-*' | sort)
+NEWEST=$(printf '%s\n' &quot;$ALL&quot; | tail -n 1)
+echo &quot;-- 保留期清理（保留期 $KEEP 天，最新一层 $NEWEST）--&quot;
+printf '%s\n' &quot;$ALL&quot; | while read -r d; do
+  [ -n &quot;$d&quot; ] || continue
+  [ &quot;$d&quot; = &quot;$NEWEST&quot; ] &amp;&amp; { echo &quot;跳过最新一层: $d&quot;; continue; }
+  if find &quot;$d&quot; -maxdepth 0 -mtime +&quot;$KEEP&quot; | grep -q .; then
+    echo &quot;删除过期快照: $d&quot;
+    rm -rf -- &quot;$d&quot;
+  fi
+done
+
+echo &quot;== 完成。恢复命令: rsync -a --numeric-ids $SNAP/ /恢复目标/&quot;
+exit 0
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>./backup-plan.sh /srv/app /backup 7 不带 --apply 运行时，只打印源、快照路径、基准、模式，以及 rsync -n 的清单和「将要删除的过期快照」，ls /backup/snap 里没有新增目录 —— 默认绝不写盘</span></li><li><input type="checkbox"><span>先跑一次 ./backup-plan.sh /srv/app /backup 7 --apply，再改一个文件跑第二次；ls /backup/snap 出现两层，第二次日志里基准(link-dest)指向第一层；用 ls -li 对比两层里未变文件的 inode 相同（硬链接生效），du -sh /backup/snap 只比单层略大</span></li><li><input type="checkbox"><span>./backup-plan.sh /srv/app /backup abc 退出码 2；./backup-plan.sh /nope /backup 7 退出码 2；在 /srv/app 为空目录时运行会打印「源目录为空，拒绝备份」并退出码 2</span></li><li><input type="checkbox"><span>把 DST 指向 /srv/app/bak 会被判为「备份目录不能位于源目录内部」并退出码 2；另开一个终端先手工 mkdir /backup/.backup.lock，此时运行脚本退出码 4，且不产生新快照</span></li><li><input type="checkbox"><span>每个成功快照都在 /backup/logs/&lt;时间戳&gt;.sha256 里有清单，cd 进快照执行 sha256sum -c 那份清单全部 OK；把快照里某个文件改一个字节再校验，会打印 FAILED 并以非 0 退出 —— 证明校验是真的在读内容</span></li><li><input type="checkbox"><span>造一个超过保留期的假目录 mkdir -p /backup/snap/2020-01-01 并 touch -d '2020-01-01' 它，运行脚本后它被打印并删除，而最新一层始终在；无论 KEEP 调成多少，最新一层都不会被删</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加 --checksum 开关：把这个标志透传给 rsync 的 -c，让它在「大小和时间都相同但内容可能不同」的场景下强制比哈希，并在日志里注明这次是全量读盘、会更慢</li><li>加 --verify-restore 模式：把最新一层 rsync 到一个临时目录（默认 mktemp -d），用 sha256 清单自校验后删掉临时目录，只把结论写进 RESTORE-LOG，让「恢复演练」变成一条命令就能跑的事</li><li>保留期改成分层轮换：除 KEEP_DAYS 之外再支持 --weekly 4 --monthly 12，按日期把每月第一个快照标记为保留、其余按日清理，并用 --dry-run 打印每一层被判为「日/周/月」的理由</li><li>接 cron 与告警：脚本被非交互调用时把关键行写到 logger 或 journald，失败（退出码 3/4）时用 curl 打一条 webhook 通知；再配一个 systemd timer，用 OnFailure= 兜住脚本自身崩掉的情况</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 30 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X11.html">← 第 11 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X13.html">第 13 课：网络命令与排障：从本机端口查到对端抓包 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,915 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell 变量与引号 · Linux · 璃月实验室</title>
+<meta name="description" content="用一个带变量的脚本，把单引号、双引号、反引号三者的差别亲手跑出来，并看懂 export 为什么能传进子进程">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X14" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 14 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">37</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>Shell 变量与引号</h1>
+    <p class="tagline">用一个带变量的脚本，把单引号、双引号、反引号三者的差别亲手跑出来，并看懂 export 为什么能传进子进程</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">37 道练习</span>
+      <span class="pill green">项目：引号与变量自测脚本 quote-check.sh</span>
+      <span class="pill">学过前面课程里的常用命令（cd、ls、cat、chmod、echo）、会写一点重定向和管道；能用 nano 或 vim 编辑文件。不需要任何编程经验。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 name=value 给变量赋值，用 $name 与 ${name} 取值，并说清等号两边为什么不能有空格</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能一眼判断单引号、双引号、不加引号三种写法里，哪些字符会被 shell 解释、哪些会原样保留</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 $( ) 和反引号做命令替换，用 $(( )) 做整数运算，不再把两者写混</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 export 把变量交给子进程，并能用 bash -c 亲手验证继承与不继承</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能写一个使用变量、引号和命令替换的脚本，并用 printf 造出可核对的对照输出</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>变量：给一个值起个名字</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>name=&quot;kali&quot;
+echo &quot;你好, $name&quot;
+echo &quot;$nametest&quot;
+echo &quot;${name}test&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>你好, kali
+
+kalitest</code></div>
+  </div></div>
+  
+  <p class="prose">变量（variable）就是给一段数据起个名字，之后用名字代替数据。人话说：在便利贴上写个标签贴到某个值上，以后喊标签就等于喊那个值。shell 里赋值只有一个写法：名字=值，中间不能有空格。name=kali 是正确赋值；name = kali 会报 bash: name: command not found，因为 shell 把一行按空格切成词以后，第一个词要当作命令名去找，于是它去找一个叫 name 的程序，当然找不到。</p>
+    <p class="prose">取值要加美元符号：$name。但变量名不止一个字母时会有边界问题：$nametest 会被当成一个叫 nametest 的变量，而不是 name 后面接 test。要接字母、数字、下划线，必须用花括号把边界圈清楚，写成 ${name}test。变量名的合法字符只有字母、数字和下划线，而且不能以数字开头，$1 这种是另一种东西（位置参数），本课不展开。</p>
+    <p class="prose">新手最容易困惑的一点：shell 里引用一个没赋值过的变量不会报错，它只是悄悄地展开成空字符串，于是你看到一行空白。想让它在这种时候停下来报错，可以写 set -u。删掉变量用 unset name。另外赋值语句是个特例：等号右边不做分词，所以 y=&quot;a b&quot;; x=$y 会让 x 完整拿到 a b 这两个词加中间的空格，不会被拆开——但一旦你 echo $x 不加引号，它又会被拆开，这是下一节的主题。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>赋值写 name=value，等号两边、值和名字之间都不能有空格</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>取值写 $name；后面紧跟字母数字时写 ${name}，用花括号圈出变量名的边界</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>引用没赋过值的变量不报错，只会展开成空字符串；删变量用 unset name</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>赋值语句的等号右边不做分词，x=$y 能保住 y 里的空格；但 echo 时加不加引号是另一回事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>变量名只能由字母、数字、下划线组成，且不能以数字开头</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%88%91%E6%98%AF%20kali%0A%E6%88%91%E6%98%AF%20kalibox" data-explain="%24user%20%E5%B1%95%E5%BC%80%E6%88%90%20kali%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%20%E6%88%91%E6%98%AF%20kali%E3%80%82%E7%AC%AC%E4%BA%8C%E8%A1%8C%20%24%7Buser%7Dbox%20%E9%87%8C%E8%8A%B1%E6%8B%AC%E5%8F%B7%E6%8A%8A%E5%8F%98%E9%87%8F%E5%90%8D%E7%9A%84%E8%BE%B9%E7%95%8C%E5%9C%88%E4%BD%8F%E4%BA%86%EF%BC%8C%E8%8A%B1%E6%8B%AC%E5%8F%B7%E6%9C%AC%E8%BA%AB%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8B%BC%E5%87%BA%20kalibox%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E9%87%8C%E5%86%99%E6%88%90%20%24userbox%EF%BC%8Cshell%20%E4%BC%9A%E5%8E%BB%E6%89%BE%E4%B8%80%E4%B8%AA%E5%8F%AB%20userbox%20%E7%9A%84%E5%8F%98%E9%87%8F%EF%BC%8C%E5%AE%83%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%B1%95%E5%BC%80%E6%88%90%E7%A9%BA%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E5%8F%AA%E6%9C%89%20%E6%88%91%E6%98%AF%20%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这三条命令各自会打印什么？</div>
+  <pre class="ex-code"><code>user=&quot;kali&quot;
+echo &quot;我是 $user&quot;
+echo &quot;我是 ${user}box&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>花括号只用来圈边界，本身不会出现在输出里</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B5%8B%E5%80%BC%E6%98%AF%20shell%20%E9%87%8C%E6%9E%81%E5%B0%91%E6%95%B0%E4%B8%8D%E7%94%B1%E7%A9%BA%E6%A0%BC%E5%88%86%E9%9A%94%E7%9A%84%E8%AF%AD%E6%B3%95%EF%BC%9Ashell%20%E5%85%88%E6%8A%8A%E6%95%B4%E8%A1%8C%E5%88%87%E6%88%90%E8%AF%8D%EF%BC%8C%E6%AD%A3%E5%A5%BD%E7%AC%AC%E4%B8%80%E4%B8%AA%E8%AF%8D%E5%BD%A2%E5%A6%82%20%E5%90%8D%E5%AD%97%3D%E5%80%BC%20%E6%97%B6%E6%89%8D%E6%8C%89%E8%B5%8B%E5%80%BC%E5%A4%84%E7%90%86%E3%80%82%E6%89%80%E4%BB%A5%20%E5%90%8D%E5%AD%97%20%3D%20%E5%80%BC%20%E5%8F%98%E6%88%90%E4%BA%86%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E8%B0%83%E7%94%A8%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E5%A4%8D%E5%88%B6%E7%B2%98%E8%B4%B4%E4%BB%A3%E7%A0%81%E5%90%8E%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%8A%A5%E9%94%99%E4%B9%8B%E4%B8%80%EF%BC%8C%E7%9C%8B%E5%88%B0%20command%20not%20found%20%E8%80%8C%E5%91%BD%E4%BB%A4%E5%90%8D%E6%98%AF%E4%B8%AA%E5%8F%98%E9%87%8F%E5%90%8D%EF%BC%8C%E5%85%88%E6%89%BE%E7%AD%89%E5%8F%B7%E4%B8%A4%E8%BE%B9%E7%9A%84%E7%A9%BA%E6%A0%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 bash 里执行 name = kali（等号两边各有一个空格），会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%B8%A6%E7%A9%BA%E6%A0%BC%E7%9A%84%E4%B8%80%E8%A1%8C%E5%85%88%E8%A2%AB%E5%88%87%E6%88%90%20name%E3%80%81%3D%E3%80%81kali%20%E4%B8%89%E4%B8%AA%E8%AF%8D%EF%BC%8C%E7%AC%AC%E4%B8%80%E4%B8%AA%E8%AF%8D%E8%A2%AB%E5%BD%93%E6%88%90%E5%91%BD%E4%BB%A4%E5%90%8D%EF%BC%8Cshell%20%E6%89%BE%E4%B8%8D%E5%88%B0%E5%8F%AB%20name%20%E7%9A%84%E7%A8%8B%E5%BA%8F%E5%B0%B1%E6%8A%A5%E9%94%99%E3%80%82">
+        <span class="k">A</span>
+        <span>报 bash: name: command not found，并且没有设置任何变量</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82shell%20%E4%B8%8D%E4%BC%9A%E5%BF%BD%E7%95%A5%E8%B5%8B%E5%80%BC%E9%87%8C%E7%9A%84%E7%A9%BA%E6%A0%BC%EF%BC%8C%E5%AE%83%E5%8E%8B%E6%A0%B9%E4%B8%8D%E6%8A%8A%E8%BF%99%E4%B8%80%E8%A1%8C%E5%BD%93%E6%88%90%E8%B5%8B%E5%80%BC%EF%BC%8C%E5%8F%AA%E6%9C%89%E7%B4%A7%E6%8C%A8%E7%9D%80%E7%9A%84%20%E5%90%8D%E5%AD%97%3D%E5%80%BC%20%E6%89%8D%E7%AE%97%E8%B5%8B%E5%80%BC%E3%80%82">
+        <span class="k">B</span>
+        <span>正常给 name 赋值为 kali，空格会被忽略</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%E5%8D%8A%E6%88%90%E5%8A%9F%E7%8A%B6%E6%80%81%EF%BC%8C%E5%8F%98%E9%87%8F%E6%A0%B9%E6%9C%AC%E6%B2%A1%E8%A2%AB%E8%AE%BE%E7%BD%AE%EF%BC%8C%E5%90%8E%E9%9D%A2%20echo%20%24name%20%E8%BF%98%E6%98%AF%E7%A9%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>只把 name 设成 kali，但会多打印一行警告</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%98%AF%E8%AF%AD%E6%B3%95%E5%90%88%E6%B3%95%E7%9A%84%E6%99%AE%E9%80%9A%E5%91%BD%E4%BB%A4%E8%B0%83%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%8C%E6%8A%A5%E7%9A%84%E6%98%AF%E6%89%BE%E4%B8%8D%E5%88%B0%E5%91%BD%E4%BB%A4%EF%BC%88command%20not%20found%EF%BC%89%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%20127%E3%80%82">
+        <span class="k">D</span>
+        <span>报 syntax error，脚本会立即终止并给出错误行号</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%7Bname%7D%22%2C%22%24%7Bname%7D%22%5D" data-explain="%E7%9B%B4%E6%8E%A5%E5%86%99%20%24namebox%20%E6%97%B6%20shell%20%E8%AE%A4%E4%B8%BA%E5%8F%98%E9%87%8F%E5%8F%AB%20namebox%EF%BC%8C%E5%AE%83%E6%B2%A1%E8%B5%8B%E5%80%BC%EF%BC%8C%E5%B1%95%E5%BC%80%E6%88%90%E7%A9%BA%EF%BC%8C%E8%BE%93%E5%87%BA%E5%8F%AA%E6%9C%89%20box%E3%80%82%E5%86%99%E6%88%90%20%24%7Bname%7Dbox%EF%BC%8Cshell%20%E5%85%88%E7%9C%8B%E5%88%B0%E5%8F%B3%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%B0%B1%E7%9F%A5%E9%81%93%E5%8F%98%E9%87%8F%E5%90%8D%E5%88%B0%20name%20%E4%B8%BA%E6%AD%A2%EF%BC%8C%E7%84%B6%E5%90%8E%E5%8E%9F%E6%A0%B7%E6%8B%BC%E4%B8%8A%20box%EF%BC%8C%E5%BE%97%E5%88%B0%20linuxbox%E3%80%82%E8%A7%84%E5%BE%8B%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E5%8F%98%E9%87%8F%E5%90%8E%E9%9D%A2%E7%B4%A7%E8%B7%9F%E5%AD%97%E6%AF%8D%E3%80%81%E6%95%B0%E5%AD%97%E3%80%81%E4%B8%8B%E5%88%92%E7%BA%BF%E6%97%B6%EF%BC%8C%E4%B8%80%E5%BE%8B%E5%8A%A0%E8%8A%B1%E6%8B%AC%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让下面这条命令打印出 linuxbox，横线处该填什么（变量 name 的值是 linux）？</div>
+  <pre class="ex-code"><code>name=&quot;linux&quot;
+echo &quot;$____box&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>用一对花括号把变量名的范围圈出来</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="bash%20%E6%8A%8A%20%24counts%20%E6%95%B4%E4%BD%93%E5%BD%93%E6%88%90%E5%8F%98%E9%87%8F%E5%90%8D%20counts%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%8F%98%E9%87%8F%E6%B2%A1%E8%B5%8B%E5%80%BC%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%B1%95%E5%BC%80%E6%88%90%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%B0%B1%E5%8F%AA%E5%89%A9%20%E6%80%BB%E6%95%B0%E6%98%AF%20%E3%80%82%E8%A6%81%E6%8E%A5%E4%B8%80%E4%B8%AA%20s%20%E5%8F%88%E4%B8%8D%E6%94%B9%E5%8F%98%E9%87%8F%E5%90%8D%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%94%A8%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%9C%88%E8%BE%B9%E7%95%8C%EF%BC%9A%24%7Bcount%7Ds%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E7%89%B9%E5%88%AB%E9%9A%90%E8%94%BD%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%84%9A%E6%9C%AC%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E5%8F%AA%E6%98%AF%E5%B0%91%E4%BA%86%E4%B8%80%E6%AE%B5%E6%96%87%E5%AD%97%EF%BC%8C%E5%85%88%E6%80%80%E7%96%91%E5%8F%98%E9%87%8F%E5%90%8D%E7%BB%93%E5%B0%BE%E7%9A%84%E8%BE%B9%E7%95%8C%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段脚本想打印 总数是 3s，实际只打印了 总数是 后面一片空，为什么，怎么改？</div>
+  <pre class="ex-code"><code>count=3
+echo &quot;总数是 $counts&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>count=3
+echo &quot;总数是 ${count}s&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2%209" data-explain="a%3D%24b%20%E8%BF%99%E4%B8%80%E8%A1%8C%E6%89%A7%E8%A1%8C%E6%97%B6%E6%8A%8A%20b%20%E5%BD%93%E6%97%B6%E7%9A%84%202%20%E5%A4%8D%E5%88%B6%E7%BB%99%20a%EF%BC%8Ca%20%E4%BB%8E%E6%AD%A4%E5%92%8C%20b%20%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%8C%E6%98%AF%E4%B8%A4%E4%BB%BD%E7%8B%AC%E7%AB%8B%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82%E4%B9%8B%E5%90%8E%20b%3D9%20%E5%8F%AA%E6%94%B9%20b%EF%BC%8Ca%20%E4%BB%8D%E7%84%B6%E6%98%AF%202%E3%80%82%E6%89%80%E4%BB%A5%E8%BE%93%E5%87%BA%202%209%E3%80%82%E6%83%B3%E8%A6%81%E4%B8%80%E6%94%B9%E5%85%A8%E6%94%B9%E7%9A%84%E8%81%94%E5%8A%A8%E5%85%B3%E7%B3%BB%EF%BC%8Cshell%20%E5%8F%98%E9%87%8F%E5%81%9A%E4%B8%8D%E5%88%B0%EF%BC%8C%E5%BE%97%E7%94%A8%E5%88%AB%E7%9A%84%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%EF%BC%88%E6%95%B0%E7%BB%84%E6%88%96%E5%85%B3%E8%81%94%E6%95%B0%E7%BB%84%EF%BC%89%E6%9D%A5%E7%AE%A1%E7%90%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面这段脚本，两个变量最后各是什么值？</div>
+  <pre class="ex-code"><code>a=1
+b=2
+a=$b
+b=9
+echo &quot;$a $b&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>赋值是立刻取值，后面再改 b 不影响 a</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>三种引号：单引号、双引号、不加引号</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>v=&quot;a b c&quot;
+echo '单引号: $v'
+echo &quot;双引号: $v&quot;
+for w in $v; do printf '[%s]\n' &quot;$w&quot;; done
+for w in &quot;$v&quot;; do printf '[%s]\n' &quot;$w&quot;; done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>单引号: $v
+双引号: a b c
+[a]
+[b]
+[c]
+[a b c]</code></div>
+  </div></div>
+  
+  <p class="prose">引号解决两件事：哪些字符要让 shell 解释，哪些要原样送出去。单引号最严格：里面的一切都是字面量，$ 不展开、反引号不执行、反斜杠也不当转义符。代价是单引号里没法再放一个单引号，要写字面量单引号得用 'it'\''s' 这种关引号、转义、再开引号的拼法。</p>
+    <p class="prose">双引号松一点：空格、分号、星号这些特殊字符被保护住，不会被当成词分隔符或通配符；但 $、$( )、反引号、反斜杠仍然生效，所以变量照样展开、命令替换照样执行。这也是写脚本的铁律——凡是用变量取出来的值，一律加双引号，除非你故意想让它拆词。</p>
+    <p class="prose">不加引号最危险，shell 会对结果做两件事：按空白（空格、制表符、换行）把字符串拆成多个词，这叫分词（word splitting）；再把含有 * ? [ ] 的词当通配符去匹配文件名，这叫路径名展开。所以 files=&quot;a.txt b.txt&quot;; ls $files 会变成 ls 加两个参数，而 ls &quot;$files&quot; 是 ls 加一个带空格的参数，后者会报 No such file or directory。同样，值是空字符串时，不加引号会变成零个参数，加引号才是一个空参数，这个差别在 if [ -n $x ] 里会直接决定对错。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>单引号里一切原样：$、反引号、反斜杠都不解释，要在里面写字面量单引号只能拼接</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>双引号保住空格和特殊字符，但 $ 和 $( ) 与反引号仍会展开</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>不加引号会分词（按空白拆成多个参数），还会把 * 之类当通配符去匹配文件</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>反斜杠转义单个字符：&quot;价格 \$5&quot; 打印出 价格 $5</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>变量取出来的值一律加双引号，只有当 for 列表这类地方故意要拆词时才不加</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%3Cone%20two%3E" data-explain="for%20%E7%9A%84%20in%20%E5%90%8E%E9%9D%A2%E6%98%AF%E6%8C%89%E7%A9%BA%E7%99%BD%E5%88%87%E5%88%86%E5%88%97%E8%A1%A8%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E4%BD%86%E8%BF%99%E9%87%8C%E5%86%99%E4%BA%86%20%22%24x%22%EF%BC%8C%E5%8F%8C%E5%BC%95%E5%8F%B7%E8%AE%A9%20one%20two%20%E4%BF%9D%E6%8C%81%E6%88%90%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%BE%AA%E7%8E%AF%E5%8F%AA%E8%B7%91%E4%B8%80%E6%AC%A1%EF%BC%8Cw%20%E7%9A%84%E5%80%BC%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%20one%20two%EF%BC%8C%E8%BE%93%E5%87%BA%20%3Cone%20two%3E%E3%80%82%E6%8A%8A%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%8E%BB%E6%8E%89%EF%BC%8C%E5%B0%B1%E4%BC%9A%E6%89%93%E5%8D%B0%20%3Cone%3E%20%E5%92%8C%20%3Ctwo%3E%20%E4%B8%A4%E8%A1%8C%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%AD%A3%E6%98%AF%E8%A6%81%E9%81%8D%E5%8E%86%E4%B8%80%E5%A0%86%E6%96%87%E4%BB%B6%E6%97%B6%E6%95%85%E6%84%8F%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这个 for 循环会打印什么？</div>
+  <pre class="ex-code"><code>x=&quot;one two&quot;
+for w in &quot;$x&quot;; do echo &quot;&lt;$w&gt;&quot;; done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>for 的列表位置加了双引号，就只有一个元素</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E4%B8%AA%E5%88%A4%E6%96%AD%E7%BB%B4%E5%BA%A6%E8%A6%81%E5%88%86%E5%BC%80%E7%9C%8B%EF%BC%9A%E5%8A%A0%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E5%86%B3%E5%AE%9A%E7%A9%BA%E7%99%BD%E5%92%8C%E9%80%9A%E9%85%8D%E7%AC%A6%E6%80%8E%E4%B9%88%E5%A4%84%E7%90%86%EF%BC%8C%E5%8D%95%E5%BC%95%E5%8F%B7%E4%B8%8E%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%86%B3%E5%AE%9A%20%24%20%E5%92%8C%E5%8F%8D%E5%BC%95%E5%8F%B7%E8%A7%A3%E4%B8%8D%E8%A7%A3%E9%87%8A%E3%80%82%E6%83%B3%E8%BE%93%E5%87%BA%E4%B8%80%E6%AE%B5%E6%95%99%E5%AD%A6%E6%96%87%E5%AD%97%E3%80%81%E9%87%8C%E9%9D%A2%E6%9C%89%20%24%20%E5%8F%88%E4%B8%8D%E6%83%B3%E8%A2%AB%E5%90%83%E6%8E%89%EF%BC%8C%E7%94%A8%E5%8D%95%E5%BC%95%E5%8F%B7%EF%BC%9B%E6%83%B3%E6%8B%BC%E6%8E%A5%E5%8F%98%E9%87%8F%E5%8F%88%E6%83%B3%E4%BF%9D%E4%BD%8F%E7%A9%BA%E6%A0%BC%EF%BC%8C%E7%94%A8%E5%8F%8C%E5%BC%95%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪条命令会把 $USER 原样打印出来，不替换成用户名？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%20%24%20%E6%B2%A1%E6%9C%89%E7%89%B9%E6%AE%8A%E5%90%AB%E4%B9%89%EF%BC%8C%E6%95%B4%E4%B8%B2%E9%83%BD%E6%98%AF%E5%AD%97%E9%9D%A2%E9%87%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>echo '当前用户是 $USER'</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%8F%AA%E4%BF%9D%E6%8A%A4%E7%A9%BA%E6%A0%BC%E4%B9%8B%E7%B1%BB%EF%BC%8C%24USER%20%E7%85%A7%E6%A0%B7%E5%B1%95%E5%BC%80%E6%88%90%E7%9C%9F%E5%AE%9E%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>echo &quot;当前用户是 $USER&quot;</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E6%97%B6%20%24USER%20%E5%B1%95%E5%BC%80%E5%BE%97%E6%9B%B4%E5%BD%BB%E5%BA%95%EF%BC%8C%E8%BF%98%E4%BC%9A%E9%A1%BA%E4%BE%BF%E5%88%86%E8%AF%8D%E5%92%8C%E5%81%9A%E9%80%9A%E9%85%8D%E7%AC%A6%E5%8C%B9%E9%85%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>echo 当前用户是 $USER</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%8F%AA%E6%98%AF%E5%9C%88%E5%8F%98%E9%87%8F%E5%90%8D%E7%9A%84%E8%BE%B9%E7%95%8C%EF%BC%8C%E4%B8%8D%E9%98%BB%E6%AD%A2%E5%B1%95%E5%BC%80%EF%BC%8C%E7%BB%93%E6%9E%9C%E8%BF%98%E6%98%AF%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>echo &quot;当前用户是 ${USER}&quot;</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%5C%5C%22%2C%22%E5%8F%8D%E6%96%9C%E6%9D%A0%22%2C%22backslash%22%5D" data-explain="%E5%9C%A8%E5%8F%8C%E5%BC%95%E5%8F%B7%E9%87%8C%E5%8F%8D%E6%96%9C%E6%9D%A0%E5%90%8E%E9%9D%A2%E8%B7%9F%20%24%20%E4%BC%9A%E8%AE%A9%E8%BF%99%E4%B8%AA%20%24%20%E5%A4%B1%E5%8E%BB%E7%89%B9%E6%AE%8A%E5%90%AB%E4%B9%89%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%8E%9F%E6%A0%B7%E6%89%93%E5%8D%B0%EF%BC%8C%E5%BE%97%E5%88%B0%20%E4%BB%B7%E6%A0%BC%20%245%E3%80%82%E5%90%8C%E6%A0%B7%E5%86%99%E6%B3%95%E8%BF%98%E6%9C%89%20%22%20%E5%92%8C%20%5C%20%E4%BB%A5%E5%8F%8A%E5%8F%8D%E5%BC%95%E5%8F%B7%E5%89%8D%E7%9A%84%E5%8F%8D%E6%96%9C%E6%9D%A0%E3%80%82%E6%B3%A8%E6%84%8F%E5%9C%A8%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%E5%8F%8D%E6%96%9C%E6%9D%A0%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E4%BD%9C%E7%94%A8%EF%BC%8C'%E4%BB%B7%E6%A0%BC%20%5C%245'%20%E4%BC%9A%E6%8A%8A%E5%8F%8D%E6%96%9C%E6%9D%A0%E4%B8%80%E8%B5%B7%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%E4%B8%80%E5%88%87%E9%83%BD%E6%98%AF%E5%AD%97%E9%9D%A2%E9%87%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在双引号里打印一个真正的美元符号（比如价格 $5），横线处填一个字符，把 $ 转义掉。</div>
+  <pre class="ex-code"><code>echo &quot;价格 ____5&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>键盘上 Enter 上方、和 | 同一个键的那个符号</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%B2%A1%E5%8A%A0%E5%BC%95%E5%8F%B7%E6%97%B6%20shell%20%E5%85%88%E6%8A%8A%20%24dir%20%E5%B1%95%E5%BC%80%E6%88%90%20%2Fhome%2Fkali%2FMy%20Documents%EF%BC%8C%E5%86%8D%E6%8C%89%E7%A9%BA%E6%A0%BC%E5%88%86%E8%AF%8D%EF%BC%8Cls%20%E5%AE%9E%E9%99%85%E6%94%B6%E5%88%B0%20%2Fhome%2Fkali%2FMy%20%E5%92%8C%20Documents%20%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%AE%83%E5%8E%BB%E6%89%BE%E4%B8%A4%E4%B8%AA%E9%83%BD%E4%B8%8D%E4%B8%80%E5%AE%9A%E5%AD%98%E5%9C%A8%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%E9%87%8C%E4%BC%9A%E5%B8%A6%E4%B8%8A%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%AA%E3%80%82%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E6%98%AF%20ls%20%22%24dir%22%EF%BC%8C%E5%8F%8C%E5%BC%95%E5%8F%B7%E8%AE%A9%E6%95%B4%E4%B8%AA%E8%B7%AF%E5%BE%84%E6%88%90%E4%B8%BA%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E5%AF%B9%20ls%E3%80%81cp%E3%80%81rm%E3%80%81tar%E3%80%81find%20%E5%85%A8%E9%83%BD%E9%80%82%E7%94%A8%EF%BC%8C%E8%B7%AF%E5%BE%84%E9%87%8C%E5%8F%AF%E8%83%BD%E6%9C%89%E7%A9%BA%E6%A0%BC%E5%B0%B1%E5%BF%85%E9%A1%BB%E5%8A%A0%E5%BC%95%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">dir 的值里带一个空格，执行下面这条命令却报 No such file or directory，怎么改？</div>
+  <pre class="ex-code"><code>dir=&quot;/home/kali/My Documents&quot;
+ls $dir</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dir=&quot;/home/kali/My Documents&quot;
+ls &quot;$dir&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="it's" data-explain="%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%87%BA%E7%8E%B0%E5%8D%95%E5%BC%95%E5%8F%B7%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8B%86%E6%88%90%E4%B8%89%E6%AE%B5%E6%8B%BC%E6%8E%A5%EF%BC%9A'it'%20%E5%BE%97%E5%88%B0%20it%EF%BC%8C%5C'%20%E6%98%AF%E4%B8%80%E4%B8%AA%E8%A2%AB%E8%BD%AC%E4%B9%89%E7%9A%84%E5%AD%97%E7%AC%A6%EF%BC%88%E5%9C%A8%E5%BC%95%E5%8F%B7%E5%A4%96%E5%8F%8D%E6%96%9C%E6%9D%A0%E6%8A%8A%E5%8D%95%E5%BC%95%E5%8F%B7%E5%8F%98%E6%88%90%E5%AD%97%E9%9D%A2%E9%87%8F%E5%8D%95%E5%BC%95%E5%8F%B7%EF%BC%89%EF%BC%8C's'%20%E5%BE%97%E5%88%B0%20s%E3%80%82%E4%B8%89%E6%AE%B5%E8%BF%9E%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%20it's%E3%80%82%E8%BF%99%E6%98%AF%E5%86%99%E5%90%AB%E5%8D%95%E5%BC%95%E5%8F%B7%E6%96%87%E6%9C%AC%E7%9A%84%E6%A0%87%E5%87%86%E6%89%8B%E6%B3%95%EF%BC%8C%E7%9C%8B%E7%9D%80%E6%80%AA%E4%BD%86%E7%A1%AE%E5%AE%9E%E6%98%AF%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印出什么？</div>
+  <pre class="ex-code"><code>echo 'it'\''s'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>关单引号、转义一个单引号、再开单引号，拼起来是一串</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>命令替换：$( ) 与反引号</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>os=$(uname -s)
+who=$(whoami)
+echo &quot;$who 正在使用 $os&quot;
+echo &quot;今天是 $(date +%F)&quot;
+echo &quot;文件数: $(ls -1 | wc -l)&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>kali 正在使用 Linux
+今天是 2024-06-01
+文件数: 7</code></div>
+  </div></div>
+  
+  <p class="prose">命令替换（command substitution）是把一条命令的输出当成文本插进来。写法有两种：$(命令) 和反引号 `命令`，两者做的是同一件事——bash 先跑括号（或反引号）里的命令，把它的输出取回来，去掉结尾的换行符，然后把这个文本放到原来的位置。所以 today=$(date +%F) 之后，$today 就是形如 2024-06-01 的一串字符。</p>
+    <p class="prose">两个写法的差别只在可读性和嵌套：$( ) 可以任意嵌套，'echo &quot;$(echo &quot;$(echo deep)&quot;)&quot;' 直接从里往外算；反引号嵌套必须写反斜杠转义，稍微复杂就出错，所以现在一律用 $() 写。反引号唯一需要注意的是它会和单引号打架——在单引号里反引号不生效，这也常被用来故意展示原始文本。</p>
+    <p class="prose">两个坑必须提前说。第一，命令替换的结果如果不加双引号，照样会分词和通配符展开，多行输出被压成一行、带空格的文件名被拆开，都是这个原因。第二，$( ) 和 $(( )) 只差一对括号：$( ) 是取某个命令的输出，$(( )) 是算数，写混了会得到完全不同的结果，而且往往不报错。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$(命令) 把该命令的输出当文本插进当前位置，反引号是它的老写法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>替换前会去掉输出末尾的换行符，中间的换行保留</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>嵌套用 $()，反引号嵌套要转义且极易出错，现代脚本一律用 $()</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>命令替换的结果放进变量或参数时加双引号，否则多行和空格会被拆开</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$( ) 取输出，$(( )) 算数，差别只在一对括号上</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%B3%BB%E7%BB%9F%3A%20Linux%0A%E5%90%8D%E5%AD%97%E9%95%BF%E5%BA%A6%3A%205" data-explain="%E7%AC%AC%E4%B8%80%E6%AD%A5%20os%20%E6%8B%BF%E5%88%B0%20uname%20-s%20%E7%9A%84%E8%BE%93%E5%87%BA%20Linux%E3%80%82%E7%AC%AC%E4%BA%8C%E8%A1%8C%E7%9B%B4%E6%8E%A5%E5%B1%95%E5%BC%80%EF%BC%8C%E6%89%93%E5%8D%B0%20%E7%B3%BB%E7%BB%9F%3A%20Linux%E3%80%82%E7%AC%AC%E4%B8%89%E8%A1%8C%E9%87%8C%20%24(%20)%20%E5%85%88%E7%AE%97%E9%87%8C%E9%9D%A2%E7%9A%84%E7%AE%A1%E9%81%93%EF%BC%9Aecho%20-n%20%E4%B8%8D%E8%BE%93%E5%87%BA%E6%8D%A2%E8%A1%8C%EF%BC%8Cwc%20-c%20%E6%95%B0%E5%AD%97%E8%8A%82%E6%95%B0%EF%BC%8CLinux%20%E6%98%AF%205%20%E4%B8%AA%20ASCII%20%E5%AD%97%E7%AC%A6%E6%89%80%E4%BB%A5%E6%98%AF%205%E3%80%82%E6%B3%A8%E6%84%8F%20-n%20%E5%BE%88%E5%85%B3%E9%94%AE%EF%BC%8C%E4%B8%8D%E5%8A%A0%E7%9A%84%E8%AF%9D%E6%8D%A2%E8%A1%8C%E4%B9%9F%E4%BC%9A%E8%A2%AB%E6%95%B0%E8%BF%9B%E5%8E%BB%EF%BC%8C%E5%8F%98%E6%88%90%206%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段脚本会打印什么？</div>
+  <pre class="ex-code"><code>os=$(uname -s)
+echo &quot;系统: $os&quot;
+echo &quot;名字长度: $(echo -n &quot;$os&quot; | wc -c)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>uname -s 在 Linux 上输出 Linux，一共五个字符</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%89%E4%B8%AA%E6%8B%AC%E5%8F%B7%E5%AE%B6%E6%97%8F%E7%9A%84%E5%88%86%E5%B7%A5%EF%BC%9A%24(%E5%91%BD%E4%BB%A4)%20%E5%8F%96%E8%BE%93%E5%87%BA%EF%BC%8C%24((%E7%AE%97%E5%BC%8F))%20%E7%AE%97%E6%95%B0%EF%BC%8C%24%7B%E5%8F%98%E9%87%8F%7D%20%E5%9C%88%E5%8F%98%E9%87%8F%E5%90%8D%E7%9A%84%E8%BE%B9%E7%95%8C%E3%80%82%E4%B8%89%E8%80%85%E7%9A%84%E5%B7%A6%E5%8D%8A%E8%BE%B9%E8%B6%8A%E6%9D%A5%E8%B6%8A%E9%95%BF%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E4%B8%89%E7%A7%8D%E4%B8%8D%E5%90%8C%E7%9A%84%E4%BA%8B%E3%80%82%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E5%9D%9A%E6%8C%81%E7%94%A8%20%24()%EF%BC%8C%E5%8F%AA%E6%9C%89%E8%AF%BB%E8%80%81%E8%84%9A%E6%9C%AC%E6%97%B6%E6%89%8D%E9%9C%80%E8%A6%81%E8%AE%A4%E5%8F%8D%E5%BC%95%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 $( ) 与反引号 ` ` 的关系，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8A%9F%E8%83%BD%E7%AD%89%E4%BB%B7%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%9C%A8%E5%8F%AF%E8%AF%BB%E6%80%A7%E5%92%8C%E5%B5%8C%E5%A5%97%E9%9A%BE%E5%BA%A6%EF%BC%8C%E6%96%B0%E8%84%9A%E6%9C%AC%E4%B8%80%E5%BE%8B%E7%94%A8%20%24()%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">两者做同一件事，都是取命令的输出；$( ) 能嵌套也更好读，所以优先用它</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AE%97%E6%95%B0%E7%94%A8%E7%9A%84%E6%98%AF%20%24((%20))%EF%BC%8C%E6%AF%94%20%24(%20)%20%E5%A4%9A%E4%B8%80%E5%AF%B9%E5%9C%86%E6%8B%AC%E5%8F%B7%EF%BC%9B%24(%20)%20%E5%B0%B1%E6%98%AF%E5%8F%96%E8%BE%93%E5%87%BA%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">$( ) 只能算数，要取命令输出必须用反引号</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%AF%BB%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%E7%94%A8%20cat%20%E6%88%96%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%8C%24(%20)%20%E9%87%8C%E6%94%BE%E4%BB%80%E4%B9%88%E5%91%BD%E4%BB%A4%E5%B0%B1%E5%8F%96%E4%BB%80%E4%B9%88%E5%91%BD%E4%BB%A4%E7%9A%84%E8%BE%93%E5%87%BA%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">反引号取输出，$( ) 读取文件内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%8C%E5%BC%95%E5%8F%B7%E9%87%8C%20%24%20%E5%92%8C%E5%8F%8D%E5%BC%95%E5%8F%B7%E9%83%BD%E4%BC%9A%E6%AD%A3%E5%B8%B8%E5%B1%95%E5%BC%80%EF%BC%8C'echo%20%22%24(date)%22'%20%E5%AE%8C%E5%85%A8%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">D</span>
+        <span>两者都只能在双引号外面使用，放进双引号就失效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%24%22%5D" data-explain="%E5%A1%AB%20%24%20%E5%B0%B1%E5%87%91%E6%88%90%20%24(date%20%2B%25H%3A%25M)%EF%BC%8C%E8%B5%8B%E5%80%BC%E6%97%B6%E5%85%88%E6%89%A7%E8%A1%8C%E6%8B%AC%E5%8F%B7%E9%87%8C%E7%9A%84%E5%91%BD%E4%BB%A4%EF%BC%8C%E6%8A%8A%E8%BE%93%E5%87%BA%E6%94%BE%E8%BF%9B%20now%E3%80%82%E4%B8%8D%E5%86%99%20%24%20%E5%8F%AA%E5%86%99%E6%8B%AC%E5%8F%B7%E4%BC%9A%E5%8F%98%E6%88%90%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%8C%E5%9B%A0%E4%B8%BA%20bash%20%E4%BC%9A%E6%8A%8A%20(date%20%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E8%A6%81%E6%8A%8A%E5%91%BD%E4%BB%A4%E6%94%BE%E8%BF%9B%E5%AD%90%20shell%20%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E6%8B%AC%E5%8F%B7%E9%87%8C%E5%8F%88%E6%B7%B7%E8%BF%9B%E4%BA%86%E8%B5%8B%E5%80%BC%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%A5%20syntax%20error%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把当前时间存进变量 now，横线处填哪个字符（一个字符）？</div>
+  <pre class="ex-code"><code>now=____(date +%H:%M)
+echo &quot;现在是 $now&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>命令替换以美元符号开头，后面跟圆括号</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%20%24%20%E5%92%8C%E5%9C%86%E6%8B%AC%E5%8F%B7%E9%83%BD%E5%A4%B1%E5%8E%BB%E7%89%B9%E6%AE%8A%E5%90%AB%E4%B9%89%EF%BC%8C%24(whoami)%20%E5%8F%98%E6%88%90%E4%BA%86%E5%8D%81%E4%B8%80%E4%B8%AA%E6%99%AE%E9%80%9A%E5%AD%97%E7%AC%A6%E3%80%82%E8%A6%81%E7%94%A8%E5%91%BD%E4%BB%A4%E6%9B%BF%E6%8D%A2%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%8A%8A%E5%AE%83%E6%94%BE%E5%9C%A8%E5%8F%8C%E5%BC%95%E5%8F%B7%E9%87%8C%EF%BC%88%E6%88%96%E8%80%85%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E4%BD%86%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E6%9C%89%E5%88%86%E8%AF%8D%E9%A3%8E%E9%99%A9%EF%BC%89%E3%80%82%E6%94%B9%E6%88%90%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%90%8E%E5%85%88%E6%89%A7%E8%A1%8C%20whoami%20%E5%86%8D%E6%8A%8A%E8%BE%93%E5%87%BA%E5%A1%9E%E8%BF%9B%E5%8E%BB%E3%80%82%E5%88%A4%E6%96%AD%E5%8F%A3%E8%AF%80%EF%BC%9A%E5%8D%95%E5%BC%95%E5%8F%B7%E6%98%AF%E5%A4%8D%E5%8D%B0%E6%9C%BA%EF%BC%8C%E5%8E%9F%E6%A0%B7%E5%A4%8D%E5%8D%B0%EF%BC%9B%E5%8F%8C%E5%BC%95%E5%8F%B7%E6%98%AF%E7%BF%BB%E8%AF%91%E6%9C%BA%EF%BC%8C%E8%AF%A5%E7%BF%BB%E7%9A%84%E7%BF%BB%E3%80%81%E8%AF%A5%E4%BF%9D%E7%9A%84%E4%BF%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段想打印当前登录用户，结果把 $(whoami) 原样打了出来，怎么改？</div>
+  <pre class="ex-code"><code>echo '当前用户: $(whoami)'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>echo &quot;当前用户: $(whoami)&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="deep" data-explain="%E6%9C%80%E9%87%8C%E5%B1%82%20%24(echo%20deep)%20%E8%BE%93%E5%87%BA%20deep%EF%BC%9B%E4%B8%AD%E9%97%B4%E5%B1%82%E5%8F%98%E6%88%90%20echo%20%22deep%22%EF%BC%8C%E8%BE%93%E5%87%BA%E8%BF%98%E6%98%AF%20deep%EF%BC%9B%E6%9C%80%E5%A4%96%E5%B1%82%E5%86%8D%E5%A5%97%E4%B8%80%E6%AC%A1%20echo%EF%BC%8C%E6%9C%80%E7%BB%88%E6%89%93%E5%8D%B0%20deep%E3%80%82%E4%B8%89%E5%B1%82%E5%B5%8C%E5%A5%97%E4%B9%9F%E5%8F%AA%E6%98%AF%E4%B8%89%E6%AC%A1%E5%8F%96%E8%BE%93%E5%87%BA%E3%80%82%E6%8D%A2%E6%88%90%E5%8F%8D%E5%BC%95%E5%8F%B7%E5%86%99%E5%90%8C%E6%A0%B7%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%8C%E5%BE%97%E7%BB%99%E5%86%85%E5%B1%82%E5%8A%A0%E5%8F%8D%E6%96%9C%E6%9D%A0%E8%BD%AC%E4%B9%89%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E5%86%99%E9%94%99%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E6%8E%A8%E8%8D%90%20%24()%20%E7%9A%84%E5%AE%9E%E9%99%85%E7%90%86%E7%94%B1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">嵌套的命令替换会打印什么？</div>
+  <pre class="ex-code"><code>echo &quot;$(echo &quot;$(echo deep)&quot;)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>从最里面那层开始算，一层层往外替换</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>算术展开：$(( )) 做整数运算</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>price=19
+count=3
+total=$((price * count))
+echo &quot;单价 $price 元, 数量 $count, 总价 $total 元&quot;
+echo &quot;7 / 2 = $((7 / 2))&quot;
+echo &quot;7 % 2 = $((7 % 2))&quot;
+echo &quot;2 的 10 次方 = $((2 ** 10))&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>单价 19 元, 数量 3, 总价 57 元
+7 / 2 = 3
+7 % 2 = 1
+2 的 10 次方 = 1024</code></div>
+  </div></div>
+  
+  <p class="prose">要先打破一个直觉：bash 里所有变量本质上都是字符串，3 只是长得像数字的字符串。所以你写 x=3; y=x+1，y 的值是字面的 x+1 这五个字符，不是 4。要做运算必须显式告诉 shell 这是算术，写法是 $((表达式))，外面这层 $(( )) 会先算完再把结果当文本替换进来。</p>
+    <p class="prose">算术语法有两个好用的地方：括号里的变量名可以不写美元符号，$((a * b)) 和 $(($a * $b)) 等价，前者更好读；想要自增可以写 n=$((n + 1))，或者用命令形式的 ((n++))、((n += 5))，后者直接改变量，不产生输出，靠退出码表示成不成立。</p>
+    <p class="prose">限制也很明确：bash 的算术是整数运算，7 / 2 得 3，小数部分直接砍掉，不会四舍五入；7 % 2 取余得 1。要小数必须请出 bc 或 awk，比如 echo &quot;scale=2; 7/2&quot; | bc 会给出 3.50。还有一点友好之处：没赋值过的变量在算术里按 0 算，$((n + 1)) 在 n 未设置时得 1，不会报错。但把非数字的文本硬塞进去（比如 2.5）就是语法错误了。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>bash 变量都是字符串，运算必须显式写成 $(( )) 或 (( ))</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$(( )) 里变量名可以省略 $，结果算完自动变成文本</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只支持整数：7/2 得 3，小数要用 bc 或 awk</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>((n++))、((n += 5)) 是命令形式，直接改变量，靠退出码判真假</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>未赋值的变量在算术里按 0 处理</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="10%0A2%0A1" data-explain="a%20*%20b%20%E6%98%AF%2010%E3%80%82a%20%2F%20b%20%E6%98%AF%205%20%E9%99%A4%E4%BB%A5%202%EF%BC%8C%E6%95%B4%E6%95%B0%E9%99%A4%E6%B3%95%E7%9B%B4%E6%8E%A5%E4%B8%A2%E6%8E%89%E5%B0%8F%E6%95%B0%E9%83%A8%E5%88%86%EF%BC%8C%E5%BE%97%202%EF%BC%8C%E4%B8%8D%E6%98%AF%202.5%20%E4%B9%9F%E4%B8%8D%E5%9B%9B%E8%88%8D%E4%BA%94%E5%85%A5%E3%80%82a%20%25%20b%20%E6%98%AF%E5%8F%96%E4%BD%99%E6%95%B0%EF%BC%8C5%20%E9%99%A4%E4%BB%A5%202%20%E4%BD%99%201%E3%80%82%E4%B8%89%E6%9D%A1%E9%83%BD%E6%98%AF%E6%95%B4%E6%95%B0%E7%BB%93%E6%9E%9C%EF%BC%8C%E6%89%80%E4%BB%A5%E6%83%B3%E7%AE%97%E5%B9%B3%E5%9D%87%E5%88%86%E3%80%81%E6%8A%98%E6%89%A3%E4%BB%B7%E8%BF%99%E7%B1%BB%E5%B8%A6%E5%B0%8F%E6%95%B0%E7%9A%84%E6%95%B0%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%8D%A2%20bc%20%E6%88%96%20awk%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面三条 echo 各打印什么？</div>
+  <pre class="ex-code"><code>a=5
+b=2
+echo $((a * b))
+echo $((a / b))
+echo $((a % b))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>5 除以 2 在整数运算里是 2 还是 2.5？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%95%B4%E6%95%B0%E8%BF%90%E7%AE%97%E8%BF%99%E4%B8%AA%E9%99%90%E5%88%B6%E5%9C%A8%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E5%BD%B1%E5%93%8D%E5%BE%88%E5%A4%A7%EF%BC%9A%E7%AE%97%E7%99%BE%E5%88%86%E6%AF%94%E3%80%81%E7%AE%97%E9%87%91%E9%A2%9D%E3%80%81%E7%AE%97%E6%97%B6%E9%95%BF%E9%83%BD%E5%8F%AF%E8%83%BD%E9%9C%80%E8%A6%81%E5%B0%8F%E6%95%B0%E3%80%82%E4%B8%A4%E4%B8%AA%E5%B8%B8%E8%A7%84%E8%A7%A3%E6%B3%95%E6%98%AF%20echo%20%22scale%3D2%3B%207%2F2%22%20%7C%20bc%EF%BC%88%E8%A6%81%E7%94%A8%E5%B0%8F%E6%95%B0%E5%B0%B1%E5%85%88%E8%AE%BE%20scale%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%20awk%20'BEGIN%7Bprintf%20%22%25.2f%5Cn%22%2C%207%2F2%7D'%E3%80%82%E6%95%B4%E6%95%B0%E8%83%BD%E8%A7%A3%E5%86%B3%E7%9A%84%E5%9C%BA%E6%99%AF%EF%BC%88%E8%AE%A1%E6%95%B0%E3%80%81%E5%BA%8F%E5%8F%B7%E3%80%81%E4%BD%99%E6%95%B0%E5%88%A4%E6%96%AD%E5%A5%87%E5%81%B6%EF%BC%89%E5%B0%B1%E7%94%A8%20%24((%20))%EF%BC%8C%E5%88%AB%E5%BC%95%E5%85%A5%E5%A4%96%E9%83%A8%E5%91%BD%E4%BB%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想算 7 除以 2 得到 3.5，写成 echo $((7 / 2)) 行不行？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%95%B4%E6%95%B0%E9%99%A4%E6%B3%95%E6%8A%8A%E5%B0%8F%E6%95%B0%E4%BD%8D%E7%9B%B4%E6%8E%A5%E7%A0%8D%E6%8E%89%EF%BC%8C%24(())%20%E9%87%8C%E6%B2%A1%E6%9C%89%E6%B5%AE%E7%82%B9%E6%A8%A1%E5%BC%8F%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">不行：$(( )) 只做整数运算，结果是 3；要小数得用 bc 或 awk</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82bash%20%E7%AE%97%E6%9C%AF%E6%98%AF%E6%95%B4%E6%95%B0%E5%9F%9F%E8%BF%90%E7%AE%97%EF%BC%8C7%2F2%20%E5%BE%97%203%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%B0%B1%E6%98%AF%203%E3%80%82">
+        <span class="k">B</span>
+        <span>行，会正常输出 3.5</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82bash%20%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%20f%20%E5%89%8D%E7%BC%80%E7%9A%84%E6%B5%AE%E7%82%B9%E6%A8%A1%E5%BC%8F%EF%BC%8C%E5%86%99%E8%BF%9B%E5%8E%BB%E5%8F%AA%E4%BC%9A%E6%8A%A5%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">行，但要写成 $((f 7/2)) 这种浮点模式</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%98%E9%87%8F%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%B2%A1%E9%94%99%EF%BC%8C%E4%BD%86%20%24((%20))%20%E4%BC%9A%E6%8A%8A%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%BD%93%E6%95%B0%E5%AD%97%E8%A7%A3%E9%87%8A%E5%B9%B6%E7%9C%9F%E7%9A%84%E7%AE%97%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%8F%AA%E5%81%9A%E6%95%B4%E6%95%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>不行，因为 bash 变量都是字符串，根本不能做算术</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22n%22%2C%22%24n%22%5D" data-explain="%E5%A1%AB%20n%20%E6%88%96%20%24n%20%E9%83%BD%E8%83%BD%E5%BE%97%E5%88%B0%202%EF%BC%8C%E5%9B%A0%E4%B8%BA%20%24((%20))%20%E5%86%85%E9%83%A8%E4%BC%9A%E6%8A%8A%E5%90%8D%E5%AD%97%E5%BD%93%E5%8F%98%E9%87%8F%E5%8F%96%E5%80%BC%E3%80%82%E6%8E%A8%E8%8D%90%E5%86%99%20n%20%E8%BF%99%E7%A7%8D%E4%B8%8D%E5%B8%A6%20%24%20%E7%9A%84%E5%BD%A2%E5%BC%8F%EF%BC%8C%E6%97%A2%E5%B0%91%E6%89%93%E5%AD%97%E7%AC%A6%EF%BC%8C%E4%B9%9F%E4%B8%8D%E5%AE%B9%E6%98%93%E5%92%8C%E5%A4%96%E9%9D%A2%E7%9A%84%E5%BC%95%E5%8F%B7%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%E3%80%82%E6%B3%A8%E6%84%8F%E5%A4%96%E9%9D%A2%E7%9A%84%E8%B5%8B%E5%80%BC%E5%BF%85%E9%A1%BB%E5%86%99%20n%3D%24(...)%20%E6%88%96%20%24((%20))%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%AA%E5%86%99%20((n%20%2B%201))%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%82%A3%E6%A0%B7%E5%8F%AA%E6%98%AF%E7%AE%97%E4%BA%86%E4%B8%80%E4%B8%8B%E5%B0%B1%E6%8A%8A%E7%BB%93%E6%9E%9C%E4%B8%A2%E4%BA%86%EF%BC%8Cn%20%E8%BF%98%E6%98%AF%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 n 从 1 变成 2，横线处该填什么（算术里变量名可以不写美元符号）？</div>
+  <pre class="ex-code"><code>n=1
+n=$((____ + 1))
+echo &quot;$n&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>就是变量自己的名字</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%AD%89%E5%8F%B7%E5%8F%B3%E8%BE%B9%E7%9A%84%20price*count%20%E6%B2%A1%E8%A2%AB%E4%BB%BB%E4%BD%95%E8%AF%AD%E6%B3%95%E6%A0%87%E8%AE%B0%E4%B8%BA%E7%AE%97%E6%9C%AF%EF%BC%8Cshell%20%E5%B0%B1%E6%8A%8A%E5%AE%83%E5%BD%93%E6%99%AE%E9%80%9A%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E6%98%9F%E5%8F%B7%E5%9C%A8%E8%BF%99%E9%87%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%B1%95%E5%BC%80%EF%BC%88%E5%A4%96%E9%9D%A2%E6%B2%A1%E6%9C%89%E5%8C%B9%E9%85%8D%E7%9A%84%E6%96%87%E4%BB%B6%E6%97%B6%E4%BF%9D%E6%8C%81%E5%8E%9F%E6%A0%B7%EF%BC%89%EF%BC%8C%E4%BA%8E%E6%98%AF%20total%20%E9%87%8C%E5%AD%98%E7%9A%84%E5%B0%B1%E6%98%AF%20price*count%20%E8%BF%99%E5%8D%81%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E3%80%82%E8%A6%81%E7%94%A8%E7%AE%97%E6%9C%AF%E5%BF%85%E9%A1%BB%E5%8A%A0%20%24((%20))%EF%BC%9Atotal%3D%24((price%20*%20count))%20%E6%89%8D%E4%BC%9A%E7%AE%97%E5%87%BA%2057%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E8%B7%9F%20%24(%20)%20%E5%8F%AA%E5%B7%AE%E4%B8%80%E5%AF%B9%E5%9C%86%E6%8B%AC%E5%8F%B7%EF%BC%8C%E5%86%99%E5%B0%91%E4%B8%80%E5%B1%82%E5%B0%B1%E5%8F%98%E6%88%90%E3%80%8C%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E7%AE%97%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段想算总价，结果打印出 price*count 这串字面量，怎么改？</div>
+  <pre class="ex-code"><code>price=19
+count=3
+total=price*count
+echo &quot;$total&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>price=19
+count=3
+total=$((price * count))
+echo &quot;$total&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="15%0A1" data-explain="((n%20%2B%3D%205))%20%E6%98%AF%E5%91%BD%E4%BB%A4%E5%BD%A2%E5%BC%8F%EF%BC%8C%E6%8A%8A%20n%20%E5%8A%A0%E4%B8%8A%205%20%E5%8F%98%E6%88%90%2015%EF%BC%8C%E8%87%AA%E5%B7%B1%E4%B8%8D%E4%BA%A7%E7%94%9F%E8%BE%93%E5%87%BA%E3%80%82%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%89%93%E5%8D%B0%2015%E3%80%82%E7%AC%AC%E4%B8%89%E8%A1%8C%20%24((n%20%3E%2012))%20%E6%98%AF%E7%AE%97%E6%9C%AF%E9%87%8C%E7%9A%84%E6%AF%94%E8%BE%83%EF%BC%8C15%20%E5%A4%A7%E4%BA%8E%2012%20%E6%88%90%E7%AB%8B%EF%BC%8C%E7%AE%97%E6%9C%AF%E8%A1%A8%E8%BE%BE%E5%BC%8F%E6%8C%89%201%20%E8%A1%A8%E7%A4%BA%E7%9C%9F%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%201%EF%BC%88%E4%B8%8D%E6%88%90%E7%AB%8B%E4%BC%9A%E6%89%93%E5%8D%B0%200%EF%BC%89%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E6%98%AF%E7%AE%97%E6%9C%AF%E7%9A%84%201%2F0%EF%BC%8C%E5%92%8C%E5%91%BD%E4%BB%A4%E9%80%80%E5%87%BA%E7%A0%81%E7%9A%84%200%20%E8%A1%A8%E7%A4%BA%E6%88%90%E5%8A%9F%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%8C%E5%88%AB%E6%B7%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面这段，最后打印什么？</div>
+  <pre class="ex-code"><code>n=10
+((n += 5))
+echo &quot;$n&quot;
+echo $((n &gt; 12))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>(( )) 直接改变量；算术里比较成立得 1，不成立得 0</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>环境变量、export 与子进程继承</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>export SITE=&quot;lab&quot;
+bash -c 'echo &quot;子进程看到 SITE: $SITE&quot;'
+LOCAL=&quot;only-here&quot;
+bash -c 'echo &quot;子进程看到 LOCAL: $LOCAL&quot;'
+echo &quot;父进程看到 LOCAL: $LOCAL&quot;
+env | grep '^HOME='</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>子进程看到 SITE: lab
+子进程看到 LOCAL: 
+父进程看到 LOCAL: only-here
+HOME=/home/kali</code></div>
+  </div></div>
+  
+  <p class="prose">每个进程（process，正在运行的程序）都带着一张环境变量表，可以想成进程随身带的设置清单。用 env 或 printenv 能看当前 shell 的这张表；用 set 除了环境变量还会列出所有普通 shell 变量和函数，输出长得多。表里最重要的一项通常是 PATH：shell 找命令就是按 PATH 里以冒号分隔的目录一个个找，所以命令不在这些目录里就必须写全路径。</p>
+    <p class="prose">shell 变量和环境变量是两个层级。x=1 只在当前 shell 里有效，叫 shell 变量；export x 之后再启动的子进程才会拿到一份拷贝。子进程（subprocess）指当前 shell 启动的另一个程序，比如 ls、bash -c 里的那个 bash。用 bash -c 'echo $x' 是最短的验证方式：export 过就有值，没 export 就是空。子进程拿到的是副本，它改了不会影响父进程。</p>
+    <p class="prose">最后是实战里最容易踩的一处：脚本怎么被执行决定了变量能不能留下。写 . script 或 source script（点号后面有空格）是在当前 shell 里逐行执行，脚本里 export 的东西会真的留在你手上这个 shell 里；写 ./script 或 bash script 则是启动一个新的子进程去跑，跑完子进程消失，里面 export 的变量跟着一起消失。想让变量长期存在，交互式 shell 就写进 ~/.bashrc。所有这类改动只在自己负责的实验机上做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>env 和 printenv 看环境变量，set 连普通 shell 变量一起看</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>x=1 只是当前 shell 的变量；export x 之后才会被复制给子进程</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>子进程拿到的是副本，改了不影响父进程；bash -c '命令' 可以用来验证</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>. script（或 source script）在当前 shell 执行，./script 与 bash script 起子进程</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PATH 是以冒号分隔的目录清单，决定 shell 到哪找命令；改 PATH 只在自己实验机上调</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%AD%90%3A%20prod%0A%E5%AD%90%3A%20%0A%E7%88%B6%3A%20test" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%20export%20%E8%AE%A9%20MODE%20%E8%BF%9B%E5%85%A5%E7%8E%AF%E5%A2%83%E8%A1%A8%EF%BC%8C%E5%AD%90%E8%BF%9B%E7%A8%8B%E7%9A%84%20bash%20%E8%83%BD%E7%9C%8B%E5%88%B0%EF%BC%8C%E6%89%93%E5%8D%B0%20%E5%AD%90%3A%20prod%E3%80%82LOCAL%20%E6%B2%A1%E6%9C%89%20export%EF%BC%8C%E8%99%BD%E7%84%B6%E7%88%B6%E8%BF%9B%E7%A8%8B%E6%9C%89%E8%BF%99%E4%B8%AA%E5%8F%98%E9%87%8F%EF%BC%8C%E5%AD%90%E8%BF%9B%E7%A8%8B%E7%9A%84%E7%8E%AF%E5%A2%83%E9%87%8C%E6%B2%A1%E6%9C%89%E5%AE%83%EF%BC%8C%E5%B1%95%E5%BC%80%E6%88%90%E7%A9%BA%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E5%8F%AA%E5%89%A9%20%E5%AD%90%3A%20%E5%90%8E%E9%9D%A2%E4%B8%80%E7%89%87%E7%A9%BA%E7%99%BD%E3%80%82%E7%AC%AC%E4%B8%89%E8%A1%8C%E5%9C%A8%E7%88%B6%E8%BF%9B%E7%A8%8B%E9%87%8C%E6%89%A7%E8%A1%8C%EF%BC%8CLOCAL%20%E8%BF%98%E5%A5%BD%E5%A5%BD%E7%9A%84%EF%BC%8C%E6%89%93%E5%8D%B0%20%E7%88%B6%3A%20test%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%E5%85%B3%E9%94%AE%E6%98%AF%E5%8D%95%E5%BC%95%E5%8F%B7%E6%8A%8A%20%24MODE%20%E5%8E%9F%E6%A0%B7%E4%BC%A0%E7%BB%99%E4%BA%86%E5%AD%90%20shell%20%E5%8E%BB%E8%A7%A3%E9%87%8A%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B7%AE%E5%88%AB%E5%AE%8C%E5%85%A8%E6%9D%A5%E8%87%AA%E7%BB%A7%E6%89%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段会打印哪三行？</div>
+  <pre class="ex-code"><code>export MODE=prod
+bash -c 'echo &quot;子: $MODE&quot;'
+LOCAL=test
+bash -c 'echo &quot;子: $LOCAL&quot;'
+echo &quot;父: $LOCAL&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>单引号里的 $ 是给子进程那个 bash 展开的，它只看自己拿到的环境</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8F%98%E9%87%8F%E7%BB%A7%E6%89%BF%E6%98%AF%E5%8D%95%E5%90%91%E7%9A%84%EF%BC%9A%E7%88%B6%E4%BC%A0%E5%AD%90%EF%BC%8C%E5%AD%90%E6%94%B9%E4%B8%8D%E4%BA%86%E7%88%B6%E3%80%82%E5%88%A4%E6%96%AD%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%BC%9A%E4%B8%8D%E4%BC%9A%E7%95%99%E4%B8%8B%E5%8F%98%E9%87%8F%EF%BC%8C%E5%B0%B1%E7%9C%8B%E5%AE%83%E6%9C%89%E6%B2%A1%E6%9C%89%E6%96%B0%E5%BC%80%E8%BF%9B%E7%A8%8B%E2%80%94%E2%80%94source%E3%80%81.%E3%80%81%E5%87%BD%E6%95%B0%E8%B0%83%E7%94%A8%E5%9C%A8%E5%BD%93%E5%89%8D%20shell%20%E9%87%8C%EF%BC%8C.%2F%E8%84%9A%E6%9C%AC%E3%80%81bash%20%E8%84%9A%E6%9C%AC%E3%80%81%E5%AD%90%20shell%20%E9%83%BD%E4%B8%8D%E7%95%99%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E6%94%B9%20PATH%20%E6%97%B6%E7%94%A8%20source%20~%2F.bashrc%20%E8%83%BD%E7%AB%8B%E5%88%BB%E7%94%9F%E6%95%88%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">写了一个脚本 setup.sh，里面 export MYVAR=abc，想让执行完以后当前 shell 里还有 MYVAR，该怎么做？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E7%82%B9%E5%8F%B7%E6%88%96%20source%20%E4%B8%8D%E6%96%B0%E5%BC%80%E8%BF%9B%E7%A8%8B%EF%BC%8C%E8%84%9A%E6%9C%AC%E9%87%8C%E7%9A%84%20export%20%E7%9B%B4%E6%8E%A5%E4%BD%9C%E7%94%A8%E5%9C%A8%E5%BD%93%E5%89%8D%20shell%20%E4%B8%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>用 . setup.sh 或 source setup.sh，让它在当前 shell 里执行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82.%2Fsetup.sh%20%E8%B5%B7%E4%BA%86%E4%B8%80%E4%B8%AA%E5%AD%90%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%8F%98%E9%87%8F%E5%8F%AA%E5%AD%98%E5%9C%A8%E4%BA%8E%E5%AD%90%E8%BF%9B%E7%A8%8B%EF%BC%8C%E8%BF%9B%E7%A8%8B%E7%BB%93%E6%9D%9F%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>用 ./setup.sh 执行，export 过的变量自然会留下</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82export%20%E5%86%B3%E5%AE%9A%E7%9A%84%E6%98%AF%E8%83%BD%E4%B8%8D%E8%83%BD%E4%BC%A0%E7%BB%99%E6%9B%B4%E4%B8%8B%E4%B8%80%E5%B1%82%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%8A%8A%E5%8F%98%E9%87%8F%E4%BB%8E%E5%AD%90%E8%BF%9B%E7%A8%8B%E5%8F%8D%E5%90%91%E4%BC%A0%E5%9B%9E%E7%88%B6%E8%BF%9B%E7%A8%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>只要脚本里写了 export 就够了，怎么执行都行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82bash%20setup.sh%20%E6%98%8E%E7%A1%AE%E5%8F%88%E5%90%AF%E5%8A%A8%E4%BA%86%E4%B8%80%E4%B8%AA%20bash%20%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%90%8C%E6%A0%B7%E6%98%AF%E5%AD%90%E8%BF%9B%E7%A8%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>用 bash setup.sh 执行，因为 bash 就是当前 shell</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22export%22%5D" data-explain="export%20%E6%8A%8A%E8%BF%99%E4%B8%AA%E5%8F%98%E9%87%8F%E6%A0%87%E8%AE%B0%E6%88%90%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%EF%BC%8C%E4%B9%8B%E5%90%8E%20fork%20%E5%87%BA%E6%9D%A5%E7%9A%84%E5%AD%90%E8%BF%9B%E7%A8%8B%E9%83%BD%E4%BC%9A%E5%B8%A6%E4%B8%8A%E5%AE%83%E3%80%82%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%85%88%20SITE%3Dlab%20%E5%86%8D%E5%8D%95%E7%8B%AC%E4%B8%80%E8%A1%8C%20export%20SITE%EF%BC%8C%E6%95%88%E6%9E%9C%E4%B8%80%E6%A0%B7%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E7%9A%84%E6%93%8D%E4%BD%9C%E6%98%AF%20export%20-n%20SITE%EF%BC%8C%E6%8A%8A%E5%AE%83%E4%BB%8E%E7%8E%AF%E5%A2%83%E9%87%8C%E6%91%98%E6%8E%89%E4%BD%86%E4%BF%9D%E7%95%99%E5%8F%98%E9%87%8F%E6%9C%AC%E8%BA%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让刚设置的变量能被之后启动的子进程看到，横线处填哪个命令？</div>
+  <pre class="ex-code"><code>____ SITE=lab
+bash -c 'echo &quot;$SITE&quot;'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>六个字母，意思是「导出」</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="MODE%3Dprod%20%E5%8F%AA%E6%98%AF%E5%BD%93%E5%89%8D%20shell%20%E7%9A%84%E6%99%AE%E9%80%9A%E5%8F%98%E9%87%8F%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%BF%9B%E5%85%A5%E7%8E%AF%E5%A2%83%E8%A1%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AD%90%E8%BF%9B%E7%A8%8B%E5%90%AF%E5%8A%A8%E6%97%B6%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%80%E9%A1%B9%E3%80%82%E5%8A%A0%E4%B8%8A%20export%EF%BC%88%E6%88%96%E5%8F%A6%E8%B5%B7%E4%B8%80%E8%A1%8C%E5%86%99%20export%20MODE%EF%BC%89%E6%89%8D%E4%BC%9A%E4%BC%A0%E4%B8%8B%E5%8E%BB%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%8D%E8%A6%81%E9%9D%A0%E5%BE%80%E8%84%9A%E6%9C%AC%E9%87%8C%20echo%20%E6%9D%A5%E3%80%8C%E9%AA%8C%E8%AF%81%E3%80%8D%EF%BC%8C%E8%A6%81%E7%94%A8%E6%96%B0%E8%BF%9B%E7%A8%8B%E5%AE%9E%E9%99%85%E8%AF%BB%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%90%A6%E5%88%99%E7%9C%8B%E5%88%B0%E7%9A%84%E5%8F%AA%E6%98%AF%E7%88%B6%E8%BF%9B%E7%A8%8B%E8%87%AA%E5%B7%B1%E7%9A%84%E5%80%BC%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%B5%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段想验证子进程能看到 MODE，结果只打印了一个空的 子: ，怎么改？</div>
+  <pre class="ex-code"><code>MODE=prod
+bash -c 'echo &quot;子: $MODE&quot;'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>export MODE=prod
+bash -c 'echo &quot;子: $MODE&quot;'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%24PATH%22%2C%22%24%7BPATH%7D%22%5D" data-explain="%E5%86%99%E6%88%90%20%22%2Fopt%2Fbin%3A%24PATH%22%20%E5%90%8E%EF%BC%8C%E6%96%B0%20PATH%20%E6%98%AF%20%2Fopt%2Fbin%20%E5%BC%80%E5%A4%B4%E6%8E%A5%E7%9D%80%E5%8E%9F%E5%80%BC%EF%BC%8C%E5%86%92%E5%8F%B7%E6%98%AF%E5%88%86%E9%9A%94%E7%AC%A6%E3%80%82%E6%94%BE%E5%9C%A8%E6%9C%80%E5%89%8D%E9%9D%A2%E6%84%8F%E5%91%B3%E7%9D%80%E5%90%8C%E5%90%8D%E5%91%BD%E4%BB%A4%E4%BC%98%E5%85%88%E7%94%A8%20%2Fopt%2Fbin%20%E9%87%8C%E7%9A%84%EF%BC%8C%E8%BF%99%E6%98%AF%E8%A6%86%E7%9B%96%E7%B3%BB%E7%BB%9F%E5%91%BD%E4%BB%A4%E7%9A%84%E5%B8%B8%E8%A7%81%E5%81%9A%E6%B3%95%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E5%87%BA%E9%97%AE%E9%A2%98%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E6%94%B9%E5%AE%8C%E7%94%A8%20command%20-v%20%E5%91%BD%E4%BB%A4%E5%90%8D%20%E7%A1%AE%E8%AE%A4%E5%88%B0%E5%BA%95%E7%94%A8%E4%BA%86%E5%93%AA%E4%B8%AA%E3%80%82%E5%8F%AA%E5%9C%A8%E5%AE%9E%E9%AA%8C%E6%9C%BA%E4%B8%8A%E6%94%B9%EF%BC%8C%E5%88%AB%E5%9C%A8%E5%85%B1%E4%BA%AB%E7%9A%84%E7%94%9F%E4%BA%A7%E6%9C%BA%E5%99%A8%E4%B8%8A%E9%9A%8F%E6%89%8B%E8%B0%83%20PATH%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把 /opt/bin 加到 PATH 的最前面（原有内容保留在后面），横线处填什么？</div>
+  <pre class="ex-code"><code>export PATH=&quot;/opt/bin:____&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把原来的 PATH 值接在冒号后面</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="a%20b%20c%0Aa%20b%20c" data-explain="%E4%B8%A4%E8%A1%8C%E7%9A%84%E5%8F%AF%E8%A7%81%E8%BE%93%E5%87%BA%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%EF%BC%8C%E4%BD%86%E5%86%85%E9%83%A8%E8%BF%87%E7%A8%8B%E4%B8%8D%E5%90%8C%EF%BC%9A%E7%AC%AC%E4%B8%80%E8%A1%8C%20echo%20%E6%94%B6%E5%88%B0%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%20a%20b%20c%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%94%B6%E5%88%B0%20a%E3%80%81b%E3%80%81c%20%E4%B8%89%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8Cecho%20%E6%89%93%E5%8D%B0%E6%97%B6%E7%94%A8%E7%A9%BA%E6%A0%BC%E6%8A%8A%E5%A4%9A%E4%B8%AA%E5%8F%82%E6%95%B0%E8%BF%9E%E8%B5%B7%E6%9D%A5%EF%BC%8C%E7%9C%8B%E7%9D%80%E5%B0%B1%E4%B8%80%E6%A0%B7%E4%BA%86%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E5%8D%B1%E9%99%A9%E4%B9%8B%E5%A4%84%E2%80%94%E2%80%94%E5%B7%AE%E5%88%AB%E8%A2%AB%20echo%20%E8%97%8F%E4%BD%8F%E4%BA%86%E3%80%82%E8%A6%81%E7%9C%8B%E8%A7%81%E5%B7%AE%E5%88%AB%E5%BE%97%E6%8D%A2%20printf%20'%5B%25s%5D%5Cn'%20%E6%88%96%20for%20%E5%BE%AA%E7%8E%AF%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%AF%BE%20lab%20%E9%87%8C%E8%A6%81%E7%94%A8%20printf%20%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面这段，输出几行、每行是什么？</div>
+  <pre class="ex-code"><code>v=&quot;a b c&quot;
+echo &quot;$v&quot;
+echo $v</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>echo 会把收到的多个参数用单个空格连起来打印</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A0%E9%99%A4%E7%B1%BB%E5%91%BD%E4%BB%A4%E9%87%8C%E7%9A%84%E5%8F%98%E9%87%8F%E4%B8%80%E5%BE%8B%E5%8A%A0%E5%8F%8C%E5%BC%95%E5%8F%B7%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%80%BC%E5%BE%97%E5%85%BB%E6%88%90%E7%9A%84%E4%B8%80%E6%9D%A1%E8%82%8C%E8%82%89%E8%AE%B0%E5%BF%86%E3%80%82%E5%9B%A0%E4%B8%BA%E6%8B%86%E8%AF%8D%E4%BB%A5%E5%90%8E%20rm%20%E4%BC%9A%E6%8B%BF%E5%88%B0%E4%B8%80%E4%B8%B2%E9%94%99%E8%AF%AF%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E6%8A%A5%E9%94%99%E8%BF%98%E7%AE%97%E6%98%AF%E5%A5%BD%E7%BB%93%E6%9E%9C%EF%BC%8C%E6%80%95%E7%9A%84%E6%98%AF%E6%81%B0%E5%A5%BD%E5%8C%B9%E9%85%8D%E5%88%B0%E5%88%AB%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82%E5%86%99%E5%AE%8C%E5%85%88%20echo%20%E4%B8%80%E9%81%8D%E8%A6%81%E5%88%A0%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%97%A0%E8%AF%AF%E5%86%8D%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%A4%9A%E8%8A%B1%E4%B8%A4%E7%A7%92%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种写法能安全删除一个路径里可能带空格的临时文件？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8F%8C%E5%BC%95%E5%8F%B7%E8%AE%A9%E6%95%B4%E4%B8%AA%E8%B7%AF%E5%BE%84%E6%88%90%E4%B8%BA%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8C%E7%A9%BA%E6%A0%BC%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E5%8F%82%E6%95%B0%E5%88%86%E9%9A%94%E3%80%82">
+        <span class="k">A</span>
+        <span>rm -f &quot;$tmpfile&quot;</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E4%BC%9A%E6%8C%89%E7%A9%BA%E6%A0%BC%E6%8B%86%E6%88%90%E5%A4%9A%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8Crm%20%E5%8F%AF%E8%83%BD%E5%8E%BB%E5%88%A0%E5%88%AB%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E6%98%AF%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E8%AF%AF%E5%88%A0%E6%9D%A5%E6%BA%90%E3%80%82">
+        <span class="k">B</span>
+        <span>rm -f $tmpfile</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8D%95%E5%BC%95%E5%8F%B7%E9%87%8C%20%24%20%E4%B8%8D%E5%B1%95%E5%BC%80%EF%BC%8Crm%20%E6%94%B6%E5%88%B0%E7%9A%84%E6%98%AF%E5%AD%97%E9%9D%A2%E7%9A%84%20%24tmpfile%20%E8%BF%99%E5%85%AB%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%88%A0%E5%88%B0%E7%9B%AE%E6%A0%87%E3%80%82">
+        <span class="k">C</span>
+        <span>rm -f '$tmpfile'</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%8F%AA%E5%9C%88%E5%8F%98%E9%87%8F%E5%90%8D%E8%BE%B9%E7%95%8C%EF%BC%8C%E4%B8%8D%E6%8F%90%E4%BE%9B%E4%BF%9D%E6%8A%A4%EF%BC%8C%E7%A9%BA%E6%A0%BC%E7%85%A7%E6%A0%B7%E8%A2%AB%E6%8B%86%E5%BC%80%E3%80%82">
+        <span class="k">D</span>
+        <span>rm -f ${tmpfile}</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3E%22%2C%22-gt%22%5D" data-explain="((%20))%20%E9%87%8C%E7%94%A8%E7%9A%84%E6%98%AF%E6%95%B0%E5%AD%A6%E6%AF%94%E8%BE%83%E7%AC%A6%E5%8F%B7%EF%BC%9A%3E%20%3C%20%3E%3D%20%3C%3D%20%3D%3D%20!%3D%E3%80%82%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%20%5B%20n%20%3E%203%20%5D%EF%BC%88%E5%8D%95%E6%96%B9%E6%8B%AC%E5%8F%B7%EF%BC%89%EF%BC%8C%3E%20%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%8C%E5%9C%A8%E5%BD%93%E5%89%8D%E7%9B%AE%E5%BD%95%E9%87%8C%E9%80%A0%E5%87%BA%E4%B8%80%E4%B8%AA%E5%8F%AB%203%20%E7%9A%84%E7%A9%BA%E6%96%87%E4%BB%B6%EF%BC%8C%E5%88%A4%E6%96%AD%E7%BB%93%E6%9E%9C%E8%BF%98%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%AF%B9%E2%80%94%E2%80%94%E9%82%A3%E7%A7%8D%E6%83%85%E5%86%B5%E8%A6%81%E7%94%A8%20-gt%20-lt%20-eq%20%E8%BF%99%E4%BA%9B%E5%AD%97%E6%AF%8D%E5%86%99%E6%B3%95%E3%80%82%E4%B8%A4%E7%A7%8D%E6%8B%AC%E5%8F%B7%E7%9A%84%E8%A7%84%E5%88%99%E5%88%AB%E6%B7%B7%EF%BC%9A%E5%9C%86%E6%8B%AC%E5%8F%B7%E7%94%A8%E7%AC%A6%E5%8F%B7%EF%BC%8C%E5%8D%95%E6%96%B9%E6%8B%AC%E5%8F%B7%E7%94%A8%E5%AD%97%E6%AF%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">判断变量 n 是否大于 3，横线处填符号：</div>
+  <pre class="ex-code"><code>if (( n ____ 3 )); then
+    echo &quot;大于三&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>算术 (()) 里直接用数学符号</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%201%20%E6%AC%A1%0A%E7%AC%AC%202%20%E6%AC%A1%0A%E7%AC%AC%203%20%E6%AC%A1" data-explain="n%20%E4%BB%8E%201%20%E5%BC%80%E5%A7%8B%EF%BC%8C%E6%AF%8F%E6%AC%A1%E8%BF%9B%E6%9D%A5%E6%89%93%E5%8D%B0%E4%B8%80%E8%A1%8C%E7%84%B6%E5%90%8E%E6%8A%8A%20n%20%E5%8A%A0%201%EF%BC%8C%E6%9D%A1%E4%BB%B6%20%5B%20%22%24n%22%20-le%203%20%5D%20%E5%9C%A8%20n%20%E4%B8%BA%201%E3%80%812%E3%80%813%20%E6%97%B6%E9%83%BD%E6%88%90%E7%AB%8B%EF%BC%8Cn%20%E5%8F%98%E6%88%90%204%20%E6%97%B6%E9%80%80%E5%87%BA%E3%80%82%E6%89%80%E4%BB%A5%E6%AD%A3%E5%A5%BD%E4%B8%89%E8%A1%8C%E3%80%82%E8%BF%99%E9%87%8C%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%9C%AC%E8%AF%BE%E5%AD%A6%E8%BF%87%E7%9A%84%E7%82%B9%EF%BC%9A%E6%9D%A1%E4%BB%B6%E9%87%8C%E7%94%A8%20-le%20%E8%BF%99%E7%A7%8D%E5%AD%97%E6%AF%8D%E6%AF%94%E8%BE%83%E7%AC%A6%EF%BC%88%E6%96%B9%E6%8B%AC%E5%8F%B7%E9%87%8C%E4%B8%8D%E8%83%BD%E7%94%A8%20%3C%EF%BC%89%EF%BC%8C%E8%87%AA%E5%A2%9E%E5%BF%85%E9%A1%BB%E5%86%99%20n%3D%24((n%20%2B%201))%EF%BC%8C%E5%8F%AA%E5%86%99%20((n%20%2B%201))%20%E4%BC%9A%E6%8A%8A%E7%BB%93%E6%9E%9C%E4%B8%A2%E6%8E%89%E5%AF%BC%E8%87%B4%E6%AD%BB%E5%BE%AA%E7%8E%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段会打印几行？</div>
+  <pre class="ex-code"><code>n=1
+while [ &quot;$n&quot; -le 3 ]; do
+    echo &quot;第 $n 次&quot;
+    n=$((n + 1))
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>循环条件是 n 小于等于 3，n 每次加一</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%AE%97%E6%9C%AF%E8%A1%A8%E8%BE%BE%E5%BC%8F%E8%A6%81%E6%B1%82%E5%8A%A0%E5%8F%B7%E4%B8%A4%E8%BE%B9%E9%83%BD%E6%9C%89%E6%93%8D%E4%BD%9C%E6%95%B0%EF%BC%8Ctotal%2B%20%E5%90%8E%E9%9D%A2%E7%A9%BA%E7%9D%80%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E8%AF%BB%E5%88%B0%E4%B8%80%E4%B8%AA%E4%B8%8D%E5%AE%8C%E6%95%B4%E7%9A%84%E8%A1%A8%E8%BE%BE%E5%BC%8F%E5%B0%B1%E6%8A%A5%20syntax%20error%3A%20operand%20expected%E3%80%82%E8%A1%A5%E4%B8%8A%E8%A6%81%E5%8A%A0%E7%9A%84%E6%95%B0%E5%B0%B1%E5%A5%BD%EF%BC%8C%E6%AF%94%E5%A6%82%20total%20%2B%201%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E5%AE%9A%E4%BD%8D%E6%8A%80%E5%B7%A7%EF%BC%9A%E6%8A%A5%E9%94%99%E4%BC%9A%E5%B8%A6%E4%B8%8A%E5%87%BA%E9%94%99%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E7%89%87%E6%AE%B5%EF%BC%8C%E5%85%88%E6%95%B0%E6%8B%AC%E5%8F%B7%E9%85%8D%E5%AF%B9%EF%BC%8C%E5%86%8D%E7%9C%8B%E4%BA%8C%E5%85%83%E8%BF%90%E7%AE%97%E7%AC%A6%E4%B8%A4%E8%BE%B9%E6%98%AF%E5%90%A6%E9%83%BD%E6%9C%89%E4%BA%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段算总价时报 syntax error，怎么改？</div>
+  <pre class="ex-code"><code>total=$((total+))
+echo &quot;$total&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>total=$((total + 1))
+echo &quot;$total&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%8C%E6%A0%B7%E7%9A%84%E8%84%9A%E6%9C%AC%E5%9C%A8%E4%B8%8D%E5%90%8C%E7%8E%AF%E5%A2%83%E8%A1%A8%E7%8E%B0%E4%B8%8D%E5%90%8C%EF%BC%8C%E7%AC%AC%E4%B8%80%E5%AB%8C%E7%96%91%E6%98%AF%E8%A7%A3%E9%87%8A%E5%99%A8%E4%B8%8D%E5%90%8C%EF%BC%9A%E7%94%A8%20sh%20%E8%B7%91%E6%97%B6%EF%BC%8C%E6%9F%90%E4%BA%9B%20bash%20%E4%B8%93%E6%9C%89%E5%86%99%E6%B3%95%EF%BC%88%5B%5B%20%5D%5D%E3%80%81((%20))%E3%80%81%24((%20))%20%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E7%BB%86%E8%8A%82%E3%80%81echo%20%E7%9A%84%E8%BD%AC%E4%B9%89%EF%BC%89%E8%A1%8C%E4%B8%BA%E4%BC%9A%E5%8F%98%EF%BC%8C%E7%94%9A%E8%87%B3%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%E3%80%82%E6%89%80%E4%BB%A5%E8%84%9A%E6%9C%AC%E7%AC%AC%E4%B8%80%E8%A1%8C%E5%86%99%20%23!%2Fbin%2Fbash%EF%BC%8C%E8%BF%90%E8%A1%8C%E6%97%B6%E4%B9%9F%E6%98%8E%E7%A1%AE%E5%86%99%20bash%20script.sh%EF%BC%8C%E4%B8%A4%E8%BE%B9%E4%B8%80%E8%87%B4%E5%86%8D%E8%B0%88%E5%88%AB%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事说「脚本在我这儿好好的，放到服务器上就出错」，你的第一反应应该看什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82shebang%20%E5%86%B3%E5%AE%9A%E8%B0%81%E6%9D%A5%E8%A7%A3%E9%87%8A%E8%84%9A%E6%9C%AC%EF%BC%8Csh%20%E5%92%8C%20bash%20%E5%9C%A8%E5%BC%95%E5%8F%B7%E3%80%81echo%20%E8%BD%AC%E4%B9%89%E3%80%81%24((%20))%20%E6%94%AF%E6%8C%81%E4%B8%8A%E9%83%BD%E6%9C%89%E5%B7%AE%E5%88%AB%E3%80%82">
+        <span class="k">A</span>
+        <span>看脚本第一行是不是 #!/bin/bash，以及两边 shell 对引号和 echo 的处理是否一致</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%A3%81%E7%9B%98%E6%BB%A1%E4%BC%9A%E6%8A%A5%20No%20space%20left%20on%20device%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E5%BC%95%E5%8F%B7%E8%A1%8C%E4%B8%BA%E5%8F%98%E5%8C%96%E3%80%82">
+        <span class="k">B</span>
+        <span>看服务器磁盘是不是满了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E6%89%A7%E8%A1%8C%E6%9D%83%E9%99%90%E4%BC%9A%E7%9B%B4%E6%8E%A5%20Permission%20denied%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%97%B6%E5%A5%BD%E6%97%B6%E5%9D%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>看脚本有没有 chmod +x</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BC%96%E8%BE%91%E5%99%A8%E8%B7%9F%E8%84%9A%E6%9C%AC%E6%89%A7%E8%A1%8C%E8%A1%8C%E4%B8%BA%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>看有没有装 vim</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2Fbackup%2Fweb-20240601.tar.gz%0Aweb-20240601.tar.gz" data-explain="%E5%89%8D%E4%B8%A4%E8%A1%8C%E5%88%86%E5%88%AB%E6%8B%BF%E5%88%B0%20web%20%E5%92%8C%E5%BD%A2%E5%A6%82%2020240601%20%E7%9A%84%E6%97%A5%E6%9C%9F%EF%BC%8C%E7%AC%AC%E4%B8%89%E8%A1%8C%E7%94%A8%E8%8A%B1%E6%8B%AC%E5%8F%B7%E6%8B%BC%E5%87%BA%E5%AE%8C%E6%95%B4%E8%B7%AF%E5%BE%84%20%2Fbackup%2Fweb-20240601.tar.gz%EF%BC%88%E8%BF%99%E9%87%8C%E7%9A%84%20-%20%E5%92%8C%20.tar.gz%20%E9%83%BD%E6%98%AF%E5%AD%97%E9%9D%A2%E9%87%8F%EF%BC%8C%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%8F%AA%E8%B4%9F%E8%B4%A3%E5%9C%88%E8%BE%B9%E7%95%8C%EF%BC%89%E3%80%82%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%20%24%7Bfile%23%23*%2F%7D%20%E6%98%AF%E5%8F%82%E6%95%B0%E5%B1%95%E5%BC%80%E9%87%8C%E7%9A%84%E5%8E%BB%E5%A4%B4%E6%93%8D%E4%BD%9C%EF%BC%8C%E4%BB%8E%E5%B7%A6%E8%BE%B9%E7%A0%8D%E6%8E%89%E8%83%BD%E5%8C%B9%E9%85%8D%20*%2F%20%E7%9A%84%E6%9C%80%E9%95%BF%E4%B8%80%E6%AE%B5%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E7%9B%AE%E5%BD%95%E9%83%A8%E5%88%86%EF%BC%8C%E5%8F%AA%E7%95%99%E6%96%87%E4%BB%B6%E5%90%8D%20web-20240601.tar.gz%E3%80%82%E5%A4%87%E4%BB%BD%E8%84%9A%E6%9C%AC%E7%94%A8%E5%AE%83%E7%BB%99%E5%8E%8B%E7%BC%A9%E5%8C%85%E5%91%BD%E5%90%8D%E9%9D%9E%E5%B8%B8%E5%B8%B8%E8%A7%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印什么？</div>
+  <pre class="ex-code"><code>name=&quot;web&quot;
+stamp=$(date +%Y%m%d)
+file=&quot;/backup/${name}-${stamp}.tar.gz&quot;
+echo &quot;$file&quot;
+echo &quot;${file##*/}&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>${file##*/} 会把最后一个斜杠及左边的目录部分全砍掉</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%80%E5%AF%B9%E6%9C%80%E5%AE%B9%E6%98%93%E5%86%99%E6%B7%B7%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%8F%AA%E5%B7%AE%E4%B8%80%E5%AF%B9%E5%9C%86%E6%8B%AC%E5%8F%B7%EF%BC%9A%24(%20)%20%E5%8F%96%E5%91%BD%E4%BB%A4%E8%BE%93%E5%87%BA%EF%BC%8C%24((%20))%20%E7%AE%97%E6%95%B0%E3%80%82%E6%A3%80%E6%9F%A5%E6%96%B9%E6%B3%95%E5%BE%88%E7%9B%B4%E6%8E%A5%E2%80%94%E2%80%94%E7%9C%8B%E6%8B%AC%E5%8F%B7%E9%87%8C%E6%9C%89%E5%87%A0%E6%9D%A1%E5%91%BD%E4%BB%A4%EF%BC%9B%E6%9C%89%E5%87%A0%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%B0%B1%E6%98%AF%E5%91%BD%E4%BB%A4%E6%9B%BF%E6%8D%A2%EF%BC%8C%E5%8F%AA%E6%9C%89%E7%AE%97%E5%BC%8F%E5%B0%B1%E6%98%AF%E7%AE%97%E6%9C%AF%E3%80%82%E5%86%99%E7%9A%84%E6%97%B6%E5%80%99%E5%AE%81%E5%8F%AF%E5%A4%9A%E7%9C%8B%E4%B8%80%E7%9C%BC%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%86%99%E9%94%99%E5%BE%80%E5%BE%80%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E5%8F%AA%E6%98%AF%E7%BB%93%E6%9E%9C%E4%B8%8D%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 $((7 / 2)) 和 $(echo 7 / 2) 的区别，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%24((%20))%20%E6%98%AF%E7%AE%97%E6%9C%AF%E5%B1%95%E5%BC%80%EF%BC%8C%24(%20)%20%E6%98%AF%E5%91%BD%E4%BB%A4%E6%9B%BF%E6%8D%A2%EF%BC%8C%E5%90%8E%E8%80%85%E5%8F%AA%E6%98%AF%E6%8A%8A%20echo%20%E6%89%93%E5%8D%B0%E7%9A%84%E5%86%85%E5%AE%B9%E5%8F%96%E5%9B%9E%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>前者算出整数 3，后者是把字符串 7 / 2 原样输出</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%24(echo%207%20%2F%202)%20%E9%87%8C%E6%B2%A1%E6%9C%89%E7%AE%97%E6%9C%AF%EF%BC%8Cecho%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%82%A3%E5%87%A0%E4%B8%AA%E5%AD%97%E7%AC%A6%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%8F%96%E5%9B%9E%E7%9A%84%E5%B0%B1%E6%98%AF%207%20%2F%202%E3%80%82">
+        <span class="k">B</span>
+        <span>两者都输出 3</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AE%97%E6%9C%AF%E6%8B%AC%E5%8F%B7%E9%87%8C%E9%99%A4%E5%8F%B7%E6%AD%A3%E5%B8%B8%E4%BD%BF%E7%94%A8%EF%BC%8C%24((7%20%2F%202))%20%E5%BE%97%203%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E8%BD%AC%E4%B9%89%E3%80%82">
+        <span class="k">C</span>
+        <span>前者报错，因为除号在 shell 里要转义</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82bash%20%E7%AE%97%E6%9C%AF%E6%98%AF%E6%95%B4%E6%95%B0%E8%BF%90%E7%AE%97%EF%BC%8C%E8%80%8C%E4%B8%94%E7%AC%AC%E4%BA%8C%E4%B8%AA%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%81%9A%E8%BF%90%E7%AE%97%E3%80%82">
+        <span class="k">D</span>
+        <span>两者都输出 3.5</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a%5Ctb" data-explain="bash%20%E5%86%85%E5%BB%BA%E7%9A%84%20echo%20%E9%BB%98%E8%AE%A4%E5%8F%AA%E6%8A%8A%20%5Ct%20%E5%BD%93%E4%B8%A4%E4%B8%AA%E6%99%AE%E9%80%9A%E5%AD%97%E7%AC%A6%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B1%8F%E5%B9%95%E4%B8%8A%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%20a%E3%80%81%E5%8F%8D%E6%96%9C%E6%9D%A0%E3%80%81t%E3%80%81b%E3%80%82%E6%83%B3%E8%A6%81%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%88%B6%E8%A1%A8%E7%AC%A6%EF%BC%8C%E5%BE%97%E5%86%99%20echo%20-e%20%22a%5Ctb%22%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E7%94%A8%20printf%20'a%5Ctb%5Cn'%EF%BC%88printf%20%E9%BB%98%E8%AE%A4%E5%B0%B1%E8%A7%A3%E9%87%8A%E8%BD%AC%E4%B9%89%EF%BC%8C%E6%AF%94%20echo%20%E5%8F%AF%E7%A7%BB%E6%A4%8D%EF%BC%89%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E8%84%9A%E6%9C%AC%E9%87%8C%E6%8E%A8%E8%8D%90%E7%94%A8%20printf%20%E8%BE%93%E5%87%BA%E6%A0%BC%E5%BC%8F%E5%8C%96%E5%86%85%E5%AE%B9%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%9A%E8%A1%8C%E4%B8%BA%E7%A8%B3%E5%AE%9A%EF%BC%8C%E4%B8%8D%E5%90%8C%20shell%20%E4%B9%8B%E9%97%B4%E4%B8%80%E8%87%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 bash 里执行下面这条命令，屏幕上会显示什么？</div>
+  <pre class="ex-code"><code>echo &quot;a\tb&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>bash 内建的 echo 默认不解释 \t 这种转义</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%5C%22%22%5D" data-explain="%E8%A1%A5%E4%B8%8A%E5%B7%A6%E8%BE%B9%E7%9A%84%E5%8F%8C%E5%BC%95%E5%8F%B7%EF%BC%8C%E5%AE%8C%E6%95%B4%E5%86%99%E6%B3%95%E6%98%AF%20cp%20%22%24x%22%20%2Fbackup%2F%EF%BC%8C%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%20x%20%E9%87%8C%E6%9C%89%E7%A9%BA%E6%A0%BC%E4%B9%9F%E5%8F%AA%E4%BC%9A%E8%A2%AB%20cp%20%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E8%B7%AF%E5%BE%84%E3%80%82%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%86%99%E6%88%90%20cp%20%22%24%7Bx%7D%22%20%2Fbackup%2F%EF%BC%8C%E8%8A%B1%E6%8B%AC%E5%8F%B7%E5%9C%A8%E8%BF%99%E9%87%8C%E4%B8%8D%E5%BF%85%E8%A6%81%E4%BD%86%E5%A6%82%E6%9E%9C%E5%90%8E%E9%9D%A2%E8%A6%81%E6%8E%A5%E5%AD%97%E7%AC%A6%E5%B0%B1%E5%BE%88%E6%9C%89%E7%94%A8%E3%80%82%E8%AE%B0%E4%BD%8F%E4%B8%80%E6%9D%A1%EF%BC%9A%E8%B7%AF%E5%BE%84%E3%80%81%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%81%E4%BB%8E%E5%91%BD%E4%BB%A4%E6%9B%BF%E6%8D%A2%E5%8F%96%E6%9D%A5%E7%9A%84%E4%BB%BB%E4%BD%95%E6%96%87%E6%9C%AC%EF%BC%8C%E8%BF%9B%E5%8F%82%E6%95%B0%E6%97%B6%E9%83%BD%E5%8A%A0%E5%8F%8C%E5%BC%95%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要给变量 x 的值加上双引号保护，把它传给 cp 当参数，横线处填什么字符？</div>
+  <pre class="ex-code"><code>cp ____$x&quot; /backup/</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把双引号补齐</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="for%20%E7%9A%84%20in%20%E5%90%8E%E9%9D%A2%E6%98%AF%E5%94%AF%E4%B8%80%E9%9C%80%E8%A6%81%E6%95%85%E6%84%8F%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9A%E5%8A%A0%E4%BA%86%E5%8F%8C%E5%BC%95%E5%8F%B7%EF%BC%8C%E6%95%B4%E4%B8%AA%20alice%20bob%20carol%20%E5%8F%98%E6%88%90%E4%B8%80%E4%B8%AA%E5%85%83%E7%B4%A0%EF%BC%8C%E5%BE%AA%E7%8E%AF%E5%8F%AA%E8%B7%91%E4%B8%80%E6%AC%A1%EF%BC%8Cu%20%E6%8B%BF%E5%88%B0%E6%95%B4%E4%B8%B2%E3%80%82%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E6%89%8D%E4%BC%9A%E6%8C%89%E7%A9%BA%E6%A0%BC%E6%8B%86%E6%88%90%E4%B8%89%E4%B8%AA%E5%85%83%E7%B4%A0%E3%80%82%E4%BD%86%E5%BE%AA%E7%8E%AF%E4%BD%93%E9%87%8C%E7%9A%84%20echo%20%22%24u%22%20%E4%BB%8D%E7%84%B6%E8%A6%81%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%82%A3%E6%98%AF%E5%9C%A8%E5%8F%96%E5%80%BC%E8%BE%93%E5%87%BA%E3%80%81%E8%A6%81%E4%BF%9D%E4%BD%8F%E5%85%83%E7%B4%A0%E5%86%85%E9%83%A8%E5%8F%AF%E8%83%BD%E6%9C%89%E7%9A%84%E7%A9%BA%E6%A0%BC%E3%80%82%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E6%8B%86%E5%88%97%E8%A1%A8%E6%97%B6%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E7%94%A8%E5%85%83%E7%B4%A0%E6%97%B6%E5%8A%A0%E5%BC%95%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段想把用户列表存进变量再逐个处理，结果第二行报 command not found 或者行为异常，怎么改？</div>
+  <pre class="ex-code"><code>users=&quot;alice bob carol&quot;
+for u in &quot;$users&quot;; do echo &quot;处理 $u&quot;; done</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>users=&quot;alice bob carol&quot;
+for u in $users; do echo &quot;处理 $u&quot;; done</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%E6%98%AF%E8%BF%9B%E7%A8%8B%E7%BA%A7%E7%9A%84%E5%85%A8%E5%B1%80%E8%AE%BE%E7%BD%AE%EF%BC%8CPATH%20%E5%B0%A4%E5%85%B6%E6%95%8F%E6%84%9F%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%86%B3%E5%AE%9A%E3%80%8C%E5%91%BD%E4%BB%A4%E5%90%8D%E3%80%8D%E5%88%B0%E5%BA%95%E6%8C%87%E5%90%91%E5%93%AA%E4%B8%AA%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%96%87%E4%BB%B6%E3%80%82%E6%94%B9%E5%8A%A8%E5%8E%9F%E5%88%99%EF%BC%9A%E5%85%88%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E9%87%8C%E9%AA%8C%EF%BC%88%E6%9C%AC%E8%AF%BE%20lab%20%E5%B0%B1%E6%98%AF%E5%B9%B2%E8%BF%99%E4%B8%AA%E7%9A%84%EF%BC%89%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%97%A0%E8%AF%AF%E5%86%8D%E5%8A%A8%E4%B8%AA%E4%BA%BA%E9%85%8D%E7%BD%AE%20~%2F.bashrc%EF%BC%8C%E6%B6%89%E5%8F%8A%E5%85%A8%E6%9C%BA%E9%85%8D%E7%BD%AE%E8%A6%81%E5%86%99%E6%B8%85%E5%8F%98%E6%9B%B4%E5%86%85%E5%AE%B9%E5%92%8C%E5%9B%9E%E6%BB%9A%E6%96%B9%E6%B3%95%EF%BC%8C%E5%B9%B6%E5%9C%A8%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E4%B8%8B%E6%93%8D%E4%BD%9C%E3%80%82%E5%8F%AA%E5%9C%A8%20CTF%E3%80%81%E9%9D%B6%E5%9C%BA%E6%88%96%E8%87%AA%E5%B7%B1%E8%B4%9F%E8%B4%A3%E7%9A%84%E5%AE%9E%E9%AA%8C%E6%9C%BA%E4%B8%8A%E5%81%9A%E8%BF%99%E7%B1%BB%E5%AE%9E%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人把 export PATH=$PATH:/opt/bin 写进了共享机器的 /etc/profile，你怎么看？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82PATH%20%E4%BC%9A%E5%85%A8%E5%B1%80%E5%BD%B1%E5%93%8D%E5%91%BD%E4%BB%A4%E6%9F%A5%E6%89%BE%E9%A1%BA%E5%BA%8F%EF%BC%8C%E5%85%B1%E4%BA%AB%E6%9C%BA%E5%99%A8%E4%B8%8A%E7%9A%84%E4%BB%BB%E4%BD%95%E5%85%A8%E5%B1%80%E6%94%B9%E5%8A%A8%E9%83%BD%E8%A6%81%E5%85%88%E8%AF%84%E4%BC%B0%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4%E5%B9%B6%E8%B5%B0%E5%AE%A1%E6%89%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>不恰当：改了所有用户都能用的系统级配置，影响面太大，应该先在自己实验机或自己的 ~/.bashrc 里验证</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%9B%AE%E5%BD%95%E9%87%8C%E5%A6%82%E6%9E%9C%E6%9C%89%E5%92%8C%E7%B3%BB%E7%BB%9F%E5%91%BD%E4%BB%A4%E5%90%8C%E5%90%8D%E7%9A%84%E7%A8%8B%E5%BA%8F%E5%B0%B1%E4%BC%9A%E9%A1%B6%E6%8E%89%E7%B3%BB%E7%BB%9F%E5%91%BD%E4%BB%A4%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%82%84%E6%82%84%E6%8D%A2%E4%BA%86%E8%A6%81%E6%89%A7%E8%A1%8C%E7%9A%84%E7%A8%8B%E5%BA%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>没问题，PATH 多加一个目录不会有任何影响</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%89%E5%85%A8%E4%B8%8E%E5%90%A6%E5%8F%96%E5%86%B3%E4%BA%8E%E6%98%AF%E8%B0%81%E5%BE%80%E9%82%A3%E4%B8%AA%E7%9B%AE%E5%BD%95%E9%87%8C%E6%94%BE%E6%96%87%E4%BB%B6%E3%80%81%E6%94%BE%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%8C%E8%B7%9F%E7%9B%AE%E5%BD%95%E5%AD%98%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>没问题，只要目录存在就一定安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2Fetc%2Fpasswd%20%E5%AD%98%E7%9A%84%E6%98%AF%E8%B4%A6%E5%8F%B7%E4%BF%A1%E6%81%AF%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%94%BE%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E6%94%B9%E5%9D%8F%E4%BA%86%E5%8F%AF%E8%83%BD%E8%AE%A9%E8%B4%A6%E5%8F%B7%E6%97%A0%E6%B3%95%E7%99%BB%E5%BD%95%E3%80%82">
+        <span class="k">D</span>
+        <span>应该直接写进 /etc/passwd 里更持久</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>写一个真正使用变量的脚本，并用三个可重复的实验，自己动手证明单引号、双引号、不加引号在展开与拆词上的差异，同时验证 export 与子进程继承。</h2></div>
+  <p class="prose"><b>准备：</b>自己的 Linux 虚拟机、WSL 或 CTF 靶场里的普通用户账号（不需要 sudo），家目录可写；能运行 bash 4 以上版本（用 bash --version 确认）。先在终端里建一个工作目录：mkdir -p ~/lab-x14 &amp;&amp; cd ~/lab-x14。全部实验只在这个目录和自己的实验机里做，不要在任何你不负责的机器上改环境变量或 PATH。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>在工作目录里用 nano first.sh 写第一个脚本：设两个变量，一个是用户名（自己填，别用 whoami，这样能看清是变量在起作用），一个用命令替换取当天日期 today=$(date +%F)；然后打印一行「你好 &lt;用户名&gt;, 今天是 &lt;日期&gt;」。chmod +x first.sh 后运行，确认日期是脚本运行时取的。</li><li>造一个含空格的变量 v=&quot;a b c&quot;，依次执行三种写法：echo '$v'、echo &quot;$v&quot;、echo $v，把三行输出抄进笔记；然后用同一个 v 跑两遍 printf 对照：for w in $v; do printf '[%s]\n' &quot;$w&quot;; done 和 for w in &quot;$v&quot;; do printf '[%s]\n' &quot;$w&quot;; done，数一数方括号有几行、每行几个词。</li><li>验证命令替换两种写法的等价性：today1=$(date +%F) 与 today2=`date +%F`，用 [ &quot;$today1&quot; = &quot;$today2&quot; ] 比较后 echo $?，确认退出码 0；再验证继承：export DEMO=yes 后用 bash -c 'echo &quot;子进程: $DEMO&quot;' 看有值，然后 unset DEMO 再 bash -c 同样的命令，看冒号后面变空。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>./first.sh 输出一行，里面同时出现你设的用户名和今天的日期；把脚本里的日期改成 yesterday=$(date -d yesterday +%F) 再跑，输出跟着变，说明日期是运行时取的而不是写死的（macOS 或部分精简环境没有 date -d，改跑 date +%Y 再看年份也够）</span></li><li><input type="checkbox"><span>笔记里能看到三种写法的差别：echo '$v' 原样打印 $v；echo &quot;$v&quot; 打印 a b c；printf 对照里 for w in $v 打出三行 [a] [b] [c]，for w in &quot;$v&quot; 只打一行 [a b c]。能指着这四行说出「不加引号被拆成三个词、双引号保住了一个参数」</span></li><li><input type="checkbox"><span>用 [ &quot;$today1&quot; = &quot;$today2&quot; ] 比较后 $? 为 0，说明 $( ) 与反引号输出一致；export 之后 bash -c 打印的冒号后面有 yes，unset 之后同样的命令打印出 子进程: 后面是空的，证明没 export 的变量进不了子进程</span></li><li><input type="checkbox"><span>最后执行 env | grep '^DEMO='，确认没有输出（说明 unset 生效了），实验没在环境里留下多余变量</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab-x14 &amp;&amp; cd ~/lab-x14
+cat &gt; first.sh &lt;&lt;'EOF'
+#!/bin/bash
+who=&quot;kali&quot;
+today=$(date +%F)
+echo &quot;你好 $who, 今天是 $today&quot;
+EOF
+chmod +x first.sh
+./first.sh
+
+v=&quot;a b c&quot;
+echo '$v'
+echo &quot;$v&quot;
+echo $v
+for w in $v; do printf '[%s]\n' &quot;$w&quot;; done
+for w in &quot;$v&quot;; do printf '[%s]\n' &quot;$w&quot;; done
+
+today1=$(date +%F)
+today2=`date +%F`
+[ &quot;$today1&quot; = &quot;$today2&quot; ]; echo &quot;两种写法比较退出码: $?&quot;
+export DEMO=yes
+bash -c 'echo &quot;子进程: $DEMO&quot;'
+unset DEMO
+bash -c 'echo &quot;子进程: $DEMO&quot;'</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>第一次跑就报 command not found，先检查两处：脚本第一行的 #!/bin/bash 有没有写对，以及变量赋值等号两边有没有空格（name = kali 是错的）。printf '[%s]\n' 里的 '[%s]\n' 必须用单引号包起来，让 \n 交给 printf 解释；如果写成 &quot;[%s]\n&quot;，bash 会先处理一遍反斜杠，结果可能不符合预期。看到中文乱码先别怀疑脚本，检查终端编码是不是 UTF-8（locale 命令看 LANG）。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>引号与变量自测脚本 quote-check.sh</h2></div>
+  <p class="brief">写一个能在自己机器上一键跑出四组对照结果的脚本：三种引号的差别、不加引号与双引号的拆词差别、命令替换与算术展开的结果、export 与不 export 在子进程里的可见性。输出用固定的分隔标题，方便逐项核对，也方便以后回看时跟上当初的判断——但只在自己的实验环境、CTF 靶场或明确授权的机器上运行。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>用一个含空格的变量作为被测值，用 for 加 printf '[%s]\n' 分别跑一遍不加引号和加双引号的版本，让拆词差异以「几行方括号」的形式呈现出来</li><li>用 $( ) 取一次当前日期并存进变量，用 $(( )) 算一个包含除法或取余的整数结果，两处结果都要打印，并在输出里说明除法是整数运算</li><li>用 export 过的变量和没 export 的变量各起一个 bash -c 子进程，打印子进程看到的值（空值也要体现出来），再在父进程里打印同一个变量做对比</li><li>脚本中所有变量取值一律加双引号（for 的列表位置除外），并在开头注释里写明「仅在自己的实验环境或授权靶场运行」</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>在 ~/lab-x14 下新建 quote-check.sh，第一行写 #!/bin/bash，先写注释说明用途和使用边界</li><li>定义被测变量 v=&quot;a b c&quot;，用 echo 打印单引号版和双引号版，观察单引号那一行是否原样输出 $v</li><li>用两个 for 循环配 printf '[%s]\n' 打拆词对照，一个列表写 $v，一个写 &quot;$v&quot;，数输出行数确认差异</li><li>用 now=$(date +%F) 取日期、a=7 b=2 配 $((a / b)) 和 $((a % b)) 算整数结果，把两处结果都 echo 出来</li><li>最后做继承实验：export SITE=&quot;lab&quot; 和 LOCAL=&quot;only-here&quot;，各起一个 bash -c 打印，再回父进程打印 LOCAL；chmod +x 后运行，把输出和本课 demo5.sh 的结果对一遍</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/bash
+# quote-check.sh 变量与引号自测
+# 仅在自己的实验环境、CTF 靶场或明确授权的机器上运行
+
+v=&quot;a b c&quot;
+
+echo &quot;== 1 单引号与双引号 ==&quot;
+# 打印单引号版和双引号版各一行
+____
+
+echo &quot;== 2 拆词对照 ==&quot;
+# 两个 for 循环,列表分别写 $v 和 &quot;$v&quot;
+for w in $v; do ____; done
+for w in &quot;$v&quot;; do printf '[%s]\n' &quot;$w&quot;; done
+
+echo &quot;== 3 命令替换与算术 ==&quot;
+# 取日期,再算 7/2 与 7%2
+now=____
+a=7
+b=2
+____
+
+echo &quot;== 4 export 与子进程 ==&quot;
+# export 一个 SITE,再定义一个不 export 的 LOCAL,各起一个 bash -c 验证
+____
+____
+bash -c 'echo &quot;子进程看到 LOCAL: $LOCAL&quot;'
+echo &quot;父进程看到 LOCAL: $LOCAL&quot;
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/bash
+# quote-check.sh 变量与引号自测
+# 仅在自己的实验环境、CTF 靶场或明确授权的机器上运行
+
+v=&quot;a b c&quot;
+
+echo &quot;== 1 单引号与双引号 ==&quot;
+echo '单引号: $v'
+echo &quot;双引号: $v&quot;
+
+echo &quot;== 2 拆词对照 ==&quot;
+for w in $v; do printf '[%s]\n' &quot;$w&quot;; done
+for w in &quot;$v&quot;; do printf '[%s]\n' &quot;$w&quot;; done
+
+echo &quot;== 3 命令替换与算术 ==&quot;
+now=$(date +%F)
+echo &quot;今天: $now&quot;
+a=7
+b=2
+echo &quot;7 除以 2 的整数结果是 $((a / b)), 余数 $((a % b))&quot;
+
+echo &quot;== 4 export 与子进程 ==&quot;
+export SITE=&quot;lab&quot;
+bash -c 'echo &quot;子进程看到 SITE: $SITE&quot;'
+LOCAL=&quot;only-here&quot;
+bash -c 'echo &quot;子进程看到 LOCAL: $LOCAL&quot;'
+echo &quot;父进程看到 LOCAL: $LOCAL&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>运行 bash quote-check.sh 后，四段标题按顺序出现；第 1 段里单引号那一行原样打印 $v，双引号那一行打印 a b c</span></li><li><input type="checkbox"><span>第 2 段先出三行 [a] [b] [c]、再出一行 [a b c]，能指着说出「不加引号被拆成三个词、双引号保住一个参数」</span></li><li><input type="checkbox"><span>第 3 段出现今天的真实日期，并且明确写出 7 除以 2 的整数结果是 3、余数 1；脚本里没有出现 3.5</span></li><li><input type="checkbox"><span>第 4 段里 SITE 的子进程输出有 lab，LOCAL 的子进程输出冒号后面为空，父进程输出有 only-here，三行的差别能被解释成 export 与不 export</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给脚本加一个参数：第一个参数是要测的值，没给就用默认的 a b c，用 [ -z &quot;$1&quot; ] 判断并赋默认值，这样同一份脚本能测各种带空格的值</li><li>把第 3 段改成用 bc 或 awk 输出两位小数，和 $(( )) 的整数结果并排打印，直观看出整数运算丢掉了什么</li><li>加第 5 段验证执行方式的差别：写一个只含 DEMO=1; export DEMO 的 setter.sh，分别用 ./setter.sh 和 . setter.sh 跑，各跟一行 echo &quot;$DEMO&quot;，把两种结果写进笔记</li><li>在开头加 set -u，再故意引用一个没定义的变量，观察脚本怎么报错退出；顺手对比 set -e（任一步失败就停）与 set -u（引用未定义变量就报错）各自管什么</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 37 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X13.html">← 第 13 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X15.html">第 15 课：Shell 条件与循环 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

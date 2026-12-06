@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACL 与 sudo 最小授权 · Linux · 璃月实验室</title>
+<meta name="description" content="学完能给某一个用户单独开一个文件的权限、单独放行一条特权命令，并且能证明其他都还关着">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X06" data-module="linux" data-lesson-xp="45">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 6 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">41</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>ACL 与 sudo 最小授权</h1>
+    <p class="tagline">学完能给某一个用户单独开一个文件的权限、单独放行一条特权命令，并且能证明其他都还关着</p>
+    <div class="meta-row">
+      <span class="pill">45 分钟</span>
+      <span class="pill xp">45 XP</span>
+      <span class="pill blue">41 道练习</span>
+      <span class="pill green">项目：一个用户，两条授权：可复核的最小授权脚本</span>
+      <span class="pill">X01 到 X05：会在终端里执行命令、看得懂 ls -l 的权限列、知道 sudo 与普通用户的区别</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清传统 rwx 三组权限为什么给不了「只给某一个人」这一格，知道什么时候该上 ACL</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 getfacl 读、setfacl -m 写、setfacl -x 撤，并看懂 mask 与有效权限的关系</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 visudo 安全地改 sudoers，写出「谁 在哪台主机=(以谁的身份) 哪条命令」的规则并做语法检查</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按最小权限原则只授权一条命令，并从 auth.log / secure 或 journalctl 里读出这次提权的审计痕迹</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>传统权限为什么不够用</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>why-acl.sh</span></div>
+    <pre class="code"><code>cd /tmp &amp;&amp; mkdir -p acllab &amp;&amp; cd acllab
+: &gt; report.log
+chmod 640 report.log
+stat -c '%A %a' report.log
+chmod o+r report.log
+stat -c '%A %a' report.log</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>-rw-r----- 640
+-rw-r--r-- 644</code></div>
+  </div></div>
+  
+  <p class="prose">先复习一件事：ls -l 输出的第一列比如 -rw-r-----，第一个字符是类型（- 普通文件、d 目录、l 符号链接），后面 9 个字符是权限位，按三组排列：前 3 个属于文件所有者（owner），中间 3 个属于文件所属组（group），最后 3 个属于「其他人」（other，也就是既不是所有者、也不在所属组里的所有账号）。每组里 r 是读、w 是写、x 是执行（对目录来说 x 是「能进入」），换算成数字 r=4、w=2、x=1，所以 640 就是 rw-(6)、r--(4)、---(0)。</p>
+    <p class="prose">这套模型只有三格，问题就出在「只有三格」。真实场景：/var/log 下有一批日志是 root:adm 640，只有 root 和 adm 组的成员能读。现在来个新人 bob 要排查其中一个 report.log，你需要让他读这一个文件，但另外十几个日志不许他读。传统权限能做的只有两件事，而两件都过头：一是把 bob 加进 adm 组（usermod -aG adm bob），代价是他从此能读这批日志的全部；二是 chmod o+r，把「其他人」那一格打开，代价是机器上每一个账号都能读，而日志里往往写着用户名、内网地址这类敏感内容。</p>
+    <p class="prose">这里缺的东西就是「指定某一个人」这一格。ACL（Access Control List，访问控制列表）补的正是这一格：它让一个文件除了原来的三组权限之外，还能挂一张额外的名单，名单上逐行写着「某个用户」或「某个组」对这个文件能做什么。原来的三组权限照旧生效，ACL 是在它上面追加的条目，不是替换它。</p>
+    <p class="prose">用 ACL 之前要确认文件系统支持。ext4、xfs 默认就带 ACL 支持；如果执行 setfacl 报 setfacl: /some/path: Operation not supported，说明这个路径所在的文件系统没开 ACL（常见于某些 tmpfs、容器里的特殊挂载、老式网络盘），这时候换一条路径或换文件系统，而不是反复重试命令。还要注意：能修改别人文件的 ACL 需要该文件的所有者或 root 权限，这条命令前面通常得加 sudo。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ls -l 的 9 个权限位按 所有者 / 所属组 / 其他人 三组排，r=4、w=2、x=1，640 就是 rw- r-- ---</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>传统权限只能按「三类人」发权限，给不出「只给某一个用户」这一格</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把用户拉进组会连带读到组内其他文件，chmod o+r 会让所有账号都能读，两者都超出需要</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ACL 是在三组权限之外追加的按人名单，修改它通常需要文件属主或 root 权限，且文件系统要支持 ACL</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="640" data-explain="640%20%E6%8B%86%E6%88%90%E4%B8%89%E7%BB%84%EF%BC%9A6%3Drw-%EF%BC%88%E6%89%80%E6%9C%89%E8%80%85%E5%8F%AF%E8%AF%BB%E5%86%99%EF%BC%89%E3%80%814%3Dr--%EF%BC%88%E6%89%80%E5%B1%9E%E7%BB%84%E5%8F%AA%E5%8F%AF%E8%AF%BB%EF%BC%89%E3%80%810%3D---%EF%BC%88%E5%85%B6%E4%BB%96%E4%BA%BA%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E8%83%BD%E5%81%9A%EF%BC%89%E3%80%82%E8%BF%99%E6%89%8D%E6%98%AF%E3%80%8C%E5%8F%AA%E6%9C%89%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%90%8C%E7%BB%84%E7%9A%84%E4%BA%BA%E8%83%BD%E7%9C%8B%E5%88%B0%E5%86%85%E5%AE%B9%E3%80%8D%E7%9A%84%E7%8A%B6%E6%80%81%EF%BC%8C%E4%B9%9F%E6%98%AF%20%2Fvar%2Flog%20%E4%B8%8B%E5%BE%88%E5%A4%9A%E6%97%A5%E5%BF%97%E7%9A%84%E5%B8%B8%E8%A7%84%E9%85%8D%E7%BD%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一个空文件的权限设成 640，然后只打印数字权限，输出是什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; : &gt; p.log &amp;&amp; chmod 640 p.log &amp;&amp; stat -c '%a' p.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>stat -c '%a' 打印八进制权限数字，%A 打印的是 -rw-r----- 那种字母形式。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BC%A0%E7%BB%9F%E6%9D%83%E9%99%90%E7%9A%84%E4%B8%89%E7%BB%84%E9%87%8C%E6%B2%A1%E6%9C%89%E3%80%8C%E6%8C%87%E5%AE%9A%E6%9F%90%E4%B8%80%E4%B8%AA%E4%BA%BA%E3%80%8D%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%E4%B9%88%E6%8B%89%E4%BA%BA%E8%BF%9B%E7%BB%84%E3%80%81%E8%A6%81%E4%B9%88%E6%94%BE%E5%BC%80%20other%EF%BC%8C%E4%B8%A4%E8%80%85%E9%83%BD%E8%BF%87%E5%A4%A7%E3%80%82ACL%20%E5%B0%B1%E6%98%AF%E5%9C%A8%E4%B8%89%E7%BB%84%E4%B9%8B%E5%A4%96%E8%A1%A5%E4%B8%8A%E3%80%8Cu%3Abob%3Ar--%E3%80%8D%E8%BF%99%E4%B8%80%E7%B1%BB%E6%9D%A1%E7%9B%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/var/log/app 下有 20 个日志，全部是 root:adm 640。需求是只让 bob 读其中一个 report.log，其余 19 个不许读。哪种做法正好满足？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8F%AA%E5%9C%A8%E8%BF%99%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E4%B8%8A%E7%BB%99%20bob%20%E8%BF%BD%E5%8A%A0%E4%B8%80%E6%9D%A1%E8%AF%BB%E6%9D%83%E9%99%90%EF%BC%8C%E5%85%B6%E4%BB%96%E6%96%87%E4%BB%B6%E5%92%8C%E5%85%B6%E4%BB%96%E8%B4%A6%E5%8F%B7%E9%83%BD%E4%B8%8D%E5%8F%97%E5%BD%B1%E5%93%8D%EF%BC%8C%E8%8C%83%E5%9B%B4%E6%AD%A3%E5%A5%BD%E7%AD%89%E4%BA%8E%E9%9C%80%E6%B1%82%E3%80%82">
+        <span class="k">A</span>
+        <span>sudo setfacl -m u:bob:r /var/log/app/report.log</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%9B%E4%BA%86%20adm%20%E7%BB%84%E5%B0%B1%E5%AF%B9%E8%BF%99%E6%89%B9%E6%97%A5%E5%BF%97%E5%85%A8%E9%83%A8%E5%8F%AF%E8%AF%BB%EF%BC%8C%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E8%BF%9C%E5%A4%A7%E4%BA%8E%E9%9C%80%E6%B1%82%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%9D%83%E9%99%90%E8%94%93%E5%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>sudo usermod -aG adm bob</span>
+      </button><button class="opt" data-ok="0" data-why="o%2Br%20%E6%89%93%E5%BC%80%E7%9A%84%E6%98%AF%E3%80%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E3%80%8D%E9%82%A3%E4%B8%80%E6%A0%BC%EF%BC%8C%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%AF%8F%E4%B8%AA%E8%B4%A6%E5%8F%B7%E9%83%BD%E8%83%BD%E8%AF%BB%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E7%BB%99%20bob%E3%80%82">
+        <span class="k">C</span>
+        <span>sudo chmod o+r /var/log/app/report.log</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E5%B1%9E%E4%B8%BB%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E4%BA%A4%E7%BB%99%20bob%EF%BC%8C%E4%BB%96%E8%BF%9E%E5%86%99%E6%9D%83%E9%83%BD%E6%9C%89%E4%BA%86%EF%BC%8C%E5%8E%9F%E6%9D%A5%E7%9A%84%E5%B1%9E%E4%B8%BB%20root%20%E5%8F%8D%E8%80%8C%E7%AE%A1%E4%B8%8D%E4%BD%8F%E5%AE%83%E3%80%82">
+        <span class="k">D</span>
+        <span>sudo chown bob /var/log/app/report.log</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22getfacl%22%2C%22sudo%20getfacl%22%5D" data-explain="getfacl%20%E6%89%93%E5%8D%B0%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E7%9A%84%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E5%88%97%E8%A1%A8%EF%BC%9Auser%3A%3A%20%E6%98%AF%E5%B1%9E%E4%B8%BB%E3%80%81user%3A%E5%90%8D%E5%AD%97%3A%20%E6%98%AF%E9%A2%9D%E5%A4%96%E7%BB%99%E6%9F%90%E4%B8%AA%E7%94%A8%E6%88%B7%E7%9A%84%E6%9D%A1%E7%9B%AE%E3%80%81group%3A%3A%20%E6%98%AF%E6%89%80%E5%B1%9E%E7%BB%84%E3%80%81mask%3A%3A%20%E6%98%AF%E8%BF%99%E7%BB%84%E9%A2%9D%E5%A4%96%E6%9D%A1%E7%9B%AE%E7%9A%84%E6%9D%83%E9%99%90%E4%B8%8A%E9%99%90%E3%80%81other%3A%3A%20%E6%98%AF%E5%85%B6%E4%BB%96%E4%BA%BA%E3%80%82%E6%96%87%E4%BB%B6%E5%BC%80%E5%A4%B4%E7%9A%84%20%23%20%E8%A1%8C%E6%98%AF%E6%B3%A8%E9%87%8A%EF%BC%8C%E5%86%99%E7%9D%80%E6%96%87%E4%BB%B6%E5%90%8D%E3%80%81%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%B1%9E%E7%BB%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">查看一个文件当前的 ACL 名单，补全命令。</div>
+  <pre class="ex-code"><code>____ /var/log/app/report.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>名字是 get 加 facl，和设置它的命令只差三个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="o%2Br%20%E6%94%B9%E7%9A%84%E6%98%AF%E3%80%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E3%80%8D%E9%82%A3%E4%B8%80%E6%A0%BC%EF%BC%8C%E7%94%9F%E6%95%88%E5%AF%B9%E8%B1%A1%E6%98%AF%E9%99%A4%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%B1%9E%E7%BB%84%E4%B9%8B%E5%A4%96%E7%9A%84%E6%89%80%E6%9C%89%E8%B4%A6%E5%8F%B7%EF%BC%8C%E6%97%A5%E5%BF%97%E9%87%8C%E7%9A%84%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%81%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%E4%BC%9A%E6%9A%B4%E9%9C%B2%E7%BB%99%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%AF%8F%E4%B8%80%E4%B8%AA%E4%BA%BA%E3%80%82setfacl%20-m%20u%3Abob%3Ar%20%E5%8F%AA%E8%BF%BD%E5%8A%A0%E4%B8%80%E6%9D%A1%E9%92%88%E5%AF%B9%20bob%20%E7%9A%84%E8%AF%BB%E6%9D%83%E9%99%90%EF%BC%8C%E5%85%B6%E4%BB%96%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%8F%AF%E8%A7%81%E6%80%A7%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8F%98%EF%BC%8C%E6%92%A4%E9%94%80%E6%97%B6%E4%B9%9F%E5%8F%AA%E8%A6%81%E5%88%A0%E8%BF%99%E4%B8%80%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目标：只让 bob 读 /var/log/app/report.log。下面这条命令把机器上所有账号都放开了，请改成只给 bob 的写法。</div>
+  <pre class="ex-code"><code>sudo chmod o+r /var/log/app/report.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo setfacl -m u:bob:r /var/log/app/report.log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="-rw----r--" data-explain="604%20%3D%206(rw-)%200(---)%204(r--)%EF%BC%9A%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%E3%80%81%E6%89%80%E5%B1%9E%E7%BB%84%E4%B8%80%E7%82%B9%E6%9D%83%E9%99%90%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%81%E5%85%B6%E4%BB%96%E4%BA%BA%E5%8F%AF%E8%AF%BB%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E5%BE%88%E5%A4%9A%E6%96%B0%E6%89%8B%E6%83%B3%E3%80%8C%E5%8F%AA%E7%BB%99%E6%9F%90%E4%B8%AA%E4%BA%BA%E8%AF%BB%E3%80%8D%E6%97%B6%E8%AF%AF%E6%89%93%E5%87%BA%E7%9A%84%E6%9D%83%E9%99%90%EF%BC%8C%E6%95%88%E6%9E%9C%E5%8D%B4%E6%98%AF%E7%BB%99%E5%85%A8%E4%B8%96%E7%95%8C%E8%AF%BB%E3%80%81%E5%81%8F%E5%81%8F%E4%B8%8D%E7%BB%99%E5%90%8C%E7%BB%84%E7%9A%84%E4%BA%BA%E8%AF%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把权限从 640 改成 604，再用字母形式打印，输出什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; : &gt; q.log &amp;&amp; chmod 604 q.log &amp;&amp; stat -c '%A' q.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>6 是 rw-，0 是 ---，4 是 r--，按 所有者 / 所属组 / 其他人 的顺序拼起来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E4%B8%A4%E5%8F%A5%E6%8A%A5%E9%94%99%E5%BD%93%E6%88%90%E8%B7%AF%E6%A0%87%EF%BC%9AOperation%20not%20supported%20%E8%AF%B4%E6%98%8E%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E4%B8%8D%E6%94%AF%E6%8C%81%20ACL%EF%BC%88ext4%2Fxfs%20%E4%B8%80%E8%88%AC%E6%94%AF%E6%8C%81%EF%BC%8Ctmpfs%E3%80%81%E6%9F%90%E4%BA%9B%E7%BD%91%E7%BB%9C%E7%9B%98%E5%92%8C%E7%89%B9%E6%AE%8A%E6%8C%82%E8%BD%BD%E5%B8%B8%E8%A7%81%E4%B8%8D%E6%94%AF%E6%8C%81%EF%BC%89%EF%BC%9BOperation%20not%20permitted%20%E8%AF%B4%E6%98%8E%E4%BD%A0%E7%BC%BA%E6%9D%83%E9%99%90%EF%BC%8C%E5%89%8D%E9%9D%A2%E8%A6%81%E5%8A%A0%20sudo%20%E6%88%96%E4%BB%A5%E5%B1%9E%E4%B8%BB%E8%BA%AB%E4%BB%BD%E6%89%A7%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行 sudo setfacl -m u:bob:r /mnt/share/report.log 报错 setfacl: /mnt/share/report.log: Operation not supported，最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="Operation%20not%20supported%20%E6%98%AF%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%B1%82%E6%8B%92%E7%BB%9D%E5%86%99%E6%89%A9%E5%B1%95%E5%B1%9E%E6%80%A7%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%8C%82%E8%BD%BD%E6%97%B6%E6%B2%A1%E5%BC%80%20acl%EF%BC%8C%E6%8D%A2%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E6%88%96%E6%8D%A2%E8%B7%AF%E5%BE%84%E6%89%8D%E8%A1%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>这个路径所在的文件系统没有启用 ACL 支持</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%E6%88%B7%E4%B8%8D%E5%AD%98%E5%9C%A8%E4%BC%9A%E6%8A%A5%E5%8F%82%E6%95%B0%E6%97%A0%E6%95%88%EF%BC%88Invalid%20argument%EF%BC%89%E4%B8%80%E7%B1%BB%E9%94%99%E8%AF%AF%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AF%B4%20Operation%20not%20supported%E3%80%82">
+        <span class="k">B</span>
+        <span>bob 这个用户不存在</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BC%BA%E6%9D%83%E9%99%90%E6%8A%A5%E7%9A%84%E6%98%AF%20Operation%20not%20permitted%EF%BC%8C%E5%92%8C%20not%20supported%20%E6%98%AF%E4%B8%A4%E5%8F%A5%E4%B8%8D%E5%90%8C%E7%9A%84%E8%AF%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>忘了加 sudo</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8E%9F%E6%9C%89%E6%9D%83%E9%99%90%E4%BD%8D%E6%98%AF%E5%A4%9A%E5%B0%91%E9%83%BD%E4%B8%8D%E5%BD%B1%E5%93%8D%E8%83%BD%E4%B8%8D%E8%83%BD%E5%8A%A0%20ACL%20%E6%9D%A1%E7%9B%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>文件权限不是 644</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>getfacl 与 setfacl：给单用户开一条口子</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>setfacl-basic.sh</span></div>
+    <pre class="code"><code>cd /tmp &amp;&amp; mkdir -p acllab &amp;&amp; cd acllab
+: &gt; report.log
+chmod 600 report.log
+setfacl -m u:1001:r report.log
+stat -c '%A' report.log
+getfacl -n report.log | grep -v '^#'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>-rw-r-----+
+user::rw-
+user:1001:r--
+group::---
+mask::r--
+other::---</code></div>
+  </div></div>
+  
+  <p class="prose">读用 getfacl，写用 setfacl。加条目的写法是 setfacl -m u:bob:r 文件，-m 是 modify（修改），u: 表示后面跟的是一个用户名（用 g: 就是组名），冒号后面是权限字符 r、w、x 的组合。用户名位置也可以直接写数字 UID（用户编号，每个账号的唯一号码，用 id -u bob 能查到），所以 u:bob:r 和 u:1001:r 是同一条规则；本课终端里的输出统一用数字，这样换一台机器、换一个用户名，输出格式也不会变。要撤销一条就换成 -x：setfacl -x u:bob 文件，注意这时候只写用户名、不写权限。想把文件上的 ACL 条目一次清空、退回纯传统权限，用 setfacl -b 文件。</p>
+    <p class="prose">写完以后 getfacl 的输出里会多出几行，名字含义要认清：user::rw- 是属主自己的权限（对应传统权限的前三位），user:bob:r-- 是你刚追加的那一条，group::--- 是所属组的权限，other::--- 是其他人的权限。多出来的 mask:: 是关键，下一段专门讲。原来那三位权限依然生效，所以 bob 的实际权限是「这条 ACL 条目」和「mask」两个限制里更严的那个。</p>
+    <p class="prose">mask（掩码）是 ACL 里专门给「额外条目」设的权限上限：所有具名用户条目和具名组条目，最终生效的权限都要和 mask 求交集。执行 setfacl -m 时它会自动重算 mask，把刚加的条目盖进去，所以一般不用手管；但有一个坑必须知道——在有 ACL 的文件上执行 chmod，改的是 mask（也就是组那三位），而不是原来那个 group::。比如先给 bob 读写、再 chmod 640，bob 的条目还写着 rw-，但 mask 被压成 r--，他实际只剩读。这就是「改完 chmod 一定要回头看一次 getfacl」的原因。</p>
+    <p class="prose">还有两件事顺带记住：ls -l 的权限列末尾出现一个 + 号（比如 -rw-r-----+），意思是这个文件带 ACL，具体条目得用 getfacl 看，光看 ls 看不出来；要作用于一整个目录树就加 -R（递归），要「之后在这个目录里新建的文件自动带上同样的条目」就用 -d 设置默认 ACL，-d 只影响新文件，已有文件还得靠 -R 或单独设置。</p>
+    <p class="prose">最后提醒一个易错点：能不能打开一个文件，不只看文件本身，还要看它所在目录有没有 x。目录的 r 是「能列出目录里有哪些名字」，x 是「能穿过目录、按名字打开里面的东西」。所以只给 bob 文件的 r 而目录不放行，他照样打不开；反过来说，只给目录 x 不给 r，他能按已知文件名打开、但列不出目录里有谁——这往往正是最小授权想要的粒度。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>getfacl 读、setfacl -m 写；u: 是具名用户、g: 是具名组，权限字符用 r/w/x 组合</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>setfacl -x u:bob 文件 删单条，setfacl -b 文件 清空全部 ACL 条目</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>具名条目的有效权限 = 条目权限 与 mask 的交集；setfacl -m 会自动重算 mask</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>在有 ACL 的文件上执行 chmod 会改 mask，可能把刚给单用户的权限悄悄压掉</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ls -l 末尾的 + 表示文件带 ACL；打开文件还需要它所在目录的 x 权限</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="mask%3A%3Ar--" data-explain="setfacl%20-m%20%E5%8A%A0%E5%AE%8C%E6%9D%A1%E7%9B%AE%E4%BC%9A%E8%87%AA%E5%8A%A8%E9%87%8D%E7%AE%97%20mask%EF%BC%8C%E8%AE%A9%E5%AE%83%E8%A6%86%E7%9B%96%E8%BF%99%E7%BB%84%E9%A2%9D%E5%A4%96%E6%9D%A1%E7%9B%AE%E7%9A%84%E6%9D%83%E9%99%90%EF%BC%8C%E6%89%80%E4%BB%A5%20mask%20%E5%8F%98%E6%88%90%20r--%E3%80%82%E5%85%B7%E5%90%8D%E7%94%A8%E6%88%B7%E7%9A%84%E5%AE%9E%E9%99%85%E6%9D%83%E9%99%90%E7%AD%89%E4%BA%8E%E8%87%AA%E5%B7%B1%E9%82%A3%E6%9D%A1%E4%B8%8E%20mask%20%E7%9A%84%E4%BA%A4%E9%9B%86%EF%BC%8C%E5%9B%A0%E6%AD%A4%201001%20%E6%9C%80%E7%BB%88%E5%B0%B1%E6%98%AF%E5%8F%AA%E8%AF%BB%20r--%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件先设成 600，再给 UID 1001 加一条只读，然后只打印 mask 那一行。输出什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; : &gt; m.log &amp;&amp; chmod 600 m.log &amp;&amp; setfacl -m u:1001:r m.log &amp;&amp; getfacl -n m.log | grep '^mask'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>setfacl -m 加完条目会自己重算 mask，想一想它会算成什么。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%92%A4%E9%94%80%E8%A6%81%E7%B2%BE%E7%A1%AE%EF%BC%8C%E4%B8%8D%E8%A6%81%E5%9B%BE%E7%9C%81%E4%BA%8B%E3%80%82%E5%8F%AA%E6%83%B3%E6%94%B6%E5%9B%9E%20bob%20%E7%9A%84%E8%AF%BB%E6%9D%83%E9%99%90%E5%B0%B1%E7%94%A8%20-x%20u%3Abob%EF%BC%9B%E7%94%A8%20-b%20%E4%BC%9A%E6%8A%8A%E5%88%AB%E4%BA%BA%E5%90%8E%E6%9D%A5%E5%8A%A0%E7%9A%84%E6%9D%A1%E7%9B%AE%EF%BC%88%E6%AF%94%E5%A6%82%E5%8F%A6%E4%B8%80%E5%8F%B0%E7%9B%91%E6%8E%A7%E8%B4%A6%E5%8F%B7%E7%9A%84%E8%AF%BB%E6%9D%83%E9%99%90%EF%BC%89%E4%B8%80%E8%B5%B7%E6%B8%85%E6%8E%89%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%96%B0%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">setfacl -x u:bob /var/log/app/report.log 和 setfacl -b /var/log/app/report.log 的区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="-x%20%E6%98%AF%E6%8C%89%E6%9D%A1%E7%9B%AE%E7%A7%BB%E9%99%A4%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%8C%87%E6%98%8E%E5%88%A0%E8%B0%81%EF%BC%9B-b%20%E6%98%AF%E6%95%B4%E4%BD%93%E6%B8%85%E7%A9%BA%EF%BC%8C%E6%96%87%E4%BB%B6%E9%80%80%E5%9B%9E%E5%8F%AA%E5%89%A9%E4%BC%A0%E7%BB%9F%E4%B8%89%E7%BB%84%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">A</span>
+        <span>-x 只删掉 bob 这一条，-b 删掉这个文件上所有 ACL 条目</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E5%A5%BD%E8%AF%B4%E5%8F%8D%E4%BA%86%EF%BC%9Ax%20%E6%98%AF%E6%8C%89%E6%9D%A1%E7%9B%AE%E7%A7%BB%E9%99%A4%EF%BC%88%E5%8F%AA%E5%86%99%E7%94%A8%E6%88%B7%E5%90%8D%EF%BC%89%EF%BC%8Cb%20%E6%98%AF%20remove%20all%E3%80%82">
+        <span class="k">B</span>
+        <span>-x 删掉所有条目，-b 只删一条</span>
+      </button><button class="opt" data-ok="0" data-why="-x%20%E9%9C%80%E8%A6%81%E7%BB%99%E5%87%BA%E5%85%B7%E4%BD%93%E6%9D%A1%E7%9B%AE%EF%BC%8C-b%20%E4%B8%8D%E6%8E%A5%E5%8F%97%E6%9D%A1%E7%9B%AE%E5%8F%82%E6%95%B0%EF%BC%8C%E4%BD%9C%E7%94%A8%E8%8C%83%E5%9B%B4%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>两者完全一样，只是长短写法</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E4%BB%B6%E4%BA%8B%E9%83%BD%E5%92%8C%E7%99%BB%E5%BD%95%E3%80%81%E5%A4%87%E4%BB%BD%E6%97%A0%E5%85%B3%EF%BC%8Csetfacl%20%E5%8F%AA%E6%94%B9%E6%96%87%E4%BB%B6%E7%9A%84%20ACL%20%E6%9D%A1%E7%9B%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>-x 是禁止某个用户登录，-b 是备份 ACL</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-m%22%2C%22--modify%22%5D" data-explain="-m%20%E8%A1%A8%E7%A4%BA%E4%BF%AE%E6%94%B9%20ACL%20%E6%9D%A1%E7%9B%AE%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%E5%AE%8C%E6%95%B4%E5%90%AB%E4%B9%89%E6%98%AF%EF%BC%9A%E5%9C%A8%E8%AF%A5%E6%96%87%E4%BB%B6%E7%9A%84%20ACL%20%E5%90%8D%E5%8D%95%E4%B8%8A%E5%8A%A0%E4%B8%80%E8%A1%8C%20u%3Abob%3Ar--%EF%BC%8C%E5%B9%B6%E8%87%AA%E5%8A%A8%E9%87%8D%E7%AE%97%20mask%E3%80%82%E5%AE%83%E4%B8%8D%E6%94%B9%E5%8A%A8%E6%96%87%E4%BB%B6%E5%8E%9F%E6%9C%89%E4%B8%89%E7%BB%84%E6%9D%83%E9%99%90%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%B6%E4%BB%96%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%8F%AF%E8%A7%81%E6%80%A7%E4%BF%9D%E6%8C%81%E5%8E%9F%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 bob 在 /var/log/app/report.log 上追加一条读权限，补全参数。</div>
+  <pre class="ex-code"><code>sudo setfacl ____ u:bob:r /var/log/app/report.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>modify 的首字母，意思是对 ACL 做修改。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%94%B9%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E7%9A%84%20ACL%20%E7%AD%89%E5%90%8C%E4%BA%8E%E6%94%B9%E5%AE%83%E7%9A%84%E6%89%A9%E5%B1%95%E5%B1%9E%E6%80%A7%EF%BC%8C%E9%9C%80%E8%A6%81%E8%AF%A5%E6%96%87%E4%BB%B6%E7%9A%84%E6%89%80%E6%9C%89%E8%80%85%E8%BA%AB%E4%BB%BD%E6%88%96%20root%20%E6%9D%83%E9%99%90%E3%80%82%2Fvar%2Flog%2Fapp%2Freport.log%20%E5%B1%9E%E4%BA%8E%20root%EF%BC%8C%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E6%93%8D%E4%BD%9C%E4%BC%9A%E8%A2%AB%E6%8B%92%EF%BC%8C%E6%8A%A5%E7%9A%84%E6%98%AF%20Operation%20not%20permitted%EF%BC%88%E5%92%8C%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E4%B8%8D%E6%94%AF%E6%8C%81%E6%97%B6%E7%9A%84%20Operation%20not%20supported%20%E8%A6%81%E5%8C%BA%E5%88%86%E5%BC%80%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">以普通用户身份执行下面这条命令，报错 setfacl: /var/log/app/report.log: Operation not permitted。请改对。</div>
+  <pre class="ex-code"><code>setfacl -m u:bob:r /var/log/app/report.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo setfacl -m u:bob:r /var/log/app/report.log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="mask%3A%3Ar--" data-explain="%E5%B8%A6%20ACL%20%E7%9A%84%E6%96%87%E4%BB%B6%E4%B8%8A%EF%BC%8Cchmod%20%E7%9A%84%E7%BB%84%E9%82%A3%E4%B8%89%E4%BD%8D%E5%86%99%E7%9A%84%E6%98%AF%20mask%E3%80%82640%20%E7%9A%84%E4%B8%AD%E9%97%B4%E4%B8%89%E4%BD%8D%E6%98%AF%20r--%EF%BC%8C%E4%BA%8E%E6%98%AF%20mask%20%E8%A2%AB%E5%8E%8B%E6%88%90%20r--%EF%BC%8C1001%20%E6%9D%A1%E7%9B%AE%E9%87%8C%E8%99%BD%E7%84%B6%E8%BF%98%E5%86%99%E7%9D%80%20rw-%EF%BC%8C%E5%AE%9E%E9%99%85%E7%94%9F%E6%95%88%E6%9D%83%E9%99%90%E5%8F%AA%E5%89%A9%20r--%EF%BC%88getfacl%20%E4%BC%9A%E5%A4%9A%E6%89%93%E4%B8%80%E8%A1%8C%20%23effective%3Ar--%20%E6%B3%A8%E9%87%8A%E8%AF%B4%E6%98%8E%E8%BF%99%E4%BB%B6%E4%BA%8B%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E7%BB%99%E5%AE%8C%20ACL%20%E4%B9%8B%E5%90%8E%E5%8F%88%E5%8A%A8%E4%BA%86%20chmod%EF%BC%8C%E4%B8%80%E5%AE%9A%E5%9B%9E%E5%A4%B4%E7%9C%8B%E4%B8%80%E7%9C%BC%20getfacl%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先给 1001 读写，再对同一个文件执行 chmod 640，然后打印 mask 那一行。输出什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; : &gt; n.log &amp;&amp; chmod 600 n.log &amp;&amp; setfacl -m u:1001:rw n.log &amp;&amp; chmod 640 n.log &amp;&amp; getfacl -n n.log | grep '^mask'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>带 ACL 的文件上，chmod 的中间三位写进的是 mask。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="-d%EF%BC%88default%EF%BC%89%E5%86%99%E5%9C%A8%E7%9B%AE%E5%BD%95%E4%B8%8A%EF%BC%8C%E4%BD%9C%E4%B8%BA%E3%80%8C%E8%BF%99%E4%B8%8B%E9%9D%A2%E6%96%B0%E5%BB%BA%E6%96%87%E4%BB%B6%E7%9A%84%E6%9D%83%E9%99%90%E6%A8%A1%E6%9D%BF%E3%80%8D%EF%BC%8C%E6%9D%A1%E7%9B%AE%E4%BC%9A%E4%BB%A5%20default%3Auser%3Abob%3Ar--%20%E7%9A%84%E5%BD%A2%E5%BC%8F%E5%87%BA%E7%8E%B0%E5%9C%A8%20getfacl%20-d%20%E7%9A%84%E8%BE%93%E5%87%BA%E9%87%8C%E3%80%82%E7%9B%AE%E5%BD%95%E9%87%8C%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E7%9A%84%E6%96%87%E4%BB%B6%E9%9C%80%E8%A6%81%E5%8F%A6%E5%A4%96%E7%94%A8%20-R%20%E5%A4%84%E7%90%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行 sudo setfacl -d -m u:bob:r /srv/share 的作用是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="-d%20%E6%98%AF%E9%BB%98%E8%AE%A4%20ACL%EF%BC%8C%E5%8F%AA%E5%AF%B9%E4%B9%8B%E5%90%8E%E6%96%B0%E5%88%9B%E5%BB%BA%E7%9A%84%E6%96%87%E4%BB%B6%E5%92%8C%E5%AD%90%E7%9B%AE%E5%BD%95%E7%94%9F%E6%95%88%EF%BC%8C%E5%B7%B2%E6%9C%89%E6%96%87%E4%BB%B6%E4%B8%8D%E5%8F%97%E5%BD%B1%E5%93%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>给目录设置默认 ACL，之后在该目录里新建的文件会自动带上 bob 的只读权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20-R%20%E5%8A%A0%20-m%20%E7%9A%84%E6%95%88%E6%9E%9C%EF%BC%8C-d%20%E7%AE%A1%E7%9A%84%E6%98%AF%E3%80%8C%E4%BB%A5%E5%90%8E%E6%96%B0%E5%BB%BA%E7%9A%84%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻把这个目录里已有的文件都改成 bob 可读</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%82%E8%BD%BD%E9%80%89%E9%A1%B9%E5%9C%A8%20mount%20%E9%87%8C%E6%94%B9%EF%BC%8Csetfacl%20%E4%B8%8D%E7%A2%B0%E6%8C%82%E8%BD%BD%E7%8A%B6%E6%80%81%E3%80%82">
+        <span class="k">C</span>
+        <span>把这个目录挂载成只读</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BD%AC%E6%89%80%E6%9C%89%E6%9D%83%E6%98%AF%20chown%EF%BC%8Csetfacl%20%E5%8F%AA%E5%8A%A0%E6%9D%83%E9%99%90%E6%9D%A1%E7%9B%AE%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%B1%9E%E4%B8%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>把目录的所有权转给 bob</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>visudo 与 sudoers：把一条命令放出去</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>visudo-check.sh</span></div>
+    <pre class="code"><code>printf 'bob ALL=(root) /usr/bin/systemctl status myapp\n' | sudo tee /tmp/50-myapp &gt; /dev/null
+sudo chmod 0440 /tmp/50-myapp
+sudo visudo -c -f /tmp/50-myapp</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>/tmp/50-myapp: parsed OK</code></div>
+  </div></div>
+  
+  <p class="prose">sudo 做的事很具体：让你以另一个用户（默认是 root）的身份执行一条命令，不用知道那个用户的密码，也不用开一个长期存在的 root shell。术语先解释清楚——sudoers 是 sudo 的配置文件，里面写的就是授权清单；sudoers 规则表达的是「谁，在哪台主机上，以谁的身份，被允许执行哪几条命令」这四件事。</p>
+    <p class="prose">配置文件主文件是 /etc/sudoers，额外规则建议一个文件一条主题地放进 /etc/sudoers.d/ 目录里。编辑它只能用 visudo：这个工具会先给文件加锁（防止两个人同时改），存盘前做一次完整语法解析，语法有问题就拦住不写回。这不是讲究，是保命——直接 vim /etc/sudoers 存进去一个错字符，sudo 会整体罢工，而你又正好需要 sudo 才能改回来，很可能只能进单用户模式或拿安装介质救。只想检查不修改就用 sudo visudo -c -f 文件，输出形如 /etc/sudoers.d/50-myapp: parsed OK 表示解析通过。</p>
+    <p class="prose">规则一行四个位置：用户或组，主机，括号里的是「以谁的身份执行」，最后是命令。举个真实可用的例子：bob ALL=(root) /usr/bin/systemctl status myapp。读法是：bob 在任何主机上，可以以 root 身份执行 /usr/bin/systemctl status myapp 这一条命令。ALL 在两个位置的含义分别是「所有主机」和「任何用户」；% 开头写的是组，比如 %ops ALL=(root) /usr/bin/systemctl restart myapp 表示 ops 组的全体成员。命令必须写绝对路径——写 systemctl 而不是 /usr/bin/systemctl 会通不过解析，因为 sudo 是按路径匹配程序的。多条命令用逗号隔开，想免密码输入就在命令前加 NOPASSWD: 标记。</p>
+    <p class="prose">几条硬性约束要记住：/etc/sudoers.d/ 里的文件必须权限 0440、属主 root，并且文件名不能含点号（50-myapp.conf 这种会被 sudo 直接跳过，看起来配了实际上没生效），也不能以 ~ 结尾。改完立刻用 sudo -l -U bob 让别人替你验证一遍，用 sudo -l 看自己。</p>
+    <p class="prose">最容易犯的错是写成通配符：%ops ALL=(ALL) NOPASSWD: /usr/bin/systemctl *。这行看着像「只给 systemctl」，实际上 systemctl 的任意子命令、任意 unit 都被放开，systemctl edit 还能改 unit 文件内容，等于把 root 交了出去。同理，bash、sh、vi、less、find、awk、python 这类本身就能起新进程或者执行命令的程序，绝对不能当作「受限命令」写进 sudoers。最小授权的做法是把命令和参数都写死：/usr/bin/systemctl restart myapp，只此一条。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>sudoers 规则四个位置：用户/组、主机、(以谁的身份)、命令，命令必须写绝对路径</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只改 visudo（或 visudo -c -f 检查语法），直接编辑 /etc/sudoers 出错会让 sudo 全面失效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/etc/sudoers.d/ 里文件要 0440、属主 root，文件名不能含点号，否则被跳过</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>通配符和 shell/编辑器/解释器类程序会让受限授权退化成完整 root</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>sudo -l 查自己的授权，sudo -l -U 用户 查别人的，改完规则一定要复核</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%2Ftmp%2F50-myapp%3A%20parsed%20OK" data-explain="visudo%20-c%20-f%20%E5%8F%AA%E8%A7%A3%E6%9E%90%E6%8C%87%E5%AE%9A%E6%96%87%E4%BB%B6%E3%80%81%E4%B8%8D%E5%86%99%E5%85%A5%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%EF%BC%8C%E9%80%9A%E8%BF%87%E6%97%B6%E6%89%93%E5%8D%B0%E3%80%8C%E6%96%87%E4%BB%B6%E8%B7%AF%E5%BE%84%3A%20parsed%20OK%E3%80%8D%E3%80%82%E8%BF%99%E4%B8%80%E8%A1%8C%E8%A7%84%E5%88%99%E8%AF%BB%E4%BD%9C%EF%BC%9Abob%20%E5%9C%A8%E4%BB%BB%E6%84%8F%E4%B8%BB%E6%9C%BA%E4%B8%8A%EF%BC%8C%E5%8F%AF%E4%BB%A5%E4%BB%A5%20root%20%E8%BA%AB%E4%BB%BD%E6%89%A7%E8%A1%8C%20%2Fusr%2Fbin%2Fsystemctl%20status%20myapp%EF%BC%8C%E5%85%B6%E4%BB%96%E4%B8%80%E6%A6%82%E4%B8%8D%E8%A1%8C%E3%80%82%E5%86%99%E8%BF%9B%20%2Fetc%2Fsudoers.d%2F%20%E4%B9%8B%E5%89%8D%E5%85%88%E8%BF%99%E6%A0%B7%E6%A3%80%E6%9F%A5%E4%B8%80%E9%81%8D%EF%BC%8C%E6%98%AF%E6%9C%80%E7%9C%81%E4%BA%8B%E7%9A%84%E4%B9%A0%E6%83%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件里只有一行 bob ALL=(root) /usr/bin/systemctl status myapp，对它做语法检查会输出什么？</div>
+  <pre class="ex-code"><code>sudo visudo -c -f /tmp/50-myapp</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>检查通过时打印的是「解析通过」这一句，而不是「没有错误」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E6%9C%80%E5%B0%8F%E6%8E%88%E6%9D%83%E7%9A%84%E6%AD%A3%E5%B8%B8%E6%95%88%E6%9E%9C%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%85%8D%E9%94%99%E4%BA%86%E3%80%82%E8%A6%81%E8%AE%A9%E4%BB%96%E8%83%BD%E9%87%8D%E5%90%AF%EF%BC%8C%E5%B0%B1%E5%86%8D%E8%A1%A5%E4%B8%80%E6%9D%A1%20restart%20myapp%20%E7%9A%84%E5%85%B7%E4%BD%93%E8%A7%84%E5%88%99%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8A%8A%E8%A7%84%E5%88%99%E6%94%BE%E5%AE%BD%E6%88%90%20systemctl%20*%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">bob 的授权是 bob ALL=(root) /usr/bin/systemctl status myapp。他执行 sudo systemctl restart myapp 会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="sudo%20%E6%8C%89%E3%80%8C%E5%91%BD%E4%BB%A4%20%2B%20%E5%8F%82%E6%95%B0%E3%80%8D%E6%95%B4%E6%9D%A1%E5%8C%B9%E9%85%8D%EF%BC%8C%E6%8E%88%E6%9D%83%E7%9A%84%E6%98%AF%20status%20myapp%EF%BC%8Crestart%20myapp%20%E4%B8%8D%E5%9C%A8%E5%90%8D%E5%8D%95%E9%87%8C%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>被拒绝，提示 Sorry, user bob is not allowed to execute '/usr/bin/systemctl restart myapp' as root</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%81%E8%AE%B8%20status%20%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%85%81%E8%AE%B8%20restart%EF%BC%8C%E5%AD%90%E5%91%BD%E4%BB%A4%E5%B0%B1%E6%98%AF%E5%91%BD%E4%BB%A4%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E3%80%82">
+        <span class="k">B</span>
+        <span>成功重启服务</span>
+      </button><button class="opt" data-ok="0" data-why="sudoers%20%E7%9A%84%E6%8E%88%E6%9D%83%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%E5%8C%B9%E9%85%8D%EF%BC%8C%E4%B8%8D%E5%9C%A8%E5%90%8D%E5%8D%95%E9%87%8C%E6%97%A0%E8%AE%BA%E8%BE%93%E4%BB%80%E4%B9%88%E5%AF%86%E7%A0%81%E9%83%BD%E4%B8%8D%E6%94%BE%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>要求输入 root 密码，输入后成功</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A2%AB%E6%8B%92%E7%BB%9D%E6%97%B6%E5%91%BD%E4%BB%A4%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E6%89%A7%E8%A1%8C%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E9%99%8D%E7%BA%A7%E6%89%A7%E8%A1%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>以 bob 自己的权限执行 systemctl restart myapp</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22visudo%22%5D" data-explain="visudo%20%E6%89%93%E5%BC%80%E6%96%87%E4%BB%B6%E3%80%81%E5%8A%A0%E9%94%81%E3%80%81%E9%80%80%E5%87%BA%E6%97%B6%E8%A7%A3%E6%9E%90%E8%AF%AD%E6%B3%95%EF%BC%9B%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E4%BC%9A%E6%8F%90%E7%A4%BA%E4%BD%A0%E6%98%AF%E5%90%A6%E6%94%BE%E5%BC%83%E8%BF%99%E6%AC%A1%E4%BF%AE%E6%94%B9%EF%BC%8C%E4%BB%8E%E8%80%8C%E4%BF%9D%E8%AF%81%E5%86%99%E5%9B%9E%E5%8E%BB%E7%9A%84%E4%B8%80%E5%AE%9A%E6%98%AF%E8%83%BD%E7%94%A8%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82%E7%9B%B4%E6%8E%A5%20vim%20%2Fetc%2Fsudoers%20%E5%AD%98%E8%BF%9B%E9%94%99%E5%AD%97%E7%AC%A6%E4%B9%8B%E5%90%8E%EF%BC%8Csudo%20%E4%BC%9A%E6%8B%92%E7%BB%9D%E5%B7%A5%E4%BD%9C%EF%BC%8C%E8%80%8C%E4%BD%A0%E6%AD%A3%E9%9C%80%E8%A6%81%20sudo%20%E6%89%8D%E8%83%BD%E6%94%B9%E5%9B%9E%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">编辑 /etc/sudoers 并让它保存前自动做语法检查，补全命令。</div>
+  <pre class="ex-code"><code>sudo ____ /etc/sudoers</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个工具的名字就是 sudo 加 vi 的合成词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%E4%B8%80%E8%B5%B7%E6%94%B9%EF%BC%9A%E9%80%9A%E9%85%8D%E7%AC%A6%20*%20%E8%AE%A9%20systemctl%20%E7%9A%84%E4%BB%BB%E4%BD%95%E5%AD%90%E5%91%BD%E4%BB%A4%E3%80%81%E4%BB%BB%E4%BD%95%20unit%20%E9%83%BD%E8%A2%AB%E5%85%81%E8%AE%B8%EF%BC%88%E5%8C%85%E6%8B%AC%20systemctl%20edit%20%E8%BF%99%E7%B1%BB%E7%AD%89%E4%BA%8E%E5%86%99%E6%96%87%E4%BB%B6%E7%9A%84%E6%93%8D%E4%BD%9C%EF%BC%89%EF%BC%9BNOPASSWD%3A%20%E5%85%8D%E6%8E%89%E5%AF%86%E7%A0%81%E8%BF%99%E9%81%93%E9%97%A8%E6%A7%9B%EF%BC%8C%E5%87%AD%E8%AF%81%E8%A2%AB%E6%8B%BF%E5%88%B0%E5%B0%B1%E7%9B%B4%E6%8E%A5%E6%8F%90%E6%9D%83%EF%BC%9Brunas%20%E5%86%99%20ALL%20%E6%94%BE%E5%BC%80%E4%BA%86%E5%8F%AF%E4%BB%A5%E5%86%92%E5%85%85%E4%BB%BB%E4%BD%95%E7%94%A8%E6%88%B7%E3%80%82%E6%9C%80%E5%B0%8F%E5%86%99%E6%B3%95%E6%98%AF%20runas%20%E6%94%B6%E5%88%B0%20root%E3%80%81%E5%91%BD%E4%BB%A4%E5%B8%A6%E5%8F%82%E6%95%B0%E5%86%99%E6%AD%BB%E3%80%81%E4%B8%8D%E5%8A%A0%20NOPASSWD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条想只给运维组重启 myapp 的权限，但通配符把整台机器的 systemctl 都交出去了。请改成最小写法（不要免密码）。</div>
+  <pre class="ex-code"><code>%ops ALL=(ALL) NOPASSWD: /usr/bin/systemctl *</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>%ops ALL=(root) /usr/bin/systemctl restart myapp</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-l%22%2C%22--list%22%5D" data-explain="sudo%20-l%20%E4%BC%9A%E6%89%93%E5%8D%B0%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E5%9C%A8%E5%90%84%E4%B8%BB%E6%9C%BA%E4%B8%8A%E8%A2%AB%E6%8E%88%E6%9D%83%E7%9A%84%E5%91%BD%E4%BB%A4%E6%B8%85%E5%8D%95%EF%BC%9B%E7%AE%A1%E7%90%86%E5%91%98%E6%9F%A5%E5%88%AB%E4%BA%BA%E7%94%A8%20sudo%20-l%20-U%20%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%82%E6%94%B9%E5%AE%8C%E4%BB%BB%E4%BD%95%20sudoers%20%E8%A7%84%E5%88%99%EF%BC%8C%E9%83%BD%E5%85%88%E7%94%A8%E5%AE%83%E5%A4%8D%E6%A0%B8%E4%B8%80%E9%81%8D%EF%BC%8C%E6%AF%94%E5%87%AD%E8%AE%B0%E5%BF%86%E6%9B%B4%E5%8F%AF%E9%9D%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">列出当前用户通过 sudo 被允许执行哪些命令，补全参数。</div>
+  <pre class="ex-code"><code>sudo ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>list 的首字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%94%B9%E5%90%8D%E6%88%90%2050-myapp%20%E5%86%8D%E9%87%8D%E6%96%B0%E6%A3%80%E6%9F%A5%E5%B0%B1%E8%A1%8C%EF%BC%88sudo%20visudo%20-c%20-f%20%2Fetc%2Fsudoers.d%2F50-myapp%EF%BC%89%E3%80%82%E8%BF%99%E7%B1%BB%E3%80%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E9%85%8D%E5%A5%BD%E4%BA%86%E5%8D%B4%E6%B2%A1%E7%94%9F%E6%95%88%E3%80%8D%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E5%85%88%E6%9F%A5%E6%96%87%E4%BB%B6%E5%90%8D%E5%92%8C%E6%9D%83%E9%99%90%200440%EF%BC%8C%E5%86%8D%E6%9F%A5%20sudo%20-l%20-U%20%E7%9A%84%E5%AE%9E%E9%99%85%E8%BE%93%E5%87%BA%EF%BC%8C%E6%AF%94%E7%8C%9C%E9%80%BB%E8%BE%91%E9%94%99%E8%AF%AF%E6%9C%89%E6%95%88%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">管理员把规则写进 /etc/sudoers.d/50-myapp.conf，文件权限和属主都对，但 bob 仍然被拒绝。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="includedir%20%E5%8F%AA%E8%AF%BB%E5%85%A5%E6%96%87%E4%BB%B6%E5%90%8D%E4%B8%8D%E5%90%AB%E7%82%B9%E3%80%81%E4%B9%9F%E4%B8%8D%E4%BB%A5%20~%20%E7%BB%93%E5%B0%BE%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C50-myapp.conf%20%E8%A2%AB%E5%BD%93%E6%88%90%E5%A4%87%E4%BB%BD%E6%88%96%E6%97%A0%E5%85%B3%E6%96%87%E4%BB%B6%E5%BF%BD%E7%95%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>sudo 会跳过文件名里含点号的文件，这条规则根本没被读入</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%87%E4%BB%B6%E5%90%8D%E5%8F%AA%E8%A6%81%E6%B1%82%E4%B8%8D%E5%90%AB%E7%82%B9%E5%8F%B7%EF%BC%8C%E6%B2%A1%E6%9C%89%E3%80%8C%E5%BF%85%E9%A1%BB%E4%BB%A5%20ALL%20%E7%BB%93%E5%B0%BE%E3%80%8D%E8%BF%99%E7%A7%8D%E8%A7%84%E5%AE%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>文件名必须以 ALL 结尾才会生效</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fetc%2Fsudoers%20%E9%87%8C%E7%9A%84%20includedir%20%E5%B7%B2%E7%BB%8F%E6%B6%B5%E7%9B%96%E4%BA%86%E8%AF%A5%E7%9B%AE%E5%BD%95%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E9%87%8D%E5%A4%8D%E5%86%99%E3%80%82">
+        <span class="k">C</span>
+        <span>还必须同时往 /etc/sudoers 里再抄一遍规则</span>
+      </button><button class="opt" data-ok="0" data-why="ALL%20%E6%98%AF%20sudoers%20%E7%9A%84%E5%85%B3%E9%94%AE%E5%AD%97%EF%BC%8C%E6%94%BE%E5%9C%A8%E4%BB%80%E4%B9%88%E6%96%87%E4%BB%B6%E9%87%8C%E5%90%AB%E4%B9%89%E9%83%BD%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>.conf 文件里不能用 ALL 这个关键字</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>最小权限与审计痕迹</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>audit-line.sh</span></div>
+    <pre class="code"><code>cat &gt; /tmp/auth-sample.log &lt;&lt;'EOF'
+Jan  1 10:00:01 lab sudo: alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id
+EOF
+awk '{print $6, $14}' /tmp/auth-sample.log
+grep -o 'COMMAND=[^ ]*' /tmp/auth-sample.log</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>alice COMMAND=/usr/bin/id
+COMMAND=/usr/bin/id</code></div>
+  </div></div>
+  
+  <p class="prose">最小权限原则（principle of least privilege）说得很朴素：只给完成这件事所必需的那一部分，多一点都不给。落到本课两套机制上就是几条具体判断——能只给一条命令，就绝不给出整个工具；能只给一个文件，就不给一个目录；能只给读，就不给写；能不给 NOPASSWD，就先不要给；授权范围能写死参数，就用通配符之外的具体写法。</p>
+    <p class="prose">为什么要这么抠：只要 sudoers 里出现 bash、sh、vi、less、find、awk、python、perl 这类程序，就等于给了 root。原因很直接——它们在运行过程中都能启动新进程：less 里敲 !sh、vi 里敲 :!sh、find 的 -exec、awk 的 system()，都能拿到一个 root shell。这时候「受限命令」只是个说法，实际效果是完整 root。这也是为什么最小授权的正确做法是写 /usr/bin/systemctl restart myapp 这种「干完就结束」的命令。</p>
+    <p class="prose">审计痕迹（audit trail）指的是系统自动留下的操作记录。sudo 每次提权尝试都会写一条日志：Debian、Ubuntu、Kali 在 /var/log/auth.log，RHEL、CentOS、Rocky 在 /var/log/secure，用 systemd 日志的机器还可以用 journalctl -t sudo 翻。一条典型记录长这样：Jan  1 10:00:01 lab sudo: alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id。读法是固定的：谁（alice）、从哪个终端进来（TTY=pts/0）、当时在哪个目录（PWD=）、以谁的身份执行（USER=root）、执行了什么（COMMAND=）。</p>
+    <p class="prose">审计有明确边界，这一点必须清楚：sudo 只记「被放行的那条命令」和失败的尝试（认证失败、不在名单里被拒绝）。一旦你授权的是 bash，日志里只有 COMMAND=/bin/bash 这一句，进去之后敲了什么完全不进 sudo 日志——要看到进程内的行为，得上 auditd 这类内核级审计。另一头，谁读了哪个文件通常也不进 sudo 日志，就是说 ACL 授权本身不带读取记录；给了 bob 一个文件的读权限，日志不会告诉你他哪天读过。</p>
+    <p class="prose">所以维护动作要成对出现：授权时记清「给谁、给什么、为什么」，复核时用 sudo -l -U 用户名 看这份名单有没有越写越宽、用 getfacl 看文件上的条目还对不对得上，人员离场或转岗时用 setfacl -x 删条目、删掉对应的 /etc/sudoers.d/ 文件。所有提权配置实验只在你自己的实验机、CTF 环境或明确授权的靶场上做，不要在任何不属于你的机器上动 sudoers 或给别人开文件权限。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>最小权限：能只给一条命令就不给整个工具，能只给读就不给写，能不给 NOPASSWD 就别给</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>shell、编辑器、解释器、通配符进了 sudoers，等于把完整 root 交出去</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>sudo 提权记录在 /var/log/auth.log、/var/log/secure 或 journalctl -t sudo，字段含 TTY/PWD/USER/COMMAND</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>授权 bash 之后审计就断链：日志只有 COMMAND=/bin/bash，之后的行为要 auditd 这类内核审计</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>文件被读通常不进 sudo 日志，定期用 sudo -l -U 和 getfacl 复核名单</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="alice%20USER%3Droot" data-explain="%E6%8C%89%E7%A9%BA%E7%99%BD%E5%88%87%E5%88%86%E5%90%8E%EF%BC%9A5%20%E5%8F%B7%E6%98%AF%20sudo%3A%20%E6%A0%87%E7%AD%BE%EF%BC%8C6%20%E5%8F%B7%E6%98%AF%E6%89%A7%E8%A1%8C%E6%8F%90%E6%9D%83%E7%9A%84%E4%BA%BA%20alice%EF%BC%8C12%20%E5%8F%B7%E6%98%AF%20USER%3Droot%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E6%AC%A1%E6%98%AF%E4%BB%A5%20root%20%E8%BA%AB%E4%BB%BD%E8%B7%91%E7%9A%84%E3%80%82%E6%97%A5%E5%BF%97%E6%8E%92%E6%9F%A5%E6%9C%80%E5%B8%B8%E7%9C%8B%E7%9A%84%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%8A%A0%E4%B8%8A%E6%9C%80%E5%90%8E%E7%9A%84%20COMMAND%3D%EF%BC%8C%E4%B8%89%E8%80%85%E5%90%88%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%E3%80%8C%E8%B0%81%E4%BB%A5%E4%BB%80%E4%B9%88%E8%BA%AB%E4%BB%BD%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对上面那行日志取第 6 和第 12 个字段，输出什么？（awk 把连续空白当成一个分隔符）</div>
+  <pre class="ex-code"><code>awk '{print $6, $12}' /tmp/auth-sample.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第 6 个字段是「谁」，第 12 个字段是「以谁的身份」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%8C%E6%A0%B7%E7%9A%84%E9%81%93%E7%90%86%E9%80%82%E7%94%A8%E4%BA%8E%20vi%20%E7%9A%84%20%3A!sh%E3%80%81find%20%E7%9A%84%20-exec%E3%80%81awk%20%E7%9A%84%20system()%E3%80%81python%20%E7%9A%84%20os.system()%E3%80%82%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E8%BF%99%E4%B8%AA%E7%A8%8B%E5%BA%8F%E8%83%BD%E4%B8%8D%E8%83%BD%E5%9C%A8%E8%BF%90%E8%A1%8C%E8%BF%87%E7%A8%8B%E4%B8%AD%E5%90%AF%E5%8A%A8%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%A8%8B%E5%BA%8F%EF%BC%9F%E8%83%BD%EF%BC%8C%E5%AE%83%E5%B0%B1%E4%B8%8D%E8%83%BD%E4%BD%9C%E4%B8%BA%E5%8F%97%E9%99%90%E5%91%BD%E4%BB%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么不应该把 /usr/bin/less 写进 sudoers 当作受限命令？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8F%97%E9%99%90%E5%91%BD%E4%BB%A4%E7%9A%84%E5%85%A8%E9%83%A8%E6%84%8F%E4%B9%89%E6%98%AF%E4%B8%8D%E8%83%BD%E8%B5%B7%E6%96%B0%E8%BF%9B%E7%A8%8B%EF%BC%9Bless%20%E7%9A%84%20!%20%E5%91%BD%E4%BB%A4%E6%AD%A3%E5%A5%BD%E7%A0%B4%E5%9D%8F%E4%BA%86%E8%BF%99%E4%B8%80%E7%82%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>less 运行中可以执行 shell 命令（输入 !sh），等于给了一个 root shell</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%80%A7%E8%83%BD%E5%92%8C%E6%8E%88%E6%9D%83%E5%AE%89%E5%85%A8%E6%80%A7%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>less 太慢，不适合放进配置</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E5%8F%91%E8%A1%8C%E7%89%88%E9%87%8C%E5%AE%83%E5%B0%B1%E5%9C%A8%20%2Fusr%2Fbin%2Fless%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">C</span>
+        <span>less 不在 /usr/bin 目录下</span>
+      </button><button class="opt" data-ok="0" data-why="less%20%E6%98%AF%E7%BA%AF%E7%BB%88%E7%AB%AF%E7%A8%8B%E5%BA%8F%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E5%9B%BE%E5%BD%A2%E7%95%8C%E9%9D%A2%E3%80%82">
+        <span class="k">D</span>
+        <span>less 需要图形界面才能运行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-l%22%2C%22--list%22%5D" data-explain="sudo%20-l%20-U%20%E7%94%A8%E6%88%B7%E5%90%8D%20%E7%94%B1%E7%AE%A1%E7%90%86%E5%91%98%E6%9F%A5%E7%9C%8B%E6%8C%87%E5%AE%9A%E7%94%A8%E6%88%B7%E7%9A%84%E6%8E%88%E6%9D%83%E6%B8%85%E5%8D%95%EF%BC%8C%E8%BE%93%E5%87%BA%E9%87%8C%E4%BC%9A%E5%88%97%E5%87%BA%E5%8F%AF%E6%89%A7%E8%A1%8C%E5%91%BD%E4%BB%A4%EF%BC%8C%E4%BB%A5%E5%8F%8A%E6%98%AF%E5%90%A6%E5%85%8D%E5%AF%86%E7%A0%81%E3%80%82%E8%BF%99%E6%98%AF%E5%A4%8D%E6%A0%B8%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E6%9C%80%E5%BF%AB%E7%9A%84%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%EF%BC%8C%E5%AE%9A%E6%9C%9F%E8%B7%91%E4%B8%80%E6%AC%A1%E6%AF%94%E7%9B%B8%E4%BF%A1%E8%AE%B0%E5%BF%86%E5%8F%AF%E9%9D%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">以 root 身份查看 bob 被授权执行哪些命令，补全参数。</div>
+  <pre class="ex-code"><code>sudo ____ -U bob</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>list 的首字母，和 sudo -l 是同一个参数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-R%20o%2Br%20%E4%BC%9A%E6%8A%8A%E8%AF%A5%E7%9B%AE%E5%BD%95%E4%B8%8B%E6%89%80%E6%9C%89%E6%96%87%E4%BB%B6%E3%80%81%E6%89%80%E6%9C%89%E5%AD%90%E7%9B%AE%E5%BD%95%E9%83%BD%E5%90%91%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%AF%8F%E4%B8%80%E4%B8%AA%E8%B4%A6%E5%8F%B7%E5%BC%80%E6%94%BE%EF%BC%8C%E6%97%A5%E5%BF%97%E9%87%8C%E7%9A%84%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%81%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%81%E6%8A%A5%E9%94%99%E5%A0%86%E6%A0%88%E5%85%A8%E9%83%A8%E5%8F%AF%E8%A7%81%EF%BC%8C%E6%92%A4%E9%94%80%E6%97%B6%E4%B9%9F%E8%AF%B4%E4%B8%8D%E6%B8%85%E4%B8%80%E5%85%B1%E6%94%BE%E5%BC%80%E4%BA%86%E5%A4%9A%E5%B0%91%E4%B8%AA%E6%96%87%E4%BB%B6%E3%80%82setfacl%20%E5%8F%AA%E9%92%88%E5%AF%B9%20bob%20%E4%B8%80%E4%B8%AA%E8%B4%A6%E5%8F%B7%E3%80%81%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E6%9D%A1%E7%9B%AE%E8%83%BD%E4%B8%80%E7%9C%BC%E7%9C%8B%E6%B8%85%EF%BC%8C%E4%B9%9F%E8%83%BD%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%92%A4%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为了「方便排查」，有人把整个日志目录放开给所有账号读。请改成只给 bob 一个文件的读权限。</div>
+  <pre class="ex-code"><code>sudo chmod -R o+r /var/log/myapp</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo setfacl -m u:bob:r /var/log/myapp/app.log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%3B" data-explain="awk%20%E6%8A%8A%E8%BF%9E%E7%BB%AD%E7%A9%BA%E7%99%BD%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E5%88%86%E9%9A%94%E7%AC%A6%EF%BC%8Ccut%20-d'%20'%20%E4%B8%8D%E6%98%AF%E2%80%94%E2%80%94%E4%B8%A4%E4%B8%AA%E7%A9%BA%E6%A0%BC%E4%B9%8B%E9%97%B4%E4%BC%9A%E8%A2%AB%E7%AE%97%E4%BD%9C%E4%B8%80%E4%B8%AA%E7%A9%BA%E5%AD%97%E6%AE%B5%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BB%8E%E7%AC%AC%202%20%E4%B8%AA%E5%AD%97%E6%AE%B5%E8%B5%B7%E5%85%A8%E9%83%A8%E9%94%99%E4%BD%8D%E4%B8%80%E6%A0%BC%EF%BC%8C%E7%AC%AC%2014%20%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%8F%96%E5%88%B0%E7%9A%84%E6%98%AF%E5%88%86%E5%8F%B7%E8%80%8C%E4%B8%8D%E6%98%AF%20COMMAND%3D%E3%80%82%E6%97%A5%E5%BF%97%E8%BF%99%E7%A7%8D%E5%88%97%E5%AF%B9%E9%BD%90%E9%9D%A0%E7%A9%BA%E6%A0%BC%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E5%8F%96%E5%AD%97%E6%AE%B5%E7%94%A8%20awk%20'%7Bprint%20%2414%7D'%20%E6%9B%B4%E7%A8%B3%EF%BC%8Ccut%20%E9%80%82%E5%90%88%E5%88%86%E9%9A%94%E7%AC%A6%E6%98%AF%E5%86%92%E5%8F%B7%E3%80%81%E9%80%97%E5%8F%B7%E8%BF%99%E7%A7%8D%E5%8D%95%E5%AD%97%E7%AC%A6%E7%9A%84%E5%9C%BA%E5%90%88%EF%BC%88%E6%AF%94%E5%A6%82%20cut%20-d%3A%20-f1%20%2Fetc%2Fpasswd%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想用 cut 按空格切分那行日志、取第 14 个字段，会输出什么？</div>
+  <pre class="ex-code"><code>cut -d' ' -f14 /tmp/auth-sample.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>注意日志里 Jan 和 1 之间有两个空格。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E3%80%8C%E7%BB%99%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E3%80%8D%E5%92%8C%E3%80%8C%E7%BB%99%E4%B8%80%E4%B8%AA%20shell%E3%80%8D%E5%9C%A8%E5%AE%A1%E8%AE%A1%E4%B8%8A%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%EF%BC%9A%E5%89%8D%E8%80%85%E6%97%A5%E5%BF%97%E8%83%BD%E5%AE%8C%E6%95%B4%E5%9B%9E%E7%AD%94%E4%BB%96%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%8C%E5%90%8E%E8%80%85%E6%97%A5%E5%BF%97%E5%8F%AA%E6%9C%89%20COMMAND%3D%2Fbin%2Fbash%20%E4%B8%80%E5%8F%A5%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%85%A8%E9%9D%A0%E5%86%85%E6%A0%B8%E5%AE%A1%E8%AE%A1%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%80%E5%B0%8F%E6%8E%88%E6%9D%83%E5%92%8C%E5%8F%AF%E5%AE%A1%E8%AE%A1%E6%80%A7%E4%BA%92%E7%9B%B8%E6%94%AF%E6%92%91%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于审计痕迹，下面哪种说法是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="sudo%20%E8%AE%B0%E5%BD%95%E7%9A%84%E6%98%AF%E3%80%8C%E9%80%9A%E8%BF%87%20sudo%20%E6%89%A7%E8%A1%8C%E4%BA%86%E5%93%AA%E4%B8%AA%E7%A8%8B%E5%BA%8F%E3%80%8D%EF%BC%8C%E8%BF%9B%E7%A8%8B%E5%86%85%E9%83%A8%E7%9A%84%E8%A1%8C%E5%8A%A8%E8%A6%81%E9%9D%A0%20auditd%20%E8%BF%99%E7%B1%BB%E5%86%85%E6%A0%B8%E7%BA%A7%E5%AE%A1%E8%AE%A1%E3%80%82">
+        <span class="k">A</span>
+        <span>sudo 只记下被放行的那条命令；如果授权的是 bash，进去之后做了什么不在 sudo 日志里</span>
+      </button><button class="opt" data-ok="0" data-why="sudo%20%E4%B8%8D%E8%B7%9F%E8%B8%AA%E6%96%87%E4%BB%B6%E8%AE%BF%E9%97%AE%EF%BC%8C%E9%82%A3%E6%98%AF%20auditd%20%E7%9A%84%20-w%20%E7%9B%91%E8%A7%86%E6%89%8D%E8%83%BD%E5%81%9A%E5%88%B0%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>sudo 会记录被授权进程打开过的每一个文件</span>
+      </button><button class="opt" data-ok="0" data-why="ACL%20%E5%8F%AA%E5%86%B3%E5%AE%9A%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AE%BF%E9%97%AE%EF%BC%8C%E6%9C%AC%E8%BA%AB%E4%B8%8D%E4%BA%A7%E7%94%9F%E8%AF%BB%E8%AE%B0%E5%BD%95%E7%9A%84%E6%97%A5%E5%BF%97%E3%80%82">
+        <span class="k">C</span>
+        <span>只要配了 ACL，谁读过文件都会自动写进 auth.log</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AE%A4%E8%AF%81%E5%A4%B1%E8%B4%A5%E3%80%81%E4%B8%8D%E5%9C%A8%E5%90%8D%E5%8D%95%E9%87%8C%E8%A2%AB%E6%8B%92%E7%BB%9D%E8%BF%99%E7%B1%BB%E5%B0%9D%E8%AF%95%E5%90%8C%E6%A0%B7%E4%BC%9A%E5%86%99%E6%97%A5%E5%BF%97%EF%BC%8C%E6%AD%A3%E6%98%AF%E6%8E%92%E6%9F%A5%E5%BC%82%E5%B8%B8%E6%8F%90%E6%9D%83%E7%9A%84%E7%BA%BF%E7%B4%A2%E3%80%82">
+        <span class="k">D</span>
+        <span>sudo 日志只记成功，被拒绝的尝试不记录</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>把两套机制拼成一个最小授权方案</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>least-priv.sh</span></div>
+    <pre class="code"><code>sudo useradd -M -s /bin/bash bob 2&gt;/dev/null
+sudo mkdir -p /var/log/myapp
+printf 'started ok\n' | sudo tee /var/log/myapp/app.log &gt; /dev/null
+printf 'other line\n' | sudo tee /var/log/myapp/other.log &gt; /dev/null
+sudo chmod 750 /var/log/myapp
+sudo setfacl -m u:bob:x /var/log/myapp
+sudo setfacl -m u:bob:r /var/log/myapp/app.log
+sudo -u bob cat /var/log/myapp/app.log</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>started ok</code></div>
+  </div></div>
+  
+  <p class="prose">现在把场景补全：myapp 装在 /opt/myapp，日志写在 /var/log/myapp/app.log，同目录还有 other.log。bob 是新来的运维，需要做两件事——读 app.log 排障，重启 myapp 服务；同时不能读别的日志，也不能用 root 做任何别的事。</p>
+    <p class="prose">方案要拆成两半，这是本课最重要的一条工程习惯：读文件用 ACL，因为读文件本身不需要 root；重启服务用 sudoers，因为启动、停止系统服务需要 root。两件事用两套机制、写在不同地方、分开撤销，将来谁问「bob 为什么能看这个日志」和「bob 为什么能重启服务」，答案分别在 getfacl 和 sudo -l 的输出里，不会混成一团。</p>
+    <p class="prose">先看目录这一层：/var/log/myapp 是 750 root:root，bob 既不是属主也不在属组，所以连目录都进不去。这时只给文件 r 是不够的，必须同时让 bob 能穿过目录，也就是给目录的 x。注意只要 x 不要 r：知道文件名就能打开，但列不出目录里还有哪些文件——这比给目录 rx 更小，也更符合「只让他看 app.log」的要求。命令是 sudo setfacl -m u:bob:x /var/log/myapp 和 sudo setfacl -m u:bob:r /var/log/myapp/app.log 两条。</p>
+    <p class="prose">再看服务这一层：写 /etc/sudoers.d/50-myapp，内容一行 bob ALL=(root) /usr/bin/systemctl restart myapp，然后 sudo chmod 0440 该文件、sudo visudo -c -f 该文件 检查语法。不要写 systemctl *，也不要给 NOPASSWD 之外的额外便利；如果这个服务确实需要免密重启，那就在命令前加 NOPASSWD:，并且清楚这意味着「拿到 bob 账号的人可以反复重启它」。</p>
+    <p class="prose">验证要用被授权人的身份去做，而不是用自己的身份猜：sudo -u bob cat /var/log/myapp/app.log 应该打印出内容，sudo -u bob cat /var/log/myapp/other.log 应该报 Permission denied，sudo -u bob ls /var/log/myapp 也应该被拒（因为目录只给了 x），sudo -l -U bob 应该只列出那一条 restart 命令。四件事都对上，才算这套授权真的成立。所有这类提权与开权限的实验，只在你自己的实验机、CTF 环境或明确授权的靶场上进行。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>读文件归 ACL、跑特权命令归 sudoers：两套机制分开配置、分开撤销</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>打开目录里的文件需要该目录的 x；只给 x 不给 r，能按名字打开但列不出目录内容</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>sudoers 只写一条带参数的具体命令，不写通配符，不给不必要的 NOPASSWD</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 sudo -u 用户名 以被授权人的身份验证，再用 sudo -l -U 用户 复核授权清单</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>配置提权与开放文件权限只在自己拥有或明确授权的机器上做</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="ls%3A%20cannot%20open%20directory%20'%2Fvar%2Flog%2Fmyapp'%3A%20Permission%20denied" data-explain="%E7%9B%AE%E5%BD%95%E7%9A%84%20x%20%E5%8F%AA%E5%85%81%E8%AE%B8%E3%80%8C%E7%A9%BF%E8%BF%87%E3%80%8D%E5%92%8C%E3%80%8C%E6%8C%89%E5%B7%B2%E7%9F%A5%E6%96%87%E4%BB%B6%E5%90%8D%E6%89%93%E5%BC%80%E9%87%8C%E9%9D%A2%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%8D%EF%BC%8C%E5%88%97%E7%9B%AE%E5%BD%95%E5%86%85%E5%AE%B9%E9%9C%80%E8%A6%81%20r%E3%80%82%E6%89%80%E4%BB%A5%20bob%20%E8%83%BD%20cat%20app.log%EF%BC%88%E4%BB%96%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%89%EF%BC%8C%E5%8D%B4%20ls%20%E4%B8%8D%E5%87%BA%E7%9B%AE%E5%BD%95%E9%87%8C%E6%9C%89%E4%BB%80%E4%B9%88%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%80%E5%B0%8F%E6%8E%88%E6%9D%83%E9%87%8C%E5%BE%88%E5%A5%BD%E7%94%A8%E7%9A%84%E4%B8%80%E4%B8%AA%E7%B2%92%E5%BA%A6%EF%BC%8C%E4%B9%9F%E8%AE%A9%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E4%B8%8D%E4%BC%9A%E9%A1%BA%E5%B8%A6%E6%B3%84%E9%9C%B2%E7%9B%AE%E5%BD%95%E7%BB%93%E6%9E%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按上面的配置（目录只给 bob x，没给 r），bob 想列出目录里有哪些文件，输出什么？</div>
+  <pre class="ex-code"><code>sudo -u bob ls /var/log/myapp</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>列出目录内容要目录的 r，穿过目录才要 x。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E6%9D%A1%20ACL%20%E6%9D%A1%E7%9B%AE%E5%88%86%E5%88%AB%E6%8E%A7%E5%88%B6%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E7%A9%BF%E8%BF%87%E7%9B%AE%E5%BD%95%E3%80%8D%E5%92%8C%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E3%80%8D%EF%BC%8C%E6%97%A2%E6%BB%A1%E8%B6%B3%E9%9C%80%E6%B1%82%E5%8F%88%E4%B8%8D%E4%BC%9A%E9%A1%BA%E5%B8%A6%E6%94%BE%E5%BC%80%E5%88%AB%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82%E6%92%A4%E9%94%80%E6%97%B6%E4%B9%9F%E6%98%AF%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%EF%BC%8C%E8%8C%83%E5%9B%B4%E4%B8%80%E7%9B%AE%E4%BA%86%E7%84%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让 bob 只能读 /var/log/myapp/app.log、读不到同目录的 other.log，下面哪种做法符合最小授权？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%9B%AE%E5%BD%95%E5%8F%AA%E7%BB%99%E7%A9%BF%E8%BF%87%E7%9A%84%20x%EF%BC%8C%E6%96%87%E4%BB%B6%E5%8F%AA%E7%BB%99%E8%AF%BB%E7%9A%84%20r%EF%BC%8C%E4%B8%A4%E6%9D%A1%E6%9D%A1%E7%9B%AE%E9%83%BD%E5%8F%AA%E9%92%88%E5%AF%B9%20bob%EF%BC%8C%E6%9C%80%E5%B0%8F%E4%B8%94%E5%8F%AF%E7%B2%BE%E7%A1%AE%E6%92%A4%E9%94%80%E3%80%82">
+        <span class="k">A</span>
+        <span>sudo setfacl -m u:bob:x /var/log/myapp 加 sudo setfacl -m u:bob:r /var/log/myapp/app.log</span>
+      </button><button class="opt" data-ok="0" data-why="-R%20%E4%BC%9A%E6%8A%8A%E7%9B%AE%E5%BD%95%E4%B8%8B%E6%89%80%E6%9C%89%E6%96%87%E4%BB%B6%E9%83%BD%E7%BB%99%E4%BA%86%20bob%EF%BC%8Cother.log%20%E4%B9%9F%E8%83%BD%E8%AF%BB%EF%BC%8C%E8%B6%85%E5%87%BA%E9%9C%80%E6%B1%82%EF%BC%9B%E8%80%8C%E4%B8%94%E5%8F%AA%E7%BB%99%20r%20%E4%B8%8D%E7%BB%99%E7%9B%AE%E5%BD%95%20x%EF%BC%8C%E5%8F%8D%E8%80%8C%E6%89%93%E4%B8%8D%E5%BC%80%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>sudo setfacl -R -m u:bob:r /var/log/myapp</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AF%B9%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%89%80%E6%9C%89%E8%B4%A6%E5%8F%B7%E5%BC%80%E6%94%BE%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E7%BB%99%20bob%E3%80%82">
+        <span class="k">C</span>
+        <span>sudo chmod -R o+r /var/log/myapp</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%20bob%20%E6%94%BE%E8%BF%9B%20root%20%E7%BB%84%EF%BC%8C%E6%9D%83%E9%99%90%E8%BF%9C%E8%B6%85%E9%9C%80%E8%A6%81%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E4%BA%86%E6%95%B4%E6%9C%BA%E6%8E%A7%E5%88%B6%E6%9D%83%E3%80%82">
+        <span class="k">D</span>
+        <span>sudo usermod -aG root bob</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-x%22%2C%22--remove%22%5D" data-explain="setfacl%20-x%20%E6%8C%89%E6%9D%A1%E7%9B%AE%E7%A7%BB%E9%99%A4%EF%BC%8C%E5%8F%AA%E5%86%99%E7%94%A8%E6%88%B7%E3%80%81%E4%B8%8D%E5%86%99%E6%9D%83%E9%99%90%E5%AD%97%E7%AC%A6%EF%BC%9B%E6%83%B3%E6%B8%85%E7%A9%BA%E6%95%B4%E4%B8%AA%E6%96%87%E4%BB%B6%E7%9A%84%20ACL%20%E6%89%8D%E7%94%A8%20-b%E3%80%82%E6%92%A4%E9%94%80%E4%B9%8B%E5%90%8E%20bob%20%E5%9B%9E%E5%88%B0%E3%80%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E3%80%8D%E9%82%A3%E4%B8%80%E6%A0%BC%EF%BC%8C750%20%E7%9B%AE%E5%BD%95%E5%92%8C%20640%20%E6%96%87%E4%BB%B6%E7%9A%84%20other%20%E9%83%BD%E6%98%AF%20---%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BB%96%E9%87%8D%E6%96%B0%E8%A2%AB%E6%8B%92%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">撤销 bob 对 app.log 的 ACL 条目，补全参数。</div>
+  <pre class="ex-code"><code>sudo setfacl ____ u:bob /var/log/myapp/app.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>删单条用 -x（只写用户名），清空全部才用 -b。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%91%BD%E4%BB%A4%E4%BD%8D%E5%86%99%20ALL%20%E7%AD%89%E4%BA%8E%E5%85%81%E8%AE%B8%E4%BB%BB%E4%BD%95%E5%91%BD%E4%BB%A4%E3%80%81runas%20%E5%86%99%20ALL%20%E7%AD%89%E4%BA%8E%E5%8F%AF%E4%BB%A5%E5%86%92%E5%85%85%E4%BB%BB%E4%BD%95%E7%94%A8%E6%88%B7%E3%80%81NOPASSWD%20%E5%8F%88%E5%85%8D%E6%8E%89%E5%AF%86%E7%A0%81%EF%BC%8C%E4%B8%89%E5%A4%84%E5%85%A8%E5%BC%80%E5%B0%B1%E6%98%AF%E6%97%A0%E6%9D%A1%E4%BB%B6%20root%E3%80%82%E6%9C%80%E5%B0%8F%E5%86%99%E6%B3%95%E6%8A%8A%20runas%20%E6%94%B6%E5%88%B0%20root%E3%80%81%E5%91%BD%E4%BB%A4%E5%86%99%E6%AD%BB%E5%88%B0%E4%B8%80%E6%9D%A1%E5%B8%A6%E5%8F%82%E6%95%B0%E7%9A%84%E5%85%B7%E4%BD%93%E8%B7%AF%E5%BE%84%E3%80%81%E4%B8%8D%E5%8A%A0%E5%85%8D%E5%AF%86%E6%A0%87%E8%AE%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条规则本来只想让 bob 能重启 myapp，实际却把完整 root 交给了他还免密码。请改成最小写法。</div>
+  <pre class="ex-code"><code>bob ALL=(ALL) NOPASSWD: ALL</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>bob ALL=(root) /usr/bin/systemctl restart myapp</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="cat%3A%20%2Fvar%2Flog%2Fmyapp%2Fapp.log%3A%20Permission%20denied" data-explain="%E6%9D%A1%E7%9B%AE%E5%88%A0%E6%8E%89%E5%90%8E%20bob%20%E5%8F%AA%E5%89%A9%E3%80%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E3%80%8D%E8%BF%99%E4%B8%80%E6%A0%BC%EF%BC%8C%E8%80%8C%E6%96%87%E4%BB%B6%E6%98%AF%20640%EF%BC%88other%20%E4%B8%BA%20---%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E4%B8%8D%E5%BC%80%E3%80%82%E8%BF%99%E6%9D%A1%E6%AD%A3%E5%A5%BD%E8%AF%81%E6%98%8E%E6%92%A4%E9%94%80%E7%9C%9F%E7%9A%84%E7%94%9F%E6%95%88%E4%BA%86%E2%80%94%E2%80%94%E9%AA%8C%E8%AF%81%E6%8E%88%E6%9D%83%E5%92%8C%E9%AA%8C%E8%AF%81%E6%92%A4%E9%94%80%EF%BC%8C%E9%83%BD%E8%A6%81%E7%94%A8%E8%A2%AB%E6%8E%88%E6%9D%83%E4%BA%BA%E7%9A%84%E8%BA%AB%E4%BB%BD%E8%B7%91%E4%B8%80%E6%AC%A1%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%9C%8B%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E7%8C%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">撤销 ACL 条目之后，再以 bob 身份读同一个文件，输出什么？</div>
+  <pre class="ex-code"><code>sudo setfacl -x u:bob /var/log/myapp/app.log
+sudo -u bob cat /var/log/myapp/app.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>撤销后 bob 只剩「其他人」那一格，看文件 other 位是什么。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%8D%E6%A0%B8%E8%A6%81%E8%A6%86%E7%9B%96%E4%B8%A4%E5%A5%97%E6%9C%BA%E5%88%B6%EF%BC%9Asudo%20-l%20-U%20%E7%94%A8%E6%88%B7%20%E5%9B%9E%E7%AD%94%E7%89%B9%E6%9D%83%E5%91%BD%E4%BB%A4%E6%B8%85%E5%8D%95%EF%BC%8Cgetfacl%20%E5%9B%9E%E7%AD%94%E6%96%87%E4%BB%B6%E4%B8%8E%E7%9B%AE%E5%BD%95%E7%9A%84%20ACL%20%E6%9D%A1%E7%9B%AE%E3%80%82%E4%B8%A4%E4%B8%AA%E8%BE%93%E5%87%BA%E9%83%BD%E6%B2%A1%E6%9C%89%E6%84%8F%E5%A4%96%EF%BC%8C%E6%89%8D%E8%83%BD%E8%AF%B4%E8%BF%99%E5%A5%97%E6%8E%88%E6%9D%83%E8%BF%98%E6%98%AF%E5%BD%93%E5%88%9D%E8%AE%BE%E8%AE%A1%E7%9A%84%E9%82%A3%E4%B8%AA%E8%8C%83%E5%9B%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一周后要复核这套授权，哪两条命令加起来最能一次看清「bob 现在到底能干什么」？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%80%E4%B8%AA%E5%9B%9E%E7%AD%94%E3%80%8C%E4%BB%96%E8%83%BD%E4%BB%A5%20root%20%E8%B7%91%E5%93%AA%E6%9D%A1%E5%91%BD%E4%BB%A4%E3%80%8D%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%9B%9E%E7%AD%94%E3%80%8C%E4%BB%96%E5%AF%B9%E6%88%91%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%E8%83%BD%E5%81%9A%E4%BB%80%E4%B9%88%E3%80%8D%EF%BC%8C%E6%AD%A3%E5%A5%BD%E8%A6%86%E7%9B%96%E4%B8%A4%E5%A5%97%E6%9C%BA%E5%88%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>sudo -l -U bob 看 sudo 授权，getfacl 看相关文件和目录的 ACL 条目</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B8%A6%20%2B%20%E5%8F%B7%E5%8F%AA%E8%AF%B4%E6%98%8E%E6%9C%89%20ACL%EF%BC%8C%E5%85%B7%E4%BD%93%E7%BB%99%E4%BA%86%E8%B0%81%E5%BF%85%E9%A1%BB%20getfacl%20%E6%89%8D%E7%9C%8B%E5%BE%97%E5%88%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>只用 ls -l 看权限位就够了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A5%E5%BF%97%E8%AE%B0%E7%9A%84%E6%98%AF%E5%B7%B2%E7%BB%8F%E5%8F%91%E7%94%9F%E8%BF%87%E7%9A%84%E6%8F%90%E6%9D%83%EF%BC%8C%E4%B8%8D%E5%8F%8D%E6%98%A0%E3%80%8C%E4%BB%96%E7%8E%B0%E5%9C%A8%E8%A2%AB%E5%85%81%E8%AE%B8%E4%BB%80%E4%B9%88%E3%80%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>查 /var/log/auth.log 就够了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%E6%88%B7%E5%90%8D%E5%8D%95%E5%92%8C%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E6%97%A0%E5%85%B3%EF%BC%8Cpasswd%20%E9%87%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%9D%83%E9%99%90%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>cat /etc/passwd 看用户列表</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 11 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 11</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="ACL%20%E7%9A%84%E4%BB%B7%E5%80%BC%E5%B0%B1%E5%9C%A8%E4%BA%8E%E3%80%8C%E7%B2%92%E5%BA%A6%E3%80%8D%EF%BC%9A%E4%BB%8E%E4%B8%89%E7%B1%BB%E4%BA%BA%E7%BB%86%E5%88%B0%E5%85%B7%E4%BD%93%E6%9F%90%E4%B8%AA%E4%BA%BA%EF%BC%8C%E8%80%8C%E4%B8%94%E6%9D%A1%E7%9B%AE%E5%8F%AF%E4%BB%A5%E9%9A%8F%E5%8A%A0%E9%9A%8F%E5%88%A0%EF%BC%8C%E4%B8%8D%E7%94%A8%E5%8A%A8%E6%95%B4%E4%B8%AA%E7%BB%84%E7%9A%84%E6%88%90%E5%91%98%E6%88%96%E8%80%85%E6%8A%8A%20other%20%E6%89%93%E5%BC%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ACL 补上了传统 rwx 权限做不到的哪件事？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%BC%A0%E7%BB%9F%E6%A8%A1%E5%9E%8B%E5%8F%AA%E6%9C%89%E6%89%80%E6%9C%89%E8%80%85%E3%80%81%E6%89%80%E5%B1%9E%E7%BB%84%E3%80%81%E5%85%B6%E4%BB%96%E4%BA%BA%E4%B8%89%E6%A0%BC%EF%BC%8CACL%20%E5%9C%A8%E5%AE%83%E4%B9%8B%E5%A4%96%E8%BF%BD%E5%8A%A0%E6%8C%89%E4%BA%BA%E5%92%8C%E6%8C%89%E7%BB%84%E7%9A%84%E6%9D%A1%E7%9B%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>给某一个具体的用户或组单独授权，而不影响其他账号</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E6%98%AF%E5%8F%A6%E4%B8%80%E5%A5%97%E6%9C%BA%E5%88%B6%EF%BC%88%E6%AF%94%E5%A6%82%E7%A3%81%E7%9B%98%E5%8A%A0%E5%AF%86%E3%80%81%E5%BA%94%E7%94%A8%E5%B1%82%E5%8A%A0%E5%AF%86%EF%BC%89%EF%BC%8C%E5%92%8C%20ACL%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>让文件可以被加密存储</span>
+      </button><button class="opt" data-ok="0" data-why="root%20%E4%BB%8D%E7%84%B6%E5%8F%AF%E4%BB%A5%E7%BB%95%E8%BF%87%E5%B8%B8%E8%A7%84%E6%9D%83%E9%99%90%E6%A3%80%E6%9F%A5%E8%AF%BB%E6%96%87%E4%BB%B6%EF%BC%9BACL%20%E9%99%90%E5%88%B6%E7%9A%84%E6%98%AF%E6%99%AE%E9%80%9A%E8%B4%A6%E5%8F%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>让 root 也不能读任意文件</span>
+      </button><button class="opt" data-ok="0" data-why="ACL%20%E5%8F%AA%E5%81%9A%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%EF%BC%8C%E4%B8%8D%E6%B6%89%E5%8F%8A%E5%A4%87%E4%BB%BD%E3%80%82">
+        <span class="k">D</span>
+        <span>自动备份被修改过的文件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22getfacl%22%2C%22sudo%20getfacl%22%5D" data-explain="getfacl%20%E8%BE%93%E5%87%BA%20user%3A%3A%E3%80%81user%3A%E5%90%8D%E5%AD%97%3A%E3%80%81group%3A%3A%E3%80%81mask%3A%3A%E3%80%81other%3A%3A%20%E8%BF%99%E5%87%A0%E7%B1%BB%E6%9D%A1%E7%9B%AE%EF%BC%8C%E5%BC%80%E5%A4%B4%20%23%20%E8%A1%8C%E6%98%AF%E6%96%87%E4%BB%B6%E4%BF%A1%E6%81%AF%E6%B3%A8%E9%87%8A%E3%80%82%E5%8A%A0%20-n%20%E7%94%A8%E6%95%B0%E5%AD%97%20UID%20%E6%98%BE%E7%A4%BA%EF%BC%8C%E9%80%82%E5%90%88%E6%8E%92%E6%9F%A5%E3%80%8C%E8%BF%99%E4%B8%AA%20UID%20%E5%88%B0%E5%BA%95%E6%98%AF%E8%B0%81%E3%80%8D%E6%88%96%E8%80%85%E7%94%A8%E6%88%B7%E5%B7%B2%E7%BB%8F%E5%88%A0%E9%99%A4%E7%9A%84%E6%83%85%E5%86%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">读取一个文件的 ACL 名单，补全命令。</div>
+  <pre class="ex-code"><code>____ -n /var/log/myapp/app.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>加 -n 是把用户名显示成数字 UID。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="-rw-r-----" data-explain="6%3Drw-%E3%80%814%3Dr--%E3%80%810%3D---%EF%BC%8C%E6%8B%BC%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%20-rw-r-----%E3%80%82%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%E3%80%81%E5%90%8C%E7%BB%84%E5%8F%AF%E8%AF%BB%E3%80%81%E5%85%B6%E4%BB%96%E4%BA%BA%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8F%AF%E8%A7%81%EF%BC%8C%E8%BF%99%E6%98%AF%E6%97%A5%E5%BF%97%E6%96%87%E4%BB%B6%E5%B8%B8%E8%A7%81%E7%9A%84%E4%BF%9D%E5%AE%88%E9%85%8D%E7%BD%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把文件权限设成 640，打印字母形式，输出什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; : &gt; s.log &amp;&amp; chmod 640 s.log &amp;&amp; stat -c '%A' s.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>6=rw-、4=r--、0=---，再在最前面补一个表示普通文件的 -。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="mask%20%E5%B8%B8%E8%A2%AB%E5%BF%BD%E7%95%A5%EF%BC%8C%E4%BD%86%E5%AE%83%E4%BC%9A%E8%AE%A9%E3%80%8C%E6%98%8E%E6%98%8E%E5%8A%A0%E4%BA%86%20rw%20%E5%8D%B4%E5%8F%AA%E6%9C%89%20r%E3%80%8D%E8%BF%99%E7%A7%8D%E6%83%85%E5%86%B5%E5%8F%91%E7%94%9F%EF%BC%8C%E5%9B%A0%E4%B8%BA%20setfacl%20%E4%BC%9A%E8%87%AA%E5%8A%A8%E7%AE%97%20mask%EF%BC%8C%E8%80%8C%20chmod%20%E5%8F%88%E4%BC%9A%E6%94%B9%E5%86%99%20mask%E3%80%82%E7%9C%8B%E6%9C%89%E6%95%88%E6%9D%83%E9%99%90%E5%B0%B1%E7%9B%AF%20mask%20%E5%92%8C%E6%9D%A1%E7%9B%AE%E4%B8%A4%E8%80%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ACL 里的 mask 起什么作用？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="mask%20%E7%9B%B8%E5%BD%93%E4%BA%8E%E8%BF%99%E7%BB%84%E9%A2%9D%E5%A4%96%E6%9D%A1%E7%9B%AE%E7%9A%84%E6%80%BB%E9%97%B8%E9%97%A8%EF%BC%8Csetfacl%20-m%20%E4%BC%9A%E8%87%AA%E5%8A%A8%E9%87%8D%E7%AE%97%E5%AE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>它是所有具名用户和具名组条目的权限上限，实际权限取条目与 mask 的交集</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B1%9E%E4%B8%BB%E6%9D%83%E9%99%90%E5%86%99%E5%9C%A8%20user%3A%3A%20%E9%87%8C%EF%BC%8Cmask%20%E5%92%8C%E5%A4%87%E4%BB%BD%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>它是文件所有者的权限副本，用于备份</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E9%99%A4%E6%96%87%E4%BB%B6%E5%8F%96%E5%86%B3%E4%BA%8E%E7%88%B6%E7%9B%AE%E5%BD%95%E7%9A%84%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8Cmask%20%E4%B8%8D%E5%8F%82%E4%B8%8E%E3%80%82">
+        <span class="k">C</span>
+        <span>它决定文件能否被删除</span>
+      </button><button class="opt" data-ok="0" data-why="ACL%20%E4%B8%8D%E8%AE%A1%E6%95%B0%E4%B9%9F%E4%B8%8D%E8%AE%B0%E6%97%A5%E5%BF%97%EF%BC%8C%E8%AF%BB%E5%8F%96%E8%AE%B0%E5%BD%95%E8%A6%81%E9%9D%A0%20auditd%20%E8%BF%99%E7%B1%BB%E5%B7%A5%E5%85%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>它记录这个文件被读过的次数</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="mask%3A%3Arw-" data-explain="setfacl%20-m%20%E5%8A%A0%E5%AE%8C%E6%9D%A1%E7%9B%AE%E4%BC%9A%E9%87%8D%E7%AE%97%20mask%EF%BC%8C%E6%8A%8A%E5%AE%83%E6%89%A9%E5%88%B0%E8%A6%86%E7%9B%96%E5%88%9A%E5%8A%A0%E7%9A%84%20rw%E3%80%82%E6%89%80%E4%BB%A5%201001%20%E7%9A%84%E5%AE%9E%E9%99%85%E6%9D%83%E9%99%90%E5%B0%B1%E6%98%AF%20rw-%EF%BC%9B%E5%A6%82%E6%9E%9C%E4%B9%8B%E5%90%8E%E6%9C%89%E4%BA%BA%E6%89%A7%E8%A1%8C%20chmod%20640%EF%BC%8Cmask%20%E4%BC%9A%E8%A2%AB%E5%8E%8B%E5%9B%9E%20r--%EF%BC%8C%E4%BB%96%E5%B0%B1%E5%8F%AA%E5%89%A9%E8%AF%BB%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件先设 600，给 UID 1001 加上读写，然后只打印 mask 行，输出什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; : &gt; t.log &amp;&amp; chmod 600 t.log &amp;&amp; setfacl -m u:1001:rw t.log &amp;&amp; getfacl -n t.log | grep '^mask'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>setfacl -m 加条目时会自动把 mask 算成覆盖这条条目的权限。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="o%2Br%20%E6%94%B9%E7%9A%84%E6%98%AF%E3%80%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E3%80%8D%E8%BF%99%E4%B8%80%E6%A0%BC%EF%BC%8C%E7%94%9F%E6%95%88%E8%8C%83%E5%9B%B4%E6%98%AF%E5%85%A8%E6%9C%BA%E6%89%80%E6%9C%89%E8%B4%A6%E5%8F%B7%EF%BC%9Bsetfacl%20%E5%8F%AA%E8%BF%BD%E5%8A%A0%E4%B8%80%E6%9D%A1%E9%92%88%E5%AF%B9%20bob%20%E7%9A%84%E6%9D%A1%E7%9B%AE%E3%80%82%E4%B8%A4%E8%80%85%E7%9A%84%E5%B7%AE%E5%88%AB%E4%B8%8D%E6%98%AF%E6%96%B9%E4%BE%BF%E4%B8%8D%E6%96%B9%E4%BE%BF%EF%BC%8C%E8%80%8C%E6%98%AF%E8%A2%AB%E6%8E%88%E6%9D%83%E7%9A%84%E5%AF%B9%E8%B1%A1%E4%BB%8E%E4%B8%80%E4%B8%AA%E4%BA%BA%E5%8F%98%E6%88%90%E4%BA%86%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E7%9A%84%E6%89%80%E6%9C%89%E4%BA%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">需求是只让 bob 读 /var/log/myapp/app.log，下面这条把所有人都放开了。请改成只给 bob。</div>
+  <pre class="ex-code"><code>sudo chmod o+r /var/log/myapp/app.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo setfacl -m u:bob:r /var/log/myapp/app.log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22visudo%22%5D" data-explain="visudo%20%E4%BC%9A%E5%8A%A0%E9%94%81%E5%B9%B6%E5%9C%A8%E4%BF%9D%E5%AD%98%E5%89%8D%E8%A7%A3%E6%9E%90%E8%AF%AD%E6%B3%95%EF%BC%8C%E8%AF%AD%E6%B3%95%E9%94%99%E6%97%B6%E6%8B%92%E7%BB%9D%E5%86%99%E5%9B%9E%E3%80%82%E7%9B%B4%E6%8E%A5%E6%94%B9%20%2Fetc%2Fsudoers%20%E4%B8%80%E6%97%A6%E5%86%99%E5%9D%8F%EF%BC%8Csudo%20%E5%85%A8%E9%9D%A2%E5%A4%B1%E6%95%88%EF%BC%8C%E8%80%8C%E4%BF%AE%E5%AE%83%E5%8F%88%E9%9C%80%E8%A6%81%20sudo%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E6%8A%8A%E8%87%AA%E5%B7%B1%E9%94%81%E5%9C%A8%E9%97%A8%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">安全地编辑 sudoers 主文件，补全命令。</div>
+  <pre class="ex-code"><code>sudo ____ /etc/sudoers</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>命令名是 vi 与 sudo 的组合词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E6%8E%88%E6%9D%83%E7%9A%84%E6%98%AF%E3%80%8Cstatus%20myapp%E3%80%8D%E8%BF%99%E4%B8%80%E6%9D%A1%E5%AE%8C%E6%95%B4%E5%91%BD%E4%BB%A4%E8%A1%8C%E3%80%82%E8%A6%81%E6%94%BE%E8%A1%8C%20stop%EF%BC%8C%E5%B0%B1%E5%BE%97%E5%86%8D%E5%86%99%E4%B8%80%E6%9D%A1%E5%85%B7%E4%BD%93%E8%A7%84%E5%88%99%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8A%8A%E5%91%BD%E4%BB%A4%E6%94%BE%E5%AE%BD%E6%88%90%20%2Fusr%2Fbin%2Fsystemctl%20*%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">bob 只有一条规则 bob ALL=(root) /usr/bin/systemctl status myapp，他执行 sudo systemctl stop myapp 的结果是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="sudoers%20%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%E7%B2%BE%E7%A1%AE%E5%8C%B9%E9%85%8D%EF%BC%8C%E5%AD%90%E5%91%BD%E4%BB%A4%E4%B8%8E%E5%8F%82%E6%95%B0%E9%83%BD%E6%98%AF%E5%91%BD%E4%BB%A4%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E3%80%82">
+        <span class="k">A</span>
+        <span>被拒绝，因为 sudo 按「命令加参数」整条匹配，stop myapp 不在授权清单里</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%81%E8%AE%B8%E6%9F%90%E4%B8%AA%E7%A8%8B%E5%BA%8F%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%85%81%E8%AE%B8%E5%AE%83%E7%9A%84%E6%89%80%E6%9C%89%E5%AD%90%E5%91%BD%E4%BB%A4%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%80%E5%B0%8F%E6%8E%88%E6%9D%83%E7%9A%84%E6%84%8F%E4%B9%89%E3%80%82">
+        <span class="k">B</span>
+        <span>成功停止服务，因为允许了 systemctl</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BE%93%E5%AF%86%E7%A0%81%E5%8F%AA%E8%A7%A3%E5%86%B3%E8%BA%AB%E4%BB%BD%E9%AA%8C%E8%AF%81%EF%BC%8C%E4%B8%8D%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E7%85%A7%E6%A0%B7%E6%8B%92%E7%BB%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>提示输入 bob 自己的密码后成功</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A2%AB%E6%8B%92%E7%BB%9D%E6%97%B6%E5%91%BD%E4%BB%A4%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E6%89%A7%E8%A1%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>以 bob 的权限执行 stop</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="alice%20COMMAND%3D%2Fusr%2Fbin%2Fid" data-explain="awk%20%E6%8A%8A%E8%BF%9E%E7%BB%AD%E7%A9%BA%E7%99%BD%EF%BC%88Jan%20%E5%92%8C%201%20%E4%B9%8B%E9%97%B4%E6%9C%89%E4%B8%A4%E4%B8%AA%E7%A9%BA%E6%A0%BC%EF%BC%89%E5%8E%8B%E6%88%90%E4%B8%80%E4%B8%AA%E5%88%86%E9%9A%94%E7%AC%A6%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AD%97%E6%AE%B5%E4%B8%8D%E5%81%8F%E7%A7%BB%EF%BC%9A6%20%E5%8F%B7%E6%98%AF%E6%89%A7%E8%A1%8C%E6%8F%90%E6%9D%83%E7%9A%84%E4%BA%BA%EF%BC%8C14%20%E5%8F%B7%E6%98%AF%E6%9C%80%E5%90%8E%E9%82%A3%E6%9D%A1%20COMMAND%3D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%BB%8E%20auth.log%20%E9%87%8C%E8%BF%98%E5%8E%9F%E3%80%8C%E8%B0%81%E4%BB%A5%E4%BB%80%E4%B9%88%E8%BA%AB%E4%BB%BD%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%8D%E7%9A%84%E6%9C%80%E7%9F%AD%E4%B8%80%E8%A1%8C%E5%91%BD%E4%BB%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对日志行取第 6 和第 14 个字段，输出什么？</div>
+  <pre class="ex-code"><code>cd /tmp &amp;&amp; printf 'Jan  1 10:00:01 lab sudo: alice : TTY=pts/0 ; PWD=/home/alice ; USER=root ; COMMAND=/usr/bin/id\n' &gt; a.log &amp;&amp; awk '{print $6, $14}' a.log</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先自己数一遍字段：sudo: 标签也算一个字段。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%89%E4%B8%AA%E4%BD%8D%E7%BD%AE%E9%83%BD%E5%9C%A8%E6%94%BE%E6%9D%83%EF%BC%9A%E5%91%BD%E4%BB%A4%E4%BD%8D%20ALL%20%E5%85%81%E8%AE%B8%E4%B8%80%E5%88%87%E5%91%BD%E4%BB%A4%EF%BC%8Crunas%20%E4%BD%8D%20ALL%20%E5%85%81%E8%AE%B8%E5%86%92%E5%85%85%E4%BB%BB%E4%BD%95%E7%94%A8%E6%88%B7%EF%BC%8CNOPASSWD%20%E5%85%8D%E6%8E%89%E5%AF%86%E7%A0%81%E3%80%82%E6%9C%80%E5%B0%8F%E5%86%99%E6%B3%95%E6%8A%8A%20runas%20%E6%94%B6%E5%88%B0%20root%EF%BC%8C%E5%91%BD%E4%BB%A4%E5%86%99%E6%AD%BB%E5%88%B0%E5%B8%A6%E5%8F%82%E6%95%B0%E7%9A%84%E5%85%B7%E4%BD%93%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%B9%B6%E4%B8%94%E4%B8%8D%E7%BB%99%E5%85%8D%E5%AF%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条授权把整台机器的 sudo 权限都给出了，请改成只允许重启 myapp 的最小写法。</div>
+  <pre class="ex-code"><code>bob ALL=(ALL) NOPASSWD: ALL</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>bob ALL=(root) /usr/bin/systemctl restart myapp</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%E6%98%AF%E6%9C%80%E5%B0%8F%E6%8E%88%E6%9D%83%E9%87%8C%E5%BE%88%E5%A5%BD%E7%94%A8%E7%9A%84%E4%B8%80%E6%A1%A3%EF%BC%9A%E7%9F%A5%E9%81%93%E5%90%8D%E5%AD%97%E5%B0%B1%E8%83%BD%E5%8A%9E%E4%BA%8B%EF%BC%8C%E4%B8%8D%E7%9F%A5%E9%81%93%E5%90%8D%E5%AD%97%E5%B0%B1%E7%9C%8B%E4%B8%8D%E5%88%B0%E3%80%82%E9%85%8D%E5%90%88%E5%8F%AA%E7%BB%99%E5%8D%95%E4%B8%AA%E6%96%87%E4%BB%B6%E7%9A%84%20r%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%81%9A%E5%88%B0%E3%80%8C%E5%8F%AA%E8%83%BD%E8%AF%BB%20app.log%E3%80%81%E8%BF%9E%E7%9B%AE%E5%BD%95%E9%87%8C%E8%BF%98%E6%9C%89%20other.log%20%E9%83%BD%E4%B8%8D%E7%9F%A5%E9%81%93%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目录 /var/log/myapp 是 750，只给 bob 加了目录的 x，没有给 r。他能做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="x%20%E6%98%AF%E7%A9%BF%E8%BF%87%E5%92%8C%E6%8C%89%E5%90%8D%E5%AD%97%E8%AE%BF%E9%97%AE%EF%BC%8Cr%20%E6%89%8D%E6%98%AF%E8%AF%BB%E7%9B%AE%E5%BD%95%E6%9D%A1%E7%9B%AE%E5%88%97%E8%A1%A8%EF%BC%8C%E4%B8%A4%E8%80%85%E6%98%AF%E5%88%86%E5%BC%80%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>能按已知文件名打开里面的文件（如果文件本身也给了他权限），但列不出目录里有哪些文件</span>
+      </button><button class="opt" data-ok="0" data-why="x%20%E5%B7%B2%E7%BB%8F%E8%B6%B3%E5%A4%9F%E8%AE%A9%E4%BB%96%E7%A9%BF%E8%BF%87%E7%9B%AE%E5%BD%95%E8%AE%BF%E9%97%AE%E5%90%8D%E5%AD%97%E5%B7%B2%E7%9F%A5%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>什么都不能做，因为目录权限不够</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E5%A5%BD%E6%90%9E%E5%8F%8D%E4%BA%86%EF%BC%9A%E5%88%97%E5%87%BA%E5%86%85%E5%AE%B9%E8%A6%81%20r%EF%BC%8C%E6%89%93%E5%BC%80%E6%96%87%E4%BB%B6%E8%A6%81%20x%E3%80%82">
+        <span class="k">C</span>
+        <span>能列出目录内容，但打不开文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E9%99%A4%E6%96%87%E4%BB%B6%E9%9C%80%E8%A6%81%E7%88%B6%E7%9B%AE%E5%BD%95%E7%9A%84%20w%20%E4%B8%8E%20x%EF%BC%8C%E5%8F%AA%E7%BB%99%20x%20%E4%B8%8D%E5%A4%9F%E3%80%82">
+        <span class="k">D</span>
+        <span>能删除目录里的文件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在一台自己的实验机上，让普通用户 bob 只能读一个日志文件、只能以 root 重启一个服务，并用自己的命令证明「该能做的能、该拒的都拒」。</h2></div>
+  <p class="prose"><b>准备：</b>一台你自己的虚拟机或实验机（Ubuntu/Debian/Kali 或 RHEL 系都可以），登录账号有 sudo 权限；Debian 系如果 setfacl 提示 command not found，先 sudo apt install acl。需要 root 权限来建用户、建目录、写 sudoers 文件。只在自己拥有或明确授权的机器上操作，别在别人的机器上改 sudoers 或开文件权限。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建普通用户 bob，建日志目录 /var/log/myapp（权限 750，属主属组都是 root），在里面放 app.log 和 other.log 两个文件，内容各写一行</li><li>用 setfacl 给 bob 目录的 x（只用 x，不给 r）和 app.log 的 r，两条条目都用 getfacl 看一遍确认</li><li>写 /etc/sudoers.d/50-myapp，只允许 bob 以 root 身份执行 /usr/bin/systemctl restart myapp，权限设成 0440，再用 visudo -c -f 检查通过</li><li>以 bob 的身份验证四件事：能读 app.log、读不到 other.log、列不出目录内容、sudo -l 只看到一条 restart 命令</li><li>把 ACL 条目和 sudoers 文件都撤销，再以 bob 身份验证一次，确认读不到、也 sudo 不了</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>做到：sudo -u bob cat /var/log/myapp/app.log 原样打印出 started ok，没有 Permission denied —— 这一步通过说明目录的 x 和文件的 r 两条条目都对上了</span></li><li><input type="checkbox"><span>做到：sudo -u bob cat /var/log/myapp/other.log 报 cat: /var/log/myapp/other.log: Permission denied —— 说明你只放开了 app.log，没有用 -R 或 o+r 顺带放开整个目录</span></li><li><input type="checkbox"><span>做到：sudo -u bob ls /var/log/myapp 报 ls: cannot open directory '/var/log/myapp': Permission denied —— 说明目录只给了 x 没给 r，粒度是对的</span></li><li><input type="checkbox"><span>做到：sudo visudo -c -f /etc/sudoers.d/50-myapp 输出 parsed OK，并且 sudo -l -U bob 里只出现一条 /usr/bin/systemctl restart myapp，没有 NOPASSWD、没有通配符</span></li><li><input type="checkbox"><span>做到：撤销之后 sudo -l -U bob 输出 User bob is not allowed to run sudo on 你的主机名，getfacl 里也不再出现 user:bob —— 说明授权能被干净地收回</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 1. 准备用户与日志
+sudo useradd -M -s /bin/bash bob
+sudo mkdir -p /var/log/myapp
+printf 'started ok\n' | sudo tee /var/log/myapp/app.log &gt; /dev/null
+printf 'other line\n' | sudo tee /var/log/myapp/other.log &gt; /dev/null
+sudo chmod 750 /var/log/myapp
+
+# 2. 两条 ACL：目录只给 x，文件只给 r
+sudo setfacl -m u:bob:x /var/log/myapp
+sudo setfacl -m u:bob:r /var/log/myapp/app.log
+sudo getfacl -n /var/log/myapp /var/log/myapp/app.log | grep -v '^#'
+
+# 3. 一条限定命令的 sudo 规则
+printf 'bob ALL=(root) /usr/bin/systemctl restart myapp\n' | sudo tee /etc/sudoers.d/50-myapp &gt; /dev/null
+sudo chmod 0440 /etc/sudoers.d/50-myapp
+sudo visudo -c -f /etc/sudoers.d/50-myapp
+
+# 4. 用 bob 的身份验证
+sudo -u bob cat /var/log/myapp/app.log
+sudo -u bob cat /var/log/myapp/other.log
+sudo -u bob ls /var/log/myapp
+sudo -l -U bob
+
+# 5. 撤销并复验
+sudo setfacl -x u:bob /var/log/myapp/app.log
+sudo setfacl -x u:bob /var/log/myapp
+sudo rm -f /etc/sudoers.d/50-myapp
+sudo -u bob cat /var/log/myapp/app.log
+sudo -l -U bob</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>setfacl 报 Operation not supported：这个路径的文件系统没开 ACL，换到 /var 或 /home 这类 ext4/xfs 路径上做；报 Operation not permitted：前面漏了 sudo。文件读得到但报 Permission denied：先看目录有没有给 bob x。sudo -l -U bob 说没有权限：当前账号不是 root 也没有免密 sudo。配了规则却仍被拒：先看 /etc/sudoers.d/ 下的文件名有没有点号、权限是不是 0440。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>一个用户，两条授权：可复核的最小授权脚本</h2></div>
+  <p class="brief">把本课两套机制写成一份能重复执行的脚本：创建 bob、准备日志目录、用 ACL 只放开一个文件（目录只给 x）、用 sudoers.d 只放开一条命令，跑完做四项自检；再支持 --revoke 一次撤干净并复验。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>用 setfacl 只给 bob 对 /var/log/myapp/app.log 的读权限，目录只给 x，全程不使用 chmod o+r 或 setfacl -R</li><li>sudo 规则只允许一条带参数的具体命令，写入 /etc/sudoers.d/50-myapp，权限 0440，并用 visudo -c -f 检查通过</li><li>脚本结束时自动自检：能读 app.log、读不到 other.log、sudo -l -U bob 只有一条命令；不自检就给结论的一律算未完成</li><li>支持 --revoke：删掉 ACL 条目与 sudoers 文件，并打印撤销后的 sudo -l -U bob 供核对</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>写清变量：目标用户 bob、日志目录 /var/log/myapp、被放行的 unit myapp、sudoers 文件名 50-myapp</li><li>在脚本开头判断是否为 root，不是就退出并提示用 sudo 执行</li><li>准备用户与目录：用户不存在才创建；目录 750、属主 root；两个日志文件各写一行内容</li><li>加两条 ACL（目录 x、文件 r），再写入 sudoers 规则并 chmod 0440，然后 visudo -c -f 检查</li><li>跑四项自检，任何一项不符合预期就打印具体哪一项失败并返回非零</li><li>实现 --revoke 分支，撤销后打印 sudo -l -U bob 与 getfacl 的结果供人工核对</li></ol></div>
+  </div>
+  
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/bash
+# least-priv.sh —— 只在自己的实验机 / CTF / 明确授权的靶场上执行
+set -euo pipefail
+
+LOG_DIR=/var/log/myapp
+TARGET_USER=bob
+ALLOWED_UNIT=myapp
+SUDOERS_FILE=/etc/sudoers.d/50-myapp
+
+if [ &quot;$(id -u)&quot; -ne 0 ]; then
+  echo &quot;请用 root 或 sudo 执行本脚本&quot; &gt;&amp;2
+  exit 1
+fi
+
+if [ &quot;${1:-}&quot; = &quot;--revoke&quot; ]; then
+  setfacl -x &quot;u:${TARGET_USER}&quot; &quot;${LOG_DIR}/app.log&quot; 2&gt;/dev/null || true
+  setfacl -x &quot;u:${TARGET_USER}&quot; &quot;${LOG_DIR}&quot; 2&gt;/dev/null || true
+  rm -f &quot;${SUDOERS_FILE}&quot;
+  echo &quot;== 已撤销 ACL 条目与 sudoers 规则 ==&quot;
+  getfacl -n &quot;${LOG_DIR}/app.log&quot; | grep -v '^#' || true
+  sudo -l -U &quot;${TARGET_USER}&quot; || true
+  exit 0
+fi
+
+# 1. 用户与日志目录
+id -u &quot;${TARGET_USER}&quot; &gt;/dev/null 2&gt;&amp;1 || useradd -M -s /bin/bash &quot;${TARGET_USER}&quot;
+install -d -m 750 -o root -g root &quot;${LOG_DIR}&quot;
+printf 'started ok\n' &gt; &quot;${LOG_DIR}/app.log&quot;
+printf 'other line\n' &gt; &quot;${LOG_DIR}/other.log&quot;
+chmod 640 &quot;${LOG_DIR}/app.log&quot; &quot;${LOG_DIR}/other.log&quot;
+
+# 2. 两条 ACL：目录只给穿过，文件只给读
+setfacl -m &quot;u:${TARGET_USER}:x&quot; &quot;${LOG_DIR}&quot;
+setfacl -m &quot;u:${TARGET_USER}:r&quot; &quot;${LOG_DIR}/app.log&quot;
+
+# 3. 一条限定命令的 sudo 规则
+printf '%s ALL=(root) /usr/bin/systemctl restart %s\n' &quot;${TARGET_USER}&quot; &quot;${ALLOWED_UNIT}&quot; &gt; &quot;${SUDOERS_FILE}&quot;
+chmod 0440 &quot;${SUDOERS_FILE}&quot;
+visudo -c -f &quot;${SUDOERS_FILE}&quot;
+
+# 4. 四项自检
+echo &quot;== 自检 1：能读 app.log ==&quot;
+sudo -u &quot;${TARGET_USER}&quot; cat &quot;${LOG_DIR}/app.log&quot;
+
+echo &quot;== 自检 2：读不到 other.log ==&quot;
+if sudo -u &quot;${TARGET_USER}&quot; cat &quot;${LOG_DIR}/other.log&quot; 2&gt;/dev/null; then
+  echo &quot;失败：${TARGET_USER} 不应该读到 other.log&quot; &gt;&amp;2
+  exit 1
+fi
+echo &quot;OK：other.log 被拒绝&quot;
+
+echo &quot;== 自检 3：列不出目录内容 ==&quot;
+if sudo -u &quot;${TARGET_USER}&quot; ls &quot;${LOG_DIR}&quot; &gt;/dev/null 2&gt;&amp;1; then
+  echo &quot;失败：目录不应该给 ${TARGET_USER} r 权限&quot; &gt;&amp;2
+  exit 1
+fi
+echo &quot;OK：目录只给了 x&quot;
+
+echo &quot;== 自检 4：sudo 授权只有一条 ==&quot;
+sudo -l -U &quot;${TARGET_USER}&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>执行 sudo ./least-priv.sh 后依次打印自检 1 到 4，其中自检 2、3 显示被拒绝，自检 4 的 sudo -l -U bob 只出现 /usr/bin/systemctl restart myapp 一条命令，且该命令前没有 NOPASSWD</span></li><li><input type="checkbox"><span>执行 sudo ./least-priv.sh --revoke 后，getfacl 输出里不再有 user:bob，sudo -l -U bob 输出 User bob is not allowed to run sudo on 你的主机名，再执行 sudo -u bob cat /var/log/myapp/app.log 报 Permission denied</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>用 Cmnd_Alias 把三条只读排障命令打包（systemctl status / journalctl -u / tail），说明为什么 tail 后面必须写死具体文件路径，否则等于放开整个文件系统</li><li>把文件权限用默认 ACL（setfacl -d）设在 /var/log/myapp 上，验证之后新建的日志文件是否自动带上 bob 的读权限，并说明 -d 对已有文件不生效</li><li>用 auditd 给 /var/log/myapp/app.log 加文件访问监视（-w 文件 -p r），对比 sudo 日志与内核审计在「谁读了文件」这件事上的差别</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 41 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X05.html">← 第 5 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X07.html">第 7 课：进程与信号 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

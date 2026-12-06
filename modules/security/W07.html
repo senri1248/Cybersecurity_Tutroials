@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中间人与网络层攻击：ARP 欺骗、DNS 投毒、SSL 剥离与公共 WiFi · 安全基础 · 璃月实验室</title>
+<meta name="description" content="看懂“数据在半路上被换掉”这件事怎么发生、在协议栈哪一层发生，并能为一个办公网写出可验收的防 ARP 欺骗与 HSTS 方案。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="W07" data-module="security" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html" selected>6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/security/index.html">安全基础</a><span>/</span><span>第 7 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff4b4b">安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>中间人与网络层攻击：ARP 欺骗、DNS 投毒、SSL 剥离与公共 WiFi</h1>
+    <p class="tagline">看懂“数据在半路上被换掉”这件事怎么发生、在协议栈哪一层发生，并能为一个办公网写出可验收的防 ARP 欺骗与 HSTS 方案。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：办公网防 ARP 欺骗与 HSTS 落地方案生成器</span>
+      <span class="pill">W01 到 W06：CIA 三要素与威胁模型、Linux 命令行与管道、端口与服务识别、HTTP 请求与响应、TLS 证书链与公私钥的基本作用（本课所有攻击手法的演示只在自己搭建的虚拟实验网络里做）</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清 ARP 欺骗、DNS 投毒、SSL 剥离三种中间人手法各在哪一层动手、各自依赖哪个“协议没有认证”的缺口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 ip neigh、dig、curl、tcpdump 等真实命令观测邻居表、解析结果与安全响应头，并认出异常</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能为一个办公网写出分层防护方案：交换机侧 DAI 加 DHCP snooping、名称层 DNSSEC、传输层 HSTS 分阶段上线，并给每条控制点配一条可验证的验收命令</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>ARP 欺骗：为什么“问一下邻居”这条协议天生没有防备</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code># 全部在自建的 host-only 实验网段里执行
+# 1) 邻居表就是 ARP 的结果: IP 与 MAC 的对应关系
+ip -4 neigh show
+
+# 2) 只看网关那一条, 第 5 个字段才是 MAC 地址
+ip -4 neigh show 192.168.56.1 | awk '{print $1, $5, $6}'
+
+# 3) ARP 报文里没有任何认证字段, 抓两包看看结构
+#    仅限自有实验网络, 不要在自己无权抓包的网络上执行
+sudo timeout 5 tcpdump -i eth0 -nn -c 2 arp
+
+# 4) 把网关绑成永久条目, 别人再喊假答案也覆盖不掉它
+GW_MAC=$(ip -4 neigh show 192.168.56.1 | awk '{print $5}')
+sudo ip neigh replace 192.168.56.1 lladdr &quot;$GW_MAC&quot; dev eth0 nud permanent
+ip -4 neigh show 192.168.56.1</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>192.168.56.1 dev eth0 lladdr 0a:00:27:00:00:0a REACHABLE
+192.168.56.10 dev eth0 lladdr 08:00:27:1b:2c:3d STALE
+192.168.56.20 dev eth0 lladdr 08:00:27:44:55:66 REACHABLE
+192.168.56.1 0a:00:27:00:00:0a REACHABLE
+12:01:44.318772 ARP, Request who-has 192.168.56.1 tell 192.168.56.10, length 28
+12:01:44.319004 ARP, Reply 192.168.56.1 is-at 0a:00:27:00:00:0a, length 28
+192.168.56.1 dev eth0 lladdr 0a:00:27:00:00:0a PERMANENT</code></div>
+  </div></div>
+  
+  <p class="prose">先把场景缩小到最具体的一步。你的电脑要往网关（gateway，也就是你所在网段通往其他网络的出口设备）发一个数据包，它手里只有对方的 IP 地址（比如 192.168.56.1），但网卡真正要把数据装进以太网帧时，需要的是对方的 MAC 地址（烧在网卡上的硬件地址，形如 0a:00:27:00:00:0a）。IP 到 MAC 这一步翻译，就靠 ARP。</p>
+    <p class="prose">ARP（Address Resolution Protocol，地址解析协议）用人话说就是局域网里的“问路”：我想把数据交给 192.168.56.1，谁是它？请把 MAC 地址告诉我。它的工作过程只有三句：问的时候是广播（对着全段喊“谁的 IP 是 192.168.56.1”），答的时候是单播（那台机器私下回一句“是我，我的 MAC 是 xx”），答案会被记进邻居表（neighbour table，旧资料里叫 ARP 缓存）方便下次直接用。</p>
+    <p class="prose">关键在于：ARP 是 1982 年设计的，它假设“同一个局域网里的人都是可信的”。这条协议里没有任何认证字段，没有密码、没有签名、没有序号校验。任何一台机器都可以主动发一条应答——“192.168.56.1 的 MAC 是 aaaa”——而不需要先有人问；收到的一方也完全不核对这是不是真的，直接更新自己邻居表里的记录。这在安全上叫“无状态且无认证”，也是 ARP 欺骗能成立的唯一根因。</p>
+    <p class="prose">中间人（MITM，man-in-the-middle）用人话说就是：你以为你在和小王说话，其实中间坐了一个人，他把你说的抄一遍传给小王，把小王的回答抄一遍传给你，你们俩都以为对面是真的。ARP 欺骗是最便宜的中间人做法：攻击者只要朝你的机器喊“网关的 MAC 是我”，再朝网关喊“那台终端的 MAC 是我”，两个方向的数据就都先流到他这里。他甚至不需要破解任何加密，只要把包转发一下，你的网速都不会明显变慢。</p>
+    <p class="prose">在自建实验网络里看一次，比读十段文字清楚。典型命令是 arpspoof（dnsiff 工具包里的一员），用法是 arpspoof -i 网卡 -t 被欺骗的主机 要冒充的地址。要注意，它只负责“不停地喊假答案”，能不能真的成为中间人还取决于实验机有没有开 IP 转发（ip_forward）。如果没开，受害者的现象不是“被偷看”，而是直接断网——ARP 欺骗也能当拒绝服务用。</p>
+    <p class="prose">检测这件事有两个观察点。一是邻居表本身：ip neigh show 里同一个 IP 出现两条不同的 MAC，或者网关的 MAC 突然变了，是最直接的信号。二是交换机与主机侧的记录：arpwatch 会记住 IP 与 MAC 的对应关系并在变化时写日志，交换机侧一般在 IP 冲突、MAC 频繁迁移时也有日志。写监控时不要只看“有没有变”，要把“应该是什么”存成基准值，否则换了设备就会被当成攻击，天天误报。</p>
+    <p class="prose">防御要分三层想，越往左越省事但越难推广。终端侧最直接：把网关的 MAC 写成永久邻居表条目，别人再喊也覆盖不掉，命令是 ip neigh replace 加 nud permanent。它的问题是只能保护自己，而且设备一多、一换、一漫游（笔记本从有线换到无线）就得重配，200 台终端的办公网基本维护不住。</p>
+    <p class="prose">交换机侧才是办公网的正解，靠两个功能配合。一个是 DHCP snooping（DHCP 监听）：交换机只允许“信任端口”（通向真正 DHCP 服务器的那几个口）发放 DHCP 应答，于是终端拿到的 IP 与 MAC 的对应关系是可信的。另一个是动态 ARP 检测（DAI，Dynamic ARP Inspection）：交换机按前一张表校验每一个 ARP 报文，MAC 与 IP 对不上的直接丢掉。两个必须一起开——只开 DAI 而没有可信的绑定表，它没有依据可查，只能全丢或全放。</p>
+    <p class="prose">再往上还有几件配套动作：给网关和服务器做 IP-MAC-端口 的静态绑定；用端口安全（port security）限制一个接入端口能学的 MAC 数量，避免有人挂个小交换机接一堆伪造设备；把财务、管理网段单独划分 VLAN，缩小一个广播域的受害范围；以及最便宜也最有效的一条——把上层流量加密（HTTPS、SSH），中间人就算劫持了链路，看到的也只是密文。</p>
+    <p class="prose">安全边界写在最前面：下面所有 arpspoof、抓包、改邻居表的操作，只在你自己搭的虚拟网络（host-only 或内网实验网段）、CTF 靶场、或书面明确授权的环境里做。对办公网、宿舍网、咖啡馆网络做这些动作，不管动机是什么，性质都是入侵，不是学习。</p>
+    <p class="prose">术语收一下：MAC 地址是网卡的硬件地址；邻居表是 IP 到 MAC 的本地缓存；广播是发给同一网段所有设备；DAI 是按绑定表校验 ARP 报文真伪的交换机功能。记住一句话：ARP 欺骗利用的不是漏洞，而是协议本来就没打算做认证。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ARP 负责把 IP 翻译成 MAC：广播问、单播答、答案进邻居表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ARP 无状态无认证，任何主机都能主动应答任何 IP，收到就更新——这是欺骗成立的根因</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>双向欺骗 = 对终端冒充网关、对网关冒充终端；不开 IP 转发时表现为断网</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip neigh show 里同一 IP 出现两个 MAC、网关 MAC 变化是最直接的检测信号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>终端侧 ip neigh replace ... nud permanent 只能自保；办公网正解是交换机侧 DHCP snooping + DAI + 静态绑定</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>上层加密（HTTPS/SSH）让链路劫持拿不到明文，是最便宜的兜底</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="awk%20%E7%9A%84%E6%9D%A1%E4%BB%B6%E5%8F%AA%E7%95%99%E4%B8%8B%20IP%20%E7%AD%89%E4%BA%8E%E7%BD%91%E5%85%B3%E7%9A%84%E4%B8%89%E8%A1%8C%EF%BC%8Cprint%20%245%20%E8%BE%93%E5%87%BA%20MAC%EF%BC%88%243%20%E6%98%AF%E7%BD%91%E5%8D%A1%E5%90%8D%20eth0%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E6%95%B0%E9%94%99%EF%BC%89%EF%BC%8Csort%20-u%20%E5%8E%BB%E9%87%8D%EF%BC%8Cwc%20-l%20%E6%95%B0%E5%87%BA%202%E3%80%82%E6%AD%A3%E5%B8%B8%E6%83%85%E5%86%B5%E4%B8%8B%E4%B8%80%E4%B8%AA%20IP%20%E5%8F%AA%E5%BA%94%E5%AF%B9%E5%BA%94%E4%B8%80%E4%B8%AA%20MAC%EF%BC%8C%E5%87%BA%E7%8E%B0%E4%B8%A4%E4%B8%AA%E5%B0%B1%E6%98%AF%E5%85%B8%E5%9E%8B%E7%9A%84%E4%B8%AD%E6%AF%92%E7%89%B9%E5%BE%81%EF%BC%9A%E4%B8%80%E6%9D%A1%E6%98%AF%E7%9C%9F%E5%AE%9E%E6%9D%A1%E7%9B%AE%EF%BC%8C%E5%8F%A6%E4%B8%80%E6%9D%A1%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E5%96%8A%E8%BF%9B%E6%9D%A5%E7%9A%84%E5%81%87%E7%AD%94%E6%A1%88%E3%80%82%E5%81%9A%E7%9B%91%E6%8E%A7%E6%97%B6%E6%8A%8A%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%8C%85%E8%BF%9B%E5%AE%9A%E6%97%B6%E4%BB%BB%E5%8A%A1%EF%BC%8C%E6%8A%8A%E7%BB%93%E6%9E%9C%E5%AD%98%E6%88%90%E5%9F%BA%E5%87%86%E5%80%BC%EF%BC%8C%E6%89%8D%E8%83%BD%E5%8C%BA%E5%88%86%E2%80%9C%E6%8D%A2%E4%BA%86%E8%AE%BE%E5%A4%87%E2%80%9D%E5%92%8C%E2%80%9C%E8%A2%AB%E5%86%92%E5%85%85%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面的 neigh.txt 里，网关 192.168.56.1 对应了几个不同的 MAC？最后一行数字会是几？</div>
+  <pre class="ex-code"><code>cat &gt; neigh.txt &lt;&lt;'EOF'
+192.168.56.1 dev eth0 lladdr 0a:00:27:00:00:0a REACHABLE
+192.168.56.10 dev eth0 lladdr 08:00:27:1b:2c:3d STALE
+192.168.56.1 dev eth0 lladdr 0a:00:27:00:00:0a REACHABLE
+192.168.56.20 dev eth0 lladdr 08:00:27:44:55:66 REACHABLE
+192.168.56.1 dev eth0 lladdr 08:00:27:99:aa:bb REACHABLE
+EOF
+awk '$1==&quot;192.168.56.1&quot;{print $5}' neigh.txt | sort -u | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先数清楚一行里第几个字段是 MAC：IP、dev、网卡名、lladdr、MAC、状态，MAC 排第五。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E4%B8%AA%E5%8D%8F%E8%AE%AE%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E5%86%92%E5%85%85%EF%BC%8C%E5%85%88%E9%97%AE%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BA%AB%E4%BB%BD%E8%AE%A4%E8%AF%81%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E9%87%8D%E6%94%BE%E4%BF%9D%E6%8A%A4%E3%80%81%E6%94%B6%E5%88%B0%E6%B6%88%E6%81%AF%E6%97%B6%E6%98%AF%E5%90%A6%E6%A0%B8%E5%AE%9E%E6%9D%A5%E6%BA%90%E3%80%82ARP%20%E4%B8%89%E6%9D%A1%E5%85%A8%E6%B2%A1%E6%9C%89%E3%80%82%E6%89%80%E4%BB%A5%E9%98%B2%E5%BE%A1%E4%B8%8D%E8%83%BD%E6%8C%87%E6%9C%9B%E2%80%9C%E4%BF%AE%E5%A5%BD%20ARP%E2%80%9D%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%9D%A0%E5%A4%96%E6%8C%82%EF%BC%9A%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BE%A7%E6%A0%A1%E9%AA%8C%EF%BC%88DAI%EF%BC%89%E3%80%81%E9%9D%99%E6%80%81%E7%BB%91%E5%AE%9A%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E6%8A%8A%E4%B8%8A%E5%B1%82%E6%B5%81%E9%87%8F%E5%8A%A0%E5%AF%86%EF%BC%8C%E8%AE%A9%E5%8A%AB%E6%8C%81%E8%80%85%E6%8B%BF%E4%B8%8D%E5%88%B0%E6%98%8E%E6%96%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 ARP 欺骗在一台普通交换机组成的办公网里几乎一定能成功？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E6%98%AF%E5%94%AF%E4%B8%80%E6%A0%B9%E5%9B%A0%E3%80%82%E5%8D%8F%E8%AE%AE%E8%AE%BE%E8%AE%A1%E4%BA%8E%201982%20%E5%B9%B4%EF%BC%8C%E5%81%87%E8%AE%BE%E5%B1%80%E5%9F%9F%E7%BD%91%E5%86%85%E5%85%A8%E9%83%A8%E5%8F%AF%E4%BF%A1%EF%BC%8C%E6%8A%A5%E6%96%87%E9%87%8C%E6%B2%A1%E6%9C%89%E5%AF%86%E7%A0%81%E3%80%81%E7%AD%BE%E5%90%8D%E6%88%96%E5%BA%8F%E5%8F%B7%E5%8F%AF%E4%BE%9B%E9%AA%8C%E8%AF%81%E3%80%82">
+        <span class="k">A</span>
+        <span>ARP 协议本身没有认证，任何主机都能主动应答“这个 IP 是我的”，收到的一方无从核实就更新了邻居表</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%8D%E4%BA%86%EF%BC%9A%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%AD%A3%E6%98%AF%E4%BC%9A%E6%8A%8A%E5%B9%BF%E6%92%AD%E6%B3%9B%E6%B4%AA%E5%88%B0%E5%90%8C%E7%BD%91%E6%AE%B5%E6%89%80%E6%9C%89%E7%AB%AF%E5%8F%A3%EF%BC%8C%E8%BF%99%E6%89%8D%E8%AE%A9%E5%81%87%E7%9A%84%E5%BA%94%E7%AD%94%E8%83%BD%E9%80%81%E5%88%B0%E5%88%AB%E4%BA%BA%E6%89%8B%E9%87%8C%EF%BC%9B%E4%B8%8D%E8%BD%AC%E5%8F%91%E6%89%8D%E6%B2%A1%E6%B3%95%E6%AC%BA%E9%AA%97%E3%80%82">
+        <span class="k">B</span>
+        <span>因为交换机不转发 ARP 广播，攻击者只能靠广播才能发假答案</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%AA%E9%80%A0%E7%A1%AE%E5%AE%9E%E5%B8%B8%E9%9D%A0%E6%94%B9%E7%BD%91%E5%8D%A1%20MAC%EF%BC%8C%E4%BD%86%E6%94%B9%20MAC%20%E5%8F%AA%E8%A7%A3%E5%86%B3%E2%80%9C%E5%86%92%E5%90%8D%E2%80%9D%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%9B%E8%83%BD%E7%94%9F%E6%95%88%E7%9A%84%E7%9C%9F%E6%AD%A3%E5%8E%9F%E5%9B%A0%E6%98%AF%E6%8E%A5%E6%94%B6%E6%96%B9%E4%B8%8D%E6%A0%A1%E9%AA%8C%E7%AD%94%E6%A1%88%E7%9C%9F%E4%BC%AA%E3%80%82%E6%94%B9%20MAC%20%E6%9C%AC%E8%BA%AB%E5%9C%A8%E6%AD%A3%E5%B8%B8%E8%BF%90%E7%BB%B4%E9%87%8C%E4%B9%9F%E5%B8%B8%E8%A7%81%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 MAC 地址可以被软件修改，所以邻居表里一定是错的</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B7%B7%E6%B7%86%E4%BA%86%E4%B8%A4%E5%B1%82%EF%BC%9AARP%20%E5%8F%AA%E7%AE%A1%20IP%20%E5%88%B0%20MAC%20%E7%9A%84%E6%9C%AC%E5%9C%B0%E7%BF%BB%E8%AF%91%EF%BC%8C%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%9F%A5%20DNS%EF%BC%9B%E7%BD%91%E5%85%B3%E9%80%9A%E5%B8%B8%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%9F%9F%E5%90%8D%E3%80%82DNS%20%E6%8A%95%E6%AF%92%E6%98%AF%E5%8F%A6%E4%B8%80%E6%9D%A1%E7%8B%AC%E7%AB%8B%E7%9A%84%E6%94%BB%E5%87%BB%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 DNS 把网关的域名解析到了错误的地址</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22permanent%22%2C%22PERMANENT%22%5D" data-explain="nud%20permanent%20%E8%A1%A8%E7%A4%BA%E8%BF%99%E6%9D%A1%E8%AE%B0%E5%BD%95%E6%B0%B8%E4%B8%8D%E8%80%81%E5%8C%96%E3%80%81%E4%B9%9F%E4%B8%8D%E6%8E%A5%E5%8F%97%E8%A2%AB%20ARP%20%E5%BA%94%E7%AD%94%E8%A6%86%E7%9B%96%EF%BC%8C%E6%89%80%E4%BB%A5%20ip%20neigh%20show%20%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%E4%BC%9A%E6%98%BE%E7%A4%BA%20PERMANENT%E3%80%82%E5%AF%B9%E6%AF%94%E9%BB%98%E8%AE%A4%E7%9A%84%20REACHABLE%20%2F%20STALE%EF%BC%9A%E5%AE%83%E4%BB%AC%E4%BC%9A%E9%9A%8F%E6%97%B6%E9%97%B4%E5%92%8C%E6%96%B0%E6%94%B6%E5%88%B0%E7%9A%84%E5%BA%94%E7%AD%94%E5%8F%98%E5%8C%96%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E8%A6%86%E7%9B%96%E6%8E%89%E4%BD%A0%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82%E4%BB%A3%E4%BB%B7%E6%98%AF%E6%8D%A2%E8%AE%BE%E5%A4%87%E5%90%8E%E8%A6%81%E6%89%8B%E5%B7%A5%E6%94%B9%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E9%80%82%E5%90%88%E5%BD%93%E5%85%9C%E5%BA%95%EF%BC%88%E5%85%B3%E9%94%AE%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%81%E7%BD%91%E5%85%B3%EF%BC%89%EF%BC%8C%E5%85%A8%E5%91%98%E6%8E%A8%E5%B9%BF%E8%A6%81%E9%9D%A0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BE%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让网关的绑定重启网络后依然生效、并且不接受别人发来的“更新”，横线处填哪个状态关键字？</div>
+  <pre class="ex-code"><code>GW_MAC=$(ip -4 neigh show 192.168.56.1 | awk '{print $5}')
+sudo ip neigh replace 192.168.56.1 lladdr &quot;$GW_MAC&quot; dev eth0 nud ____
+ip -4 neigh show 192.168.56.1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>nud 是邻居状态（neighbor unreachability detection）的缩写，这个值的意思是“永久”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ip%20neigh%20add%20%E7%9A%84%E8%AF%AD%E4%B9%89%E6%98%AF%E2%80%9C%E6%96%B0%E5%A2%9E%E4%B8%80%E6%9D%A1%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E8%AE%B0%E5%BD%95%E2%80%9D%EF%BC%8C%E8%A1%A8%E9%87%8C%E5%B7%B2%E7%BB%8F%E6%9C%89%E7%BD%91%E5%85%B3%E7%9A%84%E6%9D%A1%E7%9B%AE%E6%97%B6%E5%AE%83%E7%9B%B4%E6%8E%A5%E6%8A%A5%20File%20exists%EF%BC%8C%E5%B9%B6%E4%B8%8D%E6%98%AF%E6%9D%83%E9%99%90%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%98%AF%20sudo%20%E6%B2%A1%E7%94%9F%E6%95%88%E3%80%82replace%20%E7%9A%84%E8%AF%AD%E4%B9%89%E6%98%AF%E2%80%9C%E6%9C%89%E5%B0%B1%E8%A6%86%E7%9B%96%E3%80%81%E6%B2%A1%E6%9C%89%E5%B0%B1%E5%88%9B%E5%BB%BA%E2%80%9D%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%E7%BB%91%E5%AE%9A%E8%AF%A5%E7%94%A8%E7%9A%84%E5%8A%A8%E8%AF%8D%E3%80%82%E4%B8%8A%E9%9D%A2%E9%82%A3%E5%8F%A5%20ping%20%E5%8F%AA%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E9%82%BB%E5%B1%85%E8%A1%A8%E9%87%8C%E5%85%88%E6%9C%89%E4%B8%80%E6%9D%A1%E7%9C%9F%E5%AE%9E%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%A8%A1%E6%8B%9F%E5%AE%9E%E9%99%85%E8%BF%90%E7%BB%B4%E9%A1%BA%E5%BA%8F%EF%BC%9B%E5%A6%82%E6%9E%9C%E7%BD%91%E5%85%B3%E6%9C%AC%E6%9D%A5%E5%B0%B1%E5%9C%A8%E8%A1%A8%E9%87%8C%E5%8F%AF%E4%BB%A5%E7%9C%81%E6%8E%89%E3%80%82%E6%94%B9%E5%AE%8C%E7%94%A8%20ip%20neigh%20show%20%E7%A1%AE%E8%AE%A4%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%E6%98%AF%20PERMANENT%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想给网关做永久绑定，运行后报 RTNETLINK answers: File exists，请改好它。</div>
+  <pre class="ex-code"><code>sudo ping -c 2 192.168.56.1 &gt;/dev/null
+sudo ip neigh add 192.168.56.1 lladdr 0a:00:27:00:00:0a dev eth0 nud permanent</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ping -c 2 192.168.56.1 &gt;/dev/null
+sudo ip neigh replace 192.168.56.1 lladdr 0a:00:27:00:00:0a dev eth0 nud permanent
+ip -4 neigh show 192.168.56.1</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E9%98%B2%E5%BE%A1%E6%89%8B%E6%AE%B5%E7%9A%84%E5%88%A4%E6%8D%AE%E6%98%AF%E2%80%9C%E8%A6%86%E7%9B%96%E9%9D%A2%E5%92%8C%E7%BB%B4%E6%8A%A4%E6%88%90%E6%9C%AC%E2%80%9D%E3%80%82%E7%BB%88%E7%AB%AF%E4%BE%A7%E6%96%B9%E6%A1%88%E8%A6%86%E7%9B%96%201%20%E5%8F%B0%E3%80%81%E7%BB%B4%E6%8A%A4%E6%88%90%E6%9C%AC%E9%9A%8F%E5%8F%B0%E6%95%B0%E7%BA%BF%E6%80%A7%E4%B8%8A%E5%8D%87%EF%BC%9B%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BE%A7%E6%96%B9%E6%A1%88%E8%A6%86%E7%9B%96%E5%85%A8%E6%AE%B5%E3%80%81%E7%BB%B4%E6%8A%A4%E6%88%90%E6%9C%AC%E5%9B%BA%E5%AE%9A%E3%80%82%E6%B3%A8%E6%84%8F%20DAI%20%E5%BF%85%E9%A1%BB%E5%92%8C%20DHCP%20snooping%20%E4%B8%80%E8%B5%B7%E5%BC%80%EF%BC%9ADAI%20%E9%9D%A0%20snooping%20%E5%BB%BA%E7%AB%8B%E7%9A%84%E7%BB%91%E5%AE%9A%E8%A1%A8%E6%9D%A5%E6%AF%94%E5%AF%B9%EF%BC%8C%E5%8D%95%E5%BC%80%20DAI%20%E6%B2%A1%E6%9C%89%E4%BE%9D%E6%8D%AE%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%80%80%E5%8C%96%E6%88%90%E5%85%A8%E4%B8%A2%E6%88%96%E5%85%A8%E6%94%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个 200 台终端、人员常换工位的办公网，要长期防 ARP 欺骗，第一优先做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%80%E6%AC%A1%E9%85%8D%E7%BD%AE%E8%A6%86%E7%9B%96%E5%85%A8%E6%AE%B5%EF%BC%8C%E7%BB%88%E7%AB%AF%E6%8D%A2%E6%9C%BA%E5%99%A8%E3%80%81%E6%8D%A2%E5%B7%A5%E4%BD%8D%E9%83%BD%E4%B8%8D%E7%94%A8%E6%94%B9%EF%BC%9B%E7%BB%91%E5%AE%9A%E8%A1%A8%E7%94%B1%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BF%A1%E4%BB%BB%E7%9A%84%20DHCP%20%E5%BA%94%E7%AD%94%E5%BB%BA%E7%AB%8B%EF%BC%8CDAI%20%E6%89%8D%E6%9C%89%E4%BE%9D%E6%8D%AE%E5%8F%AF%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>在接入交换机上开 DHCP snooping 与动态 ARP 检测，并把网关、服务器的 IP-MAC-端口 做静态绑定</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E8%87%AA%E4%BF%9D%EF%BC%8C%E4%BD%86%E5%8F%AA%E8%83%BD%E4%BF%9D%E6%8A%A4%E5%8A%A0%E4%BA%86%E7%9A%84%E9%82%A3%E5%8F%B0%EF%BC%9B200%20%E5%8F%B0%E9%87%8C%E6%BC%8F%E4%B8%80%E5%8F%B0%E5%B0%B1%E5%A4%9F%E6%94%BB%E5%87%BB%E8%80%85%E7%BB%A7%E7%BB%AD%E4%BD%9C%E6%81%B6%EF%BC%8C%E8%80%8C%E4%B8%94%E6%8D%A2%E7%BD%91%E5%8D%A1%E3%80%81%E6%8D%A2%E5%B7%A5%E4%BD%8D%E3%80%81%E6%9C%89%E7%BA%BF%E6%8D%A2%E6%97%A0%E7%BA%BF%E9%83%BD%E8%A6%81%E9%87%8D%E9%85%8D%EF%BC%8C%E8%90%BD%E5%9C%B0%E5%87%A0%E4%B9%8E%E4%B8%8D%E5%8F%AF%E8%83%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>在每台终端上手工加一条网关的静态 ARP 条目</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%BC%9A%E9%80%A0%E6%88%90%E6%95%B4%E6%AE%B5%E5%9C%B0%E5%9D%80%E5%86%B2%E7%AA%81%EF%BC%8C%E7%BD%91%E7%BB%9C%E7%9B%B4%E6%8E%A5%E7%98%AB%E7%97%AA%EF%BC%8C%E6%98%AF%E6%8A%8A%E6%94%BB%E5%87%BB%E8%80%85%E5%81%9A%E7%9A%84%E4%BA%8B%E8%87%AA%E5%B7%B1%E5%81%9A%E4%BA%86%E4%B8%80%E9%81%8D%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%87%AA%E4%BC%A4%E3%80%82">
+        <span class="k">C</span>
+        <span>把所有终端的 MAC 地址统一改成网关的 MAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%B2%A1%E6%9C%89%E2%80%9C%E5%85%B3%E9%97%AD%20ARP%E2%80%9D%E8%BF%99%E4%B8%AA%E9%80%89%E9%A1%B9%EF%BC%9BARP%20%E6%98%AF%E7%BB%88%E7%AB%AF%E4%B9%8B%E9%97%B4%E7%9A%84%E5%8D%8F%E8%AE%AE%EF%BC%8C%E5%B0%B1%E7%AE%97%E8%83%BD%E5%85%B3%EF%BC%8C%E5%85%B3%E4%BA%86%E6%95%B4%E6%AE%B5%E4%B9%9F%E6%97%A0%E6%B3%95%E9%80%9A%E4%BF%A1%E3%80%82">
+        <span class="k">D</span>
+        <span>在交换机上关闭 ARP 功能</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22arp%22%5D" data-explain="%E8%BF%87%E6%BB%A4%E5%99%A8%20arp%20%E5%8F%AA%E5%8C%B9%E9%85%8D%E5%9C%B0%E5%9D%80%E8%A7%A3%E6%9E%90%E6%8A%A5%E6%96%87%EF%BC%8C%E9%85%8D%E5%90%88%20-nn%EF%BC%88%E4%B8%8D%E8%A7%A3%E6%9E%90%E4%B8%BB%E6%9C%BA%E5%90%8D%E4%B8%8E%E7%AB%AF%E5%8F%A3%E5%90%8D%EF%BC%89%E8%83%BD%E7%9C%8B%E5%88%B0%20ARP%2C%20Request%20who-has%20192.168.56.1%20tell%20192.168.56.10%20%E5%92%8C%20ARP%2C%20Reply%20192.168.56.1%20is-at%20%E8%BF%99%E6%A0%B7%E7%9A%84%E5%8E%9F%E6%96%87%E3%80%82%E7%9C%8B%E6%B8%85%E8%BF%99%E4%B8%A4%E5%8F%A5%E5%B0%B1%E6%98%8E%E7%99%BD%E4%BA%86%EF%BC%9A%E5%BA%94%E7%AD%94%E9%87%8C%E9%99%A4%E4%BA%86%E2%80%9C%E6%88%91%E6%98%AF%E8%B0%81%E3%80%81%E6%88%91%E7%9A%84%20MAC%20%E6%98%AF%E4%BB%80%E4%B9%88%E2%80%9D%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%87%AD%E6%8D%AE%E3%80%82-c%204%20%E6%98%AF%E6%8A%93%E6%BB%A1%204%20%E4%B8%AA%E5%8C%85%E5%B0%B1%E9%80%80%E5%87%BA%EF%BC%8Ctimeout%205%20%E6%98%AF%E5%85%9C%E5%BA%95%EF%BC%8C%E9%81%BF%E5%85%8D%E5%91%BD%E4%BB%A4%E6%8C%82%E7%9D%80%E4%B8%8D%E5%8A%A8%E3%80%82%E6%8A%93%E5%8C%85%E5%90%8C%E6%A0%B7%E5%B1%9E%E4%BA%8E%E5%8F%AA%E5%9C%A8%E8%87%AA%E6%9C%89%E5%AE%9E%E9%AA%8C%E7%BD%91%E7%BB%9C%E6%88%96%E8%A2%AB%E6%8E%88%E6%9D%83%E7%8E%AF%E5%A2%83%E9%87%8C%E5%81%9A%E7%9A%84%E6%93%8D%E4%BD%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想只抓 ARP 报文，看请求和应答长什么样，横线处填过滤器表达式。</div>
+  <pre class="ex-code"><code>sudo timeout 5 tcpdump -i eth0 -nn -c 4 ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>tcpdump 的过滤表达式直接用协议名，三个字母。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>DNS 投毒：让名字指向错的地方，比改链路更省力</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code># 1) 本机的解析器是谁: 通常是 DHCP 下发的那一台, 也是最容易被换掉的那一台
+cat /etc/resolv.conf
+
+# 2) 直接向实验 DNS 查询, 看应答与 TTL; 再查一次, 缓存命中后 TTL 会变小
+dig @192.168.56.1 intranet.lab A +noall +answer
+dig @192.168.56.1 intranet.lab A +noall +answer
+
+# 3) 用 /etc/hosts 模拟本地劫持: 优先级高于 DNS, 重启依然生效
+#    只在实验机上做, 验证完记得删掉这一行
+echo &quot;192.168.56.99 intranet.lab&quot; | sudo tee -a /etc/hosts
+getent hosts intranet.lab</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>nameserver 192.168.56.1
+options edns0 trust-ad
+
+intranet.lab.  60 IN A 192.168.56.20
+intranet.lab.  42 IN A 192.168.56.20
+192.168.56.99  intranet.lab</code></div>
+  </div></div>
+  
+  <p class="prose">浏览器打开 intranet.lab 时，它并不知道这个名字对应哪台机器，得先问 DNS（Domain Name System，域名系统，互联网的电话簿，把名字翻译成 IP）。这条链路比多数人想的长：本机的解析器（stub resolver）按 /etc/resolv.conf 里写的 nameserver 去问一台递归服务器，递归服务器从根服务器一路问到权威服务器，拿到答案后缓存起来，再回给你。</p>
+    <p class="prose">缓存是为了速度，也正因为有缓存，投毒的影响面才会被放大。攻击者只要让一台大家共用的递归服务器把错答案存进去，接下来所有问它的终端都会拿到同一条错地址，直到 TTL（time to live，这条记录还能被缓存多少秒）到期。打一台服务器，胜过打两百台终端，这就是缓存投毒（cache poisoning）比 ARP 欺骗“性价比”更高的原因。</p>
+    <p class="prose">投毒有几个层次，难度和影响面不一样。最省事的是本地劫持：改 /etc/hosts、改路由器下发的 DNS、或者干脆让受害者连上一个“自带 DNS”的恶意热点。中间一层是伪造应答：抢在真正的服务器回答之前，往解析器的查询里塞一个假答案。最上游的是把权威服务器或注册商账号拿下，改掉真正的记录。</p>
+    <p class="prose">2008 年的 Kaminsky 攻击是理解这一层的经典案例。当时的递归服务器用一个 16 位的查询 ID 来区分“这个应答属于哪个查询”，只有 65536 种可能，加上固定的源端口，攻击者可以猛发假应答去撞。修补办法不是改 DNS 协议本身，而是把随机性做大：源端口随机化（再来 16 位）、查询名大小写随机（0x20 编码），撞中的概率一下降了好几个数量级。你今天用的解析器都带这些防护，所以“随手就能投毒公共 DNS”并不现实。</p>
+    <p class="prose">第二类办法是从根上解决真伪：DNSSEC（DNS Security Extensions）给 DNS 记录加数字签名，解析器能用公钥验证“这条答案确实是该域名的权威服务器签过的”。它防的是伪造，不防偷看——查询内容依然是明文可读的；而且需要从根到该域名整条链都部署，很多内网域名、部分运营商压根没做。看到 dig 输出里 flags 带 ad（authenticated data），才说明这台解析器真的验证通过了。</p>
+    <p class="prose">第三类办法是加密传输：DoT（DNS over TLS，853 端口）和 DoH（DNS over HTTPS，443 端口）把 DNS 查询塞进 TLS 隧道。它解决的是“路上有人看、有人改”，让同一 WiFi 下的人没法再嗅探你查了什么，也没法在链路中间伪造应答；但它管不了解析服务器本身给了错答案，更管不了本机的 /etc/hosts。把 DoH 当成 DNS 投毒的万能解药，是常见误解。</p>
+    <p class="prose">在自有实验环境里验证一遍最快。自己搭一台 dnsmasq 当实验 DNS，或者在实验机上用 /etc/hosts 模拟“本地劫持”——后者最直观：往 /etc/hosts 加一行，getent hosts 立刻返回你写的地址，优先级高于 DNS，而且重启还在。看懂这一步，就明白为什么公共 WiFi 的路由器能随便把任意域名指到任意地方。</p>
+    <p class="prose">检测上，最实用的是“交叉核对”：同一个名字分别问内网解析器和一台可信的外部解析器，答案不一致就要查。再看两个细节：TTL 是否异常（投毒给出的常是很长的 TTL，好让错误答案留久一点），以及证书错误是否集中出现（名字被指错以后，TLS 一定报主机名不匹配，这是 DNS 被动过的最响的警报）。</p>
+    <p class="prose">防御清单可以按顺序记：内网自建权威 DNS，与对外的递归解析分开；DHCP 只下发内网那台 DNS，别让终端被别的服务器牵着走；递归解析开启 DNSSEC 验证；对必须可靠的域名做固定解析；终端侧把关键域名写进受管配置。最后别忘了兜底——就算 DNS 被指错，只要站点用 HTTPS 且证书校验严格、域名上了 HSTS，攻击者拿不到匹配的证书，浏览器会直接把连接掐断。</p>
+    <p class="prose">安全边界再强调一次：投毒演示、伪造应答、改实验 DNS 记录这些操作，只在自己搭建的隔离实验网络、CTF 靶场或书面授权的范围里做。不要对着任何运营商 DNS、公共解析服务或真实企业内网做，那不是实验，是攻击。</p>
+    <p class="prose">术语收一下：递归服务器是替你一路问到底的那台；TTL 是缓存还能活多久；DNSSEC 用签名保证答案来源可信；DoH/DoT 只是把查询加密，不改变答案可信度。记住一句话：DNS 错了，后面所有“按名字访问”的安全假设都会跟着错。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>解析链路：本机解析器 → 递归服务器 → 根/TLD/权威，答案按 TTL 缓存</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>缓存投毒打一台递归服务器就影响所有客户端，这是它比 ARP 欺骗影响面更大的原因</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Kaminsky 之后靠源端口随机化 + 0x20 编码把撞中概率压下去，而不是改协议</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DNSSEC 防伪造不防偷看，dig 里的 ad 标志才说明验证通过；DoH/DoT 只加密传输</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/etc/hosts 与恶意热点下发的 DNS 优先级很高，是最省事的本地劫持路径</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>兜底靠证书与 HSTS：名字被指错时证书主机名不匹配，连接会被掐断</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E6%96%87%E4%BB%B6%E9%87%8C%E6%9C%89%E4%B8%A4%E8%A1%8C%E4%BB%A5%20nameserver%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E5%8A%A0%20%5E%20%E6%98%AF%E4%B8%BA%E4%BA%86%E5%8F%AA%E5%8C%B9%E9%85%8D%E8%A1%8C%E9%A6%96%EF%BC%9A%E5%A6%82%E6%9E%9C%E6%AD%A3%E6%96%87%E9%87%8C%E5%87%BA%E7%8E%B0%E2%80%9C%E6%94%B9%E6%8E%89%20nameserver%20%E9%82%A3%E4%B8%80%E8%A1%8C%E2%80%9D%E8%BF%99%E6%A0%B7%E7%9A%84%E6%B3%A8%E9%87%8A%EF%BC%8C%E4%B8%8D%E5%8A%A0%E9%94%9A%E7%82%B9%E4%BC%9A%E8%A2%AB%E8%AF%AF%E6%95%B0%E8%BF%9B%E7%BB%93%E6%9E%9C%EF%BC%8C%E8%BF%99%E7%A7%8D%E5%9D%91%E5%9C%A8%E5%86%99%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%E6%97%B6%E9%9D%9E%E5%B8%B8%E5%B8%B8%E8%A7%81%E3%80%82%E9%A1%BA%E4%BE%BF%E8%AE%B0%E4%BD%8F%20search%20%E6%98%AF%E8%A1%A5%E5%85%A8%E5%90%8E%E7%BC%80%E7%94%A8%E7%9A%84%EF%BC%8Coptions%20edns0%20trust-ad%20%E8%A1%A8%E7%A4%BA%E4%BF%A1%E4%BB%BB%E4%B8%8A%E6%B8%B8%E4%BC%A0%E6%9D%A5%E7%9A%84%E8%AE%A4%E8%AF%81%E7%8A%B6%E6%80%81%E2%80%94%E2%80%94%E8%BF%99%E6%9D%A1%E4%B8%80%E6%97%A6%E8%A2%AB%E6%94%B9%EF%BC%8Cad%20%E6%A0%87%E5%BF%97%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份 resolv.conf 里有几台解析服务器？最后一行打印的数字是几？</div>
+  <pre class="ex-code"><code>cat &gt; resolv.conf &lt;&lt;'EOF'
+nameserver 192.168.56.1
+nameserver 203.0.113.53
+search lab.local
+options edns0 trust-ad
+EOF
+grep -c '^nameserver' resolv.conf</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>^ 表示行首，只有以 nameserver 开头、后面至少有一个字符的行才算数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%AF%94%E8%BE%83%E6%94%BB%E5%87%BB%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%8C%E7%9C%8B%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E4%B8%80%E6%AC%A1%E8%83%BD%E8%A6%86%E7%9B%96%E5%A4%9A%E5%B0%91%E4%BA%BA%E3%80%81%E8%83%BD%E6%8C%81%E7%BB%AD%E5%A4%9A%E4%B9%85%E3%80%82%E7%BC%93%E5%AD%98%E6%8A%95%E6%AF%92%E5%9C%A8%E8%A6%86%E7%9B%96%E9%9D%A2%EF%BC%88%E5%85%B1%E4%BA%AB%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%89%E5%92%8C%E6%8C%81%E7%BB%AD%E6%80%A7%EF%BC%88TTL%20%E6%9C%9F%E9%97%B4%E4%B8%80%E7%9B%B4%E6%9C%89%E6%95%88%EF%BC%89%E4%B8%8A%E9%83%BD%E5%8D%A0%E4%BC%98%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E9%9C%80%E8%A6%81%E5%9C%A8%E5%8F%97%E5%AE%B3%E8%80%85%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E3%80%82%E9%98%B2%E5%BE%A1%E8%87%AA%E7%84%B6%E4%B9%9F%E5%BE%97%E5%88%86%E5%B1%82%EF%BC%9A%E8%A7%A3%E6%9E%90%E5%99%A8%E4%BE%A7%E5%81%9A%E9%9A%8F%E6%9C%BA%E5%8C%96%E4%B8%8E%20DNSSEC%EF%BC%8C%E7%BB%88%E7%AB%AF%E4%BE%A7%E9%9D%A0%E8%AF%81%E4%B9%A6%E4%B8%8E%20HSTS%20%E5%85%9C%E5%BA%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么一次成功的 DNS 缓存投毒，影响面通常比一次 ARP 欺骗更大？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%8A%95%E6%AF%92%E7%9B%AE%E6%A0%87%E6%98%AF%E5%85%B1%E4%BA%AB%E7%9A%84%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%8C%E5%8F%97%E5%AE%B3%E8%80%85%E6%95%B0%E9%87%8F%E7%94%B1%E2%80%9C%E8%B0%81%E5%9C%A8%E7%94%A8%E5%AE%83%E2%80%9D%E5%86%B3%E5%AE%9A%EF%BC%9BARP%20%E6%AC%BA%E9%AA%97%E4%B8%80%E6%AC%A1%E5%8F%AA%E8%83%BD%E8%A6%86%E7%9B%96%E5%AE%83%E6%89%80%E5%9C%A8%E7%9A%84%E9%82%A3%E4%B8%AA%E4%BA%8C%E5%B1%82%E7%BD%91%E6%AE%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>被毒的是大家共用的递归服务器缓存，所有问它的客户端都会拿到同一条错答案，直到 TTL 到期</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%8B%E5%AE%9E%E7%9B%B8%E5%8F%8D%EF%BC%9A%E4%BC%A0%E7%BB%9F%20DNS%20%E9%BB%98%E8%AE%A4%E6%98%AF%E6%98%8E%E6%96%87%20UDP%2053%EF%BC%8C%E6%AD%A3%E5%9B%A0%E4%B8%BA%E4%B8%8D%E5%8A%A0%E5%AF%86%E6%89%8D%E5%AE%B9%E6%98%93%E8%A2%AB%E4%BC%AA%E9%80%A0%EF%BC%9B%E5%8A%A0%E5%AF%86%E6%98%AF%20DoH%2FDoT%20%E5%90%8E%E6%9D%A5%E6%89%8D%E5%8A%A0%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 DNS 数据是加密传输的，攻击者能解密全部流量</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B9%A6%E7%AD%BE%E9%87%8C%E5%AD%98%E7%9A%84%E6%98%AF%E5%9F%9F%E5%90%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%20IP%EF%BC%9B%E6%94%BB%E5%87%BB%E8%80%85%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E7%A2%B0%E4%B9%A6%E7%AD%BE%EF%BC%8C%E4%BB%96%E6%94%B9%E7%9A%84%E6%98%AF%E5%90%8D%E5%AD%97%E5%AF%B9%E5%BA%94%E7%9A%84%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">C</span>
+        <span>因为它改的是浏览器书签，改一次就长期生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E5%BD%B1%E5%93%8D%E9%9D%A2%E8%AF%B4%E5%B0%8F%E4%BA%86%EF%BC%9A%E7%BC%93%E5%AD%98%E6%8A%95%E6%AF%92%E7%9A%84%E5%85%B3%E9%94%AE%E7%89%B9%E5%BE%81%E6%81%B0%E6%81%B0%E6%98%AF%E2%80%9C%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%AD%E6%AF%92%E3%80%81%E4%B8%80%E7%89%87%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%97%E5%AE%B3%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>因为它只能影响被投毒的那一台机器，但那一台通常是管理员机器</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%40192.168.56.1%22%5D" data-explain="dig%20%E7%9A%84%20%40%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%B0%E5%9D%80%20%E8%A1%A8%E7%A4%BA%E8%B7%B3%E8%BF%87%20resolv.conf%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%8A%E6%9F%A5%E8%AF%A2%E5%8F%91%E7%BB%99%E8%BF%99%E4%B8%80%E5%8F%B0%E3%80%82%E6%8E%92%E6%9F%A5%20DNS%20%E9%97%AE%E9%A2%98%E6%97%B6%E8%BF%99%E6%98%AF%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%9A%E5%88%86%E5%88%AB%E9%97%AE%E5%86%85%E7%BD%91%E8%A7%A3%E6%9E%90%E5%99%A8%E3%80%81%E9%97%AE%E5%A4%96%E9%83%A8%E5%8F%AF%E4%BF%A1%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%8C%E4%B8%A4%E8%BE%B9%E7%AD%94%E6%A1%88%E4%B8%8D%E4%B8%80%E8%87%B4%E5%B0%B1%E8%AF%B4%E6%98%8E%E4%B8%AD%E9%97%B4%E6%9C%89%E4%B8%9C%E8%A5%BF%E5%9C%A8%E6%94%B9%E7%AD%94%E6%A1%88%E3%80%82%2Bnoall%20%2Banswer%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E8%BE%93%E5%87%BA%E8%A3%81%E5%89%AA%E6%88%90%E2%80%9C%E5%8F%AA%E7%95%99%E5%BA%94%E7%AD%94%E6%AE%B5%E2%80%9D%EF%BC%8C%E8%AE%A9%E7%BB%93%E6%9E%9C%E6%9B%B4%E5%A5%BD%E8%AF%BB%E3%80%81%E6%9B%B4%E5%A5%BD%E8%A2%AB%E8%84%9A%E6%9C%AC%E8%A7%A3%E6%9E%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想绕过本机配置，直接向实验 DNS 192.168.56.1 查询，横线处填什么前缀？</div>
+  <pre class="ex-code"><code>dig ____ intranet.lab A +noall +answer</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只有一个字符加一个地址，这个符号在 dig 里专门表示“指定服务器”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%2Fetc%2Fhosts%20%E7%9A%84%E6%A0%BC%E5%BC%8F%E6%98%AF%E2%80%9CIP%20%E5%9C%B0%E5%9D%80%20%E4%B8%BB%E6%9C%BA%E5%90%8D%20%5B%E5%88%AB%E5%90%8D...%5D%E2%80%9D%EF%BC%8C%E7%AC%AC%E4%B8%80%E5%88%97%E5%BF%85%E9%A1%BB%E6%98%AF%E5%9C%B0%E5%9D%80%E3%80%82%E5%86%99%E6%88%90%E2%80%9C%E4%B8%BB%E6%9C%BA%E5%90%8D%20IP%E2%80%9D%E6%97%B6%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E6%8A%8A%20intranet.lab%20%E5%BD%93%E6%88%90%E5%9C%B0%E5%9D%80%E5%8E%BB%E8%A7%A3%E6%9E%90%E3%80%81%E5%A4%B1%E8%B4%A5%EF%BC%8C%E6%95%B4%E8%A1%8C%E8%A2%AB%E5%BF%BD%E7%95%A5%EF%BC%8C%E6%89%80%E4%BB%A5%20getent%20%E6%9F%A5%E4%B8%8D%E5%88%B0%EF%BC%88%E6%88%96%E8%80%85%E9%80%80%E5%9B%9E%20DNS%20%E6%8B%BF%E5%88%B0%E5%88%AB%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%9B%B4%E8%AE%A9%E4%BA%BA%E5%9B%B0%E6%83%91%EF%BC%89%E3%80%82%E5%AE%83%E8%BF%98%E6%9C%89%E4%B8%80%E4%B8%AA%E9%9A%90%E8%97%8F%E9%A3%8E%E9%99%A9%EF%BC%9Ahosts%20%E7%9A%84%E4%BC%98%E5%85%88%E7%BA%A7%E9%AB%98%E4%BA%8E%20DNS%EF%BC%8C%E5%BF%98%E4%BA%86%E5%88%A0%E5%B0%B1%E7%AD%89%E4%BA%8E%E8%87%AA%E5%B7%B1%E7%BB%99%E8%87%AA%E5%B7%B1%E5%81%9A%E4%BA%86%E4%B8%80%E6%AC%A1%E6%8C%81%E4%B9%85%E5%8A%AB%E6%8C%81%EF%BC%8C%E4%B9%8B%E5%90%8E%E6%89%80%E6%9C%89%E6%8E%92%E6%9F%A5%E9%83%BD%E4%BC%9A%E8%A2%AB%E8%BF%99%E6%9D%A1%E5%81%87%E8%AE%B0%E5%BD%95%E5%B8%A6%E5%81%8F%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E9%AA%8C%E8%AF%81%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E5%9B%9E%E5%A4%B4%E7%9C%8B%E4%B8%80%E7%9C%BC%20grep%20%E7%BB%93%E6%9E%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">实验机想让 intranet.lab 指向 192.168.56.20，写完 /etc/hosts 后 getent 查不到，请改对。</div>
+  <pre class="ex-code"><code># 让 intranet.lab 指向实验机 192.168.56.20
+echo &quot;intranet.lab 192.168.56.20&quot; | sudo tee -a /etc/hosts
+getent hosts intranet.lab</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># /etc/hosts 每行是 IP 在前, 主机名在后
+echo &quot;192.168.56.20 intranet.lab&quot; | sudo tee -a /etc/hosts
+getent hosts intranet.lab
+# 验证完删掉这一行, 否则会长期劫持自己
+grep -n 'intranet.lab' /etc/hosts</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%20DNS%20%E7%9A%84%E4%B8%89%E4%BB%B6%E4%BA%8B%E5%88%86%E5%BC%80%E7%9C%8B%EF%BC%9A%E4%BC%A0%E8%BE%93%E6%98%AF%E5%90%A6%E4%BF%9D%E5%AF%86%EF%BC%88DoT%2FDoH%20%E7%AE%A1%E8%BF%99%E4%B8%AA%EF%BC%89%E3%80%81%E7%AD%94%E6%A1%88%E6%98%AF%E5%90%A6%E5%8F%AF%E4%BF%A1%EF%BC%88DNSSEC%20%E7%AE%A1%E8%BF%99%E4%B8%AA%EF%BC%89%E3%80%81%E5%90%8D%E5%AD%97%E8%A2%AB%E6%8C%87%E9%94%99%E5%90%8E%E8%83%BD%E4%B8%8D%E8%83%BD%E6%AD%A2%E6%8D%9F%EF%BC%88%E8%AF%81%E4%B9%A6%20%2B%20HSTS%20%E7%AE%A1%E8%BF%99%E4%B8%AA%EF%BC%89%E3%80%82%E4%B8%89%E4%BB%B6%E4%BA%92%E4%B8%8D%E6%9B%BF%E4%BB%A3%EF%BC%8C%E9%83%A8%E7%BD%B2%E6%97%B6%E5%85%88%E8%AF%B4%E6%B8%85%E2%80%9C%E6%88%91%E8%A6%81%E8%A7%A3%E5%86%B3%E5%93%AA%E4%B8%80%E4%BB%B6%E2%80%9D%EF%BC%8C%E5%90%A6%E5%88%99%E5%BE%88%E5%AE%B9%E6%98%93%E4%B9%B0%E4%BA%86%E4%B8%AA%20DoH%20%E5%8D%B4%E4%BB%8D%E7%84%B6%E8%A2%AB%E5%86%85%E7%BD%91%20DNS%20%E6%94%B9%E8%AE%B0%E5%BD%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 DoH（DNS over HTTPS），下面哪个说法准确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8A%A0%E5%AF%86%E4%BF%9D%E6%8A%A4%E7%9A%84%E6%98%AF%E4%BC%A0%E8%BE%93%E6%AE%B5%EF%BC%9B%E7%AD%94%E6%A1%88%E7%9A%84%E7%9C%9F%E4%BC%AA%E4%BB%8D%E8%A6%81%E9%9D%A0%20DNSSEC%20%E9%AA%8C%E8%AF%81%E6%88%96%E8%AF%81%E4%B9%A6%E5%85%9C%E5%BA%95%EF%BC%8CDoH%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E4%BD%A0%E5%92%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E4%B9%8B%E9%97%B4%E9%82%A3%E6%9D%A1%E7%BA%BF%E5%8C%85%E4%BD%8F%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>它能防止链路上的人看到或篡改你的 DNS 查询，但防不了解析服务器本身给你错误答案</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%B8%E5%A4%A7%E4%BA%86%EF%BC%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A2%AB%E6%94%BB%E9%99%B7%E3%80%81%E6%88%96%E8%A2%AB%E8%A6%81%E6%B1%82%E8%BF%94%E5%9B%9E%E5%81%87%E7%AD%94%E6%A1%88%E6%97%B6%EF%BC%8C%E5%8A%A0%E5%AF%86%E9%9A%A7%E9%81%93%E9%87%8C%E4%BC%A0%E7%9A%84%E4%BE%9D%E7%84%B6%E6%98%AF%E5%81%87%E7%AD%94%E6%A1%88%EF%BC%8CDoH%20%E5%AE%8C%E5%85%A8%E6%97%A0%E6%84%9F%E3%80%82">
+        <span class="k">B</span>
+        <span>它能防住所有 DNS 投毒，包括解析服务器被攻陷后返回假记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%80%A7%E8%83%BD%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E5%B1%9E%E6%80%A7%EF%BC%9BDoH%20%E7%94%9A%E8%87%B3%E5%8F%AF%E8%83%BD%E5%9B%A0%E4%B8%BA%E6%8D%A2%E4%BA%86%E5%85%AC%E5%85%B1%E8%A7%A3%E6%9E%90%E5%99%A8%E8%80%8C%E7%BB%95%E5%BC%80%E5%86%85%E7%BD%91%E7%9A%84%E5%86%85%E9%83%A8%E5%9F%9F%E5%90%8D%EF%BC%8C%E5%B8%A6%E6%9D%A5%E6%96%B0%E7%9A%84%E5%8F%AF%E7%94%A8%E6%80%A7%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>它让解析变快，所以更安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B7%B7%E6%B7%86%E4%BA%86%E7%94%A8%E9%80%94%EF%BC%9ADoH%20%E5%8F%AA%E6%89%BF%E8%BD%BD%20DNS%20%E6%9F%A5%E8%AF%A2%E8%BF%99%E4%B8%80%E7%A7%8D%E5%B0%8F%E6%8A%A5%E6%96%87%EF%BC%8C%E7%BD%91%E9%A1%B5%E5%86%85%E5%AE%B9%E5%8A%A0%E5%AF%86%E9%9D%A0%E7%9A%84%E6%98%AF%E7%AB%99%E7%82%B9%E8%87%AA%E5%B7%B1%E7%9A%84%20TLS%E3%80%82">
+        <span class="k">D</span>
+        <span>它替代 HTTPS 来加密网页内容</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E4%B8%A4%E8%A1%8C%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%88%86%E5%88%AB%E6%98%AF%20192.168.56.20%20%E5%92%8C%20203.0.113.9%EF%BC%8C%E5%8E%BB%E9%87%8D%E5%90%8E%E6%98%AF%202%20%E4%B8%AA%E3%80%82%E8%A6%81%E8%AF%B4%E6%98%8E%E7%9A%84%E6%98%AF%EF%BC%9A%E4%B8%80%E4%B8%AA%E5%9F%9F%E5%90%8D%E6%9C%89%E5%A4%9A%E6%9D%A1%20A%20%E8%AE%B0%E5%BD%95%E6%9C%AC%E8%BA%AB%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%9A%84%EF%BC%88%E8%B4%9F%E8%BD%BD%E5%9D%87%E8%A1%A1%E5%B0%B1%E8%BF%99%E4%B9%88%E5%81%9A%EF%BC%89%EF%BC%8C%E5%8F%AF%E7%96%91%E7%9A%84%E6%98%AF%E2%80%9C%E5%86%85%E7%BD%91%E5%8D%95%E6%9C%BA%E5%90%8D%E9%87%8C%E6%B7%B7%E8%BF%9B%E4%BA%86%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E2%80%9D%E2%80%94%E2%80%94%E8%BF%99%E7%A7%8D%E7%BB%84%E5%90%88%E5%87%A0%E4%B9%8E%E5%8F%AA%E5%8F%AF%E8%83%BD%E6%9D%A5%E8%87%AA%E8%A7%A3%E6%9E%90%E8%A2%AB%E6%94%B9%E3%80%82%E6%89%80%E4%BB%A5%E5%88%AB%E6%8A%8A%E2%80%9C%E5%A4%9A%E8%AE%B0%E5%BD%95%E2%80%9D%E7%9B%B4%E6%8E%A5%E5%BD%93%E6%94%BB%E5%87%BB%EF%BC%8C%E8%A6%81%E7%BB%93%E5%90%88%E2%80%9C%E5%9C%B0%E5%9D%80%E5%B1%9E%E4%BA%8E%E5%93%AA%E4%B8%AA%E7%BD%91%E6%AE%B5%E2%80%9D%E6%9D%A5%E5%88%A4%E6%96%AD%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E5%86%99%E5%91%8A%E8%AD%A6%E8%A7%84%E5%88%99%E6%97%B6%E6%9C%80%E5%AE%B9%E6%98%93%E5%81%9A%E6%88%90%E8%AF%AF%E6%8A%A5%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份 DNS 应答文件里，同一条内网名字出现了两个不同地址。最后打印的数字是几？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;intranet.lab. 60 IN A 192.168.56.20&quot; &quot;intranet.lab. 60 IN A 203.0.113.9&quot; &gt; ans.txt
+awk '{print $NF}' ans.txt | sort -u | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>$NF 是 awk 的“最后一个字段”，在这里正好是地址；sort -u 去重。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>SSL 剥离与 HSTS：把 https 悄悄换成 http</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code># 1) 实验站开启 HSTS 之前: 明文请求能通, 响应里没有这个头
+curl -sI http://lab.local/ | grep -i strict-transport-security || echo &quot;无 HSTS 头&quot;
+
+# 2) 在 https 的 server 块里加一行(注意 always), 重载后再生效
+#    add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains&quot; always;
+curl -skI https://lab.local/ | grep -i strict-transport-security
+
+# 3) 顺手看清 max-age 到底有多长: 31536000 秒 = 365 天
+awk 'BEGIN{printf &quot;%d 天\n&quot;, 31536000/86400}'
+
+# 4) 明文响应里的 HSTS 头浏览器一律忽略, 所以它必须出现在 TLS 之后
+printf 'HTTP/1.1 200 OK\r\nStrict-Transport-Security: max-age=31536000\r\n\r\n' &gt; plain.txt
+grep -ci 'strict-transport-security' plain.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>无 HSTS 头
+strict-transport-security: max-age=31536000; includeSubDomains
+365 天
+1</code></div>
+  </div></div>
+  
+  <p class="prose">先确认 https 到底保了什么。TLS（Transport Layer Security）做两件事：把传输内容加密，让别人看不到；用证书证明“对面确实是这个域名的主人”，让别人装不了。这也是为什么中间人做 ARP 欺骗或 DNS 投毒之后，往往会撞在一个很硬的墙上——他没有那个域名的合法证书，浏览器会报警。</p>
+    <p class="prose">但有一个例外：如果这次访问压根没启动 TLS，这堵墙就不存在。用户敲的是 http://，或者点的链接、书签、邮件里的按钮是 http://，那么浏览器发的就是明文，中间人在链路上看到什么就能改什么。这类“让加密不启动”的手法统称降级攻击（downgrade）。</p>
+    <p class="prose">SSL 剥离（SSL stripping，2009 年 Moxie Marlinspike 公开的 SSLstrip）是降级攻击里最经典的一个。它的做法不是破解 TLS，而是把自己变成一个“翻译”：对客户端，它冒充服务器并用 http 应答；对真正的服务器，它自己建立一条正常的 https 连接。于是客户端与它之间是明文，它与服务器之间是加密，用户全程看到的是 http，密码、Cookie、页面内容全都以明文经过攻击者的机器。</p>
+    <p class="prose">它还有一个隐蔽的细节：服务器返回的 302 跳转里 Location 是 https://，攻击者会把它改写成 http://，甚至连页面里所有 https 链接一起改写，让用户“怎么点都留在 http 里”。用户端看起来一切正常，只是地址栏没有锁——而多数人不会去看。</p>
+    <p class="prose">所以 SSL 剥离有一个硬前提：受害者的这一次访问必须是从 http 开始的。只要从第一步就是 https，攻击者手里没有合法证书，TLS 握手就会失败，剥离无从下手。这也指出了防御的方向——想办法让浏览器“根本不给 http 机会”，这就是 HSTS。</p>
+    <p class="prose">HSTS（HTTP Strict Transport Security，HTTP 严格传输安全）是服务器通过响应头下发的一条指令：Strict-Transport-Security: max-age=31536000。用人话说：告诉浏览器“这个域名在接下来一年内只准走 https”。浏览器把它记在本地，之后所有 http 请求在离开浏览器之前就被改写成 https（开发者工具里会看到一个 307 Internal Redirect），中间人根本看不到那个明文请求，也就没有改写的机会。</p>
+    <p class="prose">三个参数要记清。max-age 是记住多少秒，单位是秒，31536000 就是 365 天。includeSubDomains 表示子域也一起管（a.lab.local、b.lab.local 都强制 https）——这条一旦开，所有子域必须都支持 https，否则立刻不可用。preload 是把你这个域名写进浏览器内置的预加载列表，解决“第一次访问就被人剥离”的问题；TOFU（trust on first use，首次使用即信任）是 HSTS 唯一的软肋：浏览器第一次访问这个域名时，如果走的是 http，它还不知道该强制 https。</p>
+    <p class="prose">HSTS 也有明确的边界，这几点必须记住。它不防本机被装了恶意根证书（那种情况下攻击者的证书是“合法”的）；它只对浏览器生效，脚本用 curl 默认压根不理 HSTS；它不会重写你已经存下的 http 书签之外的东西，首次访问的缺口只能靠 preload 补；它也挡不住服务器自己配置错误导致的降级。所以 HSTS 是“必要但不充分”的一环。</p>
+    <p class="prose">部署时有两个真实的坑。第一，nginx 的 add_header 默认只在部分状态码上生效（200、201、204、206、301、302、303、304、307、308），404、500 这类响应不会带这个头，所以必须显式加 always；否则攻击者只要请求一个不存在的路径，就能拿到一个“没有 HSTS”的 https 响应。第二，这个头只能通过 https 响应下发，写在 http 的 server 块里等于没写，浏览器按规范直接忽略。</p>
+    <p class="prose">正确的组合是四件事一起做：全站启用 https（老系统也得有方案）；http 一律 301 跳到 https；https 响应下发 HSTS，先短 max-age 试水，稳定后加长、加 includeSubDomains，最后申请 preload；Cookie 同时上 Secure 与 HttpOnly，避免明文和脚本两条泄露路径。再配合 DNSSEC 与证书监控，这条链路才算闭环。</p>
+    <p class="prose">安全边界：SSLstrip、ettercap 这类工具的演示只在自建实验网络、CTF 靶场或书面授权环境里做；对任何真实站点做中间人代理，不管有没有破解加密，都是未授权访问。</p>
+    <p class="prose">术语收一下：降级攻击是让强保护不生效；SSL 剥离是降级的具体手法；HSTS 是让浏览器自己拒绝降级的响应头；TOFU 是首次访问的信任缺口。记住一句话：加密的敌人不一定是“破解”，更常见的是“没启动”。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TLS 提供加密与身份两件事；中间人拿不到合法证书就装不下去</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>降级攻击的思路是让 TLS 根本不启动：用户敲 http、点 http 链接都能被利用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SSL 剥离不破解任何加密，而是做双向代理并把 https 改写为 http，前提是首次访问走了 http</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HSTS 通过响应头让浏览器记住“只准 https”，之后 http 请求在本地就被改写成 https（307 Internal Redirect）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>max-age 单位是秒；includeSubDomains 要求所有子域都支持 https；preload 才能补上首次访问的 TOFU 缺口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>nginx 的 add_header 必须加 always，否则 404/500 响应不带 HSTS；写在 http 的 server 块里会被浏览器忽略</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="365" data-explain="86400%20%3D%2024%20%C3%97%2060%20%C3%97%2060%EF%BC%8C%E6%89%80%E4%BB%A5%2031536000%20%E7%A7%92%E6%AD%A3%E5%A5%BD%E6%98%AF%20365%20%E5%A4%A9%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%20HSTS%20%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%86%99%E6%B3%95%E3%80%82%E8%AE%B0%E4%BD%8F%E4%B8%A4%E4%B8%AA%E6%8D%A2%E7%AE%97%EF%BC%9A%E5%8A%A0%E9%95%BF%E5%88%B0%2063072000%20%E5%B0%B1%E6%98%AF%E4%B8%A4%E5%B9%B4%EF%BC%9B%E4%B8%8A%E7%BA%BF%E5%88%9D%E6%9C%9F%E5%BB%BA%E8%AE%AE%E5%85%88%E5%86%99%20300%EF%BC%885%20%E5%88%86%E9%92%9F%EF%BC%89%E8%AF%95%E6%B0%B4%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%B8%80%E6%97%A6%E9%85%8D%E9%94%99%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%9C%A8%20max-age%20%E6%9C%9F%E9%97%B4%E4%BC%9A%E5%BC%BA%E5%88%B6%20https%EF%BC%8C%E8%AE%BF%E9%97%AE%E4%B8%8D%E4%BA%86%E7%9A%84%E7%AB%99%E8%A6%81%E7%AD%89%E8%BF%99%E4%B8%AA%E6%97%B6%E9%97%B4%E8%BF%87%E5%8E%BB%E6%89%8D%E6%81%A2%E5%A4%8D%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E5%AE%83%E5%BF%85%E9%A1%BB%E5%88%86%E9%98%B6%E6%AE%B5%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">HSTS 的 max-age 写 31536000，这是多少天？</div>
+  <pre class="ex-code"><code>awk 'BEGIN{print 31536000/86400}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一天是 86400 秒。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E6%9D%A1%E5%89%8D%E6%8F%90%E8%AE%B0%E4%BD%8F%EF%BC%8C%E9%98%B2%E5%BE%A1%E9%80%BB%E8%BE%91%E5%B0%B1%E8%87%AA%E5%8A%A8%E5%87%BA%E6%9D%A5%E4%BA%86%EF%BC%9A%E5%8F%AA%E8%A6%81%E8%83%BD%E4%BF%9D%E8%AF%81%E2%80%9C%E4%BB%BB%E4%BD%95%E4%B8%80%E6%AC%A1%E8%AE%BF%E9%97%AE%E9%83%BD%E4%B8%8D%E4%BB%8E%20http%20%E5%BC%80%E5%A7%8B%E2%80%9D%EF%BC%8C%E5%89%A5%E7%A6%BB%E5%B0%B1%E5%A4%B1%E6%95%88%E3%80%82%E5%81%9A%E6%B3%95%E5%B0%B1%E6%98%AF%E5%85%A8%E7%AB%99%20301%20%2B%20HSTS%EF%BC%9B%E8%80%8C%E9%A6%96%E6%AC%A1%E8%AE%BF%E9%97%AE%E8%BF%99%E4%B8%AA%E7%BC%BA%E5%8F%A3%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%9D%A0%20preload%20%E5%88%97%E8%A1%A8%E6%9D%A5%E8%A1%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">SSL 剥离能够成功，最关键的前提是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%89%A5%E7%A6%BB%E4%B8%8D%E7%A0%B4%E8%A7%A3%E5%8A%A0%E5%AF%86%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%AE%A9%E5%8A%A0%E5%AF%86%E4%B8%8D%E5%8F%91%E7%94%9F%E3%80%82%E4%B8%80%E6%97%A6%E9%A6%96%E6%AC%A1%E8%AE%BF%E9%97%AE%E5%B0%B1%E6%98%AF%20https%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%B2%A1%E6%9C%89%E8%AF%A5%E5%9F%9F%E5%90%8D%E7%9A%84%E5%90%88%E6%B3%95%E8%AF%81%E4%B9%A6%EF%BC%8C%E6%8F%A1%E6%89%8B%E7%9B%B4%E6%8E%A5%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>受害者这一次访问是从 http 开始的，TLS 从未建立，中间人也就不需要伪造证书</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E9%9C%80%E8%A6%81%EF%BC%9A%E6%8B%BF%E5%88%B0%E7%A7%81%E9%92%A5%E6%98%AF%E2%80%9C%E8%A7%A3%E5%AF%86%E5%B7%B2%E5%BD%95%E6%B5%81%E9%87%8F%E2%80%9D%E9%82%A3%E6%9D%A1%E8%B7%AF%E5%AD%90%EF%BC%8C%E8%80%8C%E5%89%A5%E7%A6%BB%E8%BF%9E%E8%A7%A3%E5%AF%86%E9%83%BD%E4%B8%8D%E7%94%A8%E5%81%9A%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E8%AE%A9%E6%98%8E%E6%96%87%E8%87%AA%E5%B7%B1%E9%80%81%E4%B8%8A%E6%9D%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者必须先拿到服务器的私钥</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%81%E4%B9%A6%E8%BF%87%E6%9C%9F%E5%8F%AA%E4%BC%9A%E8%AE%A9%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8A%A5%E8%AD%A6%EF%BC%8C%E5%8F%8D%E8%80%8C%E6%9B%B4%E5%AE%B9%E6%98%93%E8%A2%AB%E7%94%A8%E6%88%B7%E5%AF%9F%E8%A7%89%EF%BC%9B%E5%89%A5%E7%A6%BB%E6%81%B0%E6%81%B0%E8%BF%BD%E6%B1%82%E2%80%9C%E4%B8%80%E5%88%87%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%AD%A3%E5%B8%B8%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>服务器的证书必须已经过期</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8E%E9%98%B2%E7%81%AB%E5%A2%99%E6%97%A0%E5%85%B3%EF%BC%9A%E5%89%A5%E7%A6%BB%E5%8F%91%E7%94%9F%E5%9C%A8%E9%93%BE%E8%B7%AF%E4%B8%AD%E9%97%B4%EF%BC%8C%E5%8F%97%E5%AE%B3%E8%80%85%E6%9C%AC%E6%9C%BA%E7%AD%96%E7%95%A5%E6%94%B9%E4%B8%8D%E6%94%B9%E5%8F%98%E8%BF%99%E4%B8%AA%E7%BB%93%E6%9E%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>受害者必须关闭防火墙</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22includeSubDomains%22%2C%22includesubdomains%22%5D" data-explain="includeSubDomains%20%E8%AE%A9%20a.lab.local%E3%80%81mail.lab.local%20%E8%BF%99%E4%BA%9B%E5%AD%90%E5%9F%9F%E4%B8%80%E5%B9%B6%E5%BC%BA%E5%88%B6%20https%E3%80%82%E5%AE%83%E8%83%BD%E6%8C%A1%E4%BD%8F%E2%80%9C%E6%94%BB%E5%87%BB%E8%80%85%E6%8A%8A%E4%BD%A0%E5%BC%95%E5%88%B0%E6%9F%90%E4%B8%AA%E5%8F%AA%E6%94%AF%E6%8C%81%20http%20%E7%9A%84%E8%80%81%E5%AD%90%E5%9F%9F%E2%80%9D%E8%BF%99%E6%9D%A1%E8%B7%AF%EF%BC%8C%E4%BD%86%E4%BB%A3%E4%BB%B7%E5%BE%88%E7%A1%AC%EF%BC%9A%E5%8F%AA%E8%A6%81%E6%9C%89%E4%B8%80%E4%B8%AA%E5%AD%90%E5%9F%9F%E4%B8%8D%E6%94%AF%E6%8C%81%20https%EF%BC%88%E8%80%81%E6%97%A7%E5%86%85%E7%BD%91%E7%B3%BB%E7%BB%9F%E3%80%81%E6%B5%8B%E8%AF%95%E7%8E%AF%E5%A2%83%E3%80%81%E5%8F%AA%E5%81%9A%20http%20%E7%9A%84%E7%9B%91%E6%8E%A7%E9%9D%A2%E6%9D%BF%EF%BC%89%EF%BC%8C%E5%AE%83%E7%AB%8B%E5%88%BB%E4%B8%8D%E5%8F%AF%E7%94%A8%EF%BC%8C%E8%80%8C%E4%B8%94%E7%94%A8%E6%88%B7%E5%9C%A8%20max-age%20%E5%86%85%E8%BF%98%E6%94%B9%E4%B8%8D%E5%9B%9E%E6%9D%A5%E3%80%82%E6%89%80%E4%BB%A5%E5%AE%83%E5%BF%85%E9%A1%BB%E6%94%BE%E5%9C%A8%E7%AC%AC%E4%BA%8C%E9%98%B6%E6%AE%B5%EF%BC%8C%E5%85%88%E7%A1%AE%E8%AE%A4%E5%85%A8%E9%87%8F%E5%AD%90%E5%9F%9F%E9%83%BD%E6%94%AF%E6%8C%81%20https%20%E5%86%8D%E5%8A%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想连所有子域一起强制 https，横线处填 HSTS 里的那个指令。</div>
+  <pre class="ex-code"><code>add_header Strict-Transport-Security &quot;max-age=31536000; ____; preload&quot; always;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三段式驼峰写法，意思是“包含子域”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="nginx%20%E7%9A%84%20add_header%20%E9%BB%98%E8%AE%A4%E5%8F%AA%E5%AF%B9%E4%B8%80%E9%83%A8%E5%88%86%E7%8A%B6%E6%80%81%E7%A0%81%E7%94%9F%E6%95%88%EF%BC%88200%E3%80%81201%E3%80%81204%E3%80%81206%E3%80%81301%E3%80%81302%E3%80%81303%E3%80%81304%E3%80%81307%E3%80%81308%EF%BC%89%EF%BC%8C404%E3%80%81500%20%E8%BF%99%E7%B1%BB%E5%93%8D%E5%BA%94%E4%B8%8D%E5%B8%A6%E8%BF%99%E4%B8%AA%E5%A4%B4%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E8%AF%B7%E6%B1%82%E4%B8%80%E4%B8%AA%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%B0%B1%E8%83%BD%E6%8B%BF%E5%88%B0%E4%B8%80%E4%B8%AA%E2%80%9C%E6%B2%A1%E6%9C%89%20HSTS%E2%80%9D%E7%9A%84%20https%20%E5%93%8D%E5%BA%94%E2%80%94%E2%80%94%E5%A6%82%E6%9E%9C%E8%BF%99%E6%AD%A3%E5%A5%BD%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AF%B9%E8%BF%99%E4%B8%AA%E5%9F%9F%E5%90%8D%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AC%A1%20https%20%E8%AE%BF%E9%97%AE%EF%BC%8C%E5%B0%B1%E6%B2%A1%E8%83%BD%E6%8A%8A%E5%AE%83%E9%92%89%E4%BD%8F%E3%80%82%E5%8A%A0%E4%B8%8A%20always%20%E8%A1%A8%E7%A4%BA%E2%80%9C%E4%B8%8D%E8%AE%BA%E7%8A%B6%E6%80%81%E7%A0%81%E9%83%BD%E5%B8%A6%E2%80%9D%EF%BC%8C%E8%BF%99%E6%89%8D%E6%98%AF%20HSTS%20%E8%AF%A5%E6%9C%89%E7%9A%84%E5%86%99%E6%B3%95%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E5%8F%A5%EF%BC%9A%E8%BF%99%E4%B8%AA%E5%A4%B4%E5%BF%85%E9%A1%BB%E5%86%99%E5%9C%A8%20listen%20443%20%E7%9A%84%20server%20%E5%9D%97%E9%87%8C%EF%BC%8C%E5%86%99%E5%9C%A8%2080%20%E7%9A%84%E5%9D%97%E9%87%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E6%8C%89%E8%A7%84%E8%8C%83%E5%BF%BD%E7%95%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">已经给站点加了 HSTS，但请求一个不存在的路径时响应里没有这个头，请改好它。</div>
+  <pre class="ex-code"><code>server {
+    listen 443 ssl;
+    server_name lab.local;
+    add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains&quot;;
+    location /missing { return 404; }
+}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>server {
+    listen 443 ssl;
+    server_name lab.local;
+    add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains&quot; always;
+    location /missing { return 404; }
+}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="HSTS%20%E7%9A%84%E6%9C%AC%E8%B4%A8%E6%98%AF%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%AE%B0%E4%BD%8F%E4%BA%86%E4%B8%80%E6%9D%A1%E8%A7%84%E5%88%99%E2%80%9D%EF%BC%8C%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%AE%BF%E9%97%AE%E6%97%B6%E5%AE%83%E8%BF%98%E6%B2%A1%E8%AE%B0%E4%BD%8F%E3%80%82preload%20%E6%8A%8A%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E6%8F%90%E5%89%8D%E7%83%A7%E8%BF%9B%E6%B5%8F%E8%A7%88%E5%99%A8%EF%BC%8C%E4%BA%8E%E6%98%AF%E9%A6%96%E6%AC%A1%E8%AE%BF%E9%97%AE%E4%B9%9F%E5%AE%89%E5%85%A8%E3%80%82%E4%BB%A3%E4%BB%B7%E6%98%AF%E6%92%A4%E9%94%80%E6%9E%81%E6%85%A2%EF%BC%88%E8%A6%81%E4%BB%8E%E5%88%97%E8%A1%A8%E7%A7%BB%E9%99%A4%E5%B9%B6%E7%AD%89%E6%B5%8F%E8%A7%88%E5%99%A8%E7%89%88%E6%9C%AC%E6%9B%B4%E6%96%B0%E3%80%81%E6%97%A7%E7%89%88%E6%9C%AC%E9%87%8C%E7%9A%84%E8%AE%B0%E5%BD%95%E8%BF%87%E6%9C%9F%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E6%98%AF%E6%9C%80%E5%90%8E%E4%B8%80%E9%98%B6%E6%AE%B5%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%AC%AC%E4%B8%80%E5%A4%A9%E5%B0%B1%E8%AF%A5%E5%81%9A%E7%9A%84%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">HSTS preload 主要补的是哪个缺口？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E5%B0%B1%E6%98%AF%20TOFU%20%E7%BC%BA%E5%8F%A3%E3%80%82preload%20%E6%8A%8A%E5%9F%9F%E5%90%8D%E9%A2%84%E5%85%88%E5%86%99%E8%BF%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E5%86%85%E7%BD%AE%E5%88%97%E8%A1%A8%EF%BC%8C%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%AE%BF%E9%97%AE%E5%B0%B1%E5%B7%B2%E7%BB%8F%E5%BC%BA%E5%88%B6%20https%E3%80%82">
+        <span class="k">A</span>
+        <span>浏览器第一次访问这个域名时还不知道该强制 https，这次请求仍可能被剥离</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%81%E4%B9%A6%E5%85%8D%E8%B4%B9%E9%9D%A0%E7%9A%84%E6%98%AF%20Let's%20Encrypt%20%E8%BF%99%E7%B1%BB%20CA%EF%BC%8Cpreload%20%E4%B8%8E%E8%AF%81%E4%B9%A6%E7%AD%BE%E5%8F%91%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>让证书变成免费，从而人人都能上 https</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E4%B8%8D%E5%9C%A8%E5%90%8C%E4%B8%80%E5%B1%82%EF%BC%9Apreload%20%E5%8F%AA%E5%9C%A8%E5%90%8D%E5%AD%97%E8%A7%A3%E6%9E%90%E5%AE%8C%E6%88%90%E5%90%8E%E8%B5%B7%E4%BD%9C%E7%94%A8%EF%BC%8C%E7%AE%A1%E4%B8%8D%E4%BA%86%E2%80%9C%E5%90%8D%E5%AD%97%E8%A2%AB%E6%8C%87%E9%94%99%E2%80%9D%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>替代 DNSSEC，防止域名被解析到错误地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A2%AB%E5%85%A5%E4%BE%B5%E6%97%B6%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%94%B9%E4%B8%8B%E5%8F%91%E7%9A%84%E5%A4%B4%E4%B8%8E%E5%86%85%E5%AE%B9%EF%BC%8CHSTS%20%E6%97%A0%E8%83%BD%E4%B8%BA%E5%8A%9B%E3%80%82">
+        <span class="k">D</span>
+        <span>阻止服务器本身被入侵后篡改页面</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0" data-explain="%E8%BF%99%E4%BB%BD%E5%93%8D%E5%BA%94%E9%87%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E5%A4%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%200%E3%80%82%E7%9C%9F%E6%AD%A3%E5%80%BC%E5%BE%97%E8%AE%B0%E4%BD%8F%E7%9A%84%E6%98%AF%E5%AE%83%E8%83%8C%E5%90%8E%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%9AHSTS%20%E5%8F%AA%E8%83%BD%E9%80%9A%E8%BF%87%20https%20%E5%93%8D%E5%BA%94%E4%B8%8B%E5%8F%91%EF%BC%8C%E6%98%8E%E6%96%87%20http%20%E5%93%8D%E5%BA%94%E9%87%8C%E5%87%BA%E7%8E%B0%E7%9A%84%20Strict-Transport-Security%20%E4%BC%9A%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8C%89%E8%A7%84%E8%8C%83%E7%9B%B4%E6%8E%A5%E5%BF%BD%E7%95%A5%E3%80%82%E6%89%80%E4%BB%A5%E2%80%9C%E5%9C%A8%2080%20%E7%AB%AF%E5%8F%A3%E9%82%A3%E4%B8%AA%20server%20%E5%9D%97%E9%87%8C%E5%8A%A0%E4%B8%8A%20HSTS%E2%80%9D%E6%98%AF%E6%97%A0%E6%95%88%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%BE%88%E5%A4%9A%E4%BA%BA%E6%94%B9%E4%BA%86%E6%B2%A1%E6%95%88%E6%9E%9C%E5%B0%B1%E6%98%AF%E6%A0%BD%E5%9C%A8%E8%BF%99%E9%87%8C%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%B0%B8%E8%BF%9C%E6%98%AF%EF%BC%9A%E5%85%88%E8%AE%A9%20301%20%E6%8A%8A%E7%94%A8%E6%88%B7%E9%80%81%E8%BF%9B%20https%EF%BC%8C%E5%86%8D%E7%94%B1%20https%20%E7%9A%84%E5%93%8D%E5%BA%94%E6%8A%8A%E5%A4%B4%E4%B8%8B%E5%8F%91%E4%B8%8B%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本最后一行打印的数字是几？</div>
+  <pre class="ex-code"><code>printf 'HTTP/1.1 301 Moved Permanently\r\nLocation: https://lab.local/\r\n\r\n' &gt; resp.txt
+grep -ci 'strict-transport-security' resp.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先看这个响应是明文 http 还是 https 的——文件里只有状态行和 Location。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>公共 WiFi 风险：同一张网里的人能看到什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># 1) 看周围热点的加密方式: SECURITY 显示 -- 就是开放网络(没有链路加密)
+nmcli -f SSID,SECURITY dev wifi list
+
+# 2) 在自己搭的实验热点上, 看明文 http 里能抓到什么
+#    仅限自有实验热点, 不要在公共场所抓别人的包
+sudo timeout 5 tcpdump -i wlan0 -nn -c 5 'tcp port 80'
+
+# 3) 明文 http 的请求体在网络上就是可见的一行字
+printf 'POST /login HTTP/1.1\r\nHost: mail.lab.local\r\n\r\nuser=zhang&amp;pass=123456\r\n' &gt; req.txt
+grep -c 'pass=123456' req.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>SSID              SECURITY
+Office-5G         WPA2
+Cafe-Free         --
+Lab-Open          --
+12:30:08.771204 IP 192.168.56.30.51234 &gt; 192.168.56.20.80: Flags [P.], seq 1:120, ack 1, win 502, length 119
+12:30:08.771903 IP 192.168.56.20.80 &gt; 192.168.56.30.51234: Flags [P.], seq 1:251, ack 120, win 501, length 250
+1</code></div>
+  </div></div>
+  
+  <p class="prose">咖啡馆、机场、酒店的热点是最容易被低估的攻击面，因为它同时满足三个条件：你信任它（以为只是上网）、你和陌生人同处一个二层网络、你不设防（赶时间、要登录、要发文件）。这一节把风险拆成几类，每类都说清“靠什么成立、怎么减少暴露”。</p>
+    <p class="prose">第一类是开放网络没有链路加密。开放（Open）或带强制门户（captive portal，就是那个先弹个页面要你点同意、看广告、输房间号的登录页）的网络，空口上没有 WPA2/WPA3 那种加密，同一热点下的人只要在监听模式，就能看到广播与泛洪的单播。企业级 AP 常开客户端隔离（client isolation），小店和家庭路由器绝大多数不开。</p>
+    <p class="prose">第二类是双面恶魔（evil twin）：攻击者开一个和你目标热点同名的 AP（甚至同一 SSID、更强信号），你的设备自动连上去。此后你所有的流量都先经过他。这类手法特别依赖“设备会自动连接以前连过的同名网络”这个便利特性。</p>
+    <p class="prose">第三类是热点设备本身在动你的流量：强制门户必须劫持 DNS 或 http 才能把你导向登录页，这本身已经证明“这张网的中间设备能改你的请求”；有些场所还会插入广告、替换证书错误页。你没法审计它，也就没法信任它。</p>
+    <p class="prose">第四类常被忽略：即使有 WPA2，用的是共享密码时，同网段内的设备之间往往仍然可达；WPA2 的握手过程也曾被 KRACK 这类漏洞影响过（修补靠终端与 AP 双方更新）。企业环境用 802.1X（每人有独立凭据、双向认证证书）就是为了避开“一个密码人人知道”的问题。</p>
+    <p class="prose">然后是明文协议的清单，记住这些在公共网络上等于广播：HTTP、FTP、Telnet、明文 SMTP/POP3/IMAP、DNS（未加密时，别人能看你查了什么）、SNMP v1/v2。它们的共同点是——内容不加密，或者身份不验证。你在这种网络上用其中任何一个，就是在向同网段的人展示内容。</p>
+    <p class="prose">正确姿势按优先级排：能不用公共 WiFi 就不用，手机热点或蜂窝网络是更可信的路径；必须用时，先连公司 VPN（虚拟专用网络，在你和公司之间建立一条加密隧道，同时完成身份认证）再访问任何内部系统；只在与站点建立 HTTPS 且证书校验通过的前提下输入凭据；关掉“自动连接开放网络”；关掉文件共享、隔空投送一类的局域网发现功能；系统更新、大文件备份留到可信网络再做。</p>
+    <p class="prose">企业侧的防护和终端侧不一样：强制“不连 VPN 就进不了内网”，把信任从“连上了网”改成“认证过了”；无线认证用 802.1X + EAP-TLS（服务器和客户端都用证书互验），伪造 AP 拿不到企业 CA 签的服务器证书，客户端在认证阶段就会拒绝，这是防双面恶魔最硬的一招；AP 上开客户端隔离；有条件上 WPA3 或 OWE（ opportunistic wireless encryption，开放网络上的机会性加密）。</p>
+    <p class="prose">回到本课的主线：即使前面所有防护都没做到，只要站点侧坚持 HTTPS + HSTS + 严格校验证书，公共 WiFi 上的中间人也只能看到“你在和谁通信、通信量多大”，拿不到内容、改不了内容。这就是“加密是最后一道兜底”的实际含义。</p>
+    <p class="prose">安全边界：本节所有抓包、伪造热点、连别人的网络的演示，仅限自己的实验环境、CTF 靶场或书面明确授权的环境——具体就是自己搭的实验热点（自己的路由器或虚拟机 AP）。在真实公共场所抓别人的流量、开同名热点，在几乎所有司法辖区都属违法，不要以“学习”为理由尝试。</p>
+    <p class="prose">术语收一下：强制门户是先登录再上网的拦截页；双面恶魔是同名伪造 AP；客户端隔离是 AP 禁止客户端互访；802.1X 是端口级身份认证框架。记住一句话：公共网络的默认状态是“不可信”，你的防护要靠自己和站点两侧同时成立。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>公共 WiFi 同时具备“你信任它、你与陌生人同网段、你赶时间不设防”三个条件，风险被放大</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>开放网络没有链路加密；很多 SOHO 路由器不开客户端隔离，同网段可见彼此流量</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>双面恶魔靠同名 SSID 与设备自动连接生效；强制门户本身已证明这张网能改你的请求</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>明文协议清单：HTTP、FTP、Telnet、明文邮件、未加密 DNS、SNMP v1/v2</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>终端侧优先用手机热点或先连 VPN；关自动连接、关局域网发现；只在 HTTPS 下输凭据</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>企业侧靠强制 VPN + 802.1X/EAP-TLS 双向证书认证 + 客户端隔离；伪造 AP 拿不到企业 CA 的服务器证书</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="Cafe-Free%20%E5%92%8C%20Lab-Open%20%E4%B8%A4%E6%9D%A1%E7%9A%84%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%AD%97%E6%AE%B5%E6%98%AF%20--%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E7%94%A8%20--%20%E5%88%A4%E6%96%AD%E6%AF%94%E7%9C%8B%E5%90%8D%E5%AD%97%E9%9D%A0%E8%B0%B1%E5%BE%97%E5%A4%9A%EF%BC%9A%E5%90%8D%E5%8F%AB%20Guest-Secure%20%E7%9A%84%E7%83%AD%E7%82%B9%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E5%BC%80%E6%94%BE%E7%9A%84%EF%BC%8C%E5%90%8D%E5%AD%97%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E9%9A%8F%E6%84%8F%E8%B5%B7%E7%9A%84%EF%BC%8C%E5%8A%A0%E5%AF%86%E6%96%B9%E5%BC%8F%E6%89%8D%E6%98%AF%E5%8D%8F%E8%AE%AE%E4%BA%8B%E5%AE%9E%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E4%B9%9F%E8%A6%81%E5%B0%8F%E5%BF%83%EF%BC%9ASECURITY%20%E6%98%BE%E7%A4%BA%20WPA2%20%E5%8F%AA%E8%AF%B4%E6%98%8E%E7%A9%BA%E5%8F%A3%E5%8A%A0%E5%AF%86%E4%BA%86%EF%BC%8C%E5%90%8C%E7%BD%91%E6%AE%B5%E6%98%AF%E5%90%A6%E4%BA%92%E7%9B%B8%E5%8F%AF%E8%A7%81%E8%BF%98%E5%8F%96%E5%86%B3%E4%BA%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%9A%94%E7%A6%BB%EF%BC%8C%E9%82%A3%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%BC%80%E5%85%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份热点清单里有几个是没有链路加密的开放网络？最后一行打印的数字是几？</div>
+  <pre class="ex-code"><code>cat &gt; wifi.txt &lt;&lt;'EOF'
+Office-5G:WPA2
+Cafe-Free:--
+Lab-Open:--
+Guest:WPA2
+EOF
+awk -F':' '$2==&quot;--&quot;' wifi.txt | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>SECURITY 列显示 -- 表示开放网络；-F':' 按冒号切字段，第二条字段就是加密方式。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9C%A8%E4%B8%8D%E5%8F%AF%E4%BF%A1%E7%BD%91%E7%BB%9C%E4%B8%8A%EF%BC%8C%E5%88%A4%E6%96%AD%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E8%83%BD%E4%B8%8D%E8%83%BD%E4%B8%8D%E8%BF%9E%EF%BC%88%E7%83%AD%E7%82%B9%2F%E8%9C%82%E7%AA%9D%EF%BC%89%E2%86%92%20%E8%83%BD%E4%B8%8D%E8%83%BD%E6%95%B4%E6%AE%B5%E5%8A%A0%E5%AF%86%EF%BC%88VPN%EF%BC%89%E2%86%92%20%E8%87%B3%E5%B0%91%E4%BF%9D%E8%AF%81%E5%BA%94%E7%94%A8%E5%B1%82%E5%8A%A0%E5%AF%86%EF%BC%88HTTPS%20%2B%20%E8%AF%81%E4%B9%A6%E6%A0%A1%E9%AA%8C%EF%BC%89%E3%80%82%E9%9A%90%E8%BA%AB%E6%A8%A1%E5%BC%8F%E3%80%81%E5%BC%BA%E5%AF%86%E7%A0%81%E3%80%81%E5%85%B3%E9%98%B2%E7%81%AB%E5%A2%99%E9%83%BD%E4%B8%8D%E8%A7%A3%E5%86%B3%E2%80%9C%E5%90%8C%E7%BD%91%E6%AE%B5%E6%9C%89%E4%BA%BA%E8%83%BD%E7%9C%8B%E2%80%9D%E8%BF%99%E4%B8%AA%E5%89%8D%E6%8F%90%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在咖啡馆必须登录公司内网系统，下面哪个做法最稳？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AVPN%20%E6%8A%8A%E6%95%B4%E6%AE%B5%E6%B5%81%E9%87%8F%E5%8C%85%E8%BF%9B%E5%8A%A0%E5%AF%86%E9%9A%A7%E9%81%93%E5%B9%B6%E5%AE%8C%E6%88%90%E8%BA%AB%E4%BB%BD%E8%AE%A4%E8%AF%81%EF%BC%8C%E7%83%AD%E7%82%B9%E6%96%B9%E5%8F%AA%E8%83%BD%E7%9C%8B%E5%88%B0%E2%80%9C%E4%BD%A0%E5%9C%A8%E5%92%8C%E5%85%AC%E5%8F%B8%E9%80%9A%E4%BF%A1%E2%80%9D%EF%BC%8C%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%86%85%E5%AE%B9%E3%80%81%E4%B9%9F%E6%97%A0%E6%B3%95%E6%94%B9%E5%86%99%E8%AF%B7%E6%B1%82%E3%80%82">
+        <span class="k">A</span>
+        <span>先连上公司 VPN（或直接改用手机热点），确认流量走加密隧道之后再登录</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9A%90%E8%BA%AB%E6%A8%A1%E5%BC%8F%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%9C%A8%E6%9C%AC%E6%9C%BA%E7%95%99%E5%8E%86%E5%8F%B2%E4%B8%8E%20Cookie%EF%BC%8C%E5%AF%B9%E9%93%BE%E8%B7%AF%E4%B8%8A%E7%9A%84%E5%97%85%E6%8E%A2%E5%92%8C%E4%B8%AD%E9%97%B4%E4%BA%BA%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%8A%B5%E5%BE%A1%E4%BD%9C%E7%94%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>打开浏览器的隐身模式再登录</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BD%A0%E6%94%B9%E4%B8%8D%E4%BA%86%E8%BF%99%E5%AE%B6%E5%BA%97%E7%9A%84%E5%AF%86%E7%A0%81%EF%BC%9B%E8%80%8C%E4%B8%94%E5%85%B1%E4%BA%AB%E5%AF%86%E7%A0%81%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E9%97%AE%E9%A2%98%E6%89%80%E5%9C%A8%EF%BC%8C%E5%BC%BA%E5%AF%86%E7%A0%81%E4%B9%9F%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%88%AB%E4%BA%BA%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%90%8C%E7%BD%91%E6%AE%B5%E6%B5%81%E9%87%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>先把 Wi-Fi 密码改成强密码再连</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B9%E5%90%91%E7%9B%B8%E5%8F%8D%EF%BC%9A%E6%9C%AC%E6%9C%BA%E9%98%B2%E7%81%AB%E5%A2%99%E6%98%AF%E6%9C%80%E5%90%8E%E4%B8%80%E9%81%93%E6%9C%AC%E5%9C%B0%E9%98%B2%E7%BA%BF%EF%BC%8C%E4%B8%BA%E4%BA%86%E8%BF%9E%E9%80%9A%E6%80%A7%E5%85%B3%E6%8E%89%E5%AE%83%E5%8F%AA%E4%BC%9A%E6%89%A9%E5%A4%A7%E6%9A%B4%E9%9C%B2%E9%9D%A2%E3%80%82">
+        <span class="k">D</span>
+        <span>临时关掉防火墙，让连接更顺畅</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22SECURITY%22%2C%22security%22%5D" data-explain="nmcli%20%E7%9A%84%20-f%20%E7%94%A8%E6%9D%A5%E9%80%89%E5%AD%97%E6%AE%B5%EF%BC%8CSECURITY%20%E5%88%97%E7%9B%B4%E6%8E%A5%E5%91%8A%E8%AF%89%E4%BD%A0%E7%A9%BA%E5%8F%A3%E5%8A%A0%E5%AF%86%E6%96%B9%E5%BC%8F%EF%BC%8C%E6%AF%94%20SSID%20%E5%90%8D%E5%AD%97%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E2%80%94%E2%80%94SSID%20%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E9%9A%8F%E4%BE%BF%E8%B5%B7%E7%9A%84%EF%BC%8C%E5%8D%8F%E8%AE%AE%E4%BA%8B%E5%AE%9E%E4%B8%8D%E8%83%BD%E3%80%82%E5%90%8C%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E9%87%8C%E5%8A%A0%20BSSID%20%E8%BF%98%E8%83%BD%E7%9C%8B%E5%88%B0%20AP%20%E7%9A%84%20MAC%EF%BC%8C%E7%94%A8%E6%9D%A5%E5%8C%BA%E5%88%86%E2%80%9C%E5%90%8C%E5%90%8D%E4%BD%86%E4%B8%8D%E5%90%8C%E8%AE%BE%E5%A4%87%E2%80%9D%E7%9A%84%E4%B8%A4%E4%B8%AA%E7%83%AD%E7%82%B9%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E8%AF%86%E5%88%AB%E5%8F%8C%E9%9D%A2%E6%81%B6%E9%AD%94%E7%9A%84%E5%85%A5%E5%8F%A3%EF%BC%9A%E5%90%8C%E5%90%8D%E3%80%81%E4%B8%8D%E5%90%8C%20BSSID%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想只看热点的加密方式，判断哪些是开放网络，横线处填 nmcli 的列名。</div>
+  <pre class="ex-code"><code>nmcli -f SSID,____ dev wifi list</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这一列输出 WPA1/WPA2/WPA3，开放网络显示 --。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%91%BD%E4%BB%A4%E8%B8%A9%E4%BA%86%E4%B8%A4%E4%B8%AA%E5%9D%91%EF%BC%8C%E8%80%8C%E4%B8%94%E6%AD%A3%E5%A5%BD%E6%98%AF%E4%B8%AD%E9%97%B4%E4%BA%BA%E6%9C%80%E6%83%B3%E8%A6%81%E7%9A%84%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9Ahttp%20%E8%AE%A9%E5%86%85%E5%AE%B9%E6%98%8E%E6%96%87%E4%BC%A0%E8%BE%93%EF%BC%9B-k%EF%BC%88--insecure%EF%BC%89%E5%85%B3%E6%8E%89%E8%AF%81%E4%B9%A6%E6%A0%A1%E9%AA%8C%EF%BC%8C%E6%8A%8A%E2%80%9C%E4%BC%AA%E9%80%A0%E8%AF%81%E4%B9%A6%E2%80%9D%E8%BF%99%E9%81%93%E6%9C%80%E7%A1%AC%E7%9A%84%E5%85%B3%E5%8D%A1%E4%B8%BB%E5%8A%A8%E6%8B%86%E6%8E%89%E3%80%82%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E6%98%AF%20https%20%E5%8A%A0%E9%BB%98%E8%AE%A4%E7%9A%84%E4%B8%A5%E6%A0%BC%E6%A0%A1%E9%AA%8C%EF%BC%88%E8%B5%B0%E7%B3%BB%E7%BB%9F%20CA%EF%BC%89%EF%BC%8C%E5%86%8D%E7%94%A8%20--proto%20'%3Dhttps'%20%E9%99%90%E5%88%B6%E5%8D%8F%E8%AE%AE%E2%80%94%E2%80%94%E5%9B%A0%E4%B8%BA%20curl%20%E9%BB%98%E8%AE%A4%E4%BC%9A%E8%B7%9F%E9%9A%8F%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%88%96%E8%A2%AB%E6%94%B9%E5%86%99%E8%BF%87%E7%9A%84%20301%20%E5%AE%8C%E5%85%A8%E5%8F%AF%E4%BB%A5%E6%8A%8A%E8%AF%B7%E6%B1%82%E5%BC%95%E5%9B%9E%20http%EF%BC%8C%E8%BF%99%E4%B8%80%E9%A1%B9%E5%B0%B1%E6%98%AF%E9%98%B2%E9%99%8D%E7%BA%A7%E7%9A%84%E5%BC%80%E5%85%B3%E3%80%82%E5%89%8D%E6%8F%90%E5%BD%93%E7%84%B6%E6%98%AF%E5%B7%B2%E7%BB%8F%E8%BF%9E%E4%B8%8A%20VPN%20%E6%88%96%E6%94%B9%E7%94%A8%E6%89%8B%E6%9C%BA%E7%83%AD%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在咖啡馆热点上要登录内网系统，这段命令为了少报错关掉了证书校验、还走了明文，请改好它。</div>
+  <pre class="ex-code"><code># 在咖啡馆热点上登录内网系统, 为了少报错关掉证书校验
+curl -k http://mail.lab.local/login -d 'user=zhang&amp;pass=***'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 先连上公司 VPN, 再走 HTTPS, 并且必须校验证书(不要 -k)
+# --proto '=https' 保证不会被 301 降级回 http
+curl --fail --proto '=https' https://mail.lab.local/login -d 'user=zhang&amp;pass=***'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%B2%E4%BC%AA%E9%80%A0%E7%9A%84%E5%85%B3%E9%94%AE%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B9%9F%E8%AE%A4%E8%AF%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E2%80%9D%E3%80%82%E6%99%AE%E9%80%9A%20WPA2-PSK%20%E5%8F%AA%E6%9C%89%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%90%91%20AP%20%E8%AF%81%E6%98%8E%E8%87%AA%E5%B7%B1%EF%BC%88%E8%BE%93%E5%AF%B9%E5%AF%86%E7%A0%81%EF%BC%89%EF%BC%8CAP%20%E5%B9%B6%E4%B8%8D%E9%9C%80%E8%A6%81%E5%90%91%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%81%E6%98%8E%E8%BA%AB%E4%BB%BD%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B0%81%E9%83%BD%E8%83%BD%E5%81%87%E6%89%AE%EF%BC%9BEAP-TLS%20%E6%8A%8A%E8%BF%99%E6%9D%A1%E8%A1%A5%E4%B8%8A%EF%BC%8C%E9%9D%A0%E7%9A%84%E6%98%AF%E4%BC%81%E4%B8%9A%E8%87%AA%E5%B7%B1%E7%9A%84%20CA%20%E7%BB%99%E8%AE%A4%E8%AF%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%AD%BE%E8%AF%81%E4%B9%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么企业无线用 802.1X + EAP-TLS 能挡住双面恶魔（同名伪造 AP）？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AEAP-TLS%20%E6%98%AF%E5%8F%8C%E5%90%91%E8%AE%A4%E8%AF%81%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B9%9F%E9%AA%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%82%E4%BC%AA%E9%80%A0%20AP%20%E6%B2%A1%E6%9C%89%E5%90%88%E6%B3%95%E8%AF%81%E4%B9%A6%EF%BC%8C%E8%BF%9E%E6%8E%A5%E5%9C%A8%E6%A0%A1%E9%AA%8C%E9%82%A3%E4%B8%80%E6%AD%A5%E5%B0%B1%E8%A2%AB%E6%8B%92%EF%BC%8C%E6%A0%B9%E6%9C%AC%E8%BF%9B%E4%B8%8D%E5%88%B0%E5%88%86%E9%85%8D%E5%9C%B0%E5%9D%80%E3%80%81%E4%BC%A0%E8%BE%93%E6%95%B0%E6%8D%AE%E7%9A%84%E9%98%B6%E6%AE%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>客户端会验证 AP 背后的认证服务器证书，伪造者拿不到企业 CA 签发的证书，认证阶段就失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%8B%E5%AE%9E%E7%9B%B8%E5%8F%8D%EF%BC%9ASSID%20%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E8%B0%81%E9%83%BD%E8%83%BD%E5%B9%BF%E6%92%AD%E5%90%8C%E5%90%8D%E7%83%AD%E7%82%B9%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%20evil%20twin%20%E7%9A%84%E6%88%90%E7%AB%8B%E6%9D%A1%E4%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 SSID 名字在协议层不能重复，伪造的同名热点无法广播</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E7%A1%AE%E5%AE%9E%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%BD%86%E5%8F%AA%E5%8A%A0%E5%AF%86%E2%80%9C%E8%BF%9E%E4%B8%8A%E4%B9%8B%E5%90%8E%E2%80%9D%E7%9A%84%E6%B5%81%E9%87%8F%EF%BC%9B%E8%83%BD%E9%AA%97%E4%BD%A0%E8%BF%9E%E4%B8%8A%E5%8E%BB%E5%B0%B1%E5%B7%B2%E7%BB%8F%E8%B5%A2%E4%BA%86%EF%BC%8C%E5%8A%A0%E5%AF%86%E4%B8%8E%E5%90%A6%E4%B8%8D%E6%98%AF%E8%BF%99%E9%87%8C%E7%9A%84%E9%98%B2%E7%BA%BF%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 802.1X 会给流量加密，所以伪造热点无法解密</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9A%90%E8%97%8F%20SSID%20%E4%B8%8D%E6%98%AF%20EAP-TLS%20%E7%9A%84%E5%8A%9F%E8%83%BD%EF%BC%8C%E8%80%8C%E4%B8%94%E9%9A%90%E8%97%8F%20SSID%20%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E5%8F%91%E7%8E%B0%EF%BC%88%E8%AE%BE%E5%A4%87%E4%BB%8D%E4%BC%9A%E4%B8%BB%E5%8A%A8%E6%8E%A2%E6%B5%8B%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%9E%84%E6%88%90%E9%98%B2%E6%8A%A4%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 EAP-TLS 会把 SSID 隐藏起来，攻击者不知道该仿冒谁</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E8%AF%B7%E6%B1%82%E4%BD%93%E9%82%A3%E4%B8%80%E8%A1%8C%E5%90%AB%20pass%3D123456%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%201%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%83%E4%B9%A0%E8%A6%81%E8%AF%B4%E6%98%8E%E7%9A%84%E4%BA%8B%E5%AE%9E%E5%BE%88%E7%9B%B4%E7%99%BD%EF%BC%9A%E6%98%8E%E6%96%87%20HTTP%20%E9%87%8C%EF%BC%8C%E8%B4%A6%E5%8F%B7%E5%AF%86%E7%A0%81%E5%9C%A8%E7%BD%91%E7%BB%9C%E4%B8%8A%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%B2%E5%8F%AF%E8%AF%BB%E5%AD%97%E7%AC%A6%EF%BC%8C%E6%8A%93%E5%8C%85%E5%B7%A5%E5%85%B7%E6%90%9C%E5%85%B3%E9%94%AE%E5%AD%97%E5%B0%B1%E8%83%BD%E6%8D%9E%E5%87%BA%E6%9D%A5%E3%80%82%E6%8D%A2%E6%88%90%20HTTPS%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%90%8C%E6%A0%B7%E7%9A%84%E8%AF%B7%E6%B1%82%E4%BD%93%E5%9C%A8%E9%93%BE%E8%B7%AF%E4%B8%8A%E6%98%AF%E5%AF%86%E6%96%87%EF%BC%8C%E6%90%9C%E4%B8%8D%E5%88%B0%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E5%8A%A0%E5%AF%86%E6%98%AF%E6%9C%80%E5%90%8E%E5%85%9C%E5%BA%95%E2%80%9D%E7%9A%84%E5%85%B7%E4%BD%93%E6%A0%B7%E5%AD%90%E3%80%82%E6%B3%A8%E6%84%8F%20-c%20%E6%95%B0%E7%9A%84%E6%98%AF%E8%A1%8C%E6%95%B0%EF%BC%8C%E4%B8%80%E8%A1%8C%E9%87%8C%E5%87%BA%E7%8E%B0%E4%B8%A4%E6%AC%A1%E4%B9%9F%E5%8F%AA%E7%AE%97%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本最后一行打印的数字是几？</div>
+  <pre class="ex-code"><code>printf 'POST /login HTTP/1.1\r\nHost: mail.lab.local\r\n\r\nuser=zhang&amp;pass=123456\r\n' &gt; req.txt
+grep -c 'pass=123456' req.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是“包含这个字符串的行数”，不管它出现在第几个字节。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>把四层防护落成方案：办公网防 ARP 欺骗 + HSTS 验收清单</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code># 把从 HTTPS 响应里抄出来的那一行存成文件, 逐项判定
+cat &gt; hsts.conf &lt;&lt;'EOF'
+Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+EOF
+
+for k in 'max-age=31536000' 'includeSubDomains' 'preload'; do
+  if grep -qi &quot;$k&quot; hsts.conf; then
+    echo &quot;PASS $k&quot;
+  else
+    echo &quot;FAIL $k 需要处理&quot;
+  fi
+done
+
+# 再看整体: 清单里还剩几条没落地
+printf '%s\n' &quot;dai:on&quot; &quot;hsts:on&quot; &quot;preload:off&quot; &gt; ctl.txt
+echo &quot;未落地 $(grep -c ':off' ctl.txt) 条&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>PASS max-age=31536000
+PASS includeSubDomains
+PASS preload
+未落地 1 条</code></div>
+  </div></div>
+  
+  <p class="prose">前面四节讲了四种手法，它们分布在不同的层：ARP 在链路层（二层），DNS 在名称层，SSL 剥离在传输层，公共 WiFi 是把这三者放在一个没人管的网络里。写方案时按层来组织，好处是每一层都能配一条可验证的验收动作，不会写成一段“加强防护”的空话。</p>
+    <p class="prose">先列资产与信任边界。要写清：网关是谁、DHCP 与 DNS 服务器在哪两个网段、接入交换机有多少台、无线 AP 谁管、对外站点有哪些域名（含子域）、哪些系统还只支持 http。这份清单是整个方案的地基——不知道有多少子域，就不知道 includeSubDomains 能不能开；不知道哪些系统只支持 http，HSTS 一上线就会把它们打成不可用。</p>
+    <p class="prose">链路层（ARP 与 DHCP）的四件事：接入交换机开 DHCP snooping，只让通向真实 DHCP 服务器的端口发放应答；开动态 ARP 检测（DAI），按 snooping 的绑定表校验每个 ARP 报文；网关、核心服务器做 IP-MAC-端口 静态绑定；接入端口开 port security 限制可学 MAC 数，防止有人挂小交换机批量伪造。再配合 VLAN 划分，把财务、管理网段隔开，缩小一个广播域的受害范围。</p>
+    <p class="prose">名称层的三件事：内网自建权威 DNS，与对外的递归解析分开；DHCP 只下发内网那台 DNS，别让终端被别的服务器牵着走；递归解析开启 DNSSEC 验证，并对必须可靠的域名做固定解析。这三件事做完，DNS 投毒的影响面就从“全公司”压到“个别域名”。</p>
+    <p class="prose">传输层要分阶段，这是最容易做错的一步。第一阶段：确认全站（含所有子域）都能走 https，然后只加一个短的 max-age=300 试水，观察一周。第二阶段：改成 max-age=31536000 并加 includeSubDomains。第三阶段：确认无遗漏后申请 preload。顺序不能倒——includeSubDomains 一开，任何只支持 http 的子域立刻不可用；preload 更难撤回，要从列表移除再等浏览器版本更新与旧记录过期。</p>
+    <p class="prose">别忘了监控与响应。要设的告警至少有四条：网关 MAC 变更（终端侧 arpwatch 或交换机日志）、DHCP snooping 违规（非信任端口发了 DHCP 应答）、重复 IP 冲突、证书错误或 TLS 握手失败集中上升。再写一段响应流程：发现 ARP 欺骗后 10 分钟内做什么——先在交换机上定位端口并隔离，再恢复网关绑定，然后留证据（抓包、日志、邻居表快照），最后通知。</p>
+    <p class="prose">验收是方案与口号的分界线。每条控制点都要配“看什么、怎么看、期望值是什么”，例如：交换机上 show ip arp inspection 的 VLAN 列表包含 10 到 30；终端 ip neigh show 网关那条是 PERMANENT；curl -sI https://portal.lab.local/ 的响应里有 max-age=31536000 与 includeSubDomains；访问 http 时返回 301 且 Location 指向 https；扫一个不存在的路径，响应里同样有 HSTS 头。写不出验收动作的控制点，等于没做。</p>
+    <p class="prose">最后要接受一个现实：没有任何一层能单独解决问题。终端静态绑定保护不了一整个办公网；DAI 挡不住有人在三层上做 DNS 投毒；HSTS 挡不住本机被装了恶意根证书。方案的价值不在“找一种万能手段”，而在“让每一层都别裸奔”，并且每一层都能被验证。</p>
+    <p class="prose">安全边界：本节的清单、配置与验证全部在自建实验环境里做，命令只读取自己设备的输出。不要在没有授权的情况下登录交换机改配置，也不要在真实办公网上跑 arpspoof 或 ettercap 去“验证防护有没有生效”。</p>
+    <p class="prose">术语收一下：DAI 是按绑定表校验 ARP 的交换机功能；DHCP snooping 是限制谁能发 DHCP 应答；preload 是浏览器内置的强制 https 列表；验收标准是“命令 + 期望输出”。记住一句话：方案写到能被人照着敲命令复核，才算写完。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按层组织方案：链路层（ARP/DHCP）、名称层（DNS）、传输层（TLS/HSTS）、监控响应，每层都要有验收动作</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先列资产与信任边界，特别是“哪些子域、哪些系统还不支持 https”，这决定 HSTS 能开到哪一阶段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>链路层：DHCP snooping + DAI 必须成对；网关与服务器静态绑定；port security 限 MAC 数；VLAN 隔离缩小影响面</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>名称层：自建权威 DNS 与递归分离、DHCP 只下发内网 DNS、递归开 DNSSEC 验证</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HSTS 三阶段：短 max-age 试水 → 加长并加 includeSubDomains → 最后 preload，顺序不能倒</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>验收写法 = 命令 + 期望输出；写不出验收动作的控制点等于没做</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E5%86%99%E6%96%B9%E6%A1%88%E6%97%B6%E5%85%88%E9%97%AE%E2%80%9C%E8%BF%99%E6%9D%A1%E6%8E%A7%E5%88%B6%E7%82%B9%E8%A6%86%E7%9B%96%E5%A4%9A%E5%B0%91%E4%BA%BA%E3%80%81%E8%A6%81%E4%B8%8D%E8%A6%81%E9%80%90%E5%8F%B0%E7%BB%B4%E6%8A%A4%E2%80%9D%E3%80%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BE%A7%E7%9A%84%E8%A6%86%E7%9B%96%E9%9D%A2%E6%98%AF%E5%A4%A9%E7%84%B6%E7%9A%84%EF%BC%88%E9%85%8D%E7%BD%AE%E4%B8%80%E6%AC%A1%E5%85%A8%E6%AE%B5%E7%94%9F%E6%95%88%EF%BC%89%EF%BC%8C%E7%BB%88%E7%AB%AF%E4%BE%A7%E6%96%B9%E6%A1%88%E7%9A%84%E6%88%90%E6%9C%AC%E8%B7%9F%E7%BB%88%E7%AB%AF%E6%95%B0%E9%87%8F%E6%88%90%E6%AD%A3%E6%AF%94%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E5%A4%A7%E7%BD%91%E9%9D%A0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E3%80%81%E5%B0%8F%E7%BD%91%EF%BC%88%E5%AE%B6%E9%87%8C%E5%87%A0%E5%8F%B0%E8%AE%BE%E5%A4%87%EF%BC%89%E5%8F%8D%E8%80%8C%E5%8F%AF%E4%BB%A5%E7%94%A8%E7%BB%88%E7%AB%AF%E9%9D%99%E6%80%81%E7%BB%91%E5%AE%9A%E5%87%91%E5%90%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">办公网要防 ARP 欺骗，方案里第一条控制点应该是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%A6%86%E7%9B%96%E9%9D%A2%E6%98%AF%E5%85%A8%E6%AE%B5%E3%80%81%E7%BB%B4%E6%8A%A4%E6%88%90%E6%9C%AC%E5%9B%BA%E5%AE%9A%EF%BC%8C%E8%80%8C%E4%B8%94%E4%BB%8E%E6%A0%B9%E4%B8%8A%E6%8B%92%E7%BB%9D%E4%BC%AA%E9%80%A0%E7%9A%84%20ARP%20%E5%A3%B0%E6%98%8E%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%AD%89%E5%AE%83%E7%94%9F%E6%95%88%E5%90%8E%E5%86%8D%E4%BF%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>在接入交换机上开 DHCP snooping 与动态 ARP 检测，并给网关和服务器做 IP-MAC-端口 静态绑定</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A6%86%E7%9B%96%E4%B8%8D%E5%85%A8%EF%BC%88%E6%BC%8F%E4%B8%80%E5%8F%B0%E5%B0%B1%E5%A4%9F%EF%BC%89%E3%80%81%E8%A6%81%E9%80%90%E5%8F%B0%E8%A3%85%E3%80%81%E7%89%88%E6%9C%AC%E8%BF%98%E8%A6%81%E7%BB%B4%E6%8A%A4%EF%BC%8C%E4%BD%9C%E4%B8%BA%E8%A1%A5%E5%85%85%E5%8F%AF%E4%BB%A5%EF%BC%8C%E4%BD%9C%E4%B8%BA%E7%AC%AC%E4%B8%80%E6%9D%A1%E4%B8%8D%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>给每台终端装一个 ARP 防火墙软件</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B9%E5%90%91%E7%9B%B8%E5%8F%8D%EF%BC%9A%E5%B9%BF%E6%92%AD%E5%9F%9F%E8%B6%8A%E5%A4%A7%EF%BC%8C%E4%B8%80%E6%AC%A1%E6%AC%BA%E9%AA%97%E8%83%BD%E6%B3%A2%E5%8F%8A%E7%9A%84%E6%9C%BA%E5%99%A8%E8%B6%8A%E5%A4%9A%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%87%A0%E7%A7%8D%E6%89%8B%E6%B3%95%E4%B9%9F%E6%9B%B4%E5%AE%B9%E6%98%93%E6%A8%AA%E5%90%91%E7%A7%BB%E5%8A%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>把办公网所有终端放进同一个大 VLAN，方便统一管理</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%8B%E5%B7%A5%E9%85%8D%20IP%20%E4%B8%80%E6%A0%B7%E4%BC%9A%E5%86%B2%E7%AA%81%EF%BC%8C%E8%80%8C%E4%B8%94%20DHCP%20snooping%20%E7%9A%84%E7%BB%91%E5%AE%9A%E8%A1%A8%E6%AD%A3%E6%98%AF%E9%9D%A0%20DHCP%20%E5%BB%BA%E7%AB%8B%E7%9A%84%EF%BC%8C%E5%85%B3%E4%BA%86%E5%AE%83%20DAI%20%E5%B0%B1%E5%A4%B1%E5%8E%BB%E4%BE%9D%E6%8D%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>关闭 DHCP，全部改成手工配 IP</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-q%22%2C%22--quiet%22%5D" data-explain="grep%20-q%20%E6%89%BE%E5%88%B0%E5%B0%B1%E8%BF%94%E5%9B%9E%200%E3%80%81%E6%B2%A1%E6%89%BE%E5%88%B0%E8%BF%94%E5%9B%9E%201%EF%BC%8C%E6%AD%A3%E5%A5%BD%E7%BB%99%20if%20%E7%94%A8%EF%BC%9B%E4%B8%8D%E5%8A%A0%20-q%20%E6%97%B6%E5%8C%B9%E9%85%8D%E8%A1%8C%E4%BC%9A%E8%A2%AB%E6%89%93%E5%87%BA%E6%9D%A5%EF%BC%8C%E8%84%9A%E6%9C%AC%E8%BE%93%E5%87%BA%E5%B0%B1%E5%8F%98%E6%88%90%E4%B8%80%E5%A0%86%E9%87%8D%E5%A4%8D%E5%86%85%E5%AE%B9%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E7%94%A8%E9%80%80%E5%87%BA%E7%A0%81%E5%BD%93%E5%B8%83%E5%B0%94%E5%80%BC%E2%80%9D%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%E5%86%99%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%E7%9A%84%E5%9F%BA%E6%9C%AC%E5%8A%9F%EF%BC%9Aif%20grep%20-q%E3%80%81if%20ping%20-c%201%20-W%201%20%E9%83%BD%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E5%A5%97%E8%B7%AF%E3%80%82%E6%B3%A8%E6%84%8F%E9%80%80%E5%87%BA%E7%A0%81%200%20%E5%9C%A8%20shell%20%E9%87%8C%E4%BB%A3%E8%A1%A8%E6%88%90%E5%8A%9F%EF%BC%8C%E5%92%8C%20C%20%E8%AF%AD%E8%A8%80%E9%87%8C%200%20%E4%B8%BA%E5%81%87%E6%98%AF%E5%8F%8D%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">判定脚本里不想看到 grep 把匹配行打出来，只要退出码，横线处填选项。</div>
+  <pre class="ex-code"><code>if grep ____ 'includeSubDomains' hsts.conf; then
+  echo &quot;PASS includeSubDomains&quot;
+else
+  echo &quot;FAIL includeSubDomains&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字母，意思是 quiet（安静）：不输出，只用退出码表示找到没找到。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="dhcp_snooping%20%E5%92%8C%20dai%20%E4%B8%A4%E8%A1%8C%E6%98%AF%20%3Aon%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%83%E4%B9%A0%E9%A1%BA%E4%BE%BF%E6%9A%B4%E9%9C%B2%E4%BA%86%E2%80%9C%E7%94%A8%20grep%20%E5%88%A4%20on%2Foff%E2%80%9D%E7%9A%84%E8%84%86%E5%BC%B1%EF%BC%9Ahsts_max_age%20%E7%9A%84%E5%80%BC%E6%98%AF%20300%EF%BC%8C%E4%B8%8D%E6%98%AF%20on%EF%BC%8C%E4%BD%86%E5%AE%83%E5%85%B6%E5%AE%9E%E5%B7%B2%E7%BB%8F%E9%85%8D%E5%A5%BD%E4%BA%86%EF%BC%9Bhsts_preload%3Aoff%20%E6%98%AF%E7%9C%9F%E7%9A%84%E6%B2%A1%E5%81%9A%E3%80%82%E5%A6%82%E6%9E%9C%E9%AA%8C%E6%94%B6%E8%84%9A%E6%9C%AC%E5%8F%AA%E4%BC%9A%E6%95%B0%20%3Aon%EF%BC%8C%E5%B0%B1%E4%BC%9A%E6%8A%8A%E4%B8%80%E4%B8%AA%E5%B7%B2%E5%AE%8C%E6%88%90%E9%A1%B9%E6%8A%A5%E6%88%90%E6%9C%AA%E5%AE%8C%E6%88%90%E3%80%82%E6%AD%A3%E8%A7%84%E5%81%9A%E6%B3%95%E6%98%AF%E6%8C%89%E5%AD%97%E6%AE%B5%E5%90%8D%E9%80%90%E9%A1%B9%E6%AF%94%E5%AF%B9%EF%BC%88key%20%3D%20%E6%9C%9F%E6%9C%9B%E5%80%BC%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%85%A8%E6%96%87%E6%A8%A1%E7%B3%8A%E5%8C%B9%E9%85%8D%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%B8%85%E5%8D%95%E8%A6%81%E5%86%99%E6%88%90%E7%BB%93%E6%9E%84%E5%8C%96%E7%9A%84%20key%3Avalue%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份控制点清单里，被判定为“已开启”（值为 on）的只有一条，最后打印的数字是几？</div>
+  <pre class="ex-code"><code>cat &gt; ctl.txt &lt;&lt;'EOF'
+dhcp_snooping:on
+dai:on
+hsts_max_age:300
+hsts_preload:off
+EOF
+grep -c ':on' ctl.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>数一数有几行的冒号后面正好是 on。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%80%E6%AC%A1%E6%80%A7%E5%85%A8%E5%BC%80%E7%9A%84%E9%A3%8E%E9%99%A9%E6%98%AF%E2%80%9C%E8%87%AA%E5%B7%B1%E6%8A%8A%E8%87%AA%E5%B7%B1%E9%94%81%E6%AD%BB%E2%80%9D%EF%BC%9AincludeSubDomains%20%E4%BC%9A%E8%AE%A9%E6%89%80%E6%9C%89%E5%AD%90%E5%9F%9F%E5%BC%BA%E5%88%B6%20https%EF%BC%8C%E9%82%A3%E5%87%A0%E4%B8%AA%E5%8F%AA%E6%94%AF%E6%8C%81%20http%20%E7%9A%84%E5%AD%90%E5%9F%9F%E7%AB%8B%E5%88%BB%E4%B8%8D%E5%8F%AF%E7%94%A8%EF%BC%8C%E8%80%8C%E7%94%A8%E6%88%B7%E7%AB%AF%E7%9A%84%E5%BC%BA%E5%88%B6%E8%AE%B0%E5%BD%95%E5%9C%A8%20max-age%20%E5%86%85%E6%94%B9%E4%B8%8D%E5%9B%9E%E6%9D%A5%E2%80%94%E2%80%94%E5%B0%B1%E7%AE%97%E4%BD%A0%E4%BA%94%E5%88%86%E9%92%9F%E5%86%85%E6%94%B9%E5%9B%9E%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%B7%B2%E7%BB%8F%E8%AE%BF%E9%97%AE%E8%BF%87%E7%9A%84%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BB%8D%E4%BC%9A%E5%BC%BA%E8%A1%8C%20https%EF%BC%8C%E7%9B%B4%E5%88%B0%2031536000%20%E7%A7%92%E8%BF%99%E4%B8%AA%E5%80%BC%E8%BF%87%E5%8E%BB%EF%BC%88%E6%88%96%E8%80%85%E7%94%A8%E6%88%B7%E6%89%8B%E5%8A%A8%E6%B8%85%20HSTS%20%E8%AE%BE%E7%BD%AE%EF%BC%8C%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E4%B8%8D%E4%BC%9A%EF%BC%89%E3%80%82preload%20%E6%9B%B4%E9%9A%BE%E6%92%A4%E5%9B%9E%EF%BC%9A%E8%A6%81%E4%BB%8E%E5%88%97%E8%A1%A8%E7%A7%BB%E9%99%A4%E3%80%81%E7%AD%89%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%91%E7%89%88%E3%80%81%E5%86%8D%E7%AD%89%E6%97%A7%E7%89%88%E6%9C%AC%E9%87%8C%E7%9A%84%E8%AE%B0%E5%BD%95%E8%BF%87%E6%9C%9F%E3%80%82%E6%89%80%E4%BB%A5%E9%A1%BA%E5%BA%8F%E5%8F%AA%E8%83%BD%E6%98%AF%EF%BC%9A%E7%9F%AD%20max-age%20%E8%AF%95%E6%B0%B4%20%E2%86%92%20%E5%8A%A0%E9%95%BF%20%E2%86%92%20%E8%A6%86%E7%9B%96%E5%AD%90%E5%9F%9F%20%E2%86%92%20%E6%9C%80%E5%90%8E%20preload%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份 HSTS 配置上线第一天就把所有开关全打开了，但公司还有几个只支持 http 的子域。请按分阶段上线的做法改好。</div>
+  <pre class="ex-code"><code># 上线第一天就全开
+add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains; preload&quot; always;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 第一阶段: 先确认全站(含子域)都能走 https, 用短 max-age 试水
+add_header Strict-Transport-Security &quot;max-age=300&quot; always;
+
+# 第二阶段(观察一周无异常后): 加长有效期
+# add_header Strict-Transport-Security &quot;max-age=31536000&quot; always;
+
+# 第三阶段(确认所有子域都支持 https 后): 覆盖子域
+# add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains&quot; always;
+
+# 第四阶段(稳定运行后): 申请 preload, 注意撤销很慢
+# add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains; preload&quot; always;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%BA%8C%E8%A1%8C%E7%AC%AC%E4%B8%80%E5%88%97%E6%98%AF%20FAIL%EF%BC%8C%E6%89%80%E4%BB%A5%20n%20%E7%B4%AF%E5%8A%A0%E5%88%B0%201%E3%80%82%E5%86%99%E6%B3%95%E4%B8%8A%E6%9C%89%E4%B8%A4%E4%B8%AA%E7%BB%86%E8%8A%82%E5%80%BC%E5%BE%97%E8%AE%B0%EF%BC%9AEND%7B...%7D%20%E5%9C%A8%E6%95%B4%E4%B8%AA%E6%96%87%E4%BB%B6%E5%A4%84%E7%90%86%E5%AE%8C%E5%90%8E%E6%89%A7%E8%A1%8C%E4%B8%80%E6%AC%A1%EF%BC%8C%E9%80%82%E5%90%88%E5%81%9A%E6%B1%87%E6%80%BB%EF%BC%9Bprint%20n%2B0%20%E9%87%8C%E7%9A%84%20%2B0%20%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E2%80%9C%E4%B8%80%E6%9D%A1%E9%83%BD%E6%B2%A1%E6%9C%89%E2%80%9D%E6%97%B6%E6%89%93%E5%8D%B0%200%20%E8%80%8C%E4%B8%8D%E6%98%AF%E7%A9%BA%E8%A1%8C%E2%80%94%E2%80%94%E5%A6%82%E6%9E%9C%E7%9B%B4%E6%8E%A5%20print%20n%EF%BC%8C%E6%96%87%E4%BB%B6%E9%87%8C%E6%B2%A1%E6%9C%89%20FAIL%20%E6%97%B6%20n%20%E6%9C%AA%E5%88%9D%E5%A7%8B%E5%8C%96%EF%BC%8C%E4%BC%9A%E8%BE%93%E5%87%BA%E7%A9%BA%E8%A1%8C%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%88%A4%E7%A9%BA%E5%B0%B1%E5%AE%B9%E6%98%93%E5%87%BA%E9%94%99%E3%80%82%E8%BF%99%E7%B1%BB%E5%B0%8F%E6%8A%80%E5%B7%A7%E5%9C%A8%E5%86%99%E9%AA%8C%E6%94%B6%E8%84%9A%E6%9C%AC%E6%97%B6%E9%9D%9E%E5%B8%B8%E5%AE%9E%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">验收日志里统计 FAIL 的条数，最后一行打印的数字是几？</div>
+  <pre class="ex-code"><code>cat &gt; result.txt &lt;&lt;'EOF'
+PASS max-age
+FAIL includeSubDomains
+PASS preload
+EOF
+awk '$1==&quot;FAIL&quot;{n++} END{print n+0}' result.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>END 块在处理完所有行后执行一次；n 没被赋值时是空的，加 0 会变成 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E5%AE%9A%E6%A0%87%E5%87%86%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%9A%E6%8A%8A%E8%BF%99%E6%9D%A1%E6%A0%87%E5%87%86%E5%8D%95%E7%8B%AC%E5%8F%91%E7%BB%99%E4%B8%80%E4%B8%AA%E6%B2%A1%E5%8F%82%E4%B8%8E%E9%A1%B9%E7%9B%AE%E7%9A%84%E4%BA%BA%EF%BC%8C%E4%BB%96%E8%83%BD%E4%B8%8D%E8%83%BD%E4%B8%8D%E9%97%AE%E4%BD%A0%E3%80%81%E7%9B%B4%E6%8E%A5%E5%8A%A8%E6%89%8B%E5%88%A4%E6%96%AD%E9%80%9A%E8%BF%87%E4%B8%8E%E5%90%A6%E3%80%82%E8%83%BD%EF%BC%8C%E5%B0%B1%E6%98%AF%E5%8F%AF%E9%AA%8C%E8%AF%81%EF%BC%9B%E8%BF%98%E8%A6%81%E5%9B%9E%E6%9D%A5%E9%97%AE%E2%80%9C%E5%88%B0%E5%BA%95%E7%9C%8B%E5%93%AA%E9%87%8C%E2%80%9D%EF%BC%8C%E5%B0%B1%E6%98%AF%E6%B2%A1%E5%86%99%E5%AE%8C%E3%80%82%E5%86%99%E9%AA%8C%E6%94%B6%E6%B8%85%E5%8D%95%E6%97%B6%E6%8A%8A%E2%80%9C%E5%91%BD%E4%BB%A4%E3%80%81%E8%BE%93%E5%87%BA%E7%89%87%E6%AE%B5%E3%80%81%E6%9C%9F%E6%9C%9B%E5%80%BC%E2%80%9D%E4%B8%89%E6%A0%B7%E5%87%91%E9%BD%90%EF%BC%8C%E6%96%B9%E6%A1%88%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E7%AB%8B%E5%88%BB%E4%B8%8D%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一条是“可验证”的验收标准？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%86%99%E6%B8%85%E4%BA%86%E5%9C%A8%E5%93%AA%E9%87%8C%E6%89%A7%E8%A1%8C%E4%BB%80%E4%B9%88%E5%91%BD%E4%BB%A4%E3%80%81%E7%9C%8B%E5%93%AA%E4%B8%80%E6%AE%B5%E8%BE%93%E5%87%BA%E3%80%81%E6%9C%9F%E6%9C%9B%E4%BB%80%E4%B9%88%E5%80%BC%EF%BC%8C%E5%88%AB%E4%BA%BA%E7%85%A7%E7%9D%80%E6%95%B2%E5%B0%B1%E8%83%BD%E5%88%A4%E5%AE%9A%E9%80%9A%E8%BF%87%E4%B8%8E%E5%90%A6%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">在接入交换机上执行 show ip arp inspection，VLAN 列表包含 10 到 30；对 portal.lab.local 执行 curl -sI，响应含 max-age=31536000 与 includeSubDomains</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A0%E6%B3%95%E6%89%A7%E8%A1%8C%E3%80%81%E6%97%A0%E6%B3%95%E5%88%A4%E5%AE%9A%EF%BC%9A%E6%B2%A1%E6%9C%89%E5%91%BD%E4%BB%A4%E3%80%81%E6%B2%A1%E6%9C%89%E5%AF%B9%E8%B1%A1%E3%80%81%E6%B2%A1%E6%9C%89%E6%9C%9F%E6%9C%9B%E5%80%BC%EF%BC%8C%E5%81%9A%E5%AE%8C%E4%B9%9F%E4%B8%8D%E8%83%BD%E8%AF%81%E6%98%8E%E5%81%9A%E8%BF%87%E3%80%82">
+        <span class="k">B</span>
+        <span>加强网络安全管理，提升整体防护水平</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E9%97%AE%E9%A2%98%E5%A4%96%E5%8C%85%E6%88%90%E9%87%87%E8%B4%AD%EF%BC%9A%E6%B2%A1%E8%AF%B4%E8%AE%BE%E5%A4%87%E6%94%BE%E5%9C%A8%E5%93%AA%E4%B8%AA%E4%BD%8D%E7%BD%AE%E3%80%81%E5%BC%80%E5%93%AA%E4%BA%9B%E7%AD%96%E7%95%A5%E3%80%81%E6%80%8E%E4%B9%88%E9%AA%8C%E8%AF%81%E7%AD%96%E7%95%A5%E7%94%9F%E6%95%88%EF%BC%8CARP%20%E6%AC%BA%E9%AA%97%E5%8F%91%E7%94%9F%E5%9C%A8%E4%BA%8C%E5%B1%82%EF%BC%8C%E9%98%B2%E7%81%AB%E5%A2%99%E5%BE%80%E5%BE%80%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%9C%A8%E8%BF%99%E6%9D%A1%E8%B7%AF%E5%BE%84%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>采购一台下一代防火墙，由厂商负责安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%AF%E9%95%BF%E6%9C%9F%E5%8A%A8%E4%BD%9C%EF%BC%8C%E4%BD%86%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E8%BF%99%E6%9D%A1%E6%8E%A7%E5%88%B6%E7%82%B9%E7%9A%84%E8%90%BD%E5%9C%B0%E4%B8%8E%E9%AA%8C%E8%AF%81%EF%BC%8C%E4%B9%9F%E6%97%A0%E6%B3%95%E8%AF%81%E6%98%8E%E2%80%9C%E7%8E%B0%E5%9C%A8%E8%BF%99%E6%9D%A1%E7%BD%91%E6%AE%B5%E5%B7%B2%E7%BB%8F%E9%98%B2%E4%BD%8F%E4%BA%86%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>定期组织员工安全意识培训</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E4%B8%A4%E8%A1%8C%E7%BD%91%E5%85%B3%E8%AE%B0%E5%BD%95%E5%AF%B9%E5%BA%94%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%20MAC%EF%BC%8C%E5%8E%BB%E9%87%8D%E5%90%8E%E6%98%AF%202%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%80%E5%80%BC%E5%BE%97%E5%81%9A%E5%91%8A%E8%AD%A6%E7%9A%84%E4%BF%A1%E5%8F%B7%E4%B9%8B%E4%B8%80%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E5%87%BA%E7%8E%B0%E4%B8%A4%E4%B8%AA%20MAC%E3%80%82%E5%86%99%E7%9B%91%E6%8E%A7%E6%97%B6%E4%B8%8D%E8%A6%81%E6%8A%8A%E2%80%9CMAC%20%E5%8F%98%E4%BA%86%E2%80%9D%E5%BD%93%E5%94%AF%E4%B8%80%E6%9D%A1%E4%BB%B6%EF%BC%8C%E8%80%8C%E5%BA%94%E8%AF%A5%E6%8A%8A%E2%80%9C%E5%BD%93%E5%89%8D%E5%80%BC%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%9F%BA%E5%87%86%E5%80%BC%E2%80%9D%E5%BD%93%E6%9D%A1%E4%BB%B6%E2%80%94%E2%80%94%E8%AE%BE%E5%A4%87%E6%8D%A2%E4%BB%A3%E4%B9%9F%E6%98%AF%E5%8F%98%EF%BC%8C%E4%BD%86%E6%8D%A2%E4%BB%A3%E4%BC%9A%E6%9C%89%E5%8F%98%E6%9B%B4%E5%8D%95%EF%BC%8C%E6%94%BB%E5%87%BB%E4%B8%8D%E4%BC%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">网关的邻居表条目被两条互相矛盾的应答写乱了。下面这条命令打印出几个 MAC？</div>
+  <pre class="ex-code"><code>cat &gt; n.txt &lt;&lt;'EOF'
+192.168.56.1 dev eth0 lladdr 0a:00:27:00:00:0a REACHABLE
+192.168.56.1 dev eth0 lladdr 08:00:27:99:aa:bb REACHABLE
+192.168.56.10 dev eth0 lladdr 08:00:27:1b:2c:3d STALE
+EOF
+awk '$1==&quot;192.168.56.1&quot;{print $5}' n.txt | sort -u | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>MAC 在第五个字段；sort -u 会去掉重复。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%AD%E9%97%B4%E4%BA%BA%E6%94%BB%E5%87%BB%E8%A6%81%E6%8C%89%E5%B1%82%E6%8B%86%E5%BC%80%E9%98%B2%EF%BC%9A%E9%93%BE%E8%B7%AF%E5%B1%82%E9%9D%A0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%A0%A1%E9%AA%8C%EF%BC%88DAI%20%2B%20snooping%20%2B%20%E9%9D%99%E6%80%81%E7%BB%91%E5%AE%9A%EF%BC%89%EF%BC%8C%E5%90%8D%E7%A7%B0%E5%B1%82%E9%9D%A0%20DNSSEC%20%E4%B8%8E%E5%86%85%E7%BD%91%20DNS%EF%BC%8C%E4%BC%A0%E8%BE%93%E5%B1%82%E9%9D%A0%E5%85%A8%E7%AB%99%20https%20%2B%20HSTS%EF%BC%8C%E7%BB%88%E7%AB%AF%E5%B1%82%E9%9D%A0%E4%B8%8D%E8%BF%9E%E4%B8%8D%E5%8F%AF%E4%BF%A1%E7%BD%91%E7%BB%9C%E4%B8%8E%E4%B8%A5%E6%A0%BC%E6%A0%A1%E9%AA%8C%E8%AF%81%E4%B9%A6%E3%80%82%E4%BB%BB%E4%BD%95%E5%8D%95%E7%82%B9%E9%83%BD%E4%B8%8D%E8%A6%86%E7%9B%96%E5%85%A8%E9%83%A8%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E7%BA%B5%E6%B7%B1%E9%98%B2%E5%BE%A1%E2%80%9D%E7%9A%84%E5%AE%9E%E9%99%85%E5%90%AB%E4%B9%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要同时防住“链路被劫持”和“https 被降级成 http”，下面哪套组合最对症？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%A4%E6%9D%A1%E6%89%8B%E6%B3%95%E5%9C%A8%E4%B8%8D%E5%90%8C%E5%B1%82%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%90%84%E9%85%8D%E4%B8%80%E6%9D%A1%EF%BC%9BARP%20%E4%BE%A7%E7%AE%A1%E2%80%9C%E5%88%AB%E8%A2%AB%E5%86%92%E5%85%85%E2%80%9D%EF%BC%8CHSTS%20%E7%AE%A1%E2%80%9C%E5%B0%B1%E7%AE%97%E8%A2%AB%E5%86%92%E5%85%85%E4%B9%9F%E8%BF%9B%E4%B8%8D%E4%BA%86%E6%98%8E%E6%96%87%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>交换机侧开 DHCP snooping + DAI 防链路劫持，站点侧全站 301 + HSTS（最后 preload）防降级</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%80%E6%AF%92%E8%BD%AF%E4%BB%B6%E4%B8%8D%E6%A3%80%E6%9F%A5%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BE%A7%E7%9A%84%20ARP%20%E6%8A%A5%E6%96%87%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%AE%A9%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BC%BA%E5%88%B6%20https%EF%BC%8C%E4%B8%A4%E5%B1%82%E9%83%BD%E7%AE%A1%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>只装一款杀毒软件，两端都靠它</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%88%E7%AB%AF%E7%BB%91%E5%AE%9A%E5%8F%AA%E4%BF%9D%E6%8A%A4%E8%87%AA%E5%B7%B1%EF%BC%8C%E4%B8%94%E7%AB%99%E7%82%B9%E4%BE%A7%E4%B8%80%E6%97%A6%E8%A2%AB%E9%99%8D%E7%BA%A7%EF%BC%8C%E9%93%BE%E8%B7%AF%E4%B9%8B%E5%A4%96%E7%9A%84%E6%94%BB%E5%87%BB%E8%80%85%EF%BC%88%E6%AF%94%E5%A6%82%E6%81%B6%E6%84%8F%E7%83%AD%E7%82%B9%EF%BC%89%E4%BE%9D%E7%84%B6%E8%83%BD%E6%8B%BF%E5%88%B0%E6%98%8E%E6%96%87%E3%80%82">
+        <span class="k">C</span>
+        <span>只在终端上配静态 ARP 绑定，站点侧什么都不做</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%81%E4%B9%A6%E7%B1%BB%E5%9E%8B%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%89%A5%E7%A6%BB%E8%83%BD%E5%90%A6%E5%8F%91%E7%94%9F%EF%BC%9B%E5%89%A5%E7%A6%BB%E4%B8%8D%E7%A0%B4%E8%A7%A3%20TLS%EF%BC%8C%E5%AE%83%E8%AE%A9%20TLS%20%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%90%AF%E5%8A%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>只把服务器证书换成更贵的商业证书</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22strict-transport-security%22%5D" data-explain="-I%20%E5%8F%AA%E5%8F%96%E5%93%8D%E5%BA%94%E5%A4%B4%EF%BC%88HEAD%20%E8%AF%B7%E6%B1%82%EF%BC%89%EF%BC%8C-s%20%E9%9D%99%E9%BB%98%EF%BC%8C-k%20%E8%B7%B3%E8%BF%87%E8%AF%81%E4%B9%A6%E6%A0%A1%E9%AA%8C%EF%BC%88%E4%BB%85%E9%99%90%E8%87%AA%E7%AD%BE%E8%AF%81%E4%B9%A6%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%AB%99%EF%BC%89%E3%80%82grep%20-i%20%E5%BF%BD%E7%95%A5%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%A4%B4%E5%90%8D%E5%A4%A7%E5%B0%8F%E5%86%99%E4%B8%8D%E6%95%8F%E6%84%9F%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AF%E8%83%BD%E5%86%99%E6%88%90%20Strict-Transport-Security%20%E4%B9%9F%E5%8F%AF%E8%83%BD%E5%85%A8%E5%B0%8F%E5%86%99%E3%80%82%E6%8B%BF%E5%88%B0%E8%BF%99%E4%B8%80%E8%A1%8C%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E4%BA%86%E9%AA%8C%E6%94%B6%E8%AF%81%E6%8D%AE%EF%BC%9Amax-age%E3%80%81includeSubDomains%E3%80%81preload%20%E4%B8%89%E4%B8%AA%E5%8F%82%E6%95%B0%E9%83%BD%E5%9C%A8%E9%87%8C%E9%9D%A2%EF%BC%8C%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E8%83%BD%E5%90%8C%E6%97%B6%E6%A0%B8%E5%AF%B9%E4%B8%89%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认实验站的 HTTPS 响应里有没有下发 HSTS，横线处填要查的头名。</div>
+  <pre class="ex-code"><code>curl -skI https://lab.local/ | grep -i ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个单词用连字符连起来，直译是“严格传输安全”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="HSTS%20%E7%9A%84%E8%BE%B9%E7%95%8C%E8%A6%81%E8%AE%B0%E7%89%A2%EF%BC%9A%E5%AE%83%E5%AF%B9%E6%8A%97%E7%9A%84%E6%98%AF%E2%80%9C%E9%99%8D%E7%BA%A7%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E4%BC%AA%E9%80%A0%E8%AF%81%E4%B9%A6%E2%80%9D%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%98%AF%E2%80%9C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A2%AB%E5%85%A5%E4%BE%B5%E2%80%9D%E3%80%82%E6%89%80%E4%BB%A5%E5%AE%83%E6%80%BB%E6%98%AF%E5%92%8C%E8%AF%81%E4%B9%A6%E7%9B%91%E6%8E%A7%E3%80%81CA%20%E7%AE%A1%E7%90%86%E3%80%81%E4%BB%A3%E7%A0%81%E4%B8%8E%E9%85%8D%E7%BD%AE%E5%AE%A1%E8%AE%A1%E4%B8%80%E8%B5%B7%E5%87%BA%E7%8E%B0%E3%80%82%E5%9B%9E%E7%AD%94%E8%BF%99%E7%B1%BB%E9%A2%98%E7%9A%84%E6%96%B9%E6%B3%95%E6%98%AF%E5%85%88%E9%97%AE%E2%80%9C%E8%BF%99%E6%9D%A1%E9%98%B2%E6%8A%A4%E4%BD%9C%E7%94%A8%E5%9C%A8%E5%93%AA%E4%B8%80%E6%AD%A5%E2%80%9D%EF%BC%8C%E5%86%8D%E7%9C%8B%E9%80%89%E9%A1%B9%E6%8F%8F%E8%BF%B0%E7%9A%84%E6%94%BB%E5%87%BB%E5%8F%91%E7%94%9F%E5%9C%A8%E5%93%AA%E4%B8%80%E6%AD%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪件事是 HSTS 明确防不住的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AHSTS%20%E7%AE%A1%E7%9A%84%E6%98%AF%E2%80%9C%E5%8F%AA%E5%87%86%E8%B5%B0%20https%E2%80%9D%EF%BC%8C%E4%B8%8D%E5%88%A4%E6%96%AD%E8%AF%81%E4%B9%A6%E7%94%B1%E8%B0%81%E7%AD%BE%E5%8F%91%EF%BC%9B%E4%BF%A1%E4%BB%BB%E9%94%9A%E8%A2%AB%E6%B1%A1%E6%9F%93%E6%97%B6%EF%BC%8C%E4%BC%AA%E9%80%A0%E7%9A%84%20https%20%E4%BE%9D%E7%84%B6%E8%A2%AB%E8%AE%A4%E4%B8%BA%E5%8F%AF%E4%BF%A1%E3%80%82">
+        <span class="k">A</span>
+        <span>受害者机器上被装了恶意根证书，攻击者用这张证书伪造站点，浏览器认为证书合法</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%20HSTS%20%E8%A6%81%E8%A7%A3%E5%86%B3%E7%9A%84%EF%BC%9A%E5%9F%9F%E5%90%8D%E8%A2%AB%E8%AE%B0%E4%BD%8F%E4%B9%8B%E5%90%8E%EF%BC%8Chttp%20%E8%AF%B7%E6%B1%82%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%AC%E5%9C%B0%E5%B0%B1%E8%A2%AB%E6%94%B9%E5%86%99%E6%88%90%20https%EF%BC%8C%E4%B8%AD%E9%97%B4%E4%BA%BA%E6%94%B9%E4%B8%8D%E5%87%BA%E6%95%88%E6%9E%9C%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者把页面里的 https 链接改写成 http</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%20TOFU%20%E7%BC%BA%E5%8F%A3%EF%BC%8Cpreload%20%E8%83%BD%E8%A1%A5%E4%B8%8A%EF%BC%9BHSTS%20%E6%9C%AC%E8%BA%AB%E9%85%8D%E5%90%88%20preload%20%E5%B0%B1%E6%98%AF%E4%B8%BA%E8%BF%99%E4%BB%B6%E4%BA%8B%E8%AE%BE%E8%AE%A1%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>浏览器第一次访问就被剥离到 http</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%A0%B7%E5%9C%A8%20HSTS%20%E8%A6%86%E7%9B%96%E8%8C%83%E5%9B%B4%E5%86%85%EF%BC%9A%E5%8F%AA%E8%A6%81%E6%B5%8F%E8%A7%88%E5%99%A8%E8%AE%B0%E4%BD%8F%E4%BA%86%E8%BF%99%E4%B8%AA%E5%9F%9F%E5%90%8D%EF%BC%8Chttp%20%E8%AF%B7%E6%B1%82%E4%BC%9A%E8%A2%AB%E8%87%AA%E5%8A%A8%E5%8D%87%E7%BA%A7%E6%88%90%20https%E3%80%82">
+        <span class="k">D</span>
+        <span>用户点了 http 的书签或旧链接</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%9C%89%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E9%87%8D%E5%90%AF%E7%BD%91%E7%BB%9C%E6%97%A2%E4%B8%8D%E8%A7%A3%E5%86%B3%E6%94%BB%E5%87%BB%EF%BC%88%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8B%E4%B8%80%E6%AC%A1%E5%BA%94%E7%AD%94%E5%8F%88%E4%BC%9A%E8%A6%86%E7%9B%96%EF%BC%89%EF%BC%8C%E5%8F%88%E6%8A%8A%E7%8E%B0%E5%9C%BA%E6%B8%85%E6%8E%89%E4%BA%86%EF%BC%88%E9%82%BB%E5%B1%85%E8%A1%A8%E3%80%81%E8%BF%9E%E6%8E%A5%E7%8A%B6%E6%80%81%E5%85%A8%E6%B2%A1%E4%BA%86%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E8%BE%93%E5%87%BA%EF%BC%8C%E7%AD%89%E4%BA%8E%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E5%8F%91%E7%94%9F%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E2%80%9C%E5%85%88%E7%95%99%E8%AF%81%E6%8D%AE%EF%BC%8C%E5%86%8D%E6%81%A2%E5%A4%8D%EF%BC%8C%E6%9C%80%E5%90%8E%E9%80%9A%E7%9F%A5%E4%BA%BA%E2%80%9D%EF%BC%9A%E5%86%99%E4%B8%80%E8%A1%8C%E5%B8%A6%E6%97%B6%E9%97%B4%E6%88%B3%E7%9A%84%E6%97%A5%E5%BF%97%E3%80%81%E7%94%A8%20replace%20%E5%8A%A0%20nud%20permanent%20%E7%AB%8B%E5%88%BB%E6%8A%8A%E7%BD%91%E5%85%B3%E7%BB%91%E5%9B%9E%E5%8E%BB%E3%80%81%E5%86%8D%E5%90%91%E7%AE%A1%E7%90%86%E5%91%98%E5%91%8A%E8%AD%A6%E3%80%82%E7%9C%9F%E5%AE%9E%E7%8E%AF%E5%A2%83%E9%87%8C%E8%BF%98%E5%BA%94%E8%AF%A5%E9%A1%BA%E6%89%8B%E5%9C%A8%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%B8%8A%E6%9F%A5%E5%B0%81%E7%AB%AF%E5%8F%A3%E2%80%94%E2%80%94%E9%82%A3%E9%9C%80%E8%A6%81%E6%8E%88%E6%9D%83%E5%92%8C%E8%AE%BE%E5%A4%87%E7%99%BB%E5%BD%95%E6%9D%83%E9%99%90%EF%BC%8C%E8%84%9A%E6%9C%AC%E9%87%8C%E5%8F%AA%E5%81%9A%E6%9C%AC%E6%9C%BA%E8%83%BD%E5%81%9A%E7%9A%84%E9%83%A8%E5%88%86%EF%BC%8C%E5%B9%B6%E6%98%8E%E7%A1%AE%E5%86%99%E6%B8%85%E4%B8%8B%E4%B8%80%E6%AD%A5%E4%BA%A4%E7%BB%99%E8%B0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段监控脚本发现网关 MAC 变了就重启网络，结果每次都被攻击者再骗一次，事后也查不到任何记录。请改好它。</div>
+  <pre class="ex-code"><code>GW_MAC=0a:00:27:00:00:0a
+if [ &quot;$(ip -4 neigh show 192.168.56.1 | awk '{print $5}')&quot; != &quot;$GW_MAC&quot; ]; then
+  systemctl restart networking
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>GW_MAC=0a:00:27:00:00:0a
+cur=$(ip -4 neigh show 192.168.56.1 | awk '{print $5}')
+if [ &quot;$cur&quot; != &quot;$GW_MAC&quot; ]; then
+  echo &quot;$(date -Is) 网关 MAC 异常: 期望 $GW_MAC 实际 $cur&quot; &gt;&gt; /var/log/arp-watch.log
+  sudo ip neigh replace 192.168.56.1 lladdr &quot;$GW_MAC&quot; dev eth0 nud permanent
+  echo &quot;已恢复网关绑定并记录证据, 请通知网络管理员&quot; &gt;&amp;2
+else
+  echo &quot;网关 MAC 正常: $cur&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9C%A8%E4%B8%8D%E5%8F%AF%E4%BF%A1%E7%BD%91%E7%BB%9C%E4%B8%8A%E4%BC%A0%E8%BE%93%E6%95%8F%E6%84%9F%E5%86%85%E5%AE%B9%EF%BC%8C%E5%88%A4%E6%96%AD%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%EF%BC%9A%E8%83%BD%E4%B8%8D%E8%83%BD%E6%8D%A2%E8%B7%AF%E5%BE%84%EF%BC%88%E7%83%AD%E7%82%B9%2F%E8%9C%82%E7%AA%9D%EF%BC%89%E2%86%92%20%E8%83%BD%E4%B8%8D%E8%83%BD%E6%95%B4%E6%AE%B5%E5%8A%A0%E5%AF%86%EF%BC%88VPN%EF%BC%89%E2%86%92%20%E5%BA%94%E7%94%A8%E5%B1%82%E6%98%AF%E5%90%A6%E5%8A%A0%E5%AF%86%E5%B9%B6%E4%B8%A5%E6%A0%BC%E6%A0%A1%E9%AA%8C%E8%AF%81%E4%B9%A6%EF%BC%88HTTPS%20%2B%20HSTS%EF%BC%89%E3%80%82%E4%B8%89%E4%BB%B6%E4%BA%8B%E6%8C%89%E9%A1%BA%E5%BA%8F%E5%81%9A%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E6%AD%A5%E5%81%9A%E5%88%B0%E4%BA%86%E9%83%BD%E6%8A%AC%E9%AB%98%E6%94%BB%E5%87%BB%E6%88%90%E6%9C%AC%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%8F%AA%E5%9C%A8%E9%99%84%E4%BB%B6%E4%B8%8A%E5%8A%A0%E5%AF%86%E8%80%8C%E6%AD%A3%E6%96%87%E4%B8%8E%E5%87%AD%E6%8D%AE%E8%B5%B0%E6%98%8E%E6%96%87%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%99%BD%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在酒店 WiFi 上要给客户发一份含报价的邮件，最稳妥的顺序是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%85%88%E6%8D%A2%E5%8F%AF%E4%BF%A1%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%86%8D%E6%95%B4%E6%AE%B5%E5%8A%A0%E5%AF%86%EF%BC%8C%E6%9C%80%E5%90%8E%E4%BF%9D%E8%AF%81%E5%BA%94%E7%94%A8%E5%B1%82%E5%8A%A0%E5%AF%86%E4%B8%8E%E8%AF%81%E4%B9%A6%E6%A0%A1%E9%AA%8C%EF%BC%8C%E4%B8%89%E5%B1%82%E4%BE%9D%E6%AC%A1%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>优先改用手机热点；必须用酒店网络时先连公司 VPN，再通过 HTTPS 的邮件系统发送</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8E%8B%E7%BC%A9%E5%8A%A0%E5%AF%86%E5%8F%AA%E4%BF%9D%E6%8A%A4%E4%BA%86%E9%99%84%E4%BB%B6%E5%86%85%E5%AE%B9%EF%BC%8C%E9%82%AE%E4%BB%B6%E6%AD%A3%E6%96%87%E3%80%81%E8%B4%A6%E5%8F%B7%E5%AF%86%E7%A0%81%E3%80%81%E6%94%B6%E5%8F%91%E4%BB%B6%E4%BA%BA%E7%85%A7%E6%A0%B7%E6%9A%B4%E9%9C%B2%EF%BC%8C%E8%80%8C%E4%B8%94%E6%98%8E%E6%96%87%20SMTP%2FIMAP%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%B3%84%E9%9C%B2%E5%87%AD%E6%8D%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>先连酒店网络，打开邮件客户端，把附件改成压缩包加密再发</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9A%90%E8%BA%AB%E7%AA%97%E5%8F%A3%E4%B8%8D%E5%BD%B1%E5%93%8D%E9%93%BE%E8%B7%AF%E5%8F%AF%E8%A7%81%E6%80%A7%EF%BC%8C%E5%90%8C%E7%BD%91%E6%AE%B5%E4%BB%8D%E8%83%BD%E5%97%85%E6%8E%A2%EF%BC%8C%E4%B8%AD%E9%97%B4%E4%BA%BA%E4%BB%8D%E8%83%BD%E6%94%B9%E5%86%99%E9%A1%B5%E9%9D%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>先连酒店网络，用隐身窗口登录网页邮箱发出去</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%9A%E6%8A%84%E4%B8%80%E4%BB%BD%E7%AD%89%E4%BA%8E%E5%A4%9A%E6%9A%B4%E9%9C%B2%E4%B8%80%E6%AC%A1%EF%BC%8C%E4%B8%94%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%94%B9%E5%96%84%E4%BC%A0%E8%BE%93%E5%AE%89%E5%85%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>先连酒店网络，把邮件抄送给自己的另一个邮箱备份</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22I%22%2C%22i%22%5D" data-explain="-I%20%E8%AE%A9%20curl%20%E5%8F%91%20HEAD%20%E8%AF%B7%E6%B1%82%EF%BC%8C%E5%8F%AA%E5%8F%96%E5%93%8D%E5%BA%94%E5%A4%B4%EF%BC%8C%E4%B8%8D%E6%8B%89%E6%AD%A3%E6%96%87%EF%BC%8C%E6%A3%80%E6%9F%A5%E5%AE%89%E5%85%A8%E5%A4%B4%E6%97%B6%E5%8F%88%E5%BF%AB%E5%8F%88%E7%9C%81%E6%B5%81%E9%87%8F%EF%BC%9B-s%20%E9%9D%99%E9%BB%98%E5%8E%BB%E6%8E%89%E8%BF%9B%E5%BA%A6%E6%9D%A1%EF%BC%8C%E6%96%B9%E4%BE%BF%E7%AE%A1%E9%81%93%E6%8E%A5%20grep%E3%80%82%E8%A6%81%E6%8F%90%E9%86%92%E7%9A%84%E6%98%AF%E5%B0%8F%E5%86%99%20-i%20%E6%98%AF%E5%8F%A6%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%88%E6%8A%8A%E5%93%8D%E5%BA%94%E5%A4%B4%E8%BF%9E%E5%90%8C%E6%AD%A3%E6%96%87%E4%B8%80%E8%B5%B7%E8%BE%93%E5%87%BA%EF%BC%89%EF%BC%8C%E5%A4%A7%E5%86%99%20-I%20%E6%89%8D%E6%98%AF%E5%8F%AA%E8%A6%81%E5%A4%B4%EF%BC%8C%E8%BF%99%E4%B8%A4%E4%B8%AA%E9%80%89%E9%A1%B9%E5%9C%A8%E6%8E%92%E6%9F%A5%E6%97%B6%E7%BB%8F%E5%B8%B8%E8%A2%AB%E6%B7%B7%E7%94%A8%E3%80%82%E7%94%A8%E8%87%AA%E7%AD%BE%E8%AF%81%E4%B9%A6%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%AB%99%E8%AE%B0%E5%BE%97%E5%8A%A0%20-k%EF%BC%8C%E7%94%9F%E4%BA%A7%E7%8E%AF%E5%A2%83%E7%BB%9D%E4%B8%8D%E8%A6%81%E5%8A%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想取响应头、不下载正文来检查 HSTS，横线处填 curl 的选项（一个字母，与前面的 s 连写）。</div>
+  <pre class="ex-code"><code>curl -s____ https://lab.local/ | grep -i strict-transport-security</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>HEAD 请求对应的选项，大写字母 I（表示 Include 响应头）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%BC%82%E5%B8%B8%2008%3A00%3A27%3A99%3Aaa%3Abb" data-explain="n.txt%20%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%BA%8F%E5%88%97%EF%BC%8C%E7%AC%AC%205%20%E4%B8%AA%E5%AD%97%E6%AE%B5%E6%98%AF%2008%3A00%3A27%3A99%3Aaa%3Abb%EF%BC%8C%E4%B8%8E%E5%9F%BA%E5%87%86%200a%3A00%3A27%3A00%3A00%3A0a%20%E4%B8%8D%E7%9B%B8%E7%AD%89%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B5%B0%20else%20%E5%88%86%E6%94%AF%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E5%BC%82%E5%B8%B8%2008%3A00%3A27%3A99%3Aaa%3Abb%E2%80%9D%E3%80%82%E8%BF%99%E6%AE%B5%E8%84%9A%E6%9C%AC%E5%B0%B1%E6%98%AF%E6%9C%80%E5%B0%8F%E5%8F%AF%E7%94%A8%E7%9A%84%E6%A3%80%E6%B5%8B%E5%99%A8%EF%BC%9A%E5%9F%BA%E5%87%86%E5%80%BC%E6%9D%A5%E8%87%AA%E5%8F%AF%E4%BF%A1%E6%9D%A5%E6%BA%90%EF%BC%88%E6%AF%94%E5%A6%82%E4%BB%8E%E4%BA%A4%E6%8D%A2%E6%9C%BA%E9%85%8D%E7%BD%AE%E9%87%8C%E6%8A%84%E4%B8%8B%E6%9D%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E4%B8%8A%E4%B8%80%E6%AC%A1%E7%9C%8B%E5%88%B0%E7%9A%84%E2%80%9D%EF%BC%89%EF%BC%8C%E5%BD%93%E5%89%8D%E5%80%BC%E6%AF%8F%E6%AC%A1%E7%8E%B0%E5%8F%96%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%A4%E4%B8%AA%E6%98%93%E9%94%99%E7%82%B9%EF%BC%9A%24()%20%E9%87%8C%E7%9A%84%20awk%20%E5%91%BD%E4%BB%A4%E8%A6%81%E7%94%A8%E5%8D%95%E5%BC%95%E5%8F%B7%E5%8C%85%E4%BD%8F%E7%A8%8B%E5%BA%8F%EF%BC%8C%E5%A4%96%E5%B1%82%E7%94%A8%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%8C%85%E5%8F%98%E9%87%8F%E6%89%8D%E4%B8%8D%E4%BC%9A%E8%AF%8D%E5%88%86%E5%89%B2%E5%87%BA%E9%97%AE%E9%A2%98%EF%BC%9B%E6%AF%94%E8%BE%83%E7%94%A8%20%3D%20%E8%80%8C%E4%B8%8D%E6%98%AF%20%3D%3D%EF%BC%88%3D%20%E6%98%AF%20POSIX%20%E5%86%99%E6%B3%95%EF%BC%8Cbash%20%E9%87%8C%E4%B8%A4%E8%80%85%E9%83%BD%E8%A1%8C%EF%BC%8C%E4%BD%86%20%3D%20%E6%9B%B4%E9%80%9A%E7%94%A8%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段监控脚本把网关的当前 MAC 和基准值比了一下。屏幕会输出什么？</div>
+  <pre class="ex-code"><code>GW_MAC=0a:00:27:00:00:0a
+printf '%s\n' &quot;192.168.56.1 dev eth0 lladdr 08:00:27:99:aa:bb REACHABLE&quot; &gt; n.txt
+cur=$(awk '{print $5}' n.txt)
+if [ &quot;$cur&quot; = &quot;$GW_MAC&quot; ]; then
+  echo &quot;正常&quot;
+else
+  echo &quot;异常 $cur&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先把 n.txt 的第 5 个字段取出来放进 cur，再和 GW_MAC 比较是否相等。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-Fq%22%2C%22-qF%22%2C%22-F%20-q%22%2C%22-q%20-F%22%5D" data-explain="-F%20%E8%A1%A8%E7%A4%BA%E6%8A%8A%E6%A8%A1%E5%BC%8F%E5%BD%93%E5%9B%BA%E5%AE%9A%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%88fixed%20strings%EF%BC%89%EF%BC%8C-q%20%E8%A1%A8%E7%A4%BA%E5%AE%89%E9%9D%99%E6%A8%A1%E5%BC%8F%E5%8F%AA%E7%94%A8%E9%80%80%E5%87%BA%E7%A0%81%E3%80%82%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%20-F%EF%BC%9A%E9%AA%8C%E6%94%B6%E7%9A%84%E6%9C%9F%E6%9C%9B%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8C%E5%B8%B8%E6%9C%89%20max-age%3D31536000%3B%20includeSubDomains%20%E8%BF%99%E6%A0%B7%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%3B%20%E5%92%8C%20%3D%20%E5%9C%A8%E6%AD%A3%E5%88%99%E9%87%8C%E5%90%84%E6%9C%89%E5%90%AB%E4%B9%89%EF%BC%8C%E4%B8%8D%E5%8A%A0%20-F%20%E6%97%B6%E9%81%87%E5%88%B0%20.%20*%20%2B%20%5B%20%E8%BF%99%E7%B1%BB%E5%AD%97%E7%AC%A6%EF%BC%88%E6%AF%94%E5%A6%82%E7%89%88%E6%9C%AC%E5%8F%B7%20nginx%2F1.14.0%20%E9%87%8C%E7%9A%84%E7%82%B9%EF%BC%89%E5%B0%B1%E4%BC%9A%E8%AF%AF%E5%8C%B9%E9%85%8D%E6%88%96%E6%8A%A5%E9%94%99%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E5%86%99%E9%AA%8C%E6%94%B6%E8%84%9A%E6%9C%AC%E6%9C%80%E5%AE%B9%E6%98%93%E5%9F%8B%E7%9A%84%E5%9D%91%EF%BC%9A%E6%96%AD%E8%A8%80%E6%9C%AC%E8%BA%AB%E9%94%99%E4%BA%86%EF%BC%8C%E9%80%9A%E8%BF%87%E4%B8%8E%E5%90%A6%E9%83%BD%E4%B8%8D%E4%BD%9C%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">期望字符串里有 = 和 ; 这类字符，想让 grep 按普通文本匹配而不是当正则解释，横线处填选项。</div>
+  <pre class="ex-code"><code>if grep ____ &quot;$want&quot; &quot;$ev&quot;; then
+  echo &quot;PASS $ctrl&quot;
+else
+  echo &quot;FAIL $ctrl&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字母让 grep 关掉正则（fixed strings），另一个字母让它安静，只给退出码。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E9%9A%9C%E9%A1%BA%E5%BA%8F%E5%8F%96%E5%86%B3%E4%BA%8E%E2%80%9C%E4%BB%80%E4%B9%88%E5%BC%82%E5%B8%B8%E7%BB%84%E5%90%88%E6%8C%87%E5%90%91%E4%BB%80%E4%B9%88%E5%B1%82%E2%80%9D%E3%80%82%E8%BF%9E%E9%80%9A%E6%80%A7%E6%AD%A3%E5%B8%B8%20%2B%20%E6%98%8E%E6%96%87%2F%E8%AF%81%E4%B9%A6%E5%BC%82%E5%B8%B8%EF%BC%8C%E5%87%A0%E4%B9%8E%E5%8F%AA%E5%8F%AF%E8%83%BD%E6%98%AF%E4%B8%AD%E9%97%B4%E4%BA%BA%EF%BC%9A%E9%93%BE%E8%B7%AF%E5%B1%82%E8%A2%AB%E5%86%92%E5%85%85%EF%BC%88ARP%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E5%90%8D%E7%A7%B0%E5%B1%82%E8%A2%AB%E6%8C%87%E5%88%B0%E5%88%AB%E5%A4%84%EF%BC%88DNS%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E5%85%88%E7%9C%8B%20ip%20neigh%20%E4%B8%8E%20dig%20%E7%9A%84%E4%BA%A4%E5%8F%89%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%86%8D%E6%8A%93%E5%8C%85%E7%A1%AE%E8%AE%A4%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%96%AD%E7%BD%91%E6%88%96%E5%A4%A7%E8%8C%83%E5%9B%B4%E4%B8%A2%E5%8C%85%EF%BC%8C%E6%89%8D%E8%BD%AE%E5%88%B0%E6%9F%A5%E7%89%A9%E7%90%86%E5%B1%82%E5%92%8C%E8%AE%BE%E5%A4%87%E8%B4%9F%E8%BD%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个办公网里，多台终端同时出现“页面能打开但被跳回 http、证书报错、速度正常”，网络本身没断。最该先查什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%9E%E9%80%9A%E6%80%A7%E6%AD%A3%E5%B8%B8%E8%80%8C%E8%AF%81%E4%B9%A6%E4%B8%8E%E5%8D%8F%E8%AE%AE%E5%BC%82%E5%B8%B8%EF%BC%8C%E6%AD%A3%E6%98%AF%E4%B8%AD%E9%97%B4%E4%BA%BA%E7%9A%84%E5%85%B8%E5%9E%8B%E7%BB%84%E5%90%88%E2%80%94%E2%80%94%E9%93%BE%E8%B7%AF%E8%A2%AB%E5%8A%AB%E6%8C%81%EF%BC%88ARP%EF%BC%89%E6%88%96%E5%90%8D%E5%AD%97%E8%A2%AB%E6%8C%87%E9%94%99%EF%BC%88DNS%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%BD%91%E7%BB%9C%E6%95%85%E9%9A%9C%E3%80%82">
+        <span class="k">A</span>
+        <span>先查二层与名称层：看网关的邻居表条目有没有被改、DNS 应答是否被换，同时抓包确认有没有人冒充网关</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%89%A9%E7%90%86%E5%B1%82%E9%97%AE%E9%A2%98%E8%A1%A8%E7%8E%B0%E4%B8%BA%E4%B8%A2%E5%8C%85%E3%80%81%E6%96%AD%E8%BF%9E%E3%80%81%E9%80%9F%E7%8E%87%E4%B8%8B%E9%99%8D%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%20https%20%E5%8F%98%E6%88%90%20http%20%E6%88%96%E8%AE%A9%E8%AF%81%E4%B9%A6%E6%8A%A5%E9%94%99%EF%BC%9B%E5%85%88%E6%8D%A2%E7%A1%AC%E4%BB%B6%E4%BC%9A%E6%B5%AA%E8%B4%B9%E6%9C%80%E5%AE%9D%E8%B4%B5%E7%9A%84%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">B</span>
+        <span>先换一批网线和水晶头，怀疑物理层接触不良</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E7%AD%89%E4%BA%8E%E4%B8%BB%E5%8A%A8%E6%8B%86%E6%8E%89%E6%9C%80%E5%90%8E%E4%B8%80%E9%81%93%E9%98%B2%E7%BA%BF%EF%BC%8C%E8%BF%98%E6%8E%A9%E7%9B%96%E4%BA%86%E8%AF%81%E6%8D%AE%EF%BC%9B%E8%AF%81%E4%B9%A6%E6%8A%A5%E9%94%99%E6%81%B0%E6%81%B0%E6%98%AF%E6%9C%80%E8%AF%A5%E8%A2%AB%E5%BD%93%E6%88%90%E8%AD%A6%E6%8A%A5%E7%9A%84%E4%BF%A1%E5%8F%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>先给浏览器装一个“忽略证书错误”的插件，让大家先能用</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%87%8D%E5%90%AF%E4%BC%9A%E6%B8%85%E7%A9%BA%E9%82%BB%E5%B1%85%E8%A1%A8%E3%80%81%E6%97%A5%E5%BF%97%E5%92%8C%E6%8A%93%E5%8C%85%E7%8E%B0%E5%9C%BA%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%AF%81%E6%8D%AE%E9%94%80%E6%AF%81%EF%BC%9B%E8%80%8C%E4%B8%94%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8B%E4%B8%80%E6%AC%A1%E5%BA%94%E7%AD%94%E5%B0%B1%E4%BC%9A%E6%81%A2%E5%A4%8D%E5%8E%9F%E7%8A%B6%EF%BC%8C%E9%97%AE%E9%A2%98%E7%85%A7%E6%97%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>先重启核心交换机，排除设备缓存问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E5%8F%AA%E6%9C%89%E7%BD%91%E5%85%B3%E9%82%A3%E4%B8%80%E6%9D%A1%E8%A2%AB%E7%BB%91%E6%88%90%E4%BA%86%E6%B0%B8%E4%B9%85%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%201%E3%80%82%E8%BF%99%E6%98%AF%E4%B8%80%E4%B8%AA%E5%BE%88%E5%AE%9E%E7%94%A8%E7%9A%84%E9%AA%8C%E6%94%B6%E5%88%A4%E6%8D%AE%EF%BC%9A%E5%8F%AA%E6%8A%8A%E7%BD%91%E5%85%B3%E3%80%81%E6%A0%B8%E5%BF%83%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%BB%91%E6%88%90%20PERMANENT%EF%BC%8C%E6%99%AE%E9%80%9A%E7%BB%88%E7%AB%AF%E4%BF%9D%E7%95%99%20REACHABLE%2FSTALE%20%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%9A%84%E2%80%94%E2%80%94%E5%A6%82%E6%9E%9C%E4%BD%A0%E7%9C%8B%E5%88%B0%E6%BB%A1%E5%B1%8F%20PERMANENT%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%89%E4%BA%BA%E7%94%A8%E8%84%9A%E6%9C%AC%E6%8A%8A%E6%89%80%E6%9C%89%E6%9D%A1%E7%9B%AE%E9%83%BD%E9%92%89%E6%AD%BB%E4%BA%86%EF%BC%8C%E5%8F%8D%E8%80%8C%E4%BC%9A%E5%9C%A8%E6%8D%A2%E8%AE%BE%E5%A4%87%E3%80%81%E6%8D%A2%E7%BD%91%E6%AE%B5%E6%97%B6%E9%80%A0%E6%88%90%E5%A4%A7%E9%87%8F%E2%80%9C%E6%98%8E%E6%98%8E%E9%80%9A%E5%8D%B4%E4%B8%8D%E9%80%9A%E2%80%9D%E7%9A%84%E6%95%85%E9%9A%9C%E3%80%82%E6%89%80%E4%BB%A5%E6%96%AD%E8%A8%80%E8%A6%81%E5%86%99%E6%88%90%E2%80%9C%E7%BD%91%E5%85%B3%E9%82%A3%E6%9D%A1%E6%98%AF%20PERMANENT%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E6%89%80%E6%9C%89%E6%9D%A1%E7%9B%AE%E9%83%BD%E8%AF%A5%E6%98%AF%20PERMANENT%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">做完永久绑定后，这份邻居表里有几条是 PERMANENT？最后打印的数字是几？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;192.168.56.1 dev eth0 lladdr 0a:00:27:00:00:0a PERMANENT&quot; &quot;192.168.56.10 dev eth0 lladdr 08:00:27:1b:2c:3d REACHABLE&quot; &quot;192.168.56.20 dev eth0 lladdr 08:00:27:44:55:66 STALE&quot; &gt; n.txt
+grep -c PERMANENT n.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只有第一行的状态是 PERMANENT，另外两行是 REACHABLE 和 STALE。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E6%95%B4%E8%AF%BE%E7%9A%84%E6%94%B6%E5%8F%A3%E9%A2%98%EF%BC%9A%E5%8A%A0%E5%AF%86%E8%A7%A3%E5%86%B3%E2%80%9C%E5%86%85%E5%AE%B9%E6%B3%84%E9%9C%B2%E2%80%9D%EF%BC%8C%E9%93%BE%E8%B7%AF%E5%B1%82%E9%98%B2%E6%8A%A4%E8%A7%A3%E5%86%B3%E2%80%9C%E8%A2%AB%E5%86%92%E5%85%85%E3%80%81%E8%A2%AB%E6%8E%90%E6%96%AD%E3%80%81%E8%A2%AB%E7%9C%8B%E6%B8%85%E8%B0%81%E5%9C%A8%E9%80%9A%E4%BF%A1%E2%80%9D%E3%80%82%E4%B8%A4%E8%80%85%E6%98%AF%E7%BA%B5%E6%B7%B1%E9%98%B2%E5%BE%A1%E7%9A%84%E4%B8%A4%E5%B1%82%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E8%B0%81%E6%9B%BF%E4%BB%A3%E8%B0%81%E3%80%82%E5%9B%9E%E7%AD%94%E8%BF%99%E7%B1%BB%E9%A2%98%E5%8F%AF%E4%BB%A5%E7%94%A8%E6%8E%92%E9%99%A4%E6%B3%95%E6%8A%8A%E2%80%9C%E6%8A%80%E6%9C%AF%E4%BA%8B%E5%AE%9E%E9%94%99%E8%AF%AF%E2%80%9D%E7%9A%84%E9%80%89%E9%A1%B9%E5%B9%B2%E6%8E%89%EF%BC%88%E5%A6%82%E5%8F%AF%E7%A0%B4%E8%A7%A3%E3%80%81DAI%20%E5%8A%A0%E5%AF%86%EF%BC%89%EF%BC%8C%E5%86%8D%E5%9C%A8%E5%89%A9%E4%B8%8B%E7%9A%84%E9%87%8C%E9%9D%A2%E6%AF%94%E2%80%9C%E8%A6%86%E7%9B%96%E9%9D%A2%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">既然站点已经上了 HTTPS + HSTS，大部分内容都不会明文泄露，为什么还要在接入交换机上做 DAI？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8A%A0%E5%AF%86%E6%8A%8A%E2%80%9C%E8%AF%BB%E5%88%B0%E5%86%85%E5%AE%B9%E2%80%9D%E6%8C%A1%E4%BD%8F%E4%BA%86%EF%BC%8C%E4%BD%86%E2%80%9C%E8%B0%81%E5%9C%A8%E8%B7%9F%E8%B0%81%E8%AF%B4%E8%AF%9D%E3%80%81%E8%AF%B4%E4%BA%86%E5%A4%9A%E4%B9%85%E3%80%81%E8%83%BD%E4%B8%8D%E8%83%BD%E6%8E%90%E6%96%AD%E2%80%9D%E9%83%BD%E8%BF%98%E5%9C%A8%EF%BC%9B%E5%A4%A7%E9%87%8F%E5%86%85%E7%BD%91%E7%B3%BB%E7%BB%9F%E3%80%81%E6%89%93%E5%8D%B0%E6%9C%BA%E3%80%81%E7%9B%91%E6%8E%A7%E9%9D%A2%E6%9D%BF%E5%8E%8B%E6%A0%B9%E4%B8%8D%E7%94%A8%20TLS%E3%80%82">
+        <span class="k">A</span>
+        <span>加密只保护内容：中间人仍能做流量分析、选择性丢包或降速，也能对不使用 TLS 的内网系统与客户端下手</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%8B%E5%AE%9E%E9%94%99%E8%AF%AF%EF%BC%9A%E6%AD%A3%E7%A1%AE%E9%85%8D%E7%BD%AE%E7%9A%84%20TLS%EF%BC%88ECDHE%20%2B%20AES-GCM%EF%BC%89%E5%BD%93%E5%89%8D%E6%B2%A1%E6%9C%89%E5%AE%9E%E7%94%A8%E7%A0%B4%E8%A7%A3%E8%B7%AF%E5%BE%84%EF%BC%8C%E4%B8%AD%E9%97%B4%E4%BA%BA%E9%80%89%E6%8B%A9%E5%89%A5%E7%A6%BB%E8%80%8C%E4%B8%8D%E6%98%AF%E7%A0%B4%E8%A7%A3%EF%BC%8C%E6%81%B0%E6%81%B0%E8%AF%B4%E6%98%8E%E7%A0%B4%E8%A7%A3%E8%B5%B0%E4%B8%8D%E9%80%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 HTTPS 的加密可以被普通电脑在几分钟内暴力破解</span>
+      </button><button class="opt" data-ok="0" data-why="DAI%20%E5%8F%AA%E6%98%AF%E6%8C%89%E7%BB%91%E5%AE%9A%E8%A1%A8%E6%A0%A1%E9%AA%8C%20ARP%20%E6%8A%A5%E6%96%87%E7%9C%9F%E4%BC%AA%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%E9%83%BD%E4%B8%8D%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%B9%9F%E4%B8%8D%E5%9C%A8%E9%93%BE%E8%B7%AF%E4%B9%8B%E5%A4%96%E8%B5%B7%E4%BD%9C%E7%94%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 DAI 本身会给流量加密，可以替代 TLS</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E6%B2%A1%E6%9C%89%E6%80%A7%E8%83%BD%E4%B8%8A%E7%9A%84%E8%A1%A5%E5%81%BF%E5%85%B3%E7%B3%BB%EF%BC%9BHSTS%20%E5%8F%AA%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E6%9C%AC%E5%9C%B0%E7%AD%96%E7%95%A5%EF%BC%8C%E5%87%A0%E4%B9%8E%E4%B8%8D%E5%BD%B1%E5%93%8D%E9%80%9F%E5%BA%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 HSTS 会让网络变慢，需要用 DAI 补偿性能</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自建的 host-only 实验网络里，把“终端侧 ARP 永久绑定”和“站点侧 HSTS 下发”各做成一个可复核的事实，并产出一份能逐项判定的办公网防护清单。</h2></div>
+  <p class="prose"><b>准备：</b>一台 Linux 实验机（Debian/Ubuntu 系，有 sudo），网卡 eth0 地址 192.168.56.10，网关 192.168.56.1，实验 Web 服务器 192.168.56.20；安装 nginx、curl、tcpdump、dnsutils（提供 dig）。整台虚拟机只接 host-only 虚拟网络，不桥接真实办公网。所有命令都在自己的虚拟网络里执行，不对任何第三方设备做 arpspoof、抓包或改配置。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>记录网关的真实 MAC 作为基准值，并解释为什么基准值必须来自可信来源（而不是“上一次看到的值”）</li><li>把网关绑定成永久邻居表条目，确认状态是 PERMANENT，并说清它和保护整网的区别</li><li>用自签证书起一个只走 TLS 的实验站，配置 http 301 跳转到 https，并下发 HSTS 头</li><li>用 curl 分别验证三件事：http 返回 301、https 响应带 HSTS、不存在的路径也带 HSTS（验证 always 生效）</li><li>把四层控制点写成 controls.txt 清单，用脚本逐项判定并统计 PASS/FAIL</li><li>收尾恢复现场：删掉实验 nginx 配置、删掉 /etc/hosts 里加过的行，重新确认邻居表状态</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>ip -4 neigh show 192.168.56.1 的输出最后一段是 PERMANENT，且 MAC 与第 1 步记录的基准值一致；能解释“重启后永久条目会消失，需要写进开机脚本或由 DHCP 侧下发”</span></li><li><input type="checkbox"><span>curl -sI http://lab.local/（带 --resolve）的第一行是 HTTP/1.1 301，第二行 Location 指向 https://lab.local/，说明 http 不会被当成明文主路径</span></li><li><input type="checkbox"><span>curl -skI https://lab.local/ 打印出 strict-transport-security: max-age=31536000; includeSubDomains；请求 /missing 时同样打印这一行（证明 always 生效，404 也带头）</span></li><li><input type="checkbox"><span>把 controls.txt 里 hsts_header 的值临时改成 off 再跑一遍，脚本能正确报 FAIL 并让“待办”变成 2；改回 on 后恢复为“通过 8 条, 待办 1 条”——证明判定逻辑真的在读值，而不是写死</span></li><li><input type="checkbox"><span>收尾后 /etc/nginx/conf.d/lab.conf 已删除、nginx -t 通过、/etc/hosts 里没有 intranet.lab 残留，并口头说明为什么实验结束必须恢复现场</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 0) 全部动作只在自建的 host-only 虚拟网络里做, 不接真实办公网
+sudo -v
+
+# 1) 记录网关真实 MAC 作为基准
+sudo ping -c 2 192.168.56.1 &gt;/dev/null
+GW_MAC=$(ip -4 neigh show 192.168.56.1 | awk '{print $5}')
+echo &quot;网关基准 MAC: $GW_MAC&quot;
+
+# 2) 终端侧兜底: 绑成永久条目, 期望状态是 PERMANENT
+sudo ip neigh replace 192.168.56.1 lladdr &quot;$GW_MAC&quot; dev eth0 nud permanent
+ip -4 neigh show 192.168.56.1
+
+# 3) 起一个只走 TLS 的实验站, 并下发 HSTS
+sudo mkdir -p /etc/nginx/lab
+sudo openssl req -x509 -newkey rsa:2048 -nodes -days 7 \
+  -keyout /etc/nginx/lab/lab.key -out /etc/nginx/lab/lab.crt \
+  -subj &quot;/CN=lab.local&quot;
+
+sudo tee /etc/nginx/conf.d/lab.conf &gt;/dev/null &lt;&lt;'EOF'
+server {
+    listen 80;
+    server_name lab.local;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name lab.local;
+    ssl_certificate     /etc/nginx/lab/lab.crt;
+    ssl_certificate_key /etc/nginx/lab/lab.key;
+    add_header Strict-Transport-Security &quot;max-age=31536000; includeSubDomains&quot; always;
+    location /      { return 200 &quot;lab ok\n&quot;; }
+    location /missing { return 404; }
+}
+EOF
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+
+# 4) 三条验收: 301 跳转 / HSTS 头 / 404 也带 HSTS 头
+curl -sI --resolve lab.local:80:192.168.56.20  http://lab.local/  | head -n 2
+curl -skI --resolve lab.local:443:192.168.56.20 https://lab.local/ | grep -i strict-transport-security
+curl -skI --resolve lab.local:443:192.168.56.20 https://lab.local/missing | grep -i strict-transport-security
+
+# 5) 四层控制点清单, 逐项判定并统计
+cat &gt; controls.txt &lt;&lt;'EOF'
+链路层 arp_gateway_permanent:on
+链路层 dhcp_snooping:on
+链路层 dai:on
+名称层 dns_dnssec:on
+名称层 dhcp_dns_locked:on
+传输层 http_redirect_301:on
+传输层 hsts_header:on
+传输层 hsts_preload:off
+监控 gateway_mac_alert:on
+EOF
+
+pass=0; fail=0
+while IFS=':' read -r key val; do
+  if [ &quot;$val&quot; = &quot;on&quot; ]; then
+    echo &quot;PASS $key&quot;; pass=$((pass+1))
+  else
+    echo &quot;FAIL $key&quot;; fail=$((fail+1))
+  fi
+done &lt; controls.txt
+echo &quot;通过 $pass 条, 待办 $fail 条&quot;
+
+# 6) 恢复现场
+sudo rm -f /etc/nginx/conf.d/lab.conf
+sudo nginx -t &amp;&amp; sudo systemctl reload nginx
+sudo sed -i '/intranet.lab/d' /etc/hosts
+ip -4 neigh show 192.168.56.1</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果 ip neigh show 里看不到网关，先 ping 一次网关把条目建出来；如果 nginx -t 报 bind() to 0.0.0.0:80 failed，说明本机已有服务占用 80，把 listen 改成 8080 并同步把 --resolve 的端口写成 8080；如果 curl 说 Could not resolve host，说明 --resolve 的地址与实验站实际 IP 不一致，先 ip -4 addr show 确认。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>办公网防 ARP 欺骗与 HSTS 落地方案生成器</h2></div>
+  <p class="brief">为一个 200 人规模的办公网写一份可分阶段执行的防护方案：链路层防 ARP 欺骗与 DHCP 伪造，名称层防 DNS 投毒，传输层上 HTTPS + HSTS（分阶段），再加一套监控与响应。方案由一个 bash 脚本生成：它先建资产与信任边界清单，再写控制点表（层 / 控制点 / 证据文件 / 期望字符串），然后用断言逐条判定 PASS 或 FAIL，最后生成带五个技术小节与一节待办的 plan.md。所有证据来自实验环境，脚本不连接任何真实网络设备。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>生成 assets.txt，至少 5 项资产，每行三列：名称|所在网段或域名|风险，必须包含网关、内网 DNS、对外门户、员工终端四类</li><li>生成 controls.tsv，至少 10 条控制点，四列：层|控制点|证据文件|期望字符串；链路层不少于 3 条（含 DAI 与 DHCP snooping），名称层不少于 2 条（含 DNSSEC），传输层不少于 2 条（含 HSTS 头与 301），监控不少于 1 条</li><li>用 while IFS='|' read 逐条断言，打印 PASS/FAIL 并统计条数；HSTS preload 那条要真实判定为 FAIL（证据里是 pending），作为待办</li><li>生成 plan.md，包含资产与边界、链路层、名称层、传输层、监控与响应五个技术小节，外加一节待办；每条控制点在表中出现，层名与 controls.tsv 一致</li><li>方案里 ARP 侧的结论必须落在交换机侧（DAI + DHCP snooping + IP-MAC-端口 静态绑定），传输侧必须写清短 max-age → 加长并发 includeSubDomains → preload 三阶段及其风险</li><li>末尾打印摘要：资产 N 项、控制点 M 条、判定 PASS x 条 / FAIL y 条；脚本以 set -u 运行，不访问网络，末尾标注“仅限自有实验环境”</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先写 assets.txt。把网关、内网 DNS、对外门户和某个只支持 http 的老系统都列进去——最后这一项决定 HSTS 能开到哪一阶段，不写进去方案就是空的</li><li>再写 controls.tsv：每一行先想“这条控制点的证据长什么样”，把能证明它的那行输出写成期望字符串；写不出期望字符串的控制点，说明它本身不可验收，删掉重写</li><li>造证据文件：evidence/ 下每个文件放实验环境里采集到的输出片段（交换机命令输出、curl 响应头、DHCP 配置行）。这一步要诚实——证据来自实验环境，不是真实办公网</li><li>写断言循环：while IFS='|' read -r layer ctrl ev want; do grep -Fq &quot;$want&quot; &quot;$ev&quot; &amp;&amp; PASS || FAIL; done &lt; controls.tsv。用 -F 做字面匹配，避免期望字符串里的 = 和 ; 被当成正则</li><li>生成 plan.md：先写固定骨架（五个小节 + 待办），再用 awk 按层从 judge.txt 里筛出对应行填进去；每写完一节 cat 出来看一眼，别攒到最后一起查</li><li>跑一遍，确认 PASS 9 / FAIL 1；然后把某条证据文件里的关键字改掉再跑一遍，确认对应的控制点变成 FAIL（证明断言真的在读文件）</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# 办公网防护方案生成器: 只读写本地文件, 不连接任何真实网络设备
+set -u
+ROOT=lab_w07
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT/evidence&quot;; cd &quot;$ROOT&quot; || exit 1
+
+# TODO 1: assets.txt, 每行 &quot;名称|网段或域名|风险&quot;, 至少 5 项
+
+# TODO 2: controls.tsv, 每行 &quot;层|控制点|证据文件|期望字符串&quot;, 至少 10 条
+
+# TODO 3: 在 evidence/ 下造证据文件(实验环境的输出片段)
+
+# TODO 4: 逐条断言, 结果写 judge.txt, 统计 PASS/FAIL
+
+# TODO 5: 生成 plan.md, 五个技术小节 + 一节待办
+
+# TODO 6: 打印摘要: 资产 N 项 / 控制点 M 条 / PASS x FAIL y
+
+echo &quot;TODO&quot;
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# 办公网防护方案生成器: 只读写本地文件, 不连接任何真实网络设备
+set -u
+ROOT=lab_w07
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT/evidence&quot;; cd &quot;$ROOT&quot; || exit 1
+
+# 1) 资产与信任边界
+cat &gt; assets.txt &lt;&lt;'EOF'
+核心交换机|VLAN 10,20,30|ARP 欺骗与 DHCP 伪造的落点
+网关 192.168.56.1|VLAN 10|被冒充后全段流量可被劫持
+内网 DNS 192.168.56.53|VLAN 10|被投毒后所有终端解析被改写
+对外门户 portal.lab.local|DMZ|需要全站 HTTPS 与 HSTS
+员工终端 约 200 台|VLAN 20,30|数量大, 不适合逐台手工绑定
+老系统 legacy.lab.local|VLAN 20|只支持 http, 决定 HSTS 能开到哪一阶段
+EOF
+
+# 2) 控制点清单: 层|控制点|证据文件|期望字符串
+cat &gt; controls.tsv &lt;&lt;'EOF'
+链路层|接入交换机开启 DHCP snooping|evidence/sw01_snooping.txt|DHCP snooping: Enabled
+链路层|开启动态 ARP 检测 DAI|evidence/sw01_dai.txt|Dynamic ARP Inspection: Enabled
+链路层|网关与服务器做 IP-MAC-端口 静态绑定|evidence/sw01_binding.txt|binding 192.168.56.1
+链路层|接入端口限制可学 MAC 数|evidence/sw01_portsec.txt|port-security max 2
+名称层|DHCP 只下发内网 DNS|evidence/dhcp.txt|option domain-name-servers 192.168.56.53
+名称层|递归解析启用 DNSSEC 验证|evidence/resolver.txt|dnssec-validation yes
+传输层|HTTP 永久跳转到 HTTPS|evidence/http.txt|301
+传输层|HTTPS 下发 HSTS 头|evidence/hsts.txt|max-age=31536000; includeSubDomains
+传输层|HSTS preload 列表状态|evidence/preload.txt|status: live
+监控|网关 MAC 变更告警|evidence/arpwatch.txt|gateway mac changed
+EOF
+
+# 3) 证据: 实验环境里采集到的输出片段
+printf '%s\n' &quot;switch: sw01&quot; &quot;DHCP snooping: Enabled&quot; &quot;vlans: 10-30&quot; &gt; evidence/sw01_snooping.txt
+printf '%s\n' &quot;switch: sw01&quot; &quot;Dynamic ARP Inspection: Enabled&quot; &quot;vlans: 10-30&quot; &gt; evidence/sw01_dai.txt
+printf '%s\n' &quot;binding 192.168.56.1 vlan 10 mac 0a:00:27:00:00:0a port Gi0/1&quot; &gt; evidence/sw01_binding.txt
+printf '%s\n' &quot;interface Gi0/10&quot; &quot;port-security max 2&quot; &quot;port-security violation restrict&quot; &gt; evidence/sw01_portsec.txt
+printf '%s\n' &quot;option domain-name-servers 192.168.56.53&quot; &quot;option routers 192.168.56.1&quot; &gt; evidence/dhcp.txt
+printf '%s\n' &quot;dnssec-validation yes&quot; &quot;listen-on port 53 { 192.168.56.53; }&quot; &gt; evidence/resolver.txt
+printf '%s\n' &quot;HTTP/1.1 301 Moved Permanently&quot; &quot;Location: https://portal.lab.local/&quot; &gt; evidence/http.txt
+printf '%s\n' &quot;strict-transport-security: max-age=31536000; includeSubDomains&quot; &gt; evidence/hsts.txt
+printf '%s\n' &quot;status: pending&quot; &quot;domain: lab.local&quot; &gt; evidence/preload.txt
+printf '%s\n' &quot;gateway mac changed: expected 0a:00:27:00:00:0a got 08:00:27:99:aa:bb&quot; &gt; evidence/arpwatch.txt
+
+# 4) 逐条断言
+echo &quot;== 控制点判定 ==&quot;
+pass=0; fail=0
+: &gt; judge.txt
+while IFS='|' read -r layer ctrl ev want; do
+  if grep -Fq &quot;$want&quot; &quot;$ev&quot;; then
+    echo &quot;PASS|$layer|$ctrl&quot; &gt;&gt; judge.txt
+    pass=$((pass+1))
+  else
+    echo &quot;FAIL|$layer|$ctrl&quot; &gt;&gt; judge.txt
+    fail=$((fail+1))
+  fi
+done &lt; controls.tsv
+cat judge.txt
+
+# 5) 生成 plan.md
+{
+  printf '%s\n' &quot;# 办公网防 ARP 欺骗与 HSTS 落地方案&quot;
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 一、资产与信任边界&quot;
+  while IFS='|' read -r name seg risk; do
+    printf '%s\n' &quot;- $name（$seg）：$risk&quot;
+  done &lt; assets.txt
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 二、链路层：ARP 与 DHCP&quot;
+  awk -F'|' '$2==&quot;链路层&quot;{print &quot;- [&quot;$1&quot;] &quot;$3}' judge.txt
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 三、名称层：DNS&quot;
+  awk -F'|' '$2==&quot;名称层&quot;{print &quot;- [&quot;$1&quot;] &quot;$3}' judge.txt
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 四、传输层：HTTPS 与 HSTS（三阶段）&quot;
+  awk -F'|' '$2==&quot;传输层&quot;{print &quot;- [&quot;$1&quot;] &quot;$3}' judge.txt
+  printf '%s\n' &quot;  阶段一: 确认全站含子域都能走 https, 先上 max-age=300 观察一周&quot;
+  printf '%s\n' &quot;  阶段二: 改 max-age=31536000 并加 includeSubDomains（先确认 legacy.lab.local 有 https 方案）&quot;
+  printf '%s\n' &quot;  阶段三: 稳定后申请 preload, 注意撤销需从列表移除并等浏览器发版&quot;
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 五、监控与响应&quot;
+  awk -F'|' '$2==&quot;监控&quot;{print &quot;- [&quot;$1&quot;] &quot;$3}' judge.txt
+  printf '%s\n' &quot;  发现 ARP 欺骗后的 10 分钟: 定位端口并隔离 -&gt; 恢复网关绑定 -&gt; 留证据 -&gt; 通知管理员&quot;
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 六、待办&quot;
+  awk -F'|' '$1==&quot;FAIL&quot;{print &quot;- &quot;$3}' judge.txt
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;本方案与全部证据仅限自有实验环境, 未对任何真实办公网执行攻击动作。&quot;
+} &gt; plan.md
+
+# 6) 摘要
+echo &quot;&quot;
+echo &quot;资产 $(grep -c . assets.txt) 项&quot;
+echo &quot;控制点 $(grep -c . controls.tsv) 条&quot;
+echo &quot;判定 PASS $pass 条, FAIL $fail 条&quot;
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完不报错，末尾打印“资产 6 项”“控制点 10 条”“判定 PASS 9 条, FAIL 1 条”</span></li><li><input type="checkbox"><span>controls.tsv 四列齐全且共 10 条；链路层 4 条（含 DAI 与 DHCP snooping）、名称层 2 条（含 dnssec-validation yes）、传输层 3 条（含 301 与 HSTS 头）、监控 1 条</span></li><li><input type="checkbox"><span>plan.md 有五个技术小节加一节待办，每条控制点都在对应小节里出现；待办里只有 HSTS preload 一条，且方案里写清了“为什么它必须放最后、撤销为什么慢”</span></li><li><input type="checkbox"><span>ARP 侧的结论落在交换机侧（DHCP snooping + DAI + IP-MAC-端口 静态绑定），没有出现“给每台终端装软件”作为主方案；传输侧写清了三阶段与 includeSubDomains 的前置条件（legacy.lab.local 必须有 https 方案）</span></li><li><input type="checkbox"><span>把 evidence/hsts.txt 里的 max-age 改错后重跑，对应的传输层控制点变为 FAIL、计数变成 PASS 8 / FAIL 2，证明断言真的在读文件而不是写死</span></li><li><input type="checkbox"><span>脚本不访问网络、不连接任何设备；plan.md 末尾带“仅限自有实验环境”声明</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 judge.txt 加第五列“负责人”，用 awk 统计每个人的待办条数，让方案能直接当任务分派单用</li><li>写一个 verify.sh：从 plan.md 的待办里反向生成要补的证据清单（缺哪个文件、缺哪个字符串），做到“方案与证据永远对得上”</li><li>把传输层三阶段改成用一张 stages.tsv 驱动（阶段|max-age|includeSubDomains|preload），脚本按表生成对应的 nginx 配置片段，改阶段只改表不改脚本</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/security/index.html">← 安全基础目录</a>
+      <a class="btn btn-secondary" href="W06.html">← 第 6 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="W08.html">第 8 课：主机与端点加固 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

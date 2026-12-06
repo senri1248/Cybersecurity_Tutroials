@@ -1,0 +1,1687 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>范式与反范式 · SQL · 璃月实验室</title>
+<meta name="description" content="学完你能看一眼表结构就说它在第几范式，把一张 10 列的大宽表拆到 3NF 并用逐行比对证明信息没丢，也知道什么时候该故意留冗余、怎么用重算和核对把冗余管住。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="S11" data-module="sql" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html" selected>3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/sql/index.html">SQL</a><span>/</span><span>第 11 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ce82ff">SQL 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>范式与反范式</h1>
+    <p class="tagline">学完你能看一眼表结构就说它在第几范式，把一张 10 列的大宽表拆到 3NF 并用逐行比对证明信息没丢，也知道什么时候该故意留冗余、怎么用重算和核对把冗余管住。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：订单系统：从宽表到 3NF 再反范式回去</span>
+      <span class="pill">先完成第 10 课</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 1NF/2NF/3NF 三道关检查一张表：看格子、看主键、看字段之间的依赖</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把一张大宽表拆成 3NF 的多张表，并用 JOIN 回原形状逐行比对证明信息没丢</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清拆表的代价，并在读多写少、需要冻结历史值的场景下做出可重算、可对账的反范式取舍</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>一张大宽表，三种异常：为什么需要范式</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders_wide (order_id INTEGER, customer_name TEXT, customer_phone TEXT, product_name TEXT, product_price REAL, qty INTEGER)&quot;</span>)
+
+rows = [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>, <span class="num">2</span>),
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;鼠标垫&quot;</span>, <span class="num">29.0</span>, <span class="num">1</span>),
+    (<span class="num">2</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>, <span class="num">1</span>),
+    (<span class="num">3</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>, <span class="num">1</span>),
+]
+cur.executemany(<span class="str">&quot;INSERT INTO orders_wide VALUES (?, ?, ?, ?, ?, ?)&quot;</span>, rows)
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT customer_name) FROM orders_wide&quot;</span>)
+total, customers = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;宽表 &quot;</span> + <span class="kw">str</span>(total) + <span class="str">&quot; 行 里面其实只有 &quot;</span> + <span class="kw">str</span>(customers) + <span class="str">&quot; 个客户&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT customer_name, customer_phone FROM orders_wide ORDER BY order_id, product_name&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;客户名和手机号被抄了 &quot;</span> + <span class="kw">str</span>(total) + <span class="str">&quot; 遍&quot;</span>)
+<span class="kw">for</span> name, phone <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + name + <span class="str">&quot; &quot;</span> + phone)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 更新异常 张三换手机号 只改到 order_id = 1 的行 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE orders_wide SET customer_phone = ? WHERE order_id = ?&quot;</span>, (<span class="str">&quot;13800009999&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT customer_name, customer_phone FROM orders_wide WHERE customer_name = ? ORDER BY order_id, product_name&quot;</span>, (<span class="str">&quot;张三&quot;</span>,))
+<span class="kw">for</span> name, phone <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + name + <span class="str">&quot; &quot;</span> + phone)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT customer_phone) FROM orders_wide WHERE customer_name = ?&quot;</span>, (<span class="str">&quot;张三&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;同一个张三现在有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个手机号&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 删除异常 李四唯一的那条明细被删掉 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM orders_wide WHERE order_id = ?&quot;</span>, (<span class="num">3</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders_wide WHERE customer_name = ?&quot;</span>, (<span class="str">&quot;李四&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;李四的记录剩 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行 手机号 13900000002 跟着一起没了&quot;</span>)
+
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>宽表 4 行 里面其实只有 2 个客户
+客户名和手机号被抄了 4 遍
+  张三 13800000001
+  张三 13800000001
+  张三 13800000001
+  李四 13900000002
+
+--- 更新异常 张三换手机号 只改到 order_id = 1 的行 ---
+  张三 13800009999
+  张三 13800009999
+  张三 13800000001
+同一个张三现在有 2 个手机号
+
+--- 删除异常 李四唯一的那条明细被删掉 ---
+李四的记录剩 0 行 手机号 13900000002 跟着一起没了</code></div>
+  </div></div>
+  
+  <p class="prose">先看一个几乎所有人都会踩的坑。你接了个小电商的活，老板一句话把需求说完：订单嘛，一张表就够了。于是你建了 orders_wide，一列订单号、一列客户名、一列客户手机号、一列商品名、一列单价、一列数量，一个订单买了三样东西就写三行。第一天非常爽，一个 SELECT * 就能把整张单子看全，一个 JOIN 都不用写。问题从第二天开始：客户换了手机号。</p>
+    <p class="prose">这里要先把两个词说清楚。范式（normal form）不是一个可以直接敲进终端的命令，而是一套“一张表该长什么样”的检查清单，1NF、2NF、3NF 是三关，一关比一关严，编号大的关口自动包含前面所有的要求。冗余（redundancy）则是同一条信息在同一张表里被存了很多份，比如张三的手机号在四行里出现了四次。</p>
+    <p class="prose">冗余本身还不是罪，罪在“改的时候不同步”。这就是更新异常（update anomaly）：一次业务上的改动，本来只需要改一个事实，却必须改好几行才能保持正确，漏一行就自相矛盾。下面 demo 的第一段让你看到，四行明细里客户名和手机号各被抄了四遍（张三一个人就占三份）；中间一段更狠，系统里出现了两个不同的手机号，从此每一个查询都得先猜哪个才是真的。数据库不会报错，它只是安静地分成两派。</p>
+    <p class="prose">第二种叫插入异常（insert anomaly）：想先录一个新客户，可他还没下单。宽表里没有位置放他——每一行都必须挂一个订单号和一个商品，你只能塞一个数量 0 的行，或者干脆不录。反过来，一个新商品还没人买过，也进不了库。信息被绑在“交易”这件外衣上，脱离交易就活不了。</p>
+    <p class="prose">第三种叫删除异常（delete anomaly）：李四只有一笔订单，你删掉这笔订单，等于把“李四这个客户、手机号 139……”一起从系统里删掉了。你本来只想删一条交易明细，结果把客户档案也丢了，而且找不回来。</p>
+    <p class="prose">三种异常背后是同一个病根：同一张表同时描述了好几件不同的事——客户、商品、订单明细。范式的整个思路可以浓缩成一句话：一张表只描述一件事，其余的事用 id 指过去。这不是洁癖，而是把“改一处”这件事变成可能——改手机号只改一行，任何地方查到的都是同一个值。</p>
+    <p class="prose">本课的目标有三个：看一眼表结构就能判断它在第几范式；能动手把一张大宽表拆到 3NF 并证明信息没丢；知道拆完要付什么代价、什么时候反而应该故意留冗余。顺便记一个安全视角：宽表往往会被拿去做后台查询、导给外包、接进报表系统，它同时把手机号这类字段抄得到处都是，这是后面讲反范式时要处理的边界问题。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>范式是一套检查清单，1NF → 2NF → 3NF 依次变严，核心只有一句：一张表只描述一件事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>冗余 = 同一条信息被存多份；它不致命，致命的是改一处漏一处</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>更新异常：改一个事实要动多行，漏改就出现两个互相矛盾的答案</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>插入异常：还没下单的客户、还没卖过的商品在宽表里无处可放</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>删除异常：删掉最后一笔交易明细，把客户档案一起删了</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判据：一行里如果混着两件“东西”的属性，就该准备拆表了</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="(4%2C%202)" data-explain="(4%2C%202)%EF%BC%9A%E5%9B%9B%E8%A1%8C%E6%98%8E%E7%BB%86%EF%BC%8C%E5%85%B6%E5%AE%9E%E5%8F%AA%E6%9C%89%E4%B8%A4%E4%B8%AA%E5%AE%A2%E6%88%B7%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E7%9A%84%E5%B7%AE%E8%B7%9D%E5%B0%B1%E6%98%AF%E5%86%97%E4%BD%99%E7%9A%84%E5%BA%A6%E9%87%8F%E2%80%94%E2%80%94%E6%AF%8F%E5%A4%9A%E4%B8%80%E4%B8%AA%E8%AE%A2%E5%8D%95%EF%BC%8C%E5%BC%A0%E4%B8%89%E7%9A%84%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%B0%B1%E5%86%8D%E8%A2%AB%E6%8A%84%E4%B8%80%E9%81%8D%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E8%BF%99%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%8F%AF%E8%83%BD%E6%9C%89%E5%87%A0%E5%8D%81%E4%B8%87%E4%BB%BD%E5%89%AF%E6%9C%AC%EF%BC%8C%E6%94%B9%E9%94%99%E4%B8%80%E4%BB%BD%E5%B0%B1%E6%B0%B8%E4%B9%85%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%9B%E8%80%8C%20COUNT(*)%20%E5%92%8C%20COUNT(DISTINCT%20...)%20%E6%B7%B7%E7%94%A8%EF%BC%8C%E8%BF%98%E4%BC%9A%E8%AE%A9%E4%BD%A0%E6%8A%8A%E2%80%9C%E6%98%8E%E7%BB%86%E6%9D%A1%E6%95%B0%E2%80%9D%E5%BD%93%E6%88%90%E2%80%9C%E5%AE%A2%E6%88%B7%E4%BA%BA%E6%95%B0%E2%80%9D%E6%8A%A5%E7%BB%99%E8%80%81%E6%9D%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这张宽表里一共四行明细。COUNT(*) 和 COUNT(DISTINCT customer_name) 分别是多少？屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE w (customer_name TEXT, product TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO w VALUES (?, ?)&quot;</span>, [
+    (<span class="str">&quot;张三&quot;</span>, <span class="str">&quot;键盘&quot;</span>), (<span class="str">&quot;张三&quot;</span>, <span class="str">&quot;鼠标垫&quot;</span>), (<span class="str">&quot;张三&quot;</span>, <span class="str">&quot;显示器&quot;</span>), (<span class="str">&quot;李四&quot;</span>, <span class="str">&quot;键盘&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT customer_name) FROM w&quot;</span>)
+<span class="kw">print</span>(cur.fetchone())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>fetchone() 一次拿一整行，这里两个值组成一个元组；print 一个元组会连括号一起打出来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%BC%A0%E4%B8%89%E7%9A%84%E6%89%8B%E6%9C%BA%E5%8F%B7%E6%9C%89%202%20%E4%B8%AA" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E5%BC%A0%E4%B8%89%E7%9A%84%E6%89%8B%E6%9C%BA%E5%8F%B7%E6%9C%89%202%20%E4%B8%AA%E2%80%9D%E3%80%82%E4%B8%80%E8%A1%8C%E8%A2%AB%E6%94%B9%E4%BA%86%E3%80%81%E5%8F%A6%E4%B8%80%E8%A1%8C%E6%B2%A1%E6%94%B9%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E4%BA%BA%E5%B0%B1%E6%9C%89%E4%BA%86%E4%B8%A4%E4%B8%AA%E6%89%8B%E6%9C%BA%E5%8F%B7%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E6%9C%80%E6%81%B6%E5%BF%83%E7%9A%84%E5%9C%B0%E6%96%B9%E6%98%AF%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%BA%93%E8%AE%A4%E4%B8%BA%E4%B8%A4%E6%9D%A1%E8%AE%B0%E5%BD%95%E9%83%BD%E5%90%88%E6%B3%95%EF%BC%8C%E5%8F%AA%E6%9C%89%E4%BA%BA%E8%82%89%E5%AF%B9%E8%B4%A6%E6%89%8D%E8%83%BD%E5%8F%91%E7%8E%B0%E3%80%82%E6%8B%86%E6%88%90%20customers%20%E8%A1%A8%E4%BB%A5%E5%90%8E%EF%BC%8C%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%8F%AA%E6%9C%89%E4%B8%80%E8%A1%8C%EF%BC%8C%E6%94%B9%E4%B8%80%E6%AC%A1%E5%B0%B1%E6%B2%A1%E6%9C%89%E7%AC%AC%E4%BA%8C%E7%A7%8D%E5%8F%AF%E8%83%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">张三有两笔订单、手机号存在两行里。只改了 order_id = 1 那一行，然后数张三有几个不同的手机号，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE w (order_id INTEGER, customer_name TEXT, phone TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO w VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE w SET phone = ? WHERE order_id = ?&quot;</span>, (<span class="str">&quot;13800009999&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT phone) FROM w WHERE customer_name = ?&quot;</span>, (<span class="str">&quot;张三&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;张三的手机号有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>WHERE customer_name = ? 只筛出张三那两行，COUNT(DISTINCT phone) 数的是不同的手机号有几个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E5%A5%BD%E8%AE%B0%EF%BC%9A%E6%9B%B4%E6%96%B0%E5%BC%82%E5%B8%B8%20%3D%20%E6%94%B9%E4%B8%80%E4%B8%AA%E4%BA%8B%E5%AE%9E%E5%8D%B4%E8%A6%81%E5%8A%A8%E5%A4%9A%E5%A4%84%E3%80%82%E5%8F%AA%E6%9C%89%E5%AD%98%E5%9C%A8%E5%86%97%E4%BD%99%E5%89%AF%E6%9C%AC%E6%97%B6%E6%89%8D%E4%BC%9A%E5%8F%91%E7%94%9F%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E7%9A%84%E8%A7%A3%E6%B3%95%E5%B0%B1%E6%98%AF%E6%B6%88%E9%99%A4%E5%89%AF%E6%9C%AC%EF%BC%8C%E8%AE%A9%E9%82%A3%E4%B8%AA%E4%BA%8B%E5%AE%9E%E5%8F%AA%E5%AD%98%E4%B8%80%E5%A4%84%EF%BC%8C%E5%85%B6%E4%BD%99%E5%9C%B0%E6%96%B9%E7%94%A8%20id%20%E6%8C%87%E8%BF%87%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一条是“更新异常”的典型表现？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9B%B4%E6%96%B0%E5%BC%82%E5%B8%B8%EF%BC%9A%E4%B8%80%E4%B8%AA%E4%B8%9A%E5%8A%A1%E4%BA%8B%E5%AE%9E%E5%AF%B9%E5%BA%94%E5%A4%9A%E4%BB%BD%E7%89%A9%E7%90%86%E5%AD%98%E5%82%A8%EF%BC%8C%E6%94%B9%E5%8A%A8%E5%BF%85%E9%A1%BB%E5%90%8C%E6%AD%A5%E6%89%80%E6%9C%89%E5%89%AF%E6%9C%AC%EF%BC%8C%E6%BC%8F%E4%B8%80%E5%A4%84%E5%B0%B1%E8%87%AA%E7%9B%B8%E7%9F%9B%E7%9B%BE%E3%80%82">
+        <span class="k">A</span>
+        <span>改一个客户的手机号，要改十几行，改漏一行后系统里出现两个手机号</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E7%BA%A6%E6%9D%9F%E5%9C%A8%E6%AD%A3%E5%B8%B8%E5%B7%A5%E4%BD%9C%EF%BC%9A%E4%BD%A0%E5%B0%91%E7%BB%99%E4%BA%86%E4%B8%80%E4%B8%AA%E5%BF%85%E5%A1%AB%E5%AD%97%E6%AE%B5%E3%80%82%E5%AE%83%E6%8C%A1%E4%BD%8F%E7%9A%84%E6%98%AF%E9%94%99%E8%AF%AF%E6%95%B0%E6%8D%AE%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%BC%82%E5%B8%B8%E3%80%82">
+        <span class="k">B</span>
+        <span>插入一条新订单时报 NOT NULL constraint failed</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%80%A7%E8%83%BD%E9%97%AE%E9%A2%98%EF%BC%8C%E8%B7%9F%E8%8C%83%E5%BC%8F%E6%97%A0%E5%85%B3%EF%BC%9B%E5%8A%A0%E7%B4%A2%E5%BC%95%E6%88%96%E8%80%85%E6%8B%86%E8%A1%A8%E9%83%BD%E8%83%BD%E7%BC%93%E8%A7%A3%EF%BC%8C%E4%BD%86%E6%95%B0%E6%8D%AE%E5%92%8C%E9%80%BB%E8%BE%91%E4%BB%8D%E7%84%B6%E6%98%AF%E4%B8%80%E8%87%B4%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>查询速度慢，因为表太大没有索引</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%B9%B6%E5%8F%91%E5%86%99%E5%85%A5%E7%9A%84%E4%B8%A2%E5%A4%B1%E6%9B%B4%E6%96%B0%EF%BC%8C%E8%A6%81%E9%9D%A0%E4%BA%8B%E5%8A%A1%E5%92%8C%E9%94%81%E8%A7%A3%E5%86%B3%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%8C%83%E5%BC%8F%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>两个程序同时改同一行，后写的覆盖了先写的</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22DISTINCT%22%2C%22distinct%22%2C%22Distinct%22%5D" data-explain="COUNT(DISTINCT%20customer_name)%20%E5%85%88%E6%8A%8A%E5%AE%A2%E6%88%B7%E5%90%8D%E5%8E%BB%E9%87%8D%E5%86%8D%E6%95%B0%EF%BC%8C%E5%BE%97%E5%88%B0%E7%9C%9F%E5%AE%9E%E5%AE%A2%E6%88%B7%E6%95%B0%EF%BC%9BCOUNT(customer_name)%20%E6%98%AF%E6%95%B0%E9%9D%9E%E7%A9%BA%E7%9A%84%E8%A1%8C%E6%95%B0%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%98%8E%E7%BB%86%E6%9D%A1%E6%95%B0%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%80%BC%E5%9C%A8%E5%AE%BD%E8%A1%A8%E9%87%8C%E5%B7%AE%E5%BE%97%E5%BE%88%E8%BF%9C%EF%BC%8C%E4%B8%80%E6%97%A6%E6%8A%8A%E5%AE%83%E4%BB%AC%E6%B7%B7%E7%94%A8%EF%BC%8C%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%E2%80%9C%E6%88%91%E4%BB%AC%E6%9C%89%2012000%20%E4%B8%AA%E5%AE%A2%E6%88%B7%E2%80%9D%E5%85%B6%E5%AE%9E%E5%8F%AA%E6%9C%89%20900%20%E4%B8%AA%E7%9A%84%E6%8A%A5%E8%A1%A8%E4%BA%8B%E6%95%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">宽表里想数“到底有几个客户”，不能直接 COUNT(*)。补全这个聚合函数里的关键字。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(____ customer_name) FROM orders_wide&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>六到八个字母，SQL 里表示“去掉重复值”的关键字，写在列名前面。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E6%98%8E%E7%BB%86%E5%89%A9%201%20%E8%A1%8C%0A%E8%BF%98%E8%83%BD%E6%9F%A5%E5%88%B0%E6%9D%8E%E5%9B%9B%E7%9A%84%E6%89%8B%E6%9C%BA%E5%8F%B7%200%20%E6%AC%A1" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E6%98%8E%E7%BB%86%E5%89%A9%201%20%E8%A1%8C%E2%80%9D%E5%92%8C%E2%80%9C%E8%BF%98%E8%83%BD%E6%9F%A5%E5%88%B0%E6%9D%8E%E5%9B%9B%E7%9A%84%E6%89%8B%E6%9C%BA%E5%8F%B7%200%20%E6%AC%A1%E2%80%9D%E3%80%82%E5%88%A0%E9%99%A4%E5%BC%82%E5%B8%B8%E5%B0%B1%E6%98%AF%E8%BF%99%E6%A0%B7%E5%8F%91%E7%94%9F%E7%9A%84%EF%BC%9A%E4%BD%A0%E8%A6%81%E5%88%A0%E7%9A%84%E6%98%AF%E4%B8%80%E7%AC%94%E4%BA%A4%E6%98%93%EF%BC%8C%E4%B8%A2%E7%9A%84%E5%8D%B4%E6%98%AF%E5%AE%A2%E6%88%B7%E7%9A%84%E8%81%94%E7%B3%BB%E6%96%B9%E5%BC%8F%E3%80%82%E7%9C%9F%E5%AE%9E%E4%B8%9A%E5%8A%A1%E9%87%8C%E8%BF%99%E7%B1%BB%E5%AD%97%E6%AE%B5%E4%B8%80%E6%97%A6%E4%B8%A2%E5%A4%B1%EF%BC%8C%E5%AE%A2%E6%9C%8D%E5%86%8D%E4%B9%9F%E8%81%94%E7%B3%BB%E4%B8%8D%E4%B8%8A%E8%BF%99%E4%B8%AA%E4%BA%BA%EF%BC%8C%E8%80%8C%E5%A4%87%E4%BB%BD%E9%87%8C%E7%BF%BB%E5%87%BA%E6%9D%A5%E7%9A%84%E5%8F%AF%E8%83%BD%E6%98%AF%E4%B8%80%E5%91%A8%E5%89%8D%E7%9A%84%E6%97%A7%E5%8F%B7%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">李四只有一条明细。把它删掉以后，两行 print 各打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE w (order_id INTEGER, customer_name TEXT, phone TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO w VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM w WHERE order_id = ?&quot;</span>, (<span class="num">2</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM w&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;明细剩 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM w WHERE phone = ?&quot;</span>, (<span class="str">&quot;13900000002&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;还能查到李四的手机号 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 次&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>DELETE 之后表里只剩张三那一行；第二行按手机号查，当然查不到已经随行消失的号码。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%A1%9E%E8%BF%9B%E4%BA%86%E6%98%8E%E7%BB%86%E8%A1%8C%EF%BC%8C%E6%94%B9%E4%B8%80%E6%9D%A1%E6%98%8E%E7%BB%86%E5%B0%B1%E4%BA%A7%E7%94%9F%E4%BA%86%E4%B8%A4%E4%B8%AA%E5%8F%B7%E7%A0%81%EF%BC%8C%E8%BE%93%E5%87%BA%20%5B('13800009999'%2C)%2C%20('13800000001'%2C)%5D%E3%80%82%E6%8B%86%E6%88%90%20customers%EF%BC%88%E4%B8%80%E4%B8%AA%E5%AE%A2%E6%88%B7%E4%B8%80%E8%A1%8C%EF%BC%89%E5%8A%A0%20order_items%EF%BC%88%E6%98%8E%E7%BB%86%E5%8F%AA%E5%AD%98%20customer_id%EF%BC%89%E4%BB%A5%E5%90%8E%EF%BC%8C%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%8F%AA%E6%9C%89%E4%B8%80%E5%A4%84%EF%BC%8CUPDATE%20customers%20%E6%94%B9%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E5%8F%AA%E5%89%A9%20%5B('13800009999'%2C)%5D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E4%B8%80%E7%A7%8D%E4%B8%9C%E8%A5%BF%E4%B8%80%E5%BC%A0%E8%A1%A8%E2%80%9D%E7%9A%84%E7%AC%AC%E4%B8%80%E5%B1%82%E6%94%B6%E7%9B%8A%EF%BC%9A%E6%94%B9%E4%B8%80%E5%A4%84%EF%BC%8C%E5%A4%84%E5%A4%84%E4%B8%80%E8%87%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码把客户名和手机号抄进了每条明细，改手机号以后同一批数据里出现两个号码。需求是“一个客户只存一行”。改好它：客户拆成独立表，明细用 customer_id 指过去，输出里只剩一个手机号。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders_wide (order_id INTEGER, customer_name TEXT, customer_phone TEXT, product TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO orders_wide VALUES (?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;机械键盘&quot;</span>),
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;鼠标垫&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE orders_wide SET customer_phone = ? WHERE product = ?&quot;</span>, (<span class="str">&quot;13800009999&quot;</span>, <span class="str">&quot;机械键盘&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT DISTINCT customer_phone FROM orders_wide&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_items (order_id INTEGER, customer_id INTEGER, product TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (?, ?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>))
+cur.executemany(<span class="str">&quot;INSERT INTO order_items VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">1</span>, <span class="str">&quot;机械键盘&quot;</span>),
+    (<span class="num">1</span>, <span class="num">1</span>, <span class="str">&quot;鼠标垫&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE customers SET phone = ? WHERE id = ?&quot;</span>, (<span class="str">&quot;13800009999&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT DISTINCT phone FROM customers&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>第一范式 1NF：每一格只放一个值</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE score_bad (student TEXT, subjects TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO score_bad VALUES (?, ?)&quot;</span>, (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学,语文,英语&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO score_bad VALUES (?, ?)&quot;</span>, (<span class="str">&quot;小红&quot;</span>, <span class="str">&quot;英语,数学&quot;</span>))
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT student, subjects FROM score_bad ORDER BY student&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;第一范式要求每格只放一个值 这张表一格里塞了好几科&quot;</span>)
+<span class="kw">for</span> student, subjects <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + student + <span class="str">&quot; -&gt; &quot;</span> + subjects + <span class="str">&quot; 共 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(subjects.split(<span class="str">&quot;,&quot;</span>))) + <span class="str">&quot; 科&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 想按科目统计 只能拿字符串去凑 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM score_bad WHERE subjects LIKE ?&quot;</span>, (<span class="str">&quot;%,数学,%&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;写成 LIKE '%,数学,%' 数到 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 人&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM score_bad WHERE subjects LIKE ?&quot;</span>, (<span class="str">&quot;%数学%&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;写成 LIKE '%数学%' 数到 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 人 可要是课名里有 数学 两个字就会误伤&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 拆成一行一科 才谈得上统计 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE score_ok (student TEXT, subject TEXT, score REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO score_ok VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学&quot;</span>, <span class="num">88.0</span>),
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;语文&quot;</span>, <span class="num">76.5</span>),
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;英语&quot;</span>, <span class="num">91.0</span>),
+    (<span class="str">&quot;小红&quot;</span>, <span class="str">&quot;数学&quot;</span>, <span class="num">95.0</span>),
+    (<span class="str">&quot;小红&quot;</span>, <span class="str">&quot;英语&quot;</span>, <span class="num">84.0</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), ROUND(AVG(score), 1) FROM score_ok WHERE subject = ?&quot;</span>, (<span class="str">&quot;数学&quot;</span>,))
+n, avg = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;数学 &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 人次 平均 &quot;</span> + <span class="kw">str</span>(avg) + <span class="str">&quot; 分&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT subject, COUNT(*) FROM score_ok GROUP BY subject ORDER BY subject&quot;</span>)
+<span class="kw">for</span> subject, n <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + subject + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 人次&quot;</span>)
+
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>第一范式要求每格只放一个值 这张表一格里塞了好几科
+  小明 -&gt; 数学,语文,英语 共 3 科
+  小红 -&gt; 英语,数学 共 2 科
+
+--- 想按科目统计 只能拿字符串去凑 ---
+写成 LIKE '%,数学,%' 数到 0 人
+写成 LIKE '%数学%' 数到 2 人 可要是课名里有 数学 两个字就会误伤
+
+--- 拆成一行一科 才谈得上统计 ---
+数学 2 人次 平均 91.5 分
+  数学 2 人次
+  英语 2 人次
+  语文 1 人次</code></div>
+  </div></div>
+  
+  <p class="prose">第一范式（1NF）的要求只有一句话：每一格只能放一个值，不能放一串列表，也不能用 subject1、subject2、subject3 这种重复的列硬塞同类信息。这个“一格一个值”的性质，专业说法叫原子性（atomicity）——注意它说的是“值里不再包含多个值”，不是“这个值要拆得越小越好”。</p>
+    <p class="prose">反例长得特别无辜：score_bad(student, subjects) 里 subjects 写成“数学,语文,英语”。在数据库眼里这不是三科，而是一整段文字，跟你写一句备注没有区别。数据库不知道逗号意味着分界，所以你想“按科目统计”的时候，它一点忙都帮不上，只能由你在字符串上动刀。</p>
+    <p class="prose">动刀的结果就是 demo 里那两行：写 LIKE '%,数学,%'（前后都带逗号，想精确匹配）数到 0 人，因为“数学,语文,英语”开头没有逗号；写 LIKE '%数学%' 数到 2 人，看着对了，但只要出现“数学建模”这种课名立刻误伤，语文的“现代数学史”也会被算进去。数据里多一个空格、用了全角逗号、科目顺序换了，统计就会悄悄错，而且全程不报错。</p>
+    <p class="prose">第二种违反 1NF 的写法是重复组（repeating group）：subject1, score1, subject2, score2 这样一路排下去。它看起来整齐，实际有三个毛病：学生选了第四科就要改表结构（ALTER TABLE ADD COLUMN，还要连带改代码）；想统计“所有数学分”得把三列 UNION 起来写三段 WHERE；大部分学生只选两科，后面几列常年是 NULL，白占空间还容易被误算。</p>
+    <p class="prose">正确写法是一行一科：score_ok(student, subject, score)，再加 PRIMARY KEY (student, subject) 保证“同一学生同一科只有一条”。只有这样，COUNT(*)、AVG(score)、WHERE subject = ?、GROUP BY subject 才真正成立——一行代表一个事实，聚合函数算出来的才是你想的那个数。</p>
+    <p class="prose">最后说清 1NF 的边界，别过度设计。“北京市海淀区中关村大街 1 号”整段放一列完全合规，因为整行地址在这里就是一个值；只有当你真的要“按城市统计”时，才把它拆成 province、city、street。同理，一个 200 字备注是一段文字，也是一个值，不违反 1NF。判断标准始终是：这一格里是不是塞进了多个同类事实，导致查询和修改要靠字符串拼凑。</p>
+    <p class="prose">顺手补一个安全习惯：字段里带引号、带全角符号并不会影响 1NF，但如果这类字段被字符串拼接送进 SQL，就会变成注入入口。规范化的第一课同样适用：值老老实实走 ? 传参。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>1NF：每一格只放一个值，一格塞多个值（“数学,语文,英语”）就是违反</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>多值列的真实代价：统计只能靠 LIKE 凑，加逗号会漏、不加会误伤，而且不报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>重复组（subject1/subject2/subject3）要改表结构才能加一科，查询要写 UNION</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改法：一行一科 (student, subject, score)，用复合主键防同一学生同一科重复</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>1NF 不要求把值切碎，地址、备注整段存是正常的；只看“一格是否塞了多个事实”</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3" data-explain="%E6%89%93%E5%8D%B0%203%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%203%20%E6%98%AF%20Python%20%E5%9C%A8%E5%86%85%E5%AD%98%E9%87%8C%E5%88%87%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8CSQLite%20%E9%87%8C%20subjects%20%E5%A7%8B%E7%BB%88%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E5%80%BC%EF%BC%9ASELECT%20COUNT(*)%20FROM%20t%20%E6%B0%B8%E8%BF%9C%E6%98%AF%201%EF%BC%8CSELECT%20COUNT(*)%20WHERE%20subjects%20%3D%20'%E6%95%B0%E5%AD%A6'%20%E6%B0%B8%E8%BF%9C%E6%98%AF%200%E3%80%82%E6%95%B0%E6%8D%AE%E5%BA%93%E4%B8%8D%E8%AE%A4%E9%80%97%E5%8F%B7%EF%BC%8C%E5%8F%AA%E8%AE%A4%E6%95%B4%E6%AE%B5%E6%96%87%E6%9C%AC%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E8%BF%9D%E5%8F%8D%201NF%20%E7%9A%84%E6%A0%B9%EF%BC%8C%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E7%BB%9F%E8%AE%A1%E5%BF%85%E9%A1%BB%E5%9C%A8%20SQL%20%E9%87%8C%E5%81%9A%E5%BE%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E9%9D%A0%20Python%20%E4%BA%8B%E5%90%8E%E5%88%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">subjects 这一列在 SQLite 里只有一个值。下面这段代码在 Python 里数科目，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (student TEXT, subjects TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?, ?)&quot;</span>, (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学,语文,英语&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT subjects FROM t WHERE student = ?&quot;</span>, (<span class="str">&quot;小明&quot;</span>,))
+subjects = cur.fetchone()[<span class="num">0</span>]
+<span class="kw">print</span>(<span class="kw">len</span>(subjects.split(<span class="str">&quot;,&quot;</span>)))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>split(&quot;,&quot;) 按逗号把字符串切成一个列表，len 数列表里有多少项。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%89%8D%E5%90%8E%E9%83%BD%E5%8A%A0%E9%80%97%E5%8F%B7%201%20%E4%BA%BA%0A%E5%8F%AA%E5%8A%A0%E7%99%BE%E5%88%86%E5%8F%B7%202%20%E4%BA%BA" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E5%89%8D%E5%90%8E%E9%83%BD%E5%8A%A0%E9%80%97%E5%8F%B7%201%20%E4%BA%BA%E2%80%9D%E5%92%8C%E2%80%9C%E5%8F%AA%E5%8A%A0%E7%99%BE%E5%88%86%E5%8F%B7%202%20%E4%BA%BA%E2%80%9D%EF%BC%8C%E8%80%8C%E7%9C%9F%E5%AE%9E%E7%AD%94%E6%A1%88%E6%98%AF%202%20%E4%BA%BA%E6%8A%A5%E4%BA%86%E6%95%B0%E5%AD%A6%E3%80%82%E2%80%9C%2C%E6%95%B0%E5%AD%A6%2C%E2%80%9D%E6%8A%8A%E5%B0%8F%E6%98%8E%E6%BC%8F%E6%8E%89%E4%BA%86%EF%BC%9B%E2%80%9C%E6%95%B0%E5%AD%A6%E2%80%9D%E8%83%BD%E6%95%B0%E5%AF%B9%EF%BC%8C%E4%BD%86%E5%8F%AA%E8%A6%81%E5%87%BA%E7%8E%B0%E2%80%9C%E6%95%B0%E5%AD%A6%E5%BB%BA%E6%A8%A1%E2%80%9D%E8%BF%99%E7%A7%8D%E8%AF%BE%E5%90%8D%E5%B0%B1%E4%BC%9A%E5%A4%9A%E7%AE%97%E3%80%82%E5%90%8C%E4%B8%80%E4%BB%BD%E6%95%B0%E6%8D%AE%E7%94%A8%E4%B8%A4%E7%A7%8D%E5%86%99%E6%B3%95%E5%BE%97%E5%88%B0%E4%B8%89%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%AD%94%E6%A1%88%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E5%A4%9A%E5%80%BC%E5%88%97%E7%9A%84%E6%97%A5%E5%B8%B8%EF%BC%9A%E4%BD%A0%E6%B0%B8%E8%BF%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E8%BF%99%E6%AC%A1%E9%94%99%E5%9C%A8%E5%93%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两行数据的科目名里都含“数学”。分别用两种 LIKE 去数，两行 print 各打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (student TEXT, subjects TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO t VALUES (?, ?)&quot;</span>, [
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学,语文,英语&quot;</span>),
+    (<span class="str">&quot;小红&quot;</span>, <span class="str">&quot;英语,数学,体育&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t WHERE subjects LIKE ?&quot;</span>, (<span class="str">&quot;%,数学,%&quot;</span>,))
+a = cur.fetchone()[<span class="num">0</span>]
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t WHERE subjects LIKE ?&quot;</span>, (<span class="str">&quot;%数学%&quot;</span>,))
+b = cur.fetchone()[<span class="num">0</span>]
+<span class="kw">print</span>(<span class="str">&quot;前后都加逗号 &quot;</span> + <span class="kw">str</span>(a) + <span class="str">&quot; 人&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;只加百分号 &quot;</span> + <span class="kw">str</span>(b) + <span class="str">&quot; 人&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行匹配的是“英语,数学,体育”，逗号在数学两边都有；小明那行以“数学”开头，前面没有逗号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="1NF%20%E5%8F%AA%E7%9C%8B%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%BF%99%E4%B8%80%E6%A0%BC%E9%87%8C%E6%98%AF%E4%B8%8D%E6%98%AF%E5%A1%9E%E4%BA%86%E5%A4%9A%E4%B8%AA%E5%80%BC%E3%80%82%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%86%99%E6%88%90%E2%80%9C%E5%8F%B7%E7%A0%811%2C%E5%8F%B7%E7%A0%812%E2%80%9D%E5%B0%B1%E6%98%AF%E6%8A%8A%E5%88%97%E8%A1%A8%E5%A1%9E%E8%BF%9B%E4%BA%86%E4%B8%80%E6%A0%BC%EF%BC%9B%E8%80%8C%E9%95%BF%E6%96%87%E6%9C%AC%E3%80%81%E5%AE%8C%E6%95%B4%E5%9C%B0%E5%9D%80%E3%80%81%E6%95%B4%E6%AE%B5%E6%97%B6%E9%97%B4%E9%83%BD%E6%98%AF%E5%8D%95%E4%B8%AA%E5%80%BC%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%9C%8B%E8%B5%B7%E6%9D%A5%E9%95%BF%E3%80%82%E5%88%AB%E6%8A%8A%E2%80%9C%E5%80%BC%E5%A4%A7%E2%80%9D%E5%92%8C%E2%80%9C%E5%A4%9A%E4%B8%AA%E5%80%BC%E2%80%9D%E6%90%9E%E6%B7%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面四张表，哪一张违反了第一范式？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%80%E6%A0%BC%E6%94%BE%E4%BA%86%E4%B8%A4%E4%B8%AA%E6%89%8B%E6%9C%BA%E5%8F%B7%EF%BC%8C%E5%80%BC%E9%87%8C%E8%BF%98%E5%8C%85%E5%90%AB%E5%A4%9A%E4%B8%AA%E5%80%BC%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%201NF%20%E7%A6%81%E6%AD%A2%E7%9A%84%E3%80%82%E6%83%B3%E6%8C%89%E5%8F%B7%E7%A0%81%E6%9F%A5%E4%BA%BA%E3%80%81%E6%83%B3%E7%BB%99%E6%AF%8F%E4%B8%AA%E5%8F%B7%E7%A0%81%E6%89%93%E6%A0%87%E7%AD%BE%E9%83%BD%E5%81%9A%E4%B8%8D%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>contacts 表有一列 phones，一个格里写着 13800000001,13900000002</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%A0%BC%E4%B8%80%E4%B8%AA%E5%80%BC%EF%BC%8C%E4%B8%80%E8%A1%8C%E4%B8%80%E4%B8%AA%E4%BA%8B%E5%AE%9E%EF%BC%8C%E5%AE%8C%E5%85%A8%E6%BB%A1%E8%B6%B3%201NF%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%AF%BE%E6%8E%A8%E8%8D%90%E7%9A%84%E7%9B%AE%E6%A0%87%E7%BB%93%E6%9E%84%E3%80%82">
+        <span class="k">B</span>
+        <span>score 表一行只放一个学生、一个科目、一个分数</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%A0%BC%E4%B8%80%E4%B8%AA%E5%80%BC%EF%BC%8C%E6%BB%A1%E8%B6%B3%201NF%E3%80%82%E5%87%BA%E7%94%9F%E6%97%A5%E6%9C%9F%E4%B8%8D%E7%94%A8%E6%8B%86%E6%88%90%E5%B9%B4%E6%9C%88%E6%97%A5%E4%B8%89%E5%88%97%EF%BC%8C%E9%99%A4%E9%9D%9E%E4%B8%9A%E5%8A%A1%E8%A6%81%E6%8C%89%E6%9C%88%E7%BB%9F%E8%AE%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>students 表每行一个学生，姓名和出生日期各占一格</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%AE%B5%E5%A4%87%E6%B3%A8%E6%95%B4%E4%BD%93%E5%B0%B1%E6%98%AF%E2%80%9C%E4%B8%80%E4%B8%AA%E5%80%BC%E2%80%9D%EF%BC%8C%E4%B8%8D%E8%BF%9D%E5%8F%8D%201NF%E3%80%82%E5%AE%83%E4%B8%8D%E5%8C%85%E5%90%AB%E5%A4%9A%E4%B8%AA%E5%90%8C%E7%B1%BB%E4%BA%8B%E5%AE%9E%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%96%87%E5%AD%97%E6%AF%94%E8%BE%83%E9%95%BF%E3%80%82">
+        <span class="k">D</span>
+        <span>orders 表有一列 note，存一段两百字的备注</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22subject%22%2C%22SUBJECT%22%2C%22Subject%22%5D" data-explain="PRIMARY%20KEY%20(student%2C%20subject)%20%E8%A1%A8%E7%A4%BA%E2%80%9C%E5%AD%A6%E7%94%9F%20%2B%20%E7%A7%91%E7%9B%AE%E2%80%9D%E8%BF%99%E4%B8%80%E5%AF%B9%E5%BF%85%E9%A1%BB%E5%94%AF%E4%B8%80%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E5%BD%95%E4%B8%A4%E6%AC%A1%E6%95%B0%E5%AD%A6%E5%B0%B1%E4%BC%9A%E8%A2%AB%E6%8B%92%E7%BB%9D%EF%BC%88%E6%8A%A5%20UNIQUE%20constraint%20failed%EF%BC%89%E3%80%82%E6%8B%86%E6%88%90%E4%B8%80%E8%A1%8C%E4%B8%80%E7%A7%91%E4%BB%A5%E5%90%8E%EF%BC%8C%E4%B8%BB%E9%94%AE%E5%BE%80%E5%BE%80%E5%B0%B1%E4%BB%8E%E5%8D%95%E5%88%97%E5%8F%98%E6%88%90%E4%BA%86%E5%A4%8D%E5%90%88%E4%B8%BB%E9%94%AE%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%8B%E4%B8%80%E8%8A%82%202NF%20%E8%A6%81%E5%A4%84%E7%90%86%E7%9A%84%E4%B8%9C%E8%A5%BF%EF%BC%9A%E4%B8%BB%E9%94%AE%E4%B8%80%E6%8B%BC%E8%B5%B7%E6%9D%A5%EF%BC%8C%E5%B0%B1%E8%A6%81%E5%BC%80%E5%A7%8B%E6%A3%80%E6%9F%A5%E6%9C%89%E6%B2%A1%E6%9C%89%E5%AD%97%E6%AE%B5%E5%8F%AA%E8%AE%A4%E5%85%B6%E4%B8%AD%E4%B8%80%E9%83%A8%E5%88%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把多科拆成一行一科以后，要保证同一个学生同一科不会重复录入。补全复合主键的后半个字段。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE score_ok (student TEXT, subject TEXT, score REAL, PRIMARY KEY (student, ____))&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个字段就是科目列的名字，七个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="91.5" data-explain="%E6%89%93%E5%8D%B0%2091.5%E3%80%82%E8%BF%99%E6%89%8D%E6%98%AF%E2%80%9C%E5%B9%B3%E5%9D%87%E5%88%86%E2%80%9D%E8%AF%A5%E6%9C%89%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%9AWHERE%20subject%20%3D%20%3F%20%E7%B2%BE%E7%A1%AE%E5%8C%B9%E9%85%8D%E4%B8%80%E7%A7%91%EF%BC%8CAVG%20%E5%8F%AA%E7%AE%97%E8%BF%99%E4%B8%80%E7%A7%91%E7%9A%84%E5%88%86%E6%95%B0%EF%BC%8C%E5%8A%A0%E4%B8%80%E4%B8%AA%E4%BA%BA%E5%B0%B1%E5%A4%9A%E4%B8%80%E8%A1%8C%E6%95%B0%E6%8D%AE%EF%BC%8C%E4%B8%8D%E7%94%A8%E6%94%B9%E8%A1%A8%E4%B9%9F%E4%B8%8D%E7%94%A8%E6%8B%86%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82%E5%AF%B9%E6%AF%94%E4%B8%80%E4%B8%8B%E5%A4%9A%E5%80%BC%E5%88%97%E7%89%88%E6%9C%AC%E2%80%94%E2%80%94%E5%90%8C%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%E4%BD%A0%E5%BE%97%E5%85%88%20LIKE%E3%80%81%E5%86%8D%20split%E3%80%81%E5%86%8D%E8%BD%AC%20float%EF%BC%8C%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%8F%AF%E8%83%BD%E5%87%BA%E9%94%99%EF%BC%8C%E8%80%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%9E%E4%B8%80%E4%B8%AA%E7%B4%A2%E5%BC%95%E9%83%BD%E7%94%A8%E4%B8%8D%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">拆成一行一科以后，只有小明和小红两个人有数学成绩。求数学平均分，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE s (student TEXT, subject TEXT, score REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO s VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学&quot;</span>, <span class="num">88.0</span>),
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;语文&quot;</span>, <span class="num">76.5</span>),
+    (<span class="str">&quot;小红&quot;</span>, <span class="str">&quot;数学&quot;</span>, <span class="num">95.0</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT ROUND(AVG(score), 1) FROM s WHERE subject = ?&quot;</span>, (<span class="str">&quot;数学&quot;</span>,))
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>小明 88.0、小红 95.0，两个数的平均是 91.5；ROUND 保留一位小数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%98%AF%E5%85%B8%E5%9E%8B%E7%9A%84%E9%87%8D%E5%A4%8D%E7%BB%84%EF%BC%9A%E6%83%B3%E6%9F%A5%E2%80%9C%E6%95%B0%E5%AD%A6%E5%88%86%E2%80%9D%E5%BE%97%E5%86%99%20WHERE%20subject1%20%3D%20'%E6%95%B0%E5%AD%A6'%20OR%20subject2%20%3D%20'%E6%95%B0%E5%AD%A6'%EF%BC%8C%E7%AC%AC%E4%B8%89%E7%A7%91%E5%B0%B1%E8%A6%81%E5%86%8D%E5%8A%A0%E4%B8%A4%E5%88%97%EF%BC%9B%E7%A9%BA%E7%9D%80%E7%9A%84%E5%88%97%E8%BF%98%E5%B8%B8%E5%B9%B4%E6%98%AF%20NULL%E3%80%82%E6%94%B9%E6%88%90%E4%B8%80%E8%A1%8C%E4%B8%80%E7%A7%91%E4%BB%A5%E5%90%8E%EF%BC%8C%E6%9F%A5%E8%AF%A2%E9%80%80%E5%8C%96%E6%88%90%20WHERE%20student%20%3D%20%3F%EF%BC%8C%E5%8A%A0%E5%A4%9A%E5%B0%91%E7%A7%91%E9%83%BD%E6%98%AF%E5%A4%9A%E6%8F%92%E5%87%A0%E8%A1%8C%EF%BC%8C%E8%A1%A8%E7%BB%93%E6%9E%84%E4%B8%80%E7%82%B9%E4%B8%8D%E7%94%A8%E5%8A%A8%E3%80%82%E8%BE%93%E5%87%BA%E4%BB%8E%20('%E6%95%B0%E5%AD%A6'%2C%2088.0)%20%E5%8F%98%E6%88%90%20%5B('%E8%AF%AD%E6%96%87'%2C%2076.5)%2C%20('%E6%95%B0%E5%AD%A6'%2C%2088.0)%5D%E2%80%94%E2%80%94%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E6%8C%89%20score%20%E5%8D%87%E5%BA%8F%EF%BC%8C76.5%20%E5%9C%A8%E5%89%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张表用 subject1/score1、subject2/score2 的重复列存多科，学生选第四科就得改表结构。改好它：一行一科，输出打印两科的成绩。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE score (student TEXT, subject1 TEXT, score1 REAL, subject2 TEXT, score2 REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO score VALUES (?, ?, ?, ?, ?)&quot;</span>, (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学&quot;</span>, <span class="num">88.0</span>, <span class="str">&quot;语文&quot;</span>, <span class="num">76.5</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT subject1, score1 FROM score WHERE student = ?&quot;</span>, (<span class="str">&quot;小明&quot;</span>,))
+<span class="kw">print</span>(cur.fetchone())
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE score (student TEXT, subject TEXT, score REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO score VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数学&quot;</span>, <span class="num">88.0</span>),
+    (<span class="str">&quot;小明&quot;</span>, <span class="str">&quot;语文&quot;</span>, <span class="num">76.5</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT subject, score FROM score WHERE student = ? ORDER BY score&quot;</span>, (<span class="str">&quot;小明&quot;</span>,))
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>第二范式 2NF：复合主键与部分依赖</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll_bad (student_id INTEGER, course_id INTEGER, student_name TEXT, course_name TEXT, grade REAL, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll_bad VALUES (?, ?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">101</span>, <span class="str">&quot;小明&quot;</span>, <span class="str">&quot;数据库&quot;</span>, <span class="num">88.0</span>),
+    (<span class="num">1</span>, <span class="num">102</span>, <span class="str">&quot;小明&quot;</span>, <span class="str">&quot;操作系统&quot;</span>, <span class="num">76.0</span>),
+    (<span class="num">2</span>, <span class="num">101</span>, <span class="str">&quot;小红&quot;</span>, <span class="str">&quot;数据库&quot;</span>, <span class="num">95.0</span>),
+])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT student_id), COUNT(DISTINCT course_id) FROM enroll_bad&quot;</span>)
+rows, students, courses = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;选课记录 &quot;</span> + <span class="kw">str</span>(rows) + <span class="str">&quot; 行 真实学生 &quot;</span> + <span class="kw">str</span>(students) + <span class="str">&quot; 个 真实课程 &quot;</span> + <span class="kw">str</span>(courses) + <span class="str">&quot; 门&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;学生的姓名和课程的课名 都跟着明细被抄了 &quot;</span> + <span class="kw">str</span>(rows) + <span class="str">&quot; 遍&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 部分依赖的后果 小明改个名 只改到一门课那一行 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE enroll_bad SET student_name = ? WHERE student_id = ? AND course_id = ?&quot;</span>, (<span class="str">&quot;小明X&quot;</span>, <span class="num">1</span>, <span class="num">101</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT DISTINCT student_name FROM enroll_bad WHERE student_id = ? ORDER BY student_name&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  学号 1 出现了名字 &quot;</span> + row[<span class="num">0</span>])
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT student_name) FROM enroll_bad WHERE student_id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;同一个学生现在有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个名字&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 删除异常 把 小明 的操作系统这条明细删掉 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM enroll_bad WHERE student_id = ? AND course_id = ?&quot;</span>, (<span class="num">1</span>, <span class="num">102</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM enroll_bad WHERE course_name = ?&quot;</span>, (<span class="str">&quot;操作系统&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;还能查到操作系统这门课 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 次 课程信息跟着明细一起没了&quot;</span>)
+
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>选课记录 3 行 真实学生 2 个 真实课程 2 门
+学生的姓名和课程的课名 都跟着明细被抄了 3 遍
+
+--- 部分依赖的后果 小明改个名 只改到一门课那一行 ---
+  学号 1 出现了名字 小明
+  学号 1 出现了名字 小明X
+同一个学生现在有 2 个名字
+
+--- 删除异常 把 小明 的操作系统这条明细删掉 ---
+还能查到操作系统这门课 0 次 课程信息跟着明细一起没了</code></div>
+  </div></div>
+  
+  <p class="prose">第二范式（2NF）只在一个前提下才需要判：这张表的主键是多个字段拼起来的，也就是复合主键（composite key）。学生选课表 enroll 就是这样，主键是 (student_id, course_id)——一个学生选一门课，这一对组合才能唯一确定一条记录。注意：主键只有单列 id 的表天然满足 2NF，因为没有“主键的一部分”这种东西可以只被依赖。</p>
+    <p class="prose">2NF 的要求是：每个非主键字段必须依赖整个主键，不能只依赖其中一部分。只依赖一部分的毛病叫部分依赖（partial dependency）。用一句人话测：把主键拆开，逐个问“光靠这一部分，能不能唯一确定这一列的值？”能，就是部分依赖，要搬走。</p>
+    <p class="prose">拿 demo 那张表试一遍：student_name 只靠 student_id 就能确定（小明选十门课，名字还是同一个），靠 course_id 完全定不了，所以它是部分依赖。course_name 反过来，只靠 course_id 就能确定。只有 grade 必须“这个学生 + 这门课”两者一起才确定——它才是真正该留在这张表里的字段。</p>
+    <p class="prose">部分依赖的后果和上一节同源，但更隐蔽。姓名和课名各被抄 N 遍；学生改名时如果只改到一行（很常见，因为代码是按 course_id 逐条处理的），系统里立刻出现两个名字；想数“有多少学生选了课”，COUNT(*) 得到的是选课人次，必须写 COUNT(DISTINCT student_id)；最狠的是删除异常——一门课最后一个学生退课，这门课的课名和学分就从库里彻底消失了，因为它们的唯一容身处是那条选课明细。</p>
+    <p class="prose">修法就是三步：把只依赖 student_id 的字段（姓名、手机号）挪进 students；把只依赖 course_id 的字段（课名、学分、任课老师）挪进 courses；enroll 只剩 (student_id, course_id, grade)。这就是“一种东西一张表”的第二次落地，和上一节拆多值列是同一个思路，只是这次的判据从“一格几个值”变成了“依赖了主键的哪一部分”。</p>
+    <p class="prose">一个常见误解要澄清：2NF 不是说字段越多越该拆，而是说主键拼起来以后，必须检查有没有字段只认其中一块。反过来，如果一张表的主键是单列 id，哪怕它有三十个字段，也不会违反 2NF（它可能违反 3NF，下一节讲）。判断顺序永远是：先看格子（1NF），再看主键（2NF），最后看字段之间的关系（3NF）。</p>
+    <p class="prose">补一句安全视角：拆开以后，权限可以按表收窄——给客服系统只读 enroll 和 courses，学生手机号留在 students 里，交给另一个接口按需鉴权。最小权限和范式在方向上是同一个：把不该待在一起的数据分开摆。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>2NF 的前提：主键是复合主键；(student_id, course_id) 这样的组合才能唯一确定一行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>主键只有单列 id 的表天然满足 2NF，可以直接跳到 3NF</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>部分依赖：字段只依赖主键的一部分，比如 student_name 只认 student_id</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>后果：改名改一半出现两个名字、COUNT(*) 把人次当人数、课没人选时课名直接消失</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>修法：只依赖学生部分的拆进 students，只依赖课程部分的拆进 courses，grade 留着</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E9%80%89%E8%AF%BE%E8%AE%B0%E5%BD%95%203%20%E8%A1%8C%20%E5%AD%A6%E7%94%9F%202%20%E4%B8%AA" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E9%80%89%E8%AF%BE%E8%AE%B0%E5%BD%95%203%20%E8%A1%8C%20%E5%AD%A6%E7%94%9F%202%20%E4%B8%AA%E2%80%9D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%E5%B8%A6%E6%9D%A5%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%9D%91%EF%BC%9A%E6%98%8E%E7%BB%86%E8%A1%8C%E6%95%B0%E4%B8%8D%E7%AD%89%E4%BA%8E%E4%BA%BA%E6%95%B0%E3%80%82%E4%BB%BB%E4%BD%95%E2%80%9C%E6%88%91%E4%BB%AC%E6%9C%89%20N%20%E4%B8%AA%E5%AD%A6%E7%94%9F%E5%9C%A8%E4%B8%8A%E8%BF%99%E9%97%A8%E8%AF%BE%E2%80%9D%E7%9A%84%E6%8A%A5%E8%A1%A8%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%86%99%E4%BA%86%20COUNT(*)%20%E5%B0%B1%E4%BC%9A%E8%99%9A%E9%AB%98%EF%BC%8C%E8%80%8C%E4%B8%94%E8%99%9A%E9%AB%98%E5%A4%9A%E5%B0%91%E5%AE%8C%E5%85%A8%E5%8F%96%E5%86%B3%E4%BA%8E%E5%AD%A6%E7%94%9F%E9%80%89%E4%BA%86%E5%87%A0%E9%97%A8%E8%AF%BE%EF%BC%8C%E6%B2%A1%E4%BA%BA%E8%83%BD%E4%B8%80%E7%9C%BC%E5%8F%91%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">选课表主键是 (student_id, course_id)。COUNT(*) 和 COUNT(DISTINCT student_id) 各是多少？屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">101</span>), (<span class="num">1</span>, <span class="num">102</span>), (<span class="num">2</span>, <span class="num">101</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT student_id) FROM enroll&quot;</span>)
+a, b = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;选课记录 &quot;</span> + <span class="kw">str</span>(a) + <span class="str">&quot; 行 学生 &quot;</span> + <span class="kw">str</span>(b) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三行选课记录，其中两行属于同一个学生。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%B0%8F%E6%98%8E%0A%E5%B0%8F%E6%98%8EX" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E5%B0%8F%E6%98%8E%E2%80%9D%E5%92%8C%E2%80%9C%E5%B0%8F%E6%98%8EX%E2%80%9D%E4%B8%A4%E8%A1%8C%E2%80%94%E2%80%94%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E6%9C%89%E4%BA%86%E4%B8%A4%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%82%E4%B9%8B%E6%89%80%E4%BB%A5%E4%BC%9A%E8%BF%99%E6%A0%B7%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%A7%93%E5%90%8D%E8%BF%99%E4%B8%AA%E4%BA%8B%E5%AE%9E%E5%AD%98%E5%9C%A8%E4%BA%86%E4%B8%A4%E4%BB%BD%EF%BC%8C%E4%BB%BB%E4%BD%95%E5%8F%AA%E6%9B%B4%E6%96%B0%E4%B8%80%E5%A4%84%E7%9A%84%E4%BB%A3%E7%A0%81%E9%83%BD%E4%BC%9A%E9%80%A0%E6%88%90%E5%88%86%E8%A3%82%E3%80%82%E6%8B%86%E5%88%B0%20students%20%E8%A1%A8%E4%BB%A5%E5%90%8E%EF%BC%8C%E5%A7%93%E5%90%8D%E5%8F%AA%E6%9C%89%E4%B8%80%E4%BB%BD%EF%BC%8C%E6%94%B9%E5%90%8D%E6%98%AF%E4%B8%80%E6%AC%A1%20UPDATE%EF%BC%8C%E9%80%89%E8%AF%BE%E8%A1%A8%E9%87%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%A7%93%E5%90%8D%E5%AD%97%E6%AE%B5%EF%BC%8C%E6%83%B3%E5%88%86%E8%A3%82%E9%83%BD%E6%B2%A1%E6%9C%89%E5%9C%B0%E6%96%B9%E5%88%86%E8%A3%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个学生选了两门课，姓名存在两条明细里。只改了其中一行的姓名，然后列出这个学生所有不同的姓名，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, student_name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">101</span>, <span class="str">&quot;小明&quot;</span>),
+    (<span class="num">1</span>, <span class="num">102</span>, <span class="str">&quot;小明&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE enroll SET student_name = ? WHERE student_id = ? AND course_id = ?&quot;</span>, (<span class="str">&quot;小明X&quot;</span>, <span class="num">1</span>, <span class="num">101</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT DISTINCT student_name FROM enroll WHERE student_id = ? ORDER BY student_name&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(row[<span class="num">0</span>])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两行都被筛出来，DISTINCT 去掉重复后剩下两个不同的名字；ORDER BY 让短的先出现。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%A0%87%E5%87%86%E9%97%AE%E6%B3%95%EF%BC%9A%E6%8B%BF%E4%B8%8B%E4%B8%BB%E9%94%AE%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E9%97%AE%E2%80%9C%E5%AE%83%E8%83%BD%E4%B8%8D%E8%83%BD%E5%94%AF%E4%B8%80%E7%A1%AE%E5%AE%9A%E8%BF%99%E4%B8%80%E5%88%97%E2%80%9D%E3%80%82student_name%20%E9%9D%A0%20student_id%20%E5%B0%B1%E5%A4%9F%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%EF%BC%9Bgrade%20%E5%BF%85%E9%A1%BB%E9%9D%A0%E4%B8%A4%E8%80%85%E7%BB%93%E5%90%88%EF%BC%8C%E6%98%AF%E5%AE%8C%E5%85%A8%E4%BE%9D%E8%B5%96%E3%80%82%E6%B3%A8%E6%84%8F%20course_name%20%E4%B9%9F%E6%98%AF%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%BF%99%E9%81%93%E9%A2%98%E9%97%AE%E7%9A%84%E6%98%AF%20student_name%20%E9%82%A3%E4%B8%80%E9%A1%B9%E2%80%94%E2%80%94%E7%9C%9F%E6%8B%86%E8%A1%A8%E7%9A%84%E6%97%B6%E5%80%99%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%A6%81%E6%90%AC%E8%B5%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">enroll 表主键是 (student_id, course_id)，另有 student_name、course_name、grade 三列。哪个字段是部分依赖？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%B0%B1%E6%98%AF%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%EF%BC%9A%E4%B8%BB%E9%94%AE%E7%9A%84%E4%B8%80%E5%8D%8A%E5%B0%B1%E8%B6%B3%E4%BB%A5%E5%86%B3%E5%AE%9A%E5%AE%83%E7%9A%84%E5%80%BC%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E5%BA%94%E8%AF%A5%E5%BE%85%E5%9C%A8%20students%20%E8%A1%A8%E9%87%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>student_name，它只靠 student_id 就能确定，跟选了哪门课无关</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AE%8C%E5%85%A8%E4%BE%9D%E8%B5%96%EF%BC%8C%E6%AD%A3%E6%98%AF%E8%AF%A5%E7%95%99%E5%9C%A8%E9%80%89%E8%AF%BE%E8%A1%A8%E9%87%8C%E7%9A%84%E5%AD%97%E6%AE%B5%E2%80%94%E2%80%94%E4%B9%9F%E5%8F%AA%E6%9C%89%E5%AE%83%E8%AF%A5%E7%95%99%E7%9D%80%E3%80%82">
+        <span class="k">B</span>
+        <span>grade，它必须同时知道学生和课程才能确定</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%97%AE%E7%9A%84%E6%98%AF%E9%9D%9E%E4%B8%BB%E9%94%AE%E5%AD%97%E6%AE%B5%E7%9A%84%E4%BE%9D%E8%B5%96%E6%83%85%E5%86%B5%EF%BC%8C%E4%B8%BB%E9%94%AE%E8%87%AA%E5%B7%B1%E4%B8%8D%E7%AE%97%E2%80%9C%E4%BE%9D%E8%B5%96%E5%88%AB%E4%BA%BA%E2%80%9D%EF%BC%8C%E5%AE%83%E6%98%AF%E8%A2%AB%E4%BE%9D%E8%B5%96%E7%9A%84%E4%B8%80%E6%96%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>student_id 本身，它只是主键的一部分</span>
+      </button><button class="opt" data-ok="0" data-why="course_name%20%E7%A1%AE%E5%AE%9E%E6%98%AF%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%EF%BC%88%E5%8F%AA%E8%AE%A4%20course_id%EF%BC%89%EF%BC%8C%E4%BD%86%E9%A2%98%E7%9B%AE%E9%97%AE%E7%9A%84%E6%98%AF%E4%B8%8A%E9%9D%A2%E5%88%97%E5%87%BA%E6%9D%A5%E7%9A%84%E5%93%AA%E4%B8%80%E4%B8%AA%E3%80%82%E5%AE%83%E5%90%8C%E6%A0%B7%E8%A6%81%E6%90%AC%E8%BF%9B%20courses%20%E8%A1%A8%EF%BC%8C%E8%BF%99%E6%98%AF%202NF%20%E7%9A%84%E5%8F%A6%E4%B8%80%E5%8D%8A%E5%B7%A5%E4%BD%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>course_name，它只靠 course_id 就能确定</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22student_id%22%2C%22STUDENT_ID%22%2C%22Student_id%22%5D" data-explain="PRIMARY%20KEY%20(student_id%2C%20course_id)%20%E4%BF%9D%E4%BD%8F%E4%BA%86%E2%80%9C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E4%B8%80%E9%97%A8%E8%AF%BE%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%E6%88%90%E7%BB%A9%E2%80%9D%E8%BF%99%E6%9D%A1%E4%B8%9A%E5%8A%A1%E8%A7%84%E5%88%99%E3%80%82%E6%8B%86%E8%A1%A8%E6%97%B6%E6%9C%80%E5%AE%B9%E6%98%93%E7%8A%AF%E7%9A%84%E9%94%99%E5%B0%B1%E6%98%AF%E9%A1%BA%E6%89%8B%E6%8A%8A%E4%B8%BB%E9%94%AE%E4%B9%9F%E5%88%A0%E4%BA%86%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E5%90%8C%E4%B8%80%E9%97%A8%E8%AF%BE%E5%8F%AF%E4%BB%A5%E5%BD%95%E4%B8%A4%E6%9D%A1%E4%B8%8D%E5%90%8C%E7%9A%84%E5%88%86%E6%95%B0%EF%BC%8C%E8%B0%81%E5%AF%B9%E8%B0%81%E9%94%99%E6%B2%A1%E4%BA%BA%E7%9F%A5%E9%81%93%E3%80%82%E6%8B%86%E5%AD%97%E6%AE%B5%E5%8F%AF%E4%BB%A5%EF%BC%8C%E6%8B%86%E4%B8%BB%E9%94%AE%E7%BA%A6%E6%9D%9F%E4%B8%8D%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把姓名搬去 students 表以后，选课表的主键仍要保证唯一。补全复合主键的前半个字段。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, grade REAL, PRIMARY KEY (____, course_id))&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个字段是学生的编号，十个字符（含下划线）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%BF%98%E8%83%BD%E6%9F%A5%E5%88%B0%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%E8%BF%99%E9%97%A8%E8%AF%BE%200%20%E6%AC%A1" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E8%BF%98%E8%83%BD%E6%9F%A5%E5%88%B0%E6%93%8D%E4%BD%9C%E7%B3%BB%E7%BB%9F%E8%BF%99%E9%97%A8%E8%AF%BE%200%20%E6%AC%A1%E2%80%9D%E3%80%82%E5%88%A0%E9%99%A4%E5%BC%82%E5%B8%B8%E5%9C%A8%E8%BF%99%E9%87%8C%E6%A0%BC%E5%A4%96%E5%88%BA%E7%9C%BC%EF%BC%9A%E4%BD%A0%E5%8F%AA%E6%98%AF%E6%8A%8A%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E9%80%80%E8%AF%BE%E8%BF%99%E4%BB%B6%E4%BA%8B%E8%AE%B0%E4%B8%8B%E6%9D%A5%EF%BC%8C%E7%BB%93%E6%9E%9C%E8%BF%99%E9%97%A8%E8%AF%BE%E7%9A%84%E5%90%8D%E7%A7%B0%E3%80%81%E5%AD%A6%E5%88%86%E3%80%81%E4%BB%BB%E8%AF%BE%E8%80%81%E5%B8%88%E5%85%A8%E9%83%A8%E4%BB%8E%E7%B3%BB%E7%BB%9F%E9%87%8C%E8%92%B8%E5%8F%91%E4%BA%86%EF%BC%8C%E8%BF%9E%E2%80%9C%E8%BF%99%E9%97%A8%E8%AF%BE%E5%AD%98%E5%9C%A8%E8%BF%87%E2%80%9D%E9%83%BD%E6%9F%A5%E4%B8%8D%E5%88%B0%E3%80%82%E8%AF%BE%E5%90%8D%E8%BF%99%E7%B1%BB%E4%BF%A1%E6%81%AF%E6%9C%AC%E8%AF%A5%E7%8B%AC%E7%AB%8B%E4%BA%8E%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%E4%BA%BA%E9%80%89%E2%80%9D%E8%80%8C%E5%AD%98%E5%9C%A8%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E5%AE%83%E5%BF%85%E9%A1%BB%E5%BE%85%E5%9C%A8%20courses%20%E8%A1%A8%E9%87%8C%E7%9A%84%E7%90%86%E7%94%B1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">课名和学分只存在选课明细里。把某个学生唯一的那条选课记录删掉，然后按课名去查，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, course_name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">101</span>, <span class="str">&quot;数据库&quot;</span>),
+    (<span class="num">2</span>, <span class="num">102</span>, <span class="str">&quot;操作系统&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM enroll WHERE student_id = ?&quot;</span>, (<span class="num">2</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM enroll WHERE course_name = ?&quot;</span>, (<span class="str">&quot;操作系统&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;还能查到操作系统这门课 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 次&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>删除以后表里只剩另一门课那一行，“操作系统”只出现在被删掉的那条明细里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%20student_name%20%E6%8C%82%E5%9C%A8%20(student_id%2C%20course_id)%20%E4%B8%8A%EF%BC%8C%E5%AE%83%E6%98%AF%E4%B8%80%E4%B8%AA%E5%8F%AA%E4%BE%9D%E8%B5%96%20student_id%20%E7%9A%84%E5%AD%97%E6%AE%B5%EF%BC%8C%E6%89%80%E4%BB%A5%E6%94%B9%E4%B8%80%E8%A1%8C%E5%B0%B1%E5%88%86%E8%A3%82%E6%88%90%E2%80%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E7%9A%84%E5%90%8D%E5%AD%97%E6%9C%89%202%20%E4%B8%AA%E2%80%9D%E3%80%82%E6%94%B9%E6%88%90%20students%20%E8%A1%A8%E5%AD%98%E5%A7%93%E5%90%8D%E3%80%81enroll%20%E5%8F%AA%E5%AD%98%20(student_id%2C%20course_id%2C%20grade)%20%E4%BB%A5%E5%90%8E%EF%BC%8C%E6%94%B9%E5%90%8D%E6%98%AF%E4%B8%80%E6%AC%A1%20UPDATE%20students%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E7%9A%84%E5%90%8D%E5%AD%97%E6%9C%89%201%20%E4%B8%AA%E2%80%9D%EF%BC%8C%E5%8F%A6%E5%A4%96%E2%80%9C%E4%BB%96%E5%90%8D%E4%B8%8B%202%20%E6%9D%A1%E9%80%89%E8%AF%BE%E8%AE%B0%E5%BD%95%E9%83%BD%E8%B7%9F%E7%9D%80%E6%94%B9%E5%90%8D%E4%BA%86%E2%80%9D%E2%80%94%E2%80%94%E5%9B%A0%E4%B8%BA%E9%82%A3%E4%B8%A4%E6%9D%A1%E8%AE%B0%E5%BD%95%E9%87%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%90%8D%E5%AD%97%EF%BC%8C%E5%AE%83%E4%BB%AC%E5%8F%AA%E5%AD%98%E4%BA%86%E6%8C%87%E5%90%91%E5%AD%A6%E7%94%9F%E7%9A%84%20id%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">选课表把学生姓名也存进来了（部分依赖），改名会改出两个名字。改好它：学生姓名搬进 students 表，选课表只留 grade，输出要证明一个学生只有一个名字。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, student_name TEXT, grade REAL, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">101</span>, <span class="str">&quot;小明&quot;</span>, <span class="num">88.0</span>),
+    (<span class="num">1</span>, <span class="num">102</span>, <span class="str">&quot;小明&quot;</span>, <span class="num">76.0</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE enroll SET student_name = ? WHERE student_id = ? AND course_id = ?&quot;</span>, (<span class="str">&quot;小明X&quot;</span>, <span class="num">1</span>, <span class="num">101</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT student_name) FROM enroll WHERE student_id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;同一个学生的名字有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, grade REAL, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO students VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;小明&quot;</span>))
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">101</span>, <span class="num">88.0</span>), (<span class="num">1</span>, <span class="num">102</span>, <span class="num">76.0</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE students SET name = ? WHERE id = ?&quot;</span>, (<span class="str">&quot;小明X&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT name) FROM students WHERE id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;同一个学生的名字有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM enroll WHERE student_id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;他名下 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 条选课记录都跟着改名了&quot;</span>)
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>第三范式 3NF：非主键字段之间不许互相决定</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students_bad (student_id INTEGER PRIMARY KEY, name TEXT, class_name TEXT, head_teacher TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students_bad VALUES (?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;小明&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;小红&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;阿杰&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">4</span>, <span class="str">&quot;小云&quot;</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> dump(cur, title):
+    <span class="kw">print</span>(title)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT class_name, head_teacher, COUNT(*) FROM students_bad GROUP BY class_name, head_teacher ORDER BY class_name, head_teacher&quot;</span>)
+    <span class="kw">for</span> cls, teacher, n <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+        <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + cls + <span class="str">&quot; &quot;</span> + teacher + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 人&quot;</span>)
+
+dump(cur, <span class="str">&quot;改之前 一个班只有一个班主任&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 传递依赖 学号决定班级 班级决定班主任 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT class_name), COUNT(DISTINCT head_teacher) FROM students_bad&quot;</span>)
+students, classes, teachers = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;学生 &quot;</span> + <span class="kw">str</span>(students) + <span class="str">&quot; 行 班只有 &quot;</span> + <span class="kw">str</span>(classes) + <span class="str">&quot; 个 班主任只有 &quot;</span> + <span class="kw">str</span>(teachers) + <span class="str">&quot; 个&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;班名和班主任却各被存了 &quot;</span> + <span class="kw">str</span>(students) + <span class="str">&quot; 份 改一次就要改 &quot;</span> + <span class="kw">str</span>(students) + <span class="str">&quot; 行&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 更新异常 王老师换成赵老师 写库的人只改了一行 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE students_bad SET head_teacher = ? WHERE student_id = ?&quot;</span>, (<span class="str">&quot;赵老师&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+dump(cur, <span class="str">&quot;改之后 初一1班冒出两个班主任&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT DISTINCT head_teacher FROM students_bad WHERE class_name = ?&quot;</span>, (<span class="str">&quot;初一1班&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;现在问初一1班的班主任 会得到 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(cur.<span class="kw">fetchall</span>())) + <span class="str">&quot; 个答案&quot;</span>)
+
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>改之前 一个班只有一个班主任
+  初一1班 王老师 3 人
+  初一2班 李老师 1 人
+
+--- 传递依赖 学号决定班级 班级决定班主任 ---
+学生 4 行 班只有 2 个 班主任只有 2 个
+班名和班主任却各被存了 4 份 改一次就要改 4 行
+
+--- 更新异常 王老师换成赵老师 写库的人只改了一行 ---
+改之后 初一1班冒出两个班主任
+  初一1班 王老师 2 人
+  初一1班 赵老师 1 人
+  初一2班 李老师 1 人
+现在问初一1班的班主任 会得到 2 个答案</code></div>
+  </div></div>
+  
+  <p class="prose">第三范式（3NF）的要求是：非主键字段之间不能有传递依赖（transitive dependency）。用 A、B、C 三个字段说：A 决定 B（知道 A 就唯一知道 B），B 又决定 C，那么 C 就是“隔着 B 才被 A 决定”的，这种绕路的依赖要拆掉。</p>
+    <p class="prose">看 demo 里那张表：students_bad(student_id, name, class_name, head_teacher)。student_id 决定 class_name（一个学生只在一个班），class_name 又决定 head_teacher（一个班只有一个班主任），所以 head_teacher 是通过班级被学生间接决定的。它描述的是“班级”这件事，却被塞进了“学生”这张表。</p>
+    <p class="prose">后果是最好看的：换班主任时只要有一行没改到，初一1班立刻出现两个班主任。demo 打印出“初一1班 王老师 2 人 / 初一1班 赵老师 1 人”，然后你问“初一1班的班主任是谁”，会得到 2 个答案。任何一个报表、任何一个客服回复，都可能给出和同事不同的结论，而且谁都拿不出证据说对方错。</p>
+    <p class="prose">插入和删除异常也一起出现：新开一个班还没有学生，录不进去（学生表里没有“只有班级没有学生”的位置）；把一个班最后一个学生转走，班名和班主任一起消失。这和上一节删掉最后一条选课记录丢课程信息是同一种病。</p>
+    <p class="prose">三步判定法，照着做就行。第一步找主键（这里是 student_id）。第二步列出所有非主键字段（name、class_name、head_teacher）。第三步对每个非主键字段问一句：除了主键，还有没有别的非主键字段能决定它？class_name 只被 student_id 决定，安全；head_teacher 能被 class_name 决定，是传递依赖，要搬走，原位只留 class_id。</p>
+    <p class="prose">修法是 classes(id, name, head_teacher) 加 students(id, name, class_id)。换班主任变成一条 UPDATE classes SET head_teacher = ? WHERE id = ?，改一行，全班学生跟着变。查询“小明的班主任是谁”变成一次两表 JOIN，多写一行 SQL，换来的是永远不可能有两个班主任。</p>
+    <p class="prose">三关口诀连起来记：1NF 看格子——一格一个值；2NF 看主键——复合主键时字段不能只认一半；3NF 看字段之间——非主键字段不能互相决定。三关都过，每张表就只描述一件事，任何事实在库里只有一个容身处。诚实地说，3NF 之后还有 BCNF、4NF 这些更细的规则，处理候选键交叠、多值依赖之类更刁钻的情况，本课不展开；工程上把 3NF 做对，已经能挡掉绝大多数“改一处漏一处”的事故。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>3NF：非主键字段之间不能有传递依赖（学生 → 班级 → 班主任就是典型）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>传递依赖的判据：除了主键，还有别的非主键字段能决定这一列吗？能就要搬走</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>后果：只改一行，一个班冒出两个班主任，问“班主任是谁”得到两个答案</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>插入异常：新班还没学生就录不进去；删除异常：转走最后一个学生，班级信息消失</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>修法：班级独立成 classes 表，students 里只留 class_id，改班主任只改一行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>口诀：1NF 看格子、2NF 看主键、3NF 看字段之间</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%88%9D%E4%B8%801%E7%8F%AD%20%E7%8E%8B%E8%80%81%E5%B8%88%201%20%E4%BA%BA%0A%E5%88%9D%E4%B8%801%E7%8F%AD%20%E8%B5%B5%E8%80%81%E5%B8%88%201%20%E4%BA%BA%0A%E5%88%9D%E4%B8%802%E7%8F%AD%20%E6%9D%8E%E8%80%81%E5%B8%88%201%20%E4%BA%BA" data-explain="%E6%89%93%E5%8D%B0%E4%B8%89%E8%A1%8C%EF%BC%9A%E5%88%9D%E4%B8%801%E7%8F%AD%20%E7%8E%8B%E8%80%81%E5%B8%88%201%20%E4%BA%BA%E3%80%81%E5%88%9D%E4%B8%801%E7%8F%AD%20%E8%B5%B5%E8%80%81%E5%B8%88%201%20%E4%BA%BA%E3%80%81%E5%88%9D%E4%B8%802%E7%8F%AD%20%E6%9D%8E%E8%80%81%E5%B8%88%201%20%E4%BA%BA%E3%80%82%E5%8E%9F%E6%9D%A5%E5%8F%AA%E6%9C%89%E4%B8%A4%E4%B8%AA%E7%8F%AD%E7%9A%84%E8%A1%A8%EF%BC%8C%E6%94%B9%E7%BB%84%E4%BB%A5%E5%90%8E%E5%8F%98%E6%88%90%E4%BA%86%E4%B8%89%E8%A1%8C%E2%80%94%E2%80%94%E5%A4%9A%E5%87%BA%E6%9D%A5%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E5%B0%B1%E6%98%AF%E4%BC%A0%E9%80%92%E4%BE%9D%E8%B5%96%E7%95%99%E4%B8%8B%E7%9A%84%E8%A3%82%E7%97%95%E3%80%82%E6%B3%A8%E6%84%8F%E6%80%BB%E4%BA%BA%E6%95%B0%E6%B2%A1%E5%8F%98%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BB%BB%E4%BD%95%E5%8F%AA%E6%AF%94%E6%80%BB%E4%BA%BA%E6%95%B0%E7%9A%84%E6%A3%80%E6%9F%A5%E9%83%BD%E5%8F%91%E7%8E%B0%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%AA%E9%94%99%E8%AF%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三行学生数据里，初一1班两行、初一2班一行。只把学号 1 的班主任改掉，然后按班级和班主任分组数人，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, class_name TEXT, teacher TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE students SET teacher = ? WHERE id = ?&quot;</span>, (<span class="str">&quot;赵老师&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT class_name, teacher, COUNT(*) FROM students GROUP BY class_name, teacher ORDER BY class_name, teacher&quot;</span>)
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(row[<span class="num">0</span>] + <span class="str">&quot; &quot;</span> + row[<span class="num">1</span>] + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(row[<span class="num">2</span>]) + <span class="str">&quot; 人&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>GROUP BY class_name, teacher 会把同一个班里不同的班主任分成两组，ORDER BY 让王老师排在赵老师前面。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%88%9D%E4%B8%801%E7%8F%AD%20%E6%9C%89%202%20%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E5%88%9D%E4%B8%801%E7%8F%AD%20%E6%9C%89%202%20%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB%E2%80%9D%E3%80%82%E8%BF%99%E6%9D%A1%20SQL%20%E5%80%BC%E5%BE%97%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%9AWHERE%20%E8%BF%87%E6%BB%A4%E7%9A%84%E6%98%AF%E8%A1%8C%EF%BC%8CHAVING%20%E8%BF%87%E6%BB%A4%E7%9A%84%E6%98%AF%E5%88%86%E7%BB%84%EF%BC%8C%E6%89%80%E4%BB%A5%E2%80%9C%E6%AF%8F%E7%BB%84%E9%87%8C%E6%9C%89%E5%87%A0%E7%A7%8D%E4%B8%8D%E5%90%8C%E7%9A%84%E5%80%BC%E2%80%9D%E7%94%A8%20HAVING%20COUNT(DISTINCT%20...)%20%3E%201%20%E6%9D%A5%E6%89%BE%E3%80%82%E6%8A%8A%E5%AE%83%E5%BD%93%E6%88%90%E6%95%B0%E6%8D%AE%E4%BD%93%E6%A3%80%E9%A1%B9%EF%BC%8C%E6%AF%8F%E5%A4%A9%E8%B7%91%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%9C%A8%E7%94%A8%E6%88%B7%E6%8A%95%E8%AF%89%E4%B9%8B%E5%89%8D%E5%8F%91%E7%8E%B0%E6%9C%89%E4%BA%BA%E5%8F%AA%E6%94%B9%E4%BA%86%E4%B8%80%E5%8D%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一条 SQL 就能查出哪些班出现了多个班主任。屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, class_name TEXT, teacher TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;赵老师&quot;</span>),
+    (<span class="num">4</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT class_name, COUNT(DISTINCT teacher) FROM students GROUP BY class_name HAVING COUNT(DISTINCT teacher) &gt; 1&quot;</span>)
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(row[<span class="num">0</span>] + <span class="str">&quot; 有 &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]) + <span class="str">&quot; 个班主任&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>GROUP BY class_name 之后用 HAVING 过滤聚合结果，COUNT(DISTINCT teacher) &gt; 1 表示这个班有不止一个班主任。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%B3%E9%94%AE%E5%9C%A8%E5%88%86%E6%B8%85%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E4%B8%BB%E9%94%AE%E4%BF%9D%E8%AF%81%E2%80%9C%E4%B8%80%E8%A1%8C%E8%83%BD%E8%A2%AB%E5%94%AF%E4%B8%80%E8%AE%A4%E5%87%BA%E6%9D%A5%E2%80%9D%EF%BC%8C%E8%8C%83%E5%BC%8F%E4%BF%9D%E8%AF%81%E2%80%9C%E4%B8%80%E4%B8%AA%E4%BA%8B%E5%AE%9E%E5%8F%AA%E5%AD%98%E4%B8%80%E5%A4%84%E2%80%9D%E3%80%82class_name%20%E5%92%8C%20head_teacher%20%E9%83%BD%E5%9C%A8%E6%8F%8F%E8%BF%B0%E7%8F%AD%E7%BA%A7%EF%BC%8C%E5%AE%83%E4%BB%AC%E4%B8%8D%E8%AF%A5%E5%BE%85%E5%9C%A8%E6%8F%8F%E8%BF%B0%E5%AD%A6%E7%94%9F%E7%9A%84%E8%A1%A8%E9%87%8C%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%203NF%20%E8%A6%81%E6%8B%86%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">students 表主键是 id，另有 name、class_name、head_teacher 三列。哪个判断是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E4%BC%A0%E9%80%92%E4%BE%9D%E8%B5%96%EF%BC%9A%E9%9D%9E%E4%B8%BB%E9%94%AE%E5%AD%97%E6%AE%B5%20class_name%20%E5%86%B3%E5%AE%9A%E4%BA%86%E5%8F%A6%E4%B8%80%E4%B8%AA%E9%9D%9E%E4%B8%BB%E9%94%AE%E5%AD%97%E6%AE%B5%20head_teacher%EF%BC%8C3NF%20%E4%B8%8D%E5%85%81%E8%AE%B8%E3%80%82">
+        <span class="k">A</span>
+        <span>class_name 决定 head_teacher，head_teacher 通过班级被学生间接决定，违反 3NF</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%BB%E9%94%AE%E5%94%AF%E4%B8%80%E5%8F%AA%E8%A7%A3%E5%86%B3%E2%80%9C%E8%A1%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E5%8C%BA%E5%88%86%E5%BC%80%E2%80%9D%EF%BC%8C%E8%A7%A3%E5%86%B3%E4%B8%8D%E4%BA%86%E2%80%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E4%BA%8B%E5%AE%9E%E5%AD%98%E4%BA%86%E5%87%A0%E4%BB%BD%E2%80%9D%E3%80%823NF%20%E7%AE%A1%E7%9A%84%E6%98%AF%E5%AD%97%E6%AE%B5%E4%B9%8B%E9%97%B4%E7%9A%84%E4%BE%9D%E8%B5%96%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>有主键 id 就说明每行唯一，所以一定满足 3NF</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%8F%E6%A0%BC%E8%BF%98%E6%98%AF%E4%B8%80%E4%B8%AA%E5%80%BC%EF%BC%8C1NF%20%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%9B%E5%8D%95%E5%88%97%E4%B8%BB%E9%94%AE%E8%AE%A9%202NF%20%E8%87%AA%E5%8A%A8%E6%88%90%E7%AB%8B%EF%BC%9B%E9%97%AE%E9%A2%98%E6%81%B0%E6%81%B0%E5%87%BA%E5%9C%A8%203NF%20%E7%9A%84%E4%BC%A0%E9%80%92%E4%BE%9D%E8%B5%96%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>只违反 1NF，2NF 和 3NF 都满足</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E7%8E%B0%E5%9C%A8%E5%8F%AA%E6%98%AF%E4%B8%80%E5%88%97%E6%99%AE%E9%80%9A%E6%96%87%E6%9C%AC%EF%BC%8C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%E5%A4%96%E9%94%AE%E3%80%82%E5%B0%B1%E7%AE%97%E6%94%B9%E6%88%90%E5%A4%96%E9%94%AE%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%AE%83%E8%BF%98%E7%95%99%E5%9C%A8%20students%20%E8%A1%A8%E9%87%8C%EF%BC%8C%E4%BC%A0%E9%80%92%E4%BE%9D%E8%B5%96%E5%B0%B1%E8%BF%98%E5%9C%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>head_teacher 是外键，所以不受范式约束</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22class_id%22%2C%22CLASS_ID%22%2C%22Class_id%22%5D" data-explain="class_id%20%E6%98%AF%E5%A4%96%E9%94%AE%EF%BC%8C%E5%AD%98%E7%9A%84%E6%98%AF%20classes%20%E8%A1%A8%E9%87%8C%E7%9A%84%20id%EF%BC%8C%E7%9B%B8%E5%BD%93%E4%BA%8E%E4%B8%80%E6%9D%A1%E6%8C%87%E8%BF%87%E5%8E%BB%E7%9A%84%E8%B7%AF%E3%80%82%E8%BF%99%E6%A0%B7%E6%94%B9%E7%8F%AD%E4%B8%BB%E4%BB%BB%E5%8F%AA%E8%A6%81%20UPDATE%20classes%20%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%85%A8%E7%8F%AD%E5%AD%A6%E7%94%9F%E7%AB%8B%E5%88%BB%E8%B7%9F%E7%9D%80%E5%8F%98%EF%BC%9B%E8%80%8C%E2%80%9C%E5%B0%8F%E6%98%8E%E5%9C%A8%E5%93%AA%E4%B8%AA%E7%8F%AD%E2%80%9D%E8%BF%99%E7%A7%8D%E6%9F%A5%E8%AF%A2%E4%BE%9D%E7%84%B6%E5%81%9A%E5%BE%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%A6%81%E5%A4%9A%E5%86%99%E4%B8%80%E6%AC%A1%20JOIN%E3%80%82%E7%95%99%20id%20%E4%B8%8D%E7%95%99%E6%96%87%E6%9C%AC%EF%BC%8C%E6%98%AF%E6%8B%86%E8%A1%A8%E6%97%B6%E5%94%AF%E4%B8%80%E6%AD%A3%E7%A1%AE%E7%9A%84%E5%81%9A%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">班级拆成 classes 表以后，students 表里只保留指向班级的字段。补全这个字段名。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, ____ INTEGER)&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>八个字符，前半是班级的英文 class，后半是主键惯用的 id。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%8E%8B%E8%80%81%E5%B8%88%E8%BF%99%E4%B8%89%E4%B8%AA%E5%AD%97%E8%A2%AB%E5%AD%98%E4%BA%86%203%20%E9%81%8D" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E7%8E%8B%E8%80%81%E5%B8%88%E8%BF%99%E4%B8%89%E4%B8%AA%E5%AD%97%E8%A2%AB%E5%AD%98%E4%BA%86%203%20%E9%81%8D%E2%80%9D%E3%80%82%E4%B8%89%E4%B8%AA%E4%BA%BA%E5%B0%B1%E4%B8%89%E4%BB%BD%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E6%A0%A1%E5%87%A0%E5%8D%83%E4%BA%BA%E5%B0%B1%E6%98%AF%E5%87%A0%E5%8D%83%E4%BB%BD%E5%89%AF%E6%9C%AC%EF%BC%9A%E5%8D%A0%E7%A9%BA%E9%97%B4%E3%80%81%E6%8B%96%E6%85%A2%E6%89%AB%E6%8F%8F%E3%80%81%E6%9B%B4%E8%A6%81%E5%91%BD%E7%9A%84%E6%98%AF%E4%BB%BB%E4%BD%95%E4%B8%80%E4%BB%BD%E6%B2%A1%E5%90%8C%E6%AD%A5%E5%B0%B1%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82%E6%8B%86%E6%88%90%20classes%20%E8%A1%A8%E4%BB%A5%E5%90%8E%EF%BC%8C%E7%8F%AD%E4%B8%BB%E4%BB%BB%E5%90%8D%E5%AD%97%E5%8F%AA%E5%87%BA%E7%8E%B0%E4%B8%80%E6%AC%A1%EF%BC%8C%E6%94%B9%E5%8A%A8%E9%87%8F%E4%BB%8E%E2%80%9C%E5%AD%A6%E7%94%9F%E7%9A%84%E6%95%B0%E9%87%8F%E2%80%9D%E9%99%8D%E5%88%B0%E2%80%9C1%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个班主任带了三行学生。数一下“王老师”这个名字在这张表里被存了几遍，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, class_name TEXT, teacher TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">4</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM students WHERE teacher = ?&quot;</span>, (<span class="str">&quot;王老师&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;王老师这三个字被存了 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 遍&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>WHERE teacher = ? 筛出三行，COUNT(*) 数行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E9%87%8C%20head_teacher%20%E9%80%9A%E8%BF%87%20class_name%20%E8%A2%AB%E5%AD%A6%E7%94%9F%E9%97%B4%E6%8E%A5%E5%86%B3%E5%AE%9A%EF%BC%88%E4%BC%A0%E9%80%92%E4%BE%9D%E8%B5%96%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E2%80%9C%E5%88%9D%E4%B8%801%E7%8F%AD%E7%8E%B0%E5%9C%A8%E6%9C%89%202%20%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB%E2%80%9D%E3%80%82%E6%8B%86%E6%88%90%20classes(id%2C%20name%2C%20teacher)%20%E5%8A%A0%20students(id%2C%20name%2C%20class_id)%20%E4%BB%A5%E5%90%8E%EF%BC%8C%E6%94%B9%E7%8F%AD%E4%B8%BB%E4%BB%BB%E6%98%AF%E4%B8%80%E6%AC%A1%20UPDATE%20classes%20WHERE%20id%20%3D%201%EF%BC%8C%E8%BE%93%E5%87%BA%20%5B('%E5%B0%8F%E6%98%8E'%2C%20'%E8%B5%B5%E8%80%81%E5%B8%88')%2C%20('%E5%B0%8F%E7%BA%A2'%2C%20'%E8%B5%B5%E8%80%81%E5%B8%88')%5D%E2%80%94%E2%80%94%E4%B8%A4%E4%B8%AA%E5%AD%A6%E7%94%9F%E5%90%8C%E6%97%B6%E8%B7%9F%E7%9D%80%E5%8F%98%E4%BA%86%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BB%AC%E7%9A%84%E7%8F%AD%E4%B8%BB%E4%BB%BB%E6%98%AF%E4%BB%8E%20classes%20%E8%A1%A8%20JOIN%20%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E6%9C%AC%E8%BA%AB%E6%B2%A1%E6%9C%89%E5%AD%98%E5%89%AF%E6%9C%AC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">学生表里同时存了班名和班主任，改班主任时只改一个学生会造成一个班两个班主任。改好它：班级拆成 classes 表，输出要证明改名后全班都跟着变。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, class_name TEXT, teacher TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;小明&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;小红&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE students SET teacher = ? WHERE id = ?&quot;</span>, (<span class="str">&quot;赵老师&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT teacher) FROM students WHERE class_name = ?&quot;</span>, (<span class="str">&quot;初一1班&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;初一1班现在有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个班主任&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE classes (id INTEGER PRIMARY KEY, name TEXT NOT NULL, teacher TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT NOT NULL, class_id INTEGER)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO classes VALUES (?, ?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>))
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;小明&quot;</span>, <span class="num">1</span>), (<span class="num">2</span>, <span class="str">&quot;小红&quot;</span>, <span class="num">1</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE classes SET teacher = ? WHERE id = ?&quot;</span>, (<span class="str">&quot;赵老师&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT s.name, c.teacher FROM students s JOIN classes c ON s.class_id = c.id ORDER BY s.id&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>拆表的代价、反范式冗余与设计评审清单</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, phone TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_items (order_id INTEGER, customer_id INTEGER, product_id INTEGER, qty INTEGER)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO customers VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>),
+])
+cur.executemany(<span class="str">&quot;INSERT INTO products VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">10</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>),
+    (<span class="num">11</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>),
+    (<span class="num">12</span>, <span class="str">&quot;鼠标垫&quot;</span>, <span class="num">29.0</span>),
+])
+cur.executemany(<span class="str">&quot;INSERT INTO order_items VALUES (?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">1</span>, <span class="num">10</span>, <span class="num">2</span>),
+    (<span class="num">1</span>, <span class="num">1</span>, <span class="num">12</span>, <span class="num">1</span>),
+    (<span class="num">2</span>, <span class="num">1</span>, <span class="num">11</span>, <span class="num">1</span>),
+])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">print</span>(<span class="str">&quot;--- 规范化的代价 出一次报表要连三张表 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;SELECT oi.order_id, c.name, p.name, oi.qty, p.price * oi.qty
+               FROM order_items oi
+               JOIN customers c ON oi.customer_id = c.id
+               JOIN products p ON oi.product_id = p.id
+               ORDER BY oi.order_id, p.name&quot;</span><span class="str">&quot;&quot;</span>)
+<span class="kw">for</span> order_id, customer, product, qty, amount <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  订单 &quot;</span> + <span class="kw">str</span>(order_id) + <span class="str">&quot; &quot;</span> + customer + <span class="str">&quot; &quot;</span> + product + <span class="str">&quot; x&quot;</span> + <span class="kw">str</span>(qty) + <span class="str">&quot; = &quot;</span> + <span class="kw">str</span>(amount))
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 反范式 把这几个字段抄进一张报表表 读的时候零 JOIN ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_report (order_id INTEGER, customer_name TEXT, product_name TEXT, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;INSERT INTO order_report
+               SELECT oi.order_id, c.name, p.name, p.price * oi.qty
+               FROM order_items oi
+               JOIN customers c ON oi.customer_id = c.id
+               JOIN products p ON oi.product_id = p.id&quot;</span><span class="str">&quot;&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT order_id, customer_name, product_name, amount FROM order_report ORDER BY order_id, product_name&quot;</span>)
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + <span class="kw">str</span>(row[<span class="num">0</span>]) + <span class="str">&quot; &quot;</span> + row[<span class="num">1</span>] + <span class="str">&quot; &quot;</span> + row[<span class="num">2</span>] + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(row[<span class="num">3</span>]))
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;--- 冗余的代价 键盘降价了 报表不会自己跟着变 ---&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE products SET price = ? WHERE id = ?&quot;</span>, (<span class="num">359.0</span>, <span class="num">10</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT price FROM products WHERE id = ?&quot;</span>, (<span class="num">10</span>,))
+<span class="kw">print</span>(<span class="str">&quot;商品表里键盘现在是 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT product_name, amount FROM order_report WHERE product_name = ?&quot;</span>, (<span class="str">&quot;机械键盘&quot;</span>,))
+row = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;报表里还写着 &quot;</span> + row[<span class="num">0</span>] + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT ROUND(SUM(amount), 1) FROM order_report&quot;</span>)
+report_sum = cur.fetchone()[<span class="num">0</span>]
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT ROUND(SUM(p.price * oi.qty), 1) FROM order_items oi JOIN products p ON oi.product_id = p.id&quot;</span>)
+real_sum = cur.fetchone()[<span class="num">0</span>]
+<span class="kw">print</span>(<span class="str">&quot;报表总额 &quot;</span> + <span class="kw">str</span>(report_sum) + <span class="str">&quot; 照现在的价格重算应该是 &quot;</span> + <span class="kw">str</span>(real_sum))
+
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>--- 规范化的代价 出一次报表要连三张表 ---
+  订单 1 张三 机械键盘 x2 = 798.0
+  订单 1 张三 鼠标垫 x1 = 29.0
+  订单 2 张三 显示器 x1 = 1299.0
+
+--- 反范式 把这几个字段抄进一张报表表 读的时候零 JOIN ---
+  1 张三 机械键盘 798.0
+  1 张三 鼠标垫 29.0
+  2 张三 显示器 1299.0
+
+--- 冗余的代价 键盘降价了 报表不会自己跟着变 ---
+商品表里键盘现在是 359.0
+报表里还写着 机械键盘 798.0
+报表总额 2126.0 照现在的价格重算应该是 2046.0</code></div>
+  </div></div>
+  
+  <p class="prose">规范化把一致性买回来了，但账单是要付的：一次查询要连表。demo 第一段里出一次订单报表要 JOIN 三张表（order_items、customers、products），字段一多，SQL 就长得没人愿意读第三遍。写入也变贵：一个订单要 INSERT orders 一行加 order_items 若干行，而且必须在同一个事务里，否则会出现“有订单没明细”的半条记录。</p>
+    <p class="prose">还有三个常被忽略的代价。第一，JOIN 的连接条件写错不会报错，只会静默少行——本课有一道题专门演示：把 ON oi.customer_id = c.id 误写成 ON oi.order_id = c.id，三行结果立刻变成一行，页面照常显示，只是数字变小了。第二，多表 JOIN 让查询计划变复杂，索引怎么加要重新想。第三，代码变长，接手的人得先搞清楚哪个字段以哪张表为准，否则会把 JOIN 出来的值又 UPDATE 回明细表，造出新的冗余。</p>
+    <p class="prose">反范式（denormalization）就是“故意留一份冗余，换读的速度”。它不是“不合格”，而是有意的工程取舍。真正适合冗余的场景有三种：一是读远多于写、允许延迟的报表或统计表（每天算一次，被查几万次）；二是历史快照——下单那一刻的价格必须冻结在订单里，商品后来降价不能影响旧订单的金额，这属于“正确的冗余”；三是给外部系统、搜索引擎、数据分析工具用的宽表，那些系统根本不会 JOIN。</p>
+    <p class="prose">反过来，不适合冗余的地方也很明确：强一致的核心账务字段（余额、库存、优惠券剩余张数）、高频更新且要求所有页面立刻一致的用户资料。这类字段一旦冗余，你就得靠触发器、双写、定时重算去对冲，任何一处漏掉都会变成一个只能靠对账才能发现的错误。冗余的代价不是空间，是“你必须永远记得同步”。</p>
+    <p class="prose">所以留冗余必须配一条“能一键重算”的路。demo 最后一段就是反例演示：商品降价 399 -&gt; 359 以后，商品表已经改了，报表里还写着 798.0，总额差了 120（2126.0 对 2046.0）。正确做法是写一个 refresh_report() 这样的函数随时整表重算，再配一条核对 SQL 证明“对不上的行 0 行”。项目里会要求你把这两步都写出来。</p>
+    <p class="prose">安全边界要在这里补一句。反范式宽表常常是给运营、给前端、给外包查数据用的，它会把手机号、身份证号这类字段一起抄进去，等于把敏感列的副本散到更多地方。给这类表开账号时只授权真正需要的列，别把整张宽表丢出去；所有查询照旧用 ? 传参，绝不拼字符串。如果要验证越权访问或注入的实际影响，只在你自己的本机数据库、CTF 靶场或明确授权的目标上做，不要碰任何真实站点。</p>
+    <p class="prose">最后是本课的评审清单，每次建表、拆表、加冗余都过一遍：① 每张表是不是只描述一件事？② 有没有一格塞多个值（1NF）？③ 主键是复合的，有没有字段只认其中一部分（2NF）？④ 有没有非主键字段被另一个非主键字段决定（3NF）？⑤ 每个会重复出现的信息，是不是都换成了 id？⑥ 每一列是不是一个值、类型对不对（分数用 REAL，别用 TEXT）？⑦ 拆完之后，最常见的三个查询各要 JOIN 几张表，连接条件能不能都落在主键上？⑧ 如果故意留了冗余，重算脚本在哪、核对 SQL 在哪、多久跑一次？</p>
+    <p class="prose">一句话收尾：范式管“不出错”，反范式管“跑得快”。默认先规范到 3NF，等有了真实的慢查询证据，再定点反范式，并且把重算和对账一起交付。拍脑袋留冗余、又没写同步，等于把更新异常请回来住。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>拆表的代价：查询要 JOIN、写入要多次 INSERT 加事务、连接条件写错会静默少行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>反范式 = 故意留冗余换读性能，是有意的取舍，不是设计不合格</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>适合冗余：读多写少的报表、必须冻结的历史快照、给不会 JOIN 的系统用的宽表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>不适合冗余：余额库存这类强一致账务字段、高频更新且要求立刻一致的用户资料</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>留冗余必须配一键重算和一键对账，否则迟早出现两份对不上的数据</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给宽表开权限要按列收窄，查询一律 ? 传参；越权与注入实验只在授权环境里做</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="(2%2C%202097.0)" data-explain="%E6%89%93%E5%8D%B0%20(2%2C%202097.0)%EF%BC%9A%E4%B8%89%E8%A1%8C%E6%98%8E%E7%BB%86%E5%8F%AA%E5%89%A9%E4%B8%A4%E8%A1%8C%E5%8F%82%E4%B8%8E%E7%BB%9F%E8%AE%A1%EF%BC%8C798.0%20%2B%201299.0%20%3D%202097.0%EF%BC%8C%E9%82%A3%E7%AC%94%2029.0%20%E5%87%AD%E7%A9%BA%E6%B6%88%E5%A4%B1%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%8B%86%E8%A1%A8%E6%9C%80%E9%98%B4%E7%9A%84%E4%BB%A3%E4%BB%B7%E2%80%94%E2%80%94%E5%A4%96%E9%94%AE%E7%BA%A6%E6%9D%9F%E6%B2%A1%E5%BC%80%EF%BC%88SQLite%20%E9%BB%98%E8%AE%A4%E4%B8%8D%E6%A0%A1%E9%AA%8C%E5%A4%96%E9%94%AE%EF%BC%89%E6%97%B6%EF%BC%8C%E4%B8%80%E6%9D%A1%E6%8C%87%E5%90%91%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E5%AE%A2%E6%88%B7%E7%9A%84%E8%A1%8C%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E4%BC%9A%E5%9C%A8%20JOIN%20%E9%87%8C%E9%9D%99%E9%BB%98%E6%B6%88%E5%A4%B1%E3%80%82%E6%8B%86%E5%88%86%E4%BB%A5%E5%90%8E%E5%8A%A1%E5%BF%85%E5%AE%9A%E6%9C%9F%E8%B7%91%E2%80%9C%E5%AD%A4%E5%84%BF%E8%A1%8C%E2%80%9D%E6%A3%80%E6%9F%A5%EF%BC%9ASELECT%20COUNT(*)%20FROM%20order_items%20WHERE%20customer_id%20NOT%20IN%20(SELECT%20id%20FROM%20customers)%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">order_items 里第三行的 customer_id 是 2，但 customers 表里没有 id = 2 这条记录。用 INNER JOIN 统计行数和总额，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_items (order_id INTEGER, customer_id INTEGER, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>))
+cur.executemany(<span class="str">&quot;INSERT INTO order_items VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">1</span>, <span class="num">798.0</span>),
+    (<span class="num">2</span>, <span class="num">1</span>, <span class="num">1299.0</span>),
+    (<span class="num">3</span>, <span class="num">2</span>, <span class="num">29.0</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), ROUND(SUM(oi.amount), 1) FROM order_items oi JOIN customers c ON oi.customer_id = c.id&quot;</span>)
+<span class="kw">print</span>(cur.fetchone())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>JOIN 只保留两边都能对上的行；找不到客户的明细会被丢掉，SUM 也只算剩下的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%AF%B9%E7%9A%84%E6%9D%A1%E4%BB%B6%202%20%E8%A1%8C%0A%E5%86%99%E6%88%90%20order_id%20%3D%20c.id%201%20%E8%A1%8C" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E5%AF%B9%E7%9A%84%E6%9D%A1%E4%BB%B6%202%20%E8%A1%8C%E2%80%9D%E5%92%8C%E2%80%9C%E5%86%99%E6%88%90%20order_id%20%3D%20c.id%201%20%E8%A1%8C%E2%80%9D%E3%80%82%E6%9D%A1%E4%BB%B6%E5%86%99%E9%94%99%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%A1%8C%E6%95%B0%E6%82%84%E6%82%84%E5%8F%98%E5%B0%91%EF%BC%8C%E8%BF%99%E6%98%AF%E6%8B%86%E8%A1%A8%E4%BB%A5%E5%90%8E%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E7%BA%BF%E4%B8%8A%E4%BA%8B%E6%95%85%EF%BC%9A%E6%8A%A5%E8%A1%A8%E6%95%B0%E5%AD%97%E5%81%8F%E5%B0%8F%EF%BC%8C%E6%B2%A1%E4%BA%BA%E7%9F%A5%E9%81%93%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%82%E9%98%B2%E5%BE%A1%E6%89%8B%E6%AE%B5%E5%BE%88%E6%9C%B4%E7%B4%A0%E2%80%94%E2%80%94JOIN%20%E5%AE%8C%E5%85%88%E6%95%B0%E4%B8%80%E4%B8%8B%E8%A1%8C%E6%95%B0%EF%BC%8C%E8%B7%9F%E6%98%8E%E7%BB%86%E8%A1%A8%E7%9A%84%E6%80%BB%E8%A1%8C%E6%95%B0%E5%AF%B9%E5%BE%97%E4%B8%8A%E5%86%8D%E5%BE%80%E4%B8%8B%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同样的两行数据，连接条件写对和写错，各打印几行？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_items (order_id INTEGER, customer_id INTEGER)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>))
+cur.executemany(<span class="str">&quot;INSERT INTO order_items VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">1</span>), (<span class="num">2</span>, <span class="num">1</span>), (<span class="num">3</span>, <span class="num">2</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM order_items oi JOIN customers c ON oi.customer_id = c.id&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;对的条件 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM order_items oi JOIN customers c ON oi.order_id = c.id&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;写成 order_id = c.id &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>order_id 只有 1、2、3，customers 的 id 只有 1；错的条件会把三行明细里能对上的那部分留下。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E5%86%97%E4%BD%99%E5%80%BC%E4%B8%8D%E5%80%BC%E5%BE%97%EF%BC%8C%E9%97%AE%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%AF%BB%E6%98%AF%E4%B8%8D%E6%98%AF%E8%BF%9C%E5%A4%9A%E4%BA%8E%E5%86%99%E3%80%81%E8%83%BD%E4%B8%8D%E8%83%BD%E6%8E%A5%E5%8F%97%E5%BB%B6%E8%BF%9F%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8F%AF%E9%9D%A0%E7%9A%84%E9%87%8D%E7%AE%97%E6%89%8B%E6%AE%B5%E3%80%82%E4%B8%89%E4%B8%AA%E9%83%BD%E6%BB%A1%E8%B6%B3%E6%89%8D%E5%81%9A%EF%BC%9B%E7%BC%BA%E4%B8%80%E4%B8%AA%EF%BC%8C%E9%80%9A%E5%B8%B8%E4%B8%8D%E5%A6%82%E5%8E%BB%E5%8A%A0%E7%B4%A2%E5%BC%95%E3%80%81%E6%94%B9%E6%9F%A5%E8%AF%A2%E3%80%81%E5%81%9A%E7%BC%93%E5%AD%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种情况最适合做反范式冗余？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%AF%BB%E8%BF%9C%E5%A4%9A%E4%BA%8E%E5%86%99%E3%80%81%E5%85%81%E8%AE%B8%E5%BB%B6%E8%BF%9F%EF%BC%8C%E8%80%8C%E4%B8%94%E8%83%BD%E5%AE%9A%E6%97%B6%E6%95%B4%E8%A1%A8%E9%87%8D%E7%AE%97%E2%80%94%E2%80%94%E5%86%97%E4%BD%99%E7%9A%84%E6%94%B6%E7%9B%8A%E6%9C%80%E5%A4%A7%E3%80%81%E9%A3%8E%E9%99%A9%E6%9C%80%E5%B0%8F%EF%BC%8C%E8%BF%99%E6%98%AF%E6%A0%87%E5%87%86%E5%9C%BA%E6%99%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>日报表每天凌晨算一次，白天被查几万次，允许延迟一分钟</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%AB%98%E9%A2%91%E5%86%99%E5%8A%A0%E5%BC%BA%E4%B8%80%E8%87%B4%EF%BC%8C%E6%81%B0%E6%81%B0%E6%98%AF%E5%86%97%E4%BD%99%E6%9C%80%E5%8D%B1%E9%99%A9%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9A%E5%8F%AA%E8%A6%81%E6%9C%89%E4%B8%80%E5%A4%84%E6%B2%A1%E5%90%8C%E6%AD%A5%EF%BC%8C%E7%94%A8%E6%88%B7%E5%B0%B1%E4%BC%9A%E5%9C%A8%E4%BD%A0%E7%9A%84%E7%B3%BB%E7%BB%9F%E9%87%8C%E7%9C%8B%E5%88%B0%E4%B8%A4%E4%B8%AA%E8%87%AA%E5%B7%B1%E3%80%82">
+        <span class="k">B</span>
+        <span>用户在页面上改手机号，要求所有地方立刻一致</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%BC%BA%E4%B8%80%E8%87%B4%E7%9A%84%E8%B4%A6%E5%8A%A1%E6%A0%B8%E5%BF%83%EF%BC%8C%E9%9D%A0%E5%86%97%E4%BD%99%E6%8D%A2%E6%80%A7%E8%83%BD%E7%AD%89%E4%BA%8E%E6%8B%BF%E9%92%B1%E5%86%92%E9%99%A9%EF%BC%9B%E8%A6%81%E6%8F%90%E9%80%9F%E5%BA%94%E8%AF%A5%E7%94%A8%E7%B4%A2%E5%BC%95%E3%80%81%E7%BC%93%E5%AD%98%E5%92%8C%E8%AF%BB%E5%86%99%E5%88%86%E7%A6%BB%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%A4%8D%E5%88%B6%E4%BD%99%E9%A2%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>银行账户余额和转账流水</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9C%81%E4%B8%8D%E4%BA%86%E5%A4%9A%E5%B0%91%E7%A9%BA%E9%97%B4%EF%BC%8C%E5%8D%B4%E5%A4%9A%E4%BA%86%E4%B8%80%E4%BB%BD%E8%A6%81%E5%90%8C%E6%AD%A5%E7%9A%84%E5%89%AF%E6%9C%AC%EF%BC%8C%E6%94%B6%E7%9B%8A%E5%92%8C%E9%A3%8E%E9%99%A9%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%88%90%E6%AF%94%E4%BE%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>一个只有 3 个字符的字段存在一百万行里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22LEFT%22%2C%22left%22%2C%22Left%22%5D" data-explain="LEFT%20JOIN%20%E4%BC%9A%E4%BF%9D%E7%95%99%20order_items%20%E7%9A%84%E6%AF%8F%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%E5%AE%A2%E6%88%B7%E6%97%B6%E5%8F%B3%E8%BE%B9%E7%9A%84%E5%88%97%E5%A1%AB%20NULL%E3%80%82%E7%94%A8%E5%AE%83%E5%81%9A%E6%8E%92%E6%9F%A5%E6%9C%80%E5%90%88%E9%80%82%EF%BC%9ASELECT%20...%20WHERE%20c.id%20IS%20NULL%20%E4%B8%80%E6%AC%A1%E5%B0%B1%E8%83%BD%E5%88%97%E5%87%BA%E6%89%80%E6%9C%89%E2%80%9C%E5%AD%A4%E5%84%BF%E6%98%8E%E7%BB%86%E2%80%9D%E3%80%82%E6%97%A5%E5%B8%B8%E6%8A%A5%E8%A1%A8%E7%94%A8%20INNER%20JOIN%EF%BC%88%E5%8F%AA%E7%AE%97%E6%9C%89%E6%95%88%E6%95%B0%E6%8D%AE%EF%BC%89%EF%BC%8C%E4%BD%93%E6%A3%80%E5%92%8C%E5%AF%B9%E8%B4%A6%E7%94%A8%20LEFT%20JOIN%EF%BC%88%E8%A6%81%E7%9C%8B%E8%A7%81%E5%BC%82%E5%B8%B8%EF%BC%89%EF%BC%8C%E4%B8%A4%E8%80%85%E5%88%AB%E6%B7%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">第三笔订单的客户在 customers 里找不到，用 INNER JOIN 会把这一行丢掉。补全连接关键字，让没有客户的订单也保留下来。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT oi.order_id, c.name FROM order_items oi ____ JOIN customers c ON oi.customer_id = c.id&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个字母，表示“保留左表的全部行”，中文常叫左连接。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%9C%9F%E5%AE%9E%E4%BB%B7%20359.0%20%E7%BC%93%E5%AD%98%E4%BB%B7%20399.0%20%E5%B7%AE%201%20%E8%A1%8C" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E7%9C%9F%E5%AE%9E%E4%BB%B7%20359.0%20%E7%BC%93%E5%AD%98%E4%BB%B7%20399.0%20%E5%B7%AE%201%20%E8%A1%8C%E2%80%9D%E3%80%82%E7%BC%93%E5%AD%98%E7%BB%99%E4%BA%86%E4%BD%A0%E9%80%9F%E5%BA%A6%EF%BC%8C%E4%B9%9F%E7%BB%99%E4%BA%86%E4%BD%A0%E4%B8%80%E4%B8%AA%E5%BF%85%E9%A1%BB%E8%87%AA%E5%B7%B1%E7%BB%B4%E6%8A%A4%E7%9A%84%E5%89%AF%E6%9C%AC%EF%BC%9B%E4%B8%8D%E7%BB%B4%E6%8A%A4%E5%B0%B1%E4%BC%9A%E9%95%BF%E6%9C%9F%E5%81%9C%E5%9C%A8%E6%97%A7%E5%80%BC%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%94%E6%98%AF%E9%82%A3%E7%A7%8D%E2%80%9C%E7%9C%8B%E7%9D%80%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E2%80%9D%E7%9A%84%E9%94%99%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E7%95%99%E5%86%97%E4%BD%99%E4%B8%80%E5%AE%9A%E8%A6%81%E9%85%8D%E9%87%8D%E7%AE%97%E5%87%BD%E6%95%B0%E5%92%8C%E6%A0%B8%E5%AF%B9%20SQL%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%9C%A8%E4%BB%A3%E7%A0%81%E9%87%8C%E2%80%9C%E8%AE%B0%E5%BE%97%E4%B9%9F%E6%94%B9%E4%B8%80%E4%B8%8B%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">商品降价以后，报表缓存没刷新。两行 print 各打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE product_summary (name TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO products VALUES (?, ?, ?)&quot;</span>, (<span class="num">10</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO product_summary SELECT name, price FROM products&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE products SET price = ? WHERE id = ?&quot;</span>, (<span class="num">359.0</span>, <span class="num">10</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT price FROM products WHERE id = ?&quot;</span>, (<span class="num">10</span>,))
+a = cur.fetchone()[<span class="num">0</span>]
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT price FROM product_summary WHERE name = ?&quot;</span>, (<span class="str">&quot;机械键盘&quot;</span>,))
+b = cur.fetchone()[<span class="num">0</span>]
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM products p JOIN product_summary s ON p.name = s.name WHERE p.price != s.price&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;真实价 &quot;</span> + <span class="kw">str</span>(a) + <span class="str">&quot; 缓存价 &quot;</span> + <span class="kw">str</span>(b) + <span class="str">&quot; 差 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>商品表已经是新价格，缓存表还是插入时的旧价格；最后一行数的是两份价格不一致的行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E5%8F%AA%E5%9C%A8%E5%BB%BA%E8%A1%A8%E6%97%B6%20INSERT%20...%20SELECT%20%E4%B8%80%E6%AC%A1%EF%BC%8C%E4%B9%8B%E5%90%8E%E5%95%86%E5%93%81%E6%94%B9%E4%BB%B7%EF%BC%8C%E6%8A%A5%E8%A1%A8%E9%87%8C%E8%BF%98%E7%95%99%E7%9D%80%E6%97%A7%E9%87%91%E9%A2%9D%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E5%AF%B9%E4%B8%8D%E4%B8%8A%E7%9A%84%E8%A1%8C%201%E2%80%9D%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E7%BB%99%E6%8A%A5%E8%A1%A8%E4%B8%80%E4%B8%AA%E5%8F%AF%E9%87%8D%E5%A4%8D%E6%89%A7%E8%A1%8C%E7%9A%84%E5%88%B7%E6%96%B0%E5%8A%A8%E4%BD%9C%EF%BC%9A%E5%85%88%20DELETE%20%E5%86%8D%20INSERT%20...%20SELECT%EF%BC%88%E6%88%96%E8%80%85%E7%94%A8%20REPLACE%2FUPDATE%EF%BC%89%EF%BC%8C%E6%AF%8F%E6%AC%A1%E6%95%B0%E6%8D%AE%E5%8F%98%E5%8A%A8%E5%90%8E%E8%B0%83%E7%94%A8%E4%B8%80%E6%AC%A1%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E5%AF%B9%E4%B8%8D%E4%B8%8A%E7%9A%84%E8%A1%8C%200%E2%80%9D%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E7%94%A8%20DELETE%20%2B%20INSERT%20%E8%80%8C%E4%B8%8D%E6%98%AF%20UPDATE%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E6%8A%A5%E8%A1%A8%E7%9A%84%E7%B2%92%E5%BA%A6%E5%8F%AF%E8%83%BD%E6%95%B4%E4%BD%93%E5%8F%98%E5%8C%96%EF%BC%88%E5%A2%9E%E5%88%A0%E4%BA%86%E6%98%8E%E7%BB%86%EF%BC%89%EF%BC%8C%E6%95%B4%E8%A1%A8%E9%87%8D%E7%AE%97%E6%9C%80%E4%B8%8D%E5%AE%B9%E6%98%93%E6%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张报表缓存表只在初始化时算过一次，商品改价后报表金额就永远错了。改好它：把报表改成可以重算，改价后重算一次，输出要证明对不上的行是 0。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_report (product_name TEXT, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO products VALUES (?, ?, ?)&quot;</span>, (<span class="num">10</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO order_report SELECT name, price * 2 FROM products&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE products SET price = ? WHERE id = ?&quot;</span>, (<span class="num">359.0</span>, <span class="num">10</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM order_report r JOIN products p ON r.product_name = p.name WHERE r.amount != p.price * 2&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;对不上的行 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_report (product_name TEXT, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO products VALUES (?, ?, ?)&quot;</span>, (<span class="num">10</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM order_report&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO order_report SELECT name, price * 2 FROM products&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE products SET price = ? WHERE id = ?&quot;</span>, (<span class="num">359.0</span>, <span class="num">10</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM order_report&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO order_report SELECT name, price * 2 FROM products&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM order_report r JOIN products p ON r.product_name = p.name WHERE r.amount != p.price * 2&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;对不上的行 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="(4%2C%202%2C%203)" data-explain="(4%2C%202%2C%203)%EF%BC%9A%E5%9B%9B%E8%A1%8C%E6%98%8E%E7%BB%86%E3%80%81%E4%B8%A4%E4%B8%AA%E5%AE%A2%E6%88%B7%E3%80%81%E4%B8%89%E7%A7%8D%E5%95%86%E5%93%81%E3%80%82%E8%BF%99%E7%BB%84%E6%95%B0%E5%AD%97%E6%98%AF%E7%BB%99%E5%86%97%E4%BD%99%E7%AE%97%E8%B4%A6%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%E2%80%94%E2%80%94%E5%9B%9B%E8%A1%8C%E9%87%8C%E5%AE%A2%E6%88%B7%E5%90%8D%E5%AD%98%E4%BA%86%E5%9B%9B%E4%BB%BD%E3%80%81%E5%95%86%E5%93%81%E5%90%8D%E4%B9%9F%E5%AD%98%E4%BA%86%E5%9B%9B%E4%BB%BD%E3%80%82%E4%BB%BB%E4%BD%95%E6%97%B6%E5%80%99%E4%BD%A0%E7%9C%8B%E5%88%B0%E2%80%9C%E8%A1%8C%E6%95%B0%E8%BF%9C%E5%A4%A7%E4%BA%8E%20DISTINCT%20%E6%95%B0%E2%80%9D%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E5%BC%A0%E8%A1%A8%E9%87%8C%E6%B7%B7%E8%BF%9B%E4%BA%86%E6%9C%AC%E8%AF%A5%E7%8B%AC%E7%AB%8B%E5%AD%98%E6%94%BE%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一张宽表里四条明细、三个商品。三个计数各是多少？屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE w (order_id INTEGER, customer_name TEXT, product_name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO w VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;键盘&quot;</span>),
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;鼠标&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;键盘&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;显示器&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT customer_name), COUNT(DISTINCT product_name) FROM w&quot;</span>)
+<span class="kw">print</span>(cur.fetchone())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>COUNT(*) 数行；COUNT(DISTINCT ...) 先按列去重再数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="1NF%20%E7%9A%84%E5%88%A4%E6%96%AD%E5%8F%AA%E9%97%AE%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%BF%99%E4%B8%80%E6%A0%BC%E9%87%8C%E6%9C%89%E5%87%A0%E4%B8%AA%E5%80%BC%E3%80%82%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%E6%9C%AC%E5%8F%AF%E4%BB%A5%E6%9C%89%E5%A4%9A%E4%B8%AA%E6%89%8B%E6%9C%BA%E5%8F%B7%EF%BC%8C%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E6%8B%86%E6%88%90%20(student%2C%20phone)%20%E4%B8%80%E8%A1%8C%E4%B8%80%E4%B8%AA%E5%8F%B7%E7%A0%81%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%A1%9E%E8%BF%9B%E4%B8%80%E6%A0%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">contacts 表只有两列：student TEXT 和 phones TEXT，插入的数据是 ('小明', '13800000001,13900000002')。它满足第一范式吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%80%E6%A0%BC%E5%A4%9A%E4%B8%AA%E5%80%BC%E6%AD%A3%E6%98%AF%201NF%20%E7%A6%81%E6%AD%A2%E7%9A%84%EF%BC%9B%E6%83%B3%E6%8C%89%E5%8F%B7%E7%A0%81%E6%9F%A5%E4%BA%BA%E3%80%81%E6%83%B3%E7%BB%99%E5%8F%B7%E7%A0%81%E5%8A%A0%E6%A0%87%E7%AD%BE%E9%83%BD%E5%81%9A%E4%B8%8D%E5%88%B0%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%9D%A0%20LIKE%20%E6%8B%BC%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82">
+        <span class="k">A</span>
+        <span>不满足，phones 这一格放了两个值</span>
+      </button><button class="opt" data-ok="0" data-why="1NF%20%E4%B8%8D%E7%9C%8B%E7%B1%BB%E5%9E%8B%EF%BC%8C%E5%8F%AA%E7%9C%8B%E8%BF%99%E4%B8%80%E6%A0%BC%E9%87%8C%E6%98%AF%E4%B8%8D%E6%98%AF%E5%A1%9E%E4%BA%86%E5%A4%9A%E4%B8%AA%E4%BA%8B%E5%AE%9E%E3%80%82%E7%B1%BB%E5%9E%8B%E5%AF%B9%E4%B8%8D%E5%AF%B9%E6%98%AF%E5%8F%A6%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%88%E5%88%86%E6%95%B0%E8%AF%A5%E7%94%A8%20REAL%EF%BC%89%E3%80%82">
+        <span class="k">B</span>
+        <span>满足，因为它用的是 TEXT 类型，能存下就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%95%B0%E6%8D%AE%E5%BA%93%E7%A1%AE%E5%AE%9E%E6%8A%8A%E5%AE%83%E5%BD%93%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E4%BD%86%E8%BF%99%E6%81%B0%E6%81%B0%E6%98%AF%E9%97%AE%E9%A2%98%EF%BC%9A%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8C%E6%89%BF%E8%BD%BD%E4%BA%86%E4%B8%A4%E4%B8%AA%E6%89%8B%E6%9C%BA%E5%8F%B7%EF%BC%8C%E7%BB%9F%E8%AE%A1%E5%92%8C%E5%8C%B9%E9%85%8D%E5%8F%AA%E8%83%BD%E9%9D%A0%E4%BA%BA%E8%82%89%E5%88%87%E5%88%86%E3%80%82">
+        <span class="k">C</span>
+        <span>满足，因为 '13800000001,13900000002' 在数据库看来是一个字符串</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E4%B8%BB%E9%94%AE%E4%B8%8D%E7%AC%A6%E5%90%88%E2%80%9C%E8%A1%A8%E5%BA%94%E8%AF%A5%E6%9C%89%E4%B8%BB%E9%94%AE%E2%80%9D%E7%9A%84%E5%B7%A5%E7%A8%8B%E4%B9%A0%E6%83%AF%EF%BC%8C%E4%BD%86%201NF%20%E5%8F%AA%E7%BA%A6%E6%9D%9F%E2%80%9C%E4%B8%80%E6%A0%BC%E4%B8%80%E4%B8%AA%E5%80%BC%E2%80%9D%EF%BC%8C%E4%B8%A4%E4%BB%B6%E4%BA%8B%E4%B8%8D%E8%A6%81%E6%B7%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>不满足，因为它没有主键</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22LIKE%22%2C%22like%22%2C%22Like%22%5D" data-explain="LIKE%20%E8%83%BD%E5%87%91%E5%87%BA%E7%BB%93%E6%9E%9C%EF%BC%8C%E4%BD%86%E5%AE%83%E6%98%AF%201NF%20%E8%A2%AB%E7%A0%B4%E5%9D%8F%E4%B9%8B%E5%90%8E%E7%9A%84%E8%A1%A5%E6%95%91%E6%8E%AA%E6%96%BD%EF%BC%9A'%25%E6%95%B0%E5%AD%A6%25'%20%E4%BC%9A%E8%AF%AF%E4%BC%A4%E2%80%9C%E6%95%B0%E5%AD%A6%E5%BB%BA%E6%A8%A1%E2%80%9D%EF%BC%8C'%25%2C%E6%95%B0%E5%AD%A6%2C%25'%20%E5%8F%88%E4%BC%9A%E6%BC%8F%E6%8E%89%E7%AC%AC%E4%B8%80%E4%B8%AA%E7%A7%91%E7%9B%AE%E3%80%82%E7%9C%9F%E6%AD%A3%E8%AF%A5%E5%81%9A%E7%9A%84%E6%98%AF%E6%8A%8A%E5%A4%9A%E5%80%BC%E5%88%97%E6%8B%86%E6%88%90%E4%B8%80%E8%A1%8C%E4%B8%80%E7%A7%91%EF%BC%8C%E7%84%B6%E5%90%8E%E7%94%A8%20WHERE%20subject%20%3D%20%3F%20%E7%B2%BE%E7%A1%AE%E5%8C%B9%E9%85%8D%E2%80%94%E2%80%94%E9%82%A3%E6%A0%B7%E8%BF%98%E8%83%BD%E5%90%83%E5%88%B0%E7%B4%A2%E5%BC%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在一格多值的表里查“报了数学”的人，只能模糊匹配。补全这个运算符。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t WHERE subjects ____ ?&quot;</span>, (<span class="str">&quot;%数学%&quot;</span>,))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个字母，配合 % 通配符做模糊匹配。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="(5%2C%202%2C%203)" data-explain="(5%2C%202%2C%203)%EF%BC%9A%E4%BA%94%E6%9D%A1%E9%80%89%E8%AF%BE%E8%AE%B0%E5%BD%95%E3%80%81%E4%B8%A4%E4%B8%AA%E5%AD%A6%E7%94%9F%E3%80%81%E4%B8%89%E9%97%A8%E8%AF%BE%E3%80%82%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%E4%BC%9A%E8%AE%A9%E8%BF%99%E4%B8%89%E4%B8%AA%E6%95%B0%E5%AD%97%E8%A2%AB%E4%BA%BA%E6%B7%B7%E7%94%A8%EF%BC%9A%E6%8A%8A%205%20%E5%BD%93%E2%80%9C%E5%AD%A6%E7%94%9F%E6%95%B0%E2%80%9D%E6%8A%A5%E5%87%BA%E5%8E%BB%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%87%AD%E7%A9%BA%E5%A4%9A%E5%87%BA%E4%B8%89%E4%B8%AA%E4%BA%BA%E3%80%82%E5%87%A1%E6%98%AF%E8%A6%81%E6%8A%A5%E4%BA%BA%E6%95%B0%EF%BC%8C%E4%B8%80%E5%AE%9A%E7%94%A8%20COUNT(DISTINCT%20student_id)%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">五条选课记录属于两个学生、三门课。三个计数各是多少？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">101</span>), (<span class="num">1</span>, <span class="num">102</span>), (<span class="num">1</span>, <span class="num">103</span>), (<span class="num">2</span>, <span class="num">101</span>), (<span class="num">2</span>, <span class="num">102</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT student_id), COUNT(DISTINCT course_id) FROM enroll&quot;</span>)
+<span class="kw">print</span>(cur.fetchone())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>COUNT(*) 数明细行；DISTINCT 分别去重学生和课程。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%88%9D%E4%B8%801%E7%8F%AD%20%E6%9C%89%202%20%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E5%88%9D%E4%B8%801%E7%8F%AD%20%E6%9C%89%202%20%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB%E2%80%9D%E3%80%82%E8%BF%99%E6%9D%A1%20SQL%20%E6%98%AF%203NF%20%E8%BF%9D%E4%BE%8B%E7%9A%84%E4%BD%93%E6%A3%80%E9%A1%B9%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%89%80%E6%9C%89%E2%80%9C%E6%94%B9%E4%B8%80%E5%8D%8A%E2%80%9D%E4%BA%8B%E6%95%85%E7%9A%84%E6%8E%A2%E6%B5%8B%E5%99%A8%E3%80%82%E5%AE%83%E4%B9%8B%E6%89%80%E4%BB%A5%E8%83%BD%E6%9F%A5%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E7%8F%AD%E4%B8%BB%E4%BB%BB%E8%A2%AB%E5%86%97%E4%BD%99%E5%AD%98%E4%BA%86%E5%A4%9A%E4%BB%BD%EF%BC%9B%E6%8B%86%E6%88%90%20classes%20%E8%A1%A8%E4%BB%A5%E5%90%8E%EF%BC%8C%E8%BF%99%E6%9D%A1%E6%9F%A5%E8%AF%A2%E6%B0%B8%E8%BF%9C%E8%BF%94%E5%9B%9E%E7%A9%BA%E2%80%94%E2%80%94%E4%B8%8D%E6%98%AF%E5%9B%A0%E4%B8%BA%E6%B2%A1%E4%BA%BA%E7%8A%AF%E9%94%99%EF%BC%8C%E8%80%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E9%94%99%E6%97%A0%E5%A4%84%E5%8F%AF%E7%8A%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人只改了一半的班主任，用 HAVING 一查就露馅。屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, class_name TEXT, teacher TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;赵老师&quot;</span>),
+    (<span class="num">4</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT class_name, COUNT(DISTINCT teacher) FROM students GROUP BY class_name HAVING COUNT(DISTINCT teacher) &gt; 1&quot;</span>)
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(row[<span class="num">0</span>] + <span class="str">&quot; 有 &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]) + <span class="str">&quot; 个班主任&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>分组之后用 HAVING 过滤“组内有多个不同值”的组。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8F%8D%E8%8C%83%E5%BC%8F%E4%B8%8D%E6%98%AF%E5%85%8D%E8%B4%B9%E7%9A%84%E5%8D%88%E9%A4%90%EF%BC%8C%E8%A7%84%E8%8C%83%E5%8C%96%E4%B9%9F%E4%B8%8D%E6%98%AF%E3%80%82%E8%AF%9A%E5%AE%9E%E5%9C%B0%E6%8A%8A%E4%BB%A3%E4%BB%B7%E8%AF%B4%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%89%8D%E8%B0%88%E5%BE%97%E4%B8%8A%E5%8F%96%E8%88%8D%EF%BC%9A%E8%A6%81%E4%B8%80%E8%87%B4%E6%80%A7%E5%B0%B1%E7%94%A8%E8%8C%83%E5%BC%8F%EF%BC%8C%E8%A6%81%E8%AF%BB%E9%80%9F%E5%BA%A6%E5%B0%B1%E5%9C%A8%E6%9C%89%E8%AF%81%E6%8D%AE%E7%9A%84%E5%89%8D%E6%8F%90%E4%B8%8B%E5%B1%80%E9%83%A8%E5%86%97%E4%BD%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一张 40 列的宽表规范成 5 张表以后，下面哪个是真实存在的代价？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E4%B8%A4%E4%B8%AA%E9%83%BD%E6%98%AF%E7%9C%9F%E5%AE%9E%E4%BB%A3%E4%BB%B7%EF%BC%9A%E6%9F%A5%E8%AF%A2%E5%8F%98%E5%A4%8D%E6%9D%82%E4%B8%94%E9%94%99%E8%AF%AF%E5%8F%98%E9%9A%90%E8%94%BD%EF%BC%8C%E5%86%99%E5%85%A5%E5%8F%98%E5%A4%9A%E6%AC%A1%E4%B8%94%E5%BF%85%E9%A1%BB%E4%BF%9D%E8%AF%81%E5%8E%9F%E5%AD%90%E6%80%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>出报表要写多表 JOIN，连接条件写错会静默少行；一次写入要拆成多次 INSERT 并放进同一个事务</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%80%9A%E5%B8%B8%E5%8F%8D%E8%80%8C%E5%8F%98%E5%B0%8F%EF%BC%9A%E6%8B%86%E6%8E%89%E5%86%97%E4%BD%99%E4%BB%A5%E5%90%8E%EF%BC%8C%E5%AE%A2%E6%88%B7%E5%90%8D%E4%BB%8E%E5%87%A0%E5%8D%81%E4%B8%87%E4%BB%BD%E5%8F%98%E6%88%90%E5%87%A0%E4%B8%87%E4%BB%BD%EF%BC%8C%E8%A1%A8%E5%A4%B4%E5%BC%80%E9%94%80%E8%BF%9C%E5%B0%8F%E4%BA%8E%E7%9C%81%E4%B8%8B%E7%9A%84%E9%87%8D%E5%A4%8D%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>磁盘占用一定变大，因为表变多了</span>
+      </button><button class="opt" data-ok="0" data-why="JOIN%20%E5%B0%B1%E6%98%AF%E5%B9%B2%E8%BF%99%E4%B8%AA%E7%9A%84%EF%BC%9A%E6%8C%89%E5%AE%A2%E6%88%B7%20GROUP%20BY%20%E7%85%A7%E6%A0%B7%E6%88%90%E7%AB%8B%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%A6%81%E5%A4%9A%E5%86%99%E4%B8%80%E6%AC%A1%E8%BF%9E%E6%8E%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>拆表以后再也不能按客户统计了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%EF%BC%8C%E8%A1%A8%E5%8F%98%E5%B0%8F%E3%80%81%E5%AD%97%E6%AE%B5%E5%8F%98%E5%B0%91%E4%BB%A5%E5%90%8E%EF%BC%8C%E7%B4%A2%E5%BC%95%E6%9B%B4%E4%BE%BF%E5%AE%9C%E4%B9%9F%E6%9B%B4%E5%AE%B9%E6%98%93%E5%91%BD%E4%B8%AD%EF%BC%8C%E8%BF%98%E8%83%BD%E9%92%88%E5%AF%B9%E6%80%A7%E5%9C%B0%E5%8F%AA%E7%BB%99%E7%83%AD%E7%82%B9%E5%88%97%E5%BB%BA%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">D</span>
+        <span>拆表以后没法再给字段加索引</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AF%84%E5%AE%A1%E6%B8%85%E5%8D%95%E9%87%8C%E6%9C%80%E5%80%BC%E9%92%B1%E7%9A%84%E4%B8%80%E6%9D%A1%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E5%8F%8D%E9%97%AE%EF%BC%9A%E9%99%A4%E4%BA%86%E4%B8%BB%E9%94%AE%EF%BC%8C%E8%BF%98%E6%9C%89%E8%B0%81%E8%83%BD%E5%86%B3%E5%AE%9A%E8%BF%99%E4%B8%80%E5%88%97%EF%BC%9F%E8%83%BD%E7%AD%94%E5%87%BA%E2%80%9C%E5%8F%A6%E4%B8%80%E4%B8%AA%E9%9D%9E%E4%B8%BB%E9%94%AE%E5%AD%97%E6%AE%B5%E2%80%9D%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E6%98%AF%E4%BC%A0%E9%80%92%E4%BE%9D%E8%B5%96%E3%80%82%E5%AE%83%E6%AF%94%E4%BA%8B%E5%90%8E%E5%AF%B9%E8%B4%A6%E4%BE%BF%E5%AE%9C%E5%BE%97%E5%A4%9A%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%82%A3%E6%97%B6%E5%80%99%E7%94%A8%E6%88%B7%E5%B7%B2%E7%BB%8F%E7%9C%8B%E5%88%B0%E4%B8%A4%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">评审一张表的设计，哪一项最能提前发现“一个班出现两个班主任”这类问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%B0%B1%E6%98%AF%203NF%20%E6%A3%80%E6%9F%A5%EF%BC%9A%E4%B8%80%E6%97%A6%E5%8F%91%E7%8E%B0%E6%9F%90%E4%B8%AA%E5%AD%97%E6%AE%B5%E8%A2%AB%E5%8F%A6%E4%B8%80%E4%B8%AA%E9%9D%9E%E4%B8%BB%E9%94%AE%E5%AD%97%E6%AE%B5%E5%86%B3%E5%AE%9A%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E5%AE%83%E8%BF%9F%E6%97%A9%E4%BC%9A%E5%87%BA%E7%8E%B0%E4%B8%A4%E4%BB%BD%E4%B8%8D%E4%B8%80%E8%87%B4%E7%9A%84%E5%89%AF%E6%9C%AC%E3%80%82">
+        <span class="k">A</span>
+        <span>逐个非主键字段问：它是被主键唯一决定，还是被另一个非主键字段决定</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%B1%BB%E5%9E%8B%E6%A3%80%E6%9F%A5%E9%98%B2%E7%9A%84%E6%98%AF%E5%AD%98%E4%B8%8D%E4%B8%8B%E3%80%81%E7%AE%97%E4%B8%8D%E5%87%86%EF%BC%88%E6%AF%94%E5%A6%82%E5%88%86%E6%95%B0%E5%AD%98%E6%88%90%20TEXT%EF%BC%89%EF%BC%8C%E8%B7%9F%E2%80%9C%E5%90%8C%E4%B8%80%E4%BA%8B%E5%AE%9E%E5%AD%98%E5%A4%9A%E4%BB%BD%E2%80%9D%E6%98%AF%E4%B8%A4%E7%B1%BB%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">B</span>
+        <span>检查字段类型够不够大，会不会截断</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%B4%A2%E5%BC%95%E7%AE%A1%E6%9F%A5%E8%AF%A2%E9%80%9F%E5%BA%A6%EF%BC%8C%E4%B8%8D%E7%AE%A1%E6%95%B0%E6%8D%AE%E6%AD%A3%E7%A1%AE%E6%80%A7%EF%BC%9B%E4%B8%80%E4%B8%AA%E7%8F%AD%E4%B8%A4%E4%B8%AA%E7%8F%AD%E4%B8%BB%E4%BB%BB%E7%9A%84%E8%A1%A8%E7%85%A7%E6%A0%B7%E5%8F%AF%E4%BB%A5%E6%9C%89%E5%BE%88%E6%BC%82%E4%BA%AE%E7%9A%84%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">C</span>
+        <span>检查每张表是不是都建了索引</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%91%BD%E5%90%8D%E8%A7%84%E8%8C%83%E5%8F%AA%E5%BD%B1%E5%93%8D%E5%8F%AF%E8%AF%BB%E6%80%A7%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E4%B8%80%E8%87%B4%E6%80%A7%EF%BC%9B%E4%B8%AD%E6%96%87%E5%88%97%E5%90%8D%E4%B8%80%E6%A0%B7%E5%8F%AF%E4%BB%A5%E6%98%AF%203NF%20%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>检查表名和字段名是不是统一用英文</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3D%22%5D" data-explain="ON%20%E5%90%8E%E9%9D%A2%E5%86%99%E8%BF%9E%E6%8E%A5%E6%9D%A1%E4%BB%B6%EF%BC%8CSQL%20%E7%9A%84%E7%9B%B8%E7%AD%89%E5%8F%AA%E7%94%A8%E5%8D%95%E4%B8%AA%20%3D%EF%BC%88%E5%86%99%20%3D%3D%20%E4%BC%9A%E6%8A%A5%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%20near%20%22%3D%3D%22%EF%BC%89%E3%80%82%E8%BF%99%E4%B8%AA%E6%9D%A1%E4%BB%B6%E5%86%99%E9%94%99%E6%98%AF%E6%9C%80%E9%9A%90%E8%94%BD%E7%9A%84%20bug%EF%BC%9A%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E4%B8%8D%E8%AD%A6%E5%91%8A%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%BB%93%E6%9E%9C%E5%B0%91%E4%BA%86%E5%87%A0%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AF%8F%E6%AC%A1%20JOIN%20%E5%AE%8C%E9%83%BD%E8%A6%81%E6%95%B0%E4%B8%80%E4%B8%8B%E8%A1%8C%E6%95%B0%E5%AF%B9%E4%B8%8D%E5%AF%B9%E5%BE%97%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两张表按主键接起来，学生的 class_id 要等于班级的 id。补全这个比较符号。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT s.name, c.name FROM students s JOIN classes c ON s.class_id ____ c.id&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>SQL 里的相等判断，只有一个字符。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%87%8D%E7%AE%97%E5%BA%94%E8%AF%A5%E6%98%AF%20718.0%20%E6%8A%A5%E8%A1%A8%E9%87%8C%E5%86%99%E7%9D%80%20798.0" data-explain="%E6%89%93%E5%8D%B0%E2%80%9C%E9%87%8D%E7%AE%97%E5%BA%94%E8%AF%A5%E6%98%AF%20718.0%20%E6%8A%A5%E8%A1%A8%E9%87%8C%E5%86%99%E7%9D%80%20798.0%E2%80%9D%E3%80%82%E7%BC%93%E5%AD%98%E9%87%91%E9%A2%9D%E5%92%8C%E7%9C%9F%E5%AE%9E%E9%87%91%E9%A2%9D%E5%B7%AE%E4%BA%86%2080%EF%BC%8C%E8%80%8C%E8%BF%99%E7%A7%8D%E9%94%99%E4%B8%8D%E4%BC%9A%E8%A7%A6%E5%8F%91%E4%BB%BB%E4%BD%95%E6%8A%A5%E8%AD%A6%E2%80%94%E2%80%94%E9%A1%B5%E9%9D%A2%E7%85%A7%E5%B8%B8%E6%89%93%E5%BC%80%EF%BC%8C%E6%95%B0%E5%AD%97%E7%85%A7%E5%B8%B8%E6%98%BE%E7%A4%BA%E3%80%82%E7%95%99%E5%86%97%E4%BD%99%E6%97%B6%E5%B0%B1%E8%AF%A5%E5%90%8C%E6%AD%A5%E5%86%99%E4%B8%8B%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%B0%81%E8%B4%9F%E8%B4%A3%E9%87%8D%E7%AE%97%E3%80%81%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E9%87%8D%E7%AE%97%E3%80%81%E7%94%A8%E4%BB%80%E4%B9%88%20SQL%20%E6%A0%B8%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">报表缓存是两倍单价的算法，商品降价后没重算。屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE report (name TEXT, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO products VALUES (?, ?, ?)&quot;</span>, (<span class="num">10</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO report SELECT name, price * 2 FROM products&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE products SET price = ? WHERE id = ?&quot;</span>, (<span class="num">359.0</span>, <span class="num">10</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT price FROM products WHERE id = ?&quot;</span>, (<span class="num">10</span>,))
+a = cur.fetchone()[<span class="num">0</span>]
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT amount FROM report WHERE name = ?&quot;</span>, (<span class="str">&quot;机械键盘&quot;</span>,))
+b = cur.fetchone()[<span class="num">0</span>]
+<span class="kw">print</span>(<span class="str">&quot;重算应该是 &quot;</span> + <span class="kw">str</span>(a * <span class="num">2</span>) + <span class="str">&quot; 报表里写着 &quot;</span> + <span class="kw">str</span>(b))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>商品表已经是 359.0，报表里还是建表时的 399.0 * 2；对比一下就知道差了 80。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%20student_name%20%E5%8F%AA%E4%BE%9D%E8%B5%96%E4%B8%BB%E9%94%AE%E7%9A%84%E4%B8%80%E5%8D%8A%EF%BC%88student_id%EF%BC%89%EF%BC%8C%E5%B1%9E%E4%BA%8E%E9%83%A8%E5%88%86%E4%BE%9D%E8%B5%96%EF%BC%8C%E6%89%80%E4%BB%A5%E6%94%B9%E4%B8%80%E8%A1%8C%E5%B0%B1%E5%88%86%E8%A3%82%EF%BC%9A%E6%89%93%E5%8D%B0%E2%80%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%A6%E7%94%9F%E7%9A%84%E5%90%8D%E5%AD%97%E6%9C%89%202%20%E4%B8%AA%E2%80%9D%E3%80%82%E6%90%AC%E8%BF%9B%20students%20%E8%A1%A8%E4%BB%A5%E5%90%8E%EF%BC%8C%E6%94%B9%E5%90%8D%E6%98%AF%20UPDATE%20students%20%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E5%AD%A6%E5%8F%B7%201%20%E7%9A%84%E5%90%8D%E5%AD%97%E6%9C%89%201%20%E4%B8%AA%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%94%E4%BB%96%E5%90%8D%E4%B8%8B%202%20%E6%9D%A1%E9%80%89%E8%AF%BE%E8%AE%B0%E5%BD%95%E4%B8%80%E8%B5%B7%E8%B7%9F%E7%9D%80%E5%8F%98%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%AE%B0%E5%BD%95%E9%87%8C%E5%8F%AA%E5%AD%98%E4%BA%86%20student_id%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">选课表把学生姓名也存了一份，改名时会分裂成两个名字。改好它：姓名搬进 students 表，输出要证明一个学生只有一个名字。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, student_name TEXT, grade REAL, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="num">101</span>, <span class="str">&quot;小明&quot;</span>, <span class="num">88.0</span>),
+    (<span class="num">1</span>, <span class="num">102</span>, <span class="str">&quot;小明&quot;</span>, <span class="num">76.0</span>),
+    (<span class="num">2</span>, <span class="num">101</span>, <span class="str">&quot;小红&quot;</span>, <span class="num">95.0</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE enroll SET student_name = ? WHERE student_id = ? AND course_id = ?&quot;</span>, (<span class="str">&quot;小明X&quot;</span>, <span class="num">1</span>, <span class="num">101</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT student_name) FROM enroll WHERE student_id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;同一个学生的名字有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE enroll (student_id INTEGER, course_id INTEGER, grade REAL, PRIMARY KEY (student_id, course_id))&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO students VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;小明&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;小红&quot;</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO enroll VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">101</span>, <span class="num">88.0</span>), (<span class="num">1</span>, <span class="num">102</span>, <span class="num">76.0</span>), (<span class="num">2</span>, <span class="num">101</span>, <span class="num">95.0</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE students SET name = ? WHERE id = ?&quot;</span>, (<span class="str">&quot;小明X&quot;</span>, <span class="num">1</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT name) FROM students WHERE id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;学号 1 的名字有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM enroll WHERE student_id = ?&quot;</span>, (<span class="num">1</span>,))
+<span class="kw">print</span>(<span class="str">&quot;学号 1 的 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 条选课记录都指向同一个名字&quot;</span>)
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>把一张 10 列的选课宽表规范到 3NF：拆出 classes、students、courses、enroll 四张表，然后用 JOIN 把数据还原成宽表形状逐行比对，证明“拆完信息一点没丢”，最后量出冗余减少了多少并写下取舍理由。</h2></div>
+  <p class="prose"><b>准备：</b>一台能跑 Python 3 的机器（Linux、macOS、Windows 都行），不需要装数据库软件，sqlite3 是 Python 自带的。工作目录用 ~/lab-s11，不要在你真实项目目录里做。全程只操作自己本机的 school.db，本实验不涉及任何网络目标和他人系统。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建宽表：跑下面的 seed 脚本，生成 enroll_wide 并灌 6 行数据，确认打印“宽表 6 行”。先 SELECT * 看一遍，用一句话写下这张表里哪几件事被混在了一起。</li><li>判范式：对着 enroll_wide 逐条回答三个问题——有没有一格多个值（1NF）；主键如果定为 (student_no, course_no)，哪些字段只依赖 student_no、哪些只依赖 course_no（2NF）；class_name 和 head_teacher 之间、course_no 与 course_name/credit 之间有没有传递依赖（3NF）。把答案写成三条，每条注明违反了第几范式。</li><li>拆表：自己写 qualify.py，建 classes、students、courses、enroll 四张表，把宽表的数据搬过去。要求 students 里存 class_id 不存班名，enroll 里只留 (student_no, course_no, score)，students 和 enroll 都要有主键。</li><li>证明没丢数据：写 check.py，用 4 张表 JOIN 回宽表的 10 列，把结果和 SELECT * FROM enroll_wide 都排序后逐行比较，打印“roundtrip 6 行 一致”。不一致就说明你搬数据时漏了或者串了。</li><li>量冗余：在校验脚本里打印三组对比——宽表行数 6 与 students 行数 4；宽表里班主任名字存了 6 份与 classes 表里只有 2 份；不及格记录数（两种结构算出来必须一致）。</li><li>写取舍：用三句话回答“为什么 courses.credit 没有留在 enroll 里”“为什么 students 里存的是 class_id 而不是班名”“如果这张报表每天要被查十万次，你会把哪几列冗余进一张 order_report 表，用什么方式重算和核对”。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>python3 seed.py 打印“宽表 6 行”，并且 SELECT * 能看到 6 行 10 列的数据</span></li><li><input type="checkbox"><span>qualify.py 跑完打印 classes 2 行、students 4 行、courses 3 行、enroll 6 行——四个数字对得上就说明没有把学生或课程复制成多份</span></li><li><input type="checkbox"><span>check.py 打印“roundtrip 6 行 一致”：四张表 JOIN 回来的 10 列，和 SELECT * FROM enroll_wide 排序后逐行相同</span></li><li><input type="checkbox"><span>冗余度量打印“宽表 6 行 学生 4 个 班 2 个 班主任 2 位”和“班主任名字 宽表存了 6 份 规范化后只需 2 份”</span></li><li><input type="checkbox"><span>不及格记录在两种结构下都数出 1 条（阿杰 操作系统 58.0），说明拆表没有把分数弄丢或算重</span></li><li><input type="checkbox"><span>三句取舍说明能对着讲清楚：credit 属于课程不属于选课、class_id 是外键而班名会重复、报表冗余要配 refresh 和核对 SQL</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab-s11 &amp;&amp; cd ~/lab-s11
+
+cat &gt; seed.py &lt;&lt;<span class="str">'PY'</span>
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+
+ROWS = [
+    (<span class="num">1001</span>, <span class="str">&quot;小明&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>, <span class="num">201</span>, <span class="str">&quot;数据库&quot;</span>, <span class="num">3</span>, <span class="str">&quot;张老师&quot;</span>, <span class="num">88.0</span>),
+    (<span class="num">1001</span>, <span class="str">&quot;小明&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>, <span class="num">202</span>, <span class="str">&quot;操作系统&quot;</span>, <span class="num">4</span>, <span class="str">&quot;陈老师&quot;</span>, <span class="num">76.0</span>),
+    (<span class="num">1002</span>, <span class="str">&quot;小红&quot;</span>, <span class="str">&quot;13900000002&quot;</span>, <span class="str">&quot;初一1班&quot;</span>, <span class="str">&quot;王老师&quot;</span>, <span class="num">201</span>, <span class="str">&quot;数据库&quot;</span>, <span class="num">3</span>, <span class="str">&quot;张老师&quot;</span>, <span class="num">95.0</span>),
+    (<span class="num">1003</span>, <span class="str">&quot;阿杰&quot;</span>, <span class="str">&quot;13600000003&quot;</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>, <span class="num">202</span>, <span class="str">&quot;操作系统&quot;</span>, <span class="num">4</span>, <span class="str">&quot;陈老师&quot;</span>, <span class="num">58.0</span>),
+    (<span class="num">1003</span>, <span class="str">&quot;阿杰&quot;</span>, <span class="str">&quot;13600000003&quot;</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>, <span class="num">203</span>, <span class="str">&quot;计算机网络&quot;</span>, <span class="num">3</span>, <span class="str">&quot;刘老师&quot;</span>, <span class="num">71.5</span>),
+    (<span class="num">1004</span>, <span class="str">&quot;小云&quot;</span>, <span class="str">&quot;13500000004&quot;</span>, <span class="str">&quot;初一2班&quot;</span>, <span class="str">&quot;李老师&quot;</span>, <span class="num">201</span>, <span class="str">&quot;数据库&quot;</span>, <span class="num">3</span>, <span class="str">&quot;张老师&quot;</span>, <span class="num">84.0</span>),
+]
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;school.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS enroll_wide&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE enroll_wide (
+    student_no INTEGER, student_name TEXT, student_phone TEXT,
+    class_name TEXT, head_teacher TEXT,
+    course_no INTEGER, course_name TEXT, credit INTEGER, course_teacher TEXT,
+    score REAL)&quot;</span><span class="str">&quot;&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO enroll_wide VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)&quot;</span>, ROWS)
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;宽表 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(ROWS)) + <span class="str">&quot; 行&quot;</span>)
+conn.close()
+PY
+
+python3 seed.py
+
+<span class="cmt"># 看一眼宽表长什么样（没装 sqlite3 命令行就用第二行）</span>
+<span class="kw">sqlite3</span> school.db <span class="str">&quot;SELECT * FROM enroll_wide;&quot;</span>
+python3 -c <span class="str">&quot;import sqlite3;c=sqlite3.connect('school.db');[print(r) for r in c.execute('SELECT * FROM enroll_wide')]&quot;</span>
+
+<span class="cmt"># 下面两个脚本要你自己写</span>
+python3 qualify.py    <span class="cmt"># 拆成 classes / students / courses / enroll 四张表</span>
+python3 check.py      <span class="cmt"># roundtrip 校验 + 冗余度量</span>
+
+<span class="cmt"># 拆完以后，顺手确认四张表都在</span>
+python3 -c <span class="str">&quot;import sqlite3;c=sqlite3.connect('school.db');print([r[0] for r in c.execute(\&quot;SELECT name FROM sqlite_master WHERE type='table' ORDER BY name\&quot;)])&quot;</span></code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>搬运数据最省事的写法是 INSERT ... SELECT，而不是在 Python 里循环：INSERT INTO classes (name, head_teacher) SELECT DISTINCT class_name, head_teacher FROM enroll_wide 一句就把班搬完了，DISTINCT 顺手替你去重。students 要带上 class_id，就得先搬 classes 再 JOIN 回来：INSERT INTO students (no, name, phone, class_id) SELECT DISTINCT e.student_no, e.student_name, e.student_phone, c.id FROM enroll_wide e JOIN classes c ON e.class_name = c.name。roundtrip 不一致时，先比对行数（少了说明 INNER JOIN 丢行，可能有孤儿外键），再比对排序后的整行（某列对不上就是 SELECT 的列顺序和你宽表的列顺序不一致）。别忘了查重复：SELECT student_no, COUNT(*) FROM enroll GROUP BY student_no HAVING COUNT(*) &gt; 1，有结果就说明主键没建对。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>订单系统：从宽表到 3NF 再反范式回去</h2></div>
+  <p class="brief">给你一张 6 行的订单宽表（订单号、客户名、手机号、商品名、单价、数量全都混在一行里），先量化它的冗余，再规范成 customers/products/orders/order_items 四张表，用逐行比对证明信息一条没丢；然后故意反范式建一张 order_report 报表缓存表，并写出一键重算和核对 SQL，把“改价之后报表就错了”这个经典事故亲手演示再修好。做完你会同时握住范式（不出错）和反范式（跑得快）两只手，也知道该在什么时候用哪只。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>create_wide 建 orders_wide 并灌 6 行明细（4 个订单、3 个客户、4 种商品），先 DROP TABLE IF EXISTS 保证脚本能重复跑</li><li>audit 用一条聚合查询打印行数、客户数、商品数，并说明客户名被存了几份、其实只需要几份</li><li>normalize 规范到 customers、products、orders、order_items 四张表：客户和商品各只有一行，orders 只存 customer_id，order_items 只存 order_id/product_id/qty</li><li>check_roundtrip 把四张表 JOIN 回宽表的六列，排序后与 orders_wide 逐行比较，打印“roundtrip 比对 6 行 结果 一致”</li><li>build_report 建反范式报表 order_report(order_id, customer_name, product_name, amount)，用 refresh_report 内的 DELETE + INSERT ... SELECT 算出金额</li><li>改一个商品价格（机械键盘 399.0 -&gt; 359.0）后必须调用 refresh_report 重算，并用一条核对 SQL 证明报表金额与“现价 × 数量”对不上的行是 0 行</li><li>所有查询用 ? 传参，不拼字符串；写完 conn.commit()；脚本连跑两次不报错、行数不翻倍</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只写 create_wide 和 audit，跑一次，确认打印“宽表 6 行 客户 3 个 商品 4 种”。这一步的意义是拿到冗余的量化证据，别急着拆。</li><li>写 normalize：先穿插 customers 和 products（各一行），再按 order_id 去 orders_wide 里查去重的客户名，用它找到 customer_id 插进 orders，最后遍历 6 行明细插 order_items。每插完一张表就 SELECT COUNT(*) 看一眼，别一次写完再调。</li><li>写 check_roundtrip：注意宽表按 (order_id, product_name) 排序，JOIN 回去也要用同样的 ORDER BY，否则“看起来不一致”其实只是顺序不同。比较用 sorted(a) == sorted(b)，比整行元组最稳。</li><li>写 refresh_report：先 DELETE FROM order_report，再用 INSERT ... SELECT 把四表 JOIN 的结果算出来，返回写入行数。养成“重算 = 清空重建”的习惯，比追着增量更新不容易漏。</li><li>在 main 里演示事故与修复：先记录报表总额，改价但先不重算，打印“报表里还写着旧金额”的对比；再调 refresh_report，打印总额变化 5168.0 -&gt; 5048.0，最后打印对不上的行 0 行。</li><li>把所有 SELECT 打印出来逐行对照宽表核对一遍：客户名、商品名、数量、金额四列一个都不能错。金额用 p.price * oi.qty 在 SQL 里算，不要在两处各算一次。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+<span class="kw">def</span> create_wide(cur):
+    <span class="cmt"># 建 orders_wide 宽表并灌 6 行明细</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> audit(cur):
+    <span class="cmt"># 统计宽表行数、客户数、商品数、客户名被存了几份</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> normalize(cur):
+    <span class="cmt"># 规范到 customers products orders order_items 四张表</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> check_roundtrip(cur):
+    <span class="cmt"># 把规范化结果 JOIN 回宽表形状，逐行比对 orders_wide</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> build_report(cur):
+    <span class="cmt"># 反范式报表 order_report</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> refresh_report(cur):
+    <span class="cmt"># 重算报表，返回写了几行</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> main():
+    conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+    cur = conn.<span class="kw">cursor</span>()
+    create_wide(cur)
+    audit(cur)
+    normalize(cur)
+    conn.<span class="kw">commit</span>()
+    check_roundtrip(cur)
+    build_report(cur)
+    conn.<span class="kw">commit</span>()
+    <span class="cmt"># 改一个商品价格，重算报表，再核对报表和商品表是否一致</span>
+    conn.close()
+
+main()</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+WIDE_ROWS = [
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>, <span class="num">2</span>),
+    (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;鼠标垫&quot;</span>, <span class="num">29.0</span>, <span class="num">1</span>),
+    (<span class="num">2</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>, <span class="num">1</span>),
+    (<span class="num">3</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>, <span class="num">1</span>),
+    (<span class="num">3</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>, <span class="str">&quot;网线&quot;</span>, <span class="num">15.0</span>, <span class="num">3</span>),
+    (<span class="num">4</span>, <span class="str">&quot;王五&quot;</span>, <span class="str">&quot;13700000003&quot;</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>, <span class="num">2</span>),
+]
+
+<span class="kw">def</span> create_wide(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS orders_wide&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders_wide (order_id INTEGER, customer_name TEXT, customer_phone TEXT, product_name TEXT, product_price REAL, qty INTEGER)&quot;</span>)
+    cur.executemany(<span class="str">&quot;INSERT INTO orders_wide VALUES (?, ?, ?, ?, ?, ?)&quot;</span>, WIDE_ROWS)
+
+<span class="kw">def</span> audit(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), COUNT(DISTINCT customer_name), COUNT(DISTINCT product_name) FROM orders_wide&quot;</span>)
+    rows, customers, products = cur.fetchone()
+    <span class="kw">print</span>(<span class="str">&quot;宽表 &quot;</span> + <span class="kw">str</span>(rows) + <span class="str">&quot; 行 客户 &quot;</span> + <span class="kw">str</span>(customers) + <span class="str">&quot; 个 商品 &quot;</span> + <span class="kw">str</span>(products) + <span class="str">&quot; 种&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;客户名被存了 &quot;</span> + <span class="kw">str</span>(rows) + <span class="str">&quot; 份 其实只需要 &quot;</span> + <span class="kw">str</span>(customers) + <span class="str">&quot; 份&quot;</span>)
+
+<span class="kw">def</span> normalize(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS order_items&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS orders&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS products&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS customers&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT)&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, price REAL)&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER)&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, qty INTEGER)&quot;</span>)
+
+    <span class="kw">for</span> name, phone <span class="kw">in</span> [(<span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>), (<span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13900000002&quot;</span>), (<span class="str">&quot;王五&quot;</span>, <span class="str">&quot;13700000003&quot;</span>)]:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers (name, phone) VALUES (?, ?)&quot;</span>, (name, phone))
+    <span class="kw">for</span> name, price <span class="kw">in</span> [(<span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>), (<span class="str">&quot;鼠标垫&quot;</span>, <span class="num">29.0</span>), (<span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>), (<span class="str">&quot;网线&quot;</span>, <span class="num">15.0</span>)]:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO products (name, price) VALUES (?, ?)&quot;</span>, (name, price))
+    <span class="kw">for</span> order_id <span class="kw">in</span> [<span class="num">1</span>, <span class="num">2</span>, <span class="num">3</span>, <span class="num">4</span>]:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT DISTINCT customer_name FROM orders_wide WHERE order_id = ?&quot;</span>, (order_id,))
+        customer = cur.fetchone()[<span class="num">0</span>]
+        cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id FROM customers WHERE name = ?&quot;</span>, (customer,))
+        cid = cur.fetchone()[<span class="num">0</span>]
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (id, customer_id) VALUES (?, ?)&quot;</span>, (order_id, cid))
+    <span class="kw">for</span> order_id, cname, cphone, pname, price, qty <span class="kw">in</span> WIDE_ROWS:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id FROM products WHERE name = ?&quot;</span>, (pname,))
+        pid = cur.fetchone()[<span class="num">0</span>]
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO order_items (order_id, product_id, qty) VALUES (?, ?, ?)&quot;</span>, (order_id, pid, qty))
+    <span class="kw">print</span>(<span class="str">&quot;规范化完成 4 张表 订单 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(<span class="kw">set</span>(r[<span class="num">0</span>] <span class="kw">for</span> r <span class="kw">in</span> WIDE_ROWS))) + <span class="str">&quot; 个 明细 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(WIDE_ROWS)) + <span class="str">&quot; 条&quot;</span>)
+
+<span class="kw">def</span> normalized_rows(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;SELECT oi.order_id, c.name, c.phone, p.name, p.price, oi.qty
+                   FROM order_items oi
+                   JOIN orders o ON oi.order_id = o.id
+                   JOIN customers c ON o.customer_id = c.id
+                   JOIN products p ON oi.product_id = p.id
+                   ORDER BY oi.order_id, p.name&quot;</span><span class="str">&quot;&quot;</span>)
+    <span class="kw">return</span> cur.<span class="kw">fetchall</span>()
+
+<span class="kw">def</span> check_roundtrip(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT order_id, customer_name, customer_phone, product_name, product_price, qty FROM orders_wide ORDER BY order_id, product_name&quot;</span>)
+    wide = cur.<span class="kw">fetchall</span>()
+    back = normalized_rows(cur)
+    same = <span class="kw">sorted</span>(wide) == <span class="kw">sorted</span>(back)
+    <span class="kw">print</span>(<span class="str">&quot;roundtrip 比对 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(back)) + <span class="str">&quot; 行 结果 &quot;</span> + (<span class="str">&quot;一致&quot;</span> <span class="kw">if</span> same <span class="kw">else</span> <span class="str">&quot;不一致&quot;</span>))
+
+<span class="kw">def</span> build_report(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS order_report&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_report (order_id INTEGER, customer_name TEXT, product_name TEXT, amount REAL)&quot;</span>)
+    n = refresh_report(cur)
+    <span class="kw">print</span>(<span class="str">&quot;报表建好 写入 &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 行&quot;</span>)
+
+<span class="kw">def</span> refresh_report(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM order_report&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;INSERT INTO order_report (order_id, customer_name, product_name, amount)
+                   SELECT oi.order_id, c.name, p.name, p.price * oi.qty
+                   FROM order_items oi
+                   JOIN orders o ON oi.order_id = o.id
+                   JOIN customers c ON o.customer_id = c.id
+                   JOIN products p ON oi.product_id = p.id&quot;</span><span class="str">&quot;&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM order_report&quot;</span>)
+    <span class="kw">return</span> cur.fetchone()[<span class="num">0</span>]
+
+<span class="kw">def</span> main():
+    conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+    cur = conn.<span class="kw">cursor</span>()
+    create_wide(cur)
+    audit(cur)
+    normalize(cur)
+    conn.<span class="kw">commit</span>()
+    check_roundtrip(cur)
+    build_report(cur)
+    conn.<span class="kw">commit</span>()
+
+    <span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;--- 键盘降价 399 -&gt; 359 报表必须重算 ---&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE products SET price = ? WHERE name = ?&quot;</span>, (<span class="num">359.0</span>, <span class="str">&quot;机械键盘&quot;</span>))
+    conn.<span class="kw">commit</span>()
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT ROUND(SUM(amount), 1) FROM order_report&quot;</span>)
+    before = cur.fetchone()[<span class="num">0</span>]
+    n = refresh_report(cur)
+    conn.<span class="kw">commit</span>()
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT ROUND(SUM(amount), 1) FROM order_report&quot;</span>)
+    after = cur.fetchone()[<span class="num">0</span>]
+    <span class="kw">print</span>(<span class="str">&quot;重算 &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 行 报表总额 &quot;</span> + <span class="kw">str</span>(before) + <span class="str">&quot; -&gt; &quot;</span> + <span class="kw">str</span>(after))
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;SELECT COUNT(*) FROM order_report r
+                   WHERE r.amount != (SELECT p.price * oi.qty
+                                      FROM order_items oi
+                                      JOIN products p ON oi.product_id = p.id
+                                      JOIN orders o ON oi.order_id = o.id
+                                      JOIN customers c ON o.customer_id = c.id
+                                      WHERE oi.order_id = r.order_id
+                                        AND p.name = r.product_name
+                                        AND c.name = r.customer_name)&quot;</span><span class="str">&quot;&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;报表和商品表对不上的行 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+    conn.close()
+
+main()</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完不报错，依次打印“宽表 6 行 客户 3 个 商品 4 种”“客户名被存了 6 份 其实只需要 3 份”</span></li><li><input type="checkbox"><span>打印“规范化完成 4 张表 订单 4 个 明细 6 条”，并且 SELECT COUNT(*) 得到 customers 3 行、products 4 行、orders 4 行、order_items 6 行</span></li><li><input type="checkbox"><span>打印“roundtrip 比对 6 行 结果 一致”——规范化没有丢掉任何一行、没有改动任何一列的值</span></li><li><input type="checkbox"><span>打印“报表建好 写入 6 行”，报表行数与明细行数相同</span></li><li><input type="checkbox"><span>改价后重算，打印“重算 6 行 报表总额 5168.0 -&gt; 5048.0”，差价正好是键盘两处降价之和（2 件 80 元 + 1 件 40 元 = 120 元）</span></li><li><input type="checkbox"><span>最后打印“报表和商品表对不上的行 0 行”——反范式的冗余被重算和对账管住了</span></li><li><input type="checkbox"><span>把脚本里 :memory: 换成 orders.db 连跑两次，不报“表已存在”，各表行数也不翻倍（靠 DROP TABLE IF EXISTS 或先清表实现）</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 order_report 换成“按客户汇总”的粒度（客户名、订单数、总金额），体会报表粒度一变就要整表重算，而不是能简单 UPDATE 某一行</li><li>给 refresh_report 加一个 assert：重算后跑核对 SQL，如果对不上的行不是 0 就直接 raise，让脚本自己发现冗余失配</li><li>加一张 order_status_history 表记录订单状态变化，思考它和“把状态直接写在 orders 里”的区别（后者会覆盖历史，前者是只追加的流水）</li><li>人为删掉一条 customers 记录但不删订单，用 LEFT JOIN 加 WHERE c.id IS NULL 把孤儿明细找出来，体会拆表以后必须做的外键体检</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/sql/index.html">← SQL目录</a>
+      <a class="btn btn-secondary" href="S10.html">← 第 10 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="S12.html">第 12 课：MySQL 实战差异：引擎、字符集、授权与备份 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

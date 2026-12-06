@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS 深入 · 网络 · 璃月实验室</title>
+<meta name="description" content="学完你能用 dig 从根服务器一路追到权威服务器，看懂 TTL 和缓存为什么让「改了记录」迟迟不生效，并能分清「解析故障」「配置错误」和「被人劫持」这三种看起来一模一样的现象。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N10" data-module="network" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 10 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>DNS 深入</h1>
+    <p class="tagline">学完你能用 dig 从根服务器一路追到权威服务器，看懂 TTL 和缓存为什么让「改了记录」迟迟不生效，并能分清「解析故障」「配置错误」和「被人劫持」这三种看起来一模一样的现象。</p>
+    <div class="meta-row">
+      <span class="pill">32 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：DNS 变更上线与「不生效」定位</span>
+      <span class="pill">先完成第 8 课（故障排查与网络安全基础）</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能画出「本机 → 递归解析器 → 根 → 顶级域 → 权威」这条链路，并用 dig +trace 把每一跳的来源服务器指出来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清递归查询与迭代查询谁负责什么，用 TTL 和缓存解释「记录改了但不生效」，并给出等 TTL、清缓存、预降 TTL 三种处置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能读懂 A、AAAA、CNAME、MX、TXT、NS 六种记录，并各写出对应的 dig 验证命令</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能区分 NXDOMAIN、SERVFAIL、超时三种失败，判断问题在本机配置、上游缓存、权威配错还是被人劫持</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>域名是一棵倒着长的树：从根 . 一路走到 www</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>dig +trace www.example.com</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>; &lt;&lt;&gt;&gt; DiG 9.18.28-0ubuntu0.24.04.1-Ubuntu &lt;&lt;&gt;&gt; +trace www.example.com
+;; global options: +cmd
+.			518400	IN	NS	a.root-servers.net.
+.			518400	IN	NS	b.root-servers.net.
+.			518400	IN	NS	c.root-servers.net.
+.			518400	IN	NS	d.root-servers.net.
+.			518400	IN	NS	e.root-servers.net.
+.			518400	IN	NS	f.root-servers.net.
+.			518400	IN	NS	g.root-servers.net.
+.			518400	IN	NS	h.root-servers.net.
+.			518400	IN	NS	i.root-servers.net.
+.			518400	IN	NS	j.root-servers.net.
+.			518400	IN	NS	k.root-servers.net.
+.			518400	IN	NS	l.root-servers.net.
+.			518400	IN	NS	m.root-servers.net.
+;; Received 239 bytes from 192.168.1.1#53(192.168.1.1) in 12 ms
+
+com.			172800	IN	NS	a.gtld-servers.net.
+com.			172800	IN	NS	b.gtld-servers.net.
+com.			172800	IN	NS	c.gtld-servers.net.
+;; Received 1170 bytes from 198.41.0.4#53(a.root-servers.net) in 88 ms
+
+example.com.		172800	IN	NS	a.iana-servers.net.
+example.com.		172800	IN	NS	b.iana-servers.net.
+;; Received 155 bytes from 192.5.6.30#53(a.gtld-servers.net) in 102 ms
+
+www.example.com.	300	IN	A	93.184.215.14
+;; Received 59 bytes from 199.43.135.53#53(a.iana-servers.net) in 96 ms</code></div>
+  </div></div>
+  
+  <p class="prose">打开浏览器敲 www.example.com，电脑首先要知道这个名字对应哪台机器。DNS（Domain Name System，域名系统）就是干这件事的：它是一套分布在世界各地的电话簿，把名字翻译成 IP 地址。新手常以为「有个大数据库存了所有域名」，其实没有——没有任何一台机器知道全部，DNS 是靠一层层指路拼出来的。</p>
+    <p class="prose">先看名字本身。www.example.com. 完整写法结尾有一个点，这个点是整棵树的顶——根（root，用 . 表示）。域名要从右往左读：. 是根，com 是顶级域（TLD，top-level domain，最右一段，常见的有 com、net、org、cn），example.com 是二级域（谁注册了它，谁就管它下面的名字），最左边的 www 是主机名（这台具体机器）。所以 www.example.com. 的人话是：根下面的 com 下面的 example.com 下面的、名叫 www 的那台机器。</p>
+    <p class="prose">解析也是按这个顺序走的。你的电脑先把问题交给本机配置的 DNS 服务器（一般是路由器或公司/运营商的服务器）；这台服务器如果不知道答案，就去问根服务器「. 该问谁」。根服务器回答：「com 由这 13 台服务器负责，它们的 IP 是这些。」注意——根服务器里没有 www.example.com 的 IP，它只知道 com 在哪。</p>
+    <p class="prose">接着那台服务器去问 com 的顶级域服务器：「example.com 该问谁？」回答：「example.com 由 a.iana-servers.net 和 b.iana-servers.net 负责。」最后它去问 a.iana-servers.net：「www.example.com 的 A 记录是什么？」这一台才真正保管着答案，它就是权威服务器（authoritative server，「权威」的意思是这份记录的最终解释权在它手上，别人给的都只能算转述）。</p>
+    <p class="prose">所以三级链条是固定的：根（只知道顶级域在哪）→ 顶级域（只知道二级域的权威在哪）→ 权威（给出最终答案）。dig 的 +trace 参数（trace，追踪）就是让 dig 亲自把这条链走一遍，每一跳都打印出来，不靠任何缓存。这是本课最有用的一个工具：只要解析出问题，先 +trace 一次，就能看出是断在根、断在顶级域、还是权威那边压根没配对。</p>
+    <p class="prose">两个实操细节。第一，名字结尾的点不能随便省：写在配置里时 www.example.com. 是绝对域名（FQDN，fully qualified domain name，能唯一定位的完整名字），写成 www.example.com 系统可能给你拼上一串 search 后缀，变成 www.example.com.corp.local 之类去查，结果当然找不到。第二，所有练习都只查公开记录或你自己有权限的域名，别拿别人的域名做压力测试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>域名从右往左读：根 . → 顶级域 com → 二级域 example.com → 主机名 www</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>根服务器不保存任何网站的 IP，只负责告诉你顶级域的服务器在哪</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>顶级域服务器只告诉你二级域的权威服务器在哪，权威服务器才给最终答案</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>dig +trace 从根开始自己走一遍，每一段的 ;; Received ... from 就是一级的出处</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>名字结尾的点代表根，写成绝对域名（带点）能避免被拼上 search 后缀查错名字</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="13" data-explain="dig%20.%20NS%20%E9%97%AE%E7%9A%84%E6%98%AF%E3%80%8C%E6%A0%B9%E7%94%B1%E5%93%AA%E4%BA%9B%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%B4%9F%E8%B4%A3%E3%80%8D%EF%BC%8C%E7%AD%94%E6%A1%88%E6%98%AF%2013%20%E6%9D%A1%20NS%20%E8%AE%B0%E5%BD%95%EF%BC%8Ca.root-servers.net.%20%E5%88%B0%20m.root-servers.net.%EF%BC%8C%E6%89%80%E4%BB%A5%20%2Bshort%20%E8%BE%93%E5%87%BA%2013%20%E8%A1%8C%EF%BC%8Cwc%20-l%20%E6%95%B0%E5%87%BA%2013%E3%80%82%E8%BF%99%2013%20%E5%8F%B0%E6%98%AF%20DNS%20%E7%9A%84%E8%B5%B7%E7%82%B9%EF%BC%8C%E5%85%A8%E4%B8%96%E7%95%8C%E7%9A%84%E8%A7%A3%E6%9E%90%E6%9C%80%E7%BB%88%E9%83%BD%E8%A6%81%E4%BB%8E%E8%BF%99%E4%BB%BD%E5%90%8D%E5%8D%95%E5%87%BA%E5%8F%91%E3%80%82%E5%AE%83%E4%BB%AC%E7%89%A9%E7%90%86%E4%B8%8A%E6%98%AF%E4%B8%8A%E7%99%BE%E5%8F%B0%E6%9C%BA%E5%99%A8%EF%BC%88%E4%BB%BB%E6%92%AD%EF%BC%8Canycast%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E5%9C%A8%E4%B8%96%E7%95%8C%E5%90%84%E5%9C%B0%E9%83%BD%E6%9C%89%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%95%B0%E5%AD%97%2013%20%E6%98%AF%E3%80%8C13%20%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C13%20%E5%8F%B0%E6%9C%BA%E5%99%A8%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">根服务器一共 13 台，用字母 a 到 m 命名。只要名字、不要别的字段，下面这条命令会打印几行？</div>
+  <pre class="ex-code"><code>dig . NS +short | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>. 表示根，NS 表示「谁负责这个域」，+short 只留值，wc -l 数行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BB%93%E5%B0%BE%E7%9A%84%E7%82%B9%E5%B0%B1%E6%98%AF%E6%A0%B9%E3%80%82%E5%AE%8C%E6%95%B4%E5%86%99%E5%87%BA%20example.com.%20%E8%A1%A8%E7%A4%BA%E3%80%8C%E4%BB%8E%E6%A0%B9%E5%BE%80%E4%B8%8B%E6%95%B0%EF%BC%8Ccom%20%E4%B8%8B%E9%9D%A2%E7%9A%84%20example%E3%80%8D%E8%BF%99%E4%B8%80%E6%9D%A1%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E4%B8%8D%E4%BC%9A%E5%86%8D%E5%8E%BB%E8%A1%A5%E4%BB%BB%E4%BD%95%E5%90%8E%E7%BC%80%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%BF%94%E5%9B%9E%E7%9A%84%E8%AE%B0%E5%BD%95%E4%B8%80%E5%BE%8B%E5%B8%A6%E7%82%B9%EF%BC%9A%E5%AE%83%E7%BB%99%E7%9A%84%E6%98%AF%E7%BB%9D%E5%AF%B9%E7%AD%94%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">dig 输出里 example.com. 结尾那个点，代表什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%B8%A6%E7%BB%93%E5%B0%BE%E7%82%B9%E7%9A%84%E5%90%8D%E5%AD%97%E6%98%AF%E7%BB%9D%E5%AF%B9%E5%9F%9F%E5%90%8D%EF%BC%8C%E4%BB%8E%E6%A0%B9%E5%BC%80%E5%A7%8B%E5%AE%8C%E6%95%B4%E5%AE%9A%E4%BD%8D%EF%BC%9B%E5%8E%BB%E6%8E%89%E8%BF%99%E4%B8%AA%E7%82%B9%E5%B0%B1%E6%88%90%E4%BA%86%E7%9B%B8%E5%AF%B9%E5%9F%9F%E5%90%8D%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%8B%BC%E4%B8%8A%E6%9C%AC%E6%9C%BA%E7%9A%84%20search%20%E5%90%8E%E7%BC%80%EF%BC%8C%E6%9F%A5%E6%88%90%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%82">
+        <span class="k">A</span>
+        <span>根（.），整棵树的最顶端，所有域名的解析都从它开始</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E5%9C%A8%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E9%87%8C%E5%BD%B1%E5%93%8D%E5%BE%88%E5%A4%A7%EF%BC%9A%E5%86%99%E6%88%90%20www.example.com%20%E6%97%B6%E7%B3%BB%E7%BB%9F%E5%8F%AF%E8%83%BD%E5%8E%BB%E6%9F%A5%20www.example.com.corp.local%EF%BC%8C%E7%8E%B0%E8%B1%A1%E5%B0%B1%E6%98%AF%E3%80%8C%E6%98%8E%E6%98%8E%E5%8A%A0%E4%BA%86%E8%AE%B0%E5%BD%95%E5%8D%B4%E6%9F%A5%E4%B8%8D%E5%88%B0%E3%80%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>一个句子结束符，可有可无，不影响解析</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%87%E6%9C%9F%E6%98%AF%E6%B3%A8%E5%86%8C%E5%95%86%E9%82%A3%E8%BE%B9%E7%9A%84%E4%BA%8B%EF%BC%8C%E8%B7%9F%E5%9F%9F%E5%90%8D%E5%86%99%E6%B3%95%E6%97%A0%E5%85%B3%EF%BC%9B%E8%BF%87%E6%9C%9F%E5%90%8E%E8%A7%A3%E6%9E%90%E7%BB%93%E6%9E%9C%E4%BC%9A%E5%8F%98%E6%88%90%20NXDOMAIN%20%E6%88%96%E5%81%9C%E6%94%BE%E9%A1%B5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%A4%9A%E4%B8%80%E4%B8%AA%E7%82%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>表示这个域名的注册已经过期</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%9C%B0%E5%9D%80%E6%97%8F%E7%94%B1%E8%AE%B0%E5%BD%95%E7%B1%BB%E5%9E%8B%E5%86%B3%E5%AE%9A%EF%BC%88A%20%E6%98%AF%20IPv4%E3%80%81AAAA%20%E6%98%AF%20IPv6%EF%BC%89%EF%BC%8C%E5%90%8D%E5%AD%97%E7%9A%84%E5%86%99%E6%B3%95%E8%B7%9F%E7%94%A8%E5%93%AA%E7%A7%8D%E5%9C%B0%E5%9D%80%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>表示这是 IPv6 专用的域名</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%A0%B9%E3%80%81%E9%A1%B6%E7%BA%A7%E5%9F%9F%E9%83%BD%E5%8F%AA%E6%98%AF%E3%80%8C%E6%8C%87%E8%B7%AF%E7%89%8C%E3%80%8D%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%AD%98%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%86%85%E5%AE%B9%E3%80%82%E7%90%86%E8%A7%A3%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%97%B6%E5%B0%B1%E8%83%BD%E5%88%86%E5%B1%82%EF%BC%9A%E5%A6%82%E6%9E%9C%20%2Btrace%20%E6%98%BE%E7%A4%BA%E9%97%AE%E5%88%B0%E6%A0%B9%E3%80%81%E9%97%AE%E5%88%B0%20com%20%E9%83%BD%E6%AD%A3%E5%B8%B8%EF%BC%8C%E5%81%9C%E9%A1%BF%E5%9C%A8%E6%9D%83%E5%A8%81%E9%82%A3%E4%B8%80%E6%AD%A5%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%80%E5%AE%9A%E5%9C%A8%E5%9F%9F%E5%90%8D%E7%AE%A1%E7%90%86%E5%90%8E%E5%8F%B0%E7%9A%84%E8%AE%B0%E5%BD%95%E9%85%8D%E7%BD%AE%E4%B8%8A%EF%BC%8C%E8%B7%9F%E4%BD%A0%E7%9A%84%E7%BD%91%E7%BB%9C%E3%80%81%E8%B7%9F%E8%BF%90%E8%90%A5%E5%95%86%E9%83%BD%E6%B2%A1%E5%85%B3%E7%B3%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">根服务器里存着 www.example.com 的 IP 地址吗？它到底帮你做了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%A8%E4%B8%96%E7%95%8C%E5%9F%9F%E5%90%8D%E4%B8%8A%E4%BA%BF%EF%BC%8C%E6%A0%B9%E5%8F%AA%E7%BB%B4%E6%8A%A4%E3%80%8C%E6%AF%8F%E4%B8%AA%E9%A1%B6%E7%BA%A7%E5%9F%9F%E7%94%B1%E8%B0%81%E8%B4%9F%E8%B4%A3%E3%80%8D%E8%BF%99%E5%BC%A0%E6%8C%87%E8%B7%AF%E8%A1%A8%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%20DNS%20%E8%83%BD%E5%88%86%E5%B8%83%E5%BC%8F%E7%9A%84%E5%85%B3%E9%94%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>没有。它只知道 com 的顶级域服务器在哪，把你的问题指下去</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A6%82%E6%9E%9C%E7%9C%9F%E6%98%AF%E8%BF%99%E6%A0%B7%EF%BC%8C%E6%A0%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%AF%8F%E5%A4%A9%E8%A6%81%E6%89%BF%E5%8F%97%E5%85%A8%E4%B8%96%E7%95%8C%E7%9A%84%E6%9F%A5%E8%AF%A2%E9%87%8F%E5%B9%B6%E5%90%8C%E6%AD%A5%E4%B8%8A%E4%BA%BF%E6%9D%A1%E8%AE%B0%E5%BD%95%EF%BC%8C%E7%8E%B0%E5%AE%9E%E4%B8%AD%E5%AE%83%E5%8F%AA%E5%9B%9E%E7%AD%94%20NS%20%E5%92%8C%E5%B0%91%E9%87%8F%20DS%20%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">B</span>
+        <span>有，根服务器保存全世界所有域名的记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8D%E5%81%9A%E9%80%92%E5%BD%92%E6%9F%A5%E8%AF%A2%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%9B%BF%E5%88%AB%E4%BA%BA%E7%BC%93%E5%AD%98%E8%AE%B0%E5%BD%95%EF%BC%9B%E7%BC%93%E5%AD%98%E6%98%AF%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%99%A8%E5%B9%B2%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>有，但只在自己的缓存里保留一会儿</span>
+      </button><button class="opt" data-ok="0" data-why="404%20%E6%98%AF%20HTTP%20%E7%9A%84%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8CDNS%20%E9%87%8C%E5%AF%B9%E5%BA%94%E7%9A%84%E3%80%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E7%AD%94%E6%A1%88%E3%80%8D%E6%98%AF%20NOERROR%20%E5%8A%A0%E7%A9%BA%E7%AD%94%E6%A1%88%EF%BC%8C%E6%88%96%E8%80%85%20NXDOMAIN%E3%80%82">
+        <span class="k">D</span>
+        <span>没有，它返回 404 让解析器换个地方问</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2Btrace%22%2C%22trace%22%2C%22%2Btrace%3Dtrue%22%5D" data-explain="dig%20%2Btrace%20www.example.com%20%E4%BC%9A%E4%BE%9D%E6%AC%A1%E9%97%AE%E6%A0%B9%E3%80%81%E9%97%AE%20com%20%E7%9A%84%E9%A1%B6%E7%BA%A7%E5%9F%9F%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%81%E9%97%AE%20example.com%20%E7%9A%84%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E6%AF%8F%E4%B8%80%E6%AE%B5%E9%83%BD%E4%BB%A5%20%3B%3B%20Received%20...%20from%20%E7%BB%93%E5%B0%BE%EF%BC%8C%E6%8A%8A%E6%9D%A5%E6%BA%90%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%92%8C%E5%AE%83%E7%9A%84%20IP%20%E5%86%99%E5%9C%A8%E9%87%8C%E9%9D%A2%E3%80%82%E5%AE%83%E5%88%BB%E6%84%8F%E7%BB%95%E5%BC%80%E4%BA%86%E7%BC%93%E5%AD%98%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%E5%88%A4%E6%96%AD%E3%80%8C%E6%9D%83%E5%A8%81%E9%82%A3%E8%BE%B9%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88%E5%80%BC%E3%80%8D%E6%9C%80%E5%BF%AB%E7%9A%84%E5%8A%9E%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 dig 从根开始亲自走一遍，不依赖本机缓存和递归解析器的结果。补全参数。</div>
+  <pre class="ex-code"><code>dig ____ www.example.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个英文单词，意思是「追踪」，前面加一个加号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%2Bshort%20%E5%8F%AA%E6%8A%8A%E6%9C%80%E7%BB%88%E7%AD%94%E6%A1%88%E6%8C%A4%E6%88%90%E4%B8%80%E8%A1%8C%E8%BE%93%E5%87%BA%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%8A%8A%E6%9C%80%E9%9C%80%E8%A6%81%E7%9A%84%E4%BF%A1%E6%81%AF%EF%BC%88%E6%AF%8F%E4%B8%80%E7%BA%A7%E6%98%AF%E8%B0%81%E5%9B%9E%E7%AD%94%E7%9A%84%EF%BC%89%E5%85%A8%E4%B8%A2%E6%8E%89%E4%BA%86%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E8%B5%B0%E7%9A%84%E8%BF%98%E6%98%AF%E7%BC%93%E5%AD%98%E3%80%82%E8%A6%81%E8%AF%81%E6%98%8E%E6%9D%83%E5%A8%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E5%80%BC%EF%BC%8C%E7%94%A8%20%2Btrace%EF%BC%9A%E5%AE%83%E4%BC%9A%E6%89%93%E5%8D%B0%E6%A0%B9%E3%80%81com%E3%80%81example.com%20%E4%B8%89%E7%BA%A7%E5%90%84%E8%87%AA%E7%9A%84%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E6%89%8D%E6%98%AF%E6%9D%83%E5%A8%81%E7%BB%99%E5%87%BA%E7%9A%84%E7%AD%94%E6%A1%88%E3%80%82%E5%81%9A%20DNS%20%E5%8F%98%E6%9B%B4%E7%9A%84%E8%AF%81%E6%8D%AE%E9%93%BE%E6%97%B6%EF%BC%8C%E3%80%8C%E8%B0%81%E5%9B%9E%E7%AD%94%E7%9A%84%E3%80%8D%E5%92%8C%E3%80%8C%E7%AD%94%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%8D%E4%B8%80%E6%A0%B7%E9%87%8D%E8%A6%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">小张要证明「权威服务器上确实已经是新记录」，写了下面这条，结果只看到一个 IP，看不出链路。改成能逐级追踪的写法。</div>
+  <pre class="ex-code"><code>dig +short www.example.com</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dig +trace www.example.com</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%3B%3B%20Received%2059%20bytes%20from%20199.43.135.53%2353(a.iana-servers.net)%20in%20...%20ms%EF%BC%88%E6%9C%80%E5%90%8E%E4%B8%80%E8%B7%B3%E6%98%AF%20example.com%20%E7%9A%84%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%20a.iana-servers.net%EF%BC%89" data-explain="%2Btrace%20%E7%9A%84%E6%AF%8F%E4%B8%80%E6%AE%B5%E9%83%BD%E4%BB%A5%20%3B%3B%20Received%20N%20bytes%20from%20IP%2353(%E5%90%8D%E5%AD%97)%20in%20%E6%97%B6%E9%97%B4%20%E7%BB%93%E5%B0%BE%EF%BC%8CN%20%E6%98%AF%E5%AD%97%E8%8A%82%E6%95%B0%E3%80%81%E6%97%B6%E9%97%B4%E9%9A%8F%E7%BD%91%E7%BB%9C%E5%8F%98%E5%8C%96%EF%BC%8C%E4%BD%86%E3%80%8C%E6%9D%A5%E6%BA%90%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%98%AF%E8%B0%81%E3%80%8D%E6%98%AF%E7%A1%AE%E5%AE%9A%E7%9A%84%E3%80%82%E6%9C%80%E5%90%8E%E4%B8%80%E8%B7%B3%E5%9B%9E%E7%AD%94%20www.example.com%20%E7%9A%84%20A%20%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9D%A5%E6%BA%90%E5%B0%B1%E6%98%AF%20example.com%20%E7%9A%84%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%20a.iana-servers.net%EF%BC%88199.43.135.53%EF%BC%89%E3%80%82%E6%8A%8A%E8%BF%99%E4%B8%AA%20IP%20%E5%92%8C%20dig%20example.com%20NS%20%E7%9A%84%E7%BB%93%E6%9E%9C%E5%AF%B9%E4%B8%8A%EF%BC%8C%E5%B0%B1%E5%AE%8C%E6%88%90%E4%BA%86%E4%B8%80%E6%AC%A1%E8%87%AA%E8%AF%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想看追踪的最后一跳。下面这条命令的最后一行是什么？</div>
+  <pre class="ex-code"><code>dig +trace www.example.com | tail -1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先看 dig example.com NS +short，example.com 归 a.iana-servers.net 和 b.iana-servers.net 管。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>递归与迭代：谁替你跑腿，缓存为什么让改动不生效</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>dig +noall +answer example.com A
+sleep 5
+dig +noall +answer example.com A
+dig +norecurse @192.168.1.1 example.com A | grep flags</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>example.com.		300	IN	A	93.184.215.14
+example.com.		295	IN	A	93.184.215.14
+;; flags: qr ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1</code></div>
+  </div></div>
+  
+  <p class="prose">刚才那条链路，你的电脑并没有亲自跑。真正跑腿的是本机配置的那台 DNS 服务器，它替你把根、顶级域、权威全问了一遍，最后只把一个 IP 交给你。这种「你只问一个人，他负责把事办到底」的方式叫递归查询（recursive query，递归就是「你替我问到底」）。而你电脑上真正干活的那个小程序叫存根解析器（stub resolver，存根就是「只负责把问题递上去，自己不会查」）。</p>
+    <p class="prose">那台替大家跑腿的服务器叫递归解析器（recursive resolver，也叫本地 DNS、缓存 DNS），通常由路由器、公司或运营商提供。它和根、顶级域、权威之间的对话是另一种方式：每一级只回答「下一步问谁」，剩下的它自己接着走。这叫迭代查询（iterative query，迭代就是「我只告诉你下一个该问谁」）。所以整件事是：你→解析器是递归，解析器→各级服务器是迭代。这是本课最容易被问倒的一个分工。</p>
+    <p class="prose">为什么要有缓存？因为全世界每天要解析几万亿次，如果每次解析都从根走一遍，根服务器立刻被打垮。所以递归解析器会把答案记下来，下次同样的问题直接给你。缓存能留多久由 TTL 决定（Time To Live，生存时间，单位秒）：TTL 300 表示这条答案还能用 5 分钟，300 秒后作废，必须重新去问权威。</p>
+    <p class="prose">这就是「改了记录但不生效」的第一号原因。你在域名后台把 A 记录从旧 IP 改成新 IP，权威服务器立刻就是新值（dig +trace 或 dig @权威 都能看到），但用户那边的解析器缓存里还存着旧答案，TTL 没归零之前它就一直给旧 IP。所以不是「DNS 没生效」，是「缓存还没过期」，这是两件完全不同的事——分不清这两件事，就会在后台反复改记录、反复提交工单，最后发现什么都没坏。</p>
+    <p class="prose">dig 输出的 flags 行能看出这次查询的性质：;; flags: qr rd ra; 里，qr 表示这是个应答，rd（recursion desired，希望对方递归）是「我请求你帮我问到底」，ra（recursion available，我支持递归）是「这台服务器确实能替你跑腿」。用 +norecurse 关掉 rd，服务器就不会去上游问了，只从缓存里给你答案。这个开关是判断「缓存里到底是什么」的关键工具：加 +norecurse 拿到旧值、不加拿到新值，说明中间有缓存；两边都是旧值，说明权威本身没改对。</p>
+    <p class="prose">还有一个坑叫负缓存（negative caching，把「查不到」这个结果也缓存起来）。NXDOMAIN 和空答案同样会被缓存，时长由权威返回的 SOA 记录里的字段决定（通常 300 到 3600 秒）。所以「新加一个子域名，结果几分钟内一直说不存在」也是缓存，不是记录写错了。专业做法是变更前先把 TTL 降到 60，等老 TTL 过期后再改记录，改完再调回去——这样出问题时最多等一分钟，而不是等一天。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>你 → 递归解析器是递归查询（他替你问到底），解析器 → 根/顶级域/权威是迭代查询（每级只指路）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>本机的存根解析器只负责把问题交给配置的 DNS 服务器，自己不做解析</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TTL 是这条答案还能被缓存多少秒；TTL 300 就是 5 分钟</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改了记录不生效，先分清「权威没对」和「缓存没过期」，用 @权威 和 +norecurse 分别验证</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>负缓存会把 NXDOMAIN 也存一段时间，新增子域名的「暂时不存在」同样正常</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%BA%A6%20295%EF%BC%88%E6%AF%94%20300%20%E5%B0%8F%EF%BC%8C%E7%BB%9D%E4%B8%8D%E4%BC%9A%E5%A4%A7%E4%BA%8E%20300%EF%BC%89" data-explain="%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%99%A8%E7%BC%93%E5%AD%98%E7%9A%84%E6%98%AF%E3%80%8C%E8%BF%99%E6%9D%A1%E7%AD%94%E6%A1%88%E8%BF%98%E8%83%BD%E7%94%A8%20300%20%E7%A7%92%E3%80%8D%EF%BC%8C%E6%AF%8F%E8%BF%87%E4%B8%80%E7%A7%92%E5%87%8F%E4%B8%80%EF%BC%8C%E6%89%80%E4%BB%A5%205%20%E7%A7%92%E5%90%8E%E8%BF%94%E5%9B%9E%20295%20%E5%B7%A6%E5%8F%B3%E3%80%82%E8%BF%99%E4%B8%AA%E9%80%92%E5%87%8F%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E8%AF%81%E6%8D%AE%EF%BC%9ATTL%20%E5%9C%A8%E5%8F%98%E5%B0%8F%E8%AF%B4%E6%98%8E%E7%AD%94%E6%A1%88%E6%9D%A5%E8%87%AA%E7%BC%93%E5%AD%98%EF%BC%88%E8%A7%A3%E6%9E%90%E5%99%A8%E5%9C%A8%E6%9B%BF%E4%BD%A0%E7%9C%81%E4%B8%80%E6%AC%A1%E4%B8%8A%E6%B8%B8%E6%9F%A5%E8%AF%A2%EF%BC%89%EF%BC%8CTTL%20%E7%AA%81%E7%84%B6%E5%8F%88%E5%8F%98%E6%88%90%20300%20%E8%AF%B4%E6%98%8E%E7%BC%93%E5%AD%98%E5%88%9A%E8%BF%87%E6%9C%9F%E3%80%81%E9%87%8D%E6%96%B0%E5%8E%BB%E6%9D%83%E5%A8%81%E5%8F%96%E4%BA%86%E6%96%B0%E7%AD%94%E6%A1%88%E3%80%82%E6%8E%92%E6%9F%A5%E3%80%8C%E6%94%B9%E4%BA%86%E4%B8%8D%E7%94%9F%E6%95%88%E3%80%8D%E6%97%B6%EF%BC%8C%E7%9B%AF%E7%9D%80%20TTL%20%E7%9A%84%E6%95%B0%E5%AD%97%E5%B0%B1%E8%83%BD%E4%BC%B0%E5%87%BA%E8%BF%98%E8%A6%81%E7%AD%89%E5%A4%9A%E4%B9%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">第一次查询时缓存里的 TTL 是 300，隔 5 秒再查同一条记录。第二次输出的 TTL 大约是多少？</div>
+  <pre class="ex-code"><code>dig +noall +answer example.com A
+sleep 5
+dig +noall +answer example.com A</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>缓存里的记录每过一秒就少一秒，解析器是把剩余秒数发给你的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%86%E5%B1%82%E8%A6%81%E8%AE%B0%E7%89%A2%EF%BC%9A%E4%BD%A0%E7%9A%84%E6%9C%BA%E5%99%A8%20%E2%86%92%20%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%99%A8%E6%98%AF%E3%80%8C%E9%80%92%E5%BD%92%E3%80%8D%EF%BC%88%E4%B8%80%E4%B8%AA%E8%AF%B7%E6%B1%82%E5%8A%9E%E5%88%B0%E5%BA%95%EF%BC%89%EF%BC%8C%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%99%A8%20%E2%86%92%20%E6%A0%B9%2F%E9%A1%B6%E7%BA%A7%E5%9F%9F%2F%E6%9D%83%E5%A8%81%E6%98%AF%E3%80%8C%E8%BF%AD%E4%BB%A3%E3%80%8D%EF%BC%88%E4%B8%80%E7%BA%A7%E4%B8%80%E7%BA%A7%E9%97%AE%E4%B8%8B%E4%B8%80%E6%AD%A5%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%92%E6%9F%A5%E8%A7%A3%E6%9E%90%E9%97%AE%E9%A2%98%E7%9A%84%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E6%B0%B8%E8%BF%9C%E6%98%AF%EF%BC%9A%E6%9C%AC%E6%9C%BA%E9%85%8D%E7%9A%84%E9%82%A3%E5%8F%B0%E8%A7%A3%E6%9E%90%E5%99%A8%E6%98%AF%E8%B0%81%E3%80%81%E5%AE%83%E9%80%9A%E4%B8%8D%E9%80%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">你的电脑敲 dig www.example.com，谁在替你做递归查询？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AD%98%E6%A0%B9%E8%A7%A3%E6%9E%90%E5%99%A8%E5%8F%AA%E6%8A%8A%E9%97%AE%E9%A2%98%E9%80%92%E8%BF%87%E5%8E%BB%EF%BC%8C%E7%9C%9F%E6%AD%A3%E4%BB%8E%E6%A0%B9%E4%B8%80%E8%B7%AF%E9%97%AE%E5%88%B0%E6%9D%83%E5%A8%81%E7%9A%84%E6%98%AF%E8%BF%99%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E5%AE%83%E4%B9%9F%E6%98%AF%E7%BC%93%E5%AD%98%E5%AD%98%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>本机 /etc/resolv.conf 里配置的那台 DNS 服务器（递归解析器）</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E5%81%9A%E8%BF%AD%E4%BB%A3%E6%8C%87%E8%B7%AF%EF%BC%8C%E4%B8%80%E8%88%AC%E4%BC%9A%E5%BF%BD%E7%95%A5%E6%88%96%E6%8B%92%E7%BB%9D%E9%80%92%E5%BD%92%E8%AF%B7%E6%B1%82%EF%BC%9B%E5%85%A8%E4%B8%96%E7%95%8C%E9%83%BD%E8%AE%A9%E6%A0%B9%E6%9D%A5%E9%80%92%E5%BD%92%EF%BC%8C%E5%AE%83%E4%B8%80%E7%A7%92%E9%83%BD%E6%92%91%E4%B8%8D%E4%BD%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>根服务器，它直接替你递归到底</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E6%8A%8A%E5%90%8D%E5%AD%97%E4%BA%A4%E7%BB%99%E7%B3%BB%E7%BB%9F%E7%9A%84%E8%A7%A3%E6%9E%90%E6%8E%A5%E5%8F%A3%EF%BC%8C%E4%B8%8D%E4%BC%9A%E4%B9%9F%E4%B8%8D%E8%AF%A5%E8%87%AA%E5%B7%B1%E8%B7%91%20DNS%20%E9%93%BE%E8%B7%AF%EF%BC%9B%E8%83%BD%E8%87%AA%E5%B7%B1%E6%8C%87%E5%AE%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E5%8F%AA%E6%9C%89%20DoH%20%E8%BF%99%E7%A7%8D%E5%8A%A0%E5%AF%86%E8%A7%A3%E6%9E%90%E6%A8%A1%E5%BC%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>浏览器自己逐级问根、顶级域、权威</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E5%A8%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E8%A2%AB%E5%8A%A8%E5%9B%9E%E7%AD%94%E8%87%AA%E5%B7%B1%E5%9F%9F%E5%86%85%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E6%97%A2%E4%B8%8D%E4%BC%9A%E4%B8%BB%E5%8A%A8%E6%8E%A8%E9%80%81%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%9B%BF%E5%88%AB%E7%9A%84%E5%9F%9F%E5%B9%B2%E6%B4%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>网站的权威服务器，它会主动把答案推给你</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E6%9C%AC%E8%AF%BE%E8%A6%81%E4%BD%A0%E4%BA%B2%E6%89%8B%E5%A4%8D%E7%8E%B0%E7%9A%84%E6%A0%B8%E5%BF%83%E7%8E%B0%E8%B1%A1%EF%BC%9A%E5%90%8C%E4%B8%80%E6%9D%A1%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%9D%83%E5%A8%81%E7%BB%99%E6%96%B0%E5%80%BC%E3%80%81%E7%BC%93%E5%AD%98%E7%BB%99%E6%97%A7%E5%80%BC%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E3%80%8C%E6%B2%A1%E9%94%99%E3%80%8D%E3%80%82%E5%A4%84%E7%BD%AE%E5%8F%AA%E6%9C%89%E4%B8%89%E6%9D%A1%E2%80%94%E2%80%94%E7%AD%89%E6%97%A7%20TTL%20%E8%87%AA%E7%84%B6%E5%BD%92%E9%9B%B6%E3%80%81%E6%B8%85%E6%8E%89%E8%83%BD%E6%B8%85%E7%9A%84%E7%BC%93%E5%AD%98%EF%BC%88%E8%87%AA%E5%B7%B1%E7%9A%84%E6%9C%BA%E5%99%A8%E3%80%81%E8%87%AA%E5%B7%B1%E7%9A%84%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%89%E3%80%81%E4%BB%A5%E5%90%8E%E5%8F%98%E6%9B%B4%E5%89%8D%E5%85%88%E6%8A%8A%20TTL%20%E9%A2%84%E9%99%8D%E5%88%B0%2060%E3%80%82%E4%B8%8B%E4%B8%80%E7%AF%87%E5%AE%9E%E9%AA%8C%E5%B0%B1%E6%98%AF%E6%8A%8A%E8%BF%99%E4%B8%AA%E7%8E%B0%E8%B1%A1%E5%81%9A%E6%88%90%E8%AF%81%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">你把一条 A 记录从旧 IP 改成新 IP，用 dig +trace 和 dig @权威 都看到新值了，可办公室一半同事还访问到旧 IP。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%9D%83%E5%A8%81%E5%B7%B2%E7%BB%8F%E6%98%AF%E6%96%B0%E5%80%BC%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%AE%B0%E5%BD%95%E6%9C%AC%E8%BA%AB%E6%B2%A1%E5%86%99%E9%94%99%EF%BC%9B%E4%B8%8D%E5%90%8C%E4%BA%BA%E7%9C%8B%E5%88%B0%E4%B8%8D%E5%90%8C%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%B7%AE%E5%BC%82%E5%8F%AA%E8%83%BD%E5%9C%A8%E5%90%84%E8%87%AA%E7%9A%84%E7%BC%93%E5%AD%98%E4%B8%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>他们用的递归解析器和浏览器缓存里旧记录的 TTL 还没到期</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A2%98%E9%9D%A2%E5%B7%B2%E7%BB%8F%E7%94%A8%20%2Btrace%20%E7%9B%B4%E6%8E%A5%E9%97%AE%E8%BF%87%E6%9D%83%E5%A8%81%EF%BC%8C%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%E6%96%B0%E5%80%BC%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E8%A2%AB%E6%8E%92%E9%99%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>权威服务器上的改动没生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BB%96%E4%BB%AC%E8%BF%98%E8%83%BD%E6%89%93%E5%BC%80%E6%97%A7%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E8%AF%B4%E6%98%8E%E7%BD%91%E7%BB%9C%E6%98%AF%E9%80%9A%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%8B%BF%E5%88%B0%E7%9A%84%E5%9C%B0%E5%9D%80%E6%98%AF%E6%97%A7%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>这些同事的网线或 Wi-Fi 坏了</span>
+      </button><button class="opt" data-ok="0" data-why="IPv4%20%E5%92%8C%20IPv6%20%E9%9D%A0%20A%20%E5%92%8C%20AAAA%20%E4%B8%A4%E7%A7%8D%E8%AE%B0%E5%BD%95%E5%B9%B6%E5%AD%98%EF%BC%8C%E5%9C%B0%E5%9D%80%E6%97%8F%E5%92%8C%E3%80%8C%E6%8B%BF%E5%88%B0%E6%97%A7%E5%80%BC%E3%80%8D%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>DNS 只支持 IPv6 了，旧地址被淘汰</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22norecurse%22%2C%22%2Bnorecurse%22%5D" data-explain="%2Bnorecurse%20%E4%BC%9A%E6%8A%8A%E6%9F%A5%E8%AF%A2%E5%A4%B4%E9%87%8C%E7%9A%84%20rd%20%E4%BD%8D%E5%8E%BB%E6%8E%89%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%BA%8E%E6%98%AF%E5%8F%AA%E6%9F%A5%E7%BC%93%E5%AD%98%EF%BC%9A%E7%BC%93%E5%AD%98%E6%9C%89%E5%B0%B1%E7%AD%94%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%B0%B1%E8%BF%94%E5%9B%9E%E4%B8%80%E4%B8%AA%20AUTHORITY%20%E9%87%8C%E5%B8%A6%20NS%20%E7%9A%84%E3%80%8C%E4%BD%A0%E8%87%AA%E5%B7%B1%E5%8E%BB%E9%97%AE%E3%80%8D%E7%9A%84%E5%BA%94%E7%AD%94%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E5%88%A4%E6%96%AD%E3%80%8C%E7%BC%93%E5%AD%98%E9%87%8C%E7%8E%B0%E5%9C%A8%E6%98%AF%E4%BB%80%E4%B9%88%E3%80%8D%E7%9A%84%E6%A0%87%E5%87%86%E6%89%8B%E6%B3%95%E2%80%94%E2%80%94%E5%AE%83%E7%BB%99%E4%BD%A0%E7%9A%84%E6%98%AF%E4%B8%8B%E6%B8%B8%E7%94%A8%E6%88%B7%E6%AD%A4%E5%88%BB%E7%9C%9F%E6%AD%A3%E4%BC%9A%E6%8B%BF%E5%88%B0%E7%9A%84%E7%AD%94%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想让解析器从它自己的缓存里回答，不许它再往上游问。补全参数。</div>
+  <pre class="ex-code"><code>dig +____ @192.168.1.1 www.example.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>no 加上 recurse（递归）这个词，前面带加号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%91%BD%E4%BB%A4%E5%8F%AA%E5%8A%A0%E4%BA%86%20%2Bnorecurse%EF%BC%8C%E4%BD%86%E6%B2%A1%E5%86%99%20%40%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E9%97%AE%E7%9A%84%E8%BF%98%E6%98%AF%20%2Fetc%2Fresolv.conf%20%E9%87%8C%E9%82%A3%E5%8F%B0%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%99%A8%E2%80%94%E2%80%94%E5%AE%83%E7%BC%93%E5%AD%98%E9%87%8C%E6%9C%89%E6%97%A7%E5%80%BC%EF%BC%8C%E4%B8%8D%E9%80%92%E5%BD%92%E7%85%A7%E6%A0%B7%E8%83%BD%E6%8A%8A%E6%97%A7%E5%80%BC%E7%BB%99%E4%BD%A0%E3%80%82%E8%A6%81%E7%BB%95%E5%BC%80%E7%BC%93%E5%AD%98%E5%BF%85%E9%A1%BB%E7%94%A8%20%40%20%E6%8C%87%E5%AE%9A%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E7%9B%B4%E6%8E%A5%E9%97%AE%E4%BF%9D%E7%AE%A1%E8%BF%99%E4%BB%BD%E8%AE%B0%E5%BD%95%E7%9A%84%E6%9D%83%E5%A8%81%E3%80%82%E6%94%B9%E5%AE%8C%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%EF%BC%9A%40a.iana-servers.net%20%E7%BB%99%E6%96%B0%E5%80%BC%E3%80%81%E9%BB%98%E8%AE%A4%E8%A7%A3%E6%9E%90%E5%99%A8%E7%BB%99%E6%97%A7%E5%80%BC%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E5%B7%AE%E5%80%BC%E5%B0%B1%E6%98%AF%E3%80%8C%E7%BC%93%E5%AD%98%E8%BF%98%E6%B2%A1%E8%BF%87%E6%9C%9F%E3%80%8D%E7%9A%84%E7%9B%B4%E6%8E%A5%E8%AF%81%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">小李想确认「权威那边已经是新值」，写了下面这条，可是拿到的还是旧 IP。改成真正会绕开缓存、直接问权威的写法（example.com 的权威是 a.iana-servers.net）。</div>
+  <pre class="ex-code"><code>dig +norecurse www.example.com</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dig @a.iana-servers.net +norecurse www.example.com</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%3B%3B%20flags%3A%20qr%20ra%3B%20QUERY%3A%201%2C%20ANSWER%3A%201%2C%20AUTHORITY%3A%200%2C%20ADDITIONAL%3A%201%EF%BC%88%E6%B2%A1%E6%9C%89%20rd%EF%BC%8C%E5%8F%AA%E5%89%A9%20qr%20%E5%92%8C%20ra%EF%BC%89" data-explain="%E4%B8%89%E4%B8%AA%E5%AD%97%E6%AF%8D%E5%90%84%E7%AE%A1%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9Aqr%20%E8%A1%A8%E7%A4%BA%E8%BF%99%E6%98%AF%E4%B8%80%E4%B8%AA%E5%BA%94%E7%AD%94%EF%BC%88query%20response%EF%BC%89%EF%BC%8Crd%20%E8%A1%A8%E7%A4%BA%E3%80%8C%E6%88%91%E5%B8%8C%E6%9C%9B%E4%BD%A0%E5%B8%AE%E6%88%91%E9%80%92%E5%BD%92%E3%80%8D%EF%BC%8Cra%20%E8%A1%A8%E7%A4%BA%E3%80%8C%E8%BF%99%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%94%AF%E6%8C%81%E9%80%92%E5%BD%92%E3%80%8D%E3%80%82%E5%8A%A0%E4%BA%86%20%2Bnorecurse%20%E5%B0%B1%E4%B8%8D%E5%86%8D%E8%AF%B7%E6%B1%82%E9%80%92%E5%BD%92%EF%BC%8C%E6%89%80%E4%BB%A5%20rd%20%E6%B6%88%E5%A4%B1%EF%BC%8C%E8%80%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%9C%AC%E8%BA%AB%E7%9A%84%E8%83%BD%E5%8A%9B%E6%B2%A1%E5%8F%98%EF%BC%8Cra%20%E8%BF%98%E5%9C%A8%E3%80%82%E7%9C%8B%20flags%20%E5%B0%B1%E8%83%BD%E4%B8%80%E7%9C%BC%E5%88%86%E6%B8%85%E3%80%8C%E6%98%AF%E6%88%91%E6%B2%A1%E8%A6%81%E6%B1%82%E9%80%92%E5%BD%92%E3%80%8D%E8%BF%98%E6%98%AF%E3%80%8C%E8%BF%99%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%83%BD%E9%80%92%E5%BD%92%E3%80%8D%E2%80%94%E2%80%94%E5%90%8E%E8%80%85%E5%BE%80%E5%BE%80%E6%84%8F%E5%91%B3%E7%9D%80%E4%BD%A0%E9%97%AE%E9%94%99%E4%BA%86%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关掉递归以后，查询头里的 rd 位会消失。下面这条命令打印出的 flags 行是什么样？</div>
+  <pre class="ex-code"><code>dig +norecurse @192.168.1.1 example.com | grep flags</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rd 是「我请求你递归」，由你的请求决定；qr 和 ra 是服务器那边的属性。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>六种记录：A、AAAA、CNAME、MX、TXT、NS 各管一件事</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>dig +short example.com MX
+dig +short example.com TXT
+dig +short example.com NS
+dig +noall +answer www.example.com</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>0 .
+&quot;v=spf1 -all&quot;
+a.iana-servers.net.
+b.iana-servers.net.
+www.example.com.	300	IN	A	93.184.215.14</code></div>
+  </div></div>
+  
+  <p class="prose">DNS 里存的东西不只 IP，而是各种「记录」（record，一行有类型的答案）。日常最常打交道的是六种，每一种解决一个具体问题，认错了记录类型，改半天也不会生效。</p>
+    <p class="prose">A 记录（Address，地址记录）把名字指向一个 IPv4 地址，最常见的「网站解析」就是它。AAAA 记录（四个 A，因为 IPv6 是 128 位、比 IPv4 的 32 位长四倍）把名字指向 IPv6 地址。一个名字可以同时有 A 和 AAAA，用户走哪种协议就用哪条；只有 A 没有 AAAA 的站点，纯 IPv6 网络就访问不了。</p>
+    <p class="prose">CNAME 记录（Canonical Name，规范名，也叫别名记录）是把一个名字指向另一个名字，而不是指向 IP。比如把 blog.example.com 设成 CNAME 到 example.com，查 blog 的时候解析器会继续追 example.com 的 A 记录，一次给你两条答案。它的好处是「主域名换 IP 时，所有别名自动跟着变」，坏处是①同一个名字上不能既有 CNAME 又有别的记录（A、MX、TXT 都不行），②多一次解析跳转、稍微慢一点，③不能用在域名的顶点（apex，也就是 example.com 本身）上。</p>
+    <p class="prose">MX 记录（Mail eXchanger，邮件交换记录）告诉别人「发给这个域的邮件该投到哪台服务器」，值前面那个数字是优先级（preference）：数字越小越优先，先试 10，不行再试 20。所以一条 MX 长这样：example.com. 3600 IN MX 10 mail.example.com.。TXT 记录（Text，文本记录）就是挂一段任意文本，看起来没什么用，实际是公用的「贴告示的地方」：SPF（发信人授权）、DKIM（邮件签名公钥）、域名所有权验证、各种服务验证码，全都塞在 TXT 里。</p>
+    <p class="prose">NS 记录（Name Server，域名服务器记录）说明「这个域由哪些服务器负责」，它就是第 1 节里那条指路表的本体。查一个域的 NS，等于查它的「负责人名单」；如果 NS 指向的服务器已经下线或者配错，整个域就解析不了，现象是所有子域名同时失败——这一点在排查时非常好用：单条记录坏，是记录问题；整个域全坏，先看 NS。</p>
+    <p class="prose">最后是一个真实又容易看懵的例子：dig +short example.com MX 返回的是 0 .（数字零加一个点）。这是「空 MX」（null MX，RFC 7505），意思是「这个域明确声明不收邮件」。它比「完全没有 MX 记录」更强：没有 MX 时邮件系统会退回去尝试 A 记录，而 0 . 是明确拒绝。example.com 是文档示例域名，本来就不该收邮件，所以这么配。看到 0 . 不要以为记录没配好。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>A 记录 = 名字到 IPv4，AAAA = 名字到 IPv6，一个名字可以两条都有</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CNAME 指向另一个名字而不是 IP，解析器会继续追到 A/AAAA，所以 ANSWER 里常出现两条</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同一个名字上不能既写 CNAME 又写 A/MX/TXT，CNAME 也不能用在域名顶点上</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MX 前面的数字是优先级，越小越优先；同域多条 MX 就是邮件备份线路</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TXT 是通用贴告示位（SPF、DKIM、验证码），NS 说明这个域由哪些服务器负责</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>dig +short example.com MX 返回 0 . 是「声明不收邮件」的空 MX，不是配错</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="0%20." data-explain="0%20.%20%E6%98%AF%20RFC%207505%20%E5%AE%9A%E4%B9%89%E7%9A%84%E7%A9%BA%20MX%EF%BC%9A%E4%BC%98%E5%85%88%E7%BA%A7%200%E3%80%81%E7%9B%AE%E6%A0%87%E5%86%99%E6%88%90%E6%A0%B9%EF%BC%88%E4%B8%80%E4%B8%AA%E7%82%B9%EF%BC%89%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E8%BF%99%E4%B8%AA%E5%9F%9F%E4%B8%8D%E6%8E%A5%E6%94%B6%E4%BB%BB%E4%BD%95%E9%82%AE%E4%BB%B6%E3%80%8D%EF%BC%8C%E5%88%AB%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%80%E7%9C%8B%E5%B0%B1%E7%9F%A5%E9%81%93%E4%B8%8D%E8%AF%A5%E5%86%8D%E5%B0%9D%E8%AF%95%E3%80%82%E5%AE%83%E5%92%8C%E3%80%8C%E4%B8%80%E6%9D%A1%20MX%20%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%8D%E4%B8%8D%E5%90%8C%E2%80%94%E2%80%94%E5%90%8E%E8%80%85%E4%BC%9A%E9%80%80%E5%9B%9E%E5%8E%BB%E8%AF%95%20A%20%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%8F%8D%E8%80%8C%E5%8F%AF%E8%83%BD%E6%8A%8A%E9%82%AE%E4%BB%B6%E6%8A%95%E5%88%B0%20Web%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E3%80%82%2Bshort%20%E5%8F%AA%E6%89%93%E5%80%BC%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E7%9C%8B%E5%88%B0%200%20.%20%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%88%AB%E4%BB%A5%E4%B8%BA%E8%AE%B0%E5%BD%95%E5%9D%8F%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">example.com 明确声明自己不收邮件。用 +short 查它的 MX 记录，屏幕上会打印什么？</div>
+  <pre class="ex-code"><code>dig +short example.com MX</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>空 MX 的写法是优先级 0 加上一个点（点表示「没有目标」）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%22v%3Dspf1%20-all%22%EF%BC%88%E5%B8%A6%E5%8F%8C%E5%BC%95%E5%8F%B7%E8%BE%93%E5%87%BA%EF%BC%89" data-explain="SPF%EF%BC%88Sender%20Policy%20Framework%EF%BC%89%E7%94%A8%E4%B8%80%E6%9D%A1%20TXT%20%E8%AE%B0%E5%BD%95%E8%AF%B4%E6%98%8E%E3%80%8C%E5%93%AA%E4%BA%9B%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%9C%89%E6%9D%83%E7%94%A8%E8%BF%99%E4%B8%AA%E5%9F%9F%E5%8F%91%E4%BF%A1%E3%80%8D%EF%BC%8Cv%3Dspf1%20-all%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%EF%BC%9A%E9%99%A4%E4%BA%86%E5%88%97%E8%A1%A8%E9%87%8C%E7%9A%84%EF%BC%88%E8%BF%99%E9%87%8C%E6%B2%A1%E6%9C%89%E5%88%97%E8%A1%A8%EF%BC%89%EF%BC%8C%E5%85%B6%E4%BB%96%E4%B8%80%E5%BE%8B%EF%BC%88-all%EF%BC%89%E4%B8%8D%E8%AE%B8%E5%8F%91%E3%80%82%E8%BF%99%E6%98%AF%20example.com%20%E8%BF%99%E7%A7%8D%E7%A4%BA%E4%BE%8B%E5%9F%9F%E7%9A%84%E6%A0%87%E5%87%86%E9%85%8D%E6%B3%95%EF%BC%8C%E9%98%B2%E6%AD%A2%E5%88%AB%E4%BA%BA%E5%86%92%E7%94%A8%E3%80%82%E5%9B%A0%E4%B8%BA%20TXT%20%E7%9A%84%E5%80%BC%E6%98%AF%E8%87%AA%E7%94%B1%E6%96%87%E6%9C%AC%EF%BC%8Cdig%20%E8%BE%93%E5%87%BA%E6%97%B6%E4%BC%9A%E5%B8%A6%E5%BC%95%E5%8F%B7%EF%BC%8C%E8%B6%85%E8%BF%87%20255%20%E5%AD%97%E8%8A%82%E8%BF%98%E4%BC%9A%E6%8B%86%E6%88%90%E5%A4%9A%E6%AE%B5%E5%BC%95%E5%8F%B7%EF%BC%8C%E6%8B%BC%E6%8E%A5%E6%97%B6%E6%89%8D%E8%BF%98%E5%8E%9F%E6%88%90%E5%AE%8C%E6%95%B4%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">TXT 记录的值本身带引号。用 +short 只打印值，下面这条会输出什么？</div>
+  <pre class="ex-code"><code>dig +short example.com TXT</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>dig +short 对 TXT 会保留 DNS 报文里的引号；v=spf1 -all 表示这域不发信。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="CNAME%20%E6%98%AF%E3%80%8C%E6%94%B9%E5%90%8D%E3%80%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%94%B9%E5%9D%80%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%80%E4%BB%BD%E5%AE%8C%E6%95%B4%E7%AD%94%E6%A1%88%E5%8C%85%E5%90%AB%E5%88%AB%E5%90%8D%E5%92%8C%E6%9C%80%E7%BB%88%E5%9C%B0%E5%9D%80%E4%B8%A4%E8%A1%8C%E3%80%82%E7%94%A8%20%2Bshort%20%E7%9C%8B%E4%B8%A4%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%81%E7%94%A8%20dig%20%E7%9B%B4%E6%8E%A5%E7%9C%8B%20ANSWER%20%E6%AE%B5%EF%BC%8C%E9%83%BD%E8%83%BD%E9%AA%8C%E8%AF%81%E8%BF%99%E4%B8%80%E7%82%B9%E3%80%82%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%E8%A6%81%E8%BF%BD%E4%B8%80%E8%B7%B3%EF%BC%8CCNAME%20%E4%B8%8D%E8%83%BD%E6%9E%84%E6%88%90%E7%8E%AF%EF%BC%88a%20%E6%8C%87%20b%E3%80%81b%20%E5%8F%88%E6%8C%87%20a%EF%BC%89%EF%BC%8C%E9%85%8D%E7%BD%AE%E6%97%B6%E8%A7%A3%E6%9E%90%E5%99%A8%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%E6%88%96%E8%BF%94%E5%9B%9E%20SERVFAIL%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">如果 blog.example.com 被配成指向 example.com 的 CNAME，dig blog.example.com 的 ANSWER 段一般会有几条记录，为什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A7%A3%E6%9E%90%E5%99%A8%E8%BF%BD%E5%AE%8C%E5%88%AB%E5%90%8D%E4%BC%9A%E9%A1%BA%E6%89%8B%E6%8A%8A%E6%9C%80%E7%BB%88%E5%9C%B0%E5%9D%80%E4%B8%80%E8%B5%B7%E7%BB%99%E4%BD%A0%EF%BC%8C%E7%9C%81%E5%BE%97%E4%BD%A0%E5%86%8D%E6%9F%A5%E4%B8%80%E6%AC%A1%EF%BC%9B%E4%B8%A4%E6%9D%A1%E7%9A%84%E9%A1%BA%E5%BA%8F%E5%B0%B1%E6%98%AF%E3%80%8C%E5%88%AB%E5%90%8D%20%E2%86%92%20%E5%9C%B0%E5%9D%80%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>两条：先一条 CNAME 指向真名，再一条真名的 A（或 AAAA）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%A0%B7%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%BF%98%E5%BE%97%E5%86%8D%E5%8F%91%E4%B8%80%E6%AC%A1%E6%9F%A5%E8%AF%A2%E6%89%8D%E8%83%BD%E6%8B%BF%E5%88%B0%20IP%EF%BC%8C%E5%AE%9E%E9%99%85%E8%A7%A3%E6%9E%90%E5%99%A8%E4%BC%9A%E6%8A%8A%E5%9C%B0%E5%9D%80%E4%B8%80%E8%B5%B7%E5%B8%A6%E5%9B%9E%EF%BC%8CANSWER%20%E9%87%8C%E4%B8%A4%E6%9D%A1%E6%98%AF%E5%B8%B8%E6%80%81%E3%80%82">
+        <span class="k">B</span>
+        <span>只有一条，就是 CNAME 本身</span>
+      </button><button class="opt" data-ok="0" data-why="NS%20%E8%AF%B4%E6%98%8E%E8%B0%81%E8%B4%9F%E8%B4%A3%E8%BF%99%E4%B8%AA%E5%9F%9F%EF%BC%8C%E6%94%BE%E5%9C%A8%20AUTHORITY%20%E6%AE%B5%EF%BC%8C%E4%B8%8D%E5%9C%A8%20ANSWER%20%E6%AE%B5%E9%87%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>三条，最后一条是 NS</span>
+      </button><button class="opt" data-ok="0" data-why="CNAME%20%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E4%B8%80%E6%9D%A1%E7%AD%94%E6%A1%88%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%AE%83%E7%BB%99%E7%9A%84%E6%98%AF%E5%90%8D%E5%AD%97%E8%80%8C%E4%B8%8D%E6%98%AF%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">D</span>
+        <span>零条，CNAME 只是个说明，不产生答案</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="MX%20%E7%9A%84%E4%B8%89%E4%B8%AA%E8%A6%81%E7%82%B9%EF%BC%9A%E7%9B%AE%E6%A0%87%E6%98%AF%E3%80%8C%E5%90%8D%E5%AD%97%E3%80%8D%E4%B8%8D%E6%98%AF%20IP%EF%BC%88%E6%89%80%E4%BB%A5%E9%82%A3%E5%8F%B0%E6%9C%BA%E5%99%A8%E8%BF%98%E5%BE%97%E6%9C%89%E8%87%AA%E5%B7%B1%E7%9A%84%20A%20%E8%AE%B0%E5%BD%95%EF%BC%89%E3%80%81%E5%89%8D%E9%9D%A2%E6%95%B0%E5%AD%97%E8%B6%8A%E5%B0%8F%E8%B6%8A%E4%BC%98%E5%85%88%E3%80%81%E5%8F%AF%E4%BB%A5%E9%85%8D%E5%A4%9A%E6%9D%A1%E5%81%9A%E5%A4%87%E4%BB%BD%E3%80%82%E9%AA%8C%E8%AF%81%E7%94%A8%20dig%20%2Bshort%20example.com%20MX%EF%BC%8C%E6%AD%A3%E5%B8%B8%E5%BA%94%E7%9C%8B%E5%88%B0%E4%B8%A4%E8%A1%8C%EF%BC%8C%E4%B8%94%E6%95%B0%E5%AD%97%E4%B8%80%E5%89%8D%E4%B8%80%E5%90%8E%E3%80%82%E6%94%B9%20MX%20%E5%90%8E%E4%B8%8D%E7%94%9F%E6%95%88%EF%BC%8C%E5%90%8C%E6%A0%B7%E5%85%88%E6%9F%A5%20TTL%20%E7%BC%93%E5%AD%98%EF%BC%8C%E5%86%8D%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E5%90%8D%E6%9C%89%E6%B2%A1%E6%9C%89%20A%20%E8%AE%B0%E5%BD%95%E2%80%94%E2%80%94%E3%80%8CMX%20%E6%9C%89%E4%BA%86%E4%BD%86%E7%9B%AE%E6%A0%87%E6%B2%A1%E5%9C%B0%E5%9D%80%E3%80%8D%E6%98%AF%E5%BE%88%E5%B8%B8%E8%A7%81%E7%9A%84%E9%9A%90%E6%80%A7%E6%95%85%E9%9A%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要让 example.com 的邮件先投到 mail1.example.com、失败时再投 mail2.example.com，应该加哪种记录？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="MX%20%E6%98%AF%E5%94%AF%E4%B8%80%E8%AF%B4%E6%98%8E%E3%80%8C%E9%82%AE%E4%BB%B6%E5%BE%80%E5%93%AA%E6%8A%95%E3%80%8D%E7%9A%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%89%8D%E9%9D%A2%E6%95%B0%E5%AD%97%E5%B0%B1%E6%98%AF%E4%BC%98%E5%85%88%E7%BA%A7%EF%BC%8C10%20%E5%85%88%E8%AF%95%E3%80%8120%20%E5%85%9C%E5%BA%95%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E4%B8%A4%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>两条 MX：10 mail1.example.com. 和 20 mail2.example.com.</span>
+      </button><button class="opt" data-ok="0" data-why="A%20%E5%8F%AA%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%9A%84%20IP%EF%BC%8C%E9%82%AE%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%B9%B6%E4%B8%8D%E7%9F%A5%E9%81%93%E3%80%8C%E5%8F%91%E7%BB%99%20example.com%20%E7%9A%84%E9%82%AE%E4%BB%B6%E8%AF%A5%E6%8A%95%E7%BB%99%E5%AE%83%E4%BB%AC%E3%80%8D%EF%BC%8C%E7%BC%BA%E7%9A%84%E5%B0%B1%E6%98%AF%20MX%E3%80%82">
+        <span class="k">B</span>
+        <span>给 mail1 和 mail2 各加一条 A 记录就行</span>
+      </button><button class="opt" data-ok="0" data-why="TXT%20%E6%98%AF%E8%87%AA%E7%94%B1%E6%96%87%E6%9C%AC%EF%BC%8C%E9%82%AE%E4%BB%B6%E6%8A%95%E9%80%92%E4%B8%8D%E7%9C%8B%E5%AE%83%EF%BC%9B%E5%AE%83%E7%AE%A1%E7%9A%84%E6%98%AF%20SPF%2FDKIM%20%E8%BF%99%E7%B1%BB%E5%8F%8D%E5%9E%83%E5%9C%BE%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>加一条 TXT 写 mail1.example.com 和 mail2.example.com</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%9F%9F%E5%90%8D%E9%A1%B6%E7%82%B9%EF%BC%88example.com%20%E6%9C%AC%E8%BA%AB%EF%BC%89%E4%B8%8D%E8%83%BD%E9%85%8D%20CNAME%EF%BC%8C%E8%80%8C%E4%B8%94%E5%88%AB%E5%90%8D%E5%8F%AA%E6%8D%A2%E5%90%8D%E5%AD%97%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BC%98%E5%85%88%E7%BA%A7%EF%BC%8C%E5%81%9A%E4%B8%8D%E5%88%B0%E3%80%8C%E5%A4%B1%E8%B4%A5%E5%86%8D%E6%8A%95%E7%AC%AC%E4%BA%8C%E5%8F%B0%E3%80%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>用 CNAME 把 example.com 指向 mail1</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22AAAA%22%2C%22aaaa%22%5D" data-explain="AAAA%EF%BC%88%E8%AF%BB%E4%BD%9C%20quad-A%EF%BC%89%E7%AE%A1%20IPv6%EF%BC%8CA%20%E7%AE%A1%20IPv4%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%90%84%E6%9F%A5%E5%90%84%E7%9A%84%E3%80%82dig%20AAAA%20example.com%20%2Bshort%20%E4%BC%9A%E6%89%93%E5%8D%B0%202606%3A2800%3A21f%3Acb07%3A6820%3A80da%3Aaf6b%3A8b2c%20%E8%BF%99%E6%A0%B7%E7%9A%84%E9%95%BF%E5%9C%B0%E5%9D%80%E3%80%82%E6%8E%92%E6%9F%A5%E3%80%8C%E6%89%8B%E6%9C%BA%E4%B8%8A%E8%83%BD%E5%BC%80%E3%80%81%E7%94%B5%E8%84%91%E4%B8%8A%E4%B8%8D%E8%83%BD%E5%BC%80%E3%80%8D%E8%BF%99%E7%B1%BB%E7%8E%B0%E8%B1%A1%E6%97%B6%EF%BC%8C%E4%B8%80%E6%9D%A1%E5%B8%B8%E8%A2%AB%E5%BF%BD%E7%95%A5%E7%9A%84%E5%8E%9F%E5%9B%A0%E6%98%AF%EF%BC%9AAAAA%20%E8%AE%B0%E5%BD%95%E5%AD%98%E5%9C%A8%E4%BD%86%20IPv6%20%E8%B7%AF%E7%94%B1%E4%B8%8D%E9%80%9A%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%98%E5%85%88%E8%B5%B0%20v6%20%E5%B0%B1%E4%B8%80%E7%9B%B4%E8%B6%85%E6%97%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要查 example.com 的 IPv6 地址，记录类型是什么？补全命令。</div>
+  <pre class="ex-code"><code>dig ____ example.com +short</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个大写字母 A，因为 IPv6 的长度是 IPv4 的四倍。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="MX%20%E6%98%AF%E3%80%8C%E7%BB%99%E6%9F%90%E4%B8%AA%E5%9F%9F%E6%94%B6%E4%BF%A1%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%8D%E8%BF%99%E7%A7%8D%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%8C%82%E5%9C%A8%E8%A2%AB%E6%8A%95%E9%80%92%E7%9A%84%E9%82%A3%E4%B8%AA%E5%9F%9F%EF%BC%88example.com%EF%BC%89%E4%B8%8B%E9%9D%A2%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%82%E5%9C%A8%E9%82%AE%E4%BB%B6%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%87%AA%E5%B7%B1%EF%BC%88mail.example.com%EF%BC%89%E4%B8%8B%E9%9D%A2%E3%80%82%E6%9F%A5%20mail.example.com%20MX%20%E7%AD%89%E4%BA%8E%E9%97%AE%E3%80%8C%E5%8F%91%E7%BB%99%20mail.example.com%20%E7%9A%84%E9%82%AE%E4%BB%B6%E5%BE%80%E5%93%AA%E6%8A%95%E3%80%8D%EF%BC%8C%E5%BD%93%E7%84%B6%E9%80%9A%E5%B8%B8%E6%B2%A1%E6%9C%89%E3%80%82%E8%A6%81%E9%AA%8C%E8%AF%81%E9%82%AE%E4%BB%B6%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%9F%A5%20example.com%20MX%EF%BC%8C%E5%86%8D%E6%9F%A5%20mail.example.com%20A%20%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E5%90%8D%E6%9C%89%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%A4%E6%9D%A1%E4%B8%80%E8%B5%B7%E6%89%8D%E7%AE%97%E9%85%8D%E5%A5%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">小陈想确认 example.com 的邮件记录是否生效，写了下面这条，结果发现「没有 MX 记录」。改成能查到它自己的邮件记录。</div>
+  <pre class="ex-code"><code>dig mail.example.com MX</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dig example.com MX</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>劫持与投毒：答案为什么会变成别人的 IP</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>cat /etc/resolv.conf
+dig +short @8.8.8.8 www.example.com
+dig +short www.example.com
+sudo tcpdump -i any -n port 53 -c 4</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>nameserver 192.168.1.1
+93.184.215.14
+203.0.113.66
+10:12:31.204118 IP 192.168.1.10.53124 &gt; 192.168.1.1.53: 34567+ A? www.example.com. (33)
+10:12:31.204977 IP 203.0.113.66.53 &gt; 192.168.1.10.53124: 34567 1/0/0 A 203.0.113.66 (49)
+10:12:31.206901 IP 192.168.1.1.53 &gt; 192.168.1.10.53124: 34567 1/0/0 A 93.184.215.14 (49)</code></div>
+  </div></div>
+  
+  <p class="prose">以上都假设「答案是真的」。但 DNS 早期设计没考虑安全问题：查询走 UDP、没有加密、没有身份验证，客户端能用来校验的只有事务 ID（transaction ID，一次问答的随机编号）和源端口。所以只要有人在链路中间抢先回一个「编号对得上」的假答案，客户端就会当真。这类问题分两种叫法：劫持（hijacking，把解析结果整段换成攻击者想要的值）和投毒（poisoning，把假记录塞进缓存，让后面所有用户都中招）。</p>
+    <p class="prose">最省事的一种「劫持」甚至不用攻击网络，而是改本机文件。/etc/hosts（Windows 是 C:\Windows\System32\drivers\etc\hosts）是系统里最优先的一份手工名单，查名字时先看它，命中就直接用，压根不查 DNS。所以广告软件、破解补丁、恶意程序最喜欢往这里写一行「203.0.113.66 www.example.com」。反过来，这也是你自己做实验、临时绕过解析最方便的手段。</p>
+    <p class="prose">第二层是「改解析服务器地址」。你的电脑用哪台 DNS，通常由路由器通过 DHCP 自动下发。有人改了路由器、或者路由器固件被入侵，就会把 DNS 指到一台恶意服务器，于是你所有域名都可以被他随意解释——这种劫持最阴，因为本机配置看起来完全正常，只是 resolv.conf 里那个地址不是你以为的那个。第三层是链路中间伪造应答，也就是前面的「抢答」。</p>
+    <p class="prose">真实世界里常见的几种表现：NXDOMAIN 劫持——你打错一个域名，本来应该提示「不存在」，结果跳到一个满是广告的搜索页，这是上游 DNS 把 NXDOMAIN 换成了商业跳转；域名被抢注或记录被改，导致访问到钓鱼站；还有把大站点的 A 记录指到攻击者服务器上做中间人。</p>
+    <p class="prose">怎么自查？三个动作就够用。①看本机：cat /etc/resolv.conf 看 nameserver 是不是你认识的那台，cat /etc/hosts 看有没有可疑的手写记录。②跟公共 DNS 对比：dig +short @8.8.8.8 www.example.com 和 dig +short www.example.com，两边不一样就说明本机或上游被动过。③看权威原话：dig +trace 直接问权威，它给的值才是「应该的值」。</p>
+    <p class="prose">防御手段有三类：DNSSEC（给 DNS 记录做数字签名，解析器验签失败就拒绝这个答案，能防伪造但防不住「换掉解析服务器」）、DoT / DoH（DNS over TLS / HTTPS，把查询装进加密隧道，防中间人偷看和篡改，代价是中间设备看不见你在查什么）、以及最土但最有效的一条——把解析器固定成自己信任的那台，别让路由器随便下发。抓包排查投毒必须只在自己的实验环境做，抓到的包涉及别人的隐私，用完要删。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DNS 查询默认走 UDP、无加密无认证，只靠事务 ID 和源端口校验，所以能被抢答</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/etc/hosts 优先级最高，命中就不查 DNS；它既是排查点，也是常见的劫持位置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>本机用哪台 DNS 由 DHCP 下发，路由器被改就会把所有人指到恶意解析器</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对比法是自查利器：@8.8.8.8 与默认解析器结果不同、或与 +trace 的权威值不同，就是被动过</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DNSSEC 防伪造签名，DoT/DoH 防偷看和篡改，固定可信解析器最实用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>抓包排查只在本人实验环境内做，注意授权与数据删除</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="dig%20%E6%89%93%E5%8D%B0%2093.184.215.14%EF%BC%88%E7%9C%9F%E5%AE%9E%20DNS%20%E8%AE%B0%E5%BD%95%EF%BC%89%EF%BC%9Bgetent%20%E6%89%93%E5%8D%B0%20203.0.113.66%EF%BC%88hosts%20%E9%87%8C%E7%9A%84%E5%81%87%E5%80%BC%EF%BC%89" data-explain="%E8%BF%99%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E8%AF%AF%E8%A7%A3%E7%9A%84%E4%B8%80%E7%82%B9%EF%BC%9A%2Fetc%2Fhosts%20%E4%BC%9A%E5%BD%B1%E5%93%8D%E6%B5%8F%E8%A7%88%E5%99%A8%E3%80%81ping%E3%80%81curl%EF%BC%88%E5%AE%83%E4%BB%AC%E8%B5%B0%20getent%2Fsystem%20%E8%A7%A3%E6%9E%90%E5%BA%93%EF%BC%89%EF%BC%8C%E4%BD%86%20dig%20%E8%87%AA%E5%B7%B1%E6%8B%BC%20DNS%20%E6%8A%A5%E6%96%87%E5%8F%91%E7%BB%99%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%20hosts%20%E8%BF%99%E4%B8%80%E5%B1%82%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%BF%99%E4%B9%9F%E5%BE%88%E6%9C%89%E7%94%A8%EF%BC%9A%E6%80%80%E7%96%91%20hosts%20%E8%A2%AB%E6%94%B9%E6%97%B6%EF%BC%8Cdig%20%E5%92%8C%20getent%20%E7%9A%84%E7%BB%93%E6%9E%9C%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E5%B0%B1%E6%98%AF%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E8%AF%81%E6%8D%AE%E2%80%94%E2%80%94ping%20%E5%88%B0%E5%81%87%20IP%E3%80%81dig%20%E5%8D%B4%E6%98%AF%E7%9C%9F%20IP%EF%BC%8C%E9%97%AE%E9%A2%98%E5%B0%B1%E9%94%81%E5%AE%9A%E5%9C%A8%20hosts%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 /etc/hosts 里加了一行 203.0.113.66 www.example.com，然后运行下面这条命令。它会打印哪个 IP？</div>
+  <pre class="ex-code"><code>dig +short www.example.com
+getent hosts www.example.com</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>dig 是一个「直接和 DNS 服务器说话」的工具，它不经过系统的名字解析库，自然也不看 hosts。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E5%B0%B1%E6%98%AF%E3%80%8C%E4%BB%8E%E6%9C%80%E9%9D%A0%E8%BF%91%E5%BA%94%E7%94%A8%E7%9A%84%E5%9C%B0%E6%96%B9%E5%BE%80%E5%A4%96%E8%B5%B0%E3%80%8D%EF%BC%9A%E6%B5%8F%E8%A7%88%E5%99%A8%E7%BC%93%E5%AD%98%20%E2%86%92%20%E6%9C%AC%E6%9C%BA%20hosts%20%E2%86%92%20%E6%9C%AC%E6%9C%BA%E4%BB%A3%E7%90%86%20%E2%86%92%20%E6%9C%AC%E6%9C%BA%E8%A7%A3%E6%9E%90%E5%99%A8%E9%85%8D%E7%BD%AE%20%E2%86%92%20%E4%B8%8A%E6%B8%B8%E3%80%82dig%20%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E7%BB%99%E4%BD%A0%E4%B8%80%E4%B8%AA%E3%80%8CDNS%20%E5%B1%82%E6%98%AF%E5%90%A6%E5%B9%B2%E5%87%80%E3%80%8D%E7%9A%84%E5%9F%BA%E7%BA%BF%EF%BC%9Adig%20%E5%B9%B2%E5%87%80%E8%80%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%84%8F%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%84%8F%E5%9C%A8%E5%89%8D%E9%9D%A2%E5%87%A0%E5%B1%82%EF%BC%9Bdig%20%E4%B9%9F%E8%84%8F%EF%BC%8C%E6%89%8D%E9%9C%80%E8%A6%81%E5%BE%80%E4%B8%8A%E6%B8%B8%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事用浏览器打开 www.example.com 是广告页，但你在同一台机器上 dig www.example.com 拿到的是正确的 IP。最可能是什么原因？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="dig%20%E7%BB%95%E5%BC%80%E4%BA%86%20hosts%20%E5%92%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E7%BC%93%E5%AD%98%EF%BC%8C%E5%AE%83%E7%BB%99%E5%87%BA%E7%9C%9F%20IP%EF%BC%8C%E8%AF%B4%E6%98%8E%20DNS%20%E9%93%BE%E8%B7%AF%E6%B2%A1%E8%A2%AB%E5%8A%AB%E6%8C%81%EF%BC%8C%E9%97%AE%E9%A2%98%E5%B0%B1%E5%9C%A8%20DNS%20%E4%B9%8B%E5%89%8D%E7%9A%84%E9%82%A3%E5%87%A0%E5%B1%82%E3%80%82">
+        <span class="k">A</span>
+        <span>hosts 文件、浏览器自己的 DNS 缓存或本机代理被动过，DNS 本身是干净的</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A6%82%E6%9E%9C%E6%9D%83%E5%A8%81%E8%AE%B0%E5%BD%95%E8%A2%AB%E6%94%B9%EF%BC%8Cdig%20%E4%B9%9F%E4%BC%9A%E6%8B%BF%E5%88%B0%E5%81%87%20IP%EF%BC%9Bdig%20%E6%98%AF%E7%9C%9F%E5%80%BC%EF%BC%8C%E5%B0%B1%E5%85%88%E6%8E%92%E9%99%A4%E6%9D%83%E5%A8%81%E3%80%82">
+        <span class="k">B</span>
+        <span>权威服务器的记录被攻击者改了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%95%E6%AF%92%E4%BC%9A%E6%B1%A1%E6%9F%93%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%8Cdig%20%E8%B5%B0%E5%90%8C%E4%B8%80%E4%B8%AA%E8%A7%A3%E6%9E%90%E5%99%A8%E4%B9%9F%E8%AF%A5%E6%8B%BF%E5%88%B0%E5%81%87%E5%80%BC%EF%BC%9B%E5%8F%AA%E6%9C%89%20dig%20%E6%98%AF%E7%9C%9F%E5%80%BC%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%B1%A1%E6%9F%93%E7%82%B9%E6%9B%B4%E9%9D%A0%E8%BF%91%E5%BA%94%E7%94%A8%E5%B1%82%E3%80%82">
+        <span class="k">C</span>
+        <span>运营商在链路中间投毒</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E6%89%93%E5%BC%80%E9%A1%B5%E9%9D%A2%EF%BC%88%E5%93%AA%E6%80%95%E6%98%AF%E5%B9%BF%E5%91%8A%E9%A1%B5%EF%BC%89%E8%AF%B4%E6%98%8E%E7%BD%91%E7%BB%9C%E6%98%AF%E9%80%9A%E7%9A%84%EF%BC%8C%E8%B7%9F%E9%A9%B1%E5%8A%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>网卡驱动坏了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%A6%81%E5%88%86%E6%B8%85%E4%B8%A4%E7%B1%BB%E5%A8%81%E8%83%81%EF%BC%9A%E4%B8%80%E6%98%AF%E3%80%8C%E7%AD%94%E6%A1%88%E8%A2%AB%E6%94%B9%E3%80%8D%EF%BC%88%E9%9D%A0%20DNSSEC%20%E9%AA%8C%E7%AD%BE%EF%BC%89%EF%BC%8C%E4%BA%8C%E6%98%AF%E3%80%8C%E6%9F%A5%E8%AF%A2%E8%A2%AB%E7%9C%8B%E3%80%81%E8%A2%AB%E6%94%B9%E3%80%81%E8%A2%AB%E9%87%8D%E5%AE%9A%E5%90%91%E3%80%8D%EF%BC%88%E9%9D%A0%20DoT%2FDoH%20%E5%8A%A0%E5%AF%86%EF%BC%89%E3%80%82%E4%B8%A4%E8%80%85%E4%B8%8D%E8%83%BD%E4%BA%92%E7%9B%B8%E6%9B%BF%E4%BB%A3%E2%80%94%E2%80%94%E5%8A%A0%E5%AF%86%E4%BA%86%E4%BD%86%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8D%E9%AA%8C%E7%AD%BE%EF%BC%8C%E6%81%B6%E6%84%8F%E8%A7%A3%E6%9E%90%E5%99%A8%E7%85%A7%E6%A0%B7%E8%83%BD%E7%BB%99%E5%81%87%E7%AD%94%E6%A1%88%EF%BC%9B%E9%AA%8C%E7%AD%BE%E4%BA%86%E4%BD%86%E8%B5%B0%E6%98%8E%E6%96%87%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%87%B3%E5%B0%91%E7%9F%A5%E9%81%93%E4%BD%A0%E5%9C%A8%E6%9F%A5%E4%BB%80%E4%B9%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一组措施能真正防住「中间人在链路上伪造 DNS 应答」？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="DNSSEC%20%E8%AE%A9%E4%BC%AA%E9%80%A0%E7%9A%84%E7%AD%94%E6%A1%88%E9%AA%8C%E7%AD%BE%E5%A4%B1%E8%B4%A5%E8%A2%AB%E4%B8%A2%E5%BC%83%EF%BC%8C%E5%8A%A0%E5%AF%86%E9%9A%A7%E9%81%93%E8%AE%A9%E4%B8%AD%E9%97%B4%E4%BA%BA%E6%A0%B9%E6%9C%AC%E7%9C%8B%E4%B8%8D%E8%A7%81%E4%B9%9F%E6%8F%92%E4%B8%8D%E8%BF%9B%E6%9F%A5%E8%AF%A2%EF%BC%8C%E4%B8%A4%E6%9D%A1%E6%AD%A3%E5%A5%BD%E8%A1%A5%E4%B8%8A%20DNS%20%E6%97%A0%E8%AE%A4%E8%AF%81%E3%80%81%E6%97%A0%E5%8A%A0%E5%AF%86%E7%9A%84%E7%9F%AD%E6%9D%BF%E3%80%82">
+        <span class="k">A</span>
+        <span>DNSSEC 校验记录签名，外加 DoT/DoH 把查询放进加密隧道</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8D%A2%E4%B8%80%E5%8F%B0%E6%9B%B4%E5%8F%AF%E4%BF%A1%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%83%BD%E5%87%8F%E5%B0%91%E8%A2%AB%E6%81%B6%E6%84%8F%E8%A7%A3%E6%9E%90%E5%99%A8%E6%AC%BA%E9%AA%97%E7%9A%84%E6%A6%82%E7%8E%87%EF%BC%8C%E4%BD%86%E6%9F%A5%E8%AF%A2%E7%85%A7%E6%A0%B7%E6%98%AF%E6%98%8E%E6%96%87%20UDP%EF%BC%8C%E9%93%BE%E8%B7%AF%E4%B8%8A%E4%BB%8D%E5%8F%AF%E8%A2%AB%E6%8A%A2%E7%AD%94%E7%AF%A1%E6%94%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>把本机 DNS 改成 8.8.8.8</span>
+      </button><button class="opt" data-ok="0" data-why="TTL%20%E8%B6%8A%E9%95%BF%EF%BC%8C%E5%81%87%E8%AE%B0%E5%BD%95%E5%9C%A8%E7%BC%93%E5%AD%98%E9%87%8C%E6%B4%BB%E5%BE%97%E8%B6%8A%E4%B9%85%EF%BC%8C%E8%A2%AB%E6%8A%95%E6%AF%92%E5%90%8E%E7%9A%84%E5%BD%B1%E5%93%8D%E5%8F%8D%E8%80%8C%E6%9B%B4%E5%A4%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>把 TTL 从 300 改成 86400</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%AA%E9%80%A0%E5%BA%94%E7%AD%94%E5%92%8C%E5%9C%B0%E5%9D%80%E6%97%8F%E6%B2%A1%E5%85%B3%E7%B3%BB%EF%BC%8CAAAA%20%E5%92%8C%20A%20%E9%83%BD%E8%83%BD%E8%A2%AB%E4%BC%AA%E9%80%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>关掉 IPv6，只用 IPv4</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22dnssec%22%2C%22%2Bdnssec%22%5D" data-explain="%2Bdnssec%20%E4%BC%9A%E8%AE%A9%20dig%20%E5%9C%A8%E8%AF%B7%E6%B1%82%E9%87%8C%E5%B8%A6%E4%B8%8A%20DO%20%E4%BD%8D%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%9D%83%E5%A8%81%E4%BC%9A%E6%8A%8A%20RRSIG%EF%BC%88%E7%AD%BE%E5%90%8D%E8%AE%B0%E5%BD%95%EF%BC%89%E4%B8%80%E8%B5%B7%E8%BF%94%E5%9B%9E%EF%BC%8Cflags%20%E8%A1%8C%E9%87%8C%E4%B9%9F%E8%83%BD%E7%9C%8B%E5%88%B0%20ad%EF%BC%88authenticated%20data%EF%BC%8C%E5%B7%B2%E9%AA%8C%E8%AF%81%EF%BC%89%E3%80%82%E7%9C%8B%E5%88%B0%20ad%20%E8%AF%B4%E6%98%8E%E6%95%B4%E6%9D%A1%E9%93%BE%E4%B8%8A%E7%9A%84%E7%AD%BE%E5%90%8D%E9%83%BD%E9%AA%8C%E8%BF%87%E4%BA%86%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%A7%A3%E6%9E%90%E5%99%A8%E4%B8%8D%E6%94%AF%E6%8C%81%E6%88%96%E5%9F%9F%E5%90%8D%E6%B2%A1%E9%85%8D%20DNSSEC%EF%BC%8C%E5%B0%B1%E7%9C%8B%E4%B8%8D%E5%88%B0%20ad%E3%80%82%E6%B3%A8%E6%84%8F%EF%BC%9Aad%20%E5%8F%AA%E8%83%BD%E8%AF%B4%E6%98%8E%E3%80%8C%E8%BF%99%E4%B8%AA%E7%AD%94%E6%A1%88%E6%9C%89%E7%AD%BE%E5%90%8D%E4%B8%94%E9%AA%8C%E7%AD%BE%E9%80%9A%E8%BF%87%E3%80%8D%EF%BC%8C%E4%B8%8D%E8%83%BD%E8%AF%B4%E6%98%8E%E3%80%8C%E8%BF%99%E5%8F%B0%E8%A7%A3%E6%9E%90%E5%99%A8%E5%8F%AF%E4%BF%A1%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在 dig 的应答里看到 DNSSEC 相关字段和 AD（已验签）标志。补全参数。</div>
+  <pre class="ex-code"><code>dig +____ example.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>五个字母，就是这套签名机制的名字，前面带加号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="nslookup%20%E7%9A%84%E5%8F%82%E6%95%B0%E9%A1%BA%E5%BA%8F%E6%98%AF%E3%80%8C%E5%90%8D%E5%AD%97%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%8D%EF%BC%8C%E5%86%99%E6%88%90%20nslookup%208.8.8.8%20www.example.com%20%E7%AD%89%E4%BA%8E%E3%80%8C%E5%8E%BB%E9%97%AE%20www.example.com%20%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%EF%BC%9A8.8.8.8%20%E6%98%AF%E4%BB%80%E4%B9%88%E3%80%8D%EF%BC%8C%E5%BD%93%E7%84%B6%E6%9F%A5%E4%B8%8D%E5%88%B0%EF%BC%8C%E8%BF%98%E4%BC%9A%E5%9B%A0%E4%B8%BA%E8%A7%A3%E6%9E%90%20www.example.com%20%E8%80%8C%E7%BB%95%E5%9B%9E%E5%8E%BB%E3%80%82dig%20%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%20%40%E6%9C%8D%E5%8A%A1%E5%99%A8%20%E5%90%8D%E5%AD%97%EF%BC%8C%40%20%E5%90%8E%E9%9D%A2%E5%BF%85%E9%A1%BB%E7%B4%A7%E8%B7%9F%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%89%8D%E8%A1%A8%E7%A4%BA%E3%80%8C%E9%97%AE%E8%BF%99%E5%8F%B0%E3%80%8D%E3%80%82%E5%AF%B9%E6%AF%94%E6%B3%95%E6%9C%AC%E8%BA%AB%E5%BE%88%E5%A5%BD%E7%94%A8%EF%BC%9A%E4%B8%A4%E4%B8%AA%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%BB%99%E5%87%BA%E4%B8%8D%E5%90%8C%E7%9A%84%E7%AD%94%E6%A1%88%EF%BC%8C%E5%B0%B1%E6%89%BE%E5%88%B0%E8%A2%AB%E5%8A%A8%E8%BF%87%E7%9A%84%E9%82%A3%E4%B8%80%E6%AE%B5%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">怀疑本机解析被劫持，想用公共 DNS 做对比，写成下面这条，结果报错说查不到。改好它。</div>
+  <pre class="ex-code"><code>nslookup 8.8.8.8 www.example.com</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dig @8.8.8.8 www.example.com</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BA%8B%E5%8A%A1%20ID%20%E6%9C%AC%E8%AF%A5%E7%94%B1%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%9A%8F%E6%9C%BA%E6%8C%91%E3%80%81%E5%8F%AA%E6%9C%89%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%83%BD%E5%AF%B9%E4%B8%8A%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%AF%B9%E5%BE%97%E4%B8%8A%E7%9A%84%E5%BA%94%E7%AD%94%E5%90%8C%E6%97%B6%E5%87%BA%E7%8E%B0%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%89%E4%BA%BA%E5%9C%A8%E9%93%BE%E8%B7%AF%E4%B8%AD%E9%97%B4%E5%90%AC%E4%BA%86%E6%9F%A5%E8%AF%A2%E5%86%8D%E6%8A%A2%E7%AD%94%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%EF%BC%9A%E9%99%90%E5%AE%9A%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%BD%91%E5%A4%8D%E7%8E%B0%E3%80%81%E7%95%99%E4%B8%8B%E8%AF%81%E6%8D%AE%EF%BC%88%E5%8C%85%E5%92%8C%20dig%20%E5%AF%B9%E6%AF%94%E7%BB%93%E6%9E%9C%EF%BC%89%E3%80%81%E4%BA%A4%E7%BB%99%E6%9C%89%E6%9D%83%E9%99%90%E7%9A%84%E4%BA%BA%E5%A4%84%E7%BD%AE%EF%BC%9B%E9%A1%BA%E6%89%8B%E5%81%9A%E7%9A%84%E5%8A%A0%E5%9B%BA%E6%98%AF%E5%90%AF%E7%94%A8%20DNSSEC%20%E6%A0%A1%E9%AA%8C%E3%80%81%E6%8A%8A%E8%A7%A3%E6%9E%90%E5%99%A8%E6%8D%A2%E6%88%90%E6%94%AF%E6%8C%81%20DoT%2FDoH%20%E7%9A%84%E5%8F%AF%E4%BF%A1%E6%9C%8D%E5%8A%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在自己的实验环境抓包，看到同一个事务 ID（34567）先后来了两条应答，一条来自 192.168.1.1，一条来自一个陌生 IP，而且陌生的那条先到。这说明什么、该怎么做？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%90%8C%E4%B8%80%20ID%20%E4%B8%A4%E6%9D%A1%E5%BA%94%E7%AD%94%E8%AF%B4%E6%98%8E%E6%9C%89%E4%BA%BA%E5%9C%A8%E4%BC%AA%E9%80%A0%EF%BC%9B%E6%8A%93%E5%8C%85%E6%B6%89%E5%8F%8A%E4%BB%96%E4%BA%BA%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%9C%A8%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E5%86%85%EF%BC%8C%E5%A4%84%E7%90%86%E7%BB%93%E8%AE%BA%E8%A6%81%E4%BA%A4%E7%BB%99%E6%9C%89%E6%9D%83%E5%A4%84%E7%BD%AE%E7%9A%84%E4%BA%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>这是投毒/抢答的典型特征；只在自己的实验网继续复现分析，把现象和证据报告给网络管理员，不在生产网随意抓别人的包</span>
+      </button><button class="opt" data-ok="0" data-why="DNS%20%E7%9A%84%E4%B8%80%E6%AC%A1%E6%9F%A5%E8%AF%A2%E5%8F%AA%E8%AF%A5%E6%9C%89%E4%B8%80%E4%B8%AA%E5%BA%94%E7%AD%94%E6%9D%A5%E6%BA%90%EF%BC%9B%E5%A4%9A%E5%87%BA%E6%9D%A5%E4%B8%94%20ID%20%E7%9B%B8%E5%90%8C%E7%9A%84%E5%BA%94%E7%AD%94%E4%B8%8D%E6%98%AF%E5%A4%87%E4%BB%BD%EF%BC%8C%E6%98%AF%E4%BC%AA%E9%80%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>网络有冗余，两条应答是正常的备份服务器在同步</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E6%9D%A5%E8%B7%AF%E4%B8%8D%E6%98%8E%E7%9A%84%E5%9C%B0%E5%9D%80%E5%86%99%E8%BF%9B%20hosts%20%E7%AD%89%E4%BA%8E%E4%B8%BB%E5%8A%A8%E6%8E%A5%E5%8F%97%E5%8A%AB%E6%8C%81%EF%BC%8C%E4%B9%9F%E4%BC%9A%E6%B1%A1%E6%9F%93%E5%90%8E%E7%BB%AD%E6%89%80%E6%9C%89%E6%B5%8B%E8%AF%95%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>把这条陌生 IP 的应答手动加进 hosts，测试一下能不能加速</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E6%8E%88%E6%9D%83%E5%B0%B1%E6%8A%93%E5%85%A8%E7%BD%91%E6%B5%81%E9%87%8F%E4%BC%9A%E4%BE%B5%E7%8A%AF%E5%90%8C%E4%BA%8B%E9%9A%90%E7%A7%81%EF%BC%8C%E5%8D%B3%E4%BD%BF%E7%9B%AE%E7%9A%84%E6%98%AF%E6%8E%92%E6%9F%A5%EF%BC%8C%E4%B9%9F%E5%B1%9E%E4%BA%8E%E8%B6%8A%E7%95%8C%E6%93%8D%E4%BD%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>立刻在公司全网抓包，把所有同事的 DNS 查询都录下来分析</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>解析故障排查：NXDOMAIN、SERVFAIL、超时各说明什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>dig nosuchhost.example.com +short | wc -l
+dig nosuchhost.example.com | grep 'status:'
+dig www.example.com @192.0.2.1 +time=2 +tries=1
+dig www.example.com @192.0.2.1 +time=2 +tries=1 2&gt;&amp;1 | tail -2</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>0
+;; -&gt;&gt;HEADER&lt;&lt;- opcode: QUERY, status: NXDOMAIN, id: 51234
+;; communications error to 192.0.2.1#53: timed out
+;; no servers could be reached</code></div>
+  </div></div>
+  
+  <p class="prose">上面几节讲了「正常」和「被攻击」，这一节讲最常见的「坏了」。DNS 的失败其实只有三种面貌，认清它们，排查速度会快十倍。第一种 NXDOMAIN：这个名字不存在（status: NXDOMAIN）。第二种 SERVFAIL：服务器处理出错了（status: SERVFAIL），常见于权威配错、DNSSEC 验签失败、上游全部超时。第三种是压根没回应：dig 打印 ;; communications error ... timed out 和 ;; no servers could be reached，说明包发出去没人理，或者到不了。</p>
+    <p class="prose">三种面貌对应三种完全不同的原因。NXDOMAIN 是「名字错了」——先怀疑拼写、多打了空格、漏了字母，或者记录没保存、没发布到权威。SERVFAIL 是「服务器有答案但给不出来」——先怀疑权威的 NS 配错、区域文件语法错、DNSSEC 签名过期。超时是「网络或端口的问题」——先怀疑本机没网、53 端口被防火墙挡、指定的服务器不存在。用错方向就会白忙：NXDOMAIN 去重启网卡，超时去后台反复加记录，都是浪费时间。</p>
+    <p class="prose">排查有一份固定顺序，越靠前越便宜：① 确认名字本身（dig +short，看有没有打错、有没有多一个点或多个空格）；② 确认在问谁（cat /etc/resolv.conf，dig 输出的 ;; SERVER: 那行是谁）；③ 换一台服务器对比（dig @8.8.8.8）；④ 直接问权威（dig @权威 +norecurse）；⑤ 从根追一遍（dig +trace），看哪一级断；⑥ 才轮到查缓存 TTL、端口、防火墙。</p>
+    <p class="prose">特别说两个工具细节。+short 适合「只要值」，但它会把 status 一起吞掉，所以排查失败原因时绝不能用它——你必须看到 header 里的 status。+tcp 是把查询从 UDP 改成 TCP（有些网络会丢弃超过 512 字节的 UDP DNS 应答，或干脆封 UDP 53），出了「查询时好时坏、大答案拿不到」的现象时值得一试。用 +time=2 +tries=1 能把「等 5 秒 × 重试 3 次」压缩到 2 秒，快速判断「到底通不通」。</p>
+    <p class="prose">本机侧的检查也别漏：ss -lunp | grep :53 看本机有没有解析服务在听（改过 systemd-resolved 或自建 dnsmasq 的机器经常这里出问题）；resolvectl status 看 systemd-resolved 实际在用哪些服务器（它可能和 /etc/resolv.conf 不一致）；nft list ruleset 或 iptables -L -n -v 看出站 53 有没有被挡。这些都只读，先看清楚再动手。</p>
+    <p class="prose">最后把「改了记录但不生效」的完整判定流程串起来，这也是本篇实验的目标：先 dig @权威 看权威是不是新值（不是 → 后台没发布成功或 NS 指错）；再 dig（走缓存）看是不是旧值（是 → 缓存没过期，看 TTL 还剩多少）；再 dig +trace 看链路上有没有别的东西插话；最后才用到清缓存（自己的机器：sudo resolvectl flush-caches；自己管的 BIND：sudo rndc flush）和等 TTL。清缓存只能清你有权限的那一层，别人家的缓存你清不到——所以专业做法是变更前预降 TTL。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>NXDOMAIN = 名字不存在，SERVFAIL = 服务器处理失败，超时/no servers could be reached = 包没人应答或到不了</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>排查顺序：名字拼写 → 在问谁 → 换公共 DNS 对比 → 直接问权威 → +trace 找断点 → 才查缓存与端口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>+short 会吞掉 status，排查失败原因时必须看完整 header</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>+tcp 应对大应答和 UDP 53 被挡；+time=2 +tries=1 快速判断连通性</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>清缓存只能清自己有权限的那一层，跨不过别人的解析器，所以变更前预降 TTL 才是正解</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="0" data-explain="%E5%90%8D%E5%AD%97%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%97%B6%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%BF%94%E5%9B%9E%20status%3A%20NXDOMAIN%EF%BC%8CANSWER%20%E6%AE%B5%E4%B8%BA%E7%A9%BA%EF%BC%8C%2Bshort%20%E5%8F%AA%E6%89%93%E7%AD%94%E6%A1%88%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%80%E8%A1%8C%E4%B9%9F%E4%B8%8D%E8%BE%93%E5%87%BA%EF%BC%8Cwc%20-l%20%E5%BE%97%E5%88%B0%200%E3%80%82%E6%B3%A8%E6%84%8F%E3%80%8C0%20%E8%A1%8C%E3%80%8D%E4%B8%8D%E7%AD%89%E4%BA%8E%E3%80%8C%E5%91%BD%E4%BB%A4%E5%A4%B1%E8%B4%A5%E3%80%8D%EF%BC%9A%E9%80%80%E5%87%BA%E7%A0%81%E7%85%A7%E6%A0%B7%E6%98%AF%200%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B2%A1%E5%86%85%E5%AE%B9%E3%80%82%E5%88%A4%E6%96%AD%E5%88%B0%E5%BA%95%E6%98%AF%E5%93%AA%E4%B8%AA%E5%A4%B1%E8%B4%A5%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%8E%BB%E6%8E%89%20%2Bshort%20%E7%9C%8B%20header%20%E9%87%8C%E7%9A%84%20status%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%B8%A9%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">查一个根本不存在的名字，用 +short 只要值。它会打印几行？</div>
+  <pre class="ex-code"><code>dig nosuchhost.example.com +short | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>NXDOMAIN 的应答里 ANSWER 段是空的，+short 就没有东西可打印。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%85%88%E6%89%93%E5%8D%B0%20%3B%3B%20communications%20error%20to%20192.0.2.1%2353%3A%20timed%20out%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E6%98%AF%20%3B%3B%20no%20servers%20could%20be%20reached" data-explain="%E8%BF%99%E4%B8%A4%E7%A7%8D%E5%A4%B1%E8%B4%A5%E8%A6%81%E5%88%86%E6%B8%85%EF%BC%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%98%8E%E7%A1%AE%E5%9B%9E%E7%AD%94%E3%80%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%8D%E6%89%8D%E6%9C%89%20status%3A%20NXDOMAIN%EF%BC%9B%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%80%E5%8F%A5%E8%AF%9D%E9%83%BD%E4%B8%8D%E5%9B%9E%EF%BC%8Cdig%20%E5%8F%AA%E8%83%BD%E6%8A%A5%20communications%20error%20%E5%92%8C%20no%20servers%20could%20be%20reached%E3%80%82%E5%90%8E%E8%80%85%E8%AF%B4%E6%98%8E%E9%97%AE%E9%A2%98%E5%9C%A8%E7%BD%91%E7%BB%9C%E6%88%96%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%9C%AC%E8%BA%AB%EF%BC%88%E5%9C%B0%E5%9D%80%E5%86%99%E9%94%99%E3%80%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%85%B3%E6%9C%BA%E3%80%8153%20%E8%A2%AB%E9%98%B2%E7%81%AB%E5%A2%99%E6%8C%A1%EF%BC%89%EF%BC%8C%E8%B7%9F%E8%AE%B0%E5%BD%95%E5%86%85%E5%AE%B9%E4%B8%80%E7%82%B9%E5%85%B3%E7%B3%BB%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82%E5%8A%A0%E4%B8%8A%20%2Btime%3D2%20%2Btries%3D1%20%E8%83%BD%E8%AE%A9%E5%88%A4%E6%96%AD%E5%9C%A8%E4%B8%80%E4%B8%A4%E7%A7%92%E5%86%85%E5%87%BA%E7%BB%93%E6%9E%9C%EF%BC%8C%E4%B8%8D%E5%BF%85%E7%AD%89%E9%BB%98%E8%AE%A4%E7%9A%84%205%20%E7%A7%92%20%C3%97%203%20%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.0.2.1 是一个没人应答的测试地址。把超时压到 2 秒、只试一次，dig 最后会打印什么？</div>
+  <pre class="ex-code"><code>dig www.example.com @192.0.2.1 +time=2 +tries=1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>包发出去了没人理是「超时」，不是「名字不存在」，所以不会有 status: NXDOMAIN。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%BC%A0%E8%A1%A8%E8%AE%B0%E4%BD%8F%EF%BC%9ANOERROR%20%E5%B8%A6%E7%AD%94%E6%A1%88%20%3D%20%E6%88%90%E5%8A%9F%EF%BC%9BNOERROR%20%E7%AD%94%E6%A1%88%E4%B8%BA%E7%A9%BA%20%3D%20%E5%90%8D%E5%AD%97%E5%AD%98%E5%9C%A8%E4%BD%86%E6%B2%A1%E8%BF%99%E7%A7%8D%E8%AE%B0%E5%BD%95%EF%BC%88%E6%AF%94%E5%A6%82%E6%B2%A1%E6%9C%89%20AAAA%EF%BC%89%EF%BC%9BNXDOMAIN%20%3D%20%E5%90%8D%E5%AD%97%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%9BSERVFAIL%20%3D%20%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%A4%84%E7%90%86%E5%A4%B1%E8%B4%A5%EF%BC%9B%E8%B6%85%E6%97%B6%20%3D%20%E6%B2%A1%E4%BA%BA%E5%BA%94%E7%AD%94%E3%80%82SERVFAIL%20%E6%9C%80%E9%9C%80%E8%A6%81%E5%BE%80%E4%B8%8A%E6%B8%B8%E6%9F%A5%EF%BC%9Adig%20%40%E6%9D%83%E5%A8%81%20%E7%9C%8B%E6%9D%83%E5%A8%81%E6%80%8E%E4%B9%88%E7%AD%94%EF%BC%8Cdig%20%2Btrace%20%E7%9C%8B%E5%93%AA%E4%B8%80%E7%BA%A7%E5%BC%80%E5%A7%8B%E5%A4%B1%E8%B4%A5%EF%BC%8Cdig%20%2Bdnssec%20%E7%9C%8B%E6%98%AF%E4%B8%8D%E6%98%AF%E7%AD%BE%E5%90%8D%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">dig 报 status: SERVFAIL。这跟 NXDOMAIN 有什么区别？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="SERVFAIL%20%E8%A1%A8%E7%A4%BA%E3%80%8C%E8%BF%99%E6%9D%A1%E8%B7%AF%E6%88%91%E8%B5%B0%E4%B8%8D%E9%80%9A%E3%80%8D%EF%BC%8C%E5%B8%B8%E5%B8%B8%E6%98%AF%E6%9D%83%E5%A8%81%E9%85%8D%E9%94%99%E3%80%81%E5%8C%BA%E5%9F%9F%E6%96%87%E4%BB%B6%E5%9D%8F%E3%80%81%E9%AA%8C%E7%AD%BE%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%B7%9F%E5%90%8D%E5%AD%97%E5%AD%98%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>SERVFAIL 是服务器处理时出错或拿不到可靠答案，名字可能完全正常，先查权威配置和 DNSSEC 签名</span>
+      </button><button class="opt" data-ok="0" data-why="NXDOMAIN%20%E6%98%AF%E6%98%8E%E7%A1%AE%E7%9A%84%E3%80%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%8D%EF%BC%8CSERVFAIL%20%E6%98%AF%E3%80%8C%E6%88%91%E6%B2%A1%E6%B3%95%E7%BB%99%E5%87%BA%E7%AD%94%E6%A1%88%E3%80%8D%EF%BC%8C%E5%89%8D%E8%80%85%E6%9F%A5%E5%90%8D%E5%AD%97%E3%80%81%E5%90%8E%E8%80%85%E6%9F%A5%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>两者一样，都是名字不存在</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E7%BB%9C%E6%96%AD%E6%8E%89%E7%9A%84%E8%A1%A8%E7%8E%B0%E6%98%AF%E8%B6%85%E6%97%B6%E5%92%8C%20no%20servers%20could%20be%20reached%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%BA%E4%BC%9A%E5%9B%9E%E4%BD%A0%20SERVFAIL%E3%80%82">
+        <span class="k">C</span>
+        <span>SERVFAIL 表示客户端网络断了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%8A%B6%E6%80%81%E7%A0%81%E5%92%8C%E5%9C%B0%E5%9D%80%E6%97%8F%E6%97%A0%E5%85%B3%EF%BC%8CA%20%E5%92%8C%20AAAA%20%E6%9F%A5%E8%AF%A2%E9%83%BD%E5%8F%AF%E8%83%BD%E8%BF%94%E5%9B%9E%20SERVFAIL%E3%80%82">
+        <span class="k">D</span>
+        <span>SERVFAIL 只出现在 IPv6 查询里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%AE%9A%E6%96%B9%E5%90%91%EF%BC%9Adig%20%40%E6%9D%83%E5%A8%81%20www.example.com%20%2Bnorecurse%20%E7%9C%8B%E6%9D%83%E5%A8%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E5%80%BC%EF%BC%9Bdig%20%2Bnoall%20%2Banswer%20www.example.com%20%E7%9C%8B%E8%B5%B0%E7%BC%93%E5%AD%98%E6%8B%BF%E5%88%B0%E7%9A%84%E5%80%BC%E5%92%8C%E5%89%A9%E4%BD%99%20TTL%E3%80%82%E6%9D%83%E5%A8%81%E6%97%A7%20%E2%86%92%20%E6%9F%A5%E5%90%8E%E5%8F%B0%E5%8F%91%E5%B8%83%E7%8A%B6%E6%80%81%E4%B8%8E%20NS%EF%BC%9B%E6%9D%83%E5%A8%81%E6%96%B0%E3%80%81%E7%BC%93%E5%AD%98%E6%97%A7%20%E2%86%92%20%E5%B0%B1%E6%98%AF%E7%BC%93%E5%AD%98%E6%B2%A1%E5%88%B0%E6%9C%9F%EF%BC%8C%E6%8A%A5%E4%B8%80%E4%B8%8B%E3%80%8C%E8%BF%98%E9%9C%80%E7%AD%89%20N%20%E7%A7%92%E3%80%8D%E5%8D%B3%E5%8F%AF%EF%BC%8C%E5%BF%85%E8%A6%81%E6%97%B6%E6%B8%85%E8%87%AA%E5%B7%B1%E6%9C%89%E6%9D%83%E9%99%90%E7%9A%84%E7%BC%93%E5%AD%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">你在后台改了 A 记录，一小时过去了用户还访问到旧 IP。按本课的判定流程，第一步该做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E4%B8%80%E6%AD%A5%E5%B0%B1%E6%8A%8A%E3%80%8C%E5%90%8E%E5%8F%B0%E6%B2%A1%E5%8F%91%E5%B8%83%E6%88%90%E5%8A%9F%E3%80%8D%E5%92%8C%E3%80%8C%E7%BC%93%E5%AD%98%E6%B2%A1%E8%BF%87%E6%9C%9F%E3%80%8D%E5%88%86%E5%BC%80%E4%BA%86%EF%BC%8C%E4%B8%A4%E7%A7%8D%E6%83%85%E5%86%B5%E5%A4%84%E7%BD%AE%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%8C%E5%85%88%E5%88%86%E5%AF%B9%E6%96%B9%E5%90%91%E6%9C%80%E7%9C%81%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>直接问权威拿到的是新值还是旧值，同时看缓存那边返回的 TTL 还剩多少</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%98%E6%B2%A1%E7%A1%AE%E8%AE%A4%E6%98%AF%E7%BC%93%E5%AD%98%E9%97%AE%E9%A2%98%E5%B0%B1%E5%8E%BB%E6%B8%85%EF%BC%8C%E5%B1%9E%E4%BA%8E%E7%8C%9C%EF%BC%9B%E8%80%8C%E4%B8%94%E8%BF%90%E8%90%A5%E5%95%86%E7%9A%84%E7%BC%93%E5%AD%98%E4%BD%A0%E6%A0%B9%E6%9C%AC%E6%B8%85%E4%B8%8D%E5%88%B0%EF%BC%8C%E6%B8%85%E4%BA%86%E4%B9%9F%E6%B2%A1%E7%94%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>先把全公司的 DNS 缓存清一遍</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A6%82%E6%9E%9C%E6%9D%83%E5%A8%81%E5%B7%B2%E7%BB%8F%E6%98%AF%E6%96%B0%E5%80%BC%EF%BC%8C%E9%87%8D%E5%8A%A0%E5%8F%AA%E4%BC%9A%E5%88%B6%E9%80%A0%E6%96%B0%E7%9A%84%20TTL%20%E5%92%8C%E6%96%B0%E7%9A%84%E7%AD%89%E5%BE%85%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%9D%83%E5%A8%81%E8%BF%98%E6%98%AF%E6%97%A7%E5%80%BC%EF%BC%8C%E8%A6%81%E5%85%88%E6%9F%A5%20NS%20%E5%92%8C%E6%89%A7%E8%A1%8C%E5%8F%91%E5%B8%83%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E9%87%8D%E5%8A%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>删掉记录重新加一遍</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%87%8D%E5%90%AF%E8%83%BD%E6%B8%85%E6%8E%89%E6%9C%AC%E6%9C%BA%E7%BC%93%E5%AD%98%EF%BC%8C%E4%BD%86%E7%94%A8%E6%88%B7%E5%8F%AF%E8%83%BD%E5%90%8C%E6%97%B6%E8%BF%9E%E6%8E%A5%E7%9D%80%E4%B8%9A%E5%8A%A1%E7%B3%BB%E7%BB%9F%EF%BC%8C%E4%BB%A3%E4%BB%B7%E5%A4%A7%E4%B8%94%E4%B8%8D%E8%83%BD%E8%AF%81%E6%98%8E%E4%BB%BB%E4%BD%95%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>直接重启用户电脑</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22time%22%2C%22%2Btime%22%5D" data-explain="%2Btime%3D2%20%E6%8A%8A%E5%8D%95%E6%AC%A1%E6%9F%A5%E8%AF%A2%E7%9A%84%E8%B6%85%E6%97%B6%E8%AE%BE%E4%B8%BA%202%20%E7%A7%92%EF%BC%8C%2Btries%3D1%20%E8%A1%A8%E7%A4%BA%E5%8F%AA%E8%AF%95%E4%B8%80%E6%AC%A1%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%9C%80%E5%9D%8F%E6%83%85%E5%86%B5%202%20%E7%A7%92%E5%B0%B1%E6%9C%89%E7%BB%93%E8%AE%BA%E3%80%82%E9%BB%98%E8%AE%A4%E5%80%BC%E6%98%AF%E6%AF%8F%E6%AC%A1%205%20%E7%A7%92%E3%80%81%E9%87%8D%E8%AF%95%203%20%E6%AC%A1%EF%BC%8C%E9%81%87%E5%88%B0%E4%B8%8D%E9%80%9A%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A6%81%E7%AD%89%E5%8D%81%E5%87%A0%E7%A7%92%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%97%B6%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%AD%89%E8%BF%87%E5%8E%BB%E9%9D%9E%E5%B8%B8%E6%B5%AA%E8%B4%B9%E6%97%B6%E9%97%B4%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E4%B8%AA%E5%8F%82%E6%95%B0%E5%8F%AA%E5%BD%B1%E5%93%8D%20dig%20%E8%87%AA%E5%B7%B1%E7%AD%89%E5%A4%9A%E4%B9%85%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E9%82%A3%E4%B8%AA%E4%B8%8D%E9%80%9A%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%98%E5%BE%97%E6%9B%B4%E9%80%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">排查时不想等默认的 5 秒。补全参数，把单次超时改成 2 秒。</div>
+  <pre class="ex-code"><code>dig +____=2 +tries=1 www.example.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>timeout 的前四个字母，前面带加号、后面用等号跟秒数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="dig%20%E6%89%93%E5%8D%B0%E7%9A%84%E6%98%AF%E5%B0%8F%E5%86%99%E7%9A%84%20status%3A%EF%BC%88%E4%BE%8B%E5%A6%82%20%3B%3B%20-%3E%3EHEADER%3C%3C-%20opcode%3A%20QUERY%2C%20status%3A%20NOERROR%2C%20id%3A%2020481%EF%BC%89%EF%BC%8C%E8%80%8C%20grep%20%E9%BB%98%E8%AE%A4%E5%8C%BA%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8C%E6%89%80%E4%BB%A5%20'STATUS'%20%E4%B8%80%E4%B8%AA%E5%A4%A7%E5%86%99%E5%AD%97%E6%AF%8D%E9%83%BD%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%BE%93%E5%87%BA%E7%A9%BA%E7%99%BD%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E3%80%8C%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E5%8F%91%E7%94%9F%E3%80%8D%E3%80%82%E5%8A%A0%20-i%EF%BC%88%E5%BF%BD%E7%95%A5%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%89%E6%88%96%E8%80%85%E7%9B%B4%E6%8E%A5%E5%86%99%20'status'%20%E9%83%BD%E8%83%BD%E5%8C%B9%E9%85%8D%E3%80%82%E8%BF%99%E7%B1%BB%E3%80%8C%E5%91%BD%E4%BB%A4%E6%B2%A1%E9%94%99%E3%80%81%E7%BB%93%E6%9E%9C%E7%A9%BA%E7%99%BD%E3%80%8D%E7%9A%84%E5%9D%91%EF%BC%8C%E5%9C%A8%E6%8E%92%E6%9F%A5%E6%97%B6%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E8%AF%AF%E5%88%A4%E6%88%90%E6%95%85%E9%9A%9C%EF%BC%8C%E5%85%88%E7%A1%AE%E8%AE%A4%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E6%9C%AC%E8%BA%AB%E5%AF%B9%E4%B8%8D%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">小周想确认解析状态，写了下面这条，结果什么都没有输出。改成能看到状态码的写法。</div>
+  <pre class="ex-code"><code>dig www.example.com | grep 'STATUS'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dig www.example.com | grep -i 'status'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E9%93%BE%E6%98%AF%20DNS%20%E7%9A%84%E9%AA%A8%E6%9E%B6%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%8E%92%E6%9F%A5%E7%9A%84%E5%9D%90%E6%A0%87%E7%B3%BB%EF%BC%9A%E4%BB%BB%E4%BD%95%E4%B8%80%E6%AC%A1%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%EF%BC%8C%E9%83%BD%E5%8F%AF%E4%BB%A5%E5%AE%9A%E4%BD%8D%E5%88%B0%E3%80%8C%E5%93%AA%E4%B8%80%E6%AE%B5%E3%80%8D%E5%87%BA%E9%97%AE%E9%A2%98%E3%80%82%E7%94%A8%20dig%20%2Btrace%20%E8%B5%B0%E4%B8%80%E9%81%8D%EF%BC%8C%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%E6%AF%8F%E4%B8%80%E7%BA%A7%E7%9A%84%E5%AE%9E%E9%99%85%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%90%8D%E5%AD%97%E5%92%8C%20IP%EF%BC%8C%E6%AF%94%E8%87%AA%E5%B7%B1%E8%83%8C%E4%B8%8B%E6%9D%A5%E6%9B%B4%E6%9C%89%E8%AF%B4%E6%9C%8D%E5%8A%9B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一次完整解析的路径排出来，哪一条是正确的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%88%E7%94%B1%E6%9C%AC%E6%9C%BA%E6%8A%8A%E9%97%AE%E9%A2%98%E4%BA%A4%E7%BB%99%E9%80%92%E5%BD%92%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%8C%E5%86%8D%E7%94%B1%E5%AE%83%E4%BB%8E%E6%A0%B9%E5%BE%80%E4%B8%8B%E8%BF%AD%E4%BB%A3%E4%B8%89%E7%BA%A7%EF%BC%8C%E6%9C%80%E5%90%8E%E6%9D%83%E5%A8%81%E7%BB%99%E7%AD%94%E6%A1%88%EF%BC%8C%E9%A1%BA%E5%BA%8F%E5%92%8C%E6%AF%8F%E7%BA%A7%E8%81%8C%E8%B4%A3%E9%83%BD%E5%AF%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>本机存根解析器 → 递归解析器 → 根服务器 → com 顶级域服务器 → example.com 的权威服务器</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%B9%E5%8F%AA%E5%91%8A%E8%AF%89%E4%BD%A0%E9%A1%B6%E7%BA%A7%E5%9F%9F%E5%9C%A8%E5%93%AA%EF%BC%8C%E6%B2%A1%E6%9C%89%E9%A1%B6%E7%BA%A7%E5%9F%9F%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%B0%B1%E6%89%BE%E4%B8%8D%E5%88%B0%20example.com%20%E7%9A%84%E6%9D%83%E5%A8%81%EF%BC%8C%E8%BF%99%E4%B8%80%E7%BA%A7%E7%9C%81%E4%B8%8D%E6%8E%89%E3%80%82">
+        <span class="k">B</span>
+        <span>本机 → 根服务器 → 权威服务器（跳过顶级域）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%EF%BC%9A%E4%BD%A0%E4%B8%8D%E7%9F%A5%E9%81%93%E6%9D%83%E5%A8%81%E6%98%AF%E8%B0%81%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%8C%E5%8F%AA%E8%83%BD%E5%85%88%E4%BB%8E%E6%A0%B9%E9%97%AE%E8%B5%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>本机 → 权威服务器 → 根服务器</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8A%8A%E5%90%8D%E5%AD%97%E4%BA%A4%E7%BB%99%E7%B3%BB%E7%BB%9F%E7%9A%84%E8%A7%A3%E6%9E%90%E6%8E%A5%E5%8F%A3%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%B7%B1%E6%8B%BC%20DNS%20%E6%8A%A5%E6%96%87%E8%B7%91%E9%93%BE%E8%B7%AF%EF%BC%9B%E8%83%BD%E8%87%AA%E5%B7%B1%E6%8C%87%E5%AE%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E5%8F%AA%E6%9C%89%20DoH%20%E6%A8%A1%E5%BC%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>浏览器 → 根服务器 → 顶级域 → 权威（浏览器自己跑完整个链路）</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%E4%B8%80%E6%AE%B5%20Received%20%E6%9D%A5%E8%87%AA%E6%9C%AC%E6%9C%BA%E9%85%8D%E7%BD%AE%E7%9A%84%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%88%E4%BE%8B%E5%A6%82%20192.168.1.1%2353%EF%BC%89%EF%BC%8C%E5%9B%A0%E4%B8%BA%20dig%20%E8%A6%81%E5%85%88%E5%90%91%E5%AE%83%E9%97%AE%E5%88%B0%E6%A0%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E5%90%8D%E5%8D%95%EF%BC%8C%E7%84%B6%E5%90%8E%E6%89%8D%E5%BC%80%E5%A7%8B%E7%9B%B4%E6%8E%A5%E9%97%AE%E6%A0%B9" data-explain="%E8%BF%99%E6%98%AF%20%2Btrace%20%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%BD%E7%95%A5%E7%9A%84%E7%BB%86%E8%8A%82%EF%BC%9A%E7%AC%AC%E4%B8%80%E8%B7%B3%E4%BB%8D%E7%84%B6%E6%98%AF%E6%9C%AC%E6%9C%BA%E9%85%8D%E7%BD%AE%E7%9A%84%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%8C%E4%BD%86%E5%8F%AA%E7%94%A8%E6%9D%A5%E5%8F%96%E6%A0%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%20NS%20%E5%90%8D%E5%8D%95%EF%BC%88%E9%80%9A%E5%B8%B8%E6%9D%A5%E8%87%AA%E5%AE%83%E7%9A%84%E7%BC%93%E5%AD%98%EF%BC%89%EF%BC%8C%E4%B9%8B%E5%90%8E%20dig%20%E5%B0%B1%E8%87%AA%E5%B7%B1%E7%9B%B4%E6%8E%A5%E5%8E%BB%E9%97%AE%E6%A0%B9%E3%80%81%E9%A1%B6%E7%BA%A7%E5%9F%9F%E3%80%81%E6%9D%83%E5%A8%81%E4%BA%86%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%E7%AC%AC%E4%B8%80%E6%AE%B5%E6%98%AF%E6%9C%AC%E6%9C%BA%E8%A7%A3%E6%9E%90%E5%99%A8%E5%B9%B6%E4%B8%8D%E6%98%AF%E5%87%BA%E9%94%99%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%A6%82%E6%9E%9C%E7%AC%AC%E4%B8%80%E6%AE%B5%E4%B9%8B%E5%90%8E%E7%9A%84%E6%A0%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%83%BD%E6%B2%A1%E5%9B%9E%E5%BA%94%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%AC%E6%9C%BA%E5%88%B0%2053%2FUDP%20%E7%9A%84%E5%87%BA%E7%AB%99%E8%A2%AB%E5%B0%81%E4%BA%86%EF%BC%8C%E9%82%A3%E6%97%B6%20%2Btrace%20%E7%9A%84%E7%BB%93%E6%9E%9C%E8%A6%81%E6%B3%A8%E6%98%8E%E7%8E%AF%E5%A2%83%E9%99%90%E5%88%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">dig +trace 输出的第一段 ;; Received 来自谁？为什么不是根服务器？</div>
+  <pre class="ex-code"><code>dig +trace www.example.com | head -3</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>+trace 也要从「根有哪 13 台服务器」这个信息出发，这份名单来自本机配置的解析器。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E5%9B%9B%E4%B8%AA%E5%AD%97%E6%AF%8D%E4%B8%80%E8%B5%B7%E8%AE%B0%E6%9C%80%E7%9C%81%E4%BA%8B%EF%BC%9Aqr%20%E6%98%AF%E5%BA%94%E7%AD%94%E3%80%81aa%20%E6%98%AF%E6%9D%83%E5%A8%81%E5%BA%94%E7%AD%94%E3%80%81rd%20%E6%98%AF%E8%AF%B7%E6%B1%82%E9%80%92%E5%BD%92%E3%80%81ra%20%E6%98%AF%E6%94%AF%E6%8C%81%E9%80%92%E5%BD%92%E3%80%82%E7%9C%8B%E5%88%B0%20aa%20%E8%AF%B4%E6%98%8E%E8%BF%99%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%B0%B1%E6%98%AF%E8%BF%99%E4%BB%BD%E8%AE%B0%E5%BD%95%E7%9A%84%E8%B4%9F%E8%B4%A3%E4%BA%BA%EF%BC%8C%E7%AD%94%E6%A1%88%E6%9C%80%E5%8F%AF%E4%BF%A1%EF%BC%9B%E7%9C%8B%E5%88%B0%E5%8F%AA%E6%9C%89%20ra%20%E6%B2%A1%E6%9C%89%20aa%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E6%98%AF%E7%BC%93%E5%AD%98%E8%BD%AC%E8%BF%B0%EF%BC%8C%E5%80%BC%E5%8F%AF%E8%83%BD%E6%AD%A3%E5%9C%A8%E8%BF%87%E6%9C%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">dig 输出的 flags 里，rd 和 ra 分别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="rd%20%E7%94%B1%E8%AF%B7%E6%B1%82%E6%96%B9%E8%AE%BE%E7%BD%AE%EF%BC%8Cra%20%E7%94%B1%E5%BA%94%E7%AD%94%E6%96%B9%E5%A3%B0%E6%98%8E%EF%BC%8C%E4%B8%A4%E8%80%85%E5%90%AB%E4%B9%89%E4%B8%8D%E5%90%8C%EF%BC%8C%2Bnorecurse%20%E5%85%B3%E6%8E%89%E7%9A%84%E6%AD%A3%E6%98%AF%20rd%E3%80%82">
+        <span class="k">A</span>
+        <span>rd 是我请求对方递归，ra 是对方支持递归</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%87%E6%9C%9F%E5%92%8C%E5%88%B7%E6%96%B0%E7%94%B1%20TTL%20%E5%86%B3%E5%AE%9A%EF%BC%8C%E8%B7%9F%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%A0%87%E5%BF%97%E4%BD%8D%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>rd 表示记录已过期，ra 表示记录已刷新</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%B1%E8%B4%A5%E4%BC%9A%E7%9B%B4%E6%8E%A5%E4%BD%93%E7%8E%B0%E5%9C%A8%20status%EF%BC%88SERVFAIL%2FNXDOMAIN%EF%BC%89%E5%92%8C%E8%B6%85%E6%97%B6%E4%BF%A1%E6%81%AF%E9%87%8C%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%BF%99%E4%B8%A4%E4%B8%AA%E4%BD%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>rd 表示递归失败，ra 表示已重试</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A1%A8%E7%A4%BA%E3%80%8C%E8%BF%99%E6%98%AF%E5%BA%94%E7%AD%94%E3%80%8D%E7%9A%84%E6%98%AF%20qr%20%E4%BD%8D%EF%BC%9B%E6%9D%83%E5%A8%81%E6%80%A7%E7%94%B1%20aa%EF%BC%88authoritative%20answer%EF%BC%89%E8%A1%A8%E7%A4%BA%EF%BC%8C%E4%B8%8D%E5%9C%A8%20rd%2Fra%20%E9%87%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>rd 表示这是一个应答，ra 表示这是权威应答</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2Bshort%22%2C%22short%22%5D" data-explain="%2Bshort%20%E6%8A%8A%E7%AD%94%E6%A1%88%E5%8E%8B%E6%88%90%E5%80%BC%E6%9C%AC%E8%BA%AB%EF%BC%8C%E4%B8%80%E8%A1%8C%E4%B8%80%E4%B8%AA%EF%BC%8C%E9%80%82%E5%90%88%E8%84%9A%E6%9C%AC%E9%87%8C%E5%8F%96%20IP%E3%80%82%E4%BD%86%E5%AE%83%E5%9C%A8%E6%8E%92%E6%9F%A5%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0%E6%97%B6%E6%98%AF%E9%99%B7%E9%98%B1%EF%BC%9Astatus%E3%80%81flags%E3%80%81SERVER%20%E5%85%A8%E9%83%BD%E8%A2%AB%E5%90%9E%E6%8E%89%EF%BC%8C%E3%80%8C%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%8D%E6%97%A2%E5%8F%AF%E8%83%BD%E6%98%AF%20NXDOMAIN%20%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E8%B6%85%E6%97%B6%E3%80%82%E7%BB%8F%E9%AA%8C%E6%B3%95%E5%88%99%E6%98%AF%E2%80%94%E2%80%94%E5%8F%96%E6%95%B0%E6%8D%AE%E7%94%A8%20%2Bshort%EF%BC%8C%E6%9F%A5%E6%95%85%E9%9A%9C%E7%94%A8%E5%AE%8C%E6%95%B4%E8%BE%93%E5%87%BA%E9%85%8D%20grep%20'status'%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只打印解析出来的 IP，不要一屏的调试信息。补全参数。</div>
+  <pre class="ex-code"><code>dig ____ @8.8.8.8 www.example.com</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>short 的意思是「简短」，前面带加号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E3%80%8C%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%9C%A8%E7%BC%A9%E5%B0%8F%E8%8C%83%E5%9B%B4%E3%80%8D%EF%BC%9A%E6%9D%83%E5%A8%81%E6%97%A7%E5%B0%B1%E6%98%AF%E5%8F%91%E5%B8%83%E9%97%AE%E9%A2%98%EF%BC%8C%E6%9D%83%E5%A8%81%E6%96%B0%E8%80%8C%E7%BC%93%E5%AD%98%E6%97%A7%E5%B0%B1%E6%98%AF%20TTL%20%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E6%96%B0%E4%BD%86%E5%8F%AA%E6%9C%89%E6%9F%90%E4%BA%9B%E4%BA%BA%E8%AE%BF%E9%97%AE%E5%88%B0%E6%97%A7%20IP%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%BB%96%E4%BB%AC%E9%82%A3%E4%B8%80%E5%B1%82%E7%9A%84%E7%BC%93%E5%AD%98%E6%88%96%20hosts%E3%80%82%E5%81%9A%E5%AE%8C%E8%BF%99%E5%A5%97%E6%B5%81%E7%A8%8B%EF%BC%8C%E7%BB%93%E8%AE%BA%E8%83%BD%E7%B2%BE%E7%A1%AE%E5%88%B0%E3%80%8C%E8%BF%98%E9%9C%80%E7%AD%89%20180%20%E7%A7%92%E3%80%8D%E8%BF%99%E7%A7%8D%E7%A8%8B%E5%BA%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">「我改了记录，用户还是不生效」这件事，正确的定位顺序是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%88%E5%88%86%E6%B8%85%E3%80%8C%E8%AE%B0%E5%BD%95%E6%B2%A1%E5%8F%91%E5%B8%83%E3%80%8D%E5%92%8C%E3%80%8C%E7%BC%93%E5%AD%98%E6%B2%A1%E8%BF%87%E6%9C%9F%E3%80%8D%EF%BC%8C%E5%86%8D%E6%8E%92%E6%9F%A5%E4%B8%AD%E9%97%B4%E7%8E%AF%E8%8A%82%EF%BC%8C%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E4%BA%A7%E7%94%9F%E4%B8%80%E4%B8%AA%E8%83%BD%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E7%9A%84%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>问权威是不是新值 → 看走缓存的值和剩余 TTL → +trace 看链路有没有别的应答 → 才考虑清缓存或等 TTL</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%89%E4%B8%AA%E5%8A%A8%E4%BD%9C%E5%85%A8%E6%98%AF%E7%8C%9C%EF%BC%8C%E6%97%A2%E8%A7%A3%E5%86%B3%E4%B8%8D%E4%BA%86%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B9%9F%E6%8B%BF%E4%B8%8D%E5%88%B0%E4%BB%BB%E4%BD%95%E8%AF%81%E6%8D%AE%E8%AF%B4%E6%98%8E%E5%8E%9F%E5%9B%A0%E5%9C%A8%E5%93%AA%E3%80%82">
+        <span class="k">B</span>
+        <span>先清所有缓存，再重新提交记录，再等 24 小时</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%83%BD%E6%98%AF%E4%BB%8E%E6%9C%80%E5%A4%96%E5%B1%82%E4%B9%B1%E8%AF%95%EF%BC%8C%E4%B8%94%E5%AE%8C%E5%85%A8%E4%B8%8D%E8%A7%A6%E5%8F%8A%E6%9D%83%E5%A8%81%E5%92%8C%20TTL%20%E8%BF%99%E4%B8%A4%E4%B8%AA%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%85%B3%E9%94%AE%E7%82%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>先重装浏览器，再换 DNS，再重启路由器</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8D%A2%E6%B3%A8%E5%86%8C%E5%95%86%E8%A6%81%E5%8A%A8%20NS%EF%BC%8C%E9%A3%8E%E9%99%A9%E5%92%8C%E5%81%9C%E6%9C%BA%E6%97%B6%E9%97%B4%E9%83%BD%E6%9E%81%E5%A4%A7%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%88%90%E6%AF%94%E4%BE%8B%E7%9A%84%E5%A4%84%E7%BD%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>先给域名换一个注册商</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%E4%BA%8C%E6%AC%A1%E7%9A%84%20TTL%20%E5%9C%A8%201%20%E5%88%B0%2060%20%E4%B9%8B%E9%97%B4%EF%BC%88%E4%BE%8B%E5%A6%82%2047%EF%BC%89%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%B6%85%E8%BF%87%2060" data-explain="TTL%20%E6%8D%A2%E6%88%90%2060%20%E5%90%8E%EF%BC%8C%E4%BB%BB%E4%BD%95%E7%BC%93%E5%AD%98%E9%87%8C%E6%B4%BB%E7%9A%84%E8%BF%99%E6%9D%A1%E8%AE%B0%E5%BD%95%E6%9C%80%E5%A4%9A%E8%BF%98%E5%89%A9%2060%20%E7%A7%92%EF%BC%8C%E4%B8%A4%E5%88%86%E9%92%9F%E5%90%8E%E5%BF%85%E7%84%B6%E5%B7%B2%E7%BB%8F%E9%87%8D%E6%96%B0%E5%8F%96%E8%BF%87%E8%87%B3%E5%B0%91%E4%B8%80%E6%AC%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E6%AC%A1%E7%9C%8B%E5%88%B0%E7%9A%84%E6%95%B0%E5%AD%97%E4%B8%80%E5%AE%9A%20%E2%89%A4%2060%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E3%80%8C%E9%A2%84%E9%99%8D%20TTL%E3%80%8D%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%9A%E6%8A%8A%E4%B8%80%E6%AC%A1%E5%8F%98%E6%9B%B4%E7%9A%84%E7%AD%89%E5%BE%85%E7%AA%97%E5%8F%A3%E4%BB%8E%2086400%20%E7%A7%92%E5%8E%8B%E5%88%B0%2060%20%E7%A7%92%E3%80%82%E6%A0%87%E5%87%86%E5%81%9A%E6%B3%95%E6%98%AF%E5%8F%98%E6%9B%B4%E5%89%8D%2024%20%E5%B0%8F%E6%97%B6%E6%8A%8A%20TTL%20%E9%99%8D%E5%88%B0%2060%EF%BC%8C%E7%AD%89%E8%80%81%E8%AE%B0%E5%BD%95%EF%BC%88%E6%97%A7%20TTL%EF%BC%89%E5%85%A8%E9%83%A8%E8%BF%87%E6%9C%9F%EF%BC%8C%E5%86%8D%E6%94%B9%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%94%B9%E5%AE%8C%E7%A1%AE%E8%AE%A4%E6%97%A0%E8%AF%AF%E5%86%8D%E8%B0%83%E5%9B%9E%E6%AD%A3%E5%B8%B8%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 TTL 改成 60 秒后重新发布，等两分钟再查，第二次的 TTL 会是什么范围？</div>
+  <pre class="ex-code"><code>dig +noall +answer example.com A
+sleep 120
+dig +noall +answer example.com A</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>发布后缓存里最长的剩余时间就是新的 TTL 上限。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B4%9F%E7%BC%93%E5%AD%98%E7%9A%84%E6%97%B6%E9%95%BF%E6%9D%A5%E8%87%AA%E6%9D%83%E5%A8%81%E8%BF%94%E5%9B%9E%E7%9A%84%20SOA%20%E8%AE%B0%E5%BD%95%EF%BC%88MINIMUM%20%E5%AD%97%E6%AE%B5%EF%BC%8C%E9%80%9A%E5%B8%B8%20300%20%E5%88%B0%203600%20%E7%A7%92%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E6%96%B0%E5%8A%A0%E8%AE%B0%E5%BD%95%E9%A9%AC%E4%B8%8A%E8%A6%81%E5%A4%A7%E8%8C%83%E5%9B%B4%E7%94%9F%E6%95%88%E3%80%8D%E6%98%AF%E4%B8%8D%E7%8E%B0%E5%AE%9E%E7%9A%84%EF%BC%8C%E8%A7%84%E5%88%92%E6%97%B6%E8%A6%81%E4%B9%88%E6%8F%90%E5%89%8D%E5%8A%A0%E5%A5%BD%E3%80%81%E8%A6%81%E4%B9%88%E6%8E%A5%E5%8F%97%E5%87%A0%E5%88%86%E9%92%9F%E7%9A%84%E7%AA%97%E5%8F%A3%E3%80%82%E7%94%A8%20dig%20%40%E6%9D%83%E5%A8%81%20%E8%83%BD%E8%AF%81%E6%98%8E%E8%AE%B0%E5%BD%95%E6%9C%AC%E8%BA%AB%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%EF%BC%8C%E6%8A%8A%E3%80%8C%E9%85%8D%E9%94%99%E4%BA%86%E3%80%8D%E5%92%8C%E3%80%8C%E8%BF%98%E5%9C%A8%E8%B4%9F%E7%BC%93%E5%AD%98%E3%80%8D%E5%88%86%E5%BC%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">刚给一个新子域名加了 A 记录，几分钟内 dig 一直返回 NXDOMAIN，但 authoritative 那边能看到记录。最可能的原因？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E3%80%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%E8%BF%99%E4%B8%AA%E7%BB%93%E6%9E%9C%E4%B9%9F%E4%BC%9A%E8%A2%AB%E7%BC%93%E5%AD%98%EF%BC%88%E8%B4%9F%E7%BC%93%E5%AD%98%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%96%B0%E8%AE%B0%E5%BD%95%E5%87%BA%E7%8E%B0%E5%90%8E%EF%BC%8C%E7%BC%93%E5%AD%98%E8%BF%87%E7%9A%84%E8%A7%A3%E6%9E%90%E5%99%A8%E4%BB%8D%E4%BC%9A%E7%BB%A7%E7%BB%AD%E8%AF%B4%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E7%9B%B4%E5%88%B0%E8%B4%9F%E7%BC%93%E5%AD%98%E5%88%B0%E6%9C%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>负缓存：之前查不到的结果被缓存了，要等 SOA 里规定的时间过去</span>
+      </button><button class="opt" data-ok="0" data-why="DNS%20%E6%B2%A1%E6%9C%89%E3%80%8C%E5%BC%BA%E5%88%B6%2024%20%E5%B0%8F%E6%97%B6%E3%80%8D%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E7%94%9F%E6%95%88%E6%97%B6%E9%97%B4%E5%AE%8C%E5%85%A8%E5%8F%96%E5%86%B3%E4%BA%8E%20TTL%20%E5%92%8C%E8%B4%9F%E7%BC%93%E5%AD%98%E6%97%B6%E9%95%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>新记录必须等 24 小时才生效，DNS 有强制延迟</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E5%A8%81%E7%A6%BB%E7%BA%BF%E9%80%9A%E5%B8%B8%E8%A1%A8%E7%8E%B0%E4%B8%BA%E8%B6%85%E6%97%B6%E6%88%96%20SERVFAIL%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%B9%B2%E5%87%80%E5%88%A9%E8%90%BD%E7%9A%84%20NXDOMAIN%E3%80%82">
+        <span class="k">C</span>
+        <span>NXDOMAIN 说明权威服务器离线了</span>
+      </button><button class="opt" data-ok="0" data-why="A%20%E5%92%8C%20AAAA%20%E5%90%84%E7%AE%A1%E4%B8%80%E7%A7%8D%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%8F%AA%E9%85%8D%20A%20%E5%AE%8C%E5%85%A8%E8%83%BD%E6%AD%A3%E5%B8%B8%E5%B7%A5%E4%BD%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>A 记录必须配一条对应的 AAAA 才会生效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22NS%22%2C%22ns%22%5D" data-explain="dig%20example.com%20NS%20%2Bshort%20%E4%BC%9A%E6%89%93%E5%8D%B0%20a.iana-servers.net.%20%E5%92%8C%20b.iana-servers.net.%20%E8%BF%99%E4%B8%80%E7%B1%BB%E7%9A%84%E5%90%8D%E5%8D%95%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%98%AF%E4%BD%A0%20%2Btrace%20%E6%97%B6%E6%9C%80%E5%90%8E%E4%B8%80%E8%B7%B3%E7%9A%84%E6%9D%A5%E6%BA%90%E3%80%82%E6%8E%92%E6%9F%A5%E3%80%8C%E6%95%B4%E4%B8%AA%E5%9F%9F%E5%85%A8%E9%83%BD%E4%B8%8D%E9%80%9A%E3%80%8D%E6%97%B6%EF%BC%8C%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E5%B0%B1%E6%98%AF%E6%9F%A5%20NS%EF%BC%9A%E5%A6%82%E6%9E%9C%20NS%20%E6%8C%87%E5%90%91%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%B7%B2%E7%BB%8F%E4%B8%8B%E7%BA%BF%E6%88%96%E5%86%99%E9%94%99%EF%BC%8C%E6%89%80%E6%9C%89%E5%AD%90%E5%9F%9F%E5%90%8D%E4%BC%9A%E4%B8%80%E8%B5%B7%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%BF%99%E6%97%B6%E5%80%99%E6%94%B9%E4%BB%BB%E4%BD%95%E5%8D%95%E6%9D%A1%E8%AE%B0%E5%BD%95%E9%83%BD%E6%B2%A1%E6%84%8F%E4%B9%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想验证 NS 记录：example.com 到底由哪些服务器负责。补全记录类型。</div>
+  <pre class="ex-code"><code>dig example.com ____ +short</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Name Server 的缩写，两个大写字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%2Bshort%20%E5%8F%AA%E7%95%99%E5%80%BC%EF%BC%8CNXDOMAIN%E3%80%81SERVFAIL%E3%80%81%E8%B6%85%E6%97%B6%E4%B8%89%E7%A7%8D%E5%A4%B1%E8%B4%A5%E5%9C%A8%E5%AE%83%E7%9C%BC%E9%87%8C%E9%83%BD%E6%98%AF%E3%80%8C%E6%B2%A1%E6%9C%89%E8%BE%93%E5%87%BA%E3%80%8D%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%B0%B1%E5%88%86%E4%B8%8D%E6%B8%85%E6%98%AF%E5%93%AA%E4%B8%80%E7%A7%8D%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%B2%A1%E6%B3%95%E8%87%AA%E5%8A%A8%E5%88%A4%E6%96%AD%E3%80%82%E6%94%B9%E6%88%90%E5%AE%8C%E6%95%B4%E8%BE%93%E5%87%BA%E5%86%8D%E8%BF%87%E6%BB%A4%20status%3A%20%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%B0%B1%E8%83%BD%E6%8B%BF%E5%88%B0%20NOERROR%20%2F%20NXDOMAIN%20%2F%20SERVFAIL%20%E7%9A%84%E6%98%8E%E7%A1%AE%E7%BB%93%E8%AE%BA%EF%BC%88%E8%B6%85%E6%97%B6%E5%88%99%E8%BF%9E%E8%BF%99%E4%B8%80%E8%A1%8C%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E9%85%8D%E5%90%88%20communications%20error%20%E5%88%A4%E6%96%AD%EF%BC%89%E3%80%82%E8%BF%99%E4%B9%9F%E8%AF%B4%E6%98%8E%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8E%92%E6%9F%A5%E5%92%8C%E5%8F%96%E6%95%B0%E7%94%A8%E4%B8%8D%E5%90%8C%E7%9A%84%E5%91%BD%E4%BB%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">排查脚本里用 +short 抓解析结果判断成败，结果「失败」和「成功但没记录」分不开。改成能看见状态码的写法。</div>
+  <pre class="ex-code"><code>dig +short www.example.com</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dig www.example.com | grep 'status:'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%96%B9%E6%B3%95%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9Adig%20%E4%B8%80%E4%B8%AA%E6%98%8E%E6%98%BE%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E5%90%8D%E5%AD%97%EF%BC%8C%E7%9C%8B%20status%20%E5%88%B0%E5%BA%95%E6%98%AF%20NXDOMAIN%20%E8%BF%98%E6%98%AF%E4%B8%80%E4%B8%AA%E6%9C%89%E6%95%88%20IP%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%94%E5%9B%9E%E4%BA%86%20IP%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%BA%94%E7%AD%94%E8%A2%AB%E6%94%B9%E5%86%99%E3%80%82%E5%A4%84%E7%BD%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E6%8D%A2%E5%88%B0%E5%8F%AF%E4%BF%A1%E8%A7%A3%E6%9E%90%E5%99%A8%E6%88%96%E5%90%AF%E7%94%A8%E5%8A%A0%E5%AF%86%E8%A7%A3%E6%9E%90%E3%80%81%E7%A1%AE%E8%AE%A4%E6%9C%AC%E6%9C%BA%20hosts%20%E5%92%8C%20DNS%20%E5%9C%B0%E5%9D%80%E6%B2%A1%E8%A2%AB%E6%94%B9%E3%80%81%E6%8A%8A%E7%8E%B0%E8%B1%A1%E5%8F%8D%E6%98%A0%E7%BB%99%E7%BD%91%E7%BB%9C%E7%AE%A1%E7%90%86%E5%91%98%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%BF%99%E6%98%AF%E6%95%B4%E6%AE%B5%E7%BD%91%E7%BB%9C%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8D%95%E6%9C%BA%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户打错一个域名，本该提示「不存在」，结果跳到一个满是广告的搜索页。这是什么、该怎么办？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%9C%9F%E6%AD%A3%E7%9A%84%20NXDOMAIN%20%E5%BA%94%E8%AF%A5%E8%A2%AB%E5%A6%82%E5%AE%9E%E8%BF%94%E5%9B%9E%EF%BC%8C%E8%A2%AB%E6%8D%A2%E6%88%90%E4%B8%80%E4%B8%AA%E5%B9%BF%E5%91%8A%E9%A1%B5%E8%AF%B4%E6%98%8E%E6%9C%89%E4%BA%BA%E5%9C%A8%E4%B8%AD%E9%97%B4%E6%94%B9%E5%86%99%E5%BA%94%E7%AD%94%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%8A%AB%E6%8C%81%E7%9A%84%E4%B8%80%E7%A7%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>上游把 NXDOMAIN 换成了商业跳转（NXDOMAIN 劫持）；换用可信解析器或 DoH/DoT，并向网络管理员反馈</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%8F%E8%AE%AE%E8%A7%84%E5%AE%9A%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E5%90%8D%E5%AD%97%E8%A6%81%E8%BF%94%E5%9B%9E%20NXDOMAIN%EF%BC%8C%E8%B7%B3%E8%BD%AC%E6%98%AF%E4%B8%AD%E9%97%B4%E4%BA%BA%E5%8A%A0%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%20DNS%20%E7%9A%84%E5%8A%9F%E8%83%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>这是 DNS 的正常功能，打错的域名都会被导向搜索页</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%87%8D%E8%A3%85%E7%B3%BB%E7%BB%9F%E4%BB%A3%E4%BB%B7%E6%9E%81%E5%A4%A7%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A6%82%E6%9E%9C%E6%98%AF%E4%B8%8A%E6%B8%B8%E5%8A%AB%E6%8C%81%EF%BC%8C%E9%87%8D%E8%A3%85%E5%AE%8C%E7%85%A7%E6%A0%B7%E8%B7%B3%E5%B9%BF%E5%91%8A%E9%A1%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>说明浏览器中毒了，重装系统即可</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%99%20hosts%20%E5%8F%AA%E8%83%BD%E6%8C%A1%E4%BD%8F%E8%BF%99%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%8A%AB%E6%8C%81%E8%80%85%E6%8D%A2%E4%B8%80%E4%B8%AA%E5%B0%B1%E5%8F%88%E5%9B%9E%E6%9D%A5%E4%BA%86%EF%BC%8C%E6%B2%BB%E6%A0%87%E4%B8%8D%E6%B2%BB%E6%9C%AC%E3%80%82">
+        <span class="k">D</span>
+        <span>把那个广告页的 IP 写进 hosts 就能屏蔽</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%80%E6%9C%AF%E5%92%8C%E5%90%88%E8%A7%84%E8%A6%81%E4%B8%80%E8%B5%B7%E5%81%9A%E5%88%B0%E3%80%82DNS%20%E6%8A%93%E5%8C%85%E7%9A%84%E6%AD%A3%E7%A1%AE%E5%A7%BF%E5%8A%BF%EF%BC%9A%E9%99%90%E5%AE%9A%E5%9C%A8%E8%87%AA%E5%B7%B1%E6%9C%89%E6%9D%83%E5%A4%84%E7%BD%AE%E7%9A%84%E6%9C%BA%E5%99%A8%E6%88%96%E5%AE%9E%E9%AA%8C%E7%BD%91%E3%80%81%E7%94%A8%20-c%20%E9%99%90%E5%88%B6%E5%8C%85%E6%95%B0%E3%80%81%E5%8F%AA%E7%AD%9B%20port%2053%E3%80%81%E5%88%86%E6%9E%90%E7%BB%93%E8%AE%BA%E8%84%B1%E6%95%8F%E5%90%8E%E5%86%8D%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E3%80%81%E5%8E%9F%E5%A7%8B%E5%8C%85%E7%94%A8%E5%AE%8C%E5%88%A0%E9%99%A4%E3%80%82%E8%A7%84%E8%8C%83%E5%81%9A%E5%88%B0%E4%BA%86%EF%BC%8C%E7%BB%93%E8%AE%BA%E6%89%8D%E7%AB%99%E5%BE%97%E4%BD%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为了查清投毒问题，需要抓 DNS 包。下面哪种做法符合规范？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%8A%93%E5%8C%85%E4%BC%9A%E5%BD%95%E5%88%B0%E6%9F%A5%E8%AF%A2%E5%86%85%E5%AE%B9%EF%BC%88%E8%83%BD%E5%8F%8D%E6%98%A0%E8%AE%BF%E9%97%AE%E4%B9%A0%E6%83%AF%E7%94%9A%E8%87%B3%E5%86%85%E9%83%A8%E5%9F%9F%E5%90%8D%EF%BC%89%EF%BC%8C%E6%8E%88%E6%9D%83%E3%80%81%E6%9C%80%E5%B0%8F%E8%8C%83%E5%9B%B4%E3%80%81%E5%8F%8A%E6%97%B6%E5%88%A0%E9%99%A4%E4%B8%89%E4%B8%AA%E6%9D%A1%E4%BB%B6%E7%BC%BA%E4%B8%80%E4%B8%8D%E5%8F%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>只在自己搭建的实验机/实验网抓，事先确认有授权，只保留需要的少量包，分析完删除</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E6%8E%88%E6%9D%83%E6%8A%93%E5%85%A8%E7%BD%91%E7%9A%84%20DNS%20%E4%BC%9A%E6%94%B6%E9%9B%86%E6%89%80%E6%9C%89%E5%90%8C%E4%BA%8B%E7%9A%84%E8%AE%BF%E9%97%AE%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%BE%B5%E7%8A%AF%E9%9A%90%E7%A7%81%EF%BC%8C%E4%B9%9F%E8%BF%9D%E5%8F%8D%E6%9C%80%E5%B0%8F%E5%BF%85%E8%A6%81%E5%8E%9F%E5%88%99%E3%80%82">
+        <span class="k">B</span>
+        <span>在办公网核心交换机上抓一整天，数据越多越好</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BF%9D%E5%AD%98%E4%B8%8E%E8%87%AA%E5%B7%B1%E4%BB%BB%E5%8A%A1%E6%97%A0%E5%85%B3%E7%9A%84%E5%87%AD%E6%8D%AE%E6%98%AF%E4%B8%A5%E9%87%8D%E8%B6%8A%E7%95%8C%EF%BC%8C%E5%8D%B3%E4%BD%BF%E6%98%AF%E6%98%8E%E6%96%87%E5%87%BA%E7%8E%B0%E7%9A%84%E4%B9%9F%E4%B8%8D%E8%83%BD%E7%95%99%E3%80%82">
+        <span class="k">C</span>
+        <span>抓到别人账号密码后顺手存一份备查</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BC%96%E9%80%A0%E8%AF%81%E6%8D%AE%E6%AF%94%E6%B2%A1%E6%9C%89%E8%AF%81%E6%8D%AE%E6%9B%B4%E7%B3%9F%EF%BC%8C%E4%BC%9A%E8%AE%A9%E6%89%80%E6%9C%89%E4%BA%BA%E5%9F%BA%E4%BA%8E%E5%81%87%E7%BB%93%E8%AE%BA%E5%81%9A%E5%86%B3%E7%AD%96%E3%80%82">
+        <span class="k">D</span>
+        <span>不方便抓包就自己编一段「疑似投毒」的输出写进报告</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E4%B8%80%E8%A1%8C%20IPv6%20%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%BD%A2%E5%A6%82%202606%3A2800%3A21f%3Acb07%3A6820%3A80da%3Aaf6b%3A8b2c%EF%BC%88%E5%90%AB%E5%A4%9A%E4%B8%AA%E5%86%92%E5%8F%B7%EF%BC%8C%E4%B8%8D%E5%90%AB%E7%82%B9%E5%88%86%E5%8D%81%E8%BF%9B%E5%88%B6%EF%BC%89" data-explain="AAAA%20%E8%AE%B0%E5%BD%95%E7%9A%84%E5%80%BC%E4%B8%80%E5%AE%9A%E6%98%AF%20IPv6%20%E5%9C%B0%E5%9D%80%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%888%20%E7%BB%84%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E3%80%81%E5%86%92%E5%8F%B7%E5%88%86%E9%9A%94%EF%BC%89%EF%BC%8C%E7%9C%8B%E5%88%B0%2093.184.215.14%20%E8%BF%99%E7%A7%8D%E7%82%B9%E5%88%86%E5%8D%81%E8%BF%9B%E5%88%B6%E5%B0%B1%E8%AF%B4%E6%98%8E%E6%9F%A5%E7%9A%84%E6%98%AF%20A%E3%80%82%E5%AE%9E%E9%99%85%E8%BF%90%E7%BB%B4%E9%87%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%A6%81%E6%9F%A5%E4%B8%80%E9%81%8D%EF%BC%9A%E5%8F%AA%E6%9C%89%20A%20%E6%B2%A1%E6%9C%89%20AAAA%20%E7%9A%84%E7%AB%99%E7%82%B9%E5%9C%A8%E7%BA%AF%20IPv6%20%E7%BD%91%E7%BB%9C%E9%87%8C%E6%89%93%E4%B8%8D%E5%BC%80%EF%BC%9B%E6%9C%89%20AAAA%20%E4%BD%86%20v6%20%E8%B7%AF%E7%94%B1%E4%B8%8D%E9%80%9A%E7%9A%84%E7%AB%99%E7%82%B9%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%98%E5%85%88%E8%B5%B0%20v6%EF%BC%8C%E8%A1%A8%E7%8E%B0%E5%87%BA%E6%9D%A5%E5%B0%B1%E6%98%AF%E3%80%8C%E4%B8%80%E7%9B%B4%E8%BD%AC%E5%9C%88%E5%90%8E%E8%B6%85%E6%97%B6%E3%80%8D%E2%80%94%E2%80%94%E8%BF%99%E6%97%B6%E5%80%99%E7%94%A8%20%2Bshort%20%E5%AF%B9%E6%AF%94%20A%20%E5%92%8C%20AAAA%EF%BC%8C%E5%86%8D%E9%85%8D%E5%90%88%20ping6%20%E5%B0%B1%E8%83%BD%E5%AE%9A%E4%BD%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">example.com 同时配了 A 和 AAAA 记录。只查 IPv6 那条，+short 会打印什么形式的内容？</div>
+  <pre class="ex-code"><code>dig +short example.com AAAA</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>IPv6 是 128 位，写成 8 组十六进制、用冒号分隔。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>用 dig 从根服务器开始逐级追一次 www.example.com 的解析，再用「直接问权威」和「问本地缓存」两种问法，亲手复现并定位一次「记录改了但用户还不生效」的真实原因，最后给出还能等多久的准确结论。</h2></div>
+  <p class="prose"><b>准备：</b>准备一台自己有权处置的实验机（本机虚拟机或 WSL 都行，Ubuntu/Debian 装 sudo apt install dnsutils，CentOS/Rocky 装 sudo apt install bind-utils）。全程只查公开记录（如 example.com）和你自己名下有权限的测试域名，不对任何未授权目标做扫描；需要抓包时只在实验机上抓、用 -c 限制包数、分析完删除。如果公司的网络禁止出站 UDP 53（很多办公网只放行内部解析器），+trace 会卡住，此时换一台允许的机器做，并在报告里注明环境限制。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>确认工具和「我在问谁」：dig -v 看版本，cat /etc/resolv.conf 抄下 nameserver，dig example.com 记下 ;; SERVER: 那一行的地址和端口。</li><li>从根开始走一遍：dig +trace www.example.com，把三段 ;; Received ... from 抄下来，分别对应根（a.root-servers.net 等）、com 的 gtld 服务器、example.com 的 a.iana-servers.net。</li><li>直接问权威，不让它递归：dig @a.iana-servers.net www.example.com +norecurse，把 ANSWER 段的值和 TTL 抄下来。</li><li>观察缓存与 TTL：dig +noall +answer example.com A，等 5 秒再跑一次，记录 TTL 的变化；再用 dig +norecurse @&lt;你的解析器&gt; example.com A 看缓存里此刻到底是什么值。</li><li>制造一次「改了不生效」：在你自己的测试域名（或自建测试区域，权威 IP 用 192.0.2.53 这类文档地址表示）上把 A 记录改成新 IP，TTL 保持 300；分别执行 dig @&lt;测试权威&gt; www.lab.example.com +norecurse（应看到新值）和 dig www.lab.example.com（应看到旧值，TTL 在倒数）。</li><li>定位并处置：用 dig +trace www.lab.example.com 确认链路上没有别的应答；记录走缓存的旧值剩余多少秒；清自己那一层缓存（sudo resolvectl flush-caches，自建 BIND 用 sudo rndc flush）后再查一次，对比结果。</li><li>整理证据表：每条命令一行，写清「命令、输出摘要、结论（排除了什么）」，最后写出「还需等 N 秒 / 已清缓存生效」的结论和一条预防建议（预降 TTL 的操作步骤）。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>报告里能写出完整的三级链路：第一段 Received 来自本机解析器（取根 NS 名单），第二段来自根服务器（如 198.41.0.4），第三段来自 com 的 gtld 服务器（如 192.5.6.30），最后一段来自 example.com 的权威 a.iana-servers.net（199.43.135.53）</span></li><li><input type="checkbox"><span>dig @a.iana-servers.net www.example.com +norecurse 的 ANSWER 与 dig +trace 最后一行的 A 记录完全相同，能说明「权威的真实值」已经拿到</span></li><li><input type="checkbox"><span>有 TTL 递减的证据：同一记录两次查询的 TTL 相差一个正整数（例如 300 → 295），并能解释这是缓存而不是记录变化</span></li><li><input type="checkbox"><span>能复现「改了不生效」：@测试权威 返回新值、默认解析器返回旧值，且旧值 TTL 还没归零；报告里写出「还需等 N 秒」的具体数字</span></li><li><input type="checkbox"><span>处置后 dig（走缓存）与权威一致，或者明确指出必须等到 TTL 归零，并写出预防步骤（变更前把 TTL 预降到 60、改完确认再调回）</span></li><li><input type="checkbox"><span>全部命令只读（除了第 7 步清自己机器的缓存），没有对任何未授权地址扫描；若做了抓包，报告里写明授权范围、包数上限，并确认原始包已删除</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 0) 环境与信息：只在自己有权限的机器上跑
+dig -v
+cat /etc/resolv.conf
+cat /etc/hosts
+
+# 1) 从根逐级追一次（每段 Received 就是一级）
+dig +trace www.example.com
+
+# 2) 直接问权威，绕开所有缓存
+dig @a.iana-servers.net www.example.com +norecurse
+dig @b.iana-servers.net www.example.com +norecurse
+
+# 3) 看缓存与 TTL 递减
+dig +noall +answer example.com A
+sleep 5
+dig +noall +answer example.com A
+
+# 4) 只吃缓存，不让解析器去上游问
+dig +norecurse @192.168.1.1 example.com A
+
+# 5) 复现「改了不生效」：先记权威值，再记缓存值
+#    192.0.2.53 是文档保留地址，代表你自己的测试权威服务器
+dig @192.0.2.53 www.lab.example.com A +norecurse
+dig www.lab.example.com A
+
+# 6) 确认链路上没有别的应答，并看清断点在哪一级
+dig +trace www.lab.example.com
+
+# 7) 处置：清自己有权限的那层缓存，再复查（只读检查先用 ss）
+ss -lunp | grep ':53 '
+sudo resolvectl flush-caches
+dig www.lab.example.com A
+
+# 8) 抓包只看自己这台机器的 53 端口，限 20 个包，分析完删掉
+sudo tcpdump -i any -n port 53 -c 20</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果 dig +trace 第一段之后就停住不动，说明本机到 53/UDP 的出站被拦了（办公网常见），这时把 +trace 放到允许出站的实验机或家里的网络上做，并在报告里注明限制；如果 +norecurse 和普通查询结果一样旧，先确认 @ 后面的地址确实是权威而不是你自己的解析器——这是新手最常见的写错地方。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>DNS 变更上线与「不生效」定位</h2></div>
+  <p class="brief">你要给自己有权限的一个测试域名做一次真实的 A 记录变更，在变更前、变更瞬间、变更后各留一份可复核的证据，最后写一页给同事看的《DNS 变更与排查 SOP》：把「改了不生效」的三种原因（权威没发布、缓存没过期、链路被劫持）各自的判定命令和处置写清楚，再附一份劫持自查清单。文档要能让没学过 DNS 的同事照着跑。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>至少包含三份命令记录：变更前的基线（权威值 + 缓存值 + TTL）、变更后立即查（缓存旧值证据）、处置后复查（或写明还需等多少秒）</li><li>每条命令后面必须跟一句「所以排除了什么」，不能只贴输出；输出照原样抄，不改写不美化</li><li>SOP 必须覆盖三种原因各自的判定命令，且命令真实可跑（dig @权威、dig +norecurse、dig +trace 各至少出现一次）</li><li>劫持自查清单至少四条，包含本机 hosts、本机 nameserver、与公共 DNS 对比、与权威值对比</li><li>写出变更前的 TTL 预降步骤：什么时候降、降多少、等多久、什么时候调回，并说明为什么不能省略</li><li>文档开头写明授权范围（只操作自己名下有权限的域名和实验机），全部命令只读，抓包只用 -c 限制并删除原始文件</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先在纸上把这次变更写成三行：改什么记录（域名、类型、旧值、新值、TTL）、预期影响谁、什么时候做。然后查基线：dig @权威 +norecurse 拿权威值，dig +noall +answer 拿缓存值和剩余 TTL，两条一起记。</li><li>做变更前的准备：按 SOP 把 TTL 从 300（或 3600）预降到 60，等一个旧 TTL 周期过去，再进入改记录的阶段——这一步是整份文档最有价值的部分，因为它把未来所有「不生效」的窗口压到一分钟内。</li><li>改完立刻查两次：dig @权威 应看到新值（证明发布成功），dig 默认解析器可能还是旧值（证明缓存存在）。把两条输出并排放，旁边写「权威新、缓存旧 → 不是没生效，是缓存没过期」。</li><li>用 dig +trace 复查链路：确认中间没有别的应答、确认最后一跳就是你在后台看到的那台权威。若有陌生 IP 应答，按第 4 节的方法判断是不是抢答。</li><li>处置并收尾：清自己有权限的缓存（sudo resolvectl flush-caches 或 rndc flush）后复查；清不掉的（别人的解析器、运营商缓存）就按剩余 TTL 写出「还需等 N 秒」。最后把 TTL 调回正常值，并把整个过程写成 SOP 和自查清单。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# dns-change-check.sh —— 只读检查脚本，只查自己有权限的域名
+# 用法: ./dns-change-check.sh www.example.com a.iana-servers.net
+set -u
+NAME=&quot;${1:-www.example.com}&quot;
+AUTH=&quot;${2:-a.iana-servers.net}&quot;
+
+echo &quot;== 0) 我在问谁 ==&quot;
+cat /etc/resolv.conf
+grep -v '^#' /etc/hosts
+
+echo &quot;== 1) 权威的真实值（绕开缓存）==&quot;
+# TODO: 用 @ 指定权威服务器并关掉递归，查出 A 记录
+
+echo &quot;== 2) 缓存此刻的值与剩余 TTL ==&quot;
+# TODO: 用 +noall +answer 打印答案行，注意 TTL 那一列
+
+echo &quot;== 3) 链路是否干净（有无陌生应答）==&quot;
+# TODO: 从根追一遍，确认最后一跳就是 $AUTH
+
+echo &quot;== 4) 判定 ==&quot;
+# TODO: 对比 1) 和 2) 的值，输出三种结论之一：
+#   权威仍旧值 -&gt; 后台没发布成功
+#   权威新、缓存旧 -&gt; 缓存未过期，报告剩余 TTL
+#   两边都新但仍有旧 -&gt; 检查 hosts / 浏览器缓存 / 上游劫持
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code># DNS 变更上线与「不生效」定位
+
+授权范围：本次只操作我自己名下的测试域名 lab.example（权威 192.0.2.53，属于文档保留地址的示例）、本机实验机和本机实验网络。未对任何第三方域名做探测，未在生产网络抓包。文中所有命令除最后一步清本机缓存外均为只读。
+
+## 一、变更记录
+
+| 项 | 值 |
+| --- | --- |
+| 记录 | www.lab.example A |
+| 旧值 → 新值 | 192.0.2.10 → 192.0.2.20 |
+| TTL（变更前预降） | 3600 → 60 |
+| 变更窗口 | 预降后等 1 小时，再改记录 |
+
+## 二、三条命令定方向
+
+| 步骤 | 命令 | 输出摘要 | 结论 |
+| --- | --- | --- | --- |
+| 基线（权威） | dig @192.0.2.53 www.lab.example A +norecurse | www.lab.example. 3600 IN A 192.0.2.10 | 变更前权威就是旧值，链路正常 |
+| 基线（缓存） | dig +noall +answer www.lab.example A | www.lab.example. 3421 IN A 192.0.2.10 | 缓存里同一条记录，TTL 已倒数 179 秒 |
+| 变更后（权威） | dig @192.0.2.53 www.lab.example A +norecurse | www.lab.example. 60 IN A 192.0.2.20 | 发布成功，权威已是新值 |
+| 变更后（缓存） | dig +noall +answer www.lab.example A | www.lab.example. 40 IN A 192.0.2.10 | 缓存仍是旧值，只剩 40 秒——不是没生效，是缓存没过期 |
+| 处置后 | sudo resolvectl flush-caches; dig +short www.lab.example A | 192.0.2.20 | 本机缓存清掉后立刻拿到新值 |
+
+## 三、SOP：改了记录不生效，三步定位
+
+### 第 1 步：权威到底改了没
+
+```
+dig @&lt;权威服务器&gt; &lt;域名&gt; &lt;类型&gt; +norecurse
+```
+
+结果仍是旧值 → 发布没成功：查后台是否点了保存、是否改的是同一个区、NS 是否指向你以为的那台服务器（dig &lt;域名&gt; NS +short）。这时候去清缓存、去等 TTL 全是白费。
+
+### 第 2 步：缓存里还是旧的，那就看它还剩多久
+
+```
+dig +noall +answer &lt;域名&gt; &lt;类型&gt;
+```
+
+答案行的第二列就是剩余 TTL。权威新、缓存旧、TTL 还在倒数 → 结论是「缓存未过期，还需等 N 秒」。这个结论可以直接回复用户，不用再改任何东西。
+
+### 第 3 步：两边都新，还是有人访问到旧的
+
+```
+dig +trace &lt;域名&gt;
+dig +short @8.8.8.8 &lt;域名&gt;
+dig +short &lt;域名&gt;
+getent hosts &lt;域名&gt;
+```
+
++trace 出现陌生 IP 应答 → 抢答/投毒（见第四节）。@8.8.8.8 与本地不同 → 上游被改。dig 正确但 getent 是假值 → /etc/hosts 被写。三者都正常 → 对方浏览器或本机代理缓存。
+
+### TTL 为什么要预降
+
+变更前的 TTL 决定了「改了以后最多还要等多久」。TTL 3600 就是最长一小时，86400 就是一天。所以标准动作是：提前一个旧 TTL 周期把 TTL 降到 60，等旧记录全部过期，再改记录，改完观察一段时间再调回。这样任何一次变更的故障窗口都被压到一分钟内，出问题也能在一分钟内回滚。
+
+## 四、劫持自查清单
+
+1. `cat /etc/hosts`：有没有自己不认识的域名到 IP 的手写记录（尤其是常见大站）。
+2. `cat /etc/resolv.conf` 与 `resolvectl status`：nameserver 是不是你认识的服务器；两者不一致时以实际生效的为准。
+3. 对比法：`dig +short @8.8.8.8 &lt;域名&gt;` 与 `dig +short &lt;域名&gt;` 是否一致。
+4. 权威法：`dig +trace &lt;域名&gt;` 的最后一跳值，才是这份记录该有的值。
+5. 空名字法：`dig nosuchhost.example.com \| grep 'status:'` 应返回 NXDOMAIN；如果返回了 IP，说明上游在改写不存在的名字（NXDOMAIN 劫持）。
+
+## 五、复盘
+
+这次变更里最有价值的一条记录不是「改成功了」，而是「权威新、缓存旧、还剩 40 秒」这一行。它把「DNS 不生效」从一个模糊的抱怨，变成了一句可以回复用户的话。下次做变更，我会先降 TTL 再动手——这条经验比任何命令都省时间。</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>文档里有完整的基线、变更后、处置后三段命令记录，每段都能看到权威值与缓存值的对比，且输出照原样记录</span></li><li><input type="checkbox"><span>「还需等 N 秒」这类结论有具体数字，能对应到某条命令输出里的 TTL 列</span></li><li><input type="checkbox"><span>SOP 覆盖三种原因（权威没发布、缓存没过期、链路被劫持）且各有判定命令，dig @权威、+norecurse、+trace 三种用法都出现</span></li><li><input type="checkbox"><span>劫持自查清单至少四条，含 hosts、nameserver、公共 DNS 对比、权威值对比</span></li><li><input type="checkbox"><span>写清 TTL 预降的时机与数值，并解释为什么不预降会让故障窗口变成一整天</span></li><li><input type="checkbox"><span>开头有授权范围声明，除清本机缓存外全部命令为只读，未对第三方目标做任何探测</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 dns-change-check.sh 补完，让它自动对比权威值与缓存值，并在两者不一致时按剩余 TTL 输出「还需等 N 秒」，退出码区分三种结论</li><li>给自己的实验环境加一条 DNSSEC 验证流程：dig +dnssec 看 RRSIG 与 ad 标志，故意改坏签名后观察 SERVFAIL 现象并记录</li><li>写一个小实验复现负缓存：先查一个不存在的子域名，再加记录，用 dig @权威 与 dig 默认解析器对比，测出负缓存实际持续了多少秒</li><li>把 SOP 改成一页 A4 打印版贴在工位上，要求「不查资料也能照着跑完三步」，然后找一位没学过 DNS 的同事实测，记录他在哪一步卡住</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N09.html">← 第 9 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N11.html">第 11 课：DHCP 与 NAT →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAC、ARP 与 VLAN 交换 · 网络 · 璃月实验室</title>
+<meta name="description" content="网卡靠 MAC 认人，交换机靠 MAC 表转发，IP 靠 ARP 找到 MAC；VLAN 把一台交换机切成几台，trunk 再用 4 个字节的标签把它们叠在一条线上——而环路能让这一切几秒钟内崩掉。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N03" data-module="network" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 3 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">47</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>MAC、ARP 与 VLAN 交换</h1>
+    <p class="tagline">网卡靠 MAC 认人，交换机靠 MAC 表转发，IP 靠 ARP 找到 MAC；VLAN 把一台交换机切成几台，trunk 再用 4 个字节的标签把它们叠在一条线上——而环路能让这一切几秒钟内崩掉。</p>
+    <div class="meta-row">
+      <span class="pill">32 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">47 道练习</span>
+      <span class="pill green">项目：两 VLAN 小办公网规划器 vlannet.sh</span>
+      <span class="pill">第 2 课（传输介质与以太网）。只要知道以太网帧里有源 MAC 和目的 MAC、交换机每个端口是一个独立冲突域就够了，不需要任何交换机配置经验。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说出 MAC 地址 48 位怎么分段、I/G 与 U/L 两个标志位各表示什么，并用 bridge fdb show 读出真实的 MAC 地址表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>完整描述一次 ARP 请求与应答的过程，并解释为什么跨网段时 ARP 问的是网关的 MAC 而不是目标主机的 MAC</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 Linux 网桥加 VLAN 过滤搭出两个互相隔离的 VLAN，说清 802.1Q 标签的结构、native VLAN 不一致的风险，以及跨 VLAN 通信到底需要哪三样东西</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说出环路为什么会比「慢一点」严重得多，并用桥 ID 与路径 cost 判断根桥、根端口和该阻塞哪个口</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>MAC 地址与交换机的 MAC 表</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>ip -br link
+ip link show eth0
+bridge fdb show | head -n 3</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>lo               UNKNOWN        00:00:00:00:00:00 &lt;LOOPBACK,UP,LOWER_UP&gt;
+eth0             UP             3c:7c:3f:12:ab:5e &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt;
+2: eth0: &lt;BROADCAST,MULTICAST,UP,LOWER_UP&gt; mtu 1500 qdisc fq_codel state UP mode DEFAULT group default qlen 1000
+    link/ether 3c:7c:3f:12:ab:5e brd ff:ff:ff:ff:ff:ff
+3c:7c:3f:12:ab:5e dev eth0 master br0
+52:54:00:9f:2b:11 dev veth20 master br0
+33:33:00:00:00:01 dev eth0 self permanent</code></div>
+  </div></div>
+  
+  <p class="prose">上一课拆帧的时候看到开头有两个地址：目的 MAC 和源 MAC。MAC 地址（Media Access Control address，媒体访问控制地址）就是网卡的硬件身份证，出厂烧在网卡里，理论上全球唯一。它长 48 位，写成 6 组两位十六进制，比如 3c:7c:3f:12:ab:5e。人可以按名字找人，网卡是按 MAC 找网卡的。</p>
+    <p class="prose">这 48 位不是随机的，分两半看：前 24 位叫 OUI（Organizationally Unique Identifier，厂商标识），由 IEEE 统一分配给厂商，3c:7c:3f 就属于某一家厂；后 24 位由厂商自己编号，保证同一家厂内不重号。所以看一眼前三个字节就能猜出设备是哪家的，排障时偶尔有用。</p>
+    <p class="prose">第一字节里还藏了两个标志位，考试爱考，实务也有用。最低位（第 0 位）是 I/G 位：0 表示单播，一对一；1 表示组播或广播，一对多。次低位（第 1 位）是 U/L 位：0 表示全球管理，就是 IEEE 分配的；1 表示本地管理，也就是被软件改过的地址——虚拟机和容器特别喜欢自己编一个，因为好记又不会撞。3c 的二进制是 0011 1100，最低位 0，所以它是个单播地址。</p>
+    <p class="prose">全部是 1 的那个地址 ff:ff:ff:ff:ff:ff 是广播地址，同一个广播域内所有网卡都必须收下。这就是 ARP 请求能一嗓子喊到所有人的原因。</p>
+    <p class="prose">接下来说设备。交换机（switch）是二层的多口设备：每个口是它自己的冲突域，收到一个帧之后只关心一件事——这个帧该从哪个口送出去。它靠的是一张表，叫 MAC 地址表，也叫 CAM 表，内容就是「哪个 MAC 在哪个端口、属于哪个 VLAN」。</p>
+    <p class="prose">交换机建表靠三个动作。第一是学习：收到帧就把「源 MAC + 入端口」记进表，因为帧既然从这个口进来，发送方就一定在那个方向。第二是转发：拿目的 MAC 去查表，命中就从对应端口送出去。第三是泛洪（flooding）：目的 MAC 在表里查不到（这叫未知单播）、或者目的是广播/组播地址，就从除入端口以外的所有同 VLAN 端口都送一份。如果查表发现目的口就是入端口，那就不发了，直接丢弃，这一步叫过滤。</p>
+    <p class="prose">表项有寿命，到期自动忘掉，这个时间叫老化时间（ageing time）。Linux 网桥默认是 300 秒，但这个值存在 /sys/class/net/br0/bridge/ageing_time 里的数字是 30000——单位是百分之一秒，不是秒。新手对着 30000 换算成 8 小时，然后怀疑人生，这个坑先记住。</p>
+    <p class="prose">最后一条最容易混：二层交换机转发时**不修改** MAC 地址，源和目的都原样不动，它只是把帧挪到另一个口。改 MAC 地址是路由器（三层）才干的事——每过一跳，源和目的 MAC 都会换成本段链路两端的地址。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MAC 地址 48 位、6 组两位十六进制；前 24 位 OUI 是厂商，后 24 位是厂商自编号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>第一字节最低位是 I/G：0 单播、1 组播/广播；次低位是 U/L：0 全球管理、1 本地管理</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>广播 MAC 是 ff:ff:ff:ff:ff:ff，同一广播域内所有网卡都要收</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>交换机三件事：学源 MAC 建表、查目的 MAC 转发、查不到就泛洪</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>泛洪不含入端口；目的口恰好是入端口时直接过滤丢弃</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Linux 网桥默认老化 300 秒，sysfs 里记作 30000（单位是百分之一秒）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>二层交换机转发不改 MAC，改 MAC 是路由器的活</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%8D%95%E6%92%AD%20%E5%85%A8%E7%90%83%E7%AE%A1%E7%90%86" data-explain="0x3c%20%3D%20%E4%BA%8C%E8%BF%9B%E5%88%B6%200011%201100%E3%80%82%E6%9C%80%E4%BD%8E%E4%BD%8D%E6%98%AF%200%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%E5%8D%95%E6%92%AD%EF%BC%88%E4%B8%80%E5%AF%B9%E4%B8%80%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%89%EF%BC%9B%E6%AC%A1%E4%BD%8E%E4%BD%8D%E4%B9%9F%E6%98%AF%200%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%E5%85%A8%E7%90%83%E7%AE%A1%E7%90%86%EF%BC%88IEEE%20%E5%88%86%E9%85%8D%E7%9A%84%E6%AD%A3%E5%BC%8F%E5%9C%B0%E5%9D%80%EF%BC%89%E3%80%82%E5%A6%82%E6%9E%9C%E6%9C%AB%E4%BD%8D%E6%98%AF%E5%A5%87%E6%95%B0%EF%BC%8C%E6%AF%94%E5%A6%82%200x3f%20%3D%200011%201111%EF%BC%8C%E9%82%A3%E5%B0%B1%E6%98%AF%E7%BB%84%E6%92%AD%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%98%AF%200x3e%20%3D%200011%201110%EF%BC%8C%E9%82%A3%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%94%A8%E7%9A%84%E6%98%AF%E8%87%AA%E5%B7%B1%E7%BC%96%E7%9A%84%E6%9C%AC%E5%9C%B0%E7%AE%A1%E7%90%86%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%A4%9A%E5%8D%8A%E6%98%AF%E8%99%9A%E6%8B%9F%E7%BD%91%E5%8D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">网卡 MAC 是 3c:7c:3f:12:ab:5e。脚本判定它是单播还是组播、是全球管理还是本地管理，输出什么？</div>
+  <pre class="ex-code"><code>mac=3c:7c:3f:12:ab:5e
+first=${mac%%:*}
+dec=$((16#$first))
+[ $((dec &amp; 1)) -eq 0 ] &amp;&amp; ig=单播 || ig=组播
+[ $((dec &amp; 2)) -eq 0 ] &amp;&amp; ul=全球管理 || ul=本地管理
+printf '%s %s\n' &quot;$ig&quot; &quot;$ul&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>0x3c 换成十进制是 60，再写成 8 位二进制，看最低位和次低位分别是 0 还是 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BA%A4%E6%8D%A2%E6%9C%BA%E7%9A%84%E8%BD%AC%E5%8F%91%E5%86%B3%E7%AD%96%E5%8F%AA%E6%9C%89%E4%B8%89%E6%9D%A1%E8%B7%AF%EF%BC%9A%E6%9F%A5%E5%88%B0%E4%BA%86%E5%B0%B1%E4%BB%8E%E5%AF%B9%E5%BA%94%E5%8F%A3%E8%BD%AC%E5%8F%91%E3%80%81%E6%9F%A5%E4%B8%8D%E5%88%B0%EF%BC%88%E6%9C%AA%E7%9F%A5%E5%8D%95%E6%92%AD%2F%E5%B9%BF%E6%92%AD%2F%E7%BB%84%E6%92%AD%EF%BC%89%E5%B0%B1%E6%B3%9B%E6%B4%AA%E3%80%81%E6%9F%A5%E5%88%B0%E4%BD%86%E5%87%BA%E5%8F%A3%E5%B0%B1%E6%98%AF%E5%85%A5%E5%8F%A3%E5%B0%B1%E4%B8%A2%E5%BC%83%E3%80%82%E6%9C%AA%E7%9F%A5%E5%8D%95%E6%92%AD%E6%B3%9B%E6%B4%AA%E4%B8%8D%E6%98%AF%E7%BC%BA%E9%99%B7%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E6%96%B0%E8%AE%BE%E5%A4%87%E8%83%BD%E8%A2%AB%E5%8F%91%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">交换机收到一个单播帧，目的 MAC 在 MAC 表里查不到。它怎么处理？</div>
+  <pre class="ex-code"><code># 目的 MAC 未命中 MAC 表
+bridge fdb show | grep -c 52:54:00:9f:2b:11</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%AA%E7%9F%A5%E5%8D%95%E6%92%AD%E6%B3%9B%E6%B4%AA%EF%BC%9A%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%B0%B1%E5%BE%80%E5%90%8C%20VLAN%20%E7%9A%84%E5%85%B6%E5%AE%83%E5%8F%A3%E9%83%BD%E9%80%81%E4%B8%80%E4%BB%BD%EF%BC%8C%E7%AD%89%E5%AF%B9%E6%96%B9%E5%BA%94%E7%AD%94%E5%9B%9E%E6%9D%A5%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E9%A1%BA%E4%BE%BF%E5%B0%B1%E6%8A%8A%E5%AE%83%E7%9A%84%20MAC%20%E5%AD%A6%E5%88%B0%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>从除入端口以外的所有同 VLAN 端口泛洪出去</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%A2%E5%BC%83%E5%8F%91%E7%94%9F%E5%9C%A8%E3%80%8C%E6%9F%A5%E8%A1%A8%E5%91%BD%E4%B8%AD%E4%B8%94%E7%9B%AE%E7%9A%84%E5%8F%A3%E5%B0%B1%E6%98%AF%E5%85%A5%E7%AB%AF%E5%8F%A3%E3%80%8D%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%88%E8%BF%87%E6%BB%A4%EF%BC%89%EF%BC%9B%E6%9C%AA%E7%9F%A5%E5%8D%95%E6%92%AD%E6%98%AF%E8%A6%81%E6%B3%9B%E6%B4%AA%E7%9A%84%EF%BC%8C%E5%90%A6%E5%88%99%E6%96%B0%E4%B8%8A%E7%BA%BF%E7%9A%84%E6%9C%BA%E5%99%A8%E6%B0%B8%E8%BF%9C%E9%80%9A%E4%B8%8D%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>直接丢弃这个帧</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B3%9B%E6%B4%AA%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%90%AB%E5%85%A5%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%90%AB%E4%BA%86%E5%B0%B1%E4%BC%9A%E6%8A%8A%E5%B8%A7%E5%8E%9F%E8%B7%AF%E9%80%81%E5%9B%9E%E5%8E%BB%EF%BC%8C%E4%B8%A4%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%B9%8B%E9%97%B4%E7%AB%8B%E5%88%BB%E6%9D%A5%E5%9B%9E%E6%89%93%E8%BD%AC%E3%80%82">
+        <span class="k">C</span>
+        <span>从包括入端口在内的所有端口发一遍</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%AD%A6%E7%9A%84%E6%98%AF%E6%BA%90%20MAC%EF%BC%8C%E8%80%8C%E4%B8%94%E6%98%AF%E5%8A%A8%E6%80%81%E6%9D%A1%E7%9B%AE%E3%80%81%E6%9C%89%E8%80%81%E5%8C%96%E6%97%B6%E9%97%B4%EF%BC%9B%E9%9D%99%E6%80%81%E6%9D%A1%E7%9B%AE%E8%A6%81%E4%BA%BA%E6%89%8B%E5%8A%A8%E9%85%8D%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E6%94%B6%E5%88%B0%E4%B8%80%E4%B8%AA%E5%B8%A7%E5%B0%B1%E5%87%AD%E7%A9%BA%E5%86%99%E6%AD%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>写进静态 MAC 表然后交给 CPU 永久处理</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22300%22%2C%22300%20%E7%A7%92%22%2C%22300%E7%A7%92%22%5D" data-explain="%E5%A1%AB%20300%E3%80%82%E8%BF%99%E4%B8%AA%E5%AD%97%E6%AE%B5%E7%9A%84%E5%8D%95%E4%BD%8D%E6%98%AF%E7%99%BE%E5%88%86%E4%B9%8B%E4%B8%80%E7%A7%92%EF%BC%8C30000%20%C3%B7%20100%20%3D%20300%20%E7%A7%92%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%205%20%E5%88%86%E9%92%9F%E3%80%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%B8%8A%E7%9A%84%E3%80%8C%E8%80%81%E5%8C%96%E6%97%B6%E9%97%B4%E3%80%8D%E9%80%9A%E5%B8%B8%E7%9B%B4%E6%8E%A5%E5%86%99%20300%20%E7%A7%92%EF%BC%8C%E8%80%8C%20Linux%20%E5%86%85%E6%A0%B8%E5%86%85%E9%83%A8%E7%94%A8%E7%99%BE%E5%88%86%E4%B9%8B%E4%B8%80%E7%A7%92%E4%B8%BA%E5%8D%95%E4%BD%8D%EF%BC%8C%E6%89%80%E4%BB%A5%20sysfs%20%E9%9C%B2%E5%87%BA%E6%9D%A5%E7%9A%84%E6%98%AF%2030000%E3%80%82%E7%9C%8B%E5%88%B0%2030000%20%E5%B0%B1%E5%BD%93%20300%20%E7%A7%92%E8%AE%B0%EF%BC%8C%E5%88%AB%E7%AE%97%E6%88%90%208%20%E5%B0%8F%E6%97%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">查 Linux 网桥的 MAC 表老化时间，看到 30000。换算成秒是多少？填数字。</div>
+  <pre class="ex-code"><code>cat /sys/class/net/br0/bridge/ageing_time</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sysfs 里这个值的单位不是秒，比秒小一百倍。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60ip%20link%20show%60%20%E7%9A%84%E8%BE%93%E5%87%BA%E9%87%8C%20MAC%20%E5%9C%B0%E5%9D%80%E9%82%A3%E4%B8%80%E8%A1%8C%E7%9A%84%E5%AD%97%E6%AE%B5%E5%90%8D%E6%98%AF%20%60link%2Fether%60%EF%BC%8C%E5%85%A8%E6%96%87%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E3%80%8Cmac%E3%80%8D%E8%BF%99%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E6%89%80%E4%BB%A5%20grep%20%E4%B8%80%E8%A1%8C%E9%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%EF%BC%8C%E9%9D%99%E6%82%84%E6%82%84%E5%9C%B0%E8%BF%94%E5%9B%9E%E7%A9%BA%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E6%9C%80%E5%9D%91%E7%9A%84%E5%9C%B0%E6%96%B9%E6%98%AF%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%9A%E4%BD%A0%E4%BC%9A%E4%BB%A5%E4%B8%BA%E7%BD%91%E5%8D%A1%E6%B2%A1%E6%9C%89%20MAC%EF%BC%8C%E5%85%B6%E5%AE%9E%E5%8F%AA%E6%98%AF%E6%89%BE%E9%94%99%E4%BA%86%E5%85%B3%E9%94%AE%E8%AF%8D%E3%80%82%E6%94%B9%E6%B3%95%E6%9C%89%E4%B8%A4%E7%A7%8D%EF%BC%9A%E5%8C%B9%E9%85%8D%E7%9C%9F%E5%AE%9E%E5%AD%97%E6%AE%B5%E5%90%8D%20%60link%2Fether%60%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E4%B8%8D%E7%94%A8%20grep%EF%BC%8C%E7%9B%B4%E6%8E%A5%E8%AF%BB%E6%96%87%E4%BB%B6%20%60cat%20%2Fsys%2Fclass%2Fnet%2Feth0%2Faddress%60%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认网卡的 MAC 地址，命令跑完什么都没输出。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>ip link show eth0 | grep mac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip link show eth0 | grep link/ether</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E6%B3%9B%E6%B4%AA%E4%BB%8E%204%20%E4%B8%AA%E5%8F%A3%E9%80%81%E5%87%BA" data-explain="5%20%E4%B8%AA%E5%8F%A3%E5%87%8F%E5%8E%BB%E5%85%A5%E7%AB%AF%E5%8F%A3%E8%87%AA%E5%B7%B1%EF%BC%8C%E5%89%A9%204%20%E4%B8%AA%E3%80%82B%20%E6%94%B6%E5%88%B0%E4%B9%8B%E5%90%8E%E4%BC%9A%E5%9B%9E%E4%B8%80%E4%B8%AA%E5%B8%A7%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%BB%8E%E5%9B%9E%E5%B8%A7%E9%87%8C%E5%AD%A6%E5%88%B0%20B%20%E7%9A%84%20MAC%EF%BC%8C%E4%B9%8B%E5%90%8E%20A%20%E5%86%8D%E5%8F%91%E7%BB%99%20B%20%E5%B0%B1%E6%98%AF%E7%B2%BE%E7%A1%AE%E8%BD%AC%E5%8F%91%EF%BC%8C%E5%8F%AA%E8%B5%B0%201%20%E4%B8%AA%E5%8F%A3%E4%BA%86%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E5%8F%AA%E6%98%AF%E3%80%8C%E7%AC%AC%E4%B8%80%E5%B8%A7%E3%80%8D%E7%9A%84%E4%BB%A3%E4%BB%B7%EF%BC%9A%E6%9C%AA%E7%9F%A5%E5%8D%95%E6%92%AD%E6%B3%9B%E6%B4%AA%E6%98%AF%E7%9F%AD%E6%9A%82%E7%9A%84%EF%BC%8C%E4%BD%86%E5%B9%BF%E6%92%AD%E5%B8%A7%EF%BC%88ARP%E3%80%81DHCP%EF%BC%89%E6%B0%B8%E8%BF%9C%E4%BC%9A%E6%B3%9B%E6%B4%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">5 台主机接在同一台交换机的同一 VLAN 上，MAC 表刚被清空，主机 A 第一次发帧给主机 B。这一帧会从几个口送出去？</div>
+  <pre class="ex-code"><code>ports=5
+unknown=1   # 目的 MAC 不在表里
+if [ &quot;$unknown&quot; -eq 1 ]; then
+  out=$((ports - 1))
+fi
+printf '泛洪从 %d 个口送出\n' &quot;$out&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>泛洪要送遍同 VLAN 的所有口，但把帧进来的那个口排除掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E3%80%8C%E8%B0%81%E7%AE%A1%20MAC%E3%80%8D%E8%BF%99%E6%9D%A1%E7%BA%BF%E5%88%92%E6%B8%85%E6%A5%9A%EF%BC%9A%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%8C%89%20MAC%20%E8%A1%A8%E8%BD%AC%E5%8F%91%E4%B8%94%E4%B8%8D%E6%94%B9%20MAC%EF%BC%8C%E8%B7%AF%E7%94%B1%E5%99%A8%E6%8C%89%E8%B7%AF%E7%94%B1%E8%A1%A8%E8%BD%AC%E5%8F%91%E5%B9%B6%E4%B8%94%E6%AF%8F%E8%B7%B3%E9%87%8D%E5%86%99%20MAC%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8CMAC%20%E5%9C%B0%E5%9D%80%E5%9C%A8%E6%95%B4%E4%B8%AA%E8%B7%A8%E7%BD%91%E6%AE%B5%E4%BC%A0%E8%BE%93%E8%BF%87%E7%A8%8B%E4%B8%AD%E4%B8%8D%E5%8F%98%E3%80%8D%E8%BF%99%E5%8F%A5%E8%AF%9D%E6%98%AF%E9%94%99%E7%9A%84%E2%80%94%E2%80%94%E5%AE%83%E6%AF%8F%E8%BF%87%E4%B8%80%E8%B7%B3%E5%B0%B1%E6%8D%A2%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%85%A8%E7%A8%8B%E4%B8%8D%E5%8F%98%E7%9A%84%E5%8F%AA%E6%9C%89%20IP%20%E5%9C%B0%E5%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于交换机的转发行为，下面哪句话是对的？</div>
+  <pre class="ex-code"><code># 二层交换机 同一 VLAN 内转发</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%BA%8C%E5%B1%82%E8%BD%AC%E5%8F%91%E6%98%AF%E5%8E%9F%E6%A0%B7%E6%90%AC%E8%BF%90%EF%BC%8C%E5%B8%A7%E5%A4%B4%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%E9%83%BD%E4%B8%8D%E5%8A%A8%EF%BC%8C%E5%8F%AA%E5%86%B3%E5%AE%9A%E5%87%BA%E5%8F%A3%E3%80%82%E6%89%80%E4%BB%A5%E8%B7%A8%E5%A4%9A%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%8A%93%E5%8C%85%EF%BC%8C%E7%9C%8B%E5%88%B0%E7%9A%84%20MAC%20%E4%BE%9D%E7%84%B6%E6%98%AF%E5%8E%9F%E5%A7%8B%E4%B8%A4%E7%AB%AF%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>交换机靠 MAC 表决定从哪个口转发，并且不改动帧里的源 MAC 和目的 MAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%E4%B8%89%E5%B1%82%E8%AE%BE%E5%A4%87%EF%BC%88%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%89%E6%88%96%E8%80%85%E5%81%9A%E4%BA%86%20NAT%20%E7%9A%84%E8%AE%BE%E5%A4%87%E5%B9%B2%E7%9A%84%E4%BA%8B%E3%80%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%98%AF%E4%BA%8C%E5%B1%82%E8%AE%BE%E5%A4%87%EF%BC%8C%E4%B8%8D%E7%A2%B0%20MAC%20%E5%AD%97%E6%AE%B5%E3%80%82">
+        <span class="k">B</span>
+        <span>交换机会把源 MAC 换成自己的 MAC 再转发出去</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%9C%8B%20IP%20%E5%81%9A%E8%BD%AC%E5%8F%91%E7%9A%84%E6%98%AF%E8%B7%AF%E7%94%B1%E5%99%A8%E5%92%8C%E4%B8%89%E5%B1%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%EF%BC%9B%E7%BA%AF%E4%BA%8C%E5%B1%82%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%8F%AA%E8%AE%A4%20MAC%EF%BC%8C%E5%AE%83%E8%BF%9E%20IP%20%E5%A4%B4%E9%83%BD%E4%B8%8D%E8%A7%A3%E6%9E%90%E3%80%82">
+        <span class="k">C</span>
+        <span>交换机靠帧里的目的 IP 地址决定从哪个口转发</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B9%BF%E6%92%AD%E5%B8%A7%E8%A6%81%E6%B3%9B%E6%B4%AA%E5%88%B0%E5%90%8C%20VLAN%20%E7%9A%84%E6%89%80%E6%9C%89%E7%AB%AF%E5%8F%A3%EF%BC%88%E9%99%A4%E5%85%A5%E7%AB%AF%E5%8F%A3%EF%BC%89%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%B9%B6%E4%B8%8D%E7%9F%A5%E9%81%93%E3%80%81%E4%B9%9F%E4%B8%8D%E5%85%B3%E5%BF%83%E5%93%AA%E4%B8%AA%E5%8F%A3%E5%90%8E%E9%9D%A2%E6%98%AF%E7%BD%91%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>交换机对广播帧只往网关那个端口发一份</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2248%22%2C%2248%20%E4%BD%8D%22%2C%2248%E4%BD%8D%22%5D" data-explain="%E5%A1%AB%2048%E3%80%826%20%E4%B8%AA%E5%AD%97%E8%8A%82%20%C3%97%208%20%E4%BD%8D%20%3D%2048%20%E4%BD%8D%EF%BC%8C%E5%89%8D%2024%20%E4%BD%8D%E6%98%AF%20OUI%E3%80%81%E5%90%8E%2024%20%E4%BD%8D%E6%98%AF%E5%8E%82%E5%95%86%E7%BC%96%E5%8F%B7%E3%80%82%E8%B7%9F%20IPv4%20%E7%9A%84%2032%20%E4%BD%8D%E3%80%81IPv6%20%E7%9A%84%20128%20%E4%BD%8D%E6%94%BE%E5%9C%A8%E4%B8%80%E8%B5%B7%E8%AE%B0%EF%BC%9AMAC%20%E6%98%AF%E3%80%8C%E7%BD%91%E5%8D%A1%E7%9A%84%E8%BA%AB%E4%BB%BD%E8%AF%81%E3%80%8D%EF%BC%8CIP%20%E6%98%AF%E3%80%8C%E9%97%A8%E7%89%8C%E5%8F%B7%E3%80%8D%EF%BC%8C%E9%95%BF%E5%BA%A6%E4%B8%8D%E5%90%8C%E3%80%81%E4%BD%9C%E7%94%A8%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个 MAC 地址一共多少位？填数字。</div>
+  <pre class="ex-code"><code>printf 'MAC 地址 ____ 位 写成 6 组两位十六进制\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>6 组，每组两位十六进制，每两位是一个字节。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>ARP：IP 地址怎么变成 MAC 地址</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>sudo tcpdump -i eth0 -e -n arp -c 2 &amp;
+ping -c 1 -W 1 192.168.1.20 &gt; /dev/null
+wait
+ip neigh show 192.168.1.20</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>12:04:31.918273 3c:7c:3f:12:ab:5e &gt; ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42: ARP, Request who-has 192.168.1.20 tell 192.168.1.10, length 28
+12:04:31.918512 52:54:00:9f:2b:11 &gt; 3c:7c:3f:12:ab:5e, ethertype ARP (0x0806), length 42: ARP, Reply 192.168.1.20 is-at 52:54:00:9f:2b:11, length 28
+192.168.1.20 dev eth0 lladdr 52:54:00:9f:2b:11 REACHABLE</code></div>
+  </div></div>
+  
+  <p class="prose">上一节说交换机会拿目的 MAC 去查表。可发包之前，主机怎么知道对方的 MAC？IP 地址只能告诉你在哪个网段、要送给谁，它完全不含网卡长什么样的信息。中间这层翻译工作由 ARP 干：ARP（Address Resolution Protocol，地址解析协议）负责把「我手上有的 IP」换成「我要填进帧里的 MAC」。</p>
+    <p class="prose">ARP 只在一个广播域内工作，也就是同一个 VLAN、同一个二层网段里，因为它靠广播喊人。流程是这样的：主机 A（192.168.1.10）要发给 192.168.1.20，先翻自己的 ARP 缓存；没有的话就发一个 ARP 请求——「谁是 192.168.1.20？请告诉 192.168.1.10」，目的 MAC 填成全 F（ff:ff:ff:ff:ff:ff）广播出去，同网段所有设备都会收到这一嗓子。</p>
+    <p class="prose">只有真正持有这个 IP 的那台机器会回 ARP 应答，而且是**单播**直接回给 A：「我是 192.168.1.20，我的 MAC 是 52:54:00:9f:2b:11」。A 收到后把这条映射记进 ARP 缓存（用 ip neigh 能看），此后一段时间直接用缓存，不再广播。一进一出，一个广播一个单播，这个对比是本节最基础的考点。</p>
+    <p class="prose">接下来是最常考、也最容易被误解的一点：如果目的 IP 不在本网段，A 根本不会去问目标主机的 MAC，而是去问**网关**的 MAC。原因很实在：帧只能在一个二层网段里被送出去，跨网段必须先把帧交给网关，由网关拆开三层再重新封装下一跳。所以 ping 8.8.8.8 的时候，本机 ARP 表里出现的 IP 是网关地址，不是 8.8.8.8。这也是「ARP 表里查不到目标 IP」根本不是故障的原因。</p>
+    <p class="prose">缓存是有寿命的。Linux 用「邻居表」管理它，条目带状态：REACHABLE 表示最近确认过可达；STALE 表示曾经学到过、现在没验证，但可以直接拿来用，用的时候顺便重新确认；DELAY 和 PROBE 是正在确认的中间态；FAILED 表示解析失败，压根没人应答。ip neigh 比老的 arp -n 信息多，就是因为多给了这个状态。</p>
+    <p class="prose">还有个东西叫免费 ARP（gratuitous ARP）：一台机器主动广播「我是这个 IP，我的 MAC 是这个」，不为问谁，而是为了宣告自己、检测 IP 冲突（arping -D 就是干这个），或者让别人立刻更新缓存——故障切换、IP 漂移的时候靠它把流量抢过来。同样这套机制也是 ARP 欺骗的入口：任何人都可以伪造应答，声称自己才是网关，于是整个网段的流量都被引到他那里，成了中间人。ARP 本身没有任何认证，这是协议设计上的历史包袱。</p>
+    <p class="prose">排障口诀就一条：ping 不通，先 ip neigh 看有没有对端或网关的 lladdr。看到 FAILED，说明 ARP 都没通，问题在二层（VLAN、网线、端口、对端 IP 写错），别急着怀疑路由和 DNS。清缓存用 ip neigh flush all，它只清动态条目，静态条目会留着。</p>
+    <p class="prose">抓包的时候加 -e 把 MAC 头也打出来：tcpdump -i eth0 -e -n arp。你会亲眼看到请求的目的 MAC 是全 F、应答是单播，比背十遍文字都管用。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ARP 把 IP 解析成 MAC，只在本广播域（同 VLAN）内工作，靠广播问人</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>请求：目的 MAC 是全 F 的广播；应答：单播直接回给提问者</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>跨网段时 ARP 问的是网关的 MAC，不是最终目标 IP 的 MAC</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip neigh 看邻居表与状态：REACHABLE / STALE / DELAY / PROBE / FAILED</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>免费 ARP 用来宣告自己、检测 IP 冲突、催促别人更新缓存，也是 ARP 欺骗的入口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ping 不通先看 ip neigh：FAILED 说明二层没打通，别先查路由</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%9B%AE%E7%9A%84%20MAC%20ff%3Aff%3Aff%3Aff%3Aff%3Aff" data-explain="%E8%BE%93%E5%87%BA%20ff%3Aff%3Aff%3Aff%3Aff%3Aff%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E3%80%82ARP%20%E8%AF%B7%E6%B1%82%E5%BF%85%E9%A1%BB%E5%B9%BF%E6%92%AD%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%8F%90%E9%97%AE%E6%96%B9%E8%BF%98%E4%B8%8D%E7%9F%A5%E9%81%93%E5%AF%B9%E6%96%B9%E5%9C%A8%E5%93%AA%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%EF%BC%8C%E5%8F%AA%E8%83%BD%E5%96%8A%E4%B8%80%E5%A3%B0%E8%AE%A9%E5%90%8C%E7%BD%91%E6%AE%B5%E6%89%80%E6%9C%89%E4%BA%BA%E9%83%BD%E5%90%AC%E8%A7%81%EF%BC%8C%E5%86%8D%E7%94%B1%E6%8C%81%E6%9C%89%E8%AF%A5%20IP%20%E7%9A%84%E9%82%A3%E4%B8%80%E5%8F%B0%E5%8D%95%E6%92%AD%E5%9B%9E%E5%BA%94%E3%80%82%E6%8A%93%E5%8C%85%E6%97%B6%E7%9C%8B%E5%88%B0%20%60%3E%20ff%3Aff%3Aff%3Aff%3Aff%3Aff%60%20%E5%B0%B1%E6%98%AF%20Request%EF%BC%8C%E7%9C%8B%E5%88%B0%20%60%3E%20%E6%9F%90%E4%B8%AA%E5%85%B7%E4%BD%93%20MAC%60%20%E5%B0%B1%E6%98%AF%20Reply%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这行抓包记录是 ARP 请求。它的目的 MAC 是什么？</div>
+  <pre class="ex-code"><code>line='3c:7c:3f:12:ab:5e &gt; ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42'
+dst=$(printf '%s' &quot;$line&quot; | awk '{print $3}' | tr -d ',')
+printf '目的 MAC %s\n' &quot;$dst&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 按空格切字段，第 1 段是源 MAC，第 2 段是箭头，第 3 段就是目的 MAC；末尾还带个逗号要删掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E5%8F%A5%EF%BC%9AARP%20%E8%A7%A3%E6%9E%90%E7%9A%84%E6%B0%B8%E8%BF%9C%E6%98%AF**%E4%B8%8B%E4%B8%80%E8%B7%B3**%E7%9A%84%20MAC%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9C%80%E7%BB%88%E7%9B%AE%E7%9A%84%E5%9C%B0%E7%9A%84%20MAC%E3%80%82%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E6%97%B6%E4%B8%8B%E4%B8%80%E8%B7%B3%E5%B0%B1%E6%98%AF%E5%AF%B9%E6%96%B9%E4%B8%BB%E6%9C%BA%EF%BC%9B%E8%B7%A8%E7%BD%91%E6%AE%B5%E6%97%B6%E4%B8%8B%E4%B8%80%E8%B7%B3%E5%B0%B1%E6%98%AF%E7%BD%91%E5%85%B3%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8CARP%20%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%208.8.8.8%E3%80%8D%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%EF%BC%8C%E8%A1%A8%E9%87%8C%E6%9C%89%E7%BD%91%E5%85%B3%E5%B0%B1%E5%A4%9F%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">主机 192.168.1.10/24（网关 192.168.1.1）要访问 8.8.8.8。它的 ARP 请求问的是谁的 MAC？</div>
+  <pre class="ex-code"><code>ip route get 8.8.8.8</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%828.8.8.8%20%E4%B8%8D%E5%9C%A8%E6%9C%AC%E7%BD%91%E6%AE%B5%EF%BC%8C%E5%B8%A7%E5%8F%AA%E8%83%BD%E9%80%81%E5%88%B0%E7%BD%91%E5%85%B3%EF%BC%8C%E6%89%80%E4%BB%A5%E9%9C%80%E8%A6%81%E7%9A%84%E6%98%AF%E7%BD%91%E5%85%B3%E7%9A%84%20MAC%E3%80%82%E6%89%A7%E8%A1%8C%20ip%20route%20get%208.8.8.8%20%E4%BC%9A%E7%9C%8B%E5%88%B0%20%60via%20192.168.1.1%60%EF%BC%8Cvia%20%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%B0%B1%E6%98%AF%E4%B8%8B%E4%B8%80%E8%B7%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>网关 192.168.1.1 的 MAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%828.8.8.8%20%E5%9C%A8%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%BD%91%E6%AE%B5%EF%BC%8CARP%20%E5%B9%BF%E6%92%AD%E5%87%BA%E4%B8%8D%E4%BA%86%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E5%B0%B1%E7%AE%97%E5%96%8A%E4%B9%9F%E6%B2%A1%E4%BA%BA%E5%BA%94%E7%AD%94%EF%BC%9B%E8%B7%A8%E7%BD%91%E6%AE%B5%E5%BF%85%E9%A1%BB%E5%85%88%E4%BA%A4%E7%BB%99%E7%BD%91%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>8.8.8.8 那台服务器的 MAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82DNS%20%E5%8F%AA%E6%98%AF%E7%BD%91%E4%B8%8A%E7%9A%84%E5%8F%A6%E4%B8%80%E5%8F%B0%E4%B8%BB%E6%9C%BA%EF%BC%8C%E8%B7%9F%E8%BF%99%E6%AC%A1%E5%B0%81%E8%A3%85%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%9B%E7%9C%9F%E8%A6%81%E6%89%BE%20DNS%EF%BC%8C%E4%B9%9F%E6%98%AF%E5%85%88%E6%89%BE%E7%BD%91%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>DNS 服务器的 MAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ARP%20%E5%B9%BF%E6%92%AD%E4%B8%8D%E4%BC%9A%E8%B7%A8%E8%BF%87%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E5%B9%BF%E6%92%AD%E5%9F%9F%E7%9A%84%E8%BE%B9%E7%95%8C%E5%B0%B1%E6%98%AF%E8%B7%AF%E7%94%B1%E5%99%A8%E6%8E%A5%E5%8F%A3%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%8D%E5%90%8C%E7%9A%84%20VLAN%E3%80%81%E4%B8%8D%E5%90%8C%E7%9A%84%E7%BD%91%E6%AE%B5%E6%98%AF%E4%B8%8D%E5%90%8C%E5%B9%BF%E6%92%AD%E5%9F%9F%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>所有网段的 MAC 都会收到这个广播</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22FAILED%22%2C%22failed%22%5D" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20%60192.168.1.99%20dev%20eth0%20%20FAILED%60%EF%BC%9A%E6%B3%A8%E6%84%8F%E5%AE%83%E6%B2%A1%E6%9C%89%20lladdr%EF%BC%88MAC%EF%BC%89%E5%AD%97%E6%AE%B5%EF%BC%8C%E7%8A%B6%E6%80%81%E6%98%AF%20FAILED%E3%80%82%E6%84%8F%E6%80%9D%E6%98%AF%20ARP%20%E8%AF%B7%E6%B1%82%E5%8F%91%E4%BA%86%E3%80%81%E6%B2%A1%E4%BA%BA%E5%BA%94%EF%BC%8C%E4%BA%8C%E5%B1%82%E6%B2%A1%E6%89%93%E9%80%9A%E3%80%82%E8%BF%99%E6%97%B6%E5%80%99%E6%9F%A5%E8%B7%AF%E7%94%B1%E3%80%81%E6%9F%A5%20DNS%20%E9%83%BD%E6%98%AF%E7%99%BD%E8%B4%B9%E5%8A%9B%E6%B0%94%EF%BC%8C%E8%A6%81%E6%9F%A5%E7%9A%84%E6%98%AF%20VLAN%20%E5%BD%92%E5%B1%9E%E3%80%81%E7%BD%91%E7%BA%BF%E3%80%81%E5%AF%B9%E7%AB%AF%E7%AB%AF%E5%8F%A3%E3%80%81%E5%AF%B9%E7%AB%AF%20IP%20%E6%98%AF%E4%B8%8D%E6%98%AF%E5%86%99%E9%94%99%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面两行之后，ip neigh 输出的这个条目状态是什么？填状态名（全大写）。</div>
+  <pre class="ex-code"><code>ping -c 1 -W 1 192.168.1.99 &gt; /dev/null 2&gt;&amp;1
+ip neigh show 192.168.1.99</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个 IP 上没人应答，条目里也没有 lladdr 字段——只剩状态。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60arp%60%20%E5%B1%9E%E4%BA%8E%E8%80%81%E7%9A%84%20net-tools%20%E5%8C%85%EF%BC%8C%E7%8E%B0%E5%9C%A8%E4%B8%BB%E6%B5%81%E5%8F%91%E8%A1%8C%E7%89%88%E9%BB%98%E8%AE%A4%E4%B8%8D%E8%A3%85%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%8A%A5%20%60arp%3A%20command%20not%20found%60%E3%80%82%E7%AD%89%E4%BB%B7%E4%B8%94%E6%9B%B4%E8%AF%A5%E7%94%A8%E7%9A%84%E6%98%AF%20iproute2%20%E7%9A%84%20%60ip%20neigh%60%EF%BC%9A%E4%B8%8D%E5%8F%AA%E7%BB%99%E5%87%BA%20MAC%EF%BC%8C%E8%BF%98%E7%BB%99%E5%87%BA%E7%8A%B6%E6%80%81%EF%BC%8C%E6%8E%92%E9%9A%9C%E4%BF%A1%E6%81%AF%E6%9B%B4%E5%85%A8%E3%80%82%E8%80%81%E5%91%BD%E4%BB%A4%E9%87%8C%20arp%20-n%20%E7%9A%84%20-n%20%E6%98%AF%E3%80%8C%E4%B8%8D%E5%81%9A%E5%8F%8D%E5%90%91%E8%A7%A3%E6%9E%90%E3%80%8D%EF%BC%8Cip%20neigh%20%E9%BB%98%E8%AE%A4%E5%B0%B1%E6%98%BE%E7%A4%BA%E6%95%B0%E5%AD%97%E5%BD%A2%E5%BC%8F%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E9%A2%9D%E5%A4%96%E5%BC%80%E5%85%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想查某个 IP 的 ARP 记录，命令报 command not found。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>arp -n | grep 192.168.1.20</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip neigh show 192.168.1.20</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="ARP%20%E4%BC%9A%E5%8E%BB%E9%97%AE%20192.168.1.1%20%E7%9A%84%20MAC" data-explain="8.8.8.8%20%E4%B8%8D%E5%9C%A8%20192.168.1.0%2F24%20%E9%87%8C%EF%BC%8C%E5%91%BD%E4%B8%AD%20%60*)%60%20%E5%88%86%E6%94%AF%EF%BC%8C%E6%89%80%E4%BB%A5%E9%97%AE%E7%9A%84%E6%98%AF%E7%BD%91%E5%85%B3%20192.168.1.1%E3%80%82%E5%88%A4%E6%96%AD%E3%80%8C%E5%9C%A8%E4%B8%8D%E5%9C%A8%E6%9C%AC%E7%BD%91%E6%AE%B5%E3%80%8D%E8%BF%99%E4%B8%80%E6%AD%A5%E9%9D%A0%E7%9A%84%E6%98%AF%20IP%20%E5%92%8C%E5%AD%90%E7%BD%91%E6%8E%A9%E7%A0%81%E5%81%9A%E4%B8%8E%E8%BF%90%E7%AE%97%EF%BC%8C%E8%84%9A%E6%9C%AC%E8%BF%99%E9%87%8C%E6%98%AF%E7%AE%80%E5%8C%96%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%9B%E7%9C%9F%E5%AE%9E%E7%8E%AF%E5%A2%83%E7%94%A8%20%60ip%20route%20get%208.8.8.8%60%20%E6%9C%80%E5%87%86%EF%BC%8C%E5%AE%83%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%91%8A%E8%AF%89%E4%BD%A0%E4%B8%8B%E4%B8%80%E8%B7%B3%E6%98%AF%E8%B0%81%E3%80%81%E8%B5%B0%E5%93%AA%E4%B8%AA%E7%BD%91%E5%8D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机 192.168.1.10/24，要访问 8.8.8.8。脚本判断 ARP 会去问谁的 MAC，输出什么？</div>
+  <pre class="ex-code"><code>dst=8.8.8.8
+net=192.168.1.0/24
+case $dst in
+  192.168.1.*) who=$dst ;;
+  *)           who=192.168.1.1 ;;
+esac
+printf 'ARP 会去问 %s 的 MAC\n' &quot;$who&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>8.8.8.8 不以 192.168.1. 开头，走 case 的第二个分支。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%82%BB%E5%B1%85%E8%A1%A8%E7%9A%84%E7%8A%B6%E6%80%81%E5%8F%AF%E4%BB%A5%E7%90%86%E8%A7%A3%E6%88%90%E3%80%8C%E8%AE%B0%E5%BF%86%E7%9A%84%E6%96%B0%E9%B2%9C%E5%BA%A6%E3%80%8D%EF%BC%9AREACHABLE%20%E6%98%AF%E5%88%9A%E7%A1%AE%E8%AE%A4%E8%BF%87%EF%BC%8CSTALE%20%E6%98%AF%E8%AE%B0%E5%BE%97%E4%BD%86%E6%B2%A1%E9%AA%8C%E8%AF%81%EF%BC%8CDELAY%2FPROBE%20%E6%98%AF%E6%AD%A3%E5%9C%A8%E9%AA%8C%E8%AF%81%EF%BC%8CFAILED%20%E6%98%AF%E5%BD%BB%E5%BA%95%E9%97%AE%E4%B8%8D%E5%88%B0%E3%80%82%E7%9C%8B%E5%88%B0%20STALE%20%E4%B8%8D%E7%94%A8%E5%81%9A%E4%BB%BB%E4%BD%95%E4%BA%8B%EF%BC%9B%E7%9C%8B%E5%88%B0%20FAILED%20%E6%89%8D%E8%A6%81%E5%8A%A8%E6%89%8B%E6%9F%A5%E4%BA%8C%E5%B1%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ip neigh 里某条记录的状态是 STALE，说明什么？</div>
+  <pre class="ex-code"><code>ip neigh
+# 192.168.1.20 dev eth0 lladdr 52:54:00:9f:2b:11 STALE</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82STALE%20%E4%B8%8D%E6%98%AF%E3%80%8C%E8%BF%87%E6%9C%9F%E4%BD%9C%E5%BA%9F%E3%80%8D%EF%BC%8C%E5%AE%83%E4%BE%9D%E7%84%B6%E5%B8%A6%20lladdr%E3%80%81%E4%BE%9D%E7%84%B6%E5%8F%AF%E7%94%A8%EF%BC%9B%E5%8F%AA%E6%9C%89%E7%9C%9F%E6%AD%A3%E9%9C%80%E8%A6%81%E5%8F%91%E5%B8%A7%E6%97%B6%E5%86%85%E6%A0%B8%E6%89%8D%E4%BC%9A%E5%8E%BB%E6%8E%A2%E6%B5%8B%E7%A1%AE%E8%AE%A4%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%88%90%E5%8A%9F%E5%B0%B1%E5%9B%9E%E5%88%B0%20REACHABLE%E3%80%82">
+        <span class="k">A</span>
+        <span>这条映射曾经学到过、当前没重新验证，但仍然可以直接拿来用，用的时候顺便确认一下</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%9B%B4%E5%83%8F%E6%98%AF%20FAILED%20%E6%88%96%E8%80%85%E6%9D%A1%E7%9B%AE%E8%A2%AB%E5%88%A0%E6%8E%89%E7%9A%84%E6%83%85%E5%BD%A2%E3%80%82STALE%20%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E7%94%A8%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E5%85%88%E6%9D%A5%E4%B8%80%E8%BD%AE%E5%B9%BF%E6%92%AD%E3%80%82">
+        <span class="k">B</span>
+        <span>条目已经失效，必须先重新广播一次 ARP 才能发帧</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%88%A4%E6%96%AD%E5%AF%B9%E7%AB%AF%E4%B8%8D%E5%8F%AF%E8%BE%BE%E8%A6%81%E7%9C%8B%20FAILED%EF%BC%88%E8%BF%9E%20MAC%20%E9%83%BD%E6%B2%A1%E6%8B%BF%E5%88%B0%EF%BC%89%E6%88%96%E8%80%85%E5%AE%9E%E9%99%85%E7%9A%84%E4%B8%A2%E5%8C%85%E7%8E%87%EF%BC%9BSTALE%20%E4%BB%85%E4%BB%85%E8%A1%A8%E7%A4%BA%E3%80%8C%E6%B2%A1%E9%AA%8C%E8%AF%81%E8%BF%87%E3%80%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>表示对端已经掉线了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%89%8B%E5%8A%A8%E6%B7%BB%E5%8A%A0%E7%9A%84%E9%9D%99%E6%80%81%E9%82%BB%E5%B1%85%E6%98%BE%E7%A4%BA%E4%B8%BA%20PERMANENT%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E8%80%81%E5%8C%96%E3%80%82">
+        <span class="k">D</span>
+        <span>表示这是手工添加的静态条目</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%8D%E8%B4%B9%20ARP%20%E6%98%AF%E3%80%8C%E6%88%91%E6%9D%A5%E8%AF%B4%EF%BC%8C%E4%BD%A0%E4%B8%8D%E7%94%A8%E9%97%AE%E3%80%8D%E3%80%82%E8%90%BD%E5%88%B0%E5%AE%89%E5%85%A8%E4%B8%8A%EF%BC%9A%E6%AD%A3%E5%9B%A0%E4%B8%BA%E4%BB%BB%E4%BD%95%E4%BA%BA%E9%83%BD%E8%83%BD%E4%B8%BB%E5%8A%A8%E5%AE%A3%E5%91%8A%E3%80%8C%E6%88%91%E6%98%AF%E7%BD%91%E5%85%B3%E3%80%8D%EF%BC%8CARP%20%E6%AC%BA%E9%AA%97%E6%89%8D%E8%BF%99%E4%B9%88%E5%AE%B9%E6%98%93%E3%80%82%E9%98%B2%E5%BE%A1%E6%89%8B%E6%AE%B5%E6%98%AF%E7%AB%AF%E5%8F%A3%E5%AE%89%E5%85%A8%E3%80%81%E5%8A%A8%E6%80%81%20ARP%20%E6%A3%80%E6%B5%8B%EF%BC%88DAI%EF%BC%89%E6%88%96%E8%80%85%E9%9D%99%E6%80%81%E7%BB%91%E5%AE%9A%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%87%E6%9C%9B%20ARP%20%E8%87%AA%E5%B7%B1%E5%8F%98%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">免费 ARP（gratuitous ARP）的主要用途是什么？</div>
+  <pre class="ex-code"><code># 主动广播自己的 IP 与 MAC 的对应关系</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%AE%83%E4%B8%8D%E9%97%AE%E8%B0%81%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%B9%BF%E8%80%8C%E5%91%8A%E4%B9%8B%EF%BC%9Aarping%20-D%20%E7%94%A8%E5%AE%83%E6%A3%80%E6%B5%8B%E5%9C%B0%E5%9D%80%E5%86%B2%E7%AA%81%EF%BC%8C%E9%AB%98%E5%8F%AF%E7%94%A8%E5%88%87%E6%8D%A2%E6%97%B6%E7%94%A8%E5%AE%83%E5%9C%A8%E7%A7%92%E7%BA%A7%E5%86%85%E6%8A%8A%E6%B5%81%E9%87%8F%E5%BC%95%E5%88%B0%E6%96%B0%E8%AE%BE%E5%A4%87%E4%B8%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>主动宣告「这个 IP 现在归我这个 MAC」，用于检测 IP 冲突、故障切换后让别人立刻更新缓存</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ARP%20%E6%98%AF%E4%B8%89%E5%8D%81%E5%A4%9A%E5%B9%B4%E5%89%8D%E7%9A%84%E5%8D%8F%E8%AE%AE%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E8%AE%A4%E8%AF%81%E6%88%96%E5%8A%A0%E5%AF%86%E5%AD%97%E6%AE%B5%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%20ARP%20%E6%AC%BA%E9%AA%97%E8%83%BD%E6%88%90%E7%AB%8B%E7%9A%84%E6%A0%B9%E6%9C%AC%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>给 ARP 报文加上加密签名，防止伪造</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%8D%E8%B4%B9%20ARP%20%E4%BE%9D%E7%84%B6%E6%98%AF%E5%B9%BF%E6%92%AD%E5%B8%A7%EF%BC%8C%E7%85%A7%E6%A0%B7%E6%AD%A2%E6%AD%A5%E4%BA%8E%E8%B7%AF%E7%94%B1%E5%99%A8%E3%80%82%E6%83%B3%E8%B7%A8%E7%BD%91%E6%AE%B5%E5%8F%AA%E8%83%BD%E9%9D%A0%E4%BB%A3%E7%90%86%20ARP%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E5%88%AB%E8%BF%99%E4%B9%88%E8%AE%BE%E8%AE%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>让 ARP 广播穿过路由器传播到别的网段</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%8D%E8%B4%B9%20ARP%20%E5%B9%B6%E4%B8%8D%E8%83%BD%E8%AE%A9%E6%8A%A5%E6%96%87%E5%8F%98%E5%B0%8F%EF%BC%8C%E5%AE%83%E7%9A%84%E6%84%8F%E4%B9%89%E5%9C%A8%E8%AF%AD%E4%B9%89%E4%B8%8A%EF%BC%88%E4%B8%BB%E5%8A%A8%E5%AE%A3%E5%91%8A%EF%BC%89%EF%BC%8C%E8%B7%9F%E6%95%88%E7%8E%87%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>压缩 ARP 报文长度，提高传输速度</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>VLAN：把一台交换机切成好几台</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>sudo ip link add br0 type bridge
+sudo ip link set br0 type bridge vlan_filtering 1
+sudo ip link set br0 up
+sudo ip link set eth0 master br0
+sudo ip link set eth1 master br0
+sudo ip link set eth0 up
+sudo ip link set eth1 up
+sudo bridge vlan add dev eth0 vid 10 pvid untagged
+sudo bridge vlan add dev eth1 vid 20 pvid untagged
+bridge vlan show</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>port              vlan-id
+eth0              10 PVID Egress Untagged
+eth1              20 PVID Egress Untagged
+br0               1 PVID Egress Untagged</code></div>
+  </div></div>
+  
+  <p class="prose">想象一个小办公室：8 台电脑全接在同一台交换机上。谁发一个广播——ARP 请求、DHCP 发现、Windows 的邻居发现——全办公室的机器都得停下来处理一下。设备一多，广播就是纯粹的噪声；更麻烦的是合规问题，财务的机器和访客的笔记本必须分开，不能待在一个二层网络里。</p>
+    <p class="prose">物理办法是买两台交换机，太贵也没必要；逻辑办法就是 VLAN。VLAN（Virtual LAN，虚拟局域网）做的事很直白：把一台物理交换机按逻辑切成几台互相独立的「虚拟交换机」。同一个 VLAN 里的帧正常转发，跨 VLAN 的帧在二层直接被挡住，效果跟两台独立的交换机接起来完全一样。它划定的东西叫广播域（广播帧能到达的范围）。</p>
+    <p class="prose">端口有两种身份，这是配 VLAN 时最先要搞清的。access 口接终端设备，帧进出去掉标签、干干净净，这个口本身就「属于」某一个 VLAN，这个归属叫 PVID（Port VLAN ID，端口默认 VLAN）。trunk 口接另一台交换机或路由器，一条线上跑多个 VLAN，帧必须带标签才能区分，下一节细讲。桌上的电脑、墙上的网口，插的永远是 access 口。</p>
+    <p class="prose">划完 VLAN 会有一个让人困惑的后果：两个 VLAN 里的机器，即使 IP 配在同一个网段（比如都是 192.168.1.x/24），也 ping 不通。原因不是路由，是它们本来就属于两个不同的二层网络，ARP 广播出不了自己的 VLAN。要通，必须在中间放一个三层设备（路由器、防火墙、三层交换机），在两个 VLAN 里各接一个地址当网关，由它做路由转发。</p>
+    <p class="prose">所以「跨 VLAN 需要什么」的完整答案是三样东西：一、一个三层设备；二、每个 VLAN 一个网关地址；三、在设备上放开转发（路由）。少任何一样都不通。很多新手以为「把两个 VLAN 的机器配成同网段就能绕过」，这是行不通的——同网段只是让三层判断「不需要路由」，可帧连二层都过不去。</p>
+    <p class="prose">在 Linux 上做这件事有两种常用写法。第一种像交换机：建一个网桥，开 VLAN 过滤，然后给每个物理口指定 PVID。第二种像在网卡上开一个带标签的口：ip link add link eth0 name eth0.10 type vlan id 10，得到一个 eth0.10 接口，从它出去的帧都带 VLAN 10 的标签。做单臂路由（一根线进来跑多个 VLAN）时第二种更常见。</p>
+    <p class="prose">最常见的坑：两台主机接在同一 VLAN，但配端口时只写了 bridge vlan add dev eth0 vid 10，忘了 pvid untagged。这时端口变成「只收带标签的帧」，普通电脑发出来的无标签帧全被丢掉，现象是链路灯亮着、ping 完全不通、ARP 也 FAILED。看到这个组合，第一件事就是 bridge vlan show 对照规划表。</p>
+    <p class="prose">排查顺序固定三步：先 bridge vlan show 看每个口的 PVID 和 untagged 标记跟规划是否一致；再看两端 IP 是否在同一网段、子网掩码是否匹配；最后才看要不要网关、网关配得对不对。VLAN 不通的问题，九成出在第一步。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>VLAN 把一台物理交换机切成多个互相独立的二层网络，划的是广播域</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同 VLAN 二层直通；跨 VLAN 在二层被挡住，必须经过三层设备</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>access 口的帧不带标签，端口归属由 PVID 决定；终端接的都是 access 口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>跨 VLAN 三件套：三层设备 + 每个 VLAN 一个网关地址 + 放开转发</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>两个 VLAN 即使 IP 同网段也不通，因为它们不是同一个二层网络</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Linux 两种做法：网桥 VLAN 过滤，或 802.1Q 子接口（eth0.10）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>bridge vlan show 是查端口 PVID 与 untagged 的第一条命令</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2%20packets%20transmitted%2C%200%20received%2C%20100%25%20packet%20loss%2C%20time%201000ms" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%202%20%E4%B8%AA%E5%8C%85%E5%8F%91%E5%87%BA%E3%80%810%20%E4%B8%AA%E6%94%B6%E5%88%B0%E3%80%81100%25%20%E4%B8%A2%E5%8C%85%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E4%B8%8D%E7%AD%89%E4%BA%8E%E3%80%8C%E7%BD%91%E6%AE%B5%E5%88%A4%E6%96%AD%E5%87%BA%E9%94%99%E3%80%8D%EF%BC%9A%E4%B8%89%E5%B1%82%E7%9C%8B%E5%88%B0%20192.168.1.20%20%E8%B7%9F%E8%87%AA%E5%B7%B1%E5%90%8C%E7%BD%91%E6%AE%B5%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%8E%BB%20ARP%20%E8%AF%B7%E6%B1%82%E5%AE%83%E7%9A%84%20MAC%EF%BC%8C%E5%8F%AF%E8%BF%99%E4%B8%AA%E5%B9%BF%E6%92%AD%E8%A2%AB%20VLAN%20%E6%8C%A1%E4%BD%8F%E4%BA%86%EF%BC%8C%E6%B0%B8%E8%BF%9C%E6%B2%A1%E4%BA%BA%E5%BA%94%E7%AD%94%EF%BC%8Cip%20neigh%20%E9%87%8C%E6%98%AF%20FAILED%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E3%80%8C%E5%90%8C%E7%BD%91%E6%AE%B5%E4%B9%9F%E4%B8%8D%E9%80%9A%E3%80%8D%E7%9A%84%E7%8E%B0%E5%9C%BA%EF%BC%8C%E5%8E%9F%E5%9B%A0%E6%98%AF%E4%BA%8C%E5%B1%82%E8%A2%AB%E9%9A%94%E7%A6%BB%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%B7%AF%E7%94%B1%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台主机 IP 都配在 192.168.1.0/24，但一个在 VLAN 10、一个在 VLAN 20。从 VLAN 10 那台去 ping VLAN 20 那台，输出什么？</div>
+  <pre class="ex-code"><code>ping -c 2 -W 1 192.168.1.20</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ARP 广播出不了 VLAN 10，所以连对方的 MAC 都拿不到，包根本发不出去。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E5%8F%A5%E8%AF%9D%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%9AVLAN%20%E6%98%AF%E4%BA%8C%E5%B1%82%E7%9A%84%E9%9A%94%E7%A6%BB%E6%89%8B%E6%AE%B5%EF%BC%8C%E8%B7%A8%20VLAN%20%E6%98%AF%E4%B8%89%E5%B1%82%E7%9A%84%E4%BA%8B%E3%80%82%E6%89%80%E4%BB%A5%E7%AD%94%E6%A1%88%E9%87%8C%E5%BF%85%E9%A1%BB%E5%87%BA%E7%8E%B0%E3%80%8C%E4%B8%89%E5%B1%82%E8%AE%BE%E5%A4%87%20%2B%20%E7%BD%91%E5%85%B3%20%2B%20%E8%BD%AC%E5%8F%91%E3%80%8D%E8%BF%99%E4%B8%89%E6%A0%B7%E3%80%82%E4%BA%91%E4%B8%8A%E8%AF%B4%E7%9A%84%E3%80%8C%E5%AD%90%E7%BD%91%E3%80%8D%E3%80%8C%E5%AE%89%E5%85%A8%E7%BB%84%E3%80%8D%E5%9C%A8%E4%BA%8C%E5%B1%82%E8%A1%8C%E4%B8%BA%E4%B8%8A%E5%92%8C%20VLAN%20%E9%9D%9E%E5%B8%B8%E5%83%8F%EF%BC%8C%E4%BD%86%E5%88%AB%E6%8A%8A%E6%A6%82%E5%BF%B5%E6%B7%B7%E7%9D%80%E8%AE%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要让 VLAN 10（192.168.10.0/24）和 VLAN 20（192.168.20.0/24）里的主机能互相访问，必须做什么？</div>
+  <pre class="ex-code"><code># 规划 VLAN 10 与 VLAN 20 需要互通</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E8%B7%A8%20VLAN%20%E9%80%9A%E4%BF%A1%E7%9A%84%E4%B8%89%E4%BB%B6%E5%A5%97%EF%BC%9A%E4%B8%89%E5%B1%82%E8%AE%BE%E5%A4%87%E3%80%81%E6%AF%8F%20VLAN%20%E4%B8%80%E4%B8%AA%E7%BD%91%E5%85%B3%E3%80%81%E8%BD%AC%E5%8F%91%E6%89%93%E5%BC%80%E3%80%82%E7%BC%BA%E4%B8%80%E6%A0%B7%E9%83%BD%E4%B8%8D%E9%80%9A%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%89%E5%B1%82%E4%BA%A4%E6%8D%A2%E5%AD%98%E5%9C%A8%E7%9A%84%E7%90%86%E7%94%B1%E3%80%82">
+        <span class="k">A</span>
+        <span>放一台三层设备，在两个 VLAN 各配一个网关地址，并打开路由转发</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E4%B8%8D%E6%98%AF%E3%80%8C%E8%B7%A8%20VLAN%20%E9%80%9A%E4%BF%A1%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E5%8F%96%E6%B6%88%E4%BA%86%20VLAN%E2%80%94%E2%80%94%E4%B8%A4%E4%B8%AA%E7%BD%91%E7%BB%9C%E8%A2%AB%E5%90%88%E6%88%90%E4%B8%80%E4%B8%AA%E5%B9%BF%E6%92%AD%E5%9F%9F%EF%BC%8C%E9%9A%94%E7%A6%BB%E6%B2%A1%E4%BA%86%EF%BC%8C%E5%AE%89%E5%85%A8%E9%97%AE%E9%A2%98%E4%B9%9F%E9%9A%8F%E4%B9%8B%E5%9B%9E%E6%9D%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>把两个 VLAN 的 PVID 都改成 1</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%86%99%E6%AD%BB%20ARP%20%E5%8F%AA%E8%A7%A3%E5%86%B3%E4%BA%86%E3%80%8C%E7%9F%A5%E9%81%93%20MAC%E3%80%8D%EF%BC%8C%E5%8F%AF%20VLAN%20%E8%BF%87%E6%BB%A4%E6%98%AF%E5%9C%A8%E4%BA%8C%E5%B1%82%E6%8C%89%E7%AB%AF%E5%8F%A3%E5%BD%92%E5%B1%9E%E4%B8%A2%E5%B8%A7%E7%9A%84%EF%BC%8C%E5%B8%A7%E7%85%A7%E6%A0%B7%E8%BF%87%E4%B8%8D%E5%8E%BB%E3%80%82%E8%B7%A8%20VLAN%20%E4%B8%80%E5%AE%9A%E8%A6%81%E8%BF%87%E4%B8%89%E5%B1%82%E3%80%82">
+        <span class="k">C</span>
+        <span>在两端各加一条静态 ARP 条目，把对方的 MAC 写死</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B8%A6%E5%AE%BD%E8%B7%9F%E9%9A%94%E7%A6%BB%E8%A7%84%E5%88%99%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%B8%8D%E7%9B%B8%E5%B9%B2%E7%9A%84%E4%BA%8B%EF%BC%8C%E4%BA%8C%E5%B1%82%E7%85%A7%E6%A0%B7%E6%8C%A1%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%8C%A1%E5%BE%97%E6%9B%B4%E5%BF%AB%E3%80%82">
+        <span class="k">D</span>
+        <span>提高交换机背板带宽或者换成万兆口</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22pvid%22%2C%22PVID%22%5D" data-explain="%E5%A1%AB%20pvid%E3%80%82pvid%20%E8%A1%A8%E7%A4%BA%E8%BF%99%E4%B8%AA%E5%8F%A3%E7%9A%84%E9%BB%98%E8%AE%A4%E5%BD%92%E5%B1%9E%20VLAN%EF%BC%8Cuntagged%20%E8%A1%A8%E7%A4%BA%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E5%B8%A7%E4%B8%8D%E6%89%93%E6%A0%87%E7%AD%BE%E3%80%82%E4%B8%A4%E4%B8%AA%E8%AF%8D%E9%83%BD%E8%A6%81%E6%9C%89%EF%BC%8C%E6%89%8D%E6%98%AF%E6%A0%87%E5%87%86%20access%20%E5%8F%A3%E7%9A%84%E9%85%8D%E7%BD%AE%E3%80%82%E5%8F%AA%E5%86%99%20vid%2010%20%E8%80%8C%E4%B8%8D%E5%86%99%20pvid%EF%BC%8C%E7%AB%AF%E5%8F%A3%E5%B0%B1%E5%8F%98%E6%88%90%E3%80%8C%E5%8F%AA%E8%AE%A4%E5%B8%A6%E6%A0%87%E7%AD%BE%E7%9A%84%E5%B8%A7%E3%80%8D%EF%BC%8C%E6%99%AE%E9%80%9A%E7%BD%91%E5%8D%A1%E5%8F%91%E7%9A%84%E6%97%A0%E6%A0%87%E7%AD%BE%E5%B8%A7%E4%BC%9A%E8%A2%AB%E7%9B%B4%E6%8E%A5%E4%B8%A2%E6%8E%89%EF%BC%8C%E7%8E%B0%E8%B1%A1%E6%98%AF%E7%81%AF%E4%BA%AE%E7%9D%80%E4%BD%86%E5%AE%8C%E5%85%A8%E4%B8%8D%E9%80%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 eth0 划进 VLAN 10，并让接在这口上的普通电脑能通信。补全命令里缺的那个关键字。</div>
+  <pre class="ex-code"><code>sudo bridge vlan add dev eth0 vid 10 ____ untagged</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个关键字的意思是「端口默认 VLAN」，四个字母的缩写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60bridge%20vlan%20add%20dev%20eth0%20vid%2010%60%20%E5%8F%AA%E5%A3%B0%E6%98%8E%E4%BA%86%E3%80%8C%E8%BF%99%E4%B8%AA%E5%8F%A3%E6%94%BE%E8%A1%8C%20VLAN%2010%E3%80%8D%EF%BC%8C%E5%8F%AF%E5%AE%83%E9%BB%98%E8%AE%A4%E6%98%AF%E5%B8%A6%E6%A0%87%E7%AD%BE%EF%BC%88tagged%EF%BC%89%E7%9A%84%EF%BC%9A%E4%BB%8E%20eth0%20%E5%87%BA%E5%8E%BB%E7%9A%84%E5%B8%A7%E4%BC%9A%E8%A2%AB%E6%89%93%E4%B8%8A%20802.1Q%20%E6%A0%87%E7%AD%BE%EF%BC%8C%E4%BB%8E%E7%BB%88%E7%AB%AF%E8%BF%9B%E6%9D%A5%E7%9A%84%E6%97%A0%E6%A0%87%E7%AD%BE%E5%B8%A7%E5%88%99%E4%B8%8D%E5%9C%A8%E6%94%BE%E8%A1%8C%E8%8C%83%E5%9B%B4%E5%86%85%EF%BC%8C%E8%A2%AB%E7%9B%B4%E6%8E%A5%E4%B8%A2%E6%8E%89%E3%80%82%E6%99%AE%E9%80%9A%E7%BD%91%E5%8D%A1%E4%B8%8D%E8%AE%A4%E8%AF%86%E6%A0%87%E7%AD%BE%E3%80%81%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%89%93%E6%A0%87%E7%AD%BE%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%8C%E5%85%A8%E4%B8%8D%E9%80%9A%EF%BC%8C%E8%80%8C%E9%93%BE%E8%B7%AF%E5%B1%82%E6%98%AF%E9%80%9A%E7%9A%84%EF%BC%8C%E7%81%AF%E7%85%A7%E6%A0%B7%E4%BA%AE%E3%80%82%E8%A1%A5%E4%B8%8A%20%60pvid%20untagged%60%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%8F%A3%E6%89%8D%E5%8F%98%E6%88%90%E6%A0%87%E5%87%86%E7%9A%84%20access%20%E5%8F%A3%E3%80%82%E6%9F%A5%E8%AF%81%E6%96%B9%E5%BC%8F%EF%BC%9A%60bridge%20vlan%20show%60%EF%BC%8C%E6%AD%A3%E7%A1%AE%E7%9A%84%E8%A1%8C%E6%98%AF%20%6010%20PVID%20Egress%20Untagged%60%EF%BC%8C%E7%BC%BA%20pvid%20%E7%9A%84%E8%A1%8C%E5%8F%AA%E4%BC%9A%E6%98%BE%E7%A4%BA%20%6010%60%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">照下面这样配完，eth0 上的电脑 ping 谁都不通，但链路灯是亮的。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>sudo ip link add br0 type bridge
+sudo ip link set br0 type bridge vlan_filtering 1
+sudo ip link set br0 up
+sudo ip link set eth0 master br0
+sudo ip link set eth0 up
+sudo bridge vlan add dev eth0 vid 10</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip link add br0 type bridge
+sudo ip link set br0 type bridge vlan_filtering 1
+sudo ip link set br0 up
+sudo ip link set eth0 master br0
+sudo ip link set eth0 up
+sudo bridge vlan add dev eth0 vid 10 pvid untagged</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E6%9D%A1%E7%AE%80%E5%8D%95%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%9A%E6%8E%A5%E7%BB%88%E7%AB%AF%E7%94%A8%20access%EF%BC%8C%E6%8E%A5%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%88%96%E8%B7%AF%E7%94%B1%E5%99%A8%E7%94%A8%20trunk%E3%80%82%E4%B9%8B%E6%89%80%E4%BB%A5%E8%83%BD%E8%BF%99%E4%B9%88%E8%AE%B0%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E4%B8%A4%E8%80%85%E7%9A%84%E6%A0%B9%E6%9C%AC%E5%B7%AE%E5%88%AB%E5%9C%A8%E4%BA%8E%E3%80%8C%E8%BF%99%E6%9D%A1%E7%BA%BF%E8%A6%81%E4%B8%8D%E8%A6%81%E6%89%BF%E8%BD%BD%E5%A4%9A%E4%B8%AA%20VLAN%E3%80%8D%E2%80%94%E2%80%94%E7%94%B5%E8%84%91%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%20VLAN%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E9%9C%80%E8%A6%81%E6%A0%87%E7%AD%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给桌面上的一台电脑配端口，该用 access 还是 trunk，为什么？</div>
+  <pre class="ex-code"><code># 终端设备 只属于一个 VLAN</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E7%BB%88%E7%AB%AF%E5%8F%AA%E9%9C%80%E8%A6%81%E4%B8%80%E4%B8%AA%20VLAN%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%A4%84%E7%90%86%E6%A0%87%E7%AD%BE%E7%9A%84%E8%83%BD%E5%8A%9B%EF%BC%8C%E6%89%80%E4%BB%A5%E9%85%8D%E6%88%90%20access%EF%BC%9A%E8%BF%9B%E5%87%BA%E4%B8%8D%E5%B8%A6%E6%A0%87%E7%AD%BE%EF%BC%8C%E7%AB%AF%E5%8F%A3%E7%94%A8%20PVID%20%E5%86%B3%E5%AE%9A%E5%BD%92%E5%B1%9E%E3%80%82">
+        <span class="k">A</span>
+        <span>access，因为普通网卡不认识 802.1Q 标签，带标签的帧会被它当垃圾丢掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%81%B5%E6%B4%BB%E6%80%A7%E5%9C%A8%E8%BF%99%E9%87%8C%E7%94%A8%E4%B8%8D%E4%B8%8A%E2%80%94%E2%80%94%E7%94%B5%E8%84%91%E5%8F%AA%E5%B1%9E%E4%BA%8E%E4%B8%80%E4%B8%AA%20VLAN%EF%BC%9B%E8%80%8C%E4%B8%94%E7%BD%91%E5%8D%A1%E4%B8%8D%E8%AE%A4%E6%A0%87%E7%AD%BE%EF%BC%8C%E9%85%8D%E6%88%90%20trunk%20%E5%8F%8D%E8%80%8C%E7%9B%B4%E6%8E%A5%E4%B8%8D%E9%80%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>trunk，因为一条线能跑多个 VLAN，更灵活也更快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AB%AF%E5%8F%A3%E7%B1%BB%E5%9E%8B%E6%98%AF%E9%85%8D%E7%BD%AE%E5%86%B3%E5%AE%9A%E7%9A%84%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%B8%8D%E4%BC%9A%E7%8C%9C%EF%BC%9B%E6%83%B3%E8%87%AA%E5%8A%A8%E8%AF%86%E5%88%AB%E5%BE%97%E7%94%A8%E8%AF%AD%E9%9F%B3%20VLAN%20%E9%82%A3%E7%B1%BB%E4%B8%93%E9%97%A8%E7%89%B9%E6%80%A7%EF%BC%8C%E9%82%A3%E6%98%AF%E9%A2%9D%E5%A4%96%E5%8A%9F%E8%83%BD%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%BB%98%E8%AE%A4%E8%A1%8C%E4%B8%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>两种都行，交换机会自动识别接进来的是什么设备</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%EF%BC%9A%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E7%BB%88%E7%AB%AF%E5%9C%A8%20trunk%20%E5%8F%A3%E4%B8%8A%E6%A0%B9%E6%9C%AC%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%9B%A0%E4%B8%BA%20DHCP%20%E5%B9%BF%E6%92%AD%E5%B8%A7%E5%B8%A6%E7%9D%80%E6%A0%87%E7%AD%BE%EF%BC%8C%E7%BD%91%E5%8D%A1%E7%9C%8B%E4%B8%8D%E6%87%82%E3%80%82">
+        <span class="k">D</span>
+        <span>必须 trunk，否则电脑拿不到 IP 地址</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%B9%BF%E6%92%AD%E5%9F%9F%202%20%E4%B8%AA%0Atrunk%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E5%90%8C%E4%B8%80%E4%B8%AA%20VLAN%20%E5%BB%B6%E4%BC%B8%E5%88%B0%E5%AF%B9%E9%9D%A2%20%E4%B8%8D%E4%BA%A7%E7%94%9F%E6%96%B0%E7%9A%84%E5%B9%BF%E6%92%AD%E5%9F%9F" data-explain="2%20%E4%B8%AA%E3%80%82%E8%BF%99%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E6%95%B0%E9%94%99%E7%9A%84%E4%B8%80%E9%A2%98%EF%BC%9A%E5%BE%88%E5%A4%9A%E4%BA%BA%E7%9C%8B%E5%88%B0%E4%B8%A4%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E3%80%81%E4%B8%A4%E4%B8%AA%20VLAN%EF%BC%8C%E5%B0%B1%E7%AE%97%E6%88%90%204%20%E4%B8%AA%E3%80%82%E5%AE%9E%E9%99%85%E4%B8%8A%20trunk%20%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E6%8A%8A%20VLAN%2010%20%E4%BB%8E%E5%B7%A6%E8%BE%B9%E5%BB%B6%E4%BC%B8%E5%88%B0%E5%8F%B3%E8%BE%B9%EF%BC%8C%E4%B8%A4%E8%BE%B9%E6%8F%92%E5%9C%A8%20VLAN%2010%20%E9%87%8C%E7%9A%84%E6%9C%BA%E5%99%A8%E4%BB%8D%E7%84%B6%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%E5%B9%BF%E6%92%AD%E5%9F%9F%E9%87%8C%E2%80%94%E2%80%94%E4%B8%80%E6%9D%A1%E7%BA%BF%E4%B8%A4%E5%A4%B4%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E7%BD%91%E7%BB%9C%E3%80%82%E6%89%80%E4%BB%A5%E5%B9%BF%E6%92%AD%E5%9F%9F%E6%95%B0%20%3D%20%E5%85%A8%E7%BD%91%20VLAN%20%E6%95%B0%EF%BC%88%E5%9C%A8%E6%B2%A1%E6%9C%89%E8%B7%AF%E7%94%B1%E6%89%93%E6%96%AD%E7%9A%84%E5%89%8D%E6%8F%90%E4%B8%8B%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台交换机用 trunk 互连，每台上都配了 VLAN 10 和 VLAN 20，各有主机接入。整个网络有几个广播域？</div>
+  <pre class="ex-code"><code>vlans='10 20'
+n=0
+for v in $vlans; do n=$((n+1)); done
+printf '广播域 %d 个\n' &quot;$n&quot;
+printf 'trunk 只是把同一个 VLAN 延伸到对面 不产生新的广播域\n'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>广播域的数量由 VLAN 的个数决定，不由交换机台数或链路条数决定。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%E5%B9%BF%E6%92%AD%22%2C%22%E5%B9%BF%E6%92%AD%E5%9F%9F%22%2C%22broadcast%22%5D" data-explain="%E5%A1%AB%E5%B9%BF%E6%92%AD%E3%80%82VLAN%20%E5%88%87%E6%96%AD%E7%9A%84%E6%98%AF%E5%B9%BF%E6%92%AD%E5%9F%9F%EF%BC%9A%E5%B9%BF%E6%92%AD%E5%B8%A7%E5%8F%AA%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20VLAN%20%E5%86%85%E6%B3%9B%E6%B4%AA%EF%BC%8C%E8%B7%A8%E4%B8%8D%E5%87%BA%E5%8E%BB%E3%80%82%E6%89%80%E4%BB%A5%E5%88%A4%E6%96%AD%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E9%9A%94%E7%A6%BB%E3%80%8D%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E5%8A%9E%E6%B3%95%E5%B0%B1%E6%98%AF%E5%8F%91%E4%B8%80%E4%B8%AA%20ARP%20%E5%B9%BF%E6%92%AD%E7%9C%8B%E5%AF%B9%E9%9D%A2%E8%83%BD%E4%B8%8D%E8%83%BD%E6%94%B6%E5%88%B0%E3%80%82%E9%A1%BA%E4%BE%BF%E8%AE%B0%E4%BD%8F%E4%B8%A4%E4%B8%AA%E5%B8%B8%E4%B8%80%E8%B5%B7%E8%80%83%E7%9A%84%E6%A6%82%E5%BF%B5%E8%BE%B9%E7%95%8C%EF%BC%9A%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%AF%8F%E7%AB%AF%E5%8F%A3%E4%B8%80%E4%B8%AA%E5%86%B2%E7%AA%81%E5%9F%9F%EF%BC%8CVLAN%EF%BC%88%E6%88%96%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%89%E5%88%92%E5%88%86%E5%B9%BF%E6%92%AD%E5%9F%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">VLAN 隔离的本质是把一个大的什么域切成几个小的？填两个字。</div>
+  <pre class="ex-code"><code>printf 'VLAN 划分的是 ____域 路由器划分的是三层网段\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ARP 请求、DHCP 发现这类帧能传多远，就看这个域的边界。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>Trunk 与 802.1Q：一条线跑多个 VLAN</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>sudo tcpdump -i eth0 -e -n vlan -c 2
+bridge vlan show dev eth0</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>12:10:02.551234 3c:7c:3f:12:ab:5e &gt; ff:ff:ff:ff:ff:ff, ethertype 802.1Q (0x8100), length 46: vlan 10, p 0, ethertype ARP (0x0806), length 42: ARP, Request who-has 192.168.10.20 tell 192.168.10.10, length 28
+12:10:02.919811 3c:7c:3f:12:ab:5e &gt; ff:ff:ff:ff:ff:ff, ethertype 802.1Q (0x8100), length 46: vlan 20, p 0, ethertype ARP (0x0806), length 42: ARP, Request who-has 192.168.20.20 tell 192.168.20.10, length 28
+port              vlan-id
+eth0              10 PVID Egress Untagged
+                  20</code></div>
+  </div></div>
+  
+  <p class="prose">两台交换机之间如果要传好几个 VLAN，不可能为每个 VLAN 单独拉一根线——8 个 VLAN 就要 8 根线，端口也不够。办法是 trunk（干道链路）：一条线承载所有 VLAN，靠给帧插一个小标签来区分它属于哪个 VLAN。</p>
+    <p class="prose">这个标签就是 IEEE 802.1Q，插在以太网帧的源 MAC 之后、原来的类型字段之前，一共 4 个字节。它自己分成两段：前 2 字节是 TPID，固定值 0x8100，作用是告诉对方「注意，后面紧跟的是 VLAN 标签」；后 2 字节里塞了三样东西：PCP 3 位（优先级，QoS 用，0-7）、DEI 1 位（丢弃资格）、VID 12 位（VLAN ID，真正标出属于哪个 VLAN）。</p>
+    <p class="prose">VID 只有 12 位，所以能表示 0 到 4095。其中 0 和 4095 是保留值，实际能用的是 1 到 4094。这就是「一台设备最多 4094 个 VLAN」这个数字的来历，不是厂商随便定的，而是字段宽度决定的。</p>
+    <p class="prose">加了 4 个字节，帧就变长了：普通以太网帧最大 1518 字节（14 字节帧头 + 1500 载荷 + 4 字节 FCS），带上 802.1Q 标签就是 1522 字节。这就是为什么有些老设备、某些云环境对「1522 字节巨帧」特别敏感，也是抓包时看到 1522 字节的帧不要以为是坏帧的原因。</p>
+    <p class="prose">交换机怎么决定一个帧要不要打标签？靠端口配置：trunk 口上对每个允许的 VLAN，凡是不属于本口 PVID 的，出方向都打上标签；恰好等于 PVID 的那个 VLAN 不打标签，这个「不打标签的 VLAN」就叫 native VLAN（缺省 VLAN，默认是 VLAN 1）。这样设计是为了兼容不认识标签的老设备，也让 trunk 能顺带承载一些无标签流量。</p>
+    <p class="prose">native VLAN 是双刃剑，也是考试重点。如果两端 native VLAN 不一致——比如 A 端 PVID 1、B 端 PVID 99——那么从 A 出去的无标签帧，到 B 之后会被按 B 自己的 PVID 归类，于是本该在 VLAN 1 的流量跑进了 VLAN 99。这叫 VLAN 泄漏或者串 VLAN：两个本该隔离的网络被意外打通，安全上非常严重，而且链路状态一切正常、不会报任何错，只能靠配置核对发现。规范做法是两端 native VLAN 必须一致，安全要求高的环境干脆不用 VLAN 1 作 native，并且把 trunk 的允许列表收紧到只放该放的 VLAN。</p>
+    <p class="prose">允许列表（allowed VLAN list）配错的现象很有辨识度：同一个 VLAN 内的两台机器跨交换机不通，同一台交换机内部却完全正常。这时候 bridge vlan show 一眼就能看出来少了哪个 vid——trunk 口上没列出 VLAN 20，VLAN 20 的帧就根本不上这条线。</p>
+    <p class="prose">想亲眼看到标签，抓包就行：tcpdump -i eth0 -e -n vlan。输出里会出现 ethertype 802.1Q (0x8100)，后面跟着 vlan 10、p 0 这样的字段，标签里装的是什么一目了然。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>trunk 一条链路承载多个 VLAN，靠 802.1Q 标签区分</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>标签 4 字节：TPID 0x8100（2 字节）+ PCP 3 位 + DEI 1 位 + VID 12 位</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>VID 12 位，可用范围 1-4094（0 和 4095 保留），所以最多 4094 个 VLAN</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>带标签帧最长 1522 字节（1518 加 4），对巨帧敏感的设备要注意</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>属于端口 PVID 的 VLAN 不打标签，叫 native VLAN，默认是 VLAN 1</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>两端 native VLAN 不一致会造成 VLAN 泄漏（串 VLAN），而且不会报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>允许列表要收紧；跨交换机同 VLAN 不通，先看 bridge vlan show</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1522" data-explain="1522%20%E5%AD%97%E8%8A%82%E3%80%82%E6%8B%86%E5%BC%80%E7%9C%8B%EF%BC%9A%E5%B8%A7%E5%A4%B4%2014%20%E5%AD%97%E8%8A%82%20%2B%20%E8%BD%BD%E8%8D%B7%201500%20%2B%20FCS%204%20%3D%201518%EF%BC%8C%E6%A0%87%E7%AD%BE%E5%86%8D%E6%8F%92%204%20%E5%AD%97%E8%8A%82%E5%B0%B1%E6%88%90%201522%E3%80%82%E5%A6%82%E6%9E%9C%E8%AE%BE%E5%A4%87%E6%88%96%E8%99%9A%E6%8B%9F%E5%8C%96%E5%B9%B3%E5%8F%B0%E6%8A%8A%20MTU%20%E5%AE%9A%E6%AD%BB%E5%9C%A8%201518%EF%BC%8C%E5%B8%A6%E6%A0%87%E7%AD%BE%E7%9A%84%E5%B8%A7%E5%B0%B1%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E8%B6%85%E9%95%BF%E5%B8%A7%E4%B8%A2%E6%8E%89%EF%BC%8C%E7%8E%B0%E8%B1%A1%E6%98%AF%E3%80%8C%E7%9B%B4%E8%BF%9E%E8%83%BD%E9%80%9A%E3%80%81%E8%BF%87%20trunk%20%E5%B0%B1%E4%B8%A2%E5%8C%85%E3%80%8D%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%9D%91%E5%9C%A8%E4%BA%91%E7%8E%AF%E5%A2%83%E5%92%8C%E8%80%81%E8%AE%BE%E5%A4%87%E4%B9%8B%E9%97%B4%E5%BE%88%E5%B8%B8%E8%A7%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个满载的普通以太网帧（1518 字节）从 trunk 口送出去时被打上 802.1Q 标签，线路上变成多少字节？</div>
+  <pre class="ex-code"><code>awk 'BEGIN{ printf &quot;%d\n&quot;, 1518 + 4 }'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>802.1Q 标签是 4 个字节，直接加在帧里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="native%20VLAN%20%E6%98%AF%E6%9C%AC%E5%9C%B0%E6%A6%82%E5%BF%B5%EF%BC%8C%E4%B8%A4%E7%AB%AF%E5%90%84%E6%8C%89%E8%87%AA%E5%B7%B1%E7%9A%84%E7%90%86%E8%A7%A3%E5%A4%84%E7%90%86%E6%97%A0%E6%A0%87%E7%AD%BE%E5%B8%A7%E3%80%82%E6%89%80%E4%BB%A5%E8%A7%84%E8%8C%83%E8%A6%81%E6%B1%82%E4%B8%A4%E7%AB%AF%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E9%85%8D%E6%88%90%E4%B8%80%E8%87%B4%EF%BC%8C%E5%AE%89%E5%85%A8%E8%A6%81%E6%B1%82%E9%AB%98%E7%9A%84%E7%8E%AF%E5%A2%83%E8%BF%98%E4%BC%9A%E6%8A%8A%20native%20VLAN%20%E6%94%B9%E6%88%90%E7%94%A8%E4%B8%8D%E5%88%B0%E7%9A%84%E9%82%A3%E4%B8%AA%E7%BC%96%E5%8F%B7%EF%BC%88%E6%AF%94%E5%A6%82%20999%EF%BC%89%EF%BC%8C%E5%B9%B6%E4%B8%94%E4%BB%8E%E5%85%81%E8%AE%B8%E5%88%97%E8%A1%A8%E9%87%8C%E5%88%A0%E6%8E%89%20VLAN%201%EF%BC%8C%E8%AE%A9%E6%97%A0%E6%A0%87%E7%AD%BE%E5%B8%A7%E6%9C%AC%E8%B4%A8%E4%B8%8A%E6%B2%A1%E6%9C%89%E5%8F%AF%E7%94%A8%E5%87%BA%E8%B7%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台交换机之间的 trunk，A 端 native VLAN 是 1，B 端配成了 99。会发生什么？</div>
+  <pre class="ex-code"><code>bridge vlan show dev eth0
+# A 端 eth0: 1 PVID Egress Untagged
+# B 端 eth0: 99 PVID Egress Untagged</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20VLAN%20%E6%B3%84%E6%BC%8F%EF%BC%9AA%20%E4%BE%A7%E4%B8%8D%E6%89%93%E6%A0%87%E7%AD%BE%E5%87%BA%E5%8E%BB%E7%9A%84%E5%B8%A7%EF%BC%8CB%20%E4%BE%A7%E4%BC%9A%E6%8C%89%E8%87%AA%E5%B7%B1%E7%9A%84%20PVID%2099%20%E5%BD%92%E7%B1%BB%EF%BC%8C%E9%93%BE%E8%B7%AF%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E3%80%81%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E4%BD%86%E9%9A%94%E7%A6%BB%E5%B7%B2%E7%BB%8F%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>两端无标签帧的归类不一致，VLAN 1 的流量会跑进 VLAN 99，两个本该隔离的网络被意外打通</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82native%20VLAN%20%E6%B2%A1%E6%9C%89%E5%8D%8F%E5%95%86%E6%9C%BA%E5%88%B6%EF%BC%8C%E4%B8%A4%E7%AB%AF%E4%B8%8D%E4%B8%80%E8%87%B4%E6%97%B6%E9%93%BE%E8%B7%AF%E7%85%A7%E5%B8%B8%20up%E3%80%81%E6%B5%81%E9%87%8F%E7%85%A7%E5%B8%B8%E8%BF%87%E2%80%94%E2%80%94%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E6%89%8D%E7%89%B9%E5%88%AB%E5%8D%B1%E9%99%A9%E3%80%82">
+        <span class="k">B</span>
+        <span>链路会直接 down，因为两端配置不匹配</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%88%E8%A2%AB%E7%A0%B4%E5%9D%8F%E7%9A%84%E6%98%AF%E9%9A%94%E7%A6%BB%EF%BC%88%E5%AE%89%E5%85%A8%E9%97%AE%E9%A2%98%EF%BC%89%EF%BC%8C%E9%80%9F%E5%BA%A6%E5%8F%AF%E8%83%BD%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E6%8E%92%E6%9F%A5%E6%97%B6%E6%9C%80%E5%AE%B9%E6%98%93%E6%BC%8F%E6%8E%89%E7%9A%84%E4%B8%80%E7%B1%BB%E9%85%8D%E7%BD%AE%E9%94%99%E8%AF%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>只影响速度，不影响安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82802.1Q%20%E4%B8%8D%E5%B8%A6%E8%BF%99%E7%A7%8D%E8%87%AA%E5%8A%A8%E5%8D%8F%E5%95%86%EF%BC%88DTP%20%E9%82%A3%E5%A5%97%E6%98%AF%E5%8E%82%E5%95%86%E7%A7%81%E6%9C%89%E7%9A%84%E5%8E%86%E5%8F%B2%E5%8D%8F%E8%AE%AE%EF%BC%8C%E7%8E%B0%E5%9C%A8%E6%99%AE%E9%81%8D%E8%A2%AB%E7%A6%81%E7%94%A8%EF%BC%89%EF%BC%8C%E9%85%8D%E9%94%99%E4%BA%86%E5%B0%B1%E4%B8%80%E7%9B%B4%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>交换机会自动协商出一个共同的 native VLAN</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2212%22%2C%2212%20%E4%BD%8D%22%2C%2212%E4%BD%8D%22%5D" data-explain="%E5%A1%AB%2012%E3%80%822%20%E5%AD%97%E8%8A%82%20TPID%20%E4%B9%8B%E5%A4%96%E5%89%A9%E4%B8%8B%E7%9A%84%2016%20%E4%BD%8D%E8%A2%AB%E5%88%86%E6%88%90%20PCP%203%20%E4%BD%8D%E3%80%81DEI%201%20%E4%BD%8D%E3%80%81VID%2012%20%E4%BD%8D%E3%80%822%20%E7%9A%84%2012%20%E6%AC%A1%E6%96%B9%E6%98%AF%204096%EF%BC%8C%E5%8E%BB%E6%8E%89%E4%BF%9D%E7%95%99%E7%9A%84%200%20%E5%92%8C%204095%EF%BC%8C%E5%8F%AF%E7%94%A8%201-4094%20%E5%85%B1%204094%20%E4%B8%AA%E3%80%82%E8%BF%99%E6%A0%B7%E3%80%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9C%80%E5%A4%9A%204094%20%E4%B8%AA%20VLAN%E3%80%8D%E5%B0%B1%E4%B8%8D%E5%86%8D%E6%98%AF%E9%9C%80%E8%A6%81%E8%83%8C%E7%9A%84%E6%95%B0%E5%AD%97%EF%BC%8C%E8%80%8C%E6%98%AF%E8%83%BD%E6%8E%A8%E5%87%BA%E6%9D%A5%E7%9A%84%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">802.1Q 标签里表示 VLAN ID 的字段有多少位？填数字。</div>
+  <pre class="ex-code"><code>printf 'VID 字段 ____ 位 可用范围 1-4094\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>标签总共 4 字节，除了 2 字节 TPID，剩下的 16 位要分给 PCP、DEI 和 VID 三样。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="trunk%20%E5%8F%A3%E6%9C%AC%E8%B4%A8%E4%B8%8A%E6%98%AF%E4%B8%80%E5%BC%A0%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%9A%E5%8F%AA%E6%9C%89%E5%88%97%E8%BF%9B%E5%8E%BB%E7%9A%84%20VLAN%20%E6%89%8D%E5%85%81%E8%AE%B8%E4%B8%8A%E8%BF%99%E6%9D%A1%E7%BA%BF%E3%80%82%E5%8F%AA%E5%86%99%E4%BA%86%20vid%2010%EF%BC%8CVLAN%2020%20%E7%9A%84%E5%B8%A7%E8%BF%9E%E4%B8%8A%E7%BA%BF%E7%9A%84%E8%B5%84%E6%A0%BC%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B7%A8%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%BF%85%E4%B8%8D%E9%80%9A%EF%BC%9B%E8%80%8C%E5%90%8C%E4%B8%80%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%86%85%E9%83%A8%E8%B5%B0%E7%9A%84%E6%98%AF%E6%9C%AC%E5%9C%B0%E7%AB%AF%E5%8F%A3%EF%BC%8C%E4%B8%8D%E5%8F%97%20trunk%20%E7%99%BD%E5%90%8D%E5%8D%95%E5%BD%B1%E5%93%8D%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E6%9C%AC%E5%9C%B0%E9%80%9A%E3%80%81%E8%B7%A8%E8%AE%BE%E5%A4%87%E4%B8%8D%E9%80%9A%E3%80%8D%E8%BF%99%E4%B8%AA%E5%85%B8%E5%9E%8B%E7%8E%B0%E8%B1%A1%E7%9A%84%E6%9D%A5%E6%BA%90%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E4%B8%A4%E7%AB%AF%20trunk%20%E5%8F%A3%E9%83%BD%E6%94%BE%E8%A1%8C%20VLAN%2020%EF%BC%88%E6%B3%A8%E6%84%8F%E4%B8%A4%E7%AB%AF%E9%83%BD%E8%A6%81%E5%8A%A0%EF%BC%8C%E5%8F%AA%E5%8A%A0%E4%B8%80%E7%AB%AF%E4%BB%8D%E7%84%B6%E4%B8%8D%E9%80%9A%EF%BC%89%E3%80%82%E6%A0%B8%E5%AF%B9%E5%91%BD%E4%BB%A4%EF%BC%9A%E4%B8%A4%E7%AB%AF%E5%90%84%E8%B7%91%E4%B8%80%E6%AC%A1%20%60bridge%20vlan%20show%20dev%20eth0%60%EF%BC%8C%E4%B8%A4%E8%BE%B9%E7%9A%84%20vid%20%E5%88%97%E8%A1%A8%E5%BF%85%E9%A1%BB%E4%B8%80%E8%87%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台交换机之间的 trunk 口只放行了 VLAN 10，VLAN 20 的两台主机跨交换机不通，同交换机内部却正常。错在哪，怎么改？</div>
+  <pre class="ex-code"><code># 交换机 A 的 trunk 口 eth0
+sudo bridge vlan add dev eth0 vid 10 pvid untagged
+# 现象 VLAN 10 跨交换机通 VLAN 20 跨交换机不通</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 交换机 A 与 B 的 trunk 口 eth0 都要放行两个 VLAN
+sudo bridge vlan add dev eth0 vid 10 pvid untagged
+sudo bridge vlan add dev eth0 vid 20</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="VID%20%E5%8F%AF%E7%94%A8%204094%20%E4%B8%AA%20%E8%8C%83%E5%9B%B4%201-4094" data-explain="4096%20-%202%20%3D%204094%20%E4%B8%AA%EF%BC%8C%E5%8F%AF%E7%94%A8%E7%BC%96%E5%8F%B7%201%20%E5%88%B0%204094%E3%80%82%E5%85%B6%E4%B8%AD%20VLAN%201%20%E9%80%9A%E5%B8%B8%E6%98%AF%E7%BC%BA%E7%9C%81%20VLAN%E3%80%81%E5%BE%88%E5%A4%9A%E8%AE%BE%E5%A4%87%E6%8B%BF%E5%AE%83%E5%BD%93%E7%AE%A1%E7%90%86%20VLAN%EF%BC%9B%E6%9F%90%E4%BA%9B%E5%8E%82%E5%95%86%E8%BF%98%E4%BC%9A%E4%BF%9D%E7%95%99%E4%B8%80%E5%B0%8F%E6%AE%B5%E7%BC%96%E5%8F%B7%E7%BB%99%E5%8E%86%E5%8F%B2%E7%94%A8%E9%80%94%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B7%A5%E7%A8%8B%E4%B8%8A%E7%9C%9F%E6%AD%A3%E8%83%BD%E9%9A%8F%E4%BE%BF%E7%94%A8%E7%9A%84%E8%BF%98%E8%A6%81%E5%86%8D%E5%B0%91%E5%87%A0%E4%B8%AA%E3%80%82%E4%BD%86%E6%A0%87%E5%87%86%E5%B1%82%E9%9D%A2%E7%9A%84%E7%AD%94%E6%A1%88%E5%B0%B1%E6%98%AF%204094%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按 12 位 VID 计算，一台设备最多能用多少个 VLAN（去掉保留的 0 和 4095）？</div>
+  <pre class="ex-code"><code>awk 'BEGIN{ n=2^12; printf &quot;VID 可用 %d 个 范围 1-%d\n&quot;, n-2, n-2 }'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>2 的 12 次方是 4096，减去两个保留值。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="native%20VLAN%20%E7%9A%84%E5%AD%98%E5%9C%A8%E6%98%AF%E5%8E%86%E5%8F%B2%E5%85%BC%E5%AE%B9%E7%9A%84%E4%BA%A7%E7%89%A9%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BB%80%E4%B9%88%E4%BC%98%E5%8C%96%E3%80%82%E5%AE%9E%E5%8A%A1%E4%B8%8A%E7%9A%84%E6%80%81%E5%BA%A6%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E7%9F%A5%E9%81%93%E5%AE%83%E9%BB%98%E8%AE%A4%E6%98%AF%20VLAN%201%E3%80%81%E7%9F%A5%E9%81%93%E4%B8%A4%E7%AB%AF%E5%BF%85%E9%A1%BB%E4%B8%80%E8%87%B4%E3%80%81%E7%9F%A5%E9%81%93%E5%AE%83%E4%B8%8D%E4%B8%80%E8%87%B4%E4%BC%9A%E4%B8%B2%20VLAN%EF%BC%8C%E7%84%B6%E5%90%8E%E6%8A%8A%E5%85%81%E8%AE%B8%E5%88%97%E8%A1%A8%E6%94%B6%E7%B4%A7%E3%80%82%E7%9C%9F%E8%A6%81%E8%BE%83%E7%9C%9F%EF%BC%8C%E5%BE%88%E5%A4%9A%E5%AE%89%E5%85%A8%E5%9F%BA%E7%BA%BF%E4%BC%9A%E8%A6%81%E6%B1%82%E6%8A%8A%20native%20VLAN%20%E6%94%B9%E6%88%90%E4%B8%80%E4%B8%AA%E4%B8%8D%E6%89%BF%E8%BD%BD%E4%B8%9A%E5%8A%A1%E7%9A%84%E7%BC%96%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 trunk 上要留一个「不打标签的 VLAN」（native VLAN）？</div>
+  <pre class="ex-code"><code># native VLAN 缺省是 VLAN 1</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E6%98%AF%E8%AE%BE%E8%AE%A1%E5%88%9D%E8%A1%B7%EF%BC%8C%E4%B9%9F%E6%98%AF%E5%AE%83%E7%9A%84%E9%A3%8E%E9%99%A9%E6%9D%A5%E6%BA%90%EF%BC%9A%E5%85%BC%E5%AE%B9%E6%80%A7%E9%9D%A0%E3%80%8C%E8%A3%B8%E5%B8%A7%E3%80%8D%E5%AE%9E%E7%8E%B0%EF%BC%8C%E8%80%8C%E8%A3%B8%E5%B8%A7%E7%9A%84%E5%BD%92%E7%B1%BB%E5%AE%8C%E5%85%A8%E5%8F%96%E5%86%B3%E4%BA%8E%E6%94%B6%E5%88%B0%E5%AE%83%E7%9A%84%E9%82%A3%E4%B8%80%E4%BE%A7%E6%80%8E%E4%B9%88%E9%85%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>为了兼容不认识 802.1Q 标签的设备和承载缺省流量；代价是两端必须配一致，否则会串 VLAN</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%824%20%E4%B8%AA%E5%AD%97%E8%8A%82%E7%9B%B8%E5%AF%B9%E4%BA%8E%201518%20%E5%AD%97%E8%8A%82%E5%8F%AA%E6%9C%89%E7%BA%A6%200.26%25%EF%BC%8C%E6%8F%90%E9%80%9F%E6%95%88%E6%9E%9C%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%AE%BE%E8%AE%A1%E4%B8%8D%E6%98%AF%E4%B8%BA%E4%BA%86%E7%9C%81%E5%B8%A6%E5%AE%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>因为标签会占用带宽，不打标签能明显提速</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%8E%B0%E4%BB%A3%E4%BA%A4%E6%8D%A2%E8%8A%AF%E7%89%87%E5%AF%B9%E6%AF%8F%E4%B8%AA%20VLAN%20%E9%83%BD%E8%83%BD%E6%89%93%E6%A0%87%E7%AD%BE%EF%BC%8Cnative%20VLAN%20%E6%98%AF%E4%B8%80%E7%A7%8D%E9%85%8D%E7%BD%AE%E7%BA%A6%E5%AE%9A%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%A1%AC%E4%BB%B6%E9%99%90%E5%88%B6%E3%80%82">
+        <span class="k">C</span>
+        <span>因为交换机硬件不支持给所有 VLAN 打标签</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BC%98%E5%85%88%E7%BA%A7%E7%9C%8B%E6%A0%87%E7%AD%BE%E9%87%8C%E7%9A%84%20PCP%20%E5%AD%97%E6%AE%B5%EF%BC%8C%E8%B7%9F%E6%89%93%E4%B8%8D%E6%89%93%E6%A0%87%E7%AD%BE%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%9B%E6%97%A0%E6%A0%87%E7%AD%BE%E5%B8%A7%E5%8F%8D%E8%80%8C%E6%B2%A1%E6%9C%89%E4%BC%98%E5%85%88%E7%BA%A7%E4%BF%A1%E6%81%AF%E3%80%82">
+        <span class="k">D</span>
+        <span>因为不打标签的帧优先级更高，能被优先转发</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%228100%22%2C%220x8100%22%2C%228100h%22%5D" data-explain="%E5%A1%AB%208100%E3%80%82TPID%20%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%AD%97%E8%8A%82%E5%9B%BA%E5%AE%9A%E6%98%AF%200x8100%EF%BC%8C%E4%BD%9C%E7%94%A8%E7%9B%B8%E5%BD%93%E4%BA%8E%E4%B8%80%E4%B8%AA%E8%B7%AF%E6%A0%87%EF%BC%9A%E6%8E%A5%E6%94%B6%E6%96%B9%E7%9C%8B%E5%88%B0%E8%BF%99%E4%B8%AA%E5%80%BC%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E6%8E%A5%E4%B8%8B%E6%9D%A5%E7%9A%84%202%20%E4%B8%AA%E5%AD%97%E8%8A%82%E4%B8%8D%E6%98%AF%E4%B8%8A%E5%B1%82%E5%8D%8F%E8%AE%AE%E7%B1%BB%E5%9E%8B%EF%BC%8C%E8%80%8C%E6%98%AF%20VLAN%20%E6%A0%87%E7%AD%BE%E7%9A%84%20PCP%2FDEI%2FVID%E3%80%82%E6%8A%93%E5%8C%85%E6%97%B6%E7%9C%8B%E5%88%B0%20%60ethertype%20802.1Q%20(0x8100)%60%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E5%B8%A7%E5%B8%A6%E6%A0%87%E7%AD%BE%EF%BC%8C%E5%90%8E%E9%9D%A2%E9%80%9A%E5%B8%B8%E4%BC%9A%E8%B7%9F%E7%9D%80%20%60vlan%2010%2C%20p%200%60%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">802.1Q 标签开头的 TPID 固定值是多少（十六进制）？填 4 位。</div>
+  <pre class="ex-code"><code>printf 'TPID 固定 0x____ 见到它就知道后面 2 字节里有 VID\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>抓包里写成 ethertype 802.1Q (0x????)。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>环路、广播风暴与 STP</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>printf '%s\n' \
+  '32768 00:11:22:33:44:55 SW1' \
+  '32768 00:11:22:33:44:66 SW2' \
+  '4096 00:11:22:33:44:77 SW3' \
+  | sort -n -k1,1 -k2,2 | head -n 1</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>4096 00:11:22:33:44:77 SW3</code></div>
+  </div></div>
+  
+  <p class="prose">为了让网络更可靠，我们会接冗余链路：两台交换机之间拉两根线，一根坏了另一根顶上。这个想法在三层没问题（路由协议会选一条、留一条），但在二层会直接引发灾难，因为二层没有 TTL 这种「走多少跳就作废」的机制。</p>
+    <p class="prose">环路的破坏过程是这样的：一个广播帧进来，交换机按规则泛洪给所有端口；它从另一条线又绕回第一台交换机，被再次泛洪出去……广播帧不会自己死掉，于是越滚越多、来回打转，几秒钟就能把链路带宽、交换机 CPU 和 MAC 表全部打满。这个现象叫广播风暴（broadcast storm）：交换机指示灯狂闪、CPU 100%、整个网络卡死，严重时只能拔线或者断电重启才能恢复。</p>
+    <p class="prose">同时还会发生另一件事，叫 MAC 表震荡（MAC flapping）：同一个源 MAC 从两个不同端口都能收到，交换机一会儿把它记在这个口、一会儿记在那个口，表一直在翻，正常单播也被送到错误的端口上去。所以环路的表现不只是「慢」，而是「时通时断、什么都不可信」。</p>
+    <p class="prose">解决这个问题的协议是 STP（Spanning Tree Protocol，生成树协议，IEEE 802.1D），以及它的快版本 RSTP（802.1w）。思路很朴素：让交换机互相商量，把成环的端口在逻辑上「关掉」（阻塞），把有环的拓扑剪成一棵没有环的树；一旦某条链路断了，被阻塞的端口再打开顶上。这样既有冗余，又不成环。</p>
+    <p class="prose">选谁阻塞，靠三步选举。第一步选根桥（root bridge）：所有交换机比较桥 ID，桥 ID = 桥优先级 + MAC 地址，最小的那台当根。优先级默认 32768，可以按 4096 的整数倍调整（0、4096、8192……61440），所以想指定谁当根，把它的优先级调小就行。第二步，每台非根交换机选一个根端口（root port）：也就是到根桥「路径开销」最小的那个口。第三步，每条链路选一个指定端口（designated port）负责往这段线上送流量。剩下的口就是阻塞口，不转发用户数据，但仍然在收 BPDU。</p>
+    <p class="prose">路径开销（cost）默认按链路速率算：10G 是 2、1G 是 4、100M 是 19、10M 是 100（这是常用的短整型惯例，不同厂商的实现会略有出入）。注意它是**累加**的：经过两段千兆是 4+4=8，仍然比一段百兆的 19 便宜，所以 STP 会选择「多跳但快」的路，而不是「跳数少但慢」的路。这一点跟 RIP 那种按跳数算的路由协议刚好相反。</p>
+    <p class="prose">交换机之间商量的报文叫 BPDU（Bridge Protocol Data Unit，桥协议数据单元），默认每 2 秒发一次（Hello Time 2 秒）。端口状态的演进：802.1D 要经过 Blocking → Listening（15 秒）→ Learning（15 秒）→ Forwarding，算下来收敛要 30 到 50 秒，这段时间里网络是不通或半通的。RSTP 把状态简化为 Discarding / Learning / Forwarding，并且用握手机制，通常 1 到 2 秒就收敛。</p>
+    <p class="prose">实践上有三条建议。一、手动把核心交换机优先级调到最低（比如 4096），让它稳定当根桥，别让随机 MAC 决定谁是根——根桥位置一变，整张拓扑就要重算。二、面向终端的端口开边缘端口（edge / PortFast），跳过监听学习阶段，插上网线立刻能用，也不会因为有人乱插线引发拓扑计算。三、现代数据中心有更好的方案（堆叠、MLAG、EVPN），但 STP 仍然是最基础的兜底机制，出了环路第一个想到的还得是它。</p>
+    <p class="prose">Linux 网桥也支持 STP：ip link set br0 type bridge stp_state 1 打开，用 bridge link show 看各端口的角色和状态，用 cat /sys/class/net/br0/bridge/stp_state 确认开关是不是真的开了（1 是开、0 是关）。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>二层冗余链路会成环；广播帧没有 TTL，会无限循环形成广播风暴</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>环路还会造成 MAC 表震荡：同一 MAC 在两个口反复学习，转发变得不可信</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>STP 逻辑阻塞成环端口，把拓扑剪成一棵无环的树；断线时阻塞口顶上</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>根桥靠桥 ID（优先级 + MAC）最小选出；优先级默认 32768，步长 4096</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>非根交换机选到根 cost 最小的口为根端口；每条链路选一个指定端口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认 cost：10G=2、1G=4、100M=19、10M=100，而且是沿途累加的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>802.1D 收敛 30-50 秒，RSTP 通常 1-2 秒；核心交换机应手动设为根桥</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="8192%2000%3A11%3A22%3A33%3A44%3A66%20SW2" data-explain="SW2%20%E4%BC%98%E5%85%88%E7%BA%A7%208192%20%E6%9C%80%E5%B0%8F%EF%BC%8C%E7%9B%B4%E6%8E%A5%E8%83%9C%E5%87%BA%EF%BC%8CMAC%20%E9%83%BD%E4%B8%8D%E9%9C%80%E8%A6%81%E6%AF%94%E8%BE%83%E3%80%82%E5%A6%82%E6%9E%9C%E4%B8%89%E5%8F%B0%E4%BC%98%E5%85%88%E7%BA%A7%E9%83%BD%E4%B8%80%E6%A0%B7%EF%BC%88%E9%83%BD%E7%94%A8%E9%BB%98%E8%AE%A4%2032768%20%E7%9A%84%E6%97%B6%E5%80%99%E5%BE%88%E5%B8%B8%E8%A7%81%EF%BC%89%EF%BC%8C%E6%89%8D%E7%BB%A7%E7%BB%AD%E6%AF%94%20MAC%EF%BC%8CMAC%20%E6%9C%80%E5%B0%8F%E7%9A%84%E5%BD%93%E6%A0%B9%E3%80%82%E6%B3%A8%E6%84%8F%20sort%20%E5%BF%85%E9%A1%BB%E5%8A%A0%20-n%EF%BC%9A%E4%B8%8D%E5%8A%A0%E7%9A%84%E8%AF%9D%E4%BC%9A%E6%8C%89%E5%AD%97%E5%85%B8%E5%BA%8F%E6%AF%94%E8%BE%83%EF%BC%8C'32768'%20%E7%9A%84%E9%A6%96%E5%AD%97%E7%AC%A6%20'3'%20%E5%B0%8F%E4%BA%8E%20'8'%EF%BC%8C%E4%BA%8E%E6%98%AF%E9%94%99%E9%80%89%E6%88%90%20SW1%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E5%A5%BD%E4%B9%9F%E6%98%AF%E5%BE%88%E5%A4%9A%E4%BA%BA%E6%89%8B%E7%AE%97%E6%97%B6%E4%BC%9A%E7%8A%AF%E7%9A%84%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三台交换机的桥优先级分别是 SW1 32768、SW2 8192、SW3 32768。谁的桥 ID 最小、会当根桥？</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  '32768 00:11:22:33:44:55 SW1' \
+  '8192 00:11:22:33:44:66 SW2' \
+  '32768 00:11:22:33:44:77 SW3' \
+  | sort -n -k1,1 -k2,2 | head -n 1</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>桥 ID 先比优先级数值，数值相同才比 MAC；sort 要加 -n 按数字排，否则 32768 会排在 8192 前面。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E7%8E%AF%E8%B7%AF%E7%9A%84%E7%8E%B0%E5%9C%BA%E7%89%B9%E5%BE%81%EF%BC%9A%E4%BA%A4%E6%8D%A2%E6%9C%BA%20CPU%20%E9%A3%99%E9%AB%98%E3%80%81%E7%AB%AF%E5%8F%A3%E6%B5%81%E9%87%8F%E5%BC%82%E5%B8%B8%E5%AF%B9%E7%A7%B0%E5%9C%B0%E6%9A%B4%E6%B6%A8%EF%BC%88%E5%A4%A7%E9%87%8F%E9%87%8D%E5%A4%8D%E5%B8%A7%EF%BC%89%E3%80%81MAC%20%E8%A1%A8%E9%87%8C%E5%90%8C%E4%B8%80%E5%9C%B0%E5%9D%80%E5%9C%A8%E5%A4%9A%E4%B8%AA%E7%AB%AF%E5%8F%A3%E4%B9%8B%E9%97%B4%E8%B7%B3%E3%80%81tcpdump%20%E7%9C%8B%E5%88%B0%E5%90%8C%E4%B8%80%E4%B8%AA%E5%B8%A7%E5%8F%8D%E5%A4%8D%E5%87%BA%E7%8E%B0%E3%80%82%E8%BF%99%E6%97%B6%E5%80%99%E7%9A%84%E5%A4%84%E7%90%86%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E5%85%88%E6%8B%94%E7%BA%BF%E6%AD%A2%E8%A1%80%EF%BC%8C%E5%86%8D%E5%BC%80%20STP%20%E6%88%96%E4%BF%AE%E9%85%8D%E7%BD%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两台交换机之间接了两根线形成环路，而且没开 STP。最先出现的典型现象是什么？</div>
+  <pre class="ex-code"><code># 冗余链路 二层环路 未启用 STP</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E7%97%87%E7%8A%B6%E6%80%BB%E6%98%AF%E6%88%90%E5%AF%B9%E5%87%BA%E7%8E%B0%EF%BC%9A%E9%A3%8E%E6%9A%B4%E6%89%93%E6%BB%A1%E5%B8%A6%E5%AE%BD%E5%92%8C%20CPU%EF%BC%8C%E9%9C%87%E8%8D%A1%E8%AE%A9%E8%BD%AC%E5%8F%91%E8%A1%A8%E5%A4%B1%E5%8E%BB%E6%84%8F%E4%B9%89%EF%BC%8C%E6%9C%80%E5%90%8E%E8%BF%9E%E6%AD%A3%E5%B8%B8%E5%8D%95%E6%92%AD%E9%83%BD%E9%80%81%E4%B8%8D%E5%88%B0%E4%BD%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>广播帧无限循环造成广播风暴，同时同一 MAC 在两个口反复学习导致 MAC 表震荡，网络时通时断直至瘫痪</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AB%AF%E5%8F%A3%E6%98%AF%20up%20%E7%9A%84%E3%80%81%E7%81%AF%E6%98%AF%E4%BA%AE%E7%9A%84%EF%BC%8C%E6%AD%A3%E5%9B%A0%E4%B8%BA%E9%93%BE%E8%B7%AF%E6%AD%A3%E5%B8%B8%E6%89%8D%E6%88%90%E7%8E%AF%E2%80%94%E2%80%94%E8%BF%99%E4%B8%AA%E3%80%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E4%BD%86%E7%BD%91%E7%BB%9C%E6%AD%BB%E4%BA%86%E3%80%8D%E7%9A%84%E5%AF%B9%E6%AF%94%EF%BC%8C%E6%89%8D%E6%98%AF%E7%8E%AF%E8%B7%AF%E6%9C%80%E5%9D%91%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>所有端口立刻变成 down</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20VLAN%20%E9%85%8D%E7%BD%AE%E9%97%AE%E9%A2%98%E7%9A%84%E5%85%B8%E5%9E%8B%E8%A1%A8%E7%8E%B0%EF%BC%9B%E7%8E%AF%E8%B7%AF%E5%BD%B1%E5%93%8D%E6%95%B4%E4%B8%AA%E4%BA%8C%E5%B1%82%E5%9F%9F%EF%BC%8C%E4%B8%8D%E5%88%86%20VLAN%E3%80%82">
+        <span class="k">C</span>
+        <span>只有跨 VLAN 不通，同 VLAN 正常</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8D%95%E6%92%AD%E4%B9%9F%E4%BC%9A%E5%8F%97%E5%AE%B3%EF%BC%9AMAC%20%E8%A1%A8%E9%9C%87%E8%8D%A1%E4%BC%9A%E8%AE%A9%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%8A%8A%E5%8D%95%E6%92%AD%E9%80%81%E5%88%B0%E9%94%99%E8%AF%AF%E7%9A%84%E7%AB%AF%E5%8F%A3%EF%BC%8C%E8%A1%A8%E7%8E%B0%E6%98%AF%E9%9A%8F%E6%9C%BA%E4%B8%A2%E5%8C%85%E3%80%81%E8%BF%9E%E6%8E%A5%E6%97%B6%E5%A5%BD%E6%97%B6%E5%9D%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>只有广播丢，单播完全不受影响</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2232768%22%5D" data-explain="%E5%A1%AB%2032768%E3%80%82%E4%BC%98%E5%85%88%E7%BA%A7%E8%8C%83%E5%9B%B4%200-61440%EF%BC%8C%E6%AD%A5%E9%95%BF%204096%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AF%E9%80%89%E5%80%BC%E6%98%AF%200%E3%80%814096%E3%80%818192%E2%80%A6%E2%80%A661440%E3%80%82%E6%83%B3%E8%AE%A9%E6%9F%90%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E7%A8%B3%E5%AE%9A%E5%BD%93%E6%A0%B9%E6%A1%A5%EF%BC%8C%E5%B0%B1%E6%8A%8A%E5%AE%83%E8%B0%83%E5%88%B0%E6%9C%80%E5%B0%8F%E5%80%BC%EF%BC%88%E4%BE%8B%E5%A6%82%204096%EF%BC%89%EF%BC%8C%E5%B9%B6%E4%B8%94%E6%AF%94%E5%85%B6%E5%AE%83%E6%89%80%E6%9C%89%E4%BA%A4%E6%8D%A2%E6%9C%BA%E9%83%BD%E5%B0%8F%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%AA%E6%95%B0%E7%9A%84%E6%96%B9%E6%B3%95%EF%BC%9A%E5%AE%83%E6%98%AF%204096%20%E7%9A%84%208%20%E5%80%8D%EF%BC%8C%E4%B9%9F%E6%98%AF%20802.1D%20%E9%87%8C%E6%9C%80%E6%B2%A1%E5%AD%98%E5%9C%A8%E6%84%9F%E7%9A%84%E9%BB%98%E8%AE%A4%E5%80%BC%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E8%BF%90%E7%BB%B4%E8%A7%84%E8%8C%83%E9%83%BD%E4%BC%9A%E8%A6%81%E6%B1%82%E6%89%8B%E5%8A%A8%E6%94%B9%E5%AE%83%EF%BC%8C%E5%90%A6%E5%88%99%E6%A0%B9%E6%A1%A5%E7%94%B1%E5%87%BA%E5%8E%82%E9%BB%98%E8%AE%A4%E5%80%BC%E5%8A%A0%20MAC%20%E9%9A%8F%E6%9C%BA%E5%86%B3%E5%AE%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">STP 里桥优先级的默认值是多少？填数字。</div>
+  <pre class="ex-code"><code>printf '桥优先级默认 ____ 按 4096 的整数倍调整\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>它是 4096 的 8 倍。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Linux%20%E7%BD%91%E6%A1%A5%E7%9A%84%20STP%20%E9%BB%98%E8%AE%A4%E6%98%AF%E5%85%B3%E9%97%AD%E7%9A%84%EF%BC%88stp_state%20%E8%AF%BB%E5%87%BA%200%EF%BC%89%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E5%86%85%E6%A0%B8%E4%BC%9A%E8%80%81%E8%80%81%E5%AE%9E%E5%AE%9E%E6%8C%89%20MAC%20%E8%A1%A8%E8%BD%AC%E5%8F%91%EF%BC%8C%E4%B8%A4%E6%9D%A1%E7%BA%BF%E6%88%90%E7%8E%AF%E5%B0%B1%E5%BF%85%E7%84%B6%E5%BD%A2%E6%88%90%E9%A3%8E%E6%9A%B4%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E5%BB%BA%E6%A1%A5%E4%B9%8B%E5%90%8E%E7%AB%8B%E5%88%BB%20%60ip%20link%20set%20br0%20type%20bridge%20stp_state%201%60%EF%BC%8C%E5%86%8D%E7%A1%AE%E8%AE%A4%20%60cat%20%2Fsys%2Fclass%2Fnet%2Fbr0%2Fbridge%2Fstp_state%60%20%E8%AF%BB%E5%87%BA%201%E3%80%82%E6%94%B9%E5%AE%8C%E4%B9%8B%E5%90%8E%E7%94%A8%20%60bridge%20link%20show%60%20%E7%9C%8B%E7%AB%AF%E5%8F%A3%E7%8A%B6%E6%80%81%EF%BC%8C%E4%BC%9A%E6%9C%89%E4%B8%80%E4%B8%AA%E5%8F%A3%E5%A4%84%E4%BA%8E%20disabled%2Fblocking%20%E8%A7%92%E8%89%B2%EF%BC%8C%E8%AF%B4%E6%98%8E%20STP%20%E6%AD%A3%E5%9C%A8%E6%8A%8A%E7%8E%AF%E5%89%AA%E5%BC%80%E3%80%82%E6%B3%A8%E6%84%8F%E9%A1%BA%E5%BA%8F%EF%BC%9A%E5%85%88%E5%BC%80%20STP%20%E5%86%8D%E6%8E%A5%E7%AB%AF%E5%8F%A3%EF%BC%8C%E4%B8%8D%E8%A6%81%E5%85%88%E6%8E%A5%E6%88%90%E7%8E%AF%E5%86%8D%E5%BC%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 Linux 上用网桥做实验，接成环之后机器卡死。检查发现 STP 没开。怎么改？</div>
+  <pre class="ex-code"><code>sudo ip link add br0 type bridge
+sudo ip link set br0 up
+sudo ip link set eth0 master br0
+sudo ip link set eth1 master br0
+cat /sys/class/net/br0/bridge/stp_state</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip link add br0 type bridge
+sudo ip link set br0 type bridge stp_state 1
+sudo ip link set br0 up
+sudo ip link set eth0 master br0
+sudo ip link set eth1 master br0
+cat /sys/class/net/br0/bridge/stp_state</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%B5%B0%20SW2%20%E4%B8%A4%E8%B7%B3%E5%8D%83%E5%85%86%20%E5%BC%80%E9%94%80%208%20%E7%9B%B4%E8%BF%9E%E7%99%BE%E5%85%86%2019%20%E8%A2%AB%E9%98%BB%E5%A1%9E" data-explain="8%20%E5%B0%8F%E4%BA%8E%2019%EF%BC%8C%E6%89%80%E4%BB%A5%E9%80%89%E7%BB%8F%20SW2%20%E7%9A%84%E4%B8%A4%E8%B7%B3%E5%8D%83%E5%85%86%E8%B7%AF%E5%BE%84%EF%BC%8C%E7%9B%B4%E8%BF%9E%E7%9A%84%E7%99%BE%E5%85%86%E5%8F%A3%E8%A2%AB%E9%98%BB%E5%A1%9E%E3%80%82%E8%BF%99%E4%B8%80%E9%A2%98%E7%9A%84%E6%A0%B8%E5%BF%83%E6%98%AF%E3%80%8Ccost%20%E7%B4%AF%E5%8A%A0%E3%80%8D%EF%BC%9A%E4%B8%A4%E8%B7%B3%E5%8A%A0%E8%B5%B7%E6%9D%A5%E6%89%8D%208%EF%BC%8C%E4%BB%8D%E7%84%B6%E4%BE%BF%E5%AE%9C%E4%BA%8E%E4%B8%80%E6%AE%B5%E7%99%BE%E5%85%86%E7%9A%84%2019%E3%80%82%E6%89%80%E4%BB%A5%20STP%20%E4%BC%9A%E6%8A%8A%E5%BF%AB%E8%B7%AF%E5%BE%84%E7%95%99%E4%B8%8B%E3%80%81%E6%85%A2%E8%B7%AF%E5%BE%84%E9%98%BB%E5%A1%9E%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%AE%80%E5%8D%95%E5%9C%B0%E7%95%99%E8%B7%B3%E6%95%B0%E5%B0%91%E7%9A%84%E3%80%82%E5%AE%9E%E9%99%85%E5%B7%A5%E7%A8%8B%E9%87%8C%E5%A6%82%E6%9E%9C%E7%94%A8%E5%8D%83%E5%85%86%E5%92%8C%E7%99%BE%E5%85%86%E6%B7%B7%E6%8E%A5%EF%BC%8C%E7%BB%8F%E5%B8%B8%E5%87%BA%E7%8E%B0%E3%80%8C%E6%98%8E%E6%98%8E%E6%9C%89%E7%9B%B4%E8%BF%9E%E7%BA%BF%E5%8D%B4%E8%A2%AB%20STP%20%E6%8C%A1%E4%BD%8F%E3%80%8D%E7%9A%84%E6%83%85%E5%86%B5%EF%BC%8C%E5%8E%9F%E5%9B%A0%E5%B0%B1%E5%9C%A8%E8%BF%99%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从 SW3 到根桥 SW1 有两条路：经 SW2 两段千兆（每段 cost 4），或者直连一段百兆（cost 19）。STP 会选哪条，代价是多少？</div>
+  <pre class="ex-code"><code>viaSW2=$((4 + 4))
+direct=19
+if [ &quot;$viaSW2&quot; -lt &quot;$direct&quot; ]; then
+  printf '走 SW2 两跳千兆 开销 %d 直连百兆 %d 被阻塞\n' &quot;$viaSW2&quot; &quot;$direct&quot;
+else
+  printf '走直连 开销 %d\n' &quot;$direct&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cost 是沿途累加的，不是比跳数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%BB%E5%A1%9E%E7%AB%AF%E5%8F%A3%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E3%80%8C%E5%A4%87%E4%BB%BD%E3%80%8D%EF%BC%9A%E5%AE%83%E8%AE%A9%E6%8B%93%E6%89%91%E6%97%A0%E7%8E%AF%EF%BC%8C%E5%90%8C%E6%97%B6%E4%BF%9D%E7%95%99%E7%89%A9%E7%90%86%E9%93%BE%E8%B7%AF%E4%BD%9C%E4%B8%BA%E5%86%97%E4%BD%99%E3%80%82%E8%A6%81%E5%88%A4%E6%96%AD%E5%AE%83%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%A8%E5%B9%B2%E6%B4%BB%EF%BC%8C%E7%9C%8B%20BPDU%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%A8%E6%94%B6%E2%80%94%E2%80%94%E6%94%B6%E4%B8%8D%E5%88%B0%E5%B0%B1%E8%AF%B4%E6%98%8E%E5%AF%B9%E7%AB%AF%E6%88%96%E9%93%BE%E8%B7%AF%E5%87%BA%E9%97%AE%E9%A2%98%E4%BA%86%EF%BC%8C%E8%BF%99%E6%97%B6%E6%89%8D%E8%BD%AE%E5%88%B0%E5%AE%83%E4%B8%8A%E5%9C%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">STP 里被阻塞（blocking / discarding）的端口在干什么？</div>
+  <pre class="ex-code"><code>bridge link show
+# 有一个端口处于 disabled 状态</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E9%98%BB%E5%A1%9E%E6%98%AF%E3%80%8C%E9%80%BB%E8%BE%91%E4%B8%8A%E5%85%B3%E6%8E%89%E3%80%81%E7%89%A9%E7%90%86%E4%B8%8A%E8%BF%98%E6%B4%BB%E7%9D%80%E3%80%8D%EF%BC%9A%E7%94%A8%E6%88%B7%E6%95%B0%E6%8D%AE%E4%B8%8D%E8%B5%B0%EF%BC%8CBPDU%20%E7%85%A7%E6%94%B6%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E7%9F%A5%E9%81%93%E6%8B%93%E6%89%91%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%8F%98%E3%80%81%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E8%AF%A5%E6%8E%A5%E7%AE%A1%E3%80%82">
+        <span class="k">A</span>
+        <span>不转发普通用户流量，但仍然接收并处理 BPDU，随时准备在链路故障时顶上</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%89%A9%E7%90%86%E9%93%BE%E8%B7%AF%E6%98%AF%E9%80%9A%E7%9A%84%E3%80%81%E7%81%AF%E6%98%AF%E4%BA%AE%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%98%AF%E9%80%BB%E8%BE%91%E4%B8%8A%E4%B8%8D%E8%BD%AC%E5%8F%91%E7%94%A8%E6%88%B7%E6%95%B0%E6%8D%AE%EF%BC%9B%E4%B8%80%E6%97%A6%E6%9C%89%E9%93%BE%E8%B7%AF%E6%96%AD%E5%BC%80%EF%BC%8C%E5%AE%83%E4%BC%9A%E5%9C%A8%E6%94%B6%E6%95%9B%E5%90%8E%E8%BD%AC%E6%88%90%E8%BD%AC%E5%8F%91%E7%8A%B6%E6%80%81%E3%80%82">
+        <span class="k">B</span>
+        <span>完全停止工作，连电都不通了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%A6%82%E6%9E%9C%E7%85%A7%E5%B8%B8%E8%BD%AC%E5%8F%91%EF%BC%8C%E7%8E%AF%E5%B0%B1%E8%BF%98%E5%9C%A8%EF%BC%8C%E9%98%BB%E5%A1%9E%E5%B0%B1%E5%A4%B1%E5%8E%BB%E6%84%8F%E4%B9%89%E4%BA%86%EF%BC%9BSTP%20%E6%98%AF%E9%9D%A0%E5%BD%BB%E5%BA%95%E4%B8%8D%E8%BD%AC%E5%8F%91%E7%94%A8%E6%88%B7%E6%95%B0%E6%8D%AE%E6%9D%A5%E5%89%AA%E7%8E%AF%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>照常转发流量，只是优先级比别的口低</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%94%A8%E6%88%B7%E6%95%B0%E6%8D%AE%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E8%BD%AC%E5%8F%91%E2%80%94%E2%80%94%E5%B9%BF%E6%92%AD%E6%AD%A3%E6%98%AF%E6%9C%80%E5%8D%B1%E9%99%A9%E7%9A%84%E9%82%A3%E4%B8%80%E7%B1%BB%EF%BC%8C%E6%9B%B4%E4%B8%8D%E8%83%BD%E6%94%BE%E8%BF%87%E5%8E%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>只转发广播帧，不转发单播帧</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%222%22%2C%222%20%E7%A7%92%22%2C%222%E7%A7%92%22%5D" data-explain="%E5%A1%AB%202%E3%80%82BPDU%20%E9%BB%98%E8%AE%A4%E6%AF%8F%202%20%E7%A7%92%E5%8F%91%E4%B8%80%E6%AC%A1%EF%BC%88Hello%20Time%EF%BC%89%EF%BC%8CMax%20Age%20%E9%BB%98%E8%AE%A4%2020%20%E7%A7%92%E2%80%94%E2%80%94%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%BF%9E%E7%BB%AD%2010%20%E4%B8%AA%20BPDU%20%E9%83%BD%E6%B2%A1%E6%94%B6%E5%88%B0%EF%BC%8C%E6%89%8D%E8%AE%A4%E4%B8%BA%E9%82%BB%E5%B1%85%E6%8C%82%E4%BA%86%E3%80%81%E5%BC%80%E5%A7%8B%E9%87%8D%E7%AE%97%E6%8B%93%E6%89%91%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%E7%9A%84%E6%90%AD%E9%85%8D%E5%86%B3%E5%AE%9A%E4%BA%86%E6%95%85%E9%9A%9C%E6%A3%80%E6%B5%8B%E7%9A%84%E9%80%9F%E5%BA%A6%EF%BC%8C%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%20802.1D%20%E7%9A%84%E6%94%B6%E6%95%9B%E8%A6%81%E5%87%A0%E5%8D%81%E7%A7%92%EF%BC%9A%E6%A3%80%E6%B5%8B%E6%9C%AC%E8%BA%AB%E5%B0%B1%E8%A6%81%E7%AD%89%2020%20%E7%A7%92%EF%BC%8C%E5%86%8D%E5%8A%A0%E4%B8%8A%2015%20%E7%A7%92%E7%9B%91%E5%90%AC%E5%92%8C%2015%20%E7%A7%92%E5%AD%A6%E4%B9%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">STP 默认每隔几秒发一次 BPDU（Hello Time）？填数字。</div>
+  <pre class="ex-code"><code>printf 'BPDU 每 ____ 秒发一次 Max Age 默认 20 秒\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>比 1 秒慢一点，比 3 秒快一点。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="VLAN%2010%20%E7%9A%84%E5%B9%BF%E6%92%AD%20VLAN%2020%20%E7%9A%84%E4%B8%BB%E6%9C%BA%20%E6%94%B6%E4%B8%8D%E5%88%B0" data-explain="%E6%94%B6%E4%B8%8D%E5%88%B0%E3%80%82ARP%20%E8%AF%B7%E6%B1%82%E6%98%AF%E5%B9%BF%E6%92%AD%E5%B8%A7%EF%BC%8C%E6%B3%9B%E6%B4%AA%E8%8C%83%E5%9B%B4%E5%B0%B1%E6%98%AF%E6%95%B4%E4%B8%AA%E5%B9%BF%E6%92%AD%E5%9F%9F%EF%BC%8C%E8%80%8C%20VLAN%2020%20%E5%B1%9E%E4%BA%8E%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%B9%BF%E6%92%AD%E5%9F%9F%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%B8%8D%E4%BC%9A%E6%8A%8A%E5%B9%BF%E6%92%AD%E9%80%81%E8%BF%87%E5%8E%BB%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8C%E4%B8%A4%E4%B8%AA%20VLAN%20%E9%85%8D%E6%88%90%E5%90%8C%E4%B8%80%E7%BD%91%E6%AE%B5%E4%B9%9F%20ping%20%E4%B8%8D%E9%80%9A%E3%80%8D%EF%BC%9A%E8%BF%9E%E7%AC%AC%E4%B8%80%E6%AD%A5%20ARP%20%E9%83%BD%E5%A4%B1%E8%B4%A5%E4%BA%86%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E8%B7%A8%20VLAN%20%E9%80%9A%E4%BF%A1%E5%BF%85%E9%A1%BB%E7%94%B1%E4%B8%89%E5%B1%82%E8%AE%BE%E5%A4%87%E6%9D%A5%E5%AE%8C%E6%88%90%E2%80%94%E2%80%94%E5%8F%AA%E6%9C%89%E5%AE%83%E6%9C%89%E8%83%BD%E5%8A%9B%E5%9C%A8%E4%B8%80%E4%B8%AA%20VLAN%20%E9%87%8C%E6%94%B6%E5%B9%BF%E6%92%AD%E3%80%81%E5%9C%A8%E5%8F%A6%E4%B8%80%E4%B8%AA%20VLAN%20%E9%87%8C%E9%87%8D%E6%96%B0%E5%8F%91%E5%87%BA%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">主机 A 在 VLAN 10，主机 B 在 VLAN 20。A 发了一个 ARP 广播，B 能收到吗？</div>
+  <pre class="ex-code"><code>frame_vlan=10
+target_vlan=20
+if [ &quot;$frame_vlan&quot; -eq &quot;$target_vlan&quot; ]; then
+  r=收到
+else
+  r=收不到
+fi
+printf 'VLAN %d 的广播 VLAN %d 的主机 %s\n' &quot;$frame_vlan&quot; &quot;$target_vlan&quot; &quot;$r&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>广播帧只能在同一个广播域内泛洪，VLAN 的边界就是广播域的边界。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E9%9A%9C%E8%A6%81%E8%87%AA%E5%BA%95%E5%90%91%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%94%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E8%A6%81%E7%95%99%E4%B8%8B%E8%AF%81%E6%8D%AE%EF%BC%9A%E5%9C%B0%E5%9D%80%20%E2%86%92%20%E9%82%BB%E5%B1%85%EF%BC%88%E4%BA%8C%E5%B1%82%EF%BC%89%E2%86%92%20%E8%B7%AF%E7%94%B1%EF%BC%88%E4%B8%89%E5%B1%82%EF%BC%89%E2%86%92%20%E5%BA%94%E7%94%A8%EF%BC%88DNS%2F%E7%AB%AF%E5%8F%A3%EF%BC%89%E3%80%82ip%20neigh%20%E9%87%8C%E7%BD%91%E5%85%B3%E9%82%A3%E6%9D%A1%E5%A6%82%E6%9E%9C%E6%98%AF%20FAILED%EF%BC%8C%E5%B0%B1%E5%88%AB%E5%BE%80%E4%B8%8A%E6%9F%A5%E4%BA%86%EF%BC%8C%E9%97%AE%E9%A2%98%E5%9C%A8%20VLAN%20%E5%BD%92%E5%B1%9E%E3%80%81%E7%BD%91%E7%BA%BF%E3%80%81%E4%BA%A4%E6%8D%A2%E6%9C%BA%E7%AB%AF%E5%8F%A3%E6%88%96%E8%80%85%E5%9C%B0%E5%9D%80%E5%86%99%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台新装的机器 ping 不通网关，按顺序下面哪一步该最先做？</div>
+  <pre class="ex-code"><code>ip -br addr
+ip neigh
+ip route</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%85%88%E7%A1%AE%E8%AE%A4%E8%87%AA%E5%B7%B1%E7%9A%84%E5%9C%B0%E5%9D%80%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E5%86%8D%E7%9C%8B%E4%BA%8C%E5%B1%82%E8%83%BD%E4%B8%8D%E8%83%BD%E6%89%BE%E5%88%B0%E7%BD%91%E5%85%B3%E3%80%82%E8%BF%99%E4%B8%A4%E6%9D%A1%E4%BF%A1%E6%81%AF%E8%83%BD%E7%AB%8B%E5%88%BB%E6%8A%8A%E9%97%AE%E9%A2%98%E5%88%86%E6%88%90%E3%80%8C%E9%85%8D%E7%BD%AE%E9%94%99%E3%80%8D%E8%BF%98%E6%98%AF%E3%80%8C%E4%BA%8C%E5%B1%82%E4%B8%8D%E9%80%9A%E3%80%8D%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%E8%B7%AF%E7%94%B1%E5%92%8C%20DNS%20%E6%89%8D%E6%9C%89%E6%84%8F%E4%B9%89%E3%80%82">
+        <span class="k">A</span>
+        <span>先用 ip -br addr 确认地址和掩码，再用 ip neigh 看网关的 ARP 有没有解析成功（有没有 lladdr）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8D%A2%E7%A1%AC%E4%BB%B6%E6%98%AF%E6%9C%80%E5%90%8E%E6%89%8B%E6%AE%B5%EF%BC%8C%E5%9C%A8%E6%AD%A4%E4%B9%8B%E5%89%8D%E6%9C%89%E5%A4%A7%E9%87%8F%E9%9B%B6%E6%88%90%E6%9C%AC%E7%9A%84%E4%BF%A1%E6%81%AF%E5%8F%AF%E4%BB%A5%E7%9C%8B%EF%BC%9B%E7%9B%B4%E6%8E%A5%E6%8D%A2%E7%BD%91%E5%8D%A1%E5%B1%9E%E4%BA%8E%E3%80%8C%E6%B2%A1%E6%80%9D%E8%B7%AF%E5%B0%B1%E5%8A%A8%E6%89%8B%E3%80%8D%EF%BC%8C%E5%BE%80%E5%BE%80%E7%99%BD%E6%8A%98%E8%85%BE%E3%80%82">
+        <span class="k">B</span>
+        <span>先换一块网卡试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%9C%A8%E6%B2%A1%E6%9C%89%E7%A1%AE%E8%AE%A4%E6%95%85%E9%9A%9C%E7%82%B9%E4%B9%8B%E5%89%8D%E9%87%8D%E5%90%AF%E8%AE%BE%E5%A4%87%EF%BC%8C%E4%BC%9A%E6%8A%8A%E7%8E%B0%E5%9C%BA%E8%AF%81%E6%8D%AE%EF%BC%88%E6%97%A5%E5%BF%97%E3%80%81MAC%20%E8%A1%A8%E3%80%81%E7%AB%AF%E5%8F%A3%E7%8A%B6%E6%80%81%EF%BC%89%E5%85%A8%E9%83%A8%E6%B8%85%E6%8E%89%EF%BC%8C%E8%BF%98%E5%8F%AF%E8%83%BD%E5%BD%B1%E5%93%8D%E5%88%AB%E4%BA%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>先重启交换机</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ping%20%E4%B8%80%E4%B8%AA%20IP%20%E5%9C%B0%E5%9D%80%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%20DNS%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%BF%9E%20IP%20%E9%83%BD%E4%B8%8D%E9%80%9A%EF%BC%8CDNS%20%E7%9A%84%E9%97%AE%E9%A2%98%E8%BF%98%E5%9C%A8%E5%90%8E%E9%9D%A2%E5%A5%BD%E5%87%A0%E5%B1%82%E3%80%82">
+        <span class="k">D</span>
+        <span>先查 DNS 配置</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%221%22%2C%22%3D1%22%5D" data-explain="%E5%A1%AB%201%E3%80%82Linux%20%E9%BB%98%E8%AE%A4%E6%8A%8A%E5%AE%83%E5%BD%93%E6%99%AE%E9%80%9A%E4%B8%BB%E6%9C%BA%EF%BC%8Cip_forward%20%E6%98%AF%200%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8D%B3%E4%BD%BF%E4%B8%A4%E4%B8%AA%20VLAN%20%E9%83%BD%E5%9C%A8%E5%AE%83%E8%BA%AB%E4%B8%8A%E9%85%8D%E4%BA%86%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%AE%83%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%9B%BF%E5%88%AB%E4%BA%BA%E8%BD%AC%E5%8F%91%E3%80%82%E6%94%B9%E6%88%90%201%20%E4%B9%8B%E5%90%8E%E5%AE%83%E6%89%8D%E7%9C%9F%E6%AD%A3%E6%89%AE%E6%BC%94%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E8%B7%A8%20VLAN%20%E4%B8%89%E4%BB%B6%E5%A5%97%E3%80%8D%E9%87%8C%E7%9A%84%E7%AC%AC%E4%B8%89%E6%A0%B7%E3%80%82%E6%B0%B8%E4%B9%85%E7%94%9F%E6%95%88%E8%A6%81%E5%86%99%E8%BF%9B%20%2Fetc%2Fsysctl.conf%20%E6%88%96%20%2Fetc%2Fsysctl.d%2F%20%E4%B8%8B%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8Csysctl%20-w%20%E5%8F%AA%E6%94%B9%E5%BD%93%E5%89%8D%E8%BF%90%E8%A1%8C%E7%8A%B6%E6%80%81%E3%80%81%E9%87%8D%E5%90%AF%E5%B0%B1%E4%B8%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让 Linux 主机充当两个 VLAN 之间的路由器，需要打开 IPv4 转发。补全这条命令里缺的值。</div>
+  <pre class="ex-code"><code>sysctl -w net.ipv4.ip_forward=____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>0 是关，另一个值就是开。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%AC%AC%E4%B8%80%E5%A4%84%E9%94%99%EF%BC%9A%60sort%20-k2%60%20%E6%98%AF%E6%8C%89%E7%AC%AC%E4%BA%8C%E5%88%97%EF%BC%88MAC%EF%BC%89%E6%8E%92%E5%BA%8F%EF%BC%8C%E4%BC%98%E5%85%88%E7%BA%A7%E6%A0%B9%E6%9C%AC%E6%B2%A1%E5%8F%82%E4%B8%8E%E6%AF%94%E8%BE%83%E3%80%82%E7%AC%AC%E4%BA%8C%E5%A4%84%E9%94%99%EF%BC%9A%E5%B0%B1%E7%AE%97%E6%94%B9%E6%88%90%20%60sort%20-k1%60%EF%BC%8C%E9%BB%98%E8%AE%A4%E6%8C%89%E5%AD%97%E5%85%B8%E5%BA%8F%E6%AF%94%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C'32768'%20%E7%9A%84%E9%A6%96%E5%AD%97%E7%AC%A6%20'3'%20%E5%B0%8F%E4%BA%8E%20'4096'%20%E7%9A%84%20'4'%EF%BC%8CSW1%20%E4%BE%9D%E7%84%B6%E6%8E%92%E5%9C%A8%E5%89%8D%E9%9D%A2%E3%80%82%E5%BF%85%E9%A1%BB%E5%8A%A0%20%60-n%60%20%E6%8C%89%E6%95%B0%E5%80%BC%E6%8E%92%EF%BC%8C%E5%B9%B6%E6%98%8E%E7%A1%AE%E5%86%99%20%60-k1%2C1%60%EF%BC%88%E5%8F%AA%E6%8C%89%E7%AC%AC%E4%B8%80%E5%88%97%EF%BC%89%E5%92%8C%20%60-k2%2C2%60%EF%BC%88%E5%B9%B6%E5%88%97%E6%97%B6%E5%86%8D%E6%AF%94%20MAC%EF%BC%89%EF%BC%8C%E8%BF%99%E6%89%8D%E6%98%AF%E6%A1%A5%20ID%20%E7%9A%84%E6%AF%94%E8%BE%83%E9%A1%BA%E5%BA%8F%EF%BC%9A%E5%85%88%E4%BC%98%E5%85%88%E7%BA%A7%E3%80%81%E5%90%8E%20MAC%EF%BC%8C%E4%B8%A4%E5%88%97%E9%83%BD%E6%8C%89%E6%95%B0%E5%AD%97%E6%AF%94%E8%BE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想找出根桥，结果选出来的是 SW1，实际根桥应该是优先级最低的 SW3。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  '32768 00:11:22:33:44:55 SW1' \
+  '32768 00:11:22:33:44:66 SW2' \
+  '4096 00:11:22:33:44:77 SW3' \
+  | sort -k2 | head -n 1</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' \
+  '32768 00:11:22:33:44:55 SW1' \
+  '32768 00:11:22:33:44:66 SW2' \
+  '4096 00:11:22:33:44:77 SW3' \
+  | sort -n -k1,1 -k2,2 | head -n 1</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1522" data-explain="1522%E3%80%82%E7%AE%97%E5%BC%8F%E6%98%AF%2014%EF%BC%88MAC%20%E5%A4%B4%E4%B8%8E%E7%B1%BB%E5%9E%8B%EF%BC%89%2B%201500%EF%BC%88%E8%BD%BD%E8%8D%B7%EF%BC%89%2B%204%EF%BC%88FCS%EF%BC%89%2B%204%EF%BC%88802.1Q%20%E6%A0%87%E7%AD%BE%EF%BC%89%E3%80%82%E8%AE%B0%E4%BD%8F%201518%20%E5%92%8C%201522%20%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%EF%BC%9A%E5%89%8D%E8%80%85%E6%98%AF%E6%99%AE%E9%80%9A%E4%BB%A5%E5%A4%AA%E7%BD%91%E5%B8%A7%E7%9A%84%E4%B8%8A%E9%99%90%EF%BC%8C%E5%90%8E%E8%80%85%E6%98%AF%E5%B8%A6%E6%A0%87%E7%AD%BE%E5%B8%A7%E7%9A%84%E4%B8%8A%E9%99%90%E3%80%82%E8%AE%BE%E5%A4%87%E4%B8%8A%E6%8A%A5%E7%9A%84%20MTU%20%E9%80%9A%E5%B8%B8%E6%98%AF%E4%B8%89%E5%B1%82%E6%A6%82%E5%BF%B5%EF%BC%881500%EF%BC%89%EF%BC%8C%E8%80%8C%E4%BA%8C%E5%B1%82%E8%83%BD%E6%94%B6%E7%9A%84%E6%9C%80%E5%A4%A7%E5%B8%A7%E6%98%AF%E5%8F%A6%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%8C%E4%B8%A4%E8%80%85%E5%88%AB%E6%B7%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">普通口上承载 1500 字节载荷的帧是 1518 字节。同一个包从 trunk 口出去、被打上 802.1Q 标签后多少字节？</div>
+  <pre class="ex-code"><code>awk 'BEGIN{ printf &quot;%d\n&quot;, 14 + 1500 + 4 + 4 }'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>14 字节帧头 + 1500 载荷 + 4 字节 FCS，再加 4 字节标签。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E6%95%B4%E6%9D%A1%E8%B7%AF%E5%BE%84%E4%B8%B2%E8%B5%B7%E6%9D%A5%EF%BC%9A%E6%BA%90%E4%B8%BB%E6%9C%BA%E5%88%A4%E6%96%AD%E7%9B%AE%E6%A0%87%E4%B8%8D%E5%9C%A8%E6%9C%AC%E7%BD%91%E6%AE%B5%20%E2%86%92%20%E6%9F%A5%E7%BD%91%E5%85%B3%20MAC%EF%BC%88ARP%EF%BC%89%E2%86%92%20%E5%B8%A7%E7%9A%84%20IP%20%E7%9B%AE%E7%9A%84%E4%B8%8D%E5%8F%98%E3%80%81MAC%20%E7%9B%AE%E7%9A%84%E5%86%99%E6%88%90%E7%BD%91%E5%85%B3%20%E2%86%92%20%E7%BD%91%E5%85%B3%E6%94%B6%E5%88%B0%E5%90%8E%E6%8B%86%E6%8E%89%E4%BA%8C%E5%B1%82%E5%A4%B4%E3%80%81%E6%9F%A5%E8%B7%AF%E7%94%B1%20%E2%86%92%20%E5%9C%A8%20VLAN%2020%20%E9%87%8C%E9%87%8D%E6%96%B0%20ARP%20%E7%9B%AE%E6%A0%87%E4%B8%BB%E6%9C%BA%E3%80%81%E9%87%8D%E6%96%B0%E5%B0%81%E8%A3%85%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8CMAC%20%E6%AF%8F%E8%B7%B3%E9%83%BD%E5%8F%98%E3%80%81IP%20%E5%85%A8%E7%A8%8B%E4%B8%8D%E5%8F%98%E3%80%8D%E6%98%AF%E8%BF%99%E5%BC%A0%E5%9B%BE%E9%87%8C%E6%9C%80%E5%80%BC%E9%92%B1%E7%9A%84%E4%B8%80%E5%8F%A5%E8%AF%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">主机在 VLAN 10（网关 192.168.10.1），要访问 VLAN 20 里的 192.168.20.10。下面哪句话是对的？</div>
+  <pre class="ex-code"><code>ip route get 192.168.20.10
+# 192.168.20.10 via 192.168.10.1 dev eth0</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E6%98%AF%E8%B7%A8%E7%BD%91%E6%AE%B5%E5%B0%81%E8%A3%85%E7%9A%84%E6%9C%AC%E8%B4%A8%EF%BC%9A%E7%9B%AE%E7%9A%84%20IP%20%E5%85%A8%E7%A8%8B%E4%B8%8D%E5%8F%98%EF%BC%8C%E7%9B%AE%E7%9A%84%20MAC%20%E6%AF%8F%E8%B7%B3%E6%8D%A2%E4%B8%80%E6%AC%A1%E3%80%82%E7%AC%AC%E4%B8%80%E8%B7%B3%E7%9A%84%20MAC%20%E4%B8%80%E5%AE%9A%E6%98%AF%E7%BD%91%E5%85%B3%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>帧的目的 MAC 是网关的 MAC，目的 IP 是 192.168.20.10；到了网关，由它拆开重封装再送到 VLAN 20</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E5%8F%B0%E4%B8%BB%E6%9C%BA%E5%9C%A8%E5%8F%A6%E4%B8%80%E4%B8%AA%20VLAN%EF%BC%8CARP%20%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%AE%83%E7%9A%84%20MAC%EF%BC%8C%E8%80%8C%E4%B8%94%E5%B0%B1%E7%AE%97%E6%8B%BF%E5%88%B0%E4%BA%86%EF%BC%8C%E4%BA%8C%E5%B1%82%E4%B9%9F%E8%BF%87%E4%B8%8D%E5%8E%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>帧的目的 MAC 就是 192.168.20.10 那台主机的 MAC</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%EF%BC%9A%E4%B8%89%E5%B1%82%E5%85%88%E5%88%A4%E6%96%AD%E3%80%8C%E4%B8%8D%E5%9C%A8%E6%9C%AC%E7%BD%91%E6%AE%B5%E3%80%8D%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%86%B3%E5%AE%9A%E4%BA%A4%E7%BB%99%E7%BD%91%E5%85%B3%EF%BC%8C%E7%84%B6%E5%90%8E%20ARP%20%E6%9F%A5%E7%9A%84%E6%98%AF%E7%BD%91%E5%85%B3%EF%BC%8C%E4%BB%8E%E6%9D%A5%E4%B8%8D%E5%8E%BB%E6%9F%A5%E7%9B%AE%E6%A0%87%E4%B8%BB%E6%9C%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>主机先 ARP 查 192.168.20.10，拿到 MAC 后再决定走不走网关</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%94%B9%20PVID%20%E7%AD%89%E4%BA%8E%E5%8F%96%E6%B6%88%20VLAN%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E8%AE%A9%E5%AE%83%E9%80%9A%E3%80%8D%EF%BC%8C%E6%98%AF%E6%8A%8A%E4%B8%A4%E4%B8%AA%E7%BD%91%E7%BB%9C%E5%90%88%E6%88%90%E4%B8%80%E4%B8%AA%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E9%85%8D%E4%B8%89%E5%B1%82%E7%BD%91%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>需要先把两个 VLAN 的 PVID 改成一样才能通</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%E4%B8%8D%E5%B8%A6%22%2C%22%E4%B8%8D%E6%89%93%22%2C%22%E4%B8%8D%E5%B8%A6%E6%A0%87%E7%AD%BE%22%2C%22%E4%B8%8D%E6%89%93%E6%A0%87%E7%AD%BE%22%5D" data-explain="%E5%A1%AB%E3%80%8C%E4%B8%8D%E5%B8%A6%E3%80%8D%E3%80%82Egress%20Untagged%20%E6%98%AF%E8%AF%B4%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%E5%87%BA%E6%96%B9%E5%90%91%E5%8F%91%E5%87%BA%E7%9A%84%E5%B8%A7%E4%B8%8D%E6%89%93%20802.1Q%20%E6%A0%87%E7%AD%BE%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E6%8E%A5%E6%99%AE%E9%80%9A%E7%BB%88%E7%AB%AF%E7%9A%84%E9%9C%80%E6%B1%82%EF%BC%88access%20%E5%8F%A3%E7%9A%84%E7%89%B9%E5%BE%81%EF%BC%89%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%A6%82%E6%9E%9C%E4%B8%80%E4%B8%AA%20VLAN%20%E5%9C%A8%E7%AB%AF%E5%8F%A3%E4%B8%8A%E5%8F%AA%E6%98%AF%E5%88%97%E5%87%BA%E6%9D%A5%E3%80%81%E6%B2%A1%E6%9C%89%20Untagged%20%E6%A0%87%E8%AE%B0%EF%BC%8C%E9%82%A3%E5%AE%83%E5%87%BA%E6%96%B9%E5%90%91%E5%B0%B1%E6%98%AF%E5%B8%A6%E6%A0%87%E7%AD%BE%E7%9A%84%EF%BC%88tagged%EF%BC%89%EF%BC%8C%E9%80%82%E5%90%88%20trunk%E3%80%82%E8%BF%99%E4%B8%80%E8%A1%8C%E8%BE%93%E5%87%BA%E6%98%AF%E5%88%A4%E6%96%AD%E7%AB%AF%E5%8F%A3%E8%BA%AB%E4%BB%BD%E6%9C%80%E5%BF%AB%E7%9A%84%E8%AF%81%E6%8D%AE%EF%BC%9A%E6%9C%89%20PVID%20%2B%20Egress%20Untagged%20%E5%B0%B1%E6%98%AF%20access%20%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">bridge vlan show 里某个端口显示 Egress Untagged，意思是它发出的帧带不带标签？填两个字。</div>
+  <pre class="ex-code"><code>bridge vlan show
+# eth0   10 PVID Egress Untagged</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Untagged 的字面意思就是「没有标签」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="MAC%20%E8%A1%A8%E8%80%81%E5%8C%96%20300%20%E7%A7%92%20%E5%8E%9F%E5%80%BC%2030000" data-explain="300%20%E7%A7%92%EF%BC%8C%E5%8E%9F%E5%80%BC%2030000%E3%80%82%E9%99%A4%E4%BB%A5%20100%20%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%86%85%E6%A0%B8%E8%BF%99%E4%B8%AA%E5%AD%97%E6%AE%B5%E4%BB%A5%E7%99%BE%E5%88%86%E4%B9%8B%E4%B8%80%E7%A7%92%E4%B8%BA%E5%8D%95%E4%BD%8D%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E6%84%8F%E5%91%B3%E7%9D%80%EF%BC%9A%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%85%B3%E6%9C%BA%205%20%E5%88%86%E9%92%9F%E5%90%8E%EF%BC%8C%E4%BA%A4%E6%8D%A2%E6%9C%BA%E6%89%8D%E4%BC%9A%E5%BF%98%E6%8E%89%E5%AE%83%EF%BC%9B%E5%9C%A8%E6%AD%A4%E6%9C%9F%E9%97%B4%E5%8F%91%E7%BB%99%E5%AE%83%E7%9A%84%E5%B8%A7%E4%BC%9A%E8%A2%AB%E7%B2%BE%E7%A1%AE%E8%BD%AC%E5%8F%91%E5%88%B0%E9%82%A3%E4%B8%AA%E5%B7%B2%E7%BB%8F%E7%A9%BA%E4%BA%86%E7%9A%84%E7%AB%AF%E5%8F%A3%E4%B8%8A%EF%BC%8C%E7%84%B6%E5%90%8E%E8%A2%AB%E4%B8%A2%E6%8E%89%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E3%80%8C%E6%8B%94%E4%BA%86%E6%9C%BA%E5%99%A8%E5%86%8D%E6%8F%92%E5%88%B0%E5%88%AB%E7%9A%84%E5%8F%A3%EF%BC%8C%E5%89%8D%E5%87%A0%E7%A7%92%E5%8F%AF%E8%83%BD%E4%B8%8D%E9%80%9A%E3%80%8D%E7%9A%84%E5%8E%9F%E5%9B%A0%E2%80%94%E2%80%94%E6%97%A7%E8%A1%A8%E9%A1%B9%E8%BF%98%E5%9C%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">网桥的 ageing_time 读出 30000，MAC 表条目实际多久老化？脚本输出什么？</div>
+  <pre class="ex-code"><code>ageing=$(cat /sys/class/net/br0/bridge/ageing_time)
+printf 'MAC 表老化 %d 秒 原值 %d\n' $((ageing / 100)) &quot;$ageing&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sysfs 里这个字段的单位是百分之一秒。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%AB%AF%E5%8F%A3%E8%A7%92%E8%89%B2%E5%8F%AF%E4%BB%A5%E7%94%A8%E4%B8%80%E5%8F%A5%E8%AF%9D%E7%90%86%E6%B8%85%EF%BC%9A%E6%A0%B9%E7%AB%AF%E5%8F%A3%E6%98%AF%E3%80%8C%E6%88%91%E9%80%9A%E5%BE%80%E6%A0%B9%E6%A1%A5%E7%9A%84%E9%82%A3%E6%9D%A1%E8%B7%AF%E3%80%8D%EF%BC%88%E6%AF%8F%E5%8F%B0%E9%9D%9E%E6%A0%B9%E6%9C%BA%E4%B8%80%E4%B8%AA%EF%BC%89%EF%BC%8C%E6%8C%87%E5%AE%9A%E7%AB%AF%E5%8F%A3%E6%98%AF%E3%80%8C%E6%88%91%E8%B4%9F%E8%B4%A3%E5%BE%80%E8%BF%99%E6%AE%B5%E9%93%BE%E8%B7%AF%E9%80%81%E6%B5%81%E9%87%8F%E3%80%8D%EF%BC%88%E6%AF%8F%E6%AE%B5%E9%93%BE%E8%B7%AF%E4%B8%80%E4%B8%AA%EF%BC%89%EF%BC%8C%E5%85%B6%E4%BD%99%E6%98%AF%E9%98%BB%E5%A1%9E%2F%E6%9B%BF%E4%BB%A3%E7%AB%AF%E5%8F%A3%E3%80%82%E6%A0%B9%E6%A1%A5%E6%98%AF%E4%B8%AA%E7%89%B9%E4%BE%8B%E2%80%94%E2%80%94%E5%AE%83%E5%B0%B1%E6%98%AF%E7%BB%88%E7%82%B9%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E6%9C%89%E6%8C%87%E5%AE%9A%E7%AB%AF%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 STP 的根桥和端口角色，下面哪句话是对的？</div>
+  <pre class="ex-code"><code>bridge link show
+# 一个端口 blocking 其余 forwarding</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%A0%B9%E7%AB%AF%E5%8F%A3%E5%AE%9A%E4%B9%89%E4%B8%BA%E3%80%8C%E5%88%B0%E6%A0%B9%E6%A1%A5%E5%BC%80%E9%94%80%E6%9C%80%E5%B0%8F%E7%9A%84%E5%8F%A3%E3%80%8D%EF%BC%8C%E8%80%8C%E6%A0%B9%E6%A1%A5%E5%88%B0%E8%87%AA%E5%B7%B1%E7%9A%84%E5%BC%80%E9%94%80%E6%98%AF%200%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E4%B8%8D%E9%9C%80%E8%A6%81%E6%A0%B9%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%AE%83%E7%9A%84%E6%89%80%E6%9C%89%E7%AB%AF%E5%8F%A3%E9%83%BD%E6%98%AF%E6%8C%87%E5%AE%9A%E7%AB%AF%E5%8F%A3%E3%80%82">
+        <span class="k">A</span>
+        <span>根桥上的端口不会有根端口，它们都是指定端口；根端口只会出现在非根交换机上</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%A0%B9%E6%A1%A5%E5%8F%AA%E7%9C%8B%E6%A1%A5%20ID%EF%BC%88%E4%BC%98%E5%85%88%E7%BA%A7%20%2B%20MAC%EF%BC%89%EF%BC%8C%E8%B7%9F%E7%89%A9%E7%90%86%E4%BD%8D%E7%BD%AE%E3%80%81%E6%80%A7%E8%83%BD%E3%80%81%E4%BB%B7%E6%A0%BC%E9%83%BD%E6%97%A0%E5%85%B3%EF%BC%9B%E6%89%80%E4%BB%A5%E5%B7%A5%E7%A8%8B%E4%B8%8A%E8%A6%81%E6%89%8B%E5%8A%A8%E6%8A%8A%E6%A0%B8%E5%BF%83%E8%AE%BE%E6%88%90%E6%9C%80%E4%BD%8E%E4%BC%98%E5%85%88%E7%BA%A7%EF%BC%8C%E5%90%A6%E5%88%99%E5%8F%AF%E8%83%BD%E9%80%89%E5%87%BA%E6%9C%BA%E6%88%BF%E8%A7%92%E8%90%BD%E9%87%8C%E4%B8%80%E5%8F%B0%E8%80%81%E8%AE%BE%E5%A4%87%E3%80%82">
+        <span class="k">B</span>
+        <span>根桥一定是物理位置最中间的那台交换机</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%80%E5%8F%B0%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%8F%AF%E4%BB%A5%E6%9C%89%E5%A4%9A%E4%B8%AA%E6%8C%87%E5%AE%9A%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%AF%8F%E4%B8%AA%E4%B8%8B%E6%B8%B8%E9%93%BE%E8%B7%AF%E4%B8%80%E4%B8%AA%EF%BC%9B%E5%8F%AA%E6%9C%89%E6%A0%B9%E7%AB%AF%E5%8F%A3%E6%89%8D%E9%99%90%E5%AE%9A%E4%B8%BA%E6%AF%8F%E5%8F%B0%E9%9D%9E%E6%A0%B9%E4%BA%A4%E6%8D%A2%E6%9C%BA%E4%B8%80%E4%B8%AA%E3%80%82">
+        <span class="k">C</span>
+        <span>每台交换机只能有一个指定端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%98%BB%E5%A1%9E%E7%AB%AF%E5%8F%A3%E5%8F%AA%E6%98%AF%E5%9C%A8%E8%BD%AC%E5%8F%91%E5%B1%82%E9%9D%A2%E8%A2%AB%E5%85%B3%E6%8E%89%EF%BC%8C%E5%AE%83%E7%85%A7%E6%A0%B7%E6%94%B6%E5%8F%91%20BPDU%EF%BC%8C%E6%AD%A3%E6%98%AF%E9%9D%A0%E8%BF%99%E4%BA%9B%20BPDU%20%E6%89%8D%E8%83%BD%E7%9F%A5%E9%81%93%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E8%AF%A5%E6%81%A2%E5%A4%8D%E8%BD%AC%E5%8F%91%E3%80%82">
+        <span class="k">D</span>
+        <span>被阻塞的端口不参与 STP 计算，收不到 BPDU</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60ip%20link%20add%20...%20type%20vlan%60%20%E5%BB%BA%E5%87%BA%E6%9D%A5%E7%9A%84%E5%AD%90%E6%8E%A5%E5%8F%A3%E9%BB%98%E8%AE%A4%E6%98%AF%20DOWN%20%E7%8A%B6%E6%80%81%EF%BC%8C%E5%9C%B0%E5%9D%80%E8%99%BD%E7%84%B6%E9%85%8D%E4%B8%8A%E4%BA%86%EF%BC%8C%E4%BD%86%E6%8E%A5%E5%8F%A3%E4%B8%8D%E5%B7%A5%E4%BD%9C%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%B8%A7%E9%83%BD%E4%B8%8D%E6%94%B6%E5%8F%91%EF%BC%8Cping%20%E7%9A%84%E7%BB%93%E6%9E%9C%E6%98%AF%20100%25%20packet%20loss%EF%BC%8Cip%20neigh%20%E4%B9%9F%E4%BC%9A%E6%98%AF%20FAILED%E3%80%82%E8%BF%99%E6%98%AF%20%60ip%20link%20add%60%20%E7%B1%BB%E5%91%BD%E4%BB%A4%E7%9A%84%E7%BB%8F%E5%85%B8%E6%BC%8F%E9%A1%B9%EF%BC%9A%E5%BB%BA%E5%AE%8C%E5%BF%85%E9%A1%BB%20%60ip%20link%20set%20%3C%E6%8E%A5%E5%8F%A3%3E%20up%60%E3%80%82%E8%AF%8A%E6%96%AD%E5%8A%9E%E6%B3%95%EF%BC%9A%60ip%20-br%20addr%60%20%E9%87%8C%E7%8A%B6%E6%80%81%E5%88%97%E5%86%99%E7%9D%80%20DOWN%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E9%97%AE%E9%A2%98%E5%9C%A8%E8%BF%99%E9%87%8C%EF%BC%8C%E5%86%99%20UP%20%E6%89%8D%E6%98%AF%E9%85%8D%E5%A5%BD%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 802.1Q 子接口给 VLAN 10 配了网关地址，但 ping 不通这个 VLAN 里的主机。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>sudo ip link add link eth0 name eth0.10 type vlan id 10
+sudo ip addr add 192.168.10.1/24 dev eth0.10
+ping -c 1 192.168.10.20</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo ip link add link eth0 name eth0.10 type vlan id 10
+sudo ip link set eth0.10 up
+sudo ip addr add 192.168.10.1/24 dev eth0.10
+ping -c 1 192.168.10.20</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%E7%BD%91%E5%85%B3%22%2C%22%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%22%2C%22gateway%22%5D" data-explain="%E5%A1%AB%E7%BD%91%E5%85%B3%E3%80%82%E5%9B%A0%E4%B8%BA%20ARP%20%E8%A7%A3%E6%9E%90%E7%9A%84%E6%B0%B8%E8%BF%9C%E6%98%AF%E4%B8%8B%E4%B8%80%E8%B7%B3%EF%BC%9A%E8%B7%A8%E7%BD%91%E6%AE%B5%E6%97%B6%E4%B8%8B%E4%B8%80%E8%B7%B3%E5%B0%B1%E6%98%AF%E7%BD%91%E5%85%B3%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%92%E9%9A%9C%E6%97%B6%E7%9C%8B%E5%88%B0%20ip%20neigh%20%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%E7%BD%91%E5%85%B3%E8%AE%B0%E5%BD%95%E3%80%81%E6%B2%A1%E6%9C%89%E7%9B%AE%E6%A0%87%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%8C%E5%85%A8%E6%AD%A3%E5%B8%B8%E7%9A%84%EF%BC%8C%E4%B8%8D%E4%BB%A3%E8%A1%A8%E8%A7%A3%E6%9E%90%E5%A4%B1%E8%B4%A5%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%A6%82%E6%9E%9C**%E7%BD%91%E5%85%B3**%E9%82%A3%E6%9D%A1%E6%98%AF%20FAILED%EF%BC%8C%E9%82%A3%E6%89%8D%E6%98%AF%E7%9C%9F%E7%9A%84%E6%9C%89%E9%97%AE%E9%A2%98%E2%80%94%E2%80%94%E8%BF%9E%E5%87%BA%E5%8F%A3%E9%83%BD%E6%89%BE%E4%B8%8D%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 46</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">访问本网段以外的地址时，ARP 表里出现的是哪个设备的 IP？填两个字。</div>
+  <pre class="ex-code"><code>ip neigh
+ip route get 8.8.8.8</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ip route get 输出里 via 后面那个地址就是它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%BA%94%E7%AD%94%E7%9B%AE%E7%9A%84%20MAC%203c%3A7c%3A3f%3A12%3Aab%3A5e%20%E6%98%AF%E5%8D%95%E6%92%AD" data-explain="%E5%8D%95%E6%92%AD%E3%80%82ARP%20%E7%9A%84%E8%A7%84%E5%BE%8B%E5%BE%88%E5%A5%BD%E8%AE%B0%EF%BC%9A%E8%AF%B7%E6%B1%82%E5%B9%BF%E6%92%AD%EF%BC%88%E5%9B%A0%E4%B8%BA%E4%B8%8D%E7%9F%A5%E9%81%93%E5%AF%B9%E6%96%B9%E5%9C%A8%E5%93%AA%EF%BC%89%EF%BC%8C%E5%BA%94%E7%AD%94%E5%8D%95%E6%92%AD%EF%BC%88%E5%9B%A0%E4%B8%BA%E6%8F%90%E9%97%AE%E8%80%85%E7%9A%84%E5%9C%B0%E5%9D%80%E5%B0%B1%E5%86%99%E5%9C%A8%E8%AF%B7%E6%B1%82%E9%87%8C%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%80%E4%B8%AA%E5%AE%8C%E6%95%B4%E7%9A%84%20ARP%20%E4%BA%A4%E6%8D%A2%E5%9C%A8%E6%8A%93%E5%8C%85%E9%87%8C%E6%98%AF%E3%80%8C1%20%E4%B8%AA%E5%B9%BF%E6%92%AD%20%2B%201%20%E4%B8%AA%E5%8D%95%E6%92%AD%E3%80%8D%EF%BC%8C%E9%87%8F%E5%BE%88%E5%B0%8F%E3%80%82%E5%A6%82%E6%9E%9C%E8%A7%82%E5%AF%9F%E5%88%B0%E5%A4%A7%E9%87%8F%20ARP%20%E8%AF%B7%E6%B1%82%E5%8D%B4%E6%B2%A1%E6%9C%89%E5%BA%94%E7%AD%94%EF%BC%8C%E6%88%96%E8%80%85%E6%9C%89%E5%A4%A7%E9%87%8F%E6%9D%A5%E8%87%AA%E5%90%8C%E4%B8%80%20MAC%20%E7%9A%84%E5%BA%94%E7%AD%94%EF%BC%8C%E5%B0%B1%E8%A6%81%E6%80%80%E7%96%91%E5%9C%B0%E5%9D%80%E5%86%B2%E7%AA%81%E6%88%96%20ARP%20%E6%AC%BA%E9%AA%97%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 47</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">抓到一条 ARP 应答，目的 MAC 是 3c:7c:3f:12:ab:5e。脚本判断它是单播还是广播，输出什么？</div>
+  <pre class="ex-code"><code>line='52:54:00:9f:2b:11 &gt; 3c:7c:3f:12:ab:5e, ethertype ARP (0x0806), length 42'
+dst=$(printf '%s' &quot;$line&quot; | awk '{print $3}' | tr -d ',')
+case $dst in
+  ff:ff:ff:ff:ff:ff) kind=广播 ;;
+  *) kind=单播 ;;
+esac
+printf '应答目的 MAC %s 是%s\n' &quot;$dst&quot; &quot;$kind&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只有全 F 的地址才是广播，这个目的 MAC 是一个具体地址。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>用 Linux 网桥加 VLAN 过滤搭出一个「办公 VLAN 10 / 访客 VLAN 20」的小办公网，用实测数据证明同 VLAN 通、跨 VLAN 二层不通，再配一个三层网关让它可控地互通——从而亲手回答「跨 VLAN 需要什么」。</h2></div>
+  <p class="prose"><b>准备：</b>一台 Linux 机器（实体机或虚拟机都行），root 权限，内核带 bridge 与 8021q 模块（lsmod | grep -E 'bridge|8021q' 能看到）。不需要任何物理交换机：用 ip netns 造 4 台虚拟主机、用 veth 对当网线，全部在本机内闭环。开工前先确认没有残留：sudo ip netns list、ip link show type bridge。所有操作只在你自己的实验机上做，别在远程 SSH 依赖的生产网桥上动 vlan_filtering，会把自己踢下线。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>任务 1 建拓扑：ip netns add office-a/office-b/guest-a/guest-b，四对 veth 接进新建的 br0，每个 veth 的对端放进对应的 netns</li><li>任务 2 开 VLAN 过滤并划分端口：br0 打开 vlan_filtering 1，办公两个口配成 VLAN 10 的 access（pvid untagged），访客两个口配成 VLAN 20，用 bridge vlan show 抄下实际配置</li><li>任务 3 配地址：office-a 192.168.10.11/24、office-b 192.168.10.12/24、guest-a 192.168.20.11/24、guest-b 192.168.20.12/24，先都不配网关</li><li>任务 4 测同 VLAN：office-a ping office-b 应通（0% 丢包），guest-a ping guest-b 应通；抄下 ip neigh 里对端的 lladdr</li><li>任务 5 测跨 VLAN：office-a ping guest-a 应 100% 丢包；紧接着 ip neigh show 192.168.20.11 应是 FAILED（没有 lladdr），证明卡在二层而不是路由</li><li>任务 6 加三层网关：在 br0 上建 br0.10 与 br0.20 两个 802.1Q 子接口各配 .1/24，打开 net.ipv4.ip_forward，给主机配上各自 VLAN 的网关，再重测跨 VLAN 应通</li><li>任务 7 看标签：在 br0 上 tcpdump -i br0 -e -n vlan -c 6，跨 VLAN 通信时能抓到 vlan 10 与 vlan 20 两种 802.1Q 标签帧</li><li>任务 8 写一页规划表：VLAN ID / 用途 / 网段 / 网关 / 接入口，并在表末用三句话说清「跨 VLAN 需要什么」</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>bridge vlan show 里 veth-office-a 与 veth-office-b 两行都是 `10 PVID Egress Untagged`，两个 guest 口都是 `20 PVID Egress Untagged`，和规划表逐行一致</span></li><li><input type="checkbox"><span>office-a ping office-b 与 guest-a ping guest-b 都是 0% packet loss，并且 ip neigh 里能看到对端的 lladdr（MAC）</span></li><li><input type="checkbox"><span>office-a ping guest-a 是 100% packet loss，且 office-a 的 ip neigh show 192.168.20.11 显示 FAILED、没有 lladdr —— 证明是二层被 VLAN 挡住，不是路由问题</span></li><li><input type="checkbox"><span>加上 br0.10 / br0.20 两个网关并打开 ip_forward 之后，office-a ping guest-a 变成 0% 丢包，跨 VLAN 真的通了</span></li><li><input type="checkbox"><span>tcpdump 至少抓到一帧 `ethertype 802.1Q (0x8100) ... vlan 10` 和一帧 `vlan 20`，能指出 VID 字段在标签里的位置</span></li><li><input type="checkbox"><span>规划表写出四列（VLAN ID / 用途 / 网段 / 网关）并对每个端口标注口径，末尾三句话明确说出跨 VLAN 三件套：三层设备、每 VLAN 一个网关、放开转发</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 0 确认模块与清理残留
+lsmod | grep -E 'bridge|8021q'
+sudo ip netns list
+
+# 1 建网桥和 4 个 netns
+sudo ip link add br0 type bridge
+sudo ip link set br0 type bridge vlan_filtering 1
+sudo ip link set br0 up
+for h in office-a office-b guest-a guest-b; do sudo ip netns add $h; done
+for h in office-a office-b guest-a guest-b; do
+  sudo ip link add veth-$h type veth peer name eth0 netns $h
+  sudo ip link set veth-$h master br0
+  sudo ip link set veth-$h up
+  sudo ip netns exec $h ip link set lo up
+  sudo ip netns exec $h ip link set eth0 up
+done
+
+# 2 划分 VLAN 办公两个口 VLAN 10 访客两个口 VLAN 20
+sudo bridge vlan add dev veth-office-a vid 10 pvid untagged
+sudo bridge vlan add dev veth-office-b vid 10 pvid untagged
+sudo bridge vlan add dev veth-guest-a vid 20 pvid untagged
+sudo bridge vlan add dev veth-guest-b vid 20 pvid untagged
+bridge vlan show
+
+# 3 配地址
+sudo ip netns exec office-a ip addr add 192.168.10.11/24 dev eth0
+sudo ip netns exec office-b ip addr add 192.168.10.12/24 dev eth0
+sudo ip netns exec guest-a ip addr add 192.168.20.11/24 dev eth0
+sudo ip netns exec guest-b ip addr add 192.168.20.12/24 dev eth0
+
+# 4 同 VLAN 应该通
+sudo ip netns exec office-a ping -c 2 -W 1 192.168.10.12
+sudo ip netns exec guest-a ping -c 2 -W 1 192.168.20.12
+
+# 5 跨 VLAN 应该不通 并且邻居是 FAILED
+sudo ip netns exec office-a ping -c 2 -W 1 192.168.20.11
+sudo ip netns exec office-a ip neigh show 192.168.20.11
+
+# 6 加网关 两个 VLAN 各一个子接口 再开转发
+sudo ip link add link br0 name br0.10 type vlan id 10
+sudo ip link add link br0 name br0.20 type vlan id 20
+sudo ip link set br0.10 up
+sudo ip link set br0.20 up
+sudo ip addr add 192.168.10.1/24 dev br0.10
+sudo ip addr add 192.168.20.1/24 dev br0.20
+sudo sysctl -w net.ipv4.ip_forward=1
+sudo ip netns exec office-a ip route add default via 192.168.10.1
+sudo ip netns exec guest-a ip route add default via 192.168.20.1
+sudo ip netns exec office-a ping -c 2 -W 1 192.168.20.11
+
+# 7 抓标签 看 802.1Q
+sudo timeout 5 tcpdump -i br0 -e -n vlan -c 6</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>netns 里的命令必须用 ip netns exec &lt;名字&gt; 包一层，直接在本机敲 ping 是在主命名空间里，测不到实验拓扑。三个顺序坑：br0 必须先 ip link set br0 up；veth 的对端在 netns 里也要 ip link set eth0 up（新建接口默认 DOWN）；bridge vlan add 之前必须 ip link set br0 type bridge vlan_filtering 1，否则配上去看到的永远是默认的 VLAN 1。第四步如果同 VLAN 就不通，先回到 bridge vlan show 对照 pvid，别怀疑 IP。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>两 VLAN 小办公网规划器 vlannet.sh</h2></div>
+  <p class="brief">写一个 shell 脚本 vlannet.sh：把「办公 VLAN 10 / 访客 VLAN 20」的端口规划、网段、网关整理成一张表打印出来，同时生成一个可以直接执行的 apply.sh（真实可跑，含 VLAN 过滤、access 口、三层网关三个部分），最后打印跨 VLAN 需要的三件套。做完你手里就有了「一个办公室从零到能通」的完整配置和它背后的理由。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>不带参数直接运行就必须能跑出结果，不允许报错；可以接受一个可选参数指定输出文件名（默认 apply.sh）</li><li>规划数据必须集中成一份可维护的清单（一行一个 VLAN，包含用途、VID、网段、网关、端口列表），不要在脚本里散落重复的字面量</li><li>打印的规划表至少四列：用途、VLAN ID、网段、网关，端口一列用空格分隔显示；列与列之间用 printf 的宽度控制，至少空两格，别用制表符硬凑</li><li>生成的 apply.sh 必须包含三部分：br0 打开 vlan_filtering 1、每个端口配成 access（pvid untagged）、每个 VLAN 一个 802.1Q 子接口当网关（含 ip_forward）</li><li>生成的文件必须 chmod +x 并在结尾打印跨 VLAN 的三件套，让读的人不用回头翻文档就知道为什么要这些配置</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>第一步：新建 vlannet.sh，第一行 #!/bin/sh；先写死一份 PLAN 变量，一行一个 VLAN，用冒号分隔字段（用途:VID:网段:网关:端口列表），端口之间用逗号分隔</li><li>第二步：用 printf 打印表头，然后 for 遍历 PLAN，用 IFS=: read 把五个字段拆到变量里，端口那一列用 tr ',' ' ' 换成空格再打印</li><li>第三步：把 apply.sh 的生成写成一个大括号 { ... } &gt; &quot;$OUT&quot;，里面用 echo 逐行输出命令——这样能保证生成的是合法的 shell 脚本，而不是一堆 printf 拼出来的字符串</li><li>第四步：在生成循环里，对每个端口的每个 VLAN 输出 ip link set &lt;口&gt; master br0、ip link set &lt;口&gt; up、bridge vlan add dev &lt;口&gt; vid &lt;VID&gt; pvid untagged 三条</li><li>第五步：再为每个 VLAN 输出子接口三件套（ip link add link br0 name br0.VID type vlan id VID、ip link set br0.VID up、ip addr add 网关/24），最后追加 sysctl -w net.ipv4.ip_forward=1</li><li>第六步：结尾 chmod +x &quot;$OUT&quot;，打印生成文件名和三件套说明；用 sh -n &quot;$OUT&quot; 做语法检查，再在 netns 沙箱里实际执行一次，验证同 VLAN 通、跨 VLAN 不通、加网关后通</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/sh
+# vlannet.sh 输出两 VLAN 小办公网的规划表 并生成可执行的 apply.sh
+set -u
+
+# 一行一个 VLAN 用途:VID:网段:网关:端口列表(逗号分隔)
+PLAN='office:10:192.168.10.0/24:192.168.10.1:eth1,eth2,eth3
+guest:20:192.168.20.0/24:192.168.20.1:eth4,eth5'
+
+OUT=${1:-apply.sh}
+
+# TODO 1 打印表头 列 用途 VID 网段 网关 端口
+# TODO 2 for 遍历 PLAN 用 IFS=: read 拆字段 打印一行 端口用 tr ',' ' ' 处理
+
+{
+  echo '#!/bin/sh'
+  echo '# 由 vlannet.sh 生成 直接 sudo sh apply.sh 执行'
+  echo 'set -e'
+  echo 'ip link add br0 type bridge 2&gt;/dev/null || true'
+  # TODO 3 打开 vlan 过滤并拉起 br0
+  # TODO 4 在下面的循环里为每个端口的每个 VLAN 生成三条命令
+  #        ip link set &lt;口&gt; master br0 / ip link set &lt;口&gt; up /
+  #        bridge vlan add dev &lt;口&gt; vid &lt;VID&gt; pvid untagged
+  # TODO 5 为每个 VLAN 生成 802.1Q 子接口当网关 并配地址
+  # TODO 6 追加 sysctl -w net.ipv4.ip_forward=1
+} &gt; &quot;$OUT&quot;
+
+# TODO 7 chmod +x 打印 已生成 与 跨 VLAN 三件套</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/sh
+# vlannet.sh 输出两 VLAN 小办公网的规划表 并生成可执行的 apply.sh
+set -u
+
+PLAN='office:10:192.168.10.0/24:192.168.10.1:eth1,eth2,eth3
+guest:20:192.168.20.0/24:192.168.20.1:eth4,eth5'
+
+OUT=${1:-apply.sh}
+
+printf '%-8s %-5s %-18s %-16s %s\n' 用途 VID 网段 网关 端口
+printf '%s\n' '--------------------------------------------------------------'
+for row in $PLAN; do
+  IFS=: read -r name vid net gw ports &lt;&lt;EOF
+$row
+EOF
+  printf '%-8s %-5s %-18s %-16s %s\n' &quot;$name&quot; &quot;$vid&quot; &quot;$net&quot; &quot;$gw&quot; &quot;$(printf '%s' &quot;$ports&quot; | tr ',' ' ')&quot;
+done
+
+{
+  echo '#!/bin/sh'
+  echo '# 由 vlannet.sh 生成 直接 sudo sh apply.sh 执行'
+  echo 'set -e'
+  echo 'ip link add br0 type bridge 2&gt;/dev/null || true'
+  echo 'ip link set br0 type bridge vlan_filtering 1'
+  echo 'ip link set br0 up'
+  for row in $PLAN; do
+    IFS=: read -r name vid net gw ports &lt;&lt;EOF
+$row
+EOF
+    for p in $(printf '%s' &quot;$ports&quot; | tr ',' ' '); do
+      echo &quot;# $name 口 $p 接入 VLAN $vid 不带标签&quot;
+      echo &quot;ip link set $p master br0&quot;
+      echo &quot;ip link set $p up&quot;
+      echo &quot;bridge vlan add dev $p vid $vid pvid untagged&quot;
+    done
+  done
+  for row in $PLAN; do
+    IFS=: read -r name vid net gw ports &lt;&lt;EOF
+$row
+EOF
+    echo &quot;# $name 的网关 VLAN $vid&quot;
+    echo &quot;ip link add link br0 name br0.$vid type vlan id $vid 2&gt;/dev/null || true&quot;
+    echo &quot;ip link set br0.$vid up&quot;
+    echo &quot;ip addr add $gw/24 dev br0.$vid&quot;
+  done
+  echo 'sysctl -w net.ipv4.ip_forward=1'
+} &gt; &quot;$OUT&quot;
+
+chmod +x &quot;$OUT&quot;
+printf '\n已生成 %s\n' &quot;$OUT&quot;
+printf '语法检查 '
+sh -n &quot;$OUT&quot; &amp;&amp; echo OK
+echo '跨 VLAN 三件套 一 三层设备 二 每个 VLAN 一个网关 三 打开转发'</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>直接运行 ./vlannet.sh 打印出两行规划表：office / 10 / 192.168.10.0/24 / 192.168.10.1 / eth1 eth2 eth3，以及 guest / 20 / 192.168.20.0/24 / 192.168.20.1 / eth4 eth5，五列内容齐全、顺序一致（中文列宽按字节计算，允许目测微调空格数）</span></li><li><input type="checkbox"><span>生成的 apply.sh 里 grep -c 'pvid untagged' 是 5（三个办公口加两个访客口），grep 'vlan_filtering 1' 与 grep 'ip_forward=1' 各有一条</span></li><li><input type="checkbox"><span>apply.sh 里每个 VLAN 各有一个 br0.10 / br0.20 子接口，地址分别是 192.168.10.1/24 与 192.168.20.1/24</span></li><li><input type="checkbox"><span>sh -n apply.sh 通过语法检查，且把 eth1/eth4 换成 netns 沙箱里的真实接口后执行，办公与访客各自内部能通、互相不通，配上网关后互相能通</span></li><li><input type="checkbox"><span>结尾打印出「三层设备 / 每个 VLAN 一个网关 / 打开转发」三件套，且你能用前面 lab 的实测结果解释每一样为什么缺不了</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 PLAN 改成从一个外部规划文件读取（比如 vlans.conf），支持注释行和空行，让不懂 shell 的人也能改规划</li><li>加一个 --check 模式：脚本直接调用 bridge vlan show 和 ip addr，逐条比对当前配置和规划表，打印「一致 / 不一致」的对照结果</li><li>加第三个 VLAN（比如 30 = 打印机），并让访客 VLAN 20 只能访问打印机、不能访问办公网；这需要更细的转发规则，用 iptables 或 nftables 实现后在沙箱里验证隔离生效</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 47 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N02.html">← 第 2 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N04.html">第 4 课：IP 地址与子网划分：从 32 位二进制到 VLSM 实战 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

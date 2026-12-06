@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>系统安全加固：从 SSH 到审计 · Linux · 璃月实验室</title>
+<meta name="description" content="把一台默认状态的 Linux 机器收敛成只认密钥、只开必要端口、每条 sudo 都可复核、每次登录都留痕的样子，并写出能自我验证的十条加固清单">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X17" data-module="linux" data-lesson-xp="40">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 17 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>系统安全加固：从 SSH 到审计</h1>
+    <p class="tagline">把一台默认状态的 Linux 机器收敛成只认密钥、只开必要端口、每条 sudo 都可复核、每次登录都留痕的样子，并写出能自我验证的十条加固清单</p>
+    <div class="meta-row">
+      <span class="pill">40 分钟</span>
+      <span class="pill xp">40 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：十项加固复查脚本 hardening-check.sh</span>
+      <span class="pill">学过本课程前面的内容：会用 cd、ls、cat、grep、chmod、chown 与输出重定向，知道管道与 sudo 的用法，能看懂 ls -l 的权限列。需要一台自己的 Linux 虚拟机（Ubuntu 22.04 / Debian 12 最好，RHEL 系也行，个别路径与文件名会不同）、一个能 sudo 的普通账号。所有操作仅限自己的实验环境、CTF 靶场或明确书面授权的主机。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会改 /etc/ssh/sshd_config 里的 PermitRootLogin、Port、PasswordAuthentication 三项，用 sshd -t 校验、用 sshd -T 确认实际生效值，并知道改远程机器前必须先留一条已登录会话</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会生成密钥对、把公钥装到服务器、把 .ssh 与 authorized_keys 权限收敛到 700/600，并能读懂日志里 bad ownership or modes 这条拒绝原因</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 groupadd + /etc/sudoers.d 片段 + visudo -c 把 sudo 收敛成组加具体命令，能用 sudo -l -U 复核某人到底能跑什么，能说出通配符与 NOPASSWD 为什么危险</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 ufw 设默认拒绝入站并只放行必要端口，会读 ufw status verbose 与 iptables -S，能解释规则顺序为什么决定结果</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 last、lastb、journalctl -u ssh、grep 组合与 ausearch 排查登录记录，能区分成功账本与失败账本，并把十条加固写成一条命令就能复查的脚本</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>SSH 加固：禁 root、改端口、只认密钥</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>生成密钥、安装公钥、核对实际生效的配置</span></div>
+    <pre class="code"><code>ssh-keygen -t ed25519 -C &quot;lab@x17&quot;
+ssh-copy-id -i ~/.ssh/id_ed25519.pub -p 2222 kali@192.168.56.10
+sudo sshd -t &amp;&amp; sudo systemctl reload ssh
+sudo sshd -T | grep -iE '^(port|permitrootlogin|passwordauthentication|pubkeyauthentication)'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Generating public/private ed25519 key pair.
+Enter file in which to save the key (/home/kali/.ssh/id_ed25519): 
+Enter passphrase (empty for no passphrase): 
+Enter same passphrase again: 
+Your identification has been saved in /home/kali/.ssh/id_ed25519
+Your public key has been saved in /home/kali/.ssh/id_ed25519.pub
+The key fingerprint is:
+SHA256:9nQ2Kk0lYq3lJb7gH1sT4vWc8pR5dXe6mUa0fZi2oYw lab@x17
+/usr/bin/ssh-copy-id: INFO: Source of key(s) to be installed: &quot;/home/kali/.ssh/id_ed25519.pub&quot;
+Number of key(s) added: 1
+port 2222
+permitrootlogin no
+passwordauthentication no
+pubkeyauthentication yes</code></div>
+  </div></div>
+  
+  <p class="prose">SSH（Secure Shell）是一条加密的远程命令行通道，你敲的每个字符和对方回显都在加密里走。服务端程序叫 sshd，它就是守在门口验身份的保安：每来一个连接，先协商加密参数，再问你是谁、拿什么证明。它的配置全在 /etc/ssh/sshd_config（注意最后有个 d，客户端配置是 /etc/ssh/ssh_config，改错文件是很常见的白忙）。这个文件只是「下次读的时候按它来」，改完必须让 sshd 重新读一遍才生效，这一点是本课一半错误的来源。</p>
+    <p class="prose">加固 SSH 的第一件事是禁掉 root 直接登录。理由不是「root 危险」，而是 root 这个用户名在每一台 Linux 上都必然存在，攻击者不用猜用户名就能开始撞密码；而且一旦从 root 会话进来，后面的操作全在 root 身份下完成，没有 sudo 那一层「谁在什么时候用 sudo 做了什么」的记录。做法是在 sshd_config 里写 PermitRootLogin no。想保留「只允许 root 用密钥登录」这种折中，可以写 prohibit-password，它的字面意思就是禁止用密码，密钥仍然放行。</p>
+    <p class="prose">第二件事是改端口。默认 22 是全网扫描器第一个试的端口，改成一个 2000 以上的端口能少掉大量无差别噪声。但要把话说清楚：改端口不增加任何加密强度，端口扫描几秒钟就能找到你换到哪去了，它只是降低噪声、把日志里的垃圾条目变少。真正挡住暴力破解的是密钥登录。</p>
+    <p class="prose">密钥登录的道理值得用一句人话讲清：你在自己电脑上生成一对钥匙，私钥（id_ed25519）留在本地，等于家门钥匙；公钥（id_ed25519.pub）贴到服务器的 ~/.ssh/authorized_keys 里，等于门锁。登录时服务器出一道只能用配对的私钥才能答的题，私钥本身从不上网、也不会被服务器知道。相比之下密码可以被猜、被撞库、被复用，而一把 256 位 ED25519 密钥不可能被枚举出来。开启方式是 PasswordAuthentication no，配合 PubkeyAuthentication yes。有些发行版还要把 KbdInteractiveAuthentication 也设成 no，否则键盘交互认证仍可能变相接受密码。</p>
+    <p class="prose">最后是操作纪律，这条比参数更重要：改远程机器的 SSH 配置时，先在一个已经登录成功的会话里做，另开一个终端测试；改完先 sshd -t 做语法检查，再 reload；确认新端口、新认证方式都能登录之后，才去清理旧端口和旧规则。否则一次手滑就是把自己锁在门外，只能去机房或控制台救。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>配置文件是 /etc/ssh/sshd_config，改完必须 systemctl reload ssh（Debian/Ubuntu）或 systemctl reload sshd（RHEL 系）才生效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PermitRootLogin no 禁掉 root 直接登录，prohibit-password 是只允许 root 用密钥的折中写法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改 Port 只减少扫描噪声，不提升加密强度；真正的防线是 PasswordAuthentication no 加密钥登录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>sshd -t 只检查语法，sshd -T 才打印实际生效的配置，两者都要 sudo 才能跑</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>~/.ssh 要 700、authorized_keys 要 600，权限不对时 StrictModes 会让密钥登录直接失败</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改远程 SSH 配置前必须保留一条已登录会话，并先放行新端口再切换，避免把自己锁在门外</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%89%93%E5%8D%B0%20Port%202222%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%9D%A1%E4%BB%8D%E6%89%93%E5%8D%B0%2022%20%E7%AB%AF%E5%8F%A3%E7%9A%84%E7%9B%91%E5%90%AC%E8%A1%8C%EF%BC%8C%E4%BE%8B%E5%A6%82%20LISTEN%200%20128%200.0.0.0%3A22%200.0.0.0%3A*%20users%3A((%22sshd%22%2Cpid%3D812%2Cfd%3D3))" data-explain="sshd%20%E5%8F%AA%E5%9C%A8%E5%90%AF%E5%8A%A8%E6%88%96%E8%A2%AB%E8%A6%81%E6%B1%82%E9%87%8D%E8%BD%BD%E6%97%B6%E8%AF%BB%E9%85%8D%E7%BD%AE%E3%80%82%E4%BD%A0%E6%94%B9%E4%BA%86%E6%96%87%E4%BB%B6%E4%BD%86%E6%B2%A1%E8%AE%A9%E5%AE%83%E9%87%8D%E8%AF%BB%EF%BC%8C%E6%AD%A3%E5%9C%A8%E8%B7%91%E7%9A%84%E8%BF%9B%E7%A8%8B%E8%BF%98%E7%9B%91%E5%90%AC%E7%9D%80%2022%EF%BC%8C%E6%89%80%E4%BB%A5%20ss%20%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E6%97%A7%E7%AB%AF%E5%8F%A3%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%20sudo%20sshd%20-t%20%E6%A3%80%E6%9F%A5%E8%AF%AD%E6%B3%95%E3%80%81sudo%20systemctl%20reload%20ssh%EF%BC%88Debian%2FUbuntu%EF%BC%9BRHEL%20%E7%B3%BB%E6%98%AF%20sshd%EF%BC%89%E8%AE%A9%E5%AE%83%E9%87%8D%E8%AF%BB%EF%BC%8C%E7%84%B6%E5%90%8E%E5%86%8D%E7%94%A8%20ss%20%E6%88%96%20sshd%20-T%20%E7%A1%AE%E8%AE%A4%E3%80%82%E6%94%B9%E7%AB%AF%E5%8F%A3%E5%90%8E%20reload%20%E4%BC%9A%E9%87%8D%E6%96%B0%E7%BB%91%E5%AE%9A%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%83%B3%E6%9B%B4%E5%BD%BB%E5%BA%95%E5%B0%B1%20restart%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">配置文件已经改成 Port 2222，但下面两条命令看到的端口不一致。第二条命令会打印什么？为什么？</div>
+  <pre class="ex-code"><code>grep -i '^Port' /etc/ssh/sshd_config
+ss -tlnp | grep sshd</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>配置文件是给下一次读的时候用的，进程里还是老配置</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8A%A0%E5%9B%BA%E8%A6%81%E5%88%86%E6%B8%85%E3%80%8C%E9%99%8D%E5%99%AA%E3%80%8D%E5%92%8C%E3%80%8C%E8%AE%BE%E9%98%B2%E3%80%8D%E3%80%82%E6%94%B9%E7%AB%AF%E5%8F%A3%E3%80%81%E5%85%B3%20banner%E3%80%81%E6%8D%A2%E6%AC%A2%E8%BF%8E%E8%AF%AD%E9%83%BD%E5%B1%9E%E4%BA%8E%E9%99%8D%E5%99%AA%EF%BC%8C%E6%94%B6%E7%9B%8A%E6%98%AF%E6%97%A5%E5%BF%97%E5%B9%B2%E5%87%80%E3%80%81%E5%91%8A%E8%AD%A6%E4%BF%A1%E5%99%AA%E6%AF%94%E9%AB%98%EF%BC%9B%E7%A6%81%20root%E3%80%81%E7%A6%81%E5%AF%86%E7%A0%81%E3%80%81%E9%99%90%E6%BA%90%20IP%E3%80%81%E9%99%90%E5%91%BD%E4%BB%A4%E6%89%8D%E6%98%AF%E8%AE%BE%E9%98%B2%E3%80%82%E6%8A%8A%E9%99%8D%E5%99%AA%E5%BD%93%E6%88%90%E8%AE%BE%E9%98%B2%EF%BC%8C%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E5%AE%89%E5%85%A8%E9%94%99%E8%A7%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 SSH 端口从 22 改成 2222，安全上到底得到了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8D%A2%E7%AB%AF%E5%8F%A3%E6%98%AF%E9%99%8D%E4%BD%8E%E5%99%AA%E9%9F%B3%E7%9A%84%E6%89%8B%E6%AE%B5%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E8%BE%B9%E7%95%8C%EF%BC%9B%E5%AE%83%E4%B8%8D%E6%94%B9%E5%8F%98%E5%8A%A0%E5%AF%86%E5%BC%BA%E5%BA%A6%EF%BC%8C%E4%B9%9F%E4%B8%8D%E9%98%BB%E6%AD%A2%E9%92%88%E5%AF%B9%E6%80%A7%E6%89%AB%E6%8F%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>减少了被无差别扫描器命中的噪声，但端口扫描几秒就能找到新端口，真正的防线仍然是密钥登录与最小权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AB%AF%E5%8F%A3%E5%8F%AA%E6%98%AF%E6%8D%A2%E4%BA%86%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%8C%E6%9C%8D%E5%8A%A1%E8%BF%98%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%20%E4%B8%8A%E7%9B%91%E5%90%AC%EF%BC%9B%E4%B8%80%E6%AC%A1%E5%85%A8%E7%AB%AF%E5%8F%A3%E6%89%AB%E6%8F%8F%EF%BC%88nmap%20-p-%20%E4%B9%8B%E7%B1%BB%EF%BC%89%E5%B0%B1%E8%83%BD%E5%8F%91%E7%8E%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>相当于加了一层防火墙，22 端口从此外部不可达，攻击者找不到入口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8A%A0%E5%AF%86%E5%BC%BA%E5%BA%A6%E7%94%B1%E7%AE%97%E6%B3%95%E4%B8%8E%E5%AF%86%E9%92%A5%E5%86%B3%E5%AE%9A%EF%BC%8C%E4%B8%8E%E7%AB%AF%E5%8F%A3%E5%8F%B7%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>加密强度更高，因为非常用端口不会走已知的攻击特征</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BB%BB%E4%BD%95%20SSH%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%92%8C%E7%88%86%E7%A0%B4%E5%B7%A5%E5%85%B7%E9%83%BD%E8%83%BD%E6%8C%87%E5%AE%9A%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%94%B9%E7%AB%AF%E5%8F%A3%E6%8C%A1%E4%B8%8D%E4%BD%8F%E8%87%AA%E5%8A%A8%E5%8C%96%E7%88%86%E7%A0%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>攻击者无法再进行密码爆破，因为爆破工具只支持 22 端口</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22no%22%5D" data-explain="%E5%86%99%20no%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E6%8E%A5%E5%8F%97%E5%85%AC%E9%92%A5%E8%AE%A4%E8%AF%81%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E6%94%B9%E5%AE%8C%E8%A6%81%20reload%20%E6%89%8D%E7%94%9F%E6%95%88%EF%BC%9B%E6%9C%AC%E6%9C%BA%E8%A6%81%E4%BF%9D%E8%AF%81%E5%85%AC%E9%92%A5%E5%B7%B2%E7%BB%8F%E6%AD%A3%E7%A1%AE%E8%A3%85%E8%BF%9B%20authorized_keys%EF%BC%8C%E5%90%A6%E5%88%99%E4%BD%A0%E8%87%AA%E5%B7%B1%E4%B9%9F%E8%BF%9B%E4%B8%8D%E5%8E%BB%EF%BC%9B%E6%9F%90%E4%BA%9B%E5%8F%91%E8%A1%8C%E7%89%88%E8%BF%98%E8%A6%81%E6%8A%8A%20KbdInteractiveAuthentication%20%E8%AE%BE%E6%88%90%20no%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%94%AE%E7%9B%98%E4%BA%A4%E4%BA%92%E8%AE%A4%E8%AF%81%E5%9C%A8%E6%9F%90%E4%BA%9B%20PAM%20%E9%85%8D%E7%BD%AE%E4%B8%8B%E4%BC%9A%E9%80%80%E5%9B%9E%E5%AF%86%E7%A0%81%E6%A0%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让 sshd 完全关闭密码认证、只接受密钥，横线处填一个词。</div>
+  <pre class="ex-code"><code># /etc/ssh/sshd_config
+PasswordAuthentication ____
+PubkeyAuthentication yes</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个开关是布尔值，只有两个取值</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="sshd%20%E9%BB%98%E8%AE%A4%E5%BC%80%E7%9D%80%20StrictModes%EF%BC%8C%E5%AE%83%E4%BC%9A%E6%A3%80%E6%9F%A5%20.ssh%20%E7%9B%AE%E5%BD%95%E5%92%8C%20authorized_keys%20%E7%9A%84%E5%B1%9E%E4%B8%BB%E4%B8%8E%E6%9D%83%E9%99%90%EF%BC%9A%E5%8F%AA%E8%A6%81%E7%BB%84%E6%88%96%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%E5%AF%B9%E5%AE%83%E4%BB%AC%E6%9C%89%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8C%E5%B0%B1%E6%8B%92%E7%BB%9D%E4%BD%BF%E7%94%A8%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E9%98%B2%E6%AD%A2%E5%88%AB%E4%BA%BA%E5%BE%80%E4%BD%A0%E7%9A%84%E6%8E%88%E6%9D%83%E5%88%97%E8%A1%A8%E9%87%8C%E5%A1%9E%E8%87%AA%E5%B7%B1%E7%9A%84%E5%85%AC%E9%92%A5%E3%80%82%E8%A7%84%E8%8C%83%E5%80%BC%E6%98%AF%E7%9B%AE%E5%BD%95%20700%EF%BC%88%E5%8F%AA%E6%9C%89%E4%BD%A0%E8%87%AA%E5%B7%B1%E8%83%BD%E8%BF%9B%E5%85%A5%E5%92%8C%E8%AF%BB%E5%86%99%EF%BC%89%EF%BC%8Cauthorized_keys%20600%EF%BC%88%E5%8F%AA%E6%9C%89%E4%BD%A0%E8%87%AA%E5%B7%B1%E8%83%BD%E8%AF%BB%E5%86%99%EF%BC%89%E3%80%82%E5%90%8C%E7%90%86%E7%A7%81%E9%92%A5%E5%BF%85%E9%A1%BB%20600%EF%BC%8C%E5%88%AB%E4%BA%BA%E8%AF%BB%E5%88%B0%E7%A7%81%E9%92%A5%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E4%BD%A0%E7%9A%84%E9%92%A5%E5%8C%99%E3%80%82%E7%94%A8%20stat%20-c%20'%25a%20%25U%3A%25G%20%25n'%20%E5%8F%AF%E4%BB%A5%E4%B8%80%E7%9C%BC%E6%A0%B8%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">公钥已经装好，但 SSH 一直要求输密码，日志里出现 Authentication refused: bad ownership or modes for file。下面两行怎么改？</div>
+  <pre class="ex-code"><code>chmod 755 ~/.ssh
+chmod 664 ~/.ssh/authorized_keys</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>chmod 700 ~/.ssh
+chmod 600 ~/.ssh/authorized_keys</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%86%E6%B8%85%E3%80%8C%E5%85%A5%E5%8F%A3%E3%80%8D%E5%92%8C%E3%80%8C%E8%B4%A6%E5%8F%B7%E3%80%8D%EF%BC%9APermitRootLogin%20%E5%85%B3%E7%9A%84%E6%98%AF%E4%B8%80%E4%B8%AA%E5%85%A5%E5%8F%A3%EF%BC%88SSH%20%E7%9A%84%20root%20%E7%99%BB%E5%BD%95%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%B4%A6%E5%8F%B7%E3%80%82%E8%BF%99%E4%B9%9F%E6%AD%A3%E6%98%AF%E5%AE%83%E7%9A%84%E4%BB%B7%E5%80%BC%E2%80%94%E2%80%94root%20%E5%8F%AA%E8%83%BD%E5%9C%A8%E6%9C%AC%E5%9C%B0%E6%88%96%E9%80%9A%E8%BF%87%E6%99%AE%E9%80%9A%E8%B4%A6%E5%8F%B7%E5%8A%A0%20sudo%20%E6%8A%B5%E8%BE%BE%EF%BC%8C%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E7%95%99%E4%B8%8B%E8%AE%B0%E5%BD%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 PermitRootLogin 的这一项设置，哪个说法准确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E6%98%AF%20sshd%20%E7%9A%84%E9%85%8D%E7%BD%AE%E9%A1%B9%EF%BC%8C%E7%AE%A1%E7%9A%84%E6%98%AF%20SSH%20%E8%BF%99%E4%B8%80%E6%9D%A1%E5%85%A5%E5%8F%A3%EF%BC%8C%E8%B7%9F%E6%9C%AC%E6%9C%BA%20tty%20%E7%99%BB%E5%BD%95%E3%80%81su%E3%80%81sudo%20%E9%83%BD%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>它只影响通过 SSH 进来的 root 登录，本机控制台上的 root 登录不受影响</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82sshd_config%20%E5%8F%AA%E7%AE%A1%20SSH%20%E6%9C%8D%E5%8A%A1%EF%BC%8C%E6%9C%AC%E6%9C%BA%E6%8E%A7%E5%88%B6%E5%8F%B0%E7%99%BB%E5%BD%95%E7%94%B1%20login%2Fagetty%20%E4%B8%8E%20PAM%20%E5%86%B3%E5%AE%9A%EF%BC%8C%E5%AE%8C%E5%85%A8%E6%98%AF%E5%8F%A6%E4%B8%80%E5%A5%97%E3%80%82">
+        <span class="k">B</span>
+        <span>设成 no 之后 root 账号在本机也无法登录了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82sudo%20%E6%98%AF%E6%9C%AC%E5%9C%B0%E6%8F%90%E6%9D%83%E6%9C%BA%E5%88%B6%EF%BC%8C%E4%B8%8E%20SSH%20%E6%98%AF%E5%90%A6%E5%85%81%E8%AE%B8%20root%20%E7%99%BB%E5%BD%95%E6%97%A0%E5%85%B3%E3%80%82%E5%85%88%E7%94%A8%E6%99%AE%E9%80%9A%E8%B4%A6%E5%8F%B7%E7%99%BB%E5%BD%95%E3%80%81%E5%86%8D%20sudo%EF%BC%8C%E6%AD%A3%E6%98%AF%E6%8E%A8%E8%8D%90%E7%9A%84%E7%94%A8%E6%B3%95%E3%80%82">
+        <span class="k">C</span>
+        <span>设成 no 之后就不能再用 sudo 了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E4%B8%AA%E5%BC%80%E5%85%B3%E4%B8%8D%E7%A2%B0%20%2Fetc%2Fshadow%EF%BC%8Croot%20%E5%AF%86%E7%A0%81%E4%BB%8D%E7%84%B6%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%B8%8D%E8%83%BD%E9%80%9A%E8%BF%87%20SSH%20%E7%94%A8%E5%AE%83%E6%9D%A5%E7%99%BB%E5%BD%95%E3%80%82">
+        <span class="k">D</span>
+        <span>设成 no 之后 root 的密码会被自动锁定</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="kali%40192.168.56.10%3A%20Permission%20denied%20(publickey)." data-explain="%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8C%89%E8%A6%81%E6%B1%82%E5%85%B3%E6%8E%89%E4%BA%86%E5%85%AC%E9%92%A5%E8%AE%A4%E8%AF%81%E3%80%81%E5%8F%AA%E6%8F%90%E5%AF%86%E7%A0%81%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%88%99%E5%8F%AA%E5%85%81%E8%AE%B8%E5%85%AC%E9%92%A5%EF%BC%8C%E5%8F%8C%E6%96%B9%E6%B2%A1%E6%9C%89%E5%85%B1%E5%90%8C%E6%96%B9%E6%B3%95%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%AE%A4%E8%AF%81%E5%A4%B1%E8%B4%A5%E3%80%82%E6%8B%AC%E5%8F%B7%E9%87%8C%E7%9A%84%20publickey%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%80%9A%E5%91%8A%E7%9A%84%E5%8F%AF%E7%94%A8%E6%96%B9%E6%B3%95%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%81%E6%98%8E%20PasswordAuthentication%20no%20%E7%94%9F%E6%95%88%E4%BA%86%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%AF%94%E7%9C%8B%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E5%8F%AF%E9%9D%A0%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%B5%8B%E7%9A%84%E6%98%AF%E7%9C%9F%E5%AE%9E%E8%A1%8C%E4%B8%BA%EF%BC%9A%E9%85%8D%E7%BD%AE%E6%94%B9%E4%BA%86%E6%B2%A1%E9%87%8D%E8%BD%BD%E6%97%B6%EF%BC%8Csshd%20-T%20%E5%92%8C%E5%AE%9E%E9%99%85%E8%A1%8C%E4%B8%BA%E9%83%BD%E5%8F%AF%E8%83%BD%E4%B8%8E%E4%BD%A0%E7%9A%84%E9%A2%84%E6%9C%9F%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E5%8F%AA%E6%9C%89%E7%9C%9F%E8%BF%9E%E4%B8%80%E6%AC%A1%E6%89%8D%E7%AE%97%E9%AA%8C%E8%AF%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务器已经设了 PasswordAuthentication no，下面这条命令强制只用密码认证，会得到什么结果？</div>
+  <pre class="ex-code"><code>ssh -p 2222 -o PreferredAuthentications=password -o PubkeyAuthentication=no kali@192.168.56.10</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>括号里列的是服务器允许的认证方式</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>最小权限与 sudo 收敛</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>建组、写片段、校验语法、复核权限</span></div>
+    <pre class="code"><code>sudo groupadd deploy
+sudo usermod -aG deploy alice
+printf '%%deploy ALL=(root) /usr/bin/systemctl restart myapp.service\n' | sudo tee /etc/sudoers.d/90-deploy
+sudo chmod 440 /etc/sudoers.d/90-deploy
+sudo visudo -c
+sudo -l -U alice</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>/etc/sudoers: parsed OK
+/etc/sudoers.d/90-deploy: parsed OK
+Matching Defaults entries for alice on lab-vm:
+    env_reset, mail_badpass, secure_path=/usr/local/sbin\:/usr/local/bin\:/usr/sbin\:/usr/bin\:/sbin\:/bin\:/snap/bin
+
+User alice may run the following commands on lab-vm:
+    (root) /usr/bin/systemctl restart myapp.service</code></div>
+  </div></div>
+  
+  <p class="prose">最小权限原则（least privilege）一句话：一个人或一个程序，只给完成这件事必需的那部分权限，多一点都不给。违反它的典型样子是一个运维账号拥有完整 root：能重启任何服务、能读任何文件、能改任何配置，一旦这个账号的密码泄露或本人误操作，损失没有上限。收敛的思路是把「全权」拆成「几件具体的事」，让权限可枚举、可复核、可追责。</p>
+    <p class="prose">sudo（superuser do）的本意是「以另一个用户的身份执行一条命令」，默认目标是 root。它读取的规则在 /etc/sudoers 和 /etc/sudoers.d/ 目录下的片段文件里。这里有一条铁律：只能用 visudo 编辑，不要用 vim 直接改。因为 visudo 会加锁（防止两个人同时改）并在保存前做语法检查；一个语法错误的 sudoers 会让 sudo 彻底不可用，而你恰好需要 sudo 才能改回来，结果就是谁都提不了权，只能进救援模式。</p>
+    <p class="prose">收敛的做法是「先建组、再限命令」。给一类人建一个系统组（groupadd deploy），把人加进去（usermod -aG deploy alice），然后在 /etc/sudoers.d/ 下写一个片段，只允许这个组执行某几条用绝对路径写死的命令。写绝对路径不是啰嗦：sudoers 是精确匹配的，写 systemctl 和写 /usr/bin/systemctl 在语义上不同，而且只有绝对路径才能保证调到的是你审计过的那个二进制。</p>
+    <p class="prose">要避开的危险写法有几个，每个都能单独变成一次提权：ALL=(ALL) NOPASSWD: ALL 等于给了无密码的完整 root；允许 /usr/bin/* 等于把 /usr/bin 下所有程序都交出去；允许任何能起 shell 或起编辑器的程序（vi、less、find、awk、systemctl 的某些子命令）都等于给了 root shell，因为这些程序本身就能执行命令。一个能 `systemctl edit` 的账号可以改 unit 文件、写任意内容并以 root 运行。想验证自己写得到底宽不宽，最好的办法是用受限账号登录，跑 sudo -l 看它自己怎么描述这份权限。</p>
+    <p class="prose">除了 sudo，还有两处常被忽略的权限面：一是文件权限与属主（比如 /etc/shadow 必须只有 root 可读、组 shadow 可读），二是 SUID 位（文件权限里那个 s）。SUID 的含义是「这个程序运行时以文件属主的身份执行，而不是调用者的身份」；属主是 root 的 SUID 程序等于一个提权入口。用 find / -xdev -perm -4000 -type f 2&gt;/dev/null 定期清点，能发现被意外加上 SUID 的东西。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>最小权限：只给完成工作必需的那部分权限，把全权拆成可枚举的具体命令</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只能用 visudo 编辑 sudoers，它加锁并在保存前做语法检查，写坏会让 sudo 整体不可用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>片段文件放 /etc/sudoers.d/，权限要 0440 且属主 root，否则 sudo 会跳过它，规则看着在却不生效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>收敛写法：建系统组 + usermod -aG 加人 + 片段里写绝对路径的具体命令，禁止 ALL 与通配符</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>NOPASSWD: ALL、/usr/bin/*、允许 vi/less/systemctl edit 这类能起 shell 的程序，都等于给 root shell</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>组权限在登录时写进进程凭据，加完组要重新登录才生效；SUID 程序要定期用 find -perm -4000 清点</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="fill" data-accept="%5B%22visudo%22%5D" data-explain="visudo%20-c%20%E4%BC%9A%E8%A7%A3%E6%9E%90%20%2Fetc%2Fsudoers%20%E4%BB%A5%E5%8F%8A%E5%AE%83%20include%20%E8%BF%9B%E6%9D%A5%E7%9A%84%E6%89%80%E6%9C%89%E7%89%87%E6%AE%B5%EF%BC%8C%E9%80%90%E4%B8%AA%E6%89%93%E5%8D%B0%20parsed%20OK%EF%BC%8C%E5%8F%91%E7%8E%B0%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%E4%BC%9A%E6%8C%87%E5%87%BA%E6%96%87%E4%BB%B6%E5%92%8C%E8%A1%8C%E5%8F%B7%E3%80%82%E6%94%B9%20sudoers%20%E7%9A%84%E6%A0%87%E5%87%86%E5%8A%A8%E4%BD%9C%E5%B0%B1%E6%98%AF%E3%80%8C%E7%BC%96%E8%BE%91%E7%94%A8%20visudo%20-f%20%E6%96%87%E4%BB%B6%E3%80%81%E6%94%B9%E5%AE%8C%E7%94%A8%20visudo%20-c%20%E5%A4%8D%E6%A0%B8%E3%80%8D%EF%BC%8C%E4%B8%A4%E6%AD%A5%E9%83%BD%E5%81%9A%E8%BF%87%E5%86%8D%E9%80%80%E5%87%BA%E4%BC%9A%E8%AF%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">改完 sudoers 片段后，用哪个工具做语法检查（横线处填命令名）？</div>
+  <pre class="ex-code"><code>sudo ____ -c</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>专门用来编辑和检查 sudoers 的那个工具，名字里带 sudo</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E6%81%A2%E5%A4%8D%E8%B7%AF%E5%BE%84%E4%B9%9F%E5%BE%88%E9%87%8D%E8%A6%81%EF%BC%9A%E5%A6%82%E6%9E%9C%E7%9C%9F%E6%8A%8A%20sudoers%20%E6%94%B9%E5%9D%8F%E4%BA%86%EF%BC%8C%E7%94%A8%20pkexec%20visudo%20%E6%88%96%E8%BF%9B%E5%8D%95%E7%94%A8%E6%88%B7%2F%E6%95%91%E6%8F%B4%E6%A8%A1%E5%BC%8F%E4%BF%AE%EF%BC%8C%E5%88%AB%E7%9B%B4%E6%8E%A5%E9%87%8D%E5%90%AF%E8%B5%8C%E8%BF%90%E6%B0%94%E3%80%82%E5%85%BB%E6%88%90%E5%85%88%20visudo%20-c%20%E7%9A%84%E4%B9%A0%E6%83%AF%EF%BC%8C%E8%BF%99%E6%9D%A1%E8%B7%AF%E5%9F%BA%E6%9C%AC%E7%94%A8%E4%B8%8D%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么强调必须用 visudo 而不是 vim /etc/sudoers？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E5%AD%98%E5%9C%A8%E7%9A%84%E7%90%86%E7%94%B1%EF%BC%9A%E6%8A%8A%E3%80%8C%E6%94%B9%E5%9D%8F%E5%B0%B1%E9%94%81%E6%AD%BB%E3%80%8D%E7%9A%84%E9%A3%8E%E9%99%A9%E6%8C%A1%E5%9C%A8%E4%BF%9D%E5%AD%98%E4%B9%8B%E5%89%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>visudo 会加锁并在保存前做语法检查，语法错的 sudoers 会让 sudo 完全不可用，而你正需要 sudo 才能修它</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E6%98%AF%E7%BA%AF%E6%96%87%E6%9C%AC%E6%96%87%E4%BB%B6%EF%BC%8Cvim%20%E5%AE%8C%E5%85%A8%E8%83%BD%E6%89%93%E5%BC%80%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E8%83%BD%E4%B8%8D%E8%83%BD%E6%89%93%E5%BC%80%EF%BC%8C%E8%80%8C%E5%9C%A8%E6%94%B9%E5%9D%8F%E4%B9%8B%E5%90%8E%E6%B2%A1%E4%BA%BA%E6%8B%A6%E4%BD%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 /etc/sudoers 是二进制文件，vim 打开会是乱码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BB%A5%20root%20%E8%BA%AB%E4%BB%BD%E8%BF%90%E8%A1%8C%E6%97%B6%20vim%20%E7%85%A7%E6%A0%B7%E8%83%BD%E5%86%99%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%8D%E4%BC%9A%E5%87%BA%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 /etc/sudoers 有特殊文件属性，普通编辑器没有权限写入</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82sudoers%20%E6%98%8E%E6%96%87%E4%BF%9D%E5%AD%98%EF%BC%8C%E5%8A%A0%E5%AF%86%E4%B8%8E%E5%AE%83%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 visudo 会把规则加密，防止被普通用户看到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%A4%E5%A4%84%E9%97%AE%E9%A2%98%E5%8F%A0%E5%8A%A0%EF%BC%9A%2Fusr%2Fbin%2F*%20%E6%8A%8A%E6%95%B4%E4%B8%AA%E7%9B%AE%E5%BD%95%E4%BA%A4%E4%BA%86%E5%87%BA%E5%8E%BB%EF%BC%8C%E9%87%8C%E9%9D%A2%E5%8C%85%E6%8B%AC%E8%83%BD%E8%B5%B7%20shell%20%E6%88%96%E8%AF%BB%E4%BB%BB%E6%84%8F%E6%96%87%E4%BB%B6%E7%9A%84%E7%A8%8B%E5%BA%8F%EF%BC%9BNOPASSWD%20%E5%8F%88%E8%AE%A9%E4%BB%BB%E4%BD%95%E6%8B%BF%E5%88%B0%E8%AF%A5%E8%B4%A6%E5%8F%B7%E7%9A%84%E4%BA%BA%E6%97%A0%E9%9C%80%E5%AF%86%E7%A0%81%E5%8D%B3%E5%8F%AF%E6%89%A7%E8%A1%8C%EF%BC%8C%E8%BF%9E%E3%80%8C%E8%BE%93%E5%AF%86%E7%A0%81%E3%80%8D%E8%BF%99%E9%81%93%E6%9C%80%E5%90%8E%E7%9A%84%E7%A1%AE%E8%AE%A4%E9%83%BD%E7%9C%81%E4%BA%86%E3%80%82%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E6%98%AF%E9%99%90%E5%AE%9A%E5%8D%95%E4%B8%80%E5%91%BD%E4%BB%A4%E5%B9%B6%E5%86%99%E5%85%A8%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%B9%B6%E4%B8%94%E8%A6%81%E6%B1%82%E8%BE%93%E5%AF%86%E7%A0%81%E3%80%82%E8%BF%98%E8%A6%81%E6%B3%A8%E6%84%8F%20systemctl%20%E6%9C%AC%E8%BA%AB%E5%BE%88%E5%AE%BD%E2%80%94%E2%80%94%E5%AE%83%E8%83%BD%E6%93%8D%E4%BD%9C%E4%BB%BB%E6%84%8F%20unit%E3%80%81%E8%83%BD%20systemctl%20edit%20%E8%B5%B7%E7%BC%96%E8%BE%91%E5%99%A8%E5%86%99%E6%96%87%E4%BB%B6%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E5%8F%82%E6%95%B0%E4%B9%9F%E8%A6%81%E5%86%99%E6%AD%BB%E5%9C%A8%E8%A7%84%E5%88%99%E9%87%8C%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%AA%E5%86%99%20%2Fusr%2Fbin%2Fsystemctl%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个片段让 deploy 组能做的事远超预期，怎么改成只允许重启一个指定服务？</div>
+  <pre class="ex-code"><code># /etc/sudoers.d/90-deploy 里的危险写法
+%deploy ALL=(ALL) NOPASSWD: /usr/bin/*</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>%deploy ALL=(root) /usr/bin/systemctl restart myapp.service</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Sorry%2C%20user%20alice%20is%20not%20allowed%20to%20execute%20'%2Fusr%2Fbin%2Fsystemctl%20restart%20myapp.service'%20as%20root%20on%20lab-vm." data-explain="%E7%94%A8%E6%88%B7%E7%9A%84%E7%BB%84%E6%88%90%E5%91%98%E5%85%B3%E7%B3%BB%E5%9C%A8%E7%99%BB%E5%BD%95%E6%97%B6%E8%A2%AB%E5%86%99%E5%85%A5%E8%BF%9B%E7%A8%8B%E7%9A%84%E5%87%AD%E6%8D%AE%EF%BC%8C%E5%B7%B2%E7%BB%8F%E5%9C%A8%E8%B7%91%E7%9A%84%20shell%20%E9%87%8C%E8%BF%98%E6%98%AF%E6%97%A7%E5%88%97%E8%A1%A8%EF%BC%8Csudo%20%E6%8C%89%E6%97%A7%E5%88%97%E8%A1%A8%E5%88%A4%E6%96%AD%EF%BC%8C%E8%87%AA%E7%84%B6%E6%8B%92%E7%BB%9D%E3%80%82%E8%AE%A9%E5%A5%B9%E9%80%80%E5%87%BA%E9%87%8D%E7%99%BB%EF%BC%88%E6%88%96%E5%9C%A8%E6%96%B0%E4%BC%9A%E8%AF%9D%E9%87%8C%E6%93%8D%E4%BD%9C%EF%BC%89%E5%B0%B1%E8%83%BD%E7%94%9F%E6%95%88%EF%BC%8C%E7%94%A8%20id%20alice%20%E6%88%96%20id%20%E5%8F%AF%E4%BB%A5%E7%A1%AE%E8%AE%A4%E5%BD%93%E5%89%8D%E4%BC%9A%E8%AF%9D%E7%9C%8B%E5%88%B0%E7%9A%84%E7%BB%84%E3%80%82%E8%BF%99%E4%B8%AA%E3%80%8C%E6%94%B9%E4%BA%86%E4%B8%8D%E7%94%9F%E6%95%88%E3%80%8D%E7%9A%84%E9%97%AE%E9%A2%98%E5%9C%A8%E6%9D%83%E9%99%90%E8%B0%83%E6%95%B4%E9%87%8C%E6%9E%81%E5%85%B6%E5%B8%B8%E8%A7%81%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%97%B6%E5%85%88%E6%80%80%E7%96%91%E4%BC%9A%E8%AF%9D%E6%B2%A1%E5%88%B7%E6%96%B0%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%85%88%E6%80%80%E7%96%91%E8%A7%84%E5%88%99%E5%86%99%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">刚把 alice 加进 deploy 组，她立刻在已经登录的终端里执行下面这条命令，会看到什么？</div>
+  <pre class="ex-code"><code>sudo usermod -aG deploy alice
+# 在 alice 早已登录、没有退出重登的终端里
+sudo systemctl restart myapp.service</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>组身份是登录那一刻写进进程凭据的</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%B3%BB%E7%BB%9F%E8%87%AA%E5%B8%A6%E7%9A%84%20SUID%20%E7%A8%8B%E5%BA%8F%EF%BC%88passwd%E3%80%81su%E3%80%81mount%E3%80%81ping%20%E4%B9%8B%E7%B1%BB%EF%BC%89%E6%98%AF%E8%AE%BE%E8%AE%A1%E4%BD%BF%E7%84%B6%EF%BC%8C%E4%B8%8D%E7%94%A8%E5%8A%A8%EF%BC%9B%E8%A6%81%E5%85%B3%E6%B3%A8%E7%9A%84%E6%98%AF%E9%82%A3%E4%BA%9B%E4%B8%8D%E8%AF%A5%E5%87%BA%E7%8E%B0%E7%9A%84%E3%80%82find%20%2F%20-xdev%20-perm%20-4000%20-type%20f%202%3E%2Fdev%2Fnull%20%E5%88%97%E4%B8%80%E9%81%8D%EF%BC%8C%E6%8A%8A%E4%B8%8D%E8%AE%A4%E8%AF%86%E7%9A%84%E8%AE%B0%E5%BD%95%E4%B8%8B%E6%9D%A5%E6%A0%B8%E5%AF%B9%E6%9D%A5%E6%BA%90%E3%80%82%E5%8A%A0%20SUID%20%E7%94%A8%20chmod%20u%2Bs%EF%BC%8C%E5%8E%BB%E6%8E%89%E7%94%A8%20chmod%20u-s%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 SUID 位（权限列里属主那一段的可执行位上显示为 s），哪个说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82SUID%20%E8%AE%A9%E8%B0%83%E7%94%A8%E8%80%85%E5%80%9F%E7%94%A8%E5%B1%9E%E4%B8%BB%E7%9A%84%E8%BA%AB%E4%BB%BD%EF%BC%8C%E5%B1%9E%E4%B8%BB%E4%B8%BA%20root%20%E6%97%B6%E5%B0%B1%E6%98%AF%E5%80%9F%E7%94%A8%20root%E3%80%82">
+        <span class="k">A</span>
+        <span>程序运行时以文件属主的身份执行；属主是 root 的 SUID 程序等于一个提权入口，所以要定期清点</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%AF%E5%86%99%E6%98%AF%20w%20%E4%BD%8D%E7%9A%84%E4%BD%9C%E7%94%A8%EF%BC%8C%E4%B8%8E%20s%20%E4%BD%8D%E6%97%A0%E5%85%B3%EF%BC%8CSUID%20%E5%8F%AA%E6%94%B9%E5%8F%98%E8%BF%90%E8%A1%8C%E6%97%B6%E7%9A%84%E8%BA%AB%E4%BB%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>它让任何用户都能改写这个文件的内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82x%20%E4%BD%8D%E8%A1%A8%E7%A4%BA%E8%B0%81%E8%83%BD%E6%89%A7%E8%A1%8C%EF%BC%9Bs%20%E4%BD%8D%E8%A1%A8%E7%A4%BA%E6%89%A7%E8%A1%8C%E6%97%B6%E4%BB%A5%E8%B0%81%E7%9A%84%E8%BA%AB%E4%BB%BD%E8%BF%90%E8%A1%8C%EF%BC%8C%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>它只是给文件加上了可执行权限，和 x 位完全一样</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%88%A0%E9%99%A4%E8%A1%8C%E4%B8%BA%E4%B8%8E%E7%9B%AE%E5%BD%95%E7%9A%84%E5%86%99%E6%9D%83%E9%99%90%E6%9C%89%E5%85%B3%EF%BC%8C%E5%92%8C%20SUID%20%E4%BD%8D%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>它让文件被删除后无法恢复</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22640%22%5D" data-explain="640%20%E5%B1%95%E5%BC%80%E6%98%AF%20rw-r-----%EF%BC%9Aroot%20%E5%8F%AF%E8%AF%BB%E5%86%99%EF%BC%8Cshadow%20%E7%BB%84%E5%8F%AF%E8%AF%BB%EF%BC%8C%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89%E3%80%82shadow%20%E5%AD%98%E7%9A%84%E6%98%AF%E5%AF%86%E7%A0%81%E5%93%88%E5%B8%8C%EF%BC%8C%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E8%83%BD%E8%AF%BB%E5%B0%B1%E6%9C%89%E7%A6%BB%E7%BA%BF%E7%88%86%E7%A0%B4%E7%9A%84%E7%B4%A0%E6%9D%90%EF%BC%8C%E6%89%80%E6%9C%89%E4%BA%BA%E5%8F%AF%E5%86%99%E5%88%99%E7%AD%89%E4%BA%8E%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%94%B9%E6%8E%89%20root%20%E7%9A%84%E5%AF%86%E7%A0%81%E5%93%88%E5%B8%8C%E3%80%82%E7%94%A8%20stat%20-c%20'%25a%20%25U%3A%25G%20%25n'%20%2Fetc%2Fshadow%20%E9%AA%8C%E8%AF%81%EF%BC%8C%E8%BE%93%E5%87%BA%E5%BA%94%E4%B8%BA%20640%20root%3Ashadow%20%2Fetc%2Fshadow%E3%80%82%E9%A1%BA%E5%B8%A6%E6%8A%8A%20umask%20%E4%B9%9F%E6%94%B6%E4%B8%80%E4%B8%8B%EF%BC%9Aroot%20%E7%9A%84%E9%BB%98%E8%AE%A4%20umask%20021%20%E6%88%96%20022%20%E4%BC%9A%E8%AE%A9%E6%96%B0%E5%BB%BA%E6%96%87%E4%BB%B6%E5%AF%B9%E5%85%B6%E4%BB%96%E4%BA%BA%E5%8F%AF%E8%AF%BB%EF%BC%8C%E9%9C%80%E8%A6%81%E6%9B%B4%E4%B8%A5%E5%B0%B1%E8%AE%BE%20027%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 /etc/shadow 设成 Debian/Ubuntu 的标准权限（属主 root、属组 shadow、只有属主可写、组可读），横线填三位八进制。</div>
+  <pre class="ex-code"><code>sudo chown root:shadow /etc/shadow
+sudo chmod ____ /etc/shadow</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rw-r----- 对应的数字写法，属主 6、组 4、其他 0</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>ufw 与 iptables：网络边界的默认拒绝</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>ufw 立起默认拒绝 + 白名单</span></div>
+    <pre class="code"><code>sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 2222/tcp
+sudo ufw allow 80/tcp
+sudo ufw enable
+sudo ufw status verbose</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Default incoming policy changed to 'deny'
+(be sure to update your rules accordingly)
+Default outgoing policy changed to 'allow'
+(be sure to update your rules accordingly)
+Rule added
+Rule added (v6)
+Rule added
+Rule added (v6)
+Command may disrupt existing ssh connections. Proceed with operation (y|n)? y
+Firewall is active and enabled on system startup
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+2222/tcp                   ALLOW IN    Anywhere
+80/tcp                     ALLOW IN    Anywhere
+2222/tcp (v6)              ALLOW IN    Anywhere (v6)
+80/tcp (v6)                ALLOW IN    Anywhere (v6)</code></div>
+  </div></div>
+  
+  <p class="prose">防火墙（firewall）人话就是一张按顺序检查的清单：每个进入或离开的包，从第一条规则开始比对，命中第一条就按它说的办，接受或者丢弃，后面的规则不再看。所以规则顺序本身就是逻辑，同一批规则换个顺序，结果可能完全不同。默认策略（default policy）是「没有任何规则命中时怎么办」，加固的方向是入站默认拒绝、出站默认允许，然后只把真正需要的端口开成白名单。</p>
+    <p class="prose">ufw（Uncomplicated Firewall）是 iptables/nftables 的友好前端：你写 allow 2222/tcp，它替你翻译成内核过滤规则。适合单机，四条命令就能立起基本盘：默认拒绝入站、默认允许出站、放行需要的端口、启用。顺序上有一条生死线——启用之前必须先放行你正在使用的 SSH 端口，否则 ufw enable 的一瞬间你就断了，而远程机器没有第二个入口，只能去控制台救。所以线上更稳的做法是先 sudo ufw --dry-run enable 看它准备执行什么。</p>
+    <p class="prose">ufw 的常用语法值得记全：allow 2222/tcp 按端口和协议放行；allow from 192.168.56.0/24 to any port 2222 proto tcp 限源网段；limit 2222/tcp 对同一来源的重复连接做限速，能减缓爆破；status verbose 看默认策略与日志开关；status numbered 给规则编号；delete N 按编号删，或者 delete allow 80/tcp 按内容删。要看看到底开了什么，ufw status verbose 比记命令可靠。</p>
+    <p class="prose">iptables 是直接操作内核那套过滤框架的命令。它按链组织规则，入站看 INPUT 链，转发看 FORWARD，出站看 OUTPUT。两个概念必须清楚：-P INPUT DROP 是改默认策略，立刻生效；-A 是追加到链尾，-I 是插到最前面。排规则时的标准骨架是：先放行本地回环（-i lo，否则本机程序互相通信会坏），再放行已建立连接的后续包（-m conntrack --ctstate ESTABLISHED,RELATED，否则你的 SSH 回包进不来，会话立刻卡死），然后放行目标端口，最后才把默认策略改成 DROP。最后这一步的顺序颠倒，就是最经典的「自己把自己踢下线」。</p>
+    <p class="prose">还有一件事：裸 iptables 的规则重启就没了，要 iptables-save 或用 netfilter-persistent save 落盘；ufw 则是一个开机自启的服务，规则本身是持久的。现代发行版底层已经是 nftables，iptables 命令通常仍可用（走兼容层），但别在同一台机器上同时用 ufw 和手写 iptables 规则，两套东西会互相覆盖，排错时你会怀疑人生。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>规则按顺序匹配、命中即停，所以放行规则必须写在拒绝规则之前</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认拒绝入站 + 只放行必要端口，是防火墙的基本盘；ufw enable 之前必须先放行 SSH 端口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ufw status verbose 看默认策略与日志，status numbered 配合 delete N 删规则，--dry-run enable 可预演</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>iptables 改默认策略要用 -P，加规则用 -A（追加）或 -I（插到最前），顺序决定结果</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>iptables 骨架顺序：放行 lo、放行 ESTABLISHED,RELATED、放行目标端口，最后才 -P INPUT DROP</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>裸 iptables 重启失效要 iptables-save 持久化；ufw 是持久服务，两者不要混用</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E8%A2%AB%E4%B8%A2%E5%BC%83%EF%BC%88DROP%EF%BC%89%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%8C%B9%E9%85%8D%E5%88%B0" data-explain="-A%20%E6%8A%8A%E8%A7%84%E5%88%99%E8%BF%BD%E5%8A%A0%E5%88%B0%E9%93%BE%E5%B0%BE%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%88%E5%86%99%E7%9A%84%20DROP%20%E6%8E%92%E5%9C%A8%E5%89%8D%E9%9D%A2%E3%80%82%E5%8C%85%E4%B8%80%E8%BF%9B%E6%9D%A5%E5%85%88%E6%92%9E%E4%B8%8A%20DROP%EF%BC%8C%E5%91%BD%E4%B8%AD%E5%8D%B3%E5%81%9C%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%20ACCEPT%20%E5%BD%A2%E5%90%8C%E8%99%9A%E8%AE%BE%E3%80%82%E6%83%B3%E6%94%BE%E8%A1%8C%E5%B0%B1%E8%AF%A5%E6%8A%8A%E5%AE%83%E5%86%99%E5%9C%A8%E6%8B%92%E7%BB%9D%E4%B9%8B%E5%89%8D%EF%BC%8C%E6%88%96%E8%80%85%E7%94%A8%20-I%20INPUT%201%20%E6%8F%92%E5%88%B0%E9%93%BE%E9%A6%96%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E8%A7%84%E5%88%99%E5%88%97%E8%A1%A8%E7%9C%8B%E7%9D%80%E8%BF%98%E6%8C%BA%E5%85%A8%EF%BC%8C%E4%BD%86%E8%A1%8C%E4%B8%BA%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%98%AF%E4%BD%A0%E6%83%B3%E8%A6%81%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E6%94%B9%E5%AE%8C%E8%A7%84%E5%88%99%E8%A6%81%E7%94%A8%20iptables%20-S%20%E7%9C%8B%E7%9C%9F%E5%AE%9E%E9%A1%BA%E5%BA%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面两条之后，从外部连 22 端口的包会被怎么处理？第二条规则还有意义吗？</div>
+  <pre class="ex-code"><code>sudo iptables -A INPUT -p tcp --dport 22 -j DROP
+sudo iptables -A INPUT -p tcp --dport 22 -j ACCEPT</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>链是从上往下匹配，命中第一条就停</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%85%88%E6%94%BE%E8%A1%8C%E5%86%8D%E7%94%A8%EF%BC%9Asudo%20ufw%20allow%202222%2Ftcp%EF%BC%88%E6%88%96%2022%2Ftcp%EF%BC%89%EF%BC%8C%E7%A1%AE%E8%AE%A4%20status%20%E9%87%8C%E6%9C%89%E8%BF%99%E6%9D%A1%20ALLOW%20IN%EF%BC%8C%E5%86%8D%20enable%E3%80%82%E8%BF%9C%E7%A8%8B%E6%93%8D%E4%BD%9C%E6%97%B6%E5%86%8D%E7%A8%B3%E4%B8%80%E7%82%B9%EF%BC%9A%E5%85%88%20ufw%20--dry-run%20enable%20%E7%9C%8B%E5%AE%83%E5%B0%86%E6%89%A7%E8%A1%8C%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%97%A0%E8%AF%AF%E5%86%8D%E7%9C%9F%E5%BC%80%E3%80%82%E8%BF%99%E6%9D%A1%E7%BB%8F%E9%AA%8C%E5%80%BC%E4%B8%80%E6%AC%A1%E6%96%AD%E7%BA%BF%E6%97%B6%E9%95%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在一台远程服务器上，SSH 用的是 22 端口，你执行 sudo ufw default deny incoming 然后 sudo ufw enable，中间没放行任何端口。会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%E5%85%A5%E7%AB%99%E4%B8%94%E6%B2%A1%E6%9C%89%E6%94%BE%E8%A1%8C%2022%EF%BC%8C%E6%96%B0%E8%BF%9E%E6%8E%A5%E5%85%A8%E9%83%A8%E8%A2%AB%E4%B8%A2%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E8%87%AA%E9%94%81%E5%9C%BA%E6%99%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>已建立的连接可能短暂残留，但新连接立即被拒，你重连时就登不上了，只能靠控制台或救援模式恢复</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ufw%20%E4%B8%8D%E4%BC%9A%E7%8C%9C%E4%BD%A0%E5%9C%A8%E7%94%A8%E5%93%AA%E4%B8%AA%E7%AB%AF%E5%8F%A3%E3%80%82%E5%AE%83%E4%BC%9A%E5%9C%A8%20enable%20%E6%97%B6%E6%8F%90%E7%A4%BA%E5%8F%AF%E8%83%BD%E4%B8%AD%E6%96%AD%20SSH%20%E8%BF%9E%E6%8E%A5%EF%BC%8C%E9%82%A3%E5%8F%AA%E6%98%AF%E6%8F%90%E7%A4%BA%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%9B%BF%E4%BD%A0%E5%8A%A0%E8%A7%84%E5%88%99%E3%80%82">
+        <span class="k">B</span>
+        <span>不会有影响，ufw 会自动识别并放行 SSH 端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E5%8F%AA%E5%BC%B9%E4%B8%80%E5%8F%A5%20Proceed%20with%20operation%20(y%7Cn)%20%E8%AE%A9%E4%BD%A0%E7%A1%AE%E8%AE%A4%EF%BC%8C%E5%9B%9E%E7%AD%94%20y%20%E5%B0%B1%E7%85%A7%E5%81%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>ufw 会拒绝 enable 并报错，因为检测到没有放行 SSH</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%BB%98%E8%AE%A4%E7%AD%96%E7%95%A5%E5%AF%B9%20IPv4%20%E4%B8%8E%20IPv6%20%E5%90%8C%E6%97%B6%E7%94%9F%E6%95%88%EF%BC%88%E9%99%A4%E9%9D%9E%E4%BD%A0%E5%88%86%E5%88%AB%E7%94%A8%20ufw6%20%E4%B9%8B%E7%B1%BB%E5%81%9A%E5%B7%AE%E5%BC%82%E9%85%8D%E7%BD%AE%EF%BC%89%E3%80%82">
+        <span class="k">D</span>
+        <span>只影响 IPv6 连接，IPv4 不受默认策略影响</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22192.168.56.0%2F24%22%5D" data-explain="%E9%99%90%E6%BA%90%E6%98%AF%E6%AF%94%E5%BC%80%E7%AB%AF%E5%8F%A3%E6%9B%B4%E5%BC%BA%E7%9A%84%E6%94%B6%E6%95%9B%EF%BC%9A%E7%AB%AF%E5%8F%A3%E5%AF%B9%E5%85%A8%E4%B8%96%E7%95%8C%E5%BC%80%E7%9D%80%E7%AD%89%E4%BA%8E%E7%BB%99%E7%88%86%E7%A0%B4%E7%95%99%E9%97%A8%EF%BC%8C%E5%8F%AA%E5%AF%B9%E7%AE%A1%E7%90%86%E7%BD%91%E6%AE%B5%E5%BC%80%E5%B0%B1%E5%87%A0%E4%B9%8E%E6%B6%88%E9%99%A4%E4%BA%86%E5%A4%96%E9%83%A8%E5%B0%9D%E8%AF%95%E3%80%82%E5%86%99%E5%AE%8C%E7%94%A8%20ufw%20status%20%E7%A1%AE%E8%AE%A4%E9%82%A3%E6%9D%A1%E8%A7%84%E5%88%99%E7%9A%84%20From%20%E5%88%97%E6%98%BE%E7%A4%BA%E7%9A%84%E6%98%AF%E7%BD%91%E6%AE%B5%E8%80%8C%E4%B8%8D%E6%98%AF%20Anywhere%E3%80%82%E6%B3%A8%E6%84%8F%E5%88%AB%E6%8A%8A%E8%87%AA%E5%B7%B1%E7%9A%84%E5%87%BA%E5%8F%A3%E7%BD%91%E6%AE%B5%E7%AE%97%E9%94%99%EF%BC%8C%E5%90%A6%E5%88%99%E8%A7%84%E5%88%99%E4%B8%80%E5%8A%A0%E4%BD%A0%E5%B0%B1%E8%BF%9B%E4%B8%8D%E5%8E%BB%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只允许 192.168.56.0/24 这个网段访问 2222 端口，横线处填网段（CIDR 写法）。</div>
+  <pre class="ex-code"><code>sudo ufw allow from ____ to any port 2222 proto tcp</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>网段的网络地址加斜杠加掩码位数</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="-P%20INPUT%20DROP%20%E7%AB%8B%E5%88%BB%E7%94%9F%E6%95%88%EF%BC%8C%E8%80%8C%E6%AD%A4%E5%88%BB%E9%93%BE%E9%87%8C%E8%BF%98%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%94%BE%E8%A1%8C%E8%A7%84%E5%88%99%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%BF%9E%E4%BD%A0%E8%BF%99%E6%9D%A1%20SSH%20%E4%BC%9A%E8%AF%9D%E7%9A%84%E5%90%8E%E7%BB%AD%E5%8C%85%E9%83%BD%E8%A2%AB%E4%B8%A2%E6%8E%89%E4%BA%86%EF%BC%88%E4%BA%A4%E4%BA%92%E5%BC%8F%E4%BC%9A%E8%AF%9D%E4%B9%9F%E6%98%AF%E4%B8%80%E4%B8%AA%E4%B8%AA%E5%8C%85%E7%BB%84%E6%88%90%E7%9A%84%EF%BC%89%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%85%88%E5%8A%A0%E4%B8%89%E6%9D%A1%E6%94%BE%E8%A1%8C%EF%BC%9A%E6%9C%AC%E5%9C%B0%E5%9B%9E%E7%8E%AF%EF%BC%88%E4%B8%8D%E6%94%BE%E5%BC%80%EF%BC%8C%E6%9C%AC%E6%9C%BA%E5%BE%88%E5%A4%9A%E6%9C%8D%E5%8A%A1%E4%BA%92%E8%B0%83%E4%BC%9A%E5%9D%8F%EF%BC%89%E3%80%81%E5%B7%B2%E5%BB%BA%E7%AB%8B%E8%BF%9E%E6%8E%A5%E7%9A%84%E5%90%8E%E7%BB%AD%E5%8C%85%EF%BC%88%E5%9B%9E%E5%8C%85%E8%83%BD%E8%BF%9B%EF%BC%8C%E4%BC%9A%E8%AF%9D%E4%B8%8D%E6%96%AD%EF%BC%89%E3%80%81%E7%9B%AE%E6%A0%87%E7%AB%AF%E5%8F%A3%EF%BC%9B%E6%9C%80%E5%90%8E%E6%89%8D%E6%8A%8A%E9%BB%98%E8%AE%A4%E7%AD%96%E7%95%A5%E6%94%B9%E6%88%90%20DROP%E3%80%82%E5%8F%A6%E5%A4%96%E8%A3%B8%20iptables%20%E8%A7%84%E5%88%99%E9%87%8D%E5%90%AF%E4%BC%9A%E4%B8%A2%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%97%A0%E8%AF%AF%E5%90%8E%E8%A6%81%20iptables-save%20%E6%88%96%E7%94%A8%20netfilter-persistent%20save%20%E8%90%BD%E7%9B%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这两条命令一执行，你的 SSH 会话立刻卡死，怎么改才对？</div>
+  <pre class="ex-code"><code>sudo iptables -P INPUT DROP
+sudo iptables -A INPUT -p tcp --dport 2222 -j ACCEPT</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo iptables -A INPUT -i lo -j ACCEPT
+sudo iptables -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+sudo iptables -A INPUT -p tcp --dport 2222 -j ACCEPT
+sudo iptables -P INPUT DROP</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%B7%B7%E7%94%A8%E7%9A%84%E5%90%8E%E6%9E%9C%E5%BE%88%E5%85%B7%E4%BD%93%EF%BC%9Aufw%20%E4%BC%9A%E5%9C%A8%E8%87%AA%E5%B7%B1%E9%87%8D%E8%BD%BD%E6%97%B6%E9%87%8D%E5%86%99%E6%95%B4%E6%9D%A1%20iptables%20%E8%A7%84%E5%88%99%E9%93%BE%EF%BC%8C%E4%BD%A0%E6%89%8B%E5%86%99%E7%9A%84%E9%82%A3%E5%87%A0%E6%9D%A1%E5%B0%B1%E6%B2%A1%E4%BA%86%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%E4%BD%A0%E7%94%A8%20iptables%20%E6%B8%85%E8%A1%A8%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%8A%8A%20ufw%20%E7%9A%84%E8%A7%84%E5%88%99%E6%8A%B9%E6%8E%89%E3%80%82%E9%80%89%E4%B8%80%E4%B8%AA%E7%94%A8%E5%88%B0%E5%BA%95%EF%BC%8C%E5%8F%A6%E4%B8%80%E5%A5%97%E5%BD%93%E5%8F%AA%E8%AF%BB%E7%9A%84%E6%9F%A5%E7%9C%8B%E5%B7%A5%E5%85%B7%EF%BC%88iptables%20-S%20%E7%9C%8B%20ufw%20%E5%88%B0%E5%BA%95%E4%B8%8B%E5%8F%91%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%8C%E5%BE%88%E6%9C%89%E6%95%99%E5%AD%A6%E4%BB%B7%E5%80%BC%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ufw 与 iptables 的关系，哪个说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E4%BB%AC%E4%B8%8D%E6%98%AF%E4%B8%A4%E5%A5%97%E5%B9%B6%E8%A1%8C%E7%9A%84%E9%98%B2%E7%81%AB%E5%A2%99%EF%BC%8C%E8%80%8C%E6%98%AF%E5%90%8C%E4%B8%80%E5%A5%97%E5%86%85%E6%A0%B8%E6%9C%BA%E5%88%B6%E7%9A%84%E4%B8%8D%E5%90%8C%E5%85%A5%E5%8F%A3%E3%80%82">
+        <span class="k">A</span>
+        <span>ufw 是 iptables/nftables 的前端，规则最终落到同一套内核过滤框架；用 ufw 时不要再手写 iptables 规则，两者会互相覆盖</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ufw%20%E5%8F%AA%E6%98%AF%E9%85%8D%E7%BD%AE%E5%B7%A5%E5%85%B7%EF%BC%8C%E5%BA%95%E4%B8%8B%E5%B0%B1%E6%98%AF%20netfilter%EF%BC%9B%E4%B8%8D%E5%AD%98%E5%9C%A8%E4%B8%A4%E5%A5%97%E4%BA%92%E4%B8%8D%E7%9B%B8%E5%B9%B2%E7%9A%84%E5%86%85%E6%A0%B8%E8%BF%87%E6%BB%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>ufw 是独立的内核模块，与 iptables 完全无关，可以各自独立生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ufw%20%E5%90%8C%E6%97%B6%E4%B8%8B%E5%8F%91%20IPv4%20%E4%B8%8E%20IPv6%20%E8%A7%84%E5%88%99%EF%BC%88%E6%89%80%E4%BB%A5%20status%20%E9%87%8C%E6%9C%89%20(v6)%20%E9%82%A3%E5%87%A0%E8%A1%8C%EF%BC%89%EF%BC%9Biptables%20%E6%9C%89%20ip6tables%20%E5%AF%B9%E5%BA%94%E3%80%82">
+        <span class="k">C</span>
+        <span>iptables 只能管 IPv4，所以 ufw 也只能管 IPv4</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E6%98%AF%E8%87%AA%E7%94%B1%E8%BD%AF%E4%BB%B6%EF%BC%8Cufw%20%E6%98%AF%20Ubuntu%20%E7%BB%B4%E6%8A%A4%E7%9A%84%E7%AE%80%E5%8C%96%E5%89%8D%E7%AB%AF%E3%80%82">
+        <span class="k">D</span>
+        <span>ufw 是商业软件，需要授权才能用，iptables 才是自由软件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="Status%3A%20inactive" data-explain="inactive%20%E8%A1%A8%E7%A4%BA%E8%A7%84%E5%88%99%E6%B2%A1%E5%9C%A8%E7%94%9F%E6%95%88%E2%80%94%E2%80%94%E5%93%AA%E6%80%95%E4%BD%A0%E4%B9%8B%E5%89%8D%E5%86%99%E8%BF%87%E4%B8%80%E5%A0%86%20allow%EF%BC%8C%E5%8F%AA%E8%A6%81%E6%B2%A1%20enable%20%E5%B0%B1%E9%83%BD%E4%B8%8D%E7%AE%A1%E7%94%A8%E3%80%82%E6%89%80%E4%BB%A5%E6%AF%8F%E6%AC%A1%E6%94%B9%E5%AE%8C%E9%98%B2%E7%81%AB%E5%A2%99%E8%A7%84%E5%88%99%EF%BC%8C%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E6%98%AF%E5%9B%9E%E6%9D%A5%E7%9C%8B%E8%BF%99%E4%B8%80%E8%A1%8C%E6%98%AF%E4%B8%8D%E6%98%AF%20Status%3A%20active%EF%BC%8C%E7%AC%AC%E4%BA%8C%E4%BB%B6%E4%BA%8B%E6%89%8D%E7%9C%8B%E8%A7%84%E5%88%99%E5%88%97%E8%A1%A8%E3%80%82%E8%BF%99%E4%B8%AA%E3%80%8C%E5%86%99%E4%BA%86%E6%B2%A1%E5%90%AF%E7%94%A8%E3%80%8D%E7%9A%84%E5%9D%91%EF%BC%8C%E6%AF%94%E8%A7%84%E5%88%99%E5%86%99%E9%94%99%E6%9B%B4%E5%B8%B8%E8%A7%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">防火墙从没启用过，执行下面这条会打印什么？</div>
+  <pre class="ex-code"><code>sudo ufw status</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>输出只有一行，值只有两种可能</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>审计日志与登录记录排查</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>查失败账本与来源分布</span></div>
+    <pre class="code"><code>sudo lastb | head -n 5
+sudo grep -c &quot;Failed password&quot; /var/log/auth.log
+sudo grep -o 'from [0-9.]*' /var/log/auth.log | awk '{print $2}' | sort | uniq -c | sort -rn | head -n 3</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>root     ssh:notty    192.168.56.1     Mon May 12 09:31 - 09:31  (00:00)
+admin    ssh:notty    192.168.56.1     Mon May 12 09:31 - 09:31  (00:00)
+test     ssh:notty    192.168.56.1     Mon May 12 09:31 - 09:31  (00:00)
+oracle   ssh:notty    192.168.56.1     Mon May 12 09:31 - 09:31  (00:00)
+postgres ssh:notty    192.168.56.1     Mon May 12 09:31 - 09:31  (00:00)
+45
+     42 192.168.56.1
+      3 203.0.113.9</code></div>
+  </div></div>
+  
+  <p class="prose">出事之后第一件事永远是看日志，因为日志是唯一记载「当时发生了什么」的东西，而记忆和猜测都不是。Linux 的登录相关记录分三个地方：sshd 自己的认证消息、systemd 的日志、以及两个二进制账本。认证消息在 Debian/Ubuntu 上写进 /var/log/auth.log，在 RHEL/CentOS/Fedora 上是 /var/log/secure；systemd 的统一日志用 journalctl 查；两个账本分别是 /var/log/wtmp（成功登录与系统启动）和 /var/log/btmp（失败尝试）。</p>
+    <p class="prose">读账本要用专门命令，别用 cat：wtmp 和 btmp 是二进制结构体记录，cat 出来是一屏乱码。last 读 wtmp，列出谁在什么时候从哪登录、会话多长、当前谁还在线；lastb 读 btmp，列出失败的登录尝试；who 看当前在线；w 在 who 之上还显示系统负载和每个人正在跑的命令；lastlog 显示每个账号的最后一次登录时间与来源，能快速看出哪些账号长期没人用（这些是最该清理的）。</p>
+    <p class="prose">排查套路可以固化成四步。第一步数规模：grep -c &quot;Failed password&quot; /var/log/auth.log 看失败了多少次。第二步看来源分布：用 grep -o 'from [0-9.]*' 抽出 IP 再 sort | uniq -c | sort -rn，一眼看出是单点爆破还是分布式尝试。第三步看用户名分布：大量不同用户名（admin、test、oracle、postgres）说明是撞库式的用户名枚举，不是冲你一个人来的。第四步也是最重要的一步——找成功登录：grep &quot;Accepted&quot; /var/log/auth.log，如果出现你没见过的 IP 或时间，那就不是「有人尝试」，而是「有人进来了」，性质完全不同。</p>
+    <p class="prose">想看比登录更细的东西，要上 auditd。它是内核层的审计子系统，能记录谁改了关键文件：auditctl -w /etc/passwd -p wa -k passwd_change 表示监视 /etc/passwd 的写（w）与属性改动（a），打上 passwd_change 这个标签，之后用 ausearch -k passwd_change 查回来。aureport --auth 能把认证类事件汇总成报表。要注意 -w 这样加进去的规则只活在内存里，重启就没了，要写进 /etc/audit/rules.d/ 下的 .rules 文件才能持久。</p>
+    <p class="prose">最后一件常被忽略的事：日志本身也需要保护。能被随手删掉的日志等于没有日志——日志目录的权限要收紧，logrotate 要配置合理的保留期，需要留证的机器还应该把日志实时转送到另一台机器。同时别忘了审查策略：谁都能看 auth.log 就意味着攻击者看到你的排查进度，所以 auth.log 一般是 640 syslog:adm。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>认证日志在 Debian/Ubuntu 是 /var/log/auth.log，RHEL 系是 /var/log/secure；服务日志用 journalctl -u ssh 查</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>wtmp 记成功登录（用 last 读）、btmp 记失败尝试（用 lastb 读），都是二进制，不能 cat</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>排查四步：数失败次数、看来源 IP 分布、看用户名分布、找 Accepted 成功登录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只看「大量失败」不够，必须确认有没有成功登录，两者性质不同</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>auditd 用 auditctl -w 文件 -p wa -k 标签 监控关键文件，ausearch -k 标签 查回，规则要写进 rules.d 才持久</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>日志本身要保护：收紧目录权限、配好 logrotate 保留期，必要时转送到另一台机器</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E4%B8%89%E8%A1%8C%E6%88%90%E5%8A%9F%E7%9A%84%E7%99%BB%E5%BD%95%E6%88%96%E7%B3%BB%E7%BB%9F%E5%90%AF%E5%8A%A8%E8%AE%B0%E5%BD%95%EF%BC%8C%E4%BE%8B%E5%A6%82%20kali%20pts%2F0%20192.168.56.1%20Mon%20May%2012%2009%3A02%20still%20logged%20in%EF%BC%9B%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%A4%B1%E8%B4%A5%E5%B0%9D%E8%AF%95" data-explain="last%20%E8%AF%BB%20%2Fvar%2Flog%2Fwtmp%EF%BC%8C%E9%82%A3%E6%9C%AC%E8%B4%A6%E5%8F%AA%E8%AE%B0%E6%88%90%E5%8A%9F%E7%99%BB%E5%BD%95%E5%92%8C%E7%B3%BB%E7%BB%9F%E5%90%AF%E5%8A%A8%E3%80%82%E5%A4%B1%E8%B4%A5%E7%9A%84%E5%B0%9D%E8%AF%95%E8%AE%B0%E5%9C%A8%20%2Fvar%2Flog%2Fbtmp%EF%BC%8C%E8%A6%81%E7%94%A8%20lastb%20%E8%AF%BB%EF%BC%88%E9%9C%80%E8%A6%81%20sudo%EF%BC%8C%E5%9B%A0%E4%B8%BA%20btmp%20%E6%9D%83%E9%99%90%E7%B4%A7%EF%BC%89%E3%80%82%E8%BF%99%E4%B8%AA%E5%8C%BA%E5%88%86%E5%BE%88%E5%85%B3%E9%94%AE%EF%BC%9A%E5%8F%AA%E7%94%A8%20last%20%E6%8E%92%E6%9F%A5%E4%BC%9A%E5%BE%97%E5%87%BA%E3%80%8C%E6%B2%A1%E4%BA%BA%E8%AF%95%E5%9B%BE%E7%99%BB%E5%BD%95%E3%80%8D%E7%9A%84%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%EF%BC%8C%E5%AE%9E%E9%99%85%E4%B8%8A%E5%A4%B1%E8%B4%A5%E5%B0%9D%E8%AF%95%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E5%87%A0%E5%8D%83%E6%AC%A1%E3%80%82%E6%83%B3%E7%A1%AE%E8%AE%A4%E4%B8%A4%E4%B8%AA%E8%B4%A6%E6%9C%AC%E9%83%BD%E5%9C%A8%EF%BC%8C%E7%9C%8B%20ls%20-l%20%2Fvar%2Flog%2Fwtmp%20%2Fvar%2Flog%2Fbtmp%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令会打印什么？它能查到失败的登录尝试吗？</div>
+  <pre class="ex-code"><code>last -n 3</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>last 读的是哪一个账本</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E3%80%8C%E5%B0%9D%E8%AF%95%E3%80%8D%E5%92%8C%E3%80%8C%E6%88%90%E5%8A%9F%E3%80%8D%E5%88%86%E5%BC%80%E7%9C%8B%EF%BC%8C%E6%98%AF%E5%AE%89%E5%85%A8%E6%8E%92%E6%9F%A5%E6%9C%80%E5%9F%BA%E6%9C%AC%E7%9A%84%E7%BA%AA%E5%BE%8B%E3%80%82%E6%8E%A5%E4%B8%8B%E6%9D%A5%E5%8A%A8%E4%BD%9C%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E6%8E%92%EF%BC%9A%E5%85%88%E5%A0%B5%E5%85%A5%E5%8F%A3%EF%BC%88%E7%A6%81%E5%AF%86%E7%A0%81%E3%80%81%E5%8F%AA%E8%AE%A4%E5%AF%86%E9%92%A5%E3%80%81%E9%99%90%E6%BA%90%E7%BD%91%E6%AE%B5%E3%80%81%E5%BF%85%E8%A6%81%E6%97%B6%20fail2ban%20%E9%99%90%E9%80%9F%EF%BC%89%EF%BC%8C%E5%86%8D%E7%9C%8B%E6%98%AF%E5%90%A6%E5%B7%B2%E8%A2%AB%E7%AA%81%E7%A0%B4%EF%BC%88Accepted%20%E8%A1%8C%E7%9A%84%20IP%20%E4%B8%8E%E6%97%B6%E9%97%B4%E3%80%81%E5%BC%82%E5%B8%B8%E8%BF%9B%E7%A8%8B%E3%80%81%E5%BC%82%E5%B8%B8%E5%AE%9A%E6%97%B6%E4%BB%BB%E5%8A%A1%E3%80%81authorized_keys%20%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E4%B8%8D%E8%AE%A4%E8%AF%86%E7%9A%84%E5%85%AC%E9%92%A5%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">auth.log 里出现大量 Failed password for invalid user xxx，用户名每次都不同（admin、test、oracle、postgres）。最合理的判断是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%A4%A7%E9%87%8F%E4%B8%8D%E5%90%8C%E7%94%A8%E6%88%B7%E5%90%8D%E6%98%AF%E6%92%9E%E5%BA%93%E5%BC%8F%E6%9E%9A%E4%B8%BE%E7%9A%84%E5%85%B8%E5%9E%8B%E7%89%B9%E5%BE%81%EF%BC%8C%E4%BD%86%E7%BB%93%E8%AE%BA%E5%BF%85%E9%A1%BB%E9%9D%A0%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E6%88%90%E5%8A%9F%E3%80%8D%E6%9D%A5%E5%AE%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>有人在对你做自动化的用户名枚举与爆破；还要去看有没有 Accepted 行，没有成功登录才算止步于尝试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%A4%B1%E8%B4%A5%E8%AE%B0%E5%BD%95%E8%AF%B4%E6%98%8E%E7%9A%84%E6%98%AF%E5%B0%9D%E8%AF%95%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%BB%93%E6%9E%9C%EF%BC%9B%E4%B8%8D%E5%85%88%E7%A1%AE%E8%AE%A4%20Accepted%20%E5%B0%B1%E9%87%8D%E8%A3%85%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%B7%B3%E8%BF%87%E5%8F%96%E8%AF%81%E3%80%82">
+        <span class="k">B</span>
+        <span>说明系统已经被入侵，应该立刻重装</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E5%A4%96%E9%83%A8%E8%A1%8C%E4%B8%BA%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9C%AC%E5%9C%B0%E9%85%8D%E7%BD%AE%E9%94%99%E8%AF%AF%EF%BC%9B%E9%BB%98%E8%AE%A4%E9%85%8D%E7%BD%AE%E5%8F%8D%E8%80%8C%E6%9B%B4%E5%AE%B9%E6%98%93%E8%A2%AB%E7%88%86%E7%A0%B4%E3%80%82">
+        <span class="k">C</span>
+        <span>说明 sshd 配置写错了，改回默认就好了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E4%BC%9A%E6%B6%88%E8%80%97%20CPU%20%E4%B8%8E%E6%97%A5%E5%BF%97%E7%A9%BA%E9%97%B4%EF%BC%8C%E4%B9%9F%E6%98%AF%E4%B8%8B%E4%B8%80%E6%AC%A1%E6%88%90%E5%8A%9F%E7%9A%84%E5%85%88%E5%85%86%EF%BC%8C%E8%87%B3%E5%B0%91%E8%A6%81%E7%BA%B3%E5%85%A5%E7%9B%91%E6%8E%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>失败登录不消耗任何资源，可以完全忽略</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-c%22%5D" data-explain="-c%20%E8%AE%A9%20grep%20%E5%8F%AA%E8%BE%93%E5%87%BA%E5%8C%B9%E9%85%8D%E8%A1%8C%E6%95%B0%EF%BC%8C%E9%80%82%E5%90%88%E5%85%88%E9%87%8F%E4%B8%80%E4%B8%8B%E8%A7%84%E6%A8%A1%E5%86%8D%E5%86%B3%E5%AE%9A%E8%A6%81%E4%B8%8D%E8%A6%81%E7%BB%86%E7%9C%8B%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E7%BB%9F%E8%AE%A1%E7%9A%84%E6%98%AF%E8%A1%8C%E6%95%B0%E4%B8%8D%E6%98%AF%E6%AC%A1%E6%95%B0%EF%BC%8C%E6%AD%A3%E5%B8%B8%E6%83%85%E5%86%B5%E4%B8%8B%E4%B8%80%E6%9D%A1%E5%A4%B1%E8%B4%A5%E5%B0%9D%E8%AF%95%E5%B0%B1%E6%98%AF%E4%B8%80%E8%A1%8C%EF%BC%9B%E6%83%B3%E7%9C%8B%E6%97%B6%E9%97%B4%E5%88%86%E5%B8%83%E5%8F%AF%E4%BB%A5%E9%85%8D%20--color%20%E6%88%96%E6%8D%A2%E6%88%90%20awk%20%E6%8C%89%E5%B0%8F%E6%97%B6%E6%B1%87%E6%80%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只统计失败次数（不打印每一行），横线处填一个 grep 选项。</div>
+  <pre class="ex-code"><code>sudo grep ____ &quot;Failed password&quot; /var/log/auth.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>count 的首字母</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%2Fvar%2Flog%2Fwtmp%20%E6%98%AF%E6%8C%89%E5%9B%BA%E5%AE%9A%E7%BB%93%E6%9E%84%E5%AD%98%E6%94%BE%E7%9A%84%E4%BA%8C%E8%BF%9B%E5%88%B6%E8%AE%B0%E5%BD%95%EF%BC%8Ccat%20%E5%8F%AA%E4%BC%9A%E6%8A%8A%E8%BF%99%E4%BA%9B%E5%AD%97%E8%8A%82%E7%9B%B4%E6%8E%A5%E5%90%90%E5%88%B0%E7%BB%88%E7%AB%AF%EF%BC%8C%E4%BA%8E%E6%98%AF%E7%9C%8B%E5%88%B0%E4%B9%B1%E7%A0%81%E3%80%82%E8%A6%81%E7%94%A8%E8%83%BD%E8%A7%A3%E6%9E%90%E5%AE%83%E7%9A%84%20last%20%E8%AF%BB%20wtmp%E3%80%81lastb%20%E8%AF%BB%20btmp%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%80%E4%B8%AA%E5%B8%B8%E8%A7%81%E5%9B%B0%E6%83%91%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%20wtmp%20%E6%96%87%E4%BB%B6%E6%98%8E%E6%98%8E%E6%9C%89%E5%87%A0%E5%8D%81%20KB%EF%BC%8Ccat%20%E5%8D%B4%E7%9C%8B%E4%B8%8D%E5%87%BA%E4%BB%BB%E4%BD%95%E5%8F%AF%E8%AF%BB%E6%96%87%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想查哪些人登录过，结果屏幕上全是乱码，怎么改？</div>
+  <pre class="ex-code"><code>cat /var/log/wtmp | grep kali</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>last -n 20 | grep kali</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E7%A7%8D%E5%81%9A%E6%B3%95%EF%BC%9Amkdir%20-p%20%2Fvar%2Flog%2Fjournal%20%E7%84%B6%E5%90%8E%20systemctl%20restart%20systemd-journald%EF%BC%8C%E6%88%96%E6%8A%8A%20Storage%3Dpersistent%20%E5%86%99%E8%BF%9B%20%2Fetc%2Fsystemd%2Fjournald.conf%E3%80%82%E8%90%BD%E7%9B%98%E4%B9%8B%E5%90%8E%20journalctl%20--since%20yesterday%20-u%20ssh%20%E5%B0%B1%E8%83%BD%E8%B7%A8%E9%87%8D%E5%90%AF%E6%9F%A5%E3%80%82%E5%8F%A6%E4%B8%80%E6%9D%A1%E8%B7%AF%E6%98%AF%E7%A1%AE%E4%BF%9D%20rsyslog%20%E5%9C%A8%E8%B7%91%E5%B9%B6%E6%8A%8A%20auth.log%20%E5%86%99%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%B8%A4%E5%A5%97%E8%AE%B0%E5%BD%95%E4%BA%92%E4%B8%BA%E5%A4%87%E4%BB%BD%EF%BC%8C%E6%8E%92%E9%94%99%E6%97%B6%E6%9B%B4%E4%BB%8E%E5%AE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">重启之后 journalctl -u ssh 看不到昨天的日志，为什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%98%AF%E5%90%A6%E8%90%BD%E7%9B%98%E5%8F%96%E5%86%B3%E4%BA%8E%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%9C%A8%E4%B8%8D%E5%9C%A8%EF%BC%8C%E4%BB%A5%E5%8F%8A%20journald%20%E7%9A%84%20Storage%20%E8%AE%BE%E7%BD%AE%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">默认 Storage=auto 时，若 /var/log/journal 目录不存在，日志只留在内存，重启即丢；要持久化就建该目录或设 Storage=persistent</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BF%9D%E7%95%99%E6%97%B6%E9%95%BF%E7%94%B1%E9%85%8D%E7%BD%AE%E5%92%8C%E7%A3%81%E7%9B%98%E5%86%B3%E5%AE%9A%EF%BC%8C%E6%B2%A1%E6%9C%89%205%20%E5%88%86%E9%92%9F%E8%BF%99%E7%A7%8D%E7%A1%AC%E9%99%90%E5%88%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>journal 天生只保留最近 5 分钟的记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E8%AF%BB%E7%9A%84%E6%98%AF%20journal%20%E6%95%B0%E6%8D%AE%E5%BA%93%EF%BC%8C%E5%8F%AF%E4%BB%A5%E7%9C%8B%E5%88%B0%E5%BE%88%E4%B9%85%E4%BB%A5%E5%89%8D%E7%9A%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%89%8D%E6%8F%90%E6%98%AF%E9%82%A3%E4%BA%9B%E8%AE%B0%E5%BD%95%E8%90%BD%E7%9B%98%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>journalctl 只能查看当前会话产生的日志</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82systemd%20%E7%B3%BB%E7%BB%9F%E4%B8%8A%E6%9C%8D%E5%8A%A1%E6%97%A5%E5%BF%97%E9%BB%98%E8%AE%A4%E8%BF%9B%20journal%EF%BC%8Cjournalctl%20-u%20ssh%20%E6%98%AF%E6%9C%89%E6%95%88%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>sshd 根本不写 journal，只能查 auth.log</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22wa%22%5D" data-explain="w%20%E6%8D%95%E8%8E%B7%E5%86%99%E5%85%A5%EF%BC%8Ca%20%E6%8D%95%E8%8E%B7%E5%B1%9E%E6%80%A7%E5%8F%98%E6%9B%B4%EF%BC%88chmod%E3%80%81chown%E3%80%81setxattr%EF%BC%89%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%A6%81%E6%89%8D%E5%AE%8C%E6%95%B4%E2%80%94%E2%80%94%E5%BE%88%E5%A4%9A%E5%90%8E%E9%97%A8%E6%98%AF%20chmod%20%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E8%80%8C%E4%B8%8D%E6%98%AF%E6%94%B9%E5%86%85%E5%AE%B9%E3%80%82-k%20passwd_change%20%E7%BB%99%E8%BF%99%E7%B1%BB%E4%BA%8B%E4%BB%B6%E4%B8%80%E4%B8%AA%E6%A0%87%E7%AD%BE%EF%BC%8C%E4%B9%8B%E5%90%8E%20ausearch%20-k%20passwd_change%20%E5%B0%B1%E8%83%BD%E6%8A%8A%E5%AE%83%E4%BB%AC%E9%83%BD%E6%8D%9E%E5%87%BA%E6%9D%A5%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E5%8F%AA%E5%9C%A8%E5%86%85%E5%AD%98%E9%87%8C%EF%BC%8C%E9%87%8D%E5%90%AF%E5%B0%B1%E5%A4%B1%E6%95%88%EF%BC%8C%E8%A6%81%E5%86%99%E8%BF%9B%20%2Fetc%2Faudit%2Frules.d%2F%20%E4%B8%8B%E7%9A%84%20.rules%20%E6%96%87%E4%BB%B6%E5%86%8D%E7%94%A8%20augenrules%20--load%20%E5%8A%A0%E8%BD%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想审计对 /etc/passwd 的写操作和属性改动，-p 后面填两个字母。</div>
+  <pre class="ex-code"><code>sudo auditctl -w /etc/passwd -p ____ -k passwd_change</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>w 是 write，a 是 attribute（chmod/chown 这类）</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>十条加固清单：每条都要能自己验证</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>hardening-check.sh 输出（节选）</span></div>
+    <pre class="code"><code>sudo bash hardening-check.sh</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>[ 1] ssh-no-root       OK   permitrootlogin no
+[ 2] ssh-port          OK   port 2222 listening
+[ 3] ssh-no-password   OK   passwordauthentication no
+[ 4] ssh-key-perms     OK   dir=700 auth=600 私钥权限不合规=0
+[ 5] fw-default-deny   OK   Default: deny (incoming), allow (outgoing), disabled (routed)
+[ 6] sudo-no-all       OK   0 个全权片段
+[ 7] listen-ports      WARN 3 个 TCP 监听，请人工复核 ss -tlnp
+[ 8] pass-max-days     OK   PASS_MAX_DAYS=90
+[ 9] audit-trail       OK   rsyslog=active journald=active
+[10] self-check        OK   本脚本
+小结: 9 项通过, 0 项待修</code></div>
+  </div></div>
+  
+  <p class="prose">前面四节是四条线：远程入口（SSH）、权限（sudo 与文件）、网络边界（防火墙）、可观测性（日志）。这一步把它们压成一张能照着做的清单。清单里每一条必须同时具备三样东西：一个动作（改哪个文件的哪一项）、一条验证命令（读配置或测行为）、一个能判定的预期结果（输出什么算通过）。缺了第三样的条目不是清单，只是口号。</p>
+    <p class="prose">验证方式分两类，两类都要用。第一类是读配置：sudo sshd -T 看 sshd 实际生效的值、sudo ufw status verbose 看默认策略、sudo -l -U 某人 看这份 sudo 权限到底多宽、sudo visudo -c 看语法。第二类是测行为：用密码去连应该失败、用旧端口去连应该不通、让一个受限账号去跑它不该跑的命令应该被拒。只做第一类会漏掉「配置正确但没重载」这种最常见的空转；只做第二类则说不清是哪里配置的，改起来还是会瞎猜。</p>
+    <p class="prose">下面这十条按执行顺序排，前四条是 SSH，五到八是权限与网络边界，九到十是可观测性与复查。真实机器上做完一遍大概二十分钟，比事后追查一次入侵便宜得多。每条后面的验证命令都可以直接复制执行。</p>
+    <p class="prose">最后一条尤其值得单独说：把 1 到 9 项写成一个脚本，每次改完配置就跑一遍，输出只有 OK 或 FAIL 两种。这不是为了省那几分钟，而是为了让加固变成可重复、可回归的动作——手敲命令的加固只在当下有效，脚本化的加固才能在你换机器、重装系统、同事接手时继续有效。同时要清楚机器检查的边界：脚本能告诉你「密码认证关了吗」，但判断不了「这台机器该不该对外暴露 2222」，后者靠人和变更流程。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>1 禁 root 直接登录：PermitRootLogin no，验证 sudo sshd -T | grep -i permitrootlogin 输出 permitrootlogin no</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>2 改 SSH 端口：Port 2222 并 ufw allow 2222/tcp，验证 ss -tlnp 能看到 2222 在监听、旧端口不再监听</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>3 只认密钥：PasswordAuthentication no 加 PubkeyAuthentication yes，验证用密码连接返回 Permission denied (publickey)</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>4 密钥与目录权限：chmod 700 ~/.ssh、600 authorized_keys、600 私钥，验证 stat -c '%a %n' 三项都对</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>5 防火墙默认拒绝入站：ufw default deny incoming 加白名单，验证 ufw status verbose 的 Default 行是 deny (incoming)</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>6 sudo 收敛：/etc/sudoers.d 片段写组加绝对路径的单一命令，验证 sudo visudo -c 全部 parsed OK、sudo -l -U 某人 没有 ALL</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>7 清点暴露面：ss -tulnp 看监听端口、find / -xdev -perm -4000 -type f 看 SUID，把不认识的记录并处理</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>8 账号策略：/etc/login.defs 的 PASS_MAX_DAYS 90、PASS_MIN_DAYS 1，验证 chage -l 某人 的 Maximum 是 90</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>9 留痕：rsyslog 或 journald 落盘、btmp 可读、必要时加 auditd 规则，验证 sudo lastb 有输出、journalctl -u ssh 能回看</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>10 复查入口：把 1 到 9 写成 hardening-check.sh，每次改完配置跑一遍，只看 OK 与 FAIL 两类输出</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E6%8A%8A%E8%BF%99%E6%9D%A1%E4%BA%A4%E7%BB%99%E5%8F%A6%E4%B8%80%E4%B8%AA%E4%BA%BA%EF%BC%8C%E4%BB%96%E8%83%BD%E4%B8%8D%E8%83%BD%E5%9C%A8%E4%B8%8D%E7%9F%A5%E9%81%93%E4%BD%A0%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E7%9A%84%E6%83%85%E5%86%B5%E4%B8%8B%E5%88%A4%E6%96%AD%E5%90%88%E6%A0%BC%E4%B8%8E%E5%90%A6%E3%80%82%E8%83%BD%EF%BC%8C%E6%89%8D%E6%98%AF%E5%8F%AF%E9%AA%8C%E8%AF%81%E7%9A%84%E6%9D%A1%E7%9B%AE%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E6%8A%8A%E5%8A%A0%E5%9B%BA%E6%B8%85%E5%8D%95%E5%92%8C%E3%80%8C%E5%AE%89%E5%85%A8%E5%BB%BA%E8%AE%AE%E3%80%8D%E5%8C%BA%E5%88%86%E5%BC%80%E7%9A%84%E9%82%A3%E6%9D%A1%E7%BA%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一条算「可验证的加固要求」？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8A%A8%E4%BD%9C%E3%80%81%E5%91%BD%E4%BB%A4%E3%80%81%E9%A2%84%E6%9C%9F%E7%BB%93%E6%9E%9C%E4%B8%89%E6%A0%B7%E9%BD%90%E5%85%A8%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E8%B7%91%E4%B8%80%E9%81%8D%E9%83%BD%E8%83%BD%E5%BE%97%E5%88%B0%E5%90%8C%E6%A0%B7%E7%9A%84%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">关闭 SSH 密码登录；验证 sudo sshd -T | grep -i passwordauthentication 输出 no，且用密码连接返回 Permission denied (publickey)</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E6%9C%89%E5%8A%A8%E4%BD%9C%E3%80%81%E6%B2%A1%E6%9C%89%E5%91%BD%E4%BB%A4%E3%80%81%E6%B2%A1%E6%9C%89%E5%88%A4%E5%AE%9A%E6%A0%87%E5%87%86%EF%BC%8C%E8%B0%81%E4%B9%9F%E6%97%A0%E6%B3%95%E7%A1%AE%E8%AE%A4%E5%81%9A%E6%B2%A1%E5%81%9A%E5%88%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>提升系统的整体安全水平，加强安全意识</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%90%AC%E7%9D%80%E5%85%B7%E4%BD%93%EF%BC%8C%E4%BD%86%E4%BB%8D%E6%B2%A1%E7%BB%99%E9%AA%8C%E8%AF%81%E6%96%B9%E6%B3%95%EF%BC%8C%E4%B9%9F%E6%B2%A1%E8%AF%B4%E6%98%8E%E8%A6%81%E8%A3%85%E4%BB%80%E4%B9%88%E3%80%81%E8%A3%85%E5%AE%8C%E6%80%8E%E4%B9%88%E7%AE%97%E6%88%90%E5%8A%9F%E3%80%82">
+        <span class="k">C</span>
+        <span>安装业界领先的安全软件并保持更新</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E4%B9%A0%E6%83%AF%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AF%E9%AA%8C%E6%94%B6%E7%9A%84%E5%8A%A0%E5%9B%BA%E9%A1%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>定期关注安全资讯，及时了解最新威胁</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%94%B9%E6%96%87%E4%BB%B6%E5%8F%AA%E6%98%AF%E6%94%B9%E4%BA%86%E7%A3%81%E7%9B%98%E4%B8%8A%E7%9A%84%E5%AD%97%EF%BC%8C%E8%BF%90%E8%A1%8C%E4%B8%AD%E7%9A%84%20sshd%20%E4%BB%8D%E7%84%B6%E7%94%A8%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E6%97%A7%E9%85%8D%E7%BD%AE%EF%BC%8C%E6%89%80%E4%BB%A5%20sshd%20-T%EF%BC%88%E5%AE%83%E6%89%93%E5%8D%B0%E7%9A%84%E6%98%AF%E8%BF%9B%E7%A8%8B%E5%AE%9E%E9%99%85%E9%85%8D%E7%BD%AE%EF%BC%89%E8%BF%98%E6%98%AF%E6%97%A7%E5%80%BC%E3%80%82%E8%A1%A5%E4%B8%8A%E4%B8%A4%E6%AD%A5%EF%BC%9Asshd%20-t%20%E5%81%9A%E8%AF%AD%E6%B3%95%E6%A3%80%E6%9F%A5%EF%BC%88%E5%86%99%E9%94%99%E4%BC%9A%E5%AF%BC%E8%87%B4%20reload%20%E5%A4%B1%E8%B4%A5%EF%BC%8C%E5%85%88%E6%9F%A5%E6%AF%94%20reload%20%E5%90%8E%E6%9F%A5%E5%A5%BD%EF%BC%8C%E5%9B%A0%E4%B8%BA%20reload%20%E5%A4%B1%E8%B4%A5%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%98%8E%E6%98%BE%E6%8A%A5%E9%94%99%EF%BC%89%EF%BC%8Csystemctl%20reload%20ssh%20%E8%AE%A9%E5%AE%83%E9%87%8D%E8%AF%BB%E3%80%82RHEL%20%E7%B3%BB%E6%9C%8D%E5%8A%A1%E5%90%8D%E6%98%AF%20sshd%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">改完配置直接验证，结果 sshd -T 还是旧值。补上缺失的步骤。</div>
+  <pre class="ex-code"><code>sudo sed -i 's/^#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sshd -T | grep -i passwordauthentication</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo sed -i 's/^#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sshd -t &amp;&amp; sudo systemctl reload ssh
+sudo sshd -T | grep -i passwordauthentication</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22sshd%22%5D" data-explain="sshd%20-T%20%E6%8A%8A%E5%BD%93%E5%89%8D%E8%BF%9B%E7%A8%8B%E7%9A%84%E5%AE%8C%E6%95%B4%E6%9C%89%E6%95%88%E9%85%8D%E7%BD%AE%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%8C%85%E5%90%AB%E9%BB%98%E8%AE%A4%E5%80%BC%E4%B8%8E%E6%89%80%E6%9C%89%20include%2Fdistro%20%E7%89%87%E6%AE%B5%E7%9A%84%E5%90%88%E5%B9%B6%E7%BB%93%E6%9E%9C%EF%BC%8C%E6%98%AF%E6%A0%B8%E5%AF%B9%E7%94%9F%E6%95%88%E5%80%BC%E6%9C%80%E5%8F%AF%E9%9D%A0%E7%9A%84%E6%96%B9%E5%BC%8F%EF%BC%88%E9%9C%80%E8%A6%81%20sudo%20%E6%89%8D%E8%83%BD%E8%AF%BB%E4%B8%BB%E6%9C%BA%E5%AF%86%E9%92%A5%EF%BC%89%E3%80%82%E5%B0%8F%E5%86%99%20-t%20%E6%98%AF%E8%AF%AD%E6%B3%95%E6%A3%80%E6%9F%A5%EF%BC%8C%E5%A4%A7%E5%86%99%20-T%20%E6%98%AF%E6%89%93%E5%8D%B0%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%8F%AA%E6%9C%89%E5%A4%A7%E5%B0%8F%E5%86%99%E4%B9%8B%E5%B7%AE%EF%BC%8C%E5%88%AB%E6%95%B2%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想看到 sshd 实际生效的配置（而不是文件里写的），横线处填命令名。</div>
+  <pre class="ex-code"><code>sudo ____ -T | grep -i permitrootlogin</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>服务端程序的名字，四个字母</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="700%20kali%3Akali%20%2Fhome%2Fkali%2F.ssh%0A600%20kali%3Akali%20%2Fhome%2Fkali%2F.ssh%2Fauthorized_keys%0A600%20kali%3Akali%20%2Fhome%2Fkali%2F.ssh%2Fid_ed25519" data-explain="%E4%B8%89%E9%A1%B9%E5%90%84%E8%87%AA%E5%AF%B9%E5%BA%94%E4%B8%80%E6%9D%A1%E8%A6%81%E6%B1%82%EF%BC%9A%E7%9B%AE%E5%BD%95%20700%20%E8%AE%A9%E5%88%AB%E4%BA%BA%E6%97%A0%E6%B3%95%E5%88%97%E7%9B%AE%E5%BD%95%E3%80%81%E4%B9%9F%E6%97%A0%E6%B3%95%E5%9C%A8%E9%87%8C%E9%9D%A2%E6%8D%A2%E6%96%87%E4%BB%B6%EF%BC%9Bauthorized_keys%20600%20%E4%BF%9D%E8%AF%81%E5%88%AB%E4%BA%BA%E4%B8%8D%E8%83%BD%E5%BE%80%E9%87%8C%E5%A1%9E%E8%87%AA%E5%B7%B1%E7%9A%84%E5%85%AC%E9%92%A5%EF%BC%88%E8%83%BD%E5%86%99%E5%B0%B1%E7%AD%89%E4%BA%8E%E8%83%BD%E6%B0%B8%E4%B9%85%E7%99%BB%E5%BD%95%EF%BC%89%EF%BC%9B%E7%A7%81%E9%92%A5%20600%20%E6%98%AF%E6%9C%80%E5%85%B3%E9%94%AE%E7%9A%84%E4%B8%80%E9%A1%B9%EF%BC%8C%E5%88%AB%E4%BA%BA%E8%AF%BB%E5%88%B0%E7%A7%81%E9%92%A5%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E4%BD%A0%E7%9A%84%E9%92%A5%E5%8C%99%EF%BC%8C%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%86%92%E5%85%85%E4%BD%A0%E7%99%BB%E5%BD%95%E4%BB%BB%E4%BD%95%E4%BF%A1%E4%BB%BB%E8%BF%99%E6%8A%8A%E9%92%A5%E5%8C%99%E7%9A%84%E6%9C%BA%E5%99%A8%E3%80%82%E5%B1%9E%E4%B8%BB%E5%BF%85%E9%A1%BB%E6%98%AF%E4%BD%A0%E8%87%AA%E5%B7%B1%EF%BC%8C%E5%A6%82%E6%9E%9C%E6%98%AF%20root%20%E6%88%96%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%EF%BC%8Csshd%20%E5%90%8C%E6%A0%B7%E4%BC%9A%E6%8B%92%E7%BB%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">权限都收敛好之后，下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>stat -c '%a %U:%G %n' ~/.ssh ~/.ssh/authorized_keys ~/.ssh/id_ed25519</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>目录要只有自己可进，两个文件要只有自己可读写</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E7%B1%BB%E6%93%8D%E4%BD%9C%E7%9A%84%E6%9C%AC%E8%B4%A8%E6%98%AF%E3%80%8C%E4%BB%BB%E4%BD%95%E6%97%B6%E5%88%BB%E9%83%BD%E8%A6%81%E4%BF%9D%E7%95%99%E4%B8%80%E6%9D%A1%E5%90%8E%E8%B7%AF%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E9%A1%BA%E5%BA%8F%E6%B0%B8%E8%BF%9C%E6%98%AF%EF%BC%9A%E5%85%88%E5%BC%80%E9%80%9A%E6%96%B0%E8%B7%AF%E3%80%81%E9%AA%8C%E8%AF%81%E6%96%B0%E8%B7%AF%E5%8F%AF%E7%94%A8%E3%80%81%E5%86%8D%E5%85%B3%E9%97%AD%E6%97%A7%E8%B7%AF%E3%80%82%E5%90%8C%E7%90%86%EF%BC%8C%E6%94%B9%E4%B9%8B%E5%89%8D%E5%85%88%E8%AE%B0%E4%B8%8B%E5%9B%9E%E6%BB%9A%E6%AD%A5%E9%AA%A4%EF%BC%8C%E5%B9%B6%E5%9C%A8%E6%8E%A7%E5%88%B6%E5%8F%B0%2F%E6%95%91%E6%8F%B4%E9%80%9A%E9%81%93%E5%8F%AF%E7%94%A8%E7%9A%84%E6%97%B6%E5%80%99%E5%8A%A8%E6%89%8B%EF%BC%8C%E5%88%AB%E5%9C%A8%E5%8F%AA%E6%9C%89%E5%8D%95%E4%B8%80%20SSH%20%E5%85%A5%E5%8F%A3%E7%9A%84%E6%83%85%E5%86%B5%E4%B8%8B%E8%B5%8C%E8%BF%90%E6%B0%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台远程 VPS 上你打算同时改 SSH 端口到 2222 并启用 ufw，正确的操作顺序是哪一种？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%8F%AF%E5%9B%9E%E9%80%80%EF%BC%8C%E4%BB%BB%E4%BD%95%E6%97%B6%E5%80%99%E9%83%BD%E8%87%B3%E5%B0%91%E6%9C%89%E4%B8%80%E6%9D%A1%E8%83%BD%E8%BF%9B%E7%9A%84%E9%80%9A%E9%81%93%E3%80%82">
+        <span class="k">A</span>
+        <span>先改 Port 并 reload，用新端口另开终端确认能登录，再 ufw allow 2222/tcp 并临时保留旧端口放行，确认无误后才删旧规则</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82enable%20%E7%9A%84%E7%9E%AC%E9%97%B4%E5%B0%B1%E6%8A%8A%E5%BD%93%E5%89%8D%E5%85%A5%E5%8F%A3%E5%85%B3%E4%BA%86%EF%BC%8C%E4%BD%A0%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E6%9C%BA%E4%BC%9A%E5%8E%BB%E6%94%B9%E7%AB%AF%E5%8F%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>先 ufw enable 把默认策略设成拒绝，再改 SSH 端口，反正改完都要重连</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%87%8D%E5%90%AF%E4%BC%9A%E8%AE%A9%E9%85%8D%E7%BD%AE%E9%94%99%E8%AF%AF%E5%8F%98%E6%88%90%E6%B0%B8%E4%B9%85%E6%96%AD%E8%BF%9E%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E7%8E%B0%E5%9C%BA%E5%8F%AF%E6%9F%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>两边同时改，改完直接 reboot，靠重启让所有配置一起生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8D%A2%E7%AB%AF%E5%8F%A3%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%94%BE%E8%A1%8C%EF%BC%8C%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%E4%BC%9A%E8%BF%9E%E6%96%B0%E7%AB%AF%E5%8F%A3%E7%9A%84%E8%BF%9E%E6%8E%A5%E4%B8%80%E8%B5%B7%E4%B8%A2%E3%80%82">
+        <span class="k">D</span>
+        <span>先改端口，再把 ufw 默认策略设成拒绝，不用单独放行，因为 SSH 已经换端口了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--dry-run%22%5D" data-explain="--dry-run%20%E4%BC%9A%E6%8A%8A%E5%B0%86%E8%A6%81%E6%89%A7%E8%A1%8C%E7%9A%84%20iptables%20%E5%91%BD%E4%BB%A4%E5%85%A8%E9%83%A8%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E4%BD%86%E4%B8%8D%E7%94%9F%E6%95%88%EF%BC%8C%E6%98%AF%E8%BF%9C%E7%A8%8B%E6%94%B9%E9%98%B2%E7%81%AB%E5%A2%99%E5%89%8D%E6%9C%80%E7%9C%81%E5%BF%83%E7%9A%84%E9%A2%84%E6%BC%94%E3%80%82%E7%9C%8B%E5%AE%8C%E7%A1%AE%E8%AE%A4%E9%87%8C%E9%9D%A2%E7%A1%AE%E5%AE%9E%E6%9C%89%E6%94%BE%E8%A1%8C%20SSH%20%E7%AB%AF%E5%8F%A3%E7%9A%84%E9%82%A3%E6%9D%A1%EF%BC%8C%E5%86%8D%E5%8E%BB%E6%8E%89%E8%BF%99%E4%B8%AA%E9%80%89%E9%A1%B9%E7%9C%9F%E6%AD%A3%E5%90%AF%E7%94%A8%E3%80%82%E5%90%8C%E7%B1%BB%E6%80%9D%E8%B7%AF%E8%BF%98%E8%83%BD%E7%94%A8%20sudo%20ufw%20--dry-run%20allow%202222%2Ftcp%20%E6%A3%80%E6%9F%A5%E5%8D%95%E6%9D%A1%E8%A7%84%E5%88%99%E6%80%8E%E4%B9%88%E7%BF%BB%E8%AF%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在不真正启用防火墙的前提下，预演 enable 会下发哪些规则，横线处填一个选项。</div>
+  <pre class="ex-code"><code>sudo ufw ____ enable</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>dry 是干的意思，run 是运行，中间用连字符</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="port%202222%0Apermitrootlogin%20no%0Apasswordauthentication%20no" data-explain="sshd%20-T%20%E8%BE%93%E5%87%BA%E7%9A%84%E9%94%AE%E5%90%8D%E4%B8%80%E5%BE%8B%E5%B0%8F%E5%86%99%EF%BC%8C%E6%89%80%E4%BB%A5%20grep%20%E8%A6%81%E5%8A%A0%20-i%20%E5%90%A6%E5%88%99%E5%8F%AF%E8%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%E4%BD%A0%E6%8C%89%E6%96%87%E4%BB%B6%E9%87%8C%E7%9A%84%E5%A4%A7%E5%B0%8F%E5%86%99%E5%86%99%E7%9A%84%E6%A8%A1%E5%BC%8F%E3%80%82%E4%B8%89%E8%A1%8C%E5%88%86%E5%88%AB%E5%AF%B9%E5%BA%94%EF%BC%9A%E6%8D%A2%E4%BA%86%E7%AB%AF%E5%8F%A3%E3%80%81%E7%A6%81%E4%BA%86%20root%20%E7%9B%B4%E6%8E%A5%E7%99%BB%E5%BD%95%E3%80%81%E5%85%B3%E4%BA%86%E5%AF%86%E7%A0%81%E8%AE%A4%E8%AF%81%E3%80%82%E6%A0%B8%E5%AF%B9%E5%AE%8C%E8%BF%99%E4%B8%89%E8%A1%8C%EF%BC%8CSSH%20%E8%BF%99%E4%B8%80%E6%9D%A1%E7%BA%BF%E5%B0%B1%E7%AE%97%E7%AB%8B%E4%BD%8F%E4%BA%86%EF%BC%9B%E5%89%A9%E4%B8%8B%E7%9A%84%E6%A3%80%E6%9F%A5%E6%98%AF%E8%A1%8C%E4%B8%BA%E9%AA%8C%E8%AF%81%E2%80%94%E2%80%94%E7%94%A8%E5%AF%86%E7%A0%81%E8%BF%9E%E4%B8%80%E6%AC%A1%E3%80%81%E7%94%A8%E6%97%A7%E7%AB%AF%E5%8F%A3%E8%BF%9E%E4%B8%80%E6%AC%A1%EF%BC%8C%E7%A1%AE%E8%AE%A4%E7%9C%9F%E7%9A%84%E8%BF%9B%E4%B8%8D%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">加固做完并 reload 之后，下面这条命令打印什么？</div>
+  <pre class="ex-code"><code>sudo sshd -T | grep -iE '^(port|permitrootlogin|passwordauthentication)'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三条都是已经生效的值，行首是全小写的配置项名</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BF%AE%E6%B3%95%E5%B0%B1%E6%98%AF%20chmod%20700%20~%2F.ssh%E3%80%81chmod%20600%20~%2F.ssh%2Fauthorized_keys%E3%80%81chown%20-R%20%E4%BD%A0%E8%87%AA%E5%B7%B1%20~%2F.ssh%EF%BC%8C%E7%84%B6%E5%90%8E%E7%94%A8%20stat%20-c%20'%25a%20%25U%3A%25G'%20%E5%A4%8D%E6%A0%B8%E3%80%82%E8%8A%B1%E6%97%B6%E9%97%B4%E8%AF%BB%E6%97%A5%E5%BF%97%E5%8E%9F%E6%96%87%E6%AF%94%E7%8C%9C%E5%BF%AB%E5%BE%97%E5%A4%9A%EF%BC%8C%E5%B0%A4%E5%85%B6%20sshd%20%E7%9A%84%E6%97%A5%E5%BF%97%E6%8E%AA%E8%BE%9E%E7%9B%B8%E5%BD%93%E7%9B%B4%E7%99%BD%EF%BC%8C%E5%9F%BA%E6%9C%AC%E4%BC%9A%E6%8A%8A%E5%8E%9F%E5%9B%A0%E5%86%99%E5%9C%A8%E5%8F%A5%E5%AD%90%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">密钥登录失败，auth.log 里出现 Authentication refused: bad ownership or modes for file /home/kali/.ssh/authorized_keys。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%97%A5%E5%BF%97%E8%BF%99%E5%8F%A5%E8%AF%9D%E5%B0%B1%E6%98%AF%20StrictModes%20%E7%9A%84%E6%8B%92%E7%BB%9D%E7%90%86%E7%94%B1%EF%BC%8C%E6%8C%87%E6%98%8E%E9%97%AE%E9%A2%98%E5%9C%A8%E5%B1%9E%E4%B8%BB%E6%88%96%E6%9D%83%E9%99%90%E4%B8%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>authorized_keys 或 .ssh 的权限、属主不合规，sshd 的 StrictModes 拒绝使用这个文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AE%97%E6%B3%95%E4%B8%8D%E6%94%AF%E6%8C%81%E4%BC%9A%E6%8A%A5%20no%20matching%20key%20exchange%20%2F%20no%20matching%20host%20key%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%8F%90%20ownership%20%E6%88%96%20modes%E3%80%82">
+        <span class="k">B</span>
+        <span>客户端用的密钥算法太旧，服务器不支持</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AB%AF%E5%8F%A3%E4%B8%8D%E9%80%9A%E7%9A%84%E8%AF%9D%E8%BF%9E%E6%8E%A5%E9%98%B6%E6%AE%B5%E5%B0%B1%E5%A4%B1%E8%B4%A5%E4%BA%86%EF%BC%8C%E6%A0%B9%E6%9C%AC%E8%B5%B0%E4%B8%8D%E5%88%B0%E8%AF%BB%20authorized_keys%20%E8%BF%99%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>防火墙上没有放行对应端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E6%96%87%E4%BB%B6%E6%9D%83%E9%99%90%E7%9A%84%E5%88%A4%E5%AE%9A%EF%BC%8C%E4%B8%8E%E5%BA%93%E7%BC%BA%E5%A4%B1%E6%97%A0%E5%85%B3%EF%BC%8C%E6%97%A5%E5%BF%97%E6%8E%AA%E8%BE%9E%E4%B9%9F%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>服务器缺少 openssl 库，读不了公钥</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22w%22%5D" data-explain="w%20%E7%9A%84%E8%BE%93%E5%87%BA%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E6%97%B6%E9%97%B4%E3%80%81%E5%BC%80%E6%9C%BA%E6%97%B6%E9%95%BF%E3%80%81%E7%99%BB%E5%BD%95%E4%BA%BA%E6%95%B0%E5%92%8C%E4%B8%89%E4%B8%AA%E8%B4%9F%E8%BD%BD%E5%80%BC%EF%BC%8C%E4%B8%8B%E9%9D%A2%E6%AF%8F%E4%BA%BA%E4%B8%80%E8%A1%8C%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E5%88%97%E6%98%AF%E6%AD%A3%E5%9C%A8%E6%89%A7%E8%A1%8C%E7%9A%84%E5%91%BD%E4%BB%A4%E3%80%82who%20%E5%8F%AA%E7%BB%99%E7%99%BB%E5%BD%95%E5%88%97%E8%A1%A8%EF%BC%8C%E7%9C%8B%E4%B8%8D%E5%87%BA%E5%9C%A8%E5%B9%B2%E4%BB%80%E4%B9%88%EF%BC%9B%E6%80%80%E7%96%91%E6%9C%89%E4%BA%BA%E6%AD%A3%E5%9C%A8%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%93%8D%E4%BD%9C%E6%97%B6%EF%BC%8Cw%20%E6%AF%94%20who%20%E6%9C%89%E7%94%A8%E5%BE%97%E5%A4%9A%E3%80%82%E6%83%B3%E7%9C%8B%E5%8E%86%E5%8F%B2%E8%AE%B0%E5%BD%95%E5%88%99%E5%9B%9E%E5%88%B0%20last%20%E4%B8%8E%20lastb%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想看当前谁在线、各在跑什么命令、系统负载多少，横线处填一个命令（一个字母）。</div>
+  <pre class="ex-code"><code>____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>它是 who 的加强版，输出第一行就是负载和当前时间</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Debian%2FUbuntu%20%E6%8A%8A%E6%9C%8D%E5%8A%A1%E5%8D%95%E5%85%83%E5%91%BD%E5%90%8D%E4%B8%BA%20ssh%EF%BC%88%E5%86%85%E9%83%A8%E8%B7%91%E7%9A%84%E7%A8%8B%E5%BA%8F%E4%BB%8D%E7%84%B6%E5%8F%AB%20sshd%EF%BC%89%EF%BC%8CRHEL%2FCentOS%2FFedora%20%E6%89%8D%E5%8F%AB%20sshd%E3%80%82%E5%90%8D%E5%AD%97%E9%94%99%E4%BA%86%E4%BC%9A%E6%8A%A5%20Unit%20sshd.service%20not%20found%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E8%AF%AF%E8%AF%BB%E6%88%90%E3%80%8Csshd%20%E6%B2%A1%E8%A3%85%E3%80%8D%E3%80%82%E5%85%88%20list-unit-files%20%E7%9C%8B%E6%B8%85%E6%9C%AC%E6%9C%BA%E5%88%B0%E5%BA%95%E6%9C%89%E5%93%AA%E4%B8%AA%E5%8D%95%E5%85%83%E5%86%8D%20reload%EF%BC%8C%E8%BF%99%E6%9D%A1%E7%BB%8F%E9%AA%8C%E8%83%BD%E7%9C%81%E6%8E%89%E5%BE%88%E5%A4%9A%E6%AC%A1%E7%9E%8E%E7%8C%9C%E3%80%82%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E8%B7%AF%E5%BE%84%E4%B8%A4%E8%BE%B9%E4%B8%80%E8%87%B4%EF%BC%8C%E9%83%BD%E6%98%AF%20%2Fetc%2Fssh%2Fsshd_config%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 Ubuntu 22.04 上改完 SSH 配置，执行下面这条报错 Unit sshd.service not found，怎么改？</div>
+  <pre class="ex-code"><code>sudo systemctl reload sshd</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>systemctl list-unit-files | grep -E '^ssh'
+sudo systemctl reload ssh</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%A1%BA%E5%B8%A6%E4%B8%80%E6%9D%A1%E5%AE%9E%E7%94%A8%E5%91%BD%E4%BB%A4%EF%BC%9Agrep%20sudo%20%2Fvar%2Flog%2Fauth.log%20%7C%20tail%20%E8%83%BD%E7%9C%8B%E5%88%B0%E6%9C%80%E8%BF%91%E7%9A%84%E6%8F%90%E6%9D%83%E5%8A%A8%E4%BD%9C%E3%80%82%E6%83%B3%E8%AE%A9%20sudo%20%E8%AE%B0%E5%BD%95%E6%9B%B4%E7%BB%86%EF%BC%88%E6%AF%94%E5%A6%82%E8%AE%B0%E5%BD%95%E5%91%BD%E4%BB%A4%E7%9A%84%E5%AE%8C%E6%95%B4%E5%8F%82%E6%95%B0%E4%B8%8E%E5%B7%A5%E4%BD%9C%E7%9B%AE%E5%BD%95%EF%BC%89%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%9C%A8%20sudoers%20%E9%87%8C%E7%94%A8%20Defaults%20log_input%2C%20log_output%20%E6%8A%8A%E4%BC%9A%E8%AF%9D%E8%BE%93%E5%85%A5%E8%BE%93%E5%87%BA%E4%B9%9F%E5%AD%98%E4%B8%8B%E6%9D%A5%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E7%A3%81%E7%9B%98%E5%8D%A0%E7%94%A8%EF%BC%8C%E9%80%82%E5%90%88%E5%85%B3%E9%94%AE%E6%9C%BA%E5%99%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 sudo 与直接 su 到 root 在可审计性上的差别，哪个说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E3%80%8C%E7%94%A8%E6%99%AE%E9%80%9A%E8%B4%A6%E5%8F%B7%E7%99%BB%E5%BD%95%E5%86%8D%20sudo%E3%80%8D%E6%AF%94%E3%80%8C%E7%9B%B4%E6%8E%A5%20root%20%E8%BF%90%E7%BB%B4%E3%80%8D%E6%9B%B4%E5%8F%AF%E5%8F%96%E7%9A%84%E4%B8%BB%E8%A6%81%E7%90%86%E7%94%B1%E3%80%82">
+        <span class="k">A</span>
+        <span>sudo 执行的每条命令都会记进认证日志（含是谁、在什么终端、跑了什么），而 su 到 root 之后的命令基本不留痕</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%8D%E4%BA%86%E3%80%82sudo%20%E7%9A%84%E6%AF%8F%E6%AC%A1%E8%B0%83%E7%94%A8%E9%83%BD%E4%BC%9A%E5%9C%A8%20auth.log%EF%BC%88%E6%88%96%20secure%EF%BC%89%E9%87%8C%E7%95%99%E4%B8%8B%E4%B8%80%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>sudo 完全不记录日志，su 才有详细记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82su%20%E5%8F%AA%E8%AE%B0%E5%BD%95%E4%B8%80%E6%AC%A1%E8%BA%AB%E4%BB%BD%E5%88%87%E6%8D%A2%EF%BC%8C%E4%B9%8B%E5%90%8E%E7%9A%84%E5%91%BD%E4%BB%A4%E4%B8%8D%E5%86%8D%E5%8D%95%E7%8B%AC%E8%AE%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>两者记录内容完全一样，没有区别</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%AE%B0%E4%B8%8D%E8%AE%B0%E5%BD%95%E4%B8%8E%E8%A6%81%E4%B8%8D%E8%A6%81%E5%AF%86%E7%A0%81%E6%97%A0%E5%85%B3%EF%BC%8CNOPASSWD%20%E5%8F%AA%E6%98%AF%E7%9C%81%E6%8E%89%E5%AF%86%E7%A0%81%E6%8F%90%E7%A4%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>只有把 sudoers 设成 NOPASSWD 才会记录日志</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="PASS_MAX_DAYS%2090%0APASS_MIN_DAYS%201" data-explain="%2Fetc%2Flogin.defs%20%E9%87%8C%E8%BF%99%E4%B8%A4%E9%A1%B9%E5%86%B3%E5%AE%9A%E6%96%B0%E5%BB%BA%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%AF%86%E7%A0%81%E6%9C%89%E6%95%88%E6%9C%9F%E4%B8%8E%E6%9C%80%E7%9F%AD%E6%94%B9%E5%AF%86%E9%97%B4%E9%9A%94%EF%BC%8C%E6%96%87%E4%BB%B6%E9%87%8C%E7%94%A8%E5%88%B6%E8%A1%A8%E7%AC%A6%E5%88%86%E9%9A%94%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%BE%E7%A4%BA%E6%97%B6%E7%9C%8B%E7%9D%80%E5%83%8F%E5%AF%B9%E9%BD%90%E7%9A%84%E7%A9%BA%E6%A0%BC%E3%80%82PASS_MAX_DAYS%2090%20%E6%84%8F%E6%80%9D%E6%98%AF%E5%AF%86%E7%A0%81%E6%9C%80%E5%A4%9A%E7%94%A8%2090%20%E5%A4%A9%E5%B0%B1%E8%A6%81%E6%B1%82%E6%9B%B4%E6%8D%A2%EF%BC%8CPASS_MIN_DAYS%201%20%E9%98%B2%E6%AD%A2%E5%88%9A%E6%94%B9%E5%AE%8C%E7%AB%8B%E5%88%BB%E5%8F%88%E6%94%B9%E5%9B%9E%E5%8E%BB%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E4%B8%A4%E9%A1%B9%E5%8F%AA%E5%BD%B1%E5%93%8D%E4%B9%8B%E5%90%8E%E6%96%B0%E5%BB%BA%E7%9A%84%E8%B4%A6%E5%8F%B7%EF%BC%8C%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E7%9A%84%E8%B4%A6%E5%8F%B7%E8%A6%81%E7%94%A8%20chage%20-M%2090%20%E6%9F%90%E4%BA%BA%20%E5%8D%95%E7%8B%AC%E8%AE%BE%E7%BD%AE%EF%BC%8C%E5%B9%B6%E7%94%A8%20chage%20-l%20%E6%9F%90%E4%BA%BA%20%E6%A0%B8%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令在配置完成后打印什么？</div>
+  <pre class="ex-code"><code>sudo grep -E '^PASS_MAX_DAYS|^PASS_MIN_DAYS' /etc/login.defs</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个键名后面跟的是天数</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%AB%AF%E5%8F%A3%E7%9B%B8%E5%85%B3%E7%9A%84%E6%8E%92%E6%9F%A5%E8%A6%81%E7%94%A8%E7%AB%AF%E5%8F%A3%E5%B7%A5%E5%85%B7%EF%BC%9Ass%20-tlnp%EF%BC%88t%20%E6%98%AF%20TCP%E3%80%81l%20%E6%98%AF%E7%9B%91%E5%90%AC%E3%80%81n%20%E6%98%AF%E6%98%BE%E7%A4%BA%E6%95%B0%E5%AD%97%E3%80%81p%20%E6%98%AF%E6%98%BE%E7%A4%BA%E8%BF%9B%E7%A8%8B%EF%BC%89%E6%9C%80%E7%9B%B4%E6%8E%A5%E3%80%82%E6%83%B3%E4%BB%8E%E5%A4%96%E9%83%A8%E7%A1%AE%E8%AE%A4%EF%BC%8C%E7%94%A8%20nc%20-vz%20%E4%B8%BB%E6%9C%BA%2022%20%E6%88%96%20nmap%20-p%2022%20%E4%B8%BB%E6%9C%BA%EF%BC%8C%E4%BD%86%E8%A6%81%E8%AE%B0%E4%BD%8F%E5%A4%96%E9%83%A8%E6%B5%8B%E7%9A%84%E6%98%AF%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%BF%9E%E4%B8%8A%E3%80%8D%EF%BC%8C%E5%86%85%E9%83%A8%20ss%20%E6%B5%8B%E7%9A%84%E6%98%AF%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%A8%E5%90%AC%E3%80%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E7%BB%93%E5%90%88%E6%89%8D%E8%83%BD%E8%AF%B4%E6%B8%85%E6%A5%9A%E5%88%B0%E5%BA%95%E6%98%AF%E6%9C%8D%E5%8A%A1%E6%8D%A2%E4%BA%86%E7%AB%AF%E5%8F%A3%E8%BF%98%E6%98%AF%E9%98%B2%E7%81%AB%E5%A2%99%E6%8B%A6%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要确认 22 端口已经不再对外监听，哪一组检查最直接有效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E4%B8%80%E4%B8%AA%E6%9F%A5%E8%BF%9B%E7%A8%8B%E5%B1%82%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9C%A8%E7%9B%91%E5%90%AC%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%9F%A5%E8%BE%B9%E7%95%8C%E5%B1%82%E6%94%BE%E6%B2%A1%E6%94%BE%E8%A1%8C%EF%BC%8C%E4%B8%A4%E4%B8%AA%E7%BB%B4%E5%BA%A6%E9%83%BD%E8%A6%86%E7%9B%96%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>ss -tlnp | grep ':22 ' 无输出，且 sudo ufw status 里没有 22/tcp 的 ALLOW IN 行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%8D%E5%8A%A1%E5%9C%A8%E8%B7%91%E4%B8%8D%E4%BB%A3%E8%A1%A8%E8%BF%98%E7%9B%91%E5%90%AC%2022%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BB%A3%E8%A1%A8%E5%AE%83%E6%B2%A1%E7%9B%91%E5%90%AC%E5%88%AB%E7%9A%84%E7%AB%AF%E5%8F%A3%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%91%BD%E4%BB%A4%E7%AD%94%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">systemctl status ssh 显示 active (running) 就说明端口正常</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2Fetc%2Fservices%20%E6%98%AF%E7%AB%AF%E5%8F%A3%E5%90%8D%E5%AF%B9%E7%85%A7%E8%A1%A8%EF%BC%8C%E4%BB%BB%E4%BD%95%E6%9C%BA%E5%99%A8%E4%B8%8A%E9%83%BD%E6%9C%89%EF%BC%8C%E4%B8%8E%E4%BD%A0%E7%9A%84%E6%9C%8D%E5%8A%A1%E7%8A%B6%E6%80%81%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>cat /etc/services | grep 22 能看到 ssh 这个服务名</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82ping%20%E6%B5%8B%E7%9A%84%E6%98%AF%20ICMP%EF%BC%8C-p%20%E5%8F%AA%E6%98%AF%E7%BB%99%20ICMP%20%E5%8C%85%E5%A1%AB%E5%A1%AB%E5%85%85%E5%AD%97%E8%8A%82%EF%BC%8C%E6%B5%8B%E4%B8%8D%E4%BA%86%20TCP%20%E7%AB%AF%E5%8F%A3%E3%80%82">
+        <span class="k">D</span>
+        <span>ping -p 22 192.168.56.10 有回应就说明端口开着</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%BE%93%E5%87%BA%E5%B8%A6%20%5B%201%5D%20%5B%202%5D%20%5B%203%5D%20%E8%BF%99%E6%A0%B7%E7%9A%84%E6%96%B9%E6%8B%AC%E5%8F%B7%E7%BC%96%E5%8F%B7%EF%BC%8C%E7%BC%96%E5%8F%B7%E6%8C%89%E5%BD%93%E5%89%8D%E8%A7%84%E5%88%99%E9%A1%BA%E5%BA%8F%E4%BB%8E%E5%A4%B4%E6%8E%92%E8%B5%B7" data-explain="%E7%BC%96%E5%8F%B7%E6%98%AF%E6%AF%8F%E6%AC%A1%E6%89%A7%E8%A1%8C%20status%20numbered%20%E6%97%B6%E6%8C%89%E9%A1%BA%E5%BA%8F%E7%8E%B0%E7%AE%97%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BD%A0%E5%88%A0%E6%8E%89%20%5B1%5D%20%E4%B9%8B%E5%90%8E%E5%8E%9F%E6%9D%A5%E7%9A%84%20%5B2%5D%20%E4%BC%9A%E5%8F%98%E6%88%90%20%5B1%5D%E3%80%82%E8%BF%99%E6%84%8F%E5%91%B3%E7%9D%80%E3%80%8C%E8%AE%B0%E4%B8%8B%E7%BC%96%E5%8F%B7%E7%84%B6%E5%90%8E%E8%BF%87%E4%B8%80%E4%BC%9A%E5%84%BF%E5%86%8D%E5%88%A0%E3%80%8D%E5%BE%88%E5%AE%B9%E6%98%93%E5%88%A0%E9%94%99%E4%BA%BA%EF%BC%8C%E5%B0%A4%E5%85%B6%E6%98%AF%E4%B8%A4%E4%BA%BA%E5%8D%8F%E4%BD%9C%E6%97%B6%E3%80%82%E6%9B%B4%E7%A8%B3%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E6%8C%89%E5%86%85%E5%AE%B9%E5%88%A0%EF%BC%9Asudo%20ufw%20delete%20allow%2080%2Ftcp%EF%BC%8C%E6%88%96%E8%80%85%E5%88%A0%E4%B9%8B%E5%89%8D%E9%87%8D%E6%96%B0%E8%B7%91%E4%B8%80%E6%AC%A1%20status%20numbered%20%E7%A1%AE%E8%AE%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这条命令的编号列有什么特点？删规则时要注意什么？</div>
+  <pre class="ex-code"><code>sudo ufw status numbered</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>编号是「当前这一刻」的排序，不是规则的身份证</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82%E4%B8%80%E6%98%AF%E6%9D%83%E9%99%90%EF%BC%9Asudo%20%E5%8F%AA%E5%8A%A0%E8%BD%BD%E5%B1%9E%E4%B8%BB%E4%B8%BA%20root%E3%80%81%E6%9D%83%E9%99%90%200440%20%E7%9A%84%E7%89%87%E6%AE%B5%E6%96%87%E4%BB%B6%EF%BC%8C%E8%80%8C%E8%BF%99%E6%A0%B7%E9%87%8D%E5%AE%9A%E5%90%91%E5%BB%BA%E5%87%BA%E6%9D%A5%E7%9A%84%E6%96%87%E4%BB%B6%E9%80%9A%E5%B8%B8%E6%98%AF%20644%EF%BC%8Csudo%20%E4%BC%9A%E8%B7%B3%E8%BF%87%E5%AE%83%EF%BC%8C%E8%A7%84%E5%88%99%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%86%99%E5%9C%A8%E6%96%87%E4%BB%B6%E9%87%8C%E5%8D%B4%E4%B8%8D%E7%94%9F%E6%95%88%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E4%BC%9A%E7%BB%99%E4%BD%A0%E6%98%8E%E6%98%BE%E7%9A%84%E6%8A%A5%E9%94%99%E3%80%82%E4%BA%8C%E6%98%AF%E5%AE%89%E5%85%A8%E4%B8%8E%E8%AF%AD%E6%B3%95%EF%BC%9A%E6%B2%A1%E6%9C%89%E8%AF%AD%E6%B3%95%E6%A3%80%E6%9F%A5%EF%BC%8C%E5%86%99%E9%94%99%E4%B8%80%E8%A1%8C%E5%8F%AF%E8%83%BD%E8%AE%A9%20sudo%20%E6%95%B4%E4%BD%93%E4%B8%8D%E5%8F%AF%E7%94%A8%E3%80%82%E7%94%A8%20visudo%20-f%20%E7%BC%96%E8%BE%91%E6%97%A2%E4%BC%9A%E6%A0%A1%E9%AA%8C%E8%AF%AD%E6%B3%95%EF%BC%8C%E4%B9%9F%E4%BC%9A%E5%A4%84%E7%90%86%E5%B1%9E%E4%B8%BB%E4%B8%8E%E6%9D%83%E9%99%90%EF%BC%9B%E5%AE%9E%E5%9C%A8%E8%A6%81%E8%84%9A%E6%9C%AC%E5%8C%96%EF%BC%8C%E5%B0%B1%20echo%20%E4%B9%8B%E5%90%8E%E8%A1%A5%20sudo%20chown%20root%3Aroot%20%E4%B8%8E%20sudo%20chmod%20440%EF%BC%8C%E5%86%8D%E7%94%A8%20sudo%20visudo%20-c%20%E5%A4%8D%E6%A0%B8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令把一条 sudo 规则加进片段目录，但之后 alice 依然没有权限，为什么？怎么改？</div>
+  <pre class="ex-code"><code>echo &quot;%deploy ALL=(root) /usr/bin/systemctl restart myapp.service&quot; &gt;&gt; /etc/sudoers.d/90-deploy</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo visudo -f /etc/sudoers.d/90-deploy</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8A%A0%E5%9B%BA%E7%9A%84%E4%BC%98%E5%85%88%E7%BA%A7%E6%B0%B8%E8%BF%9C%E8%B7%9F%E3%80%8C%E6%9A%B4%E9%9C%B2%E9%9D%A2%E3%80%8D%E8%B5%B0%EF%BC%9A%E5%85%88%E5%85%B3%E6%8E%89%E4%B8%8D%E5%BF%85%E8%A6%81%E7%9A%84%E5%85%A5%E5%8F%A3%EF%BC%88%E7%A6%81%E5%AF%86%E7%A0%81%E8%AE%A4%E8%AF%81%EF%BC%89%EF%BC%8C%E5%86%8D%E9%99%90%E5%88%B6%E8%B0%81%E8%83%BD%E5%88%B0%E8%BE%BE%EF%BC%88%E9%99%90%E6%BA%90%E7%BD%91%E6%AE%B5%2F%E9%98%B2%E7%81%AB%E5%A2%99%EF%BC%89%EF%BC%8C%E5%86%8D%E5%8A%A0%E4%B8%80%E5%B1%82%E5%87%8F%E9%80%9F%E5%B8%A6%EF%BC%88fail2ban%20%E6%88%96%20ufw%20limit%EF%BC%89%EF%BC%8C%E6%9C%80%E5%90%8E%E9%9D%A0%E6%97%A5%E5%BF%97%E6%8C%81%E7%BB%AD%E7%A1%AE%E8%AE%A4%E3%80%82%E8%BF%99%E5%A5%97%E9%A1%BA%E5%BA%8F%E4%B8%8D%E6%98%AF%E6%B5%81%E7%A8%8B%E7%BE%8E%E5%AD%A6%EF%BC%8C%E8%80%8C%E6%98%AF%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%9C%A8%E7%BC%A9%E5%B0%8F%E5%90%8E%E9%9D%A2%E6%AD%A5%E9%AA%A4%E9%9C%80%E8%A6%81%E6%8B%85%E5%BF%83%E7%9A%84%E8%8C%83%E5%9B%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台机器上 grep -c &quot;Failed password&quot; 返回 3800，lastb 里是大量不同用户名，而 last 里只有你自己的登录。最合理的处置顺序是哪一个？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%85%88%E5%AE%9A%E6%80%A7%EF%BC%88%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E7%AA%81%E7%A0%B4%EF%BC%89%EF%BC%8C%E5%86%8D%E5%A0%B5%E5%8F%A3%EF%BC%8C%E6%9C%80%E5%90%8E%E8%A1%A5%E6%B5%81%E7%A8%8B%E6%BC%8F%E6%B4%9E%EF%BC%8C%E4%B8%89%E6%AD%A5%E7%9A%84%E9%A1%BA%E5%BA%8F%E4%B8%8D%E8%83%BD%E4%B9%B1%E3%80%82">
+        <span class="k">A</span>
+        <span>先确认没有成功登录（看 Accepted 行与 last），再把入口收死（禁密码、只认密钥、限源网段、必要时限速），最后复盘密码登录为什么一直开着</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E6%9C%89%E8%AF%81%E6%8D%AE%E5%B0%B1%E9%87%8D%E8%A3%85%E6%97%A2%E6%AF%81%E6%8E%89%E7%8E%B0%E5%9C%BA%EF%BC%8C%E4%B9%9F%E6%B2%A1%E8%A7%A3%E5%86%B3%E9%85%8D%E7%BD%AE%E5%B1%82%E9%9D%A2%E7%9A%84%E6%A0%B9%E6%9C%AC%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻重装系统，其他都别管</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%89%E5%8D%83%E5%A4%9A%E6%AC%A1%E5%B0%9D%E8%AF%95%E8%AF%B4%E6%98%8E%E5%85%A5%E5%8F%A3%E6%AD%A3%E5%9C%A8%E8%A2%AB%E9%92%88%E5%AF%B9%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%AF%86%E7%A0%81%E7%AD%96%E7%95%A5%E6%9D%BE%EF%BC%8C%E6%88%90%E5%8A%9F%E6%98%AF%E6%97%B6%E9%97%B4%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>忽略即可，失败的登录不消耗资源也不代表风险</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AF%B9%E6%96%B9%E6%9E%9A%E4%B8%BE%E7%9A%84%E6%98%AF%E4%B8%8D%E5%90%8C%E7%94%A8%E6%88%B7%E5%90%8D%EF%BC%8C%E6%94%B9%E4%B8%80%E4%B8%AA%E5%AF%86%E7%A0%81%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%8C%81%E7%BB%AD%E5%B0%9D%E8%AF%95%EF%BC%8C%E4%B9%9F%E6%B2%A1%E5%85%B3%E6%8E%89%E5%AF%86%E7%A0%81%E8%AE%A4%E8%AF%81%E8%BF%99%E4%B8%AA%E5%85%A5%E5%8F%A3%E3%80%82">
+        <span class="k">D</span>
+        <span>只把某个账号的密码改复杂一点，其他不用动</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E4%B8%A4%E8%A1%8C%E6%88%90%E5%8A%9F%E7%9A%84%E8%AE%A4%E8%AF%81%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%BD%A2%E5%A6%82%20May%2012%2009%3A02%3A11%20lab-vm%20sshd%5B1902%5D%3A%20Accepted%20publickey%20for%20kali%20from%20192.168.56.1%20port%2051210%20ssh2%3A%20ED25519%20SHA256%3A9nQ2Kk0lYq3lJb7gH1sT4vWc8pR5dXe6mUa0fZi2oYw" data-explain="Accepted%20publickey%20%E8%A1%A8%E7%A4%BA%E8%BF%99%E6%AC%A1%E6%98%AF%E7%94%A8%E5%AF%86%E9%92%A5%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E7%9A%84%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E9%87%8C%E5%87%BA%E7%8E%B0%E7%9A%84%E6%98%AF%20Accepted%20password%EF%BC%8C%E8%AF%B4%E6%98%8E%E5%AF%86%E7%A0%81%E8%AE%A4%E8%AF%81%E5%85%B6%E5%AE%9E%E6%B2%A1%E5%85%B3%E6%8E%89%EF%BC%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%8E%9F%E5%9B%A0%E6%98%AF%E6%94%B9%E4%BA%86%E6%96%87%E4%BB%B6%E6%B2%A1%E9%87%8D%E8%BD%BD%EF%BC%8C%E6%88%96%E8%80%85%E5%8F%A6%E4%B8%80%E5%A4%84%20include%20%E7%9A%84%E7%89%87%E6%AE%B5%E6%8A%8A%E8%BF%99%E4%B8%80%E9%A1%B9%E8%A6%86%E7%9B%96%E5%9B%9E%E5%8E%BB%E4%BA%86%E3%80%82%E6%8E%92%E6%9F%A5%E9%A1%BA%E5%BA%8F%E5%9B%BA%E5%AE%9A%EF%BC%9A%E5%85%88%E7%9C%8B%E6%9C%89%E6%B2%A1%E6%9C%89%20Accepted%20%E8%A1%8C%E3%80%81%E5%86%8D%E7%9C%8B%E6%96%B9%E5%BC%8F%E6%98%AF%20publickey%20%E8%BF%98%E6%98%AF%20password%E3%80%81%E6%9C%80%E5%90%8E%E7%9C%8B%E6%9D%A5%E6%BA%90%20IP%20%E4%B8%8E%E6%97%B6%E9%97%B4%E6%98%AF%E4%B8%8D%E6%98%AF%E4%BD%A0%E8%AE%A4%E8%AF%86%E7%9A%84%E3%80%82%E8%BF%99%E6%9D%A1%E8%AE%B0%E5%BD%95%E6%AF%94%E4%BB%BB%E4%BD%95%E9%85%8D%E7%BD%AE%E6%A3%80%E6%9F%A5%E9%83%BD%E7%A1%AC%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%86%99%E7%9A%84%E6%98%AF%E5%B7%B2%E7%BB%8F%E5%8F%91%E7%94%9F%E7%9A%84%E4%BA%8B%E5%AE%9E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在一台已经只允许密钥登录的机器上，下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>sudo grep &quot;Accepted&quot; /var/log/auth.log | tail -n 2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Accepted 后面那个词就是这次用的认证方式</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22deny%22%5D" data-explain="deny%20%E6%98%AF%E9%9D%99%E9%BB%98%E4%B8%A2%E5%BC%83%EF%BC%8C%E5%AF%B9%E6%96%B9%E5%8F%AA%E4%BC%9A%E7%9C%8B%E5%88%B0%E8%BF%9E%E6%8E%A5%E8%B6%85%E6%97%B6%EF%BC%9Breject%20%E4%BC%9A%E5%9B%9E%E4%B8%80%E4%B8%AA%E6%8B%92%E7%BB%9D%E6%8A%A5%E6%96%87%EF%BC%8C%E5%AF%B9%E6%96%B9%E7%AB%8B%E5%88%BB%E7%9F%A5%E9%81%93%E4%BD%A0%E6%9C%89%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%9C%A8%E9%82%A3%E9%87%8C%E3%80%82%E5%AF%B9%E5%A4%96%E6%9A%B4%E9%9C%B2%E7%9A%84%E6%9C%8D%E5%8A%A1%E9%80%9A%E5%B8%B8%E7%94%A8%20deny%20%E5%87%8F%E5%B0%91%E4%BF%A1%E6%81%AF%E6%B3%84%E9%9C%B2%EF%BC%8C%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E9%87%8C%E7%94%A8%20reject%20%E6%9B%B4%E5%AE%B9%E6%98%93%E5%8F%91%E7%8E%B0%E8%BF%9E%E9%94%99%E4%BA%86%E3%80%82%E8%AE%BE%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%20sudo%20ufw%20status%20verbose%20%E7%A1%AE%E8%AE%A4%20Default%20%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%80%8C%E4%B8%94%E7%A1%AE%E8%AE%A4%E5%9C%A8%E6%AD%A4%E4%B9%8B%E5%89%8D%E5%B7%B2%E7%BB%8F%E6%8A%8A%E8%A6%81%E7%94%A8%E7%9A%84%20SSH%20%E7%AB%AF%E5%8F%A3%E6%94%BE%E8%A1%8C%E4%BA%86%EF%BC%8C%E5%90%A6%E5%88%99%E4%B8%8B%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%B0%B1%E6%8A%8A%E8%87%AA%E5%B7%B1%E5%85%B3%E5%9C%A8%E9%97%A8%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把防火墙的默认入站策略设成拒绝（白名单模式的前提），横线处填一个词。</div>
+  <pre class="ex-code"><code>sudo ufw default ____ incoming</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>allow 的反面，四个字母</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的实验机上完成十条加固，并输出一份 hardening-checklist.md：每一条都写清动作、命令、验证命令和预期结果；最后用 hardening-check.sh 一条命令跑完全部复查，能自己判定哪几条达标、哪几条没有。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的 Linux 虚拟机（Ubuntu 22.04 / Debian 12 最贴合本课的路径与单元名，RHEL 系把 auth.log 换成 secure、ssh 换成 sshd 即可），一个能 sudo 的普通账号，sshd 与 ufw 已安装（sudo apt install openssh-server ufw）。建两个测试账号：sudo useradd -m -s /bin/bash alice 与 bob，都用 sudo passwd 设个临时密码。先确认状态：sudo systemctl status ssh、sudo ufw status（应为 inactive）。全程只在这台实验机、CTF 靶场或明确授权的主机上操作，且改 SSH 之前务必保持一个已登录的会话不关。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建目录 mkdir -p ~/lab-x17 &amp;&amp; cd ~/lab-x17，用编辑器写 hardening-checklist.md，先把十条的骨架列出来（每条四行：动作 / 命令 / 验证命令 / 预期结果），后面边做边填。</li><li>完成 SSH 四项（禁 root、改端口、关密码认证、收敛密钥权限）：每改一项立刻 sudo sshd -t 校验、sudo systemctl reload ssh，然后跑该条的验证命令，把真实输出贴进 markdown。改端口后必须另开一个终端用新端口登录成功，再继续下一步。</li><li>完成防火墙一项：sudo ufw default deny incoming、sudo ufw default allow outgoing、sudo ufw allow 你的新端口/tcp，先 sudo ufw --dry-run enable 看它要下发什么，确认里面有你的端口，再 sudo ufw enable，最后 sudo ufw status verbose 贴进 markdown。</li><li>完成 sudo 收敛一项：sudo groupadd deploy、sudo usermod -aG deploy alice、用 sudo visudo -f /etc/sudoers.d/90-deploy 写一条只允许 /usr/bin/systemctl restart myapp.service 的规则，sudo visudo -c 确认 parsed OK，再 sudo -l -U alice 把结果贴进 markdown。用 alice 登录后执行 sudo -l 看它自己怎么说。</li><li>做一次登录排查：在另一个终端故意用错密码连三次（ssh -p 新端口 bob@127.0.0.1），然后 sudo lastb | head、sudo grep &quot;Failed password&quot; /var/log/auth.log | tail，确认这三条失败记录能在 btmp 和 auth.log 里同时找到；再看 sudo last 里没有对应的成功记录，理解两本账的分工。</li><li>写 hardening-check.sh：把 1 到 9 项做成函数，每项输出 OK 或 FAIL 加实际值，末尾打印通过数与待修数并以是否有 FAIL 决定退出码；sudo bash hardening-check.sh 跑一遍，结果和 markdown 逐条对得上。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>sudo sshd -T 的三行输出分别是 port 2222、permitrootlogin no、passwordauthentication no；并且你用 ssh -p 2222 -o PreferredAuthentications=password -o PubkeyAuthentication=no 账号@127.0.0.1 连过一次，结果是 Permission denied (publickey)——配置和真实行为两侧都成立</span></li><li><input type="checkbox"><span>sudo ufw status verbose 的第一段里有 Default: deny (incoming), allow (outgoing)，规则表里有你新端口的 ALLOW IN 行，且你此刻仍然能通过 2222 登录（没有把自己锁在外面）</span></li><li><input type="checkbox"><span>sudo visudo -c 每一条都是 parsed OK，sudo -l -U alice 的输出里只有那一条 (root) 规则、没有出现 ALL；用 alice 登录后自己跑 sudo -l 得到同样的结论，说明规则对你和她看到的是同一个东西</span></li><li><input type="checkbox"><span>hardening-checklist.md 里十条都填满了四行（动作/命令/验证命令/预期结果），随便挑一条给没参与的人看，他能照着自己复现出同样的判定</span></li><li><input type="checkbox"><span>sudo bash hardening-check.sh 输出的 10 行里，每行都以 OK、FAIL 或 WARN 开头并带上实际值（比如 PASS_MAX_DAYS=90），末尾打印通过数与待修数；把某一条故意改坏（例如把 PasswordAuthentication 改回 yes 并 reload）再跑一次，对应那行变成 FAIL 且退出码非 0</span></li><li><input type="checkbox"><span>sudo lastb 里能看到你刚才故意失败的记录，sudo grep 'Failed password' /var/log/auth.log 也能看到对应行，而 sudo last 里没有这些失败记录——两本账的分工被你自己验证过</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab-x17 &amp;&amp; cd ~/lab-x17
+
+# 1-4 SSH 四项
+sudo cp /etc/ssh/sshd_config /etc/ssh/sshd_config.bak
+sudo sed -i 's/^#*PermitRootLogin.*/PermitRootLogin no/' /etc/ssh/sshd_config
+sudo sed -i 's/^#*Port .*/Port 2222/' /etc/ssh/sshd_config
+sudo sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+sudo sed -i 's/^#*PubkeyAuthentication.*/PubkeyAuthentication yes/' /etc/ssh/sshd_config
+sudo sshd -t &amp;&amp; sudo systemctl reload ssh
+sudo sshd -T | grep -iE '^(port|permitrootlogin|passwordauthentication|pubkeyauthentication)'
+chmod 700 ~/.ssh &amp;&amp; chmod 600 ~/.ssh/authorized_keys ~/.ssh/id_ed25519
+stat -c '%a %U:%G %n' ~/.ssh ~/.ssh/authorized_keys ~/.ssh/id_ed25519
+# 另开终端验证：ssh -p 2222 你的账号@127.0.0.1
+
+# 5 防火墙
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 2222/tcp
+sudo ufw --dry-run enable
+sudo ufw enable
+sudo ufw status verbose
+
+# 6 sudo 收敛
+sudo groupadd deploy
+sudo usermod -aG deploy alice
+sudo visudo -f /etc/sudoers.d/90-deploy
+# 文件内容：%deploy ALL=(root) /usr/bin/systemctl restart myapp.service
+sudo visudo -c
+sudo -l -U alice
+
+# 7 暴露面清点
+ss -tulnp
+sudo find / -xdev -perm -4000 -type f 2&gt;/dev/null
+
+# 8 账号策略
+sudo grep -E '^PASS_MAX_DAYS|^PASS_MIN_DAYS' /etc/login.defs
+sudo chage -M 90 alice &amp;&amp; sudo chage -l alice | head -n 5
+
+# 9 登录排查（先故意失败三次）
+ssh -p 2222 bob@127.0.0.1
+sudo lastb | head
+sudo grep 'Failed password' /var/log/auth.log | tail -n 3
+sudo last -n 5
+
+# 10 复查
+sudo bash ~/lab-x17/hardening-check.sh</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>改完 SSH 登不上，先别慌也别关那个还开着的旧会话：在那个会话里跑 sudo sshd -t 看语法、sudo sshd -T 看生效值、sudo ss -tlnp | grep sshd 看端口到底在听哪个。还连不上就看 sudo journalctl -u ssh -n 20，拒绝原因通常写在最后几行（权限不对是 bad ownership or modes，密钥不认是 no matching key，端口错是 connection refused）。改坏到完全回不去时，把备份 sshd_config.bak 拷回去再 reload 即可——所以动手第一步就备份。ufw 那边如果被锁在门外，只能靠本机控制台 sudo ufw disable 救回来，这也是为什么 enable 之前一定要 --dry-run 并且先放行端口。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>十项加固复查脚本 hardening-check.sh</h2></div>
+  <p class="brief">把 X17 的十条加固做成一个能反复运行的复查脚本：每一条输出 OK / FAIL / WARN 加一行实际值，末尾统计通过数与待修数，有待修项时以非 0 退出。目标是让「加固做没做到」变成一条命令就能回答的问题，也让以后换机器、重装系统、同事接手时能一键复核。脚本只读不改配置，可以在自己的实验机、CTF 靶场或明确授权的主机上运行。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>覆盖十条检查：SSH 禁 root、SSH 端口监听、密码认证关闭、.ssh 权限、防火墙入站默认拒绝、无 sudo 全权片段、监听端口与 SUID 清点、密码有效期、登录审计留痕、复查入口自身</li><li>每条输出固定格式：[序号] 名称 OK 或 FAIL 或 WARN 加一行实际值（例：passwordauthentication no），不要只打印一句「通过」</li><li>统计通过数与待修数并在末尾打印小结；存在 FAIL 时以非 0 退出码结束，方便接到 cron 或监控里</li><li>凡是拿不到证据的情况一律记为 FAIL 而不是 OK（例如 sshd -T 因权限不足无输出、/etc/login.defs 里缺键），并把原因写在第四列</li><li>脚本开头注释写明用途与使用边界：仅在自己的实验环境、CTF 靶场或明确授权的主机上运行</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先手动把每条检查命令在终端里跑一遍，确认输出格式与你要 grep 的关键字，顺手记下本机上哪些项天然拿不到（比如没装 ufw 的机器）</li><li>搭骨架：定义 ok 与 fail 与 warn 三个函数统一输出格式，再为每一条写一小段检查，逐条加进去、逐条验证</li><li>把 sudo sshd -T 的输出各取一次存进变量复用，避免十条里反复调用外部命令；对拿不到值的情况显式判空并记 FAIL</li><li>接上统计与退出码，用 sudo bash hardening-check.sh; echo $? 确认「全 OK 时退出 0、有一条坏时退出非 0」</li><li>做回归测试：故意改坏一项配置（把 PasswordAuthentication 改回 yes 并 reload），跑一遍确认对应行变成 FAIL；改回后再跑确认恢复 OK</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/bash
+# hardening-check.sh  X17 十项加固复查
+# 仅在自己的实验环境、CTF 靶场或明确授权的主机上运行
+# 用法: sudo bash hardening-check.sh
+
+ok=0
+bad=0
+
+pass() { printf '[%2d] %-17s OK   %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;; ok=$((ok + 1)); }
+warn() { printf '[%2d] %-17s WARN %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;; }
+fail() { printf '[%2d] %-17s FAIL %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;; bad=$((bad + 1)); }
+
+# 先把 sshd 的生效配置取一次，后面复用
+SSHD_T=$(sshd -T 2&gt;/dev/null)
+# sudo 之下 $HOME 是 /root，用 SUDO_USER 找回真正要被检查的那个家目录
+TARGET_HOME=$(getent passwd &quot;${SUDO_USER:-$USER}&quot; 2&gt;/dev/null | cut -d: -f6)
+: &quot;${TARGET_HOME:=$HOME}&quot;
+
+# 1 禁 root 直接登录  -&gt; 期望 permitrootlogin no
+v=$(____ | awk '/^permitrootlogin/{print $2}')
+
+# 2 SSH 端口在监听   -&gt; 用 ss -tln 检查 SSH 端口
+# TODO
+
+# 3 关闭密码认证     -&gt; 期望 passwordauthentication no
+# TODO
+
+# 4 .ssh 与 private key 权限 700 / 600 / 600
+# TODO
+
+# 5 防火墙入站默认拒绝
+# TODO
+
+# 6 没有 sudo 全权片段（NOPASSWD ... ALL）
+# TODO
+
+# 7 监听端口与 SUID 清点（拿不到结论就报 WARN，交人工复核）
+# TODO
+
+# 8 密码有效期 PASS_MAX_DAYS &lt;= 90
+# TODO
+
+# 9 登录审计留痕：rsyslog 或 journald 至少一个在跑
+# TODO
+
+# 10 复查入口自身
+pass 10 &quot;self-check&quot; &quot;本脚本&quot;
+
+printf '小结: %d 项通过, %d 项待修\n' &quot;$ok&quot; &quot;$bad&quot;
+[ &quot;$bad&quot; -eq 0 ]
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/bash
+# hardening-check.sh  X17 十项加固复查
+# 仅在自己的实验环境、CTF 靶场或明确授权的主机上运行
+# 用法: sudo bash hardening-check.sh
+
+ok=0
+bad=0
+
+pass() { printf '[%2d] %-17s OK   %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;; ok=$((ok + 1)); }
+warn() { printf '[%2d] %-17s WARN %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;; }
+fail() { printf '[%2d] %-17s FAIL %s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;; bad=$((bad + 1)); }
+
+SSHD_T=$(sshd -T 2&gt;/dev/null)
+# sudo 之下 $HOME 是 /root，用 SUDO_USER 找回真正要被检查的那个家目录
+TARGET_HOME=$(getent passwd &quot;${SUDO_USER:-$USER}&quot; 2&gt;/dev/null | cut -d: -f6)
+: &quot;${TARGET_HOME:=$HOME}&quot;
+
+# 1 禁 root 直接登录
+v=$(printf '%s\n' &quot;$SSHD_T&quot; | awk '/^permitrootlogin/{print $2}')
+if [ &quot;$v&quot; = &quot;no&quot; ]; then pass 1 &quot;ssh-no-root&quot; &quot;$v&quot;; else fail 1 &quot;ssh-no-root&quot; &quot;${v:-读不到 sshd 配置}&quot;; fi
+
+# 2 SSH 端口确实在监听
+p=$(printf '%s\n' &quot;$SSHD_T&quot; | awk '/^port/{print $2; exit}')
+if [ -n &quot;$p&quot; ] &amp;&amp; ss -tln | grep -q &quot;:$p &quot;; then pass 2 &quot;ssh-port&quot; &quot;port $p listening&quot;; else fail 2 &quot;ssh-port&quot; &quot;port ${p:-?} 未监听&quot;; fi
+
+# 3 关闭密码认证
+v=$(printf '%s\n' &quot;$SSHD_T&quot; | awk '/^passwordauthentication/{print $2}')
+if [ &quot;$v&quot; = &quot;no&quot; ]; then pass 3 &quot;ssh-no-password&quot; &quot;$v&quot;; else fail 3 &quot;ssh-no-password&quot; &quot;${v:-读不到 sshd 配置}&quot;; fi
+
+# 4 .ssh 目录、authorized_keys 与已有私钥的权限
+m=$(stat -c '%a' &quot;$TARGET_HOME/.ssh&quot; 2&gt;/dev/null)
+a=$(stat -c '%a' &quot;$TARGET_HOME/.ssh/authorized_keys&quot; 2&gt;/dev/null)
+kb=$(stat -c '%a' &quot;$TARGET_HOME/.ssh&quot;/id_ed25519 &quot;$TARGET_HOME/.ssh&quot;/id_rsa 2&gt;/dev/null | grep -vc '^600$')
+if [ &quot;$m&quot; = &quot;700&quot; ] &amp;&amp; [ &quot;$a&quot; = &quot;600&quot; ] &amp;&amp; [ &quot;${kb:-0}&quot; -eq 0 ]; then
+  pass 4 &quot;ssh-key-perms&quot; &quot;dir=$m auth=$a 私钥权限不合规=${kb:-0}&quot;
+else
+  fail 4 &quot;ssh-key-perms&quot; &quot;dir=${m:-无} auth=${a:-无} 私钥权限不合规=${kb:-无}&quot;
+fi
+
+# 5 防火墙入站默认拒绝
+l=$(ufw status verbose 2&gt;/dev/null | awk '/^Default:/{print}')
+case &quot;$l&quot; in
+  *&quot;deny (incoming)&quot;*) pass 5 &quot;fw-default-deny&quot; &quot;$l&quot; ;;
+  *) fail 5 &quot;fw-default-deny&quot; &quot;${l:-ufw 未启用}&quot; ;;
+esac
+
+# 6 没有 sudo 全权片段
+n=$(grep -lE 'ALL=\(ALL\).*NOPASSWD.*ALL' /etc/sudoers /etc/sudoers.d/* 2&gt;/dev/null | wc -l)
+if [ &quot;$n&quot; -eq 0 ]; then pass 6 &quot;sudo-no-all&quot; &quot;0 个全权片段&quot;; else fail 6 &quot;sudo-no-all&quot; &quot;$n 个片段给了 NOPASSWD ALL&quot;; fi
+
+# 7 监听端口与 SUID 清点（只给数量，交人工判断）
+c=$(ss -tln | tail -n +2 | wc -l)
+warn 7 &quot;listen-ports&quot; &quot;$c 个 TCP 监听，请人工复核 ss -tlnp&quot;
+
+# 8 密码有效期
+D=$(awk '/^PASS_MAX_DAYS/{print $2}' /etc/login.defs)
+if [ -n &quot;$D&quot; ] &amp;&amp; [ &quot;$D&quot; -le 90 ]; then pass 8 &quot;pass-max-days&quot; &quot;PASS_MAX_DAYS=$D&quot;; else fail 8 &quot;pass-max-days&quot; &quot;PASS_MAX_DAYS=${D:-缺失}&quot;; fi
+
+# 9 登录审计留痕
+s=$(systemctl is-active rsyslog 2&gt;/dev/null)
+j=$(systemctl is-active systemd-journald 2&gt;/dev/null)
+if [ &quot;$s&quot; = &quot;active&quot; ] || [ &quot;$j&quot; = &quot;active&quot; ]; then
+  pass 9 &quot;audit-trail&quot; &quot;rsyslog=$s journald=$j&quot;
+else
+  fail 9 &quot;audit-trail&quot; &quot;rsyslog=$s journald=$j&quot;
+fi
+
+# 10 复查入口自身
+pass 10 &quot;self-check&quot; &quot;本脚本&quot;
+
+printf '小结: %d 项通过, %d 项待修\n' &quot;$ok&quot; &quot;$bad&quot;
+[ &quot;$bad&quot; -eq 0 ]</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>sudo bash hardening-check.sh 输出正好 10 行检查结果，每行都是 [序号] 名称 + OK/FAIL/WARN + 一行实际值，末尾打印「小结: N 项通过, M 项待修」</span></li><li><input type="checkbox"><span>全达标时 echo $? 得到 0；把 PasswordAuthentication 改回 yes 并 reload 后重跑，第 3 行变成 FAIL、退出码非 0；改回去再跑恢复 OK（回归被验证过一轮）</span></li><li><input type="checkbox"><span>脚本里没有任何「拿不到证据就判 OK」的分支：把 /etc/login.defs 临时改个不存在的键或让 sshd -T 无输出，相应行必须变成 FAIL 并写出原因，而不是静默通过</span></li><li><input type="checkbox"><span>用非 root 运行时不崩溃：sshd -T 拿不到配置的那几行显示 FAIL 而不是报错退出，说明判空处理到位</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加第 11 项「SSH 失败登录限速」：检查 fail2ban 是否在跑或 ufw 里是否有 limit 规则，并给出最近一小时失败次数，让清单从「配置对不对」延伸到「现在有没有在被撞」</li><li>把结果写成 JSON（每项含 id、name、status、actual、hint）并输出到 /var/log/hardening-check.json，方便接到监控或做历史趋势对比</li><li>加一个 --diff 模式：把本次结果与上次结果对比，只打印状态发生变化的项，让定时复查的告警只在你真正动了配置时响</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X16.html">← 第 16 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X18.html">第 18 课：Kali 工具地图与合法边界 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1809 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视图与索引：让常用查询起个名字，让高频查找有份目录 · SQL · 璃月实验室</title>
+<meta name="description" content="把一条天天要跑的查询存成视图，把天天要筛的列建成索引，再用 EXPLAIN QUERY PLAN 亲眼确认它到底走没走索引——顺便看清索引的代价。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="S08" data-module="sql" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html" selected>3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/sql/index.html">SQL</a><span>/</span><span>第 8 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">47</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ce82ff">SQL 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>视图与索引：让常用查询起个名字，让高频查找有份目录</h1>
+    <p class="tagline">把一条天天要跑的查询存成视图，把天天要筛的列建成索引，再用 EXPLAIN QUERY PLAN 亲眼确认它到底走没走索引——顺便看清索引的代价。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">47 道练习</span>
+      <span class="pill green">项目：索引体检单：给一张事件表做一次能复现的性能体检</span>
+      <span class="pill">第 1-7 课：SELECT / WHERE / ORDER BY / JOIN / GROUP BY 的基本写法，Python 里 sqlite3 的 connect、cursor、execute 与参数化查询，能在终端里跑 python 脚本。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会用 CREATE VIEW / DROP VIEW 把一条常用查询包成「虚拟表」，说清视图只存 SQL、不存结果</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说得清索引为什么快（有序目录 + B 树查找）以及代价（占空间、拖慢写入）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能判断什么时候该建索引、什么时候不该建，会用复合索引并知道最左前缀</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会读 EXPLAIN QUERY PLAN 里的 SCAN / SEARCH / USING INDEX / COVERING INDEX，并用它验证索引是否生效</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>视图：给一条常用查询起个名字</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user TEXT, amount REAL, status TEXT)&quot;</span>)
+cur.executemany(
+    <span class="str">&quot;INSERT INTO orders (user, amount, status) VALUES (?, ?, ?)&quot;</span>,
+    [(<span class="str">&quot;alice&quot;</span>, <span class="num">120.0</span>, <span class="str">&quot;paid&quot;</span>), (<span class="str">&quot;bob&quot;</span>, <span class="num">30.0</span>, <span class="str">&quot;unpaid&quot;</span>),
+     (<span class="str">&quot;carol&quot;</span>, <span class="num">260.0</span>, <span class="str">&quot;paid&quot;</span>), (<span class="str">&quot;dave&quot;</span>, <span class="num">80.0</span>, <span class="str">&quot;unpaid&quot;</span>),
+     (<span class="str">&quot;erin&quot;</span>, <span class="num">500.0</span>, <span class="str">&quot;paid&quot;</span>)],
+)
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW big_paid AS SELECT user, amount FROM orders WHERE status = 'paid' AND amount &gt;= 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user, amount FROM big_paid ORDER BY amount DESC&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;查视图:&quot;</span>, cur.<span class="kw">fetchall</span>())
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT type, name FROM sqlite_master WHERE name = ?&quot;</span>, (<span class="str">&quot;big_paid&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;库里的记录:&quot;</span>, cur.fetchone())
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (user, amount, status) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;frank&quot;</span>, <span class="num">999.0</span>, <span class="str">&quot;paid&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM big_paid&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;底表加一行后视图有:&quot;</span>, cur.fetchone()[<span class="num">0</span>], <span class="str">&quot;行&quot;</span>)
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>查视图: [('erin', 500.0), ('carol', 260.0), ('alice', 120.0)]
+库里的记录: ('view', 'big_paid')
+底表加一行后视图有: 4 行</code></div>
+  </div></div>
+  
+  <p class="prose">每天早上的报表页面，背后其实是同一条查询：把已付款、金额过百的订单挑出来。如果这段 SQL 在三个脚本里各抄一遍，产品哪天说「门槛改成 200」，你就得改三处，漏一处就出现两套数字。数据库给的解法叫视图（view）：把这条 SELECT 存进数据库，起个名字，以后大家用名字查。</p>
+    <p class="prose">视图是什么，一句话就够：一条被数据库记住的 SELECT 语句。它长得像表，用起来也像表——可以 SELECT ... FROM 视图名，可以在外面再加 WHERE、ORDER BY，可以拿它和别的表 JOIN。但它的本体不是数据，是那句 SQL。</p>
+    <p class="prose">建它用 CREATE VIEW 名字 AS 加一条 SELECT。建表、建视图、建索引这类 DDL 语句在 sqlite3 里会立刻生效，习惯上补一句 conn.commit() 也无害。查它和查表一模一样：SELECT user, amount FROM big_paid。</p>
+    <p class="prose">视图的列名来自 SELECT 出来的列：写 user、amount，列名就是 user、amount；写成 SUM(amount) AS total，列名才是 total。你在外面 WHERE、ORDER BY 里引用的都是这些列名，不是底表的列名——这是新手第一次踩的坑，本节的找错题就是它。</p>
+    <p class="prose">视图的真正价值在复用和隔离：一处定义，所有调用点共享；底层改结构（拆表、改名）时只要改视图定义一处，外面照旧用。在 MySQL / PostgreSQL 里还能拿视图做列级授权，只让某个账号看到部分列；SQLite 没有账号和授权系统，这层能力在这里用不上，但「把复杂查询包起来复用」的价值一样成立。</p>
+    <p class="prose">最后一条必须记牢：视图不缓存结果。你每次 SELECT 它，数据库都会把那条 SELECT 重新展开、重新算一遍。所以「查视图很慢」不是视图的锅，是它背后那条查询慢——这正是后面索引要解决的事。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CREATE VIEW 名字 AS SELECT ...：把一条查询存进数据库，之后当表用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>视图只存 SQL，不存结果行；底表一变，查视图立刻看到新数据</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>视图的列名来自 SELECT 的列名或 AS 别名，不是底表的列名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>视图可以再被 WHERE / JOIN / ORDER BY / GROUP BY 使用，也能和表 JOIN</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改需求只改视图定义，所有调用点一起生效；但它不缓存，每次都重算</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%5B('Linux%20%E5%85%A5%E9%97%A8'%2C)%2C%20('SQL%20%E5%AE%9E%E6%88%98'%2C)%5D" data-explain="cheap%20%E7%9A%84%E5%AE%9A%E4%B9%89%E6%98%AF%20WHERE%20price%20%3C%20100%EF%BC%8C%E4%B8%89%E6%9C%AC%E4%B9%A6%E9%87%8C%20129.0%20%E7%9A%84%E3%80%8APython%20%E5%AE%89%E5%85%A8%E3%80%8B%E8%A2%AB%E6%8C%A1%E6%8E%89%EF%BC%8C%E5%8F%AA%E5%89%A9%2059.0%20%E5%92%8C%2089.0%20%E4%B8%A4%E6%9C%AC%E3%80%82SELECT%20title%20%E5%8F%AA%E5%8F%96%E4%B8%80%E5%88%97%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AF%8F%E8%A1%8C%E6%98%AF%E5%8D%95%E5%85%83%E7%B4%A0%E5%85%83%E7%BB%84%EF%BC%8C%E5%BD%A2%E5%A6%82%20('Linux%20%E5%85%A5%E9%97%A8'%2C)%E3%80%82ORDER%20BY%20price%20%E8%AE%A9%E4%BE%BF%E5%AE%9C%E7%9A%84%E5%9C%A8%E5%89%8D%E9%9D%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面代码打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, price REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO books (title, price) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;Linux 入门&quot;</span>, <span class="num">59.0</span>), (<span class="str">&quot;SQL 实战&quot;</span>, <span class="num">89.0</span>), (<span class="str">&quot;Python 安全&quot;</span>, <span class="num">129.0</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW cheap AS SELECT title, price FROM books WHERE price &lt; 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT title FROM cheap ORDER BY price&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>视图里只留下 price &lt; 100 的书，再按 price 升序取 title。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E5%8F%A5%EF%BC%9A%E8%A7%86%E5%9B%BE%E6%98%AF%E3%80%8C%E5%AD%98%E8%B5%B7%E6%9D%A5%E7%9A%84%20SELECT%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E5%AD%98%E8%B5%B7%E6%9D%A5%E7%9A%84%E7%BB%93%E6%9E%9C%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E5%BA%95%E8%A1%A8%E6%94%B9%E4%BA%86%E5%AE%83%E7%AB%8B%E5%88%BB%E8%B7%9F%E7%9D%80%E5%8F%98%EF%BC%8C%E4%B9%9F%E6%89%80%E4%BB%A5%E5%AE%83%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%B7%B1%E5%8F%98%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">视图在数据库里到底存了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82sqlite_master%20%E9%87%8C%E8%83%BD%E6%9F%A5%E5%88%B0%E5%AE%83%E7%9A%84%20SQL%20%E6%96%87%E6%9C%AC%EF%BC%8C%E6%9F%A5%E8%A7%86%E5%9B%BE%E6%97%B6%E6%95%B0%E6%8D%AE%E5%BA%93%E6%8C%89%E5%AE%9A%E4%B9%89%E7%8E%B0%E5%9C%BA%E7%AE%97%E4%B8%80%E9%81%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>一条 SELECT 语句的定义，查询时再展开执行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E4%B8%8D%E5%AD%98%E7%BB%93%E6%9E%9C%EF%BC%8C%E6%AF%8F%E6%AC%A1%E6%9F%A5%E9%83%BD%E9%87%8D%E6%96%B0%E7%AE%97%EF%BC%9B%E6%83%B3%E5%8A%A0%E9%80%9F%E5%BE%97%E9%9D%A0%E7%B4%A2%E5%BC%95%EF%BC%8C%E8%A7%86%E5%9B%BE%E6%9C%AC%E8%BA%AB%E5%B8%AE%E4%B8%8D%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>查询结果的副本，所以查视图比查表快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%E7%B4%A2%E5%BC%95%E7%9A%84%E8%81%8C%E8%B4%A3%EF%BC%9B%E8%A7%86%E5%9B%BE%E4%B8%8A%E7%94%9A%E8%87%B3%E4%B8%8D%E5%85%81%E8%AE%B8%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E4%B8%8B%E4%B8%80%E8%8A%82%E4%BC%9A%E7%9C%8B%E5%88%B0%20views%20may%20not%20be%20indexed%E3%80%82">
+        <span class="k">C</span>
+        <span>一份排好序的索引，指向底表的行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E6%98%AF%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E7%9A%84%E5%AF%B9%E8%B1%A1%EF%BC%8C%E8%B7%9F%20Python%20%E6%97%A0%E5%85%B3%EF%BC%8C%E7%9B%B4%E6%8E%A5%E7%94%A8%20SQL%20%E5%B0%B1%E8%83%BD%E6%9F%A5%E5%AE%83%E3%80%82">
+        <span class="k">D</span>
+        <span>一个 Python 函数，调用时返回 fetchall 的列表</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22VIEW%22%2C%22view%22%2C%22View%22%5D" data-explain="%E8%A1%A5%E6%88%90%20CREATE%20VIEW%20low_stock%20AS%20SELECT%20...%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%BE%93%E5%87%BA%E6%98%AF%20%5B('%E7%BD%91%E7%BA%BF'%2C)%2C%20('%E5%85%89%E6%A8%A1%E5%9D%97'%2C)%5D%EF%BC%9A%E4%BA%A4%E6%8D%A2%E6%9C%BA%E5%BA%93%E5%AD%98%2012%20%E8%A2%AB%20WHERE%20qty%20%3C%2010%20%E6%8C%A1%E6%8E%89%E4%BA%86%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%8C%89%20qty%20%E5%8D%87%E5%BA%8F%E6%98%AF%E7%BD%91%E7%BA%BF%203%E3%80%81%E5%85%89%E6%A8%A1%E5%9D%97%207%E3%80%82%E8%A7%86%E5%9B%BE%E5%AE%9A%E4%B9%89%E9%87%8C%E7%9A%84%20WHERE%20%E5%B1%9E%E4%BA%8E%E3%80%8C%E8%A7%86%E5%9B%BE%E7%9A%84%E5%86%85%E5%AE%B9%E3%80%8D%EF%BC%8C%E4%BD%A0%E6%9F%A5%E5%AE%83%E6%97%B6%E8%BF%98%E8%83%BD%E5%9C%A8%E5%A4%96%E9%9D%A2%E5%86%8D%E5%8A%A0%E6%9D%A1%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补上建视图的那个关键字，让 low_stock 只留下库存小于 10 的物料。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE stock (id INTEGER PRIMARY KEY, name TEXT, qty INTEGER)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO stock (name, qty) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;网线&quot;</span>, <span class="num">3</span>), (<span class="str">&quot;交换机&quot;</span>, <span class="num">12</span>), (<span class="str">&quot;光模块&quot;</span>, <span class="num">7</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE ____ low_stock AS SELECT id, name, qty FROM stock WHERE qty &lt; 10&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM low_stock ORDER BY qty&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>CREATE 后面跟的不是 TABLE，而是另一个四个字母的词：view。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%8A%A5%E9%94%99%E6%98%AF%20no%20such%20column%3A%20total%E3%80%82%E8%A7%86%E5%9B%BE%20paid%20%E7%9A%84%E5%88%97%E5%90%8D%E6%9D%A5%E8%87%AA%20CREATE%20VIEW%20%E9%87%8C%E9%82%A3%E6%9D%A1%20SELECT%EF%BC%8C%E5%86%99%E7%9A%84%E6%98%AF%20user%20%E5%92%8C%20amount%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%8F%AB%20total%20%E7%9A%84%E5%88%97%E3%80%82%E6%8A%8A%E6%9F%A5%E8%AF%A2%E6%94%B9%E6%88%90%20SELECT%20user%2C%20amount%20FROM%20paid%20%E5%B0%B1%E9%80%9A%E8%BF%87%E4%BA%86%EF%BC%9B%E5%A6%82%E6%9E%9C%E7%A1%AE%E5%AE%9E%E6%83%B3%E5%8F%AB%20total%EF%BC%8C%E5%BE%97%E5%9C%A8%E8%A7%86%E5%9B%BE%E5%AE%9A%E4%B9%89%E9%87%8C%E5%86%99%20SELECT%20amount%20AS%20total%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码想从视图里取 user 和 total 两列，一跑就报错。改成能正常打印的写法（目标输出 [('alice', 120.0)]）。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user TEXT, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (user, amount) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;alice&quot;</span>, <span class="num">120.0</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW paid AS SELECT user, amount FROM orders WHERE amount &gt; 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user, total FROM paid&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user TEXT, amount REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (user, amount) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;alice&quot;</span>, <span class="num">120.0</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW paid AS SELECT user, amount FROM orders WHERE amount &gt; 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user, amount FROM paid&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B('paid'%2C%203%2C%20880.0)%2C%20('unpaid'%2C%202%2C%20110.0)%5D" data-explain="%E8%A7%86%E5%9B%BE%20stat%20%E6%8C%89%20status%20%E5%88%86%E7%BB%84%EF%BC%9Apaid%20%E7%BB%84%203%20%E6%9D%A1%E3%80%81%E5%90%88%E8%AE%A1%20120.0%2B260.0%2B500.0%20%3D%20880.0%EF%BC%9Bunpaid%20%E7%BB%84%202%20%E6%9D%A1%E3%80%81%E5%90%88%E8%AE%A1%2030.0%2B80.0%20%3D%20110.0%E3%80%82SUM%20%E4%BD%9C%E7%94%A8%E5%9C%A8%20REAL%20%E5%88%97%E4%B8%8A%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%B8%A6%E5%B0%8F%E6%95%B0%E7%82%B9%E3%80%82%E5%A4%96%E9%83%A8%20ORDER%20BY%20status%20%E8%AE%A9%20paid%20%E6%8E%92%E5%9C%A8%E5%89%8D%E9%9D%A2%EF%BC%88%E6%8C%89%E5%AD%97%E6%AF%8D%E5%BA%8F%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">视图里用了聚合和别名，下面打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user TEXT, amount REAL, status TEXT)&quot;</span>)
+cur.executemany(
+    <span class="str">&quot;INSERT INTO orders (user, amount, status) VALUES (?, ?, ?)&quot;</span>,
+    [(<span class="str">&quot;alice&quot;</span>, <span class="num">120.0</span>, <span class="str">&quot;paid&quot;</span>), (<span class="str">&quot;bob&quot;</span>, <span class="num">30.0</span>, <span class="str">&quot;unpaid&quot;</span>),
+     (<span class="str">&quot;carol&quot;</span>, <span class="num">260.0</span>, <span class="str">&quot;paid&quot;</span>), (<span class="str">&quot;dave&quot;</span>, <span class="num">80.0</span>, <span class="str">&quot;unpaid&quot;</span>),
+     (<span class="str">&quot;erin&quot;</span>, <span class="num">500.0</span>, <span class="str">&quot;paid&quot;</span>)],
+)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW stat AS SELECT status, COUNT(*) AS n, SUM(amount) AS total FROM orders GROUP BY status&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT status, n, total FROM stat ORDER BY status&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>GROUP BY status 一组一行；paid 有三条，SUM(amount) 是 120+260+500。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E6%98%AF%E3%80%8C%E5%90%8C%E4%B8%80%E6%9D%A1%E6%9F%A5%E8%AF%A2%E8%A6%81%E4%B8%8D%E8%A6%81%E5%A4%9A%E5%A4%84%E5%A4%8D%E7%94%A8%E3%80%81%E5%8F%A3%E5%BE%84%E8%A6%81%E4%B8%8D%E8%A6%81%E7%BB%9F%E4%B8%80%E3%80%8D%E3%80%82%E8%A6%81%E5%A4%8D%E7%94%A8%E5%B0%B1%E5%8C%85%E6%88%90%E8%A7%86%E5%9B%BE%EF%BC%9B%E8%A6%81%E5%BF%AB%E5%B0%B1%E5%8E%BB%E5%BB%BA%E7%B4%A2%E5%BC%95%E3%80%82%E4%B8%A4%E4%B8%AA%E9%9C%80%E6%B1%82%E5%88%AB%E6%B7%B7%E8%B5%B7%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种情况最该用视图？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E8%A7%86%E5%9B%BE%E7%9A%84%E4%B8%BB%E5%9C%BA%EF%BC%9A%E4%B8%80%E5%A4%84%E5%AE%9A%E4%B9%89%E5%A4%9A%E5%A4%84%E5%A4%8D%E7%94%A8%EF%BC%8C%E6%94%B9%E5%8F%A3%E5%BE%84%E5%8F%AA%E6%94%B9%E5%AE%9A%E4%B9%89%E3%80%82">
+        <span class="k">A</span>
+        <span>一条复杂统计查询要在报表、接口、运维脚本三处用，还想以后只改一处</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E4%B8%8D%E6%94%B9%E5%8F%98%E5%86%99%E5%85%A5%E8%B7%AF%E5%BE%84%EF%BC%9B%E5%86%99%E5%85%A5%E6%85%A2%E6%9B%B4%E5%8F%AF%E8%83%BD%E6%98%AF%E7%B4%A2%E5%BC%95%E5%A4%AA%E5%A4%9A%E6%88%96%E4%BA%8B%E5%8A%A1%E5%A4%AA%E5%A4%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>一张表写入太慢，想让它快一点</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E8%A6%81%E9%9D%A0%E7%B4%A2%E5%BC%95%E3%80%82%E8%A7%86%E5%9B%BE%E6%97%A2%E4%B8%8D%E5%AD%98%E6%95%B0%E6%8D%AE%E4%B9%9F%E6%B2%A1%E6%9C%89%E8%87%AA%E5%B7%B1%E7%9A%84%E7%B4%A2%E5%BC%95%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E6%9D%A1%E4%BB%B6%E6%9F%A5%E8%AF%A2%E5%8F%98%E5%BF%AB%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">想让 WHERE user = ? 这类查询变快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E6%98%AF%E5%BA%93%E5%86%85%E5%AF%B9%E8%B1%A1%EF%BC%8C%E4%B8%8D%E6%89%BF%E6%8B%85%E8%BF%81%E7%A7%BB%EF%BC%9B%E8%BF%81%E7%A7%BB%E8%A6%81%E5%AF%BC%E5%87%BA%E6%95%B0%E6%8D%AE%E6%88%96%E5%9C%A8%E4%BB%A3%E7%A0%81%E5%B1%82%E5%81%9A%E8%BF%81%E7%A7%BB%E8%84%9A%E6%9C%AC%E3%80%82">
+        <span class="k">D</span>
+        <span>想把数据从 SQLite 迁到 MySQL</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B('index'%2C%20'idx_t_x')%2C%20('table'%2C%20't')%2C%20('view'%2C%20'v')%5D" data-explain="%E4%B8%89%E7%B1%BB%E5%AF%B9%E8%B1%A1%E9%83%BD%E8%AE%B0%E5%9C%A8%20sqlite_master%20%E9%87%8C%EF%BC%9A%E7%B4%A2%E5%BC%95%20idx_t_x%E3%80%81%E8%A1%A8%20t%E3%80%81%E8%A7%86%E5%9B%BE%20v%E3%80%82%E6%8C%89%20name%20%E6%8E%92%E5%BA%8F%E5%90%8E%E6%98%AF%20idx_t_x%20%3C%20t%20%3C%20v%EF%BC%8C%E6%89%80%E4%BB%A5%E9%A1%BA%E5%BA%8F%E6%98%AF%E7%B4%A2%E5%BC%95%E3%80%81%E8%A1%A8%E3%80%81%E8%A7%86%E5%9B%BE%E3%80%82%E7%9C%8B%20type%20%3D%20'view'%20%E9%82%A3%E4%B8%80%E8%A1%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E8%A7%86%E5%9B%BE%E4%B9%9F%E6%98%AF%E4%B8%80%E4%B8%AA%E6%AD%A3%E5%BC%8F%E5%AF%B9%E8%B1%A1%EF%BC%8C%E5%92%8C%E8%A1%A8%E5%B9%B6%E5%88%97%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%B8%A6%E6%95%B0%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">建了表、索引、视图各一个，sqlite_master 里按名字排序打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_t_x ON t (x)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW v AS SELECT x FROM t&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT type, name FROM sqlite_master ORDER BY name&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sqlite_master 一行一个对象，type 有 table / index / view；ORDER BY name 按名字排。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>视图的另一面：不存数据、不能建索引、写入要回底表</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE dept (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT, dept_id INTEGER, salary REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO dept VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;安全部&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;运维部&quot;</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO staff VALUES (?, ?, ?, ?)&quot;</span>,
+                [(<span class="num">1</span>, <span class="str">&quot;alice&quot;</span>, <span class="num">1</span>, <span class="num">12000.0</span>), (<span class="num">2</span>, <span class="str">&quot;bob&quot;</span>, <span class="num">2</span>, <span class="num">9000.0</span>), (<span class="num">3</span>, <span class="str">&quot;carol&quot;</span>, <span class="num">1</span>, <span class="num">15000.0</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW dept_pay AS SELECT d.name AS dept, COUNT(*) AS n, SUM(s.salary) AS pay &quot;</span>
+            <span class="str">&quot;FROM staff s JOIN dept d ON s.dept_id = d.id GROUP BY d.name&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT dept, n, pay FROM dept_pay ORDER BY pay DESC&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;第一次:&quot;</span>, cur.<span class="kw">fetchall</span>())
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE staff SET salary = ? WHERE name = ?&quot;</span>, (<span class="num">20000.0</span>, <span class="str">&quot;bob&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT dept, n, pay FROM dept_pay ORDER BY pay DESC&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;改底表后:&quot;</span>, cur.<span class="kw">fetchall</span>())
+
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO dept_pay (dept, n, pay) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;测试部&quot;</span>, <span class="num">1</span>, <span class="num">1.0</span>))
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;往视图写:&quot;</span>, e)
+
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_dept_pay ON dept_pay (dept)&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;给视图建索引:&quot;</span>, e)
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>第一次: [('安全部', 2, 27000.0), ('运维部', 1, 9000.0)]
+改底表后: [('安全部', 2, 27000.0), ('运维部', 1, 20000.0)]
+往视图写: cannot modify dept_pay because it is a view
+给视图建索引: views may not be indexed</code></div>
+  </div></div>
+  
+  <p class="prose">上一节说视图「只存 SQL」，这句值得亲手验一遍。下面的 demo 先查视图，再 UPDATE 底表，然后重查视图——同一句 SELECT ... FROM dept_pay，结果变了。这说明视图里没有独立的副本，你看到的永远是「此刻底表算出来的样子」。</p>
+    <p class="prose">第二条性质：视图上不能建索引。试 CREATE INDEX ... ON 视图名，SQLite 直接回 views may not be indexed。原因很直白：索引要指向真实的存储位置，而视图没有存储。想让查视图变快，只能给视图背后的底表、底表上那些列建索引。</p>
+    <p class="prose">第三条：视图能不能改数据？在 SQLite 里答案很干脆——不能。对任何视图执行 INSERT / UPDATE / DELETE，都会报 cannot modify 视图名 because it is a view，哪怕是单表、没有聚合、列也齐全的最简单视图（这一点和 MySQL / PostgreSQL 不同，那边简单视图可以写）。真要可写，得给视图配 INSTEAD OF 触发器，那是进阶话题。本课的规矩一句话：写入一律走底表，视图只用来读。</p>
+    <p class="prose">第四条：DROP VIEW 只删定义，底表和数据一行不动，这跟 DROP TABLE 完全不同（后者连表和里面的数据一起没）。练手时误删了视图，重建一下定义就行，不要慌。</p>
+    <p class="prose">第五条：视图依赖底表的结构。底表被 DROP 掉或改了列名，视图定义还留在 sqlite_master 里，但一查就报 no such table: main.staff 或 no such column。视图不是快照，它和底表是一根绳上的。</p>
+    <p class="prose">把分工理清：视图回答「算什么」，索引回答「怎么找」。视图把复杂查询包起来，索引让查找走捷径；两者不能互相替代——你给视图建不了索引，只给表建索引也不会让视图自动变简单。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>视图里没有数据副本：改底表、删底表行，查视图立刻反映出来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>视图上不能建索引，报 views may not be indexed；加速要去底表建</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SQLite 的视图一律只读：任何 INSERT / UPDATE / DELETE 都报 cannot modify ... because it is a view</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DROP VIEW 只删定义，底表和数据都保留；DROP TABLE 才是连数据一起没</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>底表被删或改结构，视图查询直接报错；视图和索引职责不同，不能互换</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%88%A0%E4%B9%8B%E5%89%8D%3A%202%0A%E5%88%A0%E5%BA%95%E8%A1%A8%E4%B8%80%E8%A1%8C%E5%90%8E%3A%201" data-explain="%E8%A7%86%E5%9B%BE%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%9D%A1%20ERROR%EF%BC%88auth%20fail%20%E5%92%8C%20disk%20full%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E5%88%A0%E4%B9%8B%E5%89%8D%E6%98%AF%202%E3%80%82DELETE%20FROM%20logs%20%E5%88%A0%E6%8E%89%E7%9A%84%E6%98%AF%E5%BA%95%E8%A1%A8%E9%87%8C%E7%9A%84%E9%82%A3%E6%9D%A1%20auth%20fail%EF%BC%8C%E8%A7%86%E5%9B%BE%E6%B2%A1%E6%9C%89%E8%87%AA%E5%B7%B1%E7%9A%84%E5%89%AF%E6%9C%AC%EF%BC%8C%E5%86%8D%E6%95%B0%E5%B0%B1%E5%8F%AA%E5%89%A9%20disk%20full%20%E4%B8%80%E6%9D%A1%EF%BC%8C%E8%BF%94%E5%9B%9E%201%E3%80%82%E8%A7%86%E5%9B%BE%E6%B0%B8%E8%BF%9C%E5%8F%8D%E6%98%A0%E3%80%8C%E6%AD%A4%E5%88%BB%E5%BA%95%E8%A1%A8%E7%9A%84%E6%A0%B7%E5%AD%90%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">删掉底表里一行，再数视图里有几行。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE logs (id INTEGER PRIMARY KEY, level TEXT, msg TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO logs (level, msg) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;ERROR&quot;</span>, <span class="str">&quot;auth fail&quot;</span>), (<span class="str">&quot;ERROR&quot;</span>, <span class="str">&quot;disk full&quot;</span>), (<span class="str">&quot;INFO&quot;</span>, <span class="str">&quot;boot&quot;</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW errors AS SELECT id, msg FROM logs WHERE level = 'ERROR'&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM errors&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;删之前:&quot;</span>, cur.fetchone()[<span class="num">0</span>])
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM logs WHERE msg = ?&quot;</span>, (<span class="str">&quot;auth fail&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM errors&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;删底表一行后:&quot;</span>, cur.fetchone()[<span class="num">0</span>])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>视图 errors 的定义是 WHERE level = 'ERROR'，删的正是 auth fail 那条。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="DROP%20VIEW%20%E5%88%A0%E7%9A%84%E6%98%AF%E3%80%8C%E5%AE%9A%E4%B9%89%E3%80%8D%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%95%B0%E6%8D%AE%E3%80%82%E6%89%80%E4%BB%A5%E7%BB%83%E6%89%8B%E6%97%B6%E8%AF%AF%E5%88%A0%E8%A7%86%E5%9B%BE%EF%BC%8C%E9%87%8D%E5%BB%BA%E4%B8%80%E9%81%8D%E5%AE%9A%E4%B9%89%E5%8D%B3%E5%8F%AF%EF%BC%9B%E7%9C%9F%E6%AD%A3%E8%A6%81%E5%B0%8F%E5%BF%83%E7%9A%84%E6%98%AF%20DROP%20TABLE%20%E5%92%8C%20DELETE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行 DROP VIEW dept_pay 之后，会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82DROP%20VIEW%20%E5%8F%AA%E5%88%A0%E6%8E%89%E9%82%A3%E6%9D%A1%E5%AD%98%E7%9D%80%E7%9A%84%20SELECT%EF%BC%8C%E8%B7%9F%E8%A1%A8%E5%92%8C%E6%95%B0%E6%8D%AE%E9%83%BD%E6%B2%A1%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>视图定义没了，底表 dept / staff 和数据都还在</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E4%B8%8D%E6%8B%A5%E6%9C%89%E5%BA%95%E8%A1%A8%EF%BC%9B%E5%88%A0%E8%A7%86%E5%9B%BE%E4%B8%8D%E4%BC%9A%E7%A2%B0%E5%BA%95%E8%A1%A8%EF%BC%8C%E5%8F%AA%E6%9C%89%E5%9C%A8%E5%88%A0%E8%A1%A8%E6%97%B6%E6%89%8D%E5%8F%AF%E8%83%BD%E7%89%B5%E8%BF%9E%E4%BE%9D%E8%B5%96%E5%AE%83%E7%9A%84%E5%AF%B9%E8%B1%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>视图和它引用过的底表一起被删除</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20DELETE%20FROM%20%E8%A1%A8%20%E6%88%96%E8%80%85%20DROP%20TABLE%20%E7%9A%84%E6%95%88%E6%9E%9C%EF%BC%8C%E4%B8%8E%20DROP%20VIEW%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>底表的数据被清空，但表结构还在</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82SQLite%20%E4%B8%8D%E9%98%BB%E6%AD%A2%E5%88%A0%E8%A7%86%E5%9B%BE%EF%BC%9B%E5%88%A0%E5%AE%8C%E5%86%8D%E6%9F%A5%E5%AE%83%E6%89%8D%E4%BC%9A%E6%8A%A5%20no%20such%20table%3A%20%E8%A7%86%E5%9B%BE%E5%90%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>报错，因为视图正在被别的查询使用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22VIEW%22%2C%22view%22%2C%22View%22%5D" data-explain="%E8%A1%A5%E6%88%90%20DROP%20VIEW%20v%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%BE%93%E5%87%BA%E6%98%AF%E3%80%8C%E8%A7%86%E5%9B%BE%E4%B8%AA%E6%95%B0%3A%200%E3%80%8D%E5%92%8C%E3%80%8C%E8%A1%A8%E9%87%8C%E8%BF%98%E6%9C%89%3A%201%20%E8%A1%8C%E3%80%8D%E2%80%94%E2%80%94%E8%A7%86%E5%9B%BE%E5%AE%9A%E4%B9%89%E6%B2%A1%E4%BA%86%EF%BC%8C%E5%BA%95%E8%A1%A8%20t%20%E5%92%8C%E9%87%8C%E9%9D%A2%E9%82%A3%E8%A1%8C%E6%95%B0%E6%8D%AE%E4%B8%80%E8%A1%8C%E6%B2%A1%E5%B0%91%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E5%B0%B1%E6%98%AF%E3%80%8C%E8%A7%86%E5%9B%BE%E4%B8%8E%E8%A1%A8%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%8D%E6%9C%80%E7%9B%B4%E6%8E%A5%E8%AF%81%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把视图 dept_pay 删掉，补上空缺的关键字（删完视图个数为 0，表里还有 1 行）。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, (<span class="num">1</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW v AS SELECT x FROM t&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;DROP ____ v&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM sqlite_master WHERE type = 'view'&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;视图个数:&quot;</span>, cur.fetchone()[<span class="num">0</span>])
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;表里还有:&quot;</span>, cur.fetchone()[<span class="num">0</span>], <span class="str">&quot;行&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>删表用 DROP TABLE，删视图用的就是它自己的名字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%8A%A5%E9%94%99%E6%98%AF%20cannot%20modify%20cheap%20because%20it%20is%20a%20view%EF%BC%9ASQLite%20%E7%9A%84%E8%A7%86%E5%9B%BE%E4%B8%80%E5%BE%8B%E5%8F%AA%E8%AF%BB%EF%BC%8C%E4%B8%8D%E7%AE%A1%E5%AE%9A%E4%B9%89%E5%A4%9A%E7%AE%80%E5%8D%95%EF%BC%8C%E5%86%99%E5%85%A5%E9%83%BD%E4%B8%8D%E4%BC%9A%E8%90%BD%E5%88%B0%E8%A7%86%E5%9B%BE%E3%80%8C%E4%B8%8A%E9%9D%A2%E3%80%8D%E3%80%82%E6%94%B9%E6%88%90%E5%85%88%20INSERT%20INTO%20books%20%E5%86%8D%20commit%EF%BC%8C%E7%84%B6%E5%90%8E%E6%9F%A5%E8%A7%86%E5%9B%BE%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%E6%96%B0%E4%B9%A6%E2%80%94%E2%80%94%E6%8C%89%20price%20%E5%8D%87%E5%BA%8F%E3%80%8C%E6%97%A7%E4%B9%A6%E6%B8%85%E4%BB%93%E3%80%8D%E5%9C%A8%E5%89%8D%E3%80%81%E3%80%8CSQL%20%E5%AE%9E%E6%88%98%E3%80%8D%E5%9C%A8%E5%90%8E%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E3%80%8C%E8%AF%BB%E7%94%A8%E8%A7%86%E5%9B%BE%E3%80%81%E5%86%99%E7%94%A8%E5%BA%95%E8%A1%A8%E3%80%8D%E8%BF%99%E6%9D%A1%E8%A7%84%E7%9F%A9%E7%9A%84%E6%9D%A5%E6%BA%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码想加一本 9.9 元的清仓书（应该出现在 cheap 视图里），但往视图里插数据直接报错。改成能跑通、输出 [('旧书清仓',), ('SQL 实战',)] 的写法。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO books (title, price) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;SQL 实战&quot;</span>, <span class="num">89.0</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW cheap AS SELECT title, price FROM books WHERE price &lt; 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO cheap (title, price) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;旧书清仓&quot;</span>, <span class="num">9.9</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT title FROM cheap ORDER BY price&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, price REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO books (title, price) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;SQL 实战&quot;</span>, <span class="num">89.0</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW cheap AS SELECT title, price FROM books WHERE price &lt; 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO books (title, price) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;旧书清仓&quot;</span>, <span class="num">9.9</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT title FROM cheap ORDER BY price&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%BB%BA%E7%B4%A2%E5%BC%95%E5%A4%B1%E8%B4%A5%3A%20views%20may%20not%20be%20indexed%0A%E5%BA%95%E8%A1%A8%E4%B8%8A%E7%9A%84%E7%B4%A2%E5%BC%95%E6%95%B0%3A%201" data-explain="CREATE%20INDEX%20...%20ON%20staff_view%20%E6%8A%A5%20views%20may%20not%20be%20indexed%EF%BC%8C%E5%BC%82%E5%B8%B8%E8%A2%AB%20except%20%E6%8E%A5%E4%BD%8F%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E7%BB%99%E5%BA%95%E8%A1%A8%20staff%20%E5%BB%BA%20idx_staff_name%20%E6%98%AF%E6%88%90%E5%8A%9F%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E5%9C%A8%20sqlite_master%20%E9%87%8C%E8%83%BD%E6%95%B0%E5%88%B0%201%20%E4%B8%AA%E5%90%8C%E5%90%8D%E7%B4%A2%E5%BC%95%E3%80%82%E7%BB%93%E8%AE%BA%EF%BC%9A%E6%83%B3%E5%8A%A0%E9%80%9F%E6%9F%A5%E8%A7%86%E5%9B%BE%EF%BC%8C%E5%B0%B1%E5%8E%BB%E7%BB%99%E5%BA%95%E8%A1%A8%E5%BB%BA%E7%B4%A2%E5%BC%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先试图给视图建索引，再给底表建索引。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT, dept TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW staff_view AS SELECT name, dept FROM staff&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_view_name ON staff_view (name)&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;建索引失败:&quot;</span>, e)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_staff_name ON staff (name)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_staff_name'&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;底表上的索引数:&quot;</span>, cur.fetchone()[<span class="num">0</span>])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>视图没有存储位置，索引无处可指；底表上的索引是能建的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%A7%86%E5%9B%BE%E6%98%AF%E3%80%8C%E6%9F%A5%E8%AF%A2%E7%9A%84%E5%88%AB%E5%90%8D%E3%80%8D%EF%BC%8C%E7%B4%A2%E5%BC%95%E6%98%AF%E3%80%8C%E5%AD%98%E5%82%A8%E7%9A%84%E6%8D%B7%E5%BE%84%E3%80%8D%E3%80%82%E6%8D%B7%E5%BE%84%E5%8F%AA%E8%83%BD%E4%BF%AE%E5%9C%A8%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%82%A8%E4%B8%8A%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%88%20EXPLAIN%20QUERY%20PLAN%20%E7%9C%8B%E8%A7%86%E5%9B%BE%E5%B1%95%E5%BC%80%E6%88%90%E4%BB%80%E4%B9%88%E6%9F%A5%E8%AF%A2%EF%BC%8C%E5%86%8D%E7%BB%99%E5%BA%95%E8%A1%A8%E7%9A%84%20WHERE%20%2F%20JOIN%20%2F%20ORDER%20BY%20%E5%88%97%E5%BB%BA%E7%B4%A2%E5%BC%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事说「查这个视图太慢了，给视图加个索引吧」。下面哪个判断是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%A7%86%E5%9B%BE%E6%B2%A1%E6%9C%89%E5%AD%98%E5%82%A8%EF%BC%8C%E7%B4%A2%E5%BC%95%E5%8F%AA%E8%83%BD%E5%BB%BA%E5%9C%A8%E5%BA%95%E8%A1%A8%EF%BC%9BEXPLAIN%20QUERY%20PLAN%20%E6%9F%A5%E8%A7%86%E5%9B%BE%E4%BC%9A%E6%98%BE%E7%A4%BA%E5%BA%95%E8%A1%A8%E7%9A%84%E8%AE%A1%E5%88%92%EF%BC%8C%E7%85%A7%E7%9D%80%E8%A1%A5%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">A</span>
+        <span>视图不能建索引，得看视图里那条 SELECT 用到哪些列，去底表上建</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82UNIQUE%20INDEX%20%E4%B8%80%E6%A0%B7%E4%B8%8D%E8%A1%8C%EF%BC%8C%E6%8A%A5%E7%9A%84%E8%BF%98%E6%98%AF%20views%20may%20not%20be%20indexed%EF%BC%9B%E8%80%8C%E4%B8%94%E5%94%AF%E4%B8%80%E7%B4%A2%E5%BC%95%E4%BC%9A%E5%BC%95%E5%85%A5%E7%BA%A6%E6%9D%9F%EF%BC%8C%E9%A3%8E%E9%99%A9%E6%9B%B4%E5%A4%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>给视图建索引，报错就换成 UNIQUE INDEX 再试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%9E%E8%A1%A8%E8%A6%81%E8%87%AA%E5%B7%B1%E5%90%8C%E6%AD%A5%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%BA%95%E8%A1%A8%E4%B8%80%E5%8F%98%E5%B0%B1%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%9B%E8%BF%99%E6%98%AF%E7%94%A8%E4%B8%80%E4%B8%AA%E6%9B%B4%E9%BA%BB%E7%83%A6%E7%9A%84%E9%97%AE%E9%A2%98%E6%8D%A2%E6%8E%89%E4%B8%80%E4%B8%AA%E7%AE%80%E5%8D%95%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>把视图改成实表（CREATE TABLE AS SELECT），以后就不用管了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8A%A0%20ORDER%20BY%20%E9%80%9A%E5%B8%B8%E8%BF%98%E8%A6%81%E9%A2%9D%E5%A4%96%E6%8E%92%E5%BA%8F%EF%BC%8C%E5%8F%AA%E4%BC%9A%E6%9B%B4%E6%85%A2%EF%BC%9B%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E5%BA%95%E8%A1%A8%E7%BC%BA%E5%B0%91%E5%8F%AF%E7%94%A8%E7%9A%84%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">D</span>
+        <span>在 SELECT 视图的语句外面加 ORDER BY 就能变快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="no%20such%20table%3A%20main.staff" data-explain="DROP%20TABLE%20staff%20%E5%8F%AA%E5%88%A0%E8%A1%A8%EF%BC%9B%E8%A7%86%E5%9B%BE%20staff_view%20%E7%9A%84%E5%AE%9A%E4%B9%89%E4%BB%8D%E8%BA%BA%E5%9C%A8%20sqlite_master%20%E9%87%8C%E3%80%82%E4%B8%80%E6%97%A6%E6%89%A7%E8%A1%8C%20SELECT%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%B1%95%E5%BC%80%E8%A7%86%E5%9B%BE%E5%AE%9A%E4%B9%89%E5%8E%BB%E6%89%BE%20staff%EF%BC%8C%E6%89%BE%E4%B8%8D%E5%88%B0%E5%B0%B1%E6%8A%A5%20no%20such%20table%3A%20main.staff%EF%BC%88main%20%E6%98%AF%E9%BB%98%E8%AE%A4%E7%9A%84%E5%BA%93%E5%90%8D%EF%BC%89%E3%80%82%E5%8F%AF%E8%A7%81%E8%A7%86%E5%9B%BE%E4%B8%8D%E6%98%AF%E5%BF%AB%E7%85%A7%EF%BC%8C%E5%AE%83%E4%BE%9D%E8%B5%96%E5%BA%95%E8%A1%A8%E7%BB%93%E6%9E%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">视图建好以后把底表 DROP 掉，再查视图，打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE staff (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO staff (name) VALUES (?)&quot;</span>, (<span class="str">&quot;alice&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW staff_view AS SELECT name FROM staff&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE staff&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM staff_view&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>视图定义还在，但它引用的表没了；报错里带 main. 前缀。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>索引原理：给「按列找行」建一份有序目录</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+<span class="kw">print</span>(<span class="str">&quot;找邮箱之前:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;建索引之后:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;按主键找:&quot;</span>, plan(<span class="str">&quot;SELECT name FROM users WHERE id = 7&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM users WHERE email = 'u7@lab.local'&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;查出:&quot;</span>, cur.fetchone())
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>找邮箱之前: ['SCAN users']
+建索引之后: ['SEARCH users USING INDEX idx_users_email (email=?)']
+按主键找: ['SEARCH users USING INTEGER PRIMARY KEY (rowid=?)']
+查出: ('u7',)</code></div>
+  </div></div>
+  
+  <p class="prose">想一想 WHERE email = 'u7@lab.local' 是怎么执行的。没有索引时，数据库只能从第一行读到最末一行，逐行比较 email——这叫全表扫描，计划里写成 SCAN。2000 行就读 2000 行，200 万行就读 200 万行，时间随数据量线性往上涨。</p>
+    <p class="prose">索引（index）是数据库另建的一份结构，专门回答「这个值在哪几行」：它把列值排好序，再配上指向行的位置（SQLite 里是 rowid）。像书末的索引页：先按字母查到关键词，再翻到页码，不用从第 1 页读起。SQLite 用的结构是 B 树（一种多路平衡查找树，从根到叶层数很少），所以定位一次值只需要遍历十几个节点。</p>
+    <p class="prose">量级差多少？粗略按二分估算，2000 行约 11 次比较（2^11 ≈ 2048）；B 树的扇出更大、层数更少，百万行通常也就三四层。这个数字是估算，别当精确值背，但「几十次 vs 几十万次」的差距足够说明问题。</p>
+    <p class="prose">有一类索引是自动的：INTEGER PRIMARY KEY 就是 rowid 的别名，主键查找不用你建索引，计划里会写 SEARCH users USING INTEGER PRIMARY KEY (rowid=?)。等值和范围（id &gt; 1990 变成 rowid&gt;?）都能用上它。</p>
+    <p class="prose">建索引用 CREATE INDEX 索引名 ON 表名 (列)。建完在 sqlite_master 里能看到 type = 'index' 的一行；PRAGMA index_list('表名') 列出这张表上有哪些索引，PRAGMA index_info('索引名') 列出索引包含的列。注意 sqlite_autoindex_* 是数据库为了唯一约束自动建的，它的 sql 字段是 NULL。</p>
+    <p class="prose">索引还会顺带解决排序：ORDER BY email 时，如果 email 上有索引，数据库可以直接按索引顺序读，省掉临时排序。代价是计划的字眼从 SEARCH 变成「扫索引」（SCAN ... USING INDEX）——扫的仍是整份索引，只是免掉了排序那一步。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>没有索引就是全表扫描：计划里是 SCAN，耗时随行数线性增长</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>索引 = 排好序的「列值 → 行位置」结构（SQLite 用 B 树），先查目录再取行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>INTEGER PRIMARY KEY 自带 rowid 索引：SEARCH ... USING INTEGER PRIMARY KEY (rowid=?)</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PRAGMA index_list('表') 看索引清单，index_info('索引') 看索引包含哪些列</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ORDER BY 索引列能借索引顺序免掉排序，但计划会显示成扫索引</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%5B'SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)'%5D%0A%5B'SCAN%20users'%5D" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%20WHERE%20email%20%3D%20'u2%40lab.local'%20%E7%94%A8%E4%B8%8A%E4%BA%86%20idx_users_email%EF%BC%8C%E8%AE%A1%E5%88%92%E5%86%99%20SEARCH%20...%20USING%20INDEX%20idx_users_email%EF%BC%8C%E6%8B%AC%E5%8F%B7%E9%87%8C%E7%9A%84%20(email%3D%3F)%20%E8%A1%A8%E7%A4%BA%E7%94%A8%E7%AD%89%E5%80%BC%E6%9D%A1%E4%BB%B6%E5%8E%BB%E7%B4%A2%E5%BC%95%E9%87%8C%E5%AE%9A%E4%BD%8D%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%20WHERE%EF%BC%8C%E8%A6%81%E8%BF%94%E5%9B%9E%E6%89%80%E6%9C%89%E8%A1%8C%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%80%90%E8%A1%8C%E8%AF%BB%E8%A1%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%20SCAN%20users%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一张表，一条走索引、一条不走。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;u1&quot;</span>, <span class="str">&quot;u1@lab.local&quot;</span>), (<span class="str">&quot;u2&quot;</span>, <span class="str">&quot;u2@lab.local&quot;</span>), (<span class="str">&quot;u3&quot;</span>, <span class="str">&quot;u3@lab.local&quot;</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, name FROM users WHERE email = 'u2@lab.local'&quot;</span>))
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, name FROM users&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>有索引的那条是 SEARCH；没条件的全表查询只能 SCAN。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%80%E5%AF%B9%EF%BC%9ASEARCH%20%E6%98%AF%E3%80%8C%E6%9F%A5%E7%9B%AE%E5%BD%95%E3%80%8D%EF%BC%8CSCAN%20%E6%98%AF%E3%80%8C%E4%BB%8E%E5%A4%B4%E8%AF%BB%E5%88%B0%E5%B0%BE%E3%80%8D%E3%80%82%E7%9C%8B%E5%88%B0%E5%A4%A7%E8%A1%A8%E4%B8%8A%E5%87%BA%E7%8E%B0%20SCAN%EF%BC%8C%E5%B0%B1%E8%AF%A5%E6%83%B3%E6%83%B3%20WHERE%20%2F%20JOIN%20ON%20%2F%20ORDER%20BY%20%E7%9A%84%E5%88%97%E6%98%AF%E4%B8%8D%E6%98%AF%E7%BC%BA%E7%B4%A2%E5%BC%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行计划里的 SCAN 和 SEARCH 分别是什么意思？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82SEARCH%20%E6%84%8F%E5%91%B3%E7%9D%80%E7%94%A8%E4%B8%8A%E4%BA%86%E7%B4%A2%E5%BC%95%EF%BC%88%E6%88%96%E4%B8%BB%E9%94%AE%EF%BC%89%E5%8E%BB%E6%89%BE%EF%BC%9BSCAN%20%E6%84%8F%E5%91%B3%E7%9D%80%E6%8C%89%E9%A1%BA%E5%BA%8F%E8%AF%BB%EF%BC%8C%E8%A1%8C%E5%A4%9A%E5%B0%B1%E6%85%A2%E3%80%82">
+        <span class="k">A</span>
+        <span>SCAN 是逐行扫一遍，SEARCH 是靠索引定位到需要的行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%8C%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%E3%80%82%E6%83%B3%E5%8C%BA%E5%88%86%E6%89%AB%E7%9A%84%E6%98%AF%E8%A1%A8%E8%BF%98%E6%98%AF%E7%B4%A2%E5%BC%95%EF%BC%8C%E7%9C%8B%E5%90%8E%E9%9D%A2%E6%9C%89%E6%B2%A1%E6%9C%89%20USING%20INDEX%20%2F%20COVERING%20INDEX%E3%80%82">
+        <span class="k">B</span>
+        <span>SCAN 是扫描索引，SEARCH 是扫描整表</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E6%98%AF%E6%AD%A3%E5%B8%B8%E6%89%A7%E8%A1%8C%E8%B7%AF%E5%BE%84%EF%BC%8C%E8%B7%9F%E6%88%90%E5%8A%9F%E5%A4%B1%E8%B4%A5%E6%97%A0%E5%85%B3%EF%BC%8C%E5%8F%AA%E8%A1%A8%E7%A4%BA%E3%80%8C%E6%80%8E%E4%B9%88%E6%89%BE%E3%80%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>SCAN 表示查询失败，SEARCH 表示成功</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%83%E4%BB%AC%E6%8F%8F%E8%BF%B0%E4%B8%A4%E7%A7%8D%E4%B8%8D%E5%90%8C%E7%9A%84%E8%AE%BF%E9%97%AE%E6%96%B9%E5%BC%8F%EF%BC%8C%E6%80%A7%E8%83%BD%E5%B7%AE%E5%88%AB%E5%8F%AF%E8%BE%BE%E5%87%A0%E4%B8%AA%E6%95%B0%E9%87%8F%E7%BA%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>两者等价，只是 SQLite 版本不同叫法不同</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22INDEX%22%2C%22index%22%2C%22Index%22%2C%22UNIQUE%20INDEX%22%2C%22unique%20index%22%5D" data-explain="%E8%A1%A5%E6%88%90%20CREATE%20INDEX%20idx_users_email%20ON%20users%20(email)%20%E4%B9%8B%E5%90%8E%EF%BC%8CEXPLAIN%20QUERY%20PLAN%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%98%AF%20SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)%E3%80%82%E7%94%A8%20UNIQUE%20INDEX%20%E4%B9%9F%E8%83%BD%E5%BB%BA%EF%BC%8C%E4%BD%86%E8%A1%A8%E9%87%8C%E5%87%BA%E7%8E%B0%E9%87%8D%E5%A4%8D%20email%20%E6%97%B6%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%20UNIQUE%20constraint%20failed%EF%BC%8C%E6%89%80%E4%BB%A5%E9%99%A4%E9%9D%9E%E4%BD%A0%E5%B0%B1%E6%98%AF%E8%A6%81%E8%BF%99%E4%B8%AA%E7%BA%A6%E6%9D%9F%EF%BC%8C%E6%99%AE%E9%80%9A%E7%B4%A2%E5%BC%95%E5%B0%B1%E5%A4%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补上建索引的关键字，让 email 上的等值查询能走索引。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE ____ idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN SELECT id, name FROM users WHERE email = ?&quot;</span>, (<span class="str">&quot;u2@lab.local&quot;</span>,))
+<span class="kw">print</span>([row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>CREATE 后面跟的是 index 这个词（也可以写 UNIQUE INDEX，但那会加唯一约束）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%94%99%E5%9C%A8%E5%B0%91%E4%BA%86%20ON%EF%BC%9ACREATE%20INDEX%20idx_users_email%20users%20(email)%20%E4%BC%9A%E8%A2%AB%E8%A7%A3%E6%9E%90%E6%88%90%E3%80%8C%E7%B4%A2%E5%BC%95%E5%90%8D%E5%90%8E%E9%9D%A2%E5%8F%88%E8%B7%9F%E4%BA%86%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%8D%EF%BC%8C%E6%8A%A5%20near%20%22users%22%3A%20syntax%20error%E3%80%82%E6%AD%A3%E7%A1%AE%E8%AF%AD%E6%B3%95%E6%98%AF%20CREATE%20INDEX%20%E7%B4%A2%E5%BC%95%E5%90%8D%20ON%20%E8%A1%A8%E5%90%8D%20(%E5%88%97)%E3%80%82%E4%BF%AE%E5%A5%BD%E5%90%8E%E6%89%93%E5%8D%B0%E5%87%BA%E7%9A%84%E7%AC%AC%204%20%E9%A1%B9%E6%98%AF%20SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)%EF%BC%8C%E8%AF%B4%E6%98%8E%E7%B4%A2%E5%BC%95%E7%A1%AE%E5%AE%9E%E8%A2%AB%E7%94%A8%E4%B8%8A%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 email 建索引这一句写错了，一跑就语法错误。改成能建成功、并且计划里出现 SEARCH 的写法。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email users (email)&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN SELECT id, name FROM users WHERE email = ?&quot;</span>, (<span class="str">&quot;u2@lab.local&quot;</span>,))
+<span class="kw">print</span>([row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AD%89%E5%80%BC%E6%9F%A5%E4%B8%BB%E9%94%AE%3A%20%5B'SEARCH%20users%20USING%20INTEGER%20PRIMARY%20KEY%20(rowid%3D%3F)'%5D%0A%E8%8C%83%E5%9B%B4%E6%9F%A5%E4%B8%BB%E9%94%AE%3A%20%5B'SEARCH%20users%20USING%20INTEGER%20PRIMARY%20KEY%20(rowid%3E%3F)'%5D" data-explain="users%20%E8%A1%A8%E7%9A%84%20id%20%E6%98%AF%20INTEGER%20PRIMARY%20KEY%EF%BC%8C%E7%AD%89%E4%BB%B7%E4%BA%8E%20rowid%20%E5%88%AB%E5%90%8D%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%A4%A9%E7%84%B6%E7%BB%B4%E6%8A%A4%E5%AE%83%E7%9A%84%20B%20%E6%A0%91%EF%BC%8C%E4%B8%8D%E7%94%A8%E4%BD%A0%20CREATE%20INDEX%E3%80%82%E7%AD%89%E5%80%BC%E6%9F%A5%E5%8F%98%E6%88%90%20rowid%3D%3F%EF%BC%8C%E8%8C%83%E5%9B%B4%E6%9F%A5%EF%BC%88id%20%3E%201990%EF%BC%89%E5%8F%98%E6%88%90%20rowid%3E%3F%EF%BC%8C%E4%B8%A4%E7%A7%8D%E9%83%BD%E6%98%AF%20SEARCH%20%E8%80%8C%E4%B8%8D%E6%98%AF%20SCAN%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%BB%E9%94%AE%E8%8C%83%E5%9B%B4%E6%9F%A5%E8%AF%A2%E6%9C%89%E5%A4%A7%E8%A1%A8%E4%B8%8A%E4%B9%9F%E5%BE%88%E8%BD%BB%E6%9D%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">没有显式建索引，主键查询的计划是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+<span class="kw">print</span>(<span class="str">&quot;等值查主键:&quot;</span>, plan(<span class="str">&quot;SELECT name FROM users WHERE id = 7&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;范围查主键:&quot;</span>, plan(<span class="str">&quot;SELECT name FROM users WHERE id &gt; 1990&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>INTEGER PRIMARY KEY 就是 rowid；等值和范围都能用同一棵 B 树。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%B4%A2%E5%BC%95%E5%8F%AF%E4%BB%A5%E6%83%B3%E6%88%90%E3%80%8C%E6%8C%89%E6%9F%90%E5%88%97%E6%8E%92%E5%A5%BD%E5%BA%8F%E7%9A%84%E7%94%B5%E8%AF%9D%E7%B0%BF%E3%80%8D%EF%BC%9A%E5%85%88%E6%8C%89%E5%90%8D%E5%AD%97%E7%BF%BB%E5%88%B0%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%A1%8C%E5%B0%BE%E5%86%99%E7%9D%80%E3%80%8C%E7%AC%AC%E5%87%A0%E9%A1%B5%E7%AC%AC%E5%87%A0%E8%A1%8C%E3%80%8D%E3%80%82%E6%9C%89%E5%BA%8F%E8%B4%9F%E8%B4%A3%E3%80%8C%E5%BF%AB%E9%80%9F%E6%89%BE%E5%88%B0%E3%80%8D%EF%BC%8C%E8%A1%8C%E4%BD%8D%E7%BD%AE%E8%B4%9F%E8%B4%A3%E3%80%8C%E6%8A%8A%E4%BD%A0%E8%A6%81%E7%9A%84%E6%95%B4%E8%A1%8C%E5%8F%96%E5%9B%9E%E6%9D%A5%E3%80%8D%E2%80%94%E2%80%94%E5%90%8E%E8%80%85%E5%B0%B1%E6%98%AF%E8%AE%A1%E5%88%92%E9%87%8C%E8%AF%B4%E7%9A%84%E5%9B%9E%E8%A1%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">索引里到底存了什么，才让它能「先查目录再取行」？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%9C%89%E5%BA%8F%E6%89%8D%E8%83%BD%E4%BA%8C%E5%88%86%2F%E6%A0%91%E6%9F%A5%E6%89%BE%EF%BC%9B%E5%B8%A6%E8%A1%8C%E4%BD%8D%E7%BD%AE%E6%89%8D%E8%83%BD%E5%AE%9A%E4%BD%8D%E4%B9%8B%E5%90%8E%E6%8A%8A%E6%95%B4%E8%A1%8C%E5%8F%96%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>排好序的列值 + 指向该行的位置（SQLite 里是 rowid）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%B4%A2%E5%BC%95%E9%80%9A%E5%B8%B8%E5%8F%AA%E5%8C%85%E5%90%AB%E8%A2%AB%E7%B4%A2%E5%BC%95%E7%9A%84%E5%88%97%E5%8A%A0%E8%A1%8C%E4%BD%8D%E7%BD%AE%EF%BC%8C%E5%B9%B6%E4%B8%8D%E5%A4%8D%E5%88%B6%E6%95%B4%E8%A1%8C%EF%BC%9B%E8%A6%81%E5%85%B6%E5%AE%83%E5%88%97%E8%BF%98%E5%BE%97%E5%9B%9E%E8%A1%A8%E5%8F%96%E3%80%82">
+        <span class="k">B</span>
+        <span>整张表的完整副本，所以查索引等于查表</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%E6%9F%A5%E8%AF%A2%E7%BC%93%E5%AD%98%E7%9A%84%E6%A6%82%E5%BF%B5%EF%BC%8CSQLite%20%E6%B2%A1%E6%9C%89%E8%BF%99%E7%A7%8D%E7%BC%93%E5%AD%98%EF%BC%9B%E7%B4%A2%E5%BC%95%E6%98%AF%E5%AD%98%E5%82%A8%E7%BB%93%E6%9E%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%BB%93%E6%9E%9C%E7%BC%93%E5%AD%98%E3%80%82">
+        <span class="k">C</span>
+        <span>查询结果的缓存，命中就直接返回</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%E6%85%A2%E6%9F%A5%E8%AF%A2%E6%97%A5%E5%BF%97%E6%88%96%E7%BB%9F%E8%AE%A1%E4%BF%A1%E6%81%AF%E5%B9%B2%E7%9A%84%E6%B4%BB%EF%BC%8C%E8%B7%9F%E7%B4%A2%E5%BC%95%E7%9A%84%E5%AD%98%E5%82%A8%E5%86%85%E5%AE%B9%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>一份日志，记录每次查询用到了哪些列</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%A6%81%20name%20%E6%97%B6%E6%8E%92%E5%BA%8F%3A%20%5B'SCAN%20users%20USING%20INDEX%20idx_users_email'%5D%0A%E5%8F%AA%E8%A6%81%E7%B4%A2%E5%BC%95%E9%87%8C%E7%9A%84%E5%88%97%3A%20%5B'SCAN%20users%20USING%20COVERING%20INDEX%20idx_users_email'%5D" data-explain="ORDER%20BY%20email%20%E6%9C%89%E7%B4%A2%E5%BC%95%E5%8F%AF%E7%94%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E5%BF%85%E9%A2%9D%E5%A4%96%E6%8E%92%E5%BA%8F%EF%BC%8C%E4%B8%A4%E8%A1%8C%E9%83%BD%E6%B2%A1%E6%9C%89%E5%87%BA%E7%8E%B0%20USE%20TEMP%20B-TREE%20FOR%20ORDER%20BY%E3%80%82%E5%8C%BA%E5%88%AB%E5%9C%A8%E4%BA%8E%EF%BC%9A%E7%AC%AC%E4%B8%80%E6%9D%A1%E8%A6%81%20name%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E6%B2%A1%E6%9C%89%E5%AE%83%EF%BC%8C%E5%BE%97%E9%A1%BA%E7%9D%80%E7%B4%A2%E5%BC%95%E5%9B%9E%E5%88%B0%E8%A1%A8%E9%87%8C%E5%8F%96%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%8F%AA%E8%A6%81%20id%20%E5%92%8C%20email%EF%BC%8C%E5%85%A8%E9%83%BD%E5%9C%A8%E7%B4%A2%E5%BC%95%E4%B8%AD%EF%BC%8CSQLite%20%E5%B9%B2%E8%84%86%E5%8F%AA%E6%89%AB%E7%B4%A2%E5%BC%95%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%20COVERING%20INDEX%EF%BC%88%E8%A6%86%E7%9B%96%E7%B4%A2%E5%BC%95%EF%BC%89%EF%BC%8C%E5%B0%91%E4%BA%86%E4%B8%80%E6%AD%A5%E5%9B%9E%E8%A1%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">相同的数据，查的列不同，排序时用的东西也不同。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;要 name 时排序:&quot;</span>, plan(<span class="str">&quot;SELECT id, email, name FROM users ORDER BY email&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;只要索引里的列:&quot;</span>, plan(<span class="str">&quot;SELECT id, email FROM users ORDER BY email&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两行都是 SCAN，区别在括号里：一行带 INDEX，一行带 COVERING INDEX。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>索引的代价：什么时候值得建，什么时候是负债</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city_name ON users (city, name)&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;两列都用上:&quot;</span>, plan(<span class="str">&quot;SELECT id, email FROM users WHERE city = 'city3' AND name = 'u7'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;只用右列:&quot;</span>, plan(<span class="str">&quot;SELECT id, email FROM users WHERE name = 'u7'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;普通索引 + LIKE 前缀写死:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email LIKE 'u7%'&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email_nocase ON users (email COLLATE NOCASE)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;NOCASE 索引 + LIKE 前缀写死:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email LIKE 'u7%'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;NOCASE 索引 + LIKE 前缀通配:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email LIKE '%@lab.local'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;函数包住列:&quot;</span>, plan(<span class="str">&quot;SELECT id, email FROM users WHERE upper(city) = 'CITY3'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;索引个数:&quot;</span>, <span class="kw">len</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA index_list('users')&quot;</span>).<span class="kw">fetchall</span>()))
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>两列都用上: ['SEARCH users USING INDEX idx_users_city_name (city=? AND name=?)']
+只用右列: ['SCAN users']
+普通索引 + LIKE 前缀写死: ['SCAN users']
+NOCASE 索引 + LIKE 前缀写死: ['SEARCH users USING INDEX idx_users_email_nocase (email&gt;? AND email&lt;?)']
+NOCASE 索引 + LIKE 前缀通配: ['SCAN users']
+函数包住列: ['SCAN users']
+索引个数: 3</code></div>
+  </div></div>
+  
+  <p class="prose">索引不是免费的。第一笔代价是空间：索引是一份额外的、有序的数据结构，表越大占得越多。第二笔是写入放大：每次 INSERT 都要往每个索引里插一条并保持有序，UPDATE 改到被索引的列就得删旧条目插新条目，DELETE 同理——一张表上建五个索引，一行写入就要维护六份数据。</p>
+    <p class="prose">第三笔代价是「帮不上忙的风险」。术语叫选择性（selectivity）：这一列有多少个不同的值。email 有 2000 个不同值，查一个值大约命中 1 行，索引非常值；city 只有 20 个不同值，每个 city 命中 100 行，用索引定位之后还要回表取这 100 行，收益就有限。极端情况（性别、状态这类只有两三个值的列）索引几乎白建。</p>
+    <p class="prose">该建的地方：WHERE 里高频出现的列、JOIN ON 的连接列、ORDER BY 常用列；并且选择性高、读写比偏高（读多写少）。日志表这种疯狂写入的表，索引要克制——每写一条都要维护索引，写入吞吐会明显下降。</p>
+    <p class="prose">不该建的地方：很小的表（扫几行比查索引还快）、写多读少的热表、值高度重复且查询往往返回大部分行、以及已经有等价索引可用的情况（比如已经建了 (city, name)，再建一个只含 city 的就重复了）。</p>
+    <p class="prose">复合索引有个必须记住的规则：最左前缀。CREATE INDEX idx_users_city_name ON users (city, name) 能用上「只查 city」和「city + name 都查」，但「只查 name」用不上——就像电话簿按「姓+名」排序，你只知道名字，没法直接翻。所以列的顺序按「等值条件在前、范围条件在后、最常用的列放左边」来排。</p>
+    <p class="prose">还有一类坑是「索引明明建了却没生效」，常见三种写法：用函数或表达式包住列（upper(city) = 'CITY3'）、LIKE 左边有通配（'%@lab.local'）、类型不一致导致隐式转换。另外注意一个细节：SQLite 里 LIKE 默认不区分大小写，所以就算 LIKE 'u7%' 前缀写死，普通的 BINARY 索引也用不上；要让它走索引，得建 COLLATE NOCASE 的索引（demo 里有对比），或者打开 case_sensitive_like。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>索引有代价：占空间、拖慢 INSERT / UPDATE / DELETE，因为每次写都要维护索引</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>选择性高的列（不同值多）更值得建；city 这种低选择性列收益有限</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>该建：高频 WHERE、JOIN ON、ORDER BY 列，且读多写少、选择性高</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>复合索引遵守最左前缀：(city, name) 用得上 city 或 city+name，单用 name 用不上</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>让索引失效的写法：函数包住列、LIKE '%...'、类型不一致；LIKE 前缀要配 COLLATE NOCASE 索引</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E8%BF%99%E5%88%97%E5%87%BA%E7%8E%B0%E5%9C%A8%20WHERE%20%2F%20JOIN%20ON%20%2F%20ORDER%20BY%20%E9%87%8C%E5%90%97%EF%BC%9F%E6%9F%A5%E8%AF%A2%E9%A2%91%E7%8E%87%E9%AB%98%E5%90%97%EF%BC%9F%E9%80%89%E6%8B%A9%E6%80%A7%E9%AB%98%E5%90%97%EF%BC%9F%E5%86%99%E5%85%A5%E5%8E%8B%E5%8A%9B%E5%A4%A7%E5%90%97%EF%BC%9F%E5%9B%9B%E4%B8%AA%E7%AD%94%E6%A1%88%E9%87%8C%E6%9D%83%E9%87%8D%E6%9C%80%E5%A4%A7%E7%9A%84%E6%98%AF%E3%80%8C%E5%86%99%E5%A4%9A%E8%AF%BB%E5%B0%91%E3%80%8D%E2%80%94%E2%80%94%E9%82%A3%E7%A7%8D%E8%A1%A8%E4%B8%8A%E6%AF%8F%E5%A4%9A%E4%B8%80%E4%B8%AA%E7%B4%A2%E5%BC%95%EF%BC%8C%E9%83%BD%E6%98%AF%E5%9C%A8%E7%BB%99%E6%AF%8F%E6%AC%A1%E5%86%99%E5%85%A5%E5%8A%A0%E4%B8%80%E9%81%93%E6%89%8B%E7%BB%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种情况最不该急着建索引？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%86%99%E5%85%A5%E6%97%B6%E6%AF%8F%E4%B8%AA%E7%B4%A2%E5%BC%95%E9%83%BD%E8%A6%81%E7%BB%B4%E6%8A%A4%EF%BC%8C%E5%86%99%E5%A4%9A%E8%AF%BB%E5%B0%91%E7%9A%84%E8%A1%A8%E5%BB%BA%E7%B4%A2%E5%BC%95%E6%98%AF%E5%87%80%E4%BA%8F%EF%BC%8C%E5%85%88%E6%8A%8A%E5%86%99%E5%85%A5%E8%B7%AF%E5%BE%84%E5%81%9A%E9%A1%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>一张每秒要写几百行的日志表，查询量很小</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A1%8C%E6%95%B0%E5%A4%9A%E3%80%81%E6%9F%A5%E8%AF%A2%E7%B2%BE%E7%A1%AE%E3%80%81%E9%80%89%E6%8B%A9%E6%80%A7%E9%AB%98%EF%BC%8C%E6%AD%A3%E6%98%AF%E7%B4%A2%E5%BC%95%E7%9A%84%E7%BB%8F%E5%85%B8%E5%9C%BA%E6%99%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>一张 200 万行的订单表，每天按 order_no 精确查一次</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%AB%98%E9%A2%91%E3%80%81%E7%AD%89%E5%80%BC%E3%80%81%E9%80%89%E6%8B%A9%E6%80%A7%E9%AB%98%EF%BC%8C%E8%BF%99%E4%B8%89%E6%9D%A1%E9%83%BD%E6%8C%87%E5%90%91%E3%80%8C%E8%AF%A5%E5%BB%BA%E3%80%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>一张用户表，登录接口每秒按 email 查几十次</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8E%92%E5%BA%8F%20%2B%20%E5%A4%A7%E8%A1%A8%20%2B%20LIMIT%EF%BC%8C%E7%BB%99%20created%20%E5%BB%BA%E7%B4%A2%E5%BC%95%E8%83%BD%E7%9C%81%E6%8E%89%E6%95%B4%E8%A1%A8%E6%8E%92%E5%BA%8F%EF%BC%8C%E6%94%B6%E7%9B%8A%E6%98%8E%E6%98%BE%E3%80%82">
+        <span class="k">D</span>
+        <span>一张报表要按 created 排序取最近 100 条，表有几十万行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%88%97%E7%9B%B4%E6%8E%A5%E6%AF%94%E8%BE%83%3A%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_city%20(city%3D%3F)'%5D%0A%E5%87%BD%E6%95%B0%E5%8C%85%E4%BD%8F%E5%88%97%3A%20%5B'SCAN%20users'%5D" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%8A%8A%20city%20%E5%8E%9F%E5%80%BC%E5%92%8C%E5%B8%B8%E9%87%8F%E7%9B%B4%E6%8E%A5%E6%AF%94%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E5%B0%B1%E6%98%AF%E6%8E%92%E5%A5%BD%E5%BA%8F%E7%9A%84%E5%8E%9F%E5%80%BC%EF%BC%8C%E4%BA%8E%E6%98%AF%20SEARCH%20%E5%AE%9A%E4%BD%8D%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%20upper(city)%20%E8%A6%81%E5%85%88%E5%AF%B9%E6%AF%8F%E4%B8%80%E8%A1%8C%E7%AE%97%E4%B8%80%E9%81%8D%E5%87%BD%E6%95%B0%E5%80%BC%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E6%B2%A1%E6%9C%89%E7%8E%B0%E6%88%90%E7%9A%84%20upper(city)%20%E6%8E%92%E5%BA%8F%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%80%90%E8%A1%8C%E7%AE%97%E3%80%81%E9%80%90%E8%A1%8C%E6%AF%94%EF%BC%8C%E9%80%80%E5%8C%96%E6%88%90%20SCAN%E3%80%82%E4%BF%AE%E6%B3%95%EF%BC%9A%E5%88%AB%E6%8A%8A%E5%88%97%E5%8C%85%E8%BF%9B%E5%87%BD%E6%95%B0%EF%BC%8C%E6%88%96%E8%80%85%E5%BB%BA%E4%B8%80%E4%B8%AA%E8%A1%A8%E8%BE%BE%E5%BC%8F%E7%B4%A2%E5%BC%95%EF%BC%88SQLite%203.9%2B%20%E6%94%AF%E6%8C%81%20CREATE%20INDEX%20...%20ON%20users%20(upper(city))%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同样查 city3，一种写法走索引，一种不走。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city ON users (city)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;列直接比较:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE city = 'city3'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;函数包住列:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE upper(city) = 'CITY3'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>索引记的是 city 的原值，不是 upper(city) 的值。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22city%22%5D" data-explain="%E8%A1%A5%E6%88%90%20(city%2C%20name)%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%AE%A1%E5%88%92%E6%98%AF%20SEARCH%20users%20USING%20INDEX%20idx_users_city_name%20(city%3D%3F%20AND%20name%3D%3F)%EF%BC%8C%E4%B8%A4%E5%88%97%E9%83%BD%E7%94%A8%E4%B8%8A%E4%BA%86%E3%80%82%E5%A6%82%E6%9E%9C%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%86%99%E6%88%90%20(name%2C%20city)%EF%BC%8C%E5%8F%AA%E6%9F%A5%20city%20%E7%9A%84%E8%AF%AD%E5%8F%A5%E5%B0%B1%E7%94%A8%E4%B8%8D%E4%B8%8A%E8%BF%99%E4%B8%AA%E7%B4%A2%E5%BC%95%EF%BC%8C%E4%BC%9A%E9%80%80%E5%9B%9E%20SCAN%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%80%E5%B7%A6%E5%89%8D%E7%BC%80%E7%9A%84%E4%BB%A3%E4%BB%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">建一个复合索引，让 WHERE city = ? AND name = ? 走索引。补上最左的那一列。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city_name ON users (____, name)&quot;</span>)
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, email FROM users WHERE city = 'city3' AND name = 'u7'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>查询里同时用 city 和 name，最左列必须是查询里最常见的等值条件列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%8A%A5%E9%94%99%E6%98%AF%20UNIQUE%20constraint%20failed%3A%20users.city%E2%80%94%E2%80%94%E8%A1%A8%E9%87%8C%20u1%20%E5%92%8C%20u2%20%E9%83%BD%E6%98%AF%20city1%EF%BC%8C%E5%94%AF%E4%B8%80%E7%B4%A2%E5%BC%95%E4%B8%8D%E5%85%81%E8%AE%B8%E9%87%8D%E5%A4%8D%E3%80%82%E7%B4%A2%E5%BC%95%E9%99%A4%E4%BA%86%E5%8A%A0%E9%80%9F%E8%BF%98%E5%B8%A6%E7%BA%A6%E6%9D%9F%EF%BC%8C%E5%8A%A0%20UNIQUE%20%E5%B0%B1%E7%AD%89%E4%BA%8E%E7%BB%99%E6%95%B0%E6%8D%AE%E5%8A%A0%E4%BA%86%E4%B8%80%E6%9D%A1%E6%96%B0%E8%A7%84%E5%88%99%E3%80%82%E6%9C%AC%E4%BE%8B%E5%8F%AA%E6%98%AF%E8%A6%81%E5%8A%A0%E9%80%9F%EF%BC%8C%E6%94%B9%E6%88%90%E6%99%AE%E9%80%9A%20CREATE%20INDEX%20%E5%8D%B3%E5%8F%AF%EF%BC%9B%E4%BF%AE%E5%A5%BD%E5%90%8E%E8%AE%A1%E5%88%92%E9%87%8C%E5%87%BA%E7%8E%B0%20SEARCH%20users%20USING%20COVERING%20INDEX%20idx_users_city%20(city%3D%3F)%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想给 city 建唯一索引，结果报错没建上。改成能建成功、并且查询计划出现 SEARCH 的写法。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, city) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;u1&quot;</span>, <span class="str">&quot;city1&quot;</span>), (<span class="str">&quot;u2&quot;</span>, <span class="str">&quot;city1&quot;</span>), (<span class="str">&quot;u3&quot;</span>, <span class="str">&quot;city2&quot;</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE UNIQUE INDEX idx_users_city ON users (city)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;唯一索引建好了&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, city) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;u1&quot;</span>, <span class="str">&quot;city1&quot;</span>), (<span class="str">&quot;u2&quot;</span>, <span class="str">&quot;city1&quot;</span>), (<span class="str">&quot;u3&quot;</span>, <span class="str">&quot;city2&quot;</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city ON users (city)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN SELECT id FROM users WHERE city = 'city1'&quot;</span>)
+<span class="kw">print</span>([row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B'idx_users_city_name'%2C%20'idx_users_email'%5D%0A%5B'city'%2C%20'name'%5D" data-explain="PRAGMA%20index_list('users')%20%E8%BF%94%E5%9B%9E%E8%BF%99%E5%BC%A0%E8%A1%A8%E7%9A%84%E7%B4%A2%E5%BC%95%E6%B8%85%E5%8D%95%EF%BC%8C%E6%9C%80%E6%96%B0%E7%9A%84%E6%8E%92%E5%9C%A8%E5%89%8D%E9%9D%A2%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%88%E5%87%BA%E7%8E%B0%20idx_users_city_name%20%E5%86%8D%E5%87%BA%E7%8E%B0%20idx_users_email%E3%80%82PRAGMA%20index_info%20%E6%8C%89%E7%B4%A2%E5%BC%95%E5%86%85%E7%9A%84%E5%88%97%E9%A1%BA%E5%BA%8F%E8%BF%94%E5%9B%9E%20city%E3%80%81name%E2%80%94%E2%80%94%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E5%B0%B1%E6%98%AF%E6%9C%80%E5%B7%A6%E5%89%8D%E7%BC%80%E9%87%8C%E7%9A%84%E3%80%8C%E5%B7%A6%E3%80%8D%E5%88%B0%E3%80%8C%E5%8F%B3%E3%80%8D%EF%BC%8C%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%E6%9F%A5%E8%AF%A2%E5%B0%B1%E7%94%A8%E4%B8%8D%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 PRAGMA 看索引清单和索引里的列，打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city_name ON users (city, name)&quot;</span>)
+<span class="kw">print</span>([row[<span class="num">1</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA index_list('users')&quot;</span>).<span class="kw">fetchall</span>()])
+<span class="kw">print</span>([row[<span class="num">2</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA index_info('idx_users_city_name')&quot;</span>).<span class="kw">fetchall</span>()])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>index_list 每行第 2 项（下标 1）是索引名；index_info 每行第 3 项（下标 2）是列名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%94%A8%E3%80%8C%E7%94%B5%E8%AF%9D%E7%B0%BF%E6%8C%89%E5%A7%93%2B%E5%90%8D%E6%8E%92%E5%BA%8F%E3%80%8D%E8%AE%B0%E6%9C%80%E5%B7%A6%E5%89%8D%E7%BC%80%EF%BC%9A%E7%9F%A5%E9%81%93%E5%A7%93%E5%8F%AF%E4%BB%A5%E5%BF%AB%E9%80%9F%E7%BF%BB%EF%BC%8C%E5%8F%AA%E7%9F%A5%E9%81%93%E5%90%8D%E5%AD%97%E5%B0%B1%E5%8F%AA%E8%83%BD%E4%B8%80%E9%A1%B5%E9%A1%B5%E7%9C%8B%E3%80%82%E6%89%80%E4%BB%A5%E5%BB%BA%E5%A4%8D%E5%90%88%E7%B4%A2%E5%BC%95%E6%97%B6%EF%BC%8C%E6%8A%8A%E6%9C%80%E5%B8%B8%E7%94%A8%E3%80%81%E9%80%89%E6%8B%A9%E6%80%A7%E6%9C%80%E9%AB%98%E7%9A%84%E5%88%97%E6%94%BE%E5%B7%A6%E8%BE%B9%EF%BC%8C%E8%8C%83%E5%9B%B4%E6%9D%A1%E4%BB%B6%E5%88%97%E6%94%BE%E5%8F%B3%E8%BE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">已经建了 CREATE INDEX idx ON users (city, name)，下面哪个判断是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%A4%8D%E5%90%88%E7%B4%A2%E5%BC%95%E6%8C%89%20(city%2C%20name)%20%E6%8E%92%E5%BA%8F%EF%BC%8C%E7%BC%BA%E4%BA%86%E6%9C%80%E5%B7%A6%E7%9A%84%20city%20%E5%B0%B1%E6%B2%A1%E6%B3%95%E7%9B%B4%E6%8E%A5%E5%AE%9A%E4%BD%8D%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">WHERE city = ? 能用上；WHERE name = ? 用不上，会退化成 SCAN</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%8C%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%E3%80%82%E6%9C%80%E5%B7%A6%E6%98%AF%20city%EF%BC%8C%E7%BC%BA%E6%9C%80%E5%B7%A6%E5%88%97%E6%89%8D%E7%94%A8%E4%B8%8D%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">WHERE name = ? 能用上；WHERE city = ? 用不上</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82SQLite%20%E4%B8%8D%E4%BC%9A%E4%B8%BA%E4%BA%86%E5%8D%95%E7%8B%AC%E6%9F%A5%20name%20%E8%80%8C%E9%87%8D%E6%8E%92%E7%B4%A2%E5%BC%95%EF%BC%9B%E8%A6%81%E4%B9%88%E6%94%B9%E6%9F%A5%E8%AF%A2%E5%8A%A0%E4%B8%8A%20city%EF%BC%8C%E8%A6%81%E4%B9%88%E5%8F%A6%E5%BB%BA%20(name)%20%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">C</span>
+        <span>两条都能用上，复合索引对两个列都生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82SQLite%20%E6%B2%A1%E6%9C%89%20FORCE%20INDEX%20%E8%BF%99%E7%A7%8D%E6%8F%90%E7%A4%BA%E8%AF%AD%E6%B3%95%EF%BC%8C%E8%83%BD%E5%90%A6%E7%94%A8%E7%B4%A2%E5%BC%95%E7%94%B1%E4%BC%98%E5%8C%96%E5%99%A8%E6%8C%89%E6%9D%A1%E4%BB%B6%E5%92%8C%E7%B4%A2%E5%BC%95%E7%BB%93%E6%9E%84%E5%86%B3%E5%AE%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>两条都用不上，必须先加 FORCE INDEX 才行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E6%8C%89%E6%97%B6%E9%97%B4%E6%8E%92%E5%BA%8F%3A%20%5B'SCAN%20events'%2C%20'USE%20TEMP%20B-TREE%20FOR%20ORDER%20BY'%5D%0A%E5%BB%BA%20created%20%E7%B4%A2%E5%BC%95%3A%20%5B'SCAN%20events%20USING%20COVERING%20INDEX%20idx_events_created'%5D" data-explain="%E6%B2%A1%E6%9C%89%E7%B4%A2%E5%BC%95%E6%97%B6%EF%BC%9A%E6%95%B4%E8%A1%A8%E6%89%AB%E4%B8%80%E9%81%8D%E6%8B%BF%E5%88%B0%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%86%8D%E7%94%A8%E4%B8%B4%E6%97%B6%20B%20%E6%A0%91%E6%8E%92%E5%BA%8F%EF%BC%88USE%20TEMP%20B-TREE%20FOR%20ORDER%20BY%EF%BC%89%EF%BC%8C5000%20%E8%A1%8C%E8%A6%81%E5%85%A8%E6%8E%92%E5%BA%8F%E3%80%82%E5%BB%BA%E4%BA%86%20created%20%E7%B4%A2%E5%BC%95%E5%90%8E%EF%BC%8C%E7%B4%A2%E5%BC%95%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E6%8C%89%20created%20%E6%8E%92%E5%A5%BD%E7%9A%84%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E9%A1%BA%E7%9D%80%E7%B4%A2%E5%BC%95%E4%BB%8E%E5%90%8E%E5%BE%80%E5%89%8D%E8%AF%BB%E5%A4%9F%2020%20%E6%9D%A1%E5%B0%B1%E5%81%9C%E2%80%94%E2%80%94%E8%AE%A1%E5%88%92%E5%8F%98%E6%88%90%20SCAN%20events%20USING%20COVERING%20INDEX%20idx_events_created%EF%BC%8C%E4%B8%B4%E6%97%B6%E6%8E%92%E5%BA%8F%E9%82%A3%E4%B8%80%E8%A1%8C%E6%B6%88%E5%A4%B1%E4%BA%86%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E4%BB%8D%E7%84%B6%E6%98%AF%20SCAN%EF%BC%88%E6%89%AB%E7%B4%A2%E5%BC%95%EF%BC%89%EF%BC%8C%E4%BD%86%E4%BB%A3%E4%BB%B7%E6%AF%94%E3%80%8C%E6%89%AB%E8%A1%A8%20%2B%20%E6%8E%92%E5%BA%8F%E3%80%8D%E4%BD%8E%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按时间取最近 20 条，建索引前后各是什么计划？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE events (id INTEGER PRIMARY KEY, user TEXT, kind TEXT, amount REAL, created TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO events (user, kind, amount, created) VALUES (?, ?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;user%d&quot;</span> % (i % <span class="num">200</span>), <span class="str">&quot;login&quot;</span> <span class="kw">if</span> i % <span class="num">3</span> <span class="kw">else</span> <span class="str">&quot;pay&quot;</span>, <span class="kw">float</span>(i % <span class="num">500</span>),
+                  <span class="str">&quot;2026-02-%02d 10:00:00&quot;</span> % (i % <span class="num">28</span> + <span class="num">1</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">5001</span>)])
+conn.<span class="kw">commit</span>()
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(<span class="str">&quot;按时间排序:&quot;</span>, plan(<span class="str">&quot;SELECT id, created FROM events ORDER BY created DESC LIMIT 20&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_events_created ON events (created)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;建 created 索引:&quot;</span>, plan(<span class="str">&quot;SELECT id, created FROM events ORDER BY created DESC LIMIT 20&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先看有没有 USE TEMP B-TREE FOR ORDER BY 这一行，再看 SCAN 后面跟的是什么。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>EXPLAIN：让数据库说出它打算怎么查</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, amount REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO orders (user_id, amount) VALUES (?, ?)&quot;</span>,
+                [(i % <span class="num">2000</span> + <span class="num">1</span>, <span class="kw">float</span>(i)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">5001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+join_sql = (<span class="str">&quot;SELECT u.name, o.amount FROM users u JOIN orders o ON o.user_id = u.id &quot;</span>
+            <span class="str">&quot;WHERE u.email = 'u7@lab.local'&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;orders 上没索引:&quot;</span>, plan(join_sql))
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_orders_user ON orders (user_id)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;orders 上建了索引:&quot;</span>, plan(join_sql))
+<span class="kw">print</span>(<span class="str">&quot;覆盖索引:&quot;</span>, plan(<span class="str">&quot;SELECT email FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;要多取一列:&quot;</span>, plan(<span class="str">&quot;SELECT email, city FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>orders 上没索引: ['SCAN o', 'SEARCH u USING INTEGER PRIMARY KEY (rowid=?)']
+orders 上建了索引: ['SEARCH u USING INDEX idx_users_email (email=?)', 'SEARCH o USING INDEX idx_orders_user (user_id=?)']
+覆盖索引: ['SEARCH users USING COVERING INDEX idx_users_email (email=?)']
+要多取一列: ['SEARCH users USING INDEX idx_users_email (email=?)']</code></div>
+  </div></div>
+  
+  <p class="prose">怀疑一条查询慢，别猜，问数据库。在 SQL 前面加 EXPLAIN QUERY PLAN，它会把「打算怎么执行」一行行打出来；这是本节最重要的一个工具，也是你验证索引有没有生效的唯一硬证据。注意 EXPLAIN 单独用（不带 QUERY PLAN）打的是虚拟机字节码，那是给内核调试看的，本课不碰。</p>
+    <p class="prose">常出现的词就几个，逐个记住：SCAN 表名 = 逐行扫这张表；SCAN 表名 USING INDEX 索引名 = 按索引顺序扫（常见于排序）；SCAN ... USING COVERING INDEX = 扫索引而且查询要的列全在索引里；SEARCH 表名 USING INDEX 索引名 (col=?) = 用索引定位；USING INTEGER PRIMARY KEY (rowid=?) = 走主键；USE TEMP B-TREE FOR ORDER BY = 排序没有索引可用，得临时搭结构。</p>
+    <p class="prose">计划文本会随 SQLite 版本微调（比如括号里的参数写法、行里用到的内部列），所以别逐字背字符串，看关键词判断。你自己动手时看到的字符串可能和这里差一两个字符，那是正常的。</p>
+    <p class="prose">JOIN 的计划特别好读：几行就有几张表被访问到。demo 里 orders.user_id 没索引时，计划是 ['SCAN o', 'SEARCH u USING INTEGER PRIMARY KEY (rowid=?)']——驱动循环里每取一条 orders，就去 users 上按主键找一次；给 orders.user_id 建索引后，两行都变成 SEARCH。JOIN ON 上的列缺索引，就是这种「外层扫、内层也扫」的双重代价。</p>
+    <p class="prose">覆盖索引（COVERING INDEX）值得单独说：当 SELECT 要的列全都在索引里，数据库扫索引就够了，不必回到表里取整行。demo 里 SELECT email 是覆盖索引，多要一个 city 就退回普通索引。但别为了追求「覆盖」把查询需要的字段砍掉——正确性永远优先于省那一步回表。</p>
+    <p class="prose">最后是完整闭环：怀疑慢 → EXPLAIN QUERY PLAN 看有没有 SCAN / TEMP B-TREE → 给 WHERE、JOIN ON、ORDER BY 的列建索引 → 再跑一次计划确认变成 SEARCH → 最后核对 SELECT 的结果和加索引前完全一致。少最后一步，就可能出现「变快了但答案错了」。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>EXPLAIN QUERY PLAN + SQL 打印执行计划；单独 EXPLAIN 是字节码，本课不看</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SCAN 是扫（表或索引），SEARCH 是用索引定位；USING 后面跟的是索引名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>COVERING INDEX 表示查询要的列都在索引里，省掉回表那一步</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>USE TEMP B-TREE FOR ORDER BY 说明排序靠临时结构，给排序列建索引能消掉它</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>JOIN 计划里 SCAN 的那张表往往就是缺索引的那张；计划文本随版本微调，看关键词</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%5B'SEARCH%20users%20USING%20COVERING%20INDEX%20idx_users_email%20(email%3D%3F)'%5D%0A%5B'SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)'%5D" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%8F%AA%E8%A6%81%20email%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%E7%B4%A2%E5%BC%95%E9%87%8C%E5%AD%98%E7%9A%84%E5%88%97%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%B5%B0%E8%A6%86%E7%9B%96%E7%B4%A2%E5%BC%95%EF%BC%88COVERING%20INDEX%EF%BC%89%EF%BC%8C%E6%89%AB%E7%B4%A2%E5%BC%95%E5%B0%B1%E8%83%BD%E6%8B%BF%E5%88%B0%E7%BB%93%E6%9E%9C%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%A4%9A%E8%A6%81%E4%BA%86%20city%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E6%B2%A1%E6%9C%89%20city%EF%BC%8C%E5%AE%9A%E4%BD%8D%E4%B9%8B%E5%90%8E%E8%BF%98%E5%BE%97%E5%9B%9E%E8%A1%A8%E5%8F%96%E8%BF%99%E4%B8%80%E5%88%97%EF%BC%8C%E6%89%80%E4%BB%A5%20COVERING%20%E4%B8%8D%E8%A7%81%E4%BA%86%EF%BC%8C%E5%8F%98%E5%9B%9E%E6%99%AE%E9%80%9A%E7%B4%A2%E5%BC%95%E6%9F%A5%E6%89%BE%E3%80%82%E4%B8%A4%E6%9D%A1%E9%83%BD%E6%98%AF%20SEARCH%EF%BC%8C%E5%B7%AE%E5%88%AB%E5%9C%A8%E9%82%A3%E4%B8%80%E6%AD%A5%E5%9B%9E%E8%A1%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只取索引里的列 vs 多取一列，计划有什么区别？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT email FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT email, city FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行多了 COVERING 这个词，说明不必回表。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%97%A5%E5%B8%B8%E6%8E%92%E6%9F%A5%E6%85%A2%E6%9F%A5%E8%AF%A2%EF%BC%8C%E7%9C%8B%20EXPLAIN%20QUERY%20PLAN%20%E5%B0%B1%E5%A4%9F%E4%BA%86%EF%BC%9A%E5%AE%83%E4%BC%9A%E5%91%8A%E8%AF%89%E4%BD%A0%E5%93%AA%E5%BC%A0%E8%A1%A8%E8%A2%AB%20SCAN%E3%80%81%E7%94%A8%E4%BA%86%E5%93%AA%E4%B8%AA%E7%B4%A2%E5%BC%95%E3%80%81%E8%A6%81%E4%B8%8D%E8%A6%81%E4%B8%B4%E6%97%B6%E6%8E%92%E5%BA%8F%E3%80%82EXPLAIN%20%E7%9A%84%E5%AD%97%E8%8A%82%E7%A0%81%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%B1%82%E6%AC%A1%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E6%9C%AC%E8%AF%BE%E4%B8%8D%E8%A6%81%E6%B1%82%E8%AF%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">EXPLAIN 和 EXPLAIN QUERY PLAN 的区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%89%8D%E8%80%85%E6%98%AF%E3%80%8C%E6%89%93%E7%AE%97%E6%80%8E%E4%B9%88%E6%9F%A5%E3%80%8D%EF%BC%8C%E5%90%8E%E8%80%85%E6%98%AF%E5%AE%9E%E7%8E%B0%E5%B1%82%E9%9D%A2%E7%9A%84%E6%8C%87%E4%BB%A4%E5%BA%8F%E5%88%97%EF%BC%8C%E8%B0%83%E8%AF%95%E5%86%85%E6%A0%B8%E6%97%B6%E6%89%8D%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>EXPLAIN QUERY PLAN 给的是执行策略（扫表还是走索引），EXPLAIN 给的是虚拟机字节码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BE%93%E5%87%BA%E5%86%85%E5%AE%B9%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%9A%E4%B8%80%E4%B8%AA%E6%98%AF%E7%AD%96%E7%95%A5%E6%91%98%E8%A6%81%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%98%AF%E6%8C%87%E4%BB%A4%E6%B8%85%E5%8D%95%E3%80%82">
+        <span class="k">B</span>
+        <span>两者完全一样，只是后者写法更啰嗦</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E4%B8%8D%E7%BB%99%E8%80%97%E6%97%B6%EF%BC%9B%E8%A6%81%E7%9C%8B%E8%80%97%E6%97%B6%E5%BE%97%E8%87%AA%E5%B7%B1%E8%AE%A1%E6%97%B6%E6%88%96%E7%94%A8%20.timer%EF%BC%88sqlite3%20%E5%91%BD%E4%BB%A4%E8%A1%8C%E5%B7%A5%E5%85%B7%EF%BC%89%E3%80%82">
+        <span class="k">C</span>
+        <span>EXPLAIN 会给真实耗时，QUERY PLAN 不给</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E5%8F%AA%E8%BE%93%E5%87%BA%E8%AE%A1%E5%88%92%EF%BC%8C%E4%B8%8D%E8%BF%94%E5%9B%9E%E4%B8%9A%E5%8A%A1%E7%BB%93%E6%9E%9C%EF%BC%9B%E7%9C%9F%E6%AD%A3%E6%89%A7%E8%A1%8C%E6%98%AF%E6%8A%8A%E5%89%8D%E7%BC%80%E5%8E%BB%E6%8E%89%E3%80%82">
+        <span class="k">D</span>
+        <span>只有 EXPLAIN QUERY PLAN 会真的执行查询</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22PLAN%22%2C%22plan%22%2C%22Plan%22%5D" data-explain="%E8%A1%A5%E6%88%90%20EXPLAIN%20QUERY%20PLAN%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%BE%93%E5%87%BA%E6%98%AF%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)'%5D%E2%80%94%E2%80%94%E4%B8%89%E8%A1%8C%E7%BB%93%E6%9E%9C%E9%87%8C%E5%8F%AA%E7%9C%8B%E7%AC%AC%204%20%E5%88%97%EF%BC%88%E4%B8%8B%E6%A0%87%203%EF%BC%89%EF%BC%8C%E9%82%A3%E6%98%AF%E4%BA%BA%E8%83%BD%E8%AF%BB%E7%9A%84%E9%82%A3%E5%8F%A5%E8%AE%A1%E5%88%92%E3%80%82%E8%BF%99%E4%B8%89%E4%B8%AA%E8%AF%8D%E6%98%AF%E5%9B%BA%E5%AE%9A%E6%90%AD%E9%85%8D%EF%BC%8C%E5%B0%91%E4%B8%80%E4%B8%AA%E5%B0%B1%E6%8A%A5%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%8C%E6%AF%94%E5%A6%82%E6%8B%BC%E6%88%90%20EXPLAIN%20QUERYSELECT%20%E4%BC%9A%E5%BE%97%E5%88%B0%20near%20%22QUERYSELECT%22%3A%20syntax%20error%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E6%8F%90%EF%BC%9AEXPLAIN%20QUERY%20PLAN%20%E4%B9%9F%E8%83%BD%E5%B8%A6%E5%8F%82%E6%95%B0%EF%BC%8C%E6%8A%8A%E5%80%BC%E6%94%BE%E8%BF%9B%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8F%82%E6%95%B0%E5%8D%B3%E5%8F%AF%EF%BC%8C%E8%AE%A1%E5%88%92%E9%87%8C%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%88%90%20(email%3D%3F)%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补上让数据库输出执行计划的两个词，使打印结果是 SEARCH 那一行。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY ____ SELECT id, name FROM users WHERE email = ?&quot;</span>, (<span class="str">&quot;u7@lab.local&quot;</span>,))
+<span class="kw">print</span>([row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>EXPLAIN QUERY 后面还差一个四个字母的词：plan。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%94%99%E5%9C%A8%E6%8B%BC%E6%8E%A5%E6%97%B6%E6%BC%8F%E4%BA%86%E7%A9%BA%E6%A0%BC%EF%BC%9A%22EXPLAIN%20QUERY%20PLAN%22%20%2B%20%22SELECT%20...%22%20%E4%BC%9A%E7%B2%98%E6%88%90%20EXPLAIN%20QUERY%20PLANSELECT%20...%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E6%8A%8A%20PLANSELECT%20%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E8%AF%8D%EF%BC%8C%E6%8A%A5%20near%20%22PLANSELECT%22%3A%20syntax%20error%E3%80%82%E8%A1%A5%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%E5%B0%B1%E6%AD%A3%E5%B8%B8%E4%BA%86%EF%BC%8C%E8%BE%93%E5%87%BA%E6%98%AF%20%5B'SEARCH%20users%20USING%20INTEGER%20PRIMARY%20KEY%20(rowid%3D%3F)'%5D%EF%BC%8C%E5%9B%A0%E4%B8%BA%20id%20%E6%98%AF%20INTEGER%20PRIMARY%20KEY%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个 plan() 函数一调用就语法错误。改成能打印出 ['SEARCH users USING INTEGER PRIMARY KEY (rowid=?)'] 的写法。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name) VALUES (?)&quot;</span>, [(<span class="str">&quot;u1&quot;</span>,), (<span class="str">&quot;u2&quot;</span>,)])
+conn.<span class="kw">commit</span>()
+sql = <span class="str">&quot;SELECT name FROM users WHERE id = ?&quot;</span>
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN&quot;</span> + sql, (<span class="num">1</span>,))
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(sql))
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name) VALUES (?)&quot;</span>, [(<span class="str">&quot;u1&quot;</span>,), (<span class="str">&quot;u2&quot;</span>,)])
+conn.<span class="kw">commit</span>()
+sql = <span class="str">&quot;SELECT name FROM users WHERE id = ?&quot;</span>
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql, (<span class="num">1</span>,))
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(sql))
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%8F%AA%E5%8F%96%20id%3A%20%5B'SCAN%20u'%2C%20'SEARCH%20o%20USING%20COVERING%20INDEX%20idx_orders_user%20(user_id%3D%3F)'%5D%0A%E8%BF%98%E8%A6%81%20amount%3A%20%5B'SCAN%20u'%2C%20'SEARCH%20o%20USING%20INDEX%20idx_orders_user%20(user_id%3D%3F)'%5D" data-explain="%E5%A4%96%E5%B1%82%20users%20%E8%A6%81%E6%8C%89%20name%20%E8%BF%87%E6%BB%A4%EF%BC%8C%E5%8F%AF%20name%20%E4%B8%8A%E6%B2%A1%E6%9C%89%E7%B4%A2%E5%BC%95%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E8%83%BD%20SCAN%20u%EF%BC%9B%E5%86%85%E5%B1%82%20orders%20%E6%9C%89%20idx_orders_user%EF%BC%8C%E6%8C%89%20user_id%20%E5%AE%9A%E4%BD%8D%EF%BC%8C%E6%98%AF%20SEARCH%E3%80%82%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%8F%AA%E8%A6%81%20o.id%EF%BC%88rowid%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E5%A4%A9%E7%84%B6%E5%B8%A6%E7%9D%80%EF%BC%89%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%A6%86%E7%9B%96%E7%B4%A2%E5%BC%95%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%A4%9A%E8%A6%81%20amount%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E6%B2%A1%E6%9C%89%EF%BC%8C%E9%80%80%E5%9B%9E%E6%99%AE%E9%80%9A%E7%B4%A2%E5%BC%95%20%2B%20%E5%9B%9E%E8%A1%A8%E3%80%82%E6%83%B3%E5%86%8D%E5%BF%AB%E4%B8%80%E6%AD%A5%EF%BC%8C%E5%8F%AF%E4%BB%A5%E7%BB%99%20users(name)%20%E4%B9%9F%E5%BB%BA%E7%B4%A2%E5%BC%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">JOIN 里 orders 侧的索引还在，但查询多要了一列。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER, amount REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO orders (user_id, amount) VALUES (?, ?)&quot;</span>,
+                [(i % <span class="num">2000</span> + <span class="num">1</span>, <span class="kw">float</span>(i)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">501</span>)])
+conn.<span class="kw">commit</span>()
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_orders_user ON orders (user_id)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;只取 id:&quot;</span>, plan(<span class="str">&quot;SELECT o.id FROM orders o JOIN users u ON u.id = o.user_id WHERE u.name = 'u42'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;还要 amount:&quot;</span>, plan(<span class="str">&quot;SELECT o.id, o.amount FROM orders o JOIN users u &quot;</span>
+                           <span class="str">&quot;ON u.id = o.user_id WHERE u.name = 'u42'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先看外层那张表为什么是 SCAN：WHERE 用的是 u.name，users 上没有 name 索引。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="SCAN%20%E6%98%AF%E4%BF%A1%E6%81%AF%E4%B8%8D%E6%98%AF%E7%BD%AA%E5%90%8D%E3%80%82%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E8%BF%98%E6%98%AF%E9%82%A3%E4%B8%89%E6%9D%A1%EF%BC%9A%E8%A1%A8%E5%A4%9A%E5%A4%A7%E3%80%81%E6%9D%A1%E4%BB%B6%E8%BF%87%E6%BB%A4%E6%8E%89%E5%A4%9A%E5%B0%91%E8%A1%8C%E3%80%81%E8%BF%99%E6%9D%A1%E6%9F%A5%E8%AF%A2%E8%B7%91%E5%A4%9A%E9%A2%91%E7%B9%81%E3%80%82%E4%B8%89%E6%9D%A1%E9%83%BD%E6%8C%87%E5%90%91%E3%80%8C%E5%80%BC%E5%BE%97%E3%80%8D%EF%BC%8C%E5%86%8D%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%9B%E5%BB%BA%E5%AE%8C%E5%86%8D%E7%94%A8%20EXPLAIN%20QUERY%20PLAN%20%E5%A4%8D%E6%9F%A5%E7%9C%8B%E6%98%AF%E5%90%A6%E5%8F%98%E6%88%90%20SEARCH%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">计划里出现 SCAN，下面哪个反应是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%B0%8F%E8%A1%A8%E6%88%96%E8%BF%94%E5%9B%9E%E5%A4%A7%E9%83%A8%E5%88%86%E8%A1%8C%E7%9A%84%E6%9F%A5%E8%AF%A2%EF%BC%8CSCAN%20%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%AF%94%E8%B5%B0%E7%B4%A2%E5%BC%95%E6%9B%B4%E5%BF%AB%EF%BC%8C%E5%88%AB%E4%B8%80%E5%88%80%E5%88%87%E3%80%82">
+        <span class="k">A</span>
+        <span>先看表有多大、过滤后剩多少行、这条查询频率多高，再决定要不要建索引</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BB%99%E4%BD%8E%E9%80%89%E6%8B%A9%E6%80%A7%E5%88%97%E6%88%96%E5%B0%8F%E8%A1%A8%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%AE%A9%E5%86%99%E5%85%A5%E5%8F%98%E6%85%A2%E5%8F%88%E5%87%A0%E4%B9%8E%E4%B8%8D%E6%8F%90%E9%80%9F%E3%80%82">
+        <span class="k">B</span>
+        <span>只要看到 SCAN 就必须立刻建索引</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82SCAN%20%E5%8F%AA%E6%98%AF%E8%AE%BF%E9%97%AE%E6%96%B9%E5%BC%8F%EF%BC%8C%E8%B7%9F%E8%AF%AD%E6%B3%95%E5%AF%B9%E9%94%99%E3%80%81%E8%A6%81%E4%B8%8D%E8%A6%81%20JOIN%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>SCAN 说明 SQL 写错了，必须改写成 JOIN</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%B4%A2%E5%BC%95%E6%8D%9F%E5%9D%8F%E4%BC%9A%E6%8A%A5%20malformed%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E9%94%99%E8%AF%AF%EF%BC%9BSCAN%20%E5%8F%AA%E6%98%AF%E3%80%8C%E6%B2%A1%E7%94%A8%E4%B8%8A%E7%B4%A2%E5%BC%95%E3%80%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>SCAN 一定是索引坏了，删掉重建就好</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%8F%AA%E6%8C%89%E5%9F%8E%E5%B8%82%E8%BF%87%E6%BB%A4%3A%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_city%20(city%3D%3F)'%5D%0A%E5%9F%8E%E5%B8%82%E5%8A%A0%E9%82%AE%E7%AE%B1%3A%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_city%20(city%3D%3F)'%5D" data-explain="%E4%B8%A4%E8%A1%8C%E8%AE%A1%E5%88%92%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%EF%BC%8C%E9%83%BD%E9%80%89%E4%BA%86%20idx_users_city%E3%80%82%E5%8E%9F%E5%9B%A0%E6%98%AF%20SQLite%20%E5%AF%B9%E4%B8%80%E5%BC%A0%E8%A1%A8%E7%9A%84%E6%AF%8F%E5%B1%82%E5%BE%AA%E7%8E%AF%E9%80%9A%E5%B8%B8%E5%8F%AA%E7%94%A8%E4%B8%80%E4%B8%AA%E7%B4%A2%E5%BC%95%EF%BC%9A%E5%AE%83%E6%8C%91%E4%BA%86%20city%20%E8%BF%99%E4%B8%AA%E7%B4%A2%E5%BC%95%E5%AE%9A%E4%BD%8D%EF%BC%8C%E7%84%B6%E5%90%8E%E5%9C%A8%E5%8F%96%E5%88%B0%E7%9A%84%E8%A1%8C%E4%B8%8A%E5%86%8D%E6%A0%B8%E5%AF%B9%20email%20%E6%9D%A1%E4%BB%B6%EF%BC%88%E5%9B%9E%E8%A1%A8%E8%BF%87%E6%BB%A4%EF%BC%89%E3%80%82%E6%83%B3%E8%AE%A9%E4%B8%A4%E5%88%97%E9%83%BD%E5%90%83%E5%88%B0%E7%B4%A2%E5%BC%95%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%BB%BA%E5%A4%8D%E5%90%88%E7%B4%A2%E5%BC%95%20(city%2C%20email)%EF%BC%8C%E8%AE%A9%E4%B8%80%E6%9D%A1%E7%B4%A2%E5%BC%95%E5%90%8C%E6%97%B6%E8%A6%86%E7%9B%96%E4%B8%A4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两个索引都在，优化器会怎么选？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city ON users (city)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;只按城市过滤:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE city = 'city3'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;城市加邮箱:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE city = 'city3' AND email = 'u7@lab.local'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一条查询对一个表通常只用得上一个索引；第二行里没有出现 email 索引。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%5B('u1'%2C%202)%2C%20('u2'%2C%201)%5D%0A%5B'SEARCH%20events%20USING%20INDEX%20idx_events_user%20(user%3D%3F)'%5D" data-explain="%E8%A7%86%E5%9B%BE%20user_events%20%E6%8C%89%20user%20%E7%BB%9F%E8%AE%A1%E6%9D%A1%E6%95%B0%EF%BC%9Au1%20%E6%9C%89%20login%20%E5%92%8C%20pay%20%E4%B8%A4%E6%9D%A1%E3%80%81u2%20%E4%B8%80%E6%9D%A1%EF%BC%8CORDER%20BY%20user%20%E8%AE%A9%20u1%20%E5%9C%A8%E5%89%8D%E3%80%82%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%9F%A5%E7%9A%84%E6%98%AF%E5%BA%95%E8%A1%A8%20events%EF%BC%8CWHERE%20user%20%3D%20%3F%20%E4%B8%8A%E6%9C%89%20idx_events_user%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%20SEARCH%20...%20USING%20INDEX%20idx_events_user%E3%80%82%E8%BF%99%E8%AF%B4%E6%98%8E%EF%BC%9A%E8%A7%86%E5%9B%BE%E8%B4%9F%E8%B4%A3%E3%80%8C%E7%AE%97%E4%BB%80%E4%B9%88%E3%80%8D%EF%BC%8C%E7%B4%A2%E5%BC%95%E8%B4%9F%E8%B4%A3%E3%80%8C%E6%80%8E%E4%B9%88%E6%89%BE%E3%80%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E6%98%AF%E4%B8%A4%E6%9D%A1%E7%8B%AC%E7%AB%8B%E7%9A%84%E8%B7%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">视图和索引一起用，打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE events (id INTEGER PRIMARY KEY, user TEXT, kind TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO events (user, kind) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;u1&quot;</span>, <span class="str">&quot;login&quot;</span>), (<span class="str">&quot;u1&quot;</span>, <span class="str">&quot;pay&quot;</span>), (<span class="str">&quot;u2&quot;</span>, <span class="str">&quot;login&quot;</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_events_user ON events (user)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW user_events AS SELECT user, COUNT(*) AS n FROM events GROUP BY user&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user, n FROM user_events ORDER BY user&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN SELECT id, kind FROM events WHERE user = ?&quot;</span>, (<span class="str">&quot;u1&quot;</span>,))
+<span class="kw">print</span>([row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行是视图按 user 分组计数；第二行是底表上按 user 查的计划。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%A7%86%E5%9B%BE%20%3D%20%E5%AD%98%E8%B5%B7%E6%9D%A5%E7%9A%84%20SELECT%EF%BC%9B%E7%B4%A2%E5%BC%95%20%3D%20%E6%8E%92%E5%A5%BD%E5%BA%8F%E7%9A%84%E3%80%8C%E5%80%BC%20%E2%86%92%20%E8%A1%8C%E4%BD%8D%E7%BD%AE%E3%80%8D%E3%80%82%E5%89%8D%E8%80%85%E8%A7%A3%E5%86%B3%E5%A4%8D%E7%94%A8%EF%BC%8C%E5%90%8E%E8%80%85%E8%A7%A3%E5%86%B3%E9%80%9F%E5%BA%A6%EF%BC%8C%E6%B7%B7%E8%B5%B7%E6%9D%A5%E5%B0%B1%E4%BC%9A%E5%81%9A%E5%87%BA%E3%80%8C%E7%BB%99%E8%A7%86%E5%9B%BE%E5%BB%BA%E7%B4%A2%E5%BC%95%E3%80%8D%E8%BF%99%E7%A7%8D%E6%97%A0%E6%95%88%E6%93%8D%E4%BD%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">以下关于视图和索引的说法，哪一条对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%B8%80%E5%8F%A5%E8%AF%9D%E5%88%86%E6%B8%85%E4%B8%A4%E8%80%85%EF%BC%9A%E4%B8%80%E4%B8%AA%E6%98%AF%E6%9F%A5%E8%AF%A2%E7%9A%84%E5%88%AB%E5%90%8D%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%98%AF%E5%AD%98%E5%82%A8%E7%9A%84%E6%8D%B7%E5%BE%84%E3%80%82">
+        <span class="k">A</span>
+        <span>视图存 SQL（不存数据），索引存排好序的列值与行位置</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E4%B8%8D%E6%94%B9%E5%8F%98%E8%AE%BF%E9%97%AE%E8%B7%AF%E5%BE%84%EF%BC%9B%E7%B4%A2%E5%BC%95%E6%89%8D%E6%94%B9%E5%8F%98%E3%80%8C%E6%80%8E%E4%B9%88%E6%89%BE%E3%80%8D%E3%80%82%E6%9F%A5%E8%A7%86%E5%9B%BE%E6%85%A2%E5%BE%80%E5%BE%80%E6%98%AF%E5%BA%95%E8%A1%A8%E7%BC%BA%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">B</span>
+        <span>视图和索引都能加速查询，所以作用相同</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E5%8F%AA%E6%98%AF%E6%8A%8A%20SELECT%20%E5%AD%98%E8%B5%B7%E6%9D%A5%EF%BC%8C%E5%B1%95%E5%BC%80%E5%90%8E%E7%85%A7%E6%A0%B7%E7%94%A8%E5%BA%95%E8%A1%A8%E7%9A%84%E7%B4%A2%E5%BC%95%E3%80%82">
+        <span class="k">C</span>
+        <span>建了视图以后，底表的索引就自动失效了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%B4%A2%E5%BC%95%E4%B8%8D%E8%83%BD%20SELECT%EF%BC%8C%E5%AE%83%E6%98%AF%E5%AD%98%E5%82%A8%E7%BB%93%E6%9E%84%EF%BC%9B%E8%A6%81%E7%9C%8B%E5%AE%83%E7%94%A8%20PRAGMA%20index_list%20%2F%20index_info%E3%80%82">
+        <span class="k">D</span>
+        <span>索引也能像视图一样用 SELECT 语句查出来</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22INDEX%22%2C%22index%22%2C%22Index%22%5D" data-explain="%E8%A1%A5%E6%88%90%20DROP%20INDEX%20idx_users_email%20%E4%B9%8B%E5%90%8E%EF%BC%8Csqlite_master%20%E9%87%8C%E6%9F%A5%E4%B8%8D%E5%88%B0%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E4%BA%86%EF%BC%8C%E6%89%93%E5%8D%B0%E3%80%8C%E8%BF%98%E5%89%A9%E5%87%A0%E4%B8%AA%3A%200%E3%80%8D%E3%80%82%E5%88%A0%E7%B4%A2%E5%BC%95%E4%B8%8D%E5%BD%B1%E5%93%8D%E8%A1%A8%E9%87%8C%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%BB%A5%E5%90%8E%E5%86%8D%E6%9F%A5%20email%20%E5%B0%B1%E6%B2%A1%E6%8D%B7%E5%BE%84%E4%BA%86%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E3%80%8C%E5%BB%BA%E4%B9%8B%E5%89%8D%E6%83%B3%E6%B8%85%E6%A5%9A%E3%80%81%E5%BB%BA%E4%B9%8B%E5%90%8E%E8%AE%B0%E5%BE%97%E6%B8%85%E7%90%86%E3%80%8D%E6%98%AF%E9%85%8D%E5%A5%97%E7%9A%84%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把不再需要的索引删掉，补上空缺的关键字（删完还剩 0 个）。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;DROP ____ idx_users_email&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_users_email'&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;还剩几个:&quot;</span>, cur.fetchone()[<span class="num">0</span>])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>DROP TABLE 删表，DROP VIEW 删视图，删索引就是 drop 加索引这个词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%97%AE%E9%A2%98%E5%87%BA%E5%9C%A8%20upper(city)%EF%BC%9A%E7%B4%A2%E5%BC%95%E9%87%8C%E5%AD%98%E7%9A%84%E6%98%AF%20city%20%E7%9A%84%E5%8E%9F%E5%80%BC%EF%BC%8C%E5%87%BD%E6%95%B0%E4%B8%80%E5%8C%85%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%B0%B1%E6%B2%A1%E6%B3%95%E7%94%A8%E7%B4%A2%E5%BC%95%E9%87%8C%E7%9A%84%E9%A1%BA%E5%BA%8F%E5%8E%BB%E5%AE%9A%E4%BD%8D%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%80%90%E8%A1%8C%E7%AE%97%E5%86%8D%E6%AF%94%EF%BC%8C%E9%80%80%E5%8C%96%E6%88%90%20SCAN%20users%E3%80%82%E6%94%B9%E6%88%90%20WHERE%20city%20%3D%20'city3'%20%E4%B9%8B%E5%90%8E%E8%AE%A1%E5%88%92%E5%8F%98%E6%88%90%20SEARCH%20users%20USING%20INDEX%20idx_users_city%20(city%3D%3F)%E3%80%82%E5%A6%82%E6%9E%9C%E7%A1%AE%E5%AE%9E%E8%A6%81%E4%B8%8D%E5%8C%BA%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%E5%9C%B0%E6%9F%A5%EF%BC%8C%E5%B0%B1%E5%BB%BA%E8%A1%A8%E8%BE%BE%E5%BC%8F%E7%B4%A2%E5%BC%95%20CREATE%20INDEX%20...%20ON%20users%20(upper(city))%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条查询想查 city3，索引建在 city 上，但计划里却是 SCAN。把它改成能走索引的写法。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city ON users (city)&quot;</span>)
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, name FROM users WHERE upper(city) = 'CITY3'&quot;</span>))
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city ON users (city)&quot;</span>)
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, name FROM users WHERE city = 'city3'&quot;</span>))
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%87%BD%E6%95%B0%E5%8C%85%E4%BD%8F%E5%88%97%3A%20%5B'SCAN%20users'%5D%0A%E8%8C%83%E5%9B%B4%E6%AF%94%E8%BE%83%3A%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3E%3F)'%5D" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%20WHERE%20length(email)%20%3E%2012%20%E5%AF%B9%E7%9D%80%E6%AF%8F%E4%B8%80%E8%A1%8C%E7%AE%97%E5%87%BD%E6%95%B0%E5%80%BC%EF%BC%8C%E7%B4%A2%E5%BC%95%E9%87%8C%E6%B2%A1%E6%9C%89%20length(email)%20%E7%9A%84%E6%8E%92%E5%BA%8F%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%8F%AA%E8%83%BD%20SCAN%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E7%94%A8%20email%20%E7%9A%84%E5%8E%9F%E5%80%BC%E5%81%9A%E8%8C%83%E5%9B%B4%E6%AF%94%E8%BE%83%EF%BC%8C%E7%B4%A2%E5%BC%95%E6%9C%89%E5%BA%8F%EF%BC%8C%E8%8C%83%E5%9B%B4%E6%9D%A1%E4%BB%B6%E4%B9%9F%E8%83%BD%E7%94%A8%E2%80%94%E2%80%94%E8%AE%A1%E5%88%92%E9%87%8C%E6%98%AF%20(email%3E%3F)%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%8C%83%E5%9B%B4%E6%9F%A5%E8%AF%A2%E7%85%A7%E6%A0%B7%E8%83%BD%E8%B5%B0%E7%B4%A2%E5%BC%95%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E6%9C%89%E7%AD%89%E5%80%BC%E6%89%8D%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两种写法，一种让索引失效、一种没失效。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;函数包住列:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE length(email) &gt; 12&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;范围比较:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email &gt; 'u9@lab.local'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>length(email) 是函数；email &gt; 'u9@lab.local' 是拿原值做范围比较。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B'SCAN%20orders'%5D" data-explain="%E6%9F%A5%E8%A7%86%E5%9B%BE%E6%97%B6%E6%95%B0%E6%8D%AE%E5%BA%93%E6%8A%8A%E5%AE%9A%E4%B9%89%E5%B1%95%E5%BC%80%E6%88%90%20SELECT%20user%2C%20amount%20FROM%20orders%20WHERE%20status%20%3D%20'paid'%20AND%20amount%20%3E%3D%20100%EF%BC%8Corders%20%E4%B8%8A%E6%B2%A1%E6%9C%89%E7%9B%B8%E5%85%B3%E7%B4%A2%E5%BC%95%EF%BC%8C%E6%89%80%E4%BB%A5%E8%AE%A1%E5%88%92%E6%98%AF%20SCAN%20orders%E3%80%82%E7%9C%8B%E8%A7%86%E5%9B%BE%E6%85%A2%E4%B8%8D%E6%85%A2%EF%BC%8C%E5%B0%B1%E7%9C%8B%E8%BF%99%E4%B8%AA%E5%B1%95%E5%BC%80%E5%90%8E%E7%9A%84%E8%AE%A1%E5%88%92%E2%80%94%E2%80%94%E7%B4%A2%E5%BC%95%E8%A6%81%E5%BB%BA%E5%9C%A8%20orders%20%E4%B8%8A%EF%BC%8C%E8%A7%86%E5%9B%BE%E6%9C%AC%E8%BA%AB%E4%BB%80%E4%B9%88%E9%83%BD%E5%81%9A%E4%B8%8D%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对视图执行 EXPLAIN QUERY PLAN，会打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, user TEXT, amount REAL, status TEXT)&quot;</span>)
+cur.executemany(
+    <span class="str">&quot;INSERT INTO orders (user, amount, status) VALUES (?, ?, ?)&quot;</span>,
+    [(<span class="str">&quot;alice&quot;</span>, <span class="num">120.0</span>, <span class="str">&quot;paid&quot;</span>), (<span class="str">&quot;bob&quot;</span>, <span class="num">30.0</span>, <span class="str">&quot;unpaid&quot;</span>), (<span class="str">&quot;carol&quot;</span>, <span class="num">260.0</span>, <span class="str">&quot;paid&quot;</span>)],
+)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW big_paid AS SELECT user, amount FROM orders WHERE status = 'paid' AND amount &gt;= 100&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN SELECT user, amount FROM big_paid&quot;</span>)
+<span class="kw">print</span>([row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>视图会被展开成它定义里的那条 SELECT，计划反映的是底表。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9C%8B%E5%88%B0%20USE%20TEMP%20B-TREE%20FOR%20ORDER%20BY%EF%BC%8C%E8%AF%B4%E6%98%8E%E3%80%8C%E6%8E%92%E5%BA%8F%E6%B2%A1%E6%9C%89%E7%B4%A2%E5%BC%95%E5%8F%AF%E7%94%A8%E3%80%8D%E3%80%82%E8%A7%A3%E6%B3%95%E5%8F%AA%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%EF%BC%9A%E7%BB%99%E6%8E%92%E5%BA%8F%E5%88%97%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E6%88%96%E8%80%85%E8%AE%A9%E6%8E%92%E5%BA%8F%E5%9C%A8%E5%BA%94%E7%94%A8%E5%B1%82%E5%81%9A%EF%BC%88%E6%95%B0%E6%8D%AE%E9%87%8F%E5%B0%8F%E6%97%B6%EF%BC%89%E3%80%82%E5%8C%85%E8%A7%86%E5%9B%BE%E3%80%81%E5%8A%A0%20LIMIT%E3%80%81%E5%B0%91%E5%8F%96%E5%88%97%E9%83%BD%E6%B2%BB%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%80%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一条查询的计划是 ['SCAN events', 'USE TEMP B-TREE FOR ORDER BY']，最有效的下一步是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82TEMP%20B-TREE%20%E8%AF%B4%E6%98%8E%E6%8E%92%E5%BA%8F%E9%9D%A0%E4%B8%B4%E6%97%B6%E7%BB%93%E6%9E%84%EF%BC%8C%E6%8E%92%E5%BA%8F%E5%88%97%E6%9C%89%E7%B4%A2%E5%BC%95%E5%B0%B1%E8%83%BD%E9%A1%BA%E7%9D%80%E7%B4%A2%E5%BC%95%E8%AF%BB%EF%BC%8C%E7%9C%81%E6%8E%89%E6%95%B4%E8%A1%A8%E6%8E%92%E5%BA%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>给 ORDER BY 用到的列建索引，再复查计划里这一行是否消失</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B0%91%E5%8F%96%E5%88%97%E8%83%BD%E5%B0%91%E4%BC%A0%E6%95%B0%E6%8D%AE%EF%BC%8C%E4%BD%86%E6%8E%92%E5%BA%8F%E4%BB%8D%E7%84%B6%E8%A6%81%E5%81%9A%EF%BC%8CTEMP%20B-TREE%20%E4%B8%8D%E4%BC%9A%E5%9B%A0%E6%AD%A4%E6%B6%88%E5%A4%B1%E3%80%82">
+        <span class="k">B</span>
+        <span>把 SELECT * 改成 SELECT 具体列，排序就会变快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82LIMIT%20%E5%8F%AA%E6%98%AF%E5%B0%91%E8%BF%94%E5%9B%9E%E5%87%A0%E8%A1%8C%EF%BC%8C%E6%8E%92%E5%BA%8F%E4%BB%8D%E8%A6%81%E5%A4%84%E7%90%86%E5%85%A8%E9%83%A8%E5%80%99%E9%80%89%E8%A1%8C%EF%BC%9B%E8%80%8C%E4%B8%94%E5%8F%AF%E8%83%BD%E6%94%B9%E5%8F%98%E4%B8%9A%E5%8A%A1%E5%90%AB%E4%B9%89%E3%80%82">
+        <span class="k">C</span>
+        <span>加一个 LIMIT 100，问题就解决了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%86%E5%9B%BE%E4%B8%8D%E5%AD%98%E7%BB%93%E6%9E%9C%EF%BC%8C%E6%AF%8F%E6%AC%A1%E6%9F%A5%E8%BF%98%E6%98%AF%E5%B1%95%E5%BC%80%E6%89%A7%E8%A1%8C%EF%BC%8C%E8%AE%A1%E5%88%92%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>把这条查询包成视图，以后就快了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B'SEARCH%20users%20USING%20INDEX%20idx_users_city_name%20(city%3D%3F)'%5D%0A%5B'SCAN%20users'%5D" data-explain="%E5%8F%AA%E6%9F%A5%20city%20%E6%97%B6%EF%BC%8C%E6%9C%80%E5%B7%A6%E5%88%97%E5%9C%A8%E6%89%8B%EF%BC%8C%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E5%9C%A8%E7%B4%A2%E5%BC%95%E9%87%8C%E5%AE%9A%E4%BD%8D%EF%BC%8C%E8%AE%A1%E5%88%92%E6%98%AF%20SEARCH%20...%20(city%3D%3F)%E3%80%82%E5%8F%AA%E6%9F%A5%20name%20%E6%97%B6%EF%BC%8C%E7%B4%A2%E5%BC%95%E6%8C%89%20city%20%E4%BC%98%E5%85%88%E6%8E%92%E5%BA%8F%EF%BC%8Cname%20%E5%9C%A8%E6%AF%8F%E7%BB%84%E5%86%85%E9%83%A8%E6%89%8D%E6%9C%89%E5%BA%8F%EF%BC%8C%E6%B2%A1%E6%B3%95%E7%9B%B4%E6%8E%A5%E5%AE%9A%E4%BD%8D%E5%88%B0%E6%9F%90%E4%B8%80%E8%A1%8C%EF%BC%8C%E4%BA%8E%E6%98%AF%20SCAN%20users%E3%80%82%E8%A6%81%E6%94%AF%E6%8C%81%E3%80%8C%E5%8F%AA%E6%9F%A5%20name%E3%80%8D%EF%BC%8C%E8%A6%81%E4%B9%88%E5%8F%A6%E5%A4%96%E5%BB%BA%20(name)%20%E7%B4%A2%E5%BC%95%EF%BC%8C%E8%A6%81%E4%B9%88%E6%8A%8A%E6%9F%A5%E8%AF%A2%E6%94%B9%E6%88%90%E5%B8%A6%E4%B8%8A%20city%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">复合索引 (city, name) 下，两种 WHERE 各是什么计划？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city_name ON users (city, name)&quot;</span>)
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, email FROM users WHERE city = 'city3'&quot;</span>))
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, email FROM users WHERE name = 'u7'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>索引按 (city, name) 排序；只知道 name 时没有「最左」的 city。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B('u2'%2C)%2C%20('u1'%2C)%5D" data-explain="%E8%A7%86%E5%9B%BE%20pay%20%E9%87%8C%E7%9A%84%20SELECT%20%E5%B7%B2%E7%BB%8F%E6%8C%89%20amount%20DESC%20%E6%8E%92%E8%BF%87%EF%BC%88u2%20%E7%9A%84%2020.0%20%E5%9C%A8%20u1%20%E7%9A%84%2010.0%20%E5%89%8D%EF%BC%89%EF%BC%8C%E5%A4%96%E5%B1%82%E5%8F%88%E5%86%99%E4%BA%86%20ORDER%20BY%20amount%20DESC%EF%BC%8C%E6%96%B9%E5%90%91%E4%B8%80%E8%87%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E7%BB%93%E6%9E%9C%E8%BF%98%E6%98%AF%20u2%20%E5%9C%A8%E5%89%8D%E3%80%82%E6%B3%A8%E6%84%8F%EF%BC%9A%E8%A7%86%E5%9B%BE%E9%87%8C%E7%9A%84%20ORDER%20BY%20%E4%B8%8D%E6%98%AF%E3%80%8C%E4%BF%9D%E8%AF%81%E9%A1%BA%E5%BA%8F%E3%80%8D%E7%9A%84%E6%89%BF%E8%AF%BA%EF%BC%8C%E5%A4%96%E5%B1%82%E4%B8%8D%E5%8A%A0%20ORDER%20BY%20%E6%97%B6%E8%B0%83%E7%94%A8%E7%9A%84%E9%A1%BA%E5%BA%8F%E7%94%B1%E6%89%A7%E8%A1%8C%E8%AE%A1%E5%88%92%E5%86%B3%E5%AE%9A%EF%BC%8C%E9%9C%80%E8%A6%81%E9%A1%BA%E5%BA%8F%E5%B0%B1%E8%87%AA%E5%B7%B1%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">视图定义里带了 ORDER BY，再查它并排序，打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE events (id INTEGER PRIMARY KEY, user TEXT, amount REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO events (user, amount) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;u1&quot;</span>, <span class="num">10.0</span>), (<span class="str">&quot;u2&quot;</span>, <span class="num">20.0</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW pay AS SELECT user, amount FROM events WHERE amount &gt;= 10 ORDER BY amount DESC&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user FROM pay ORDER BY amount DESC&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">fetchall</span>())
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>视图里 amount 从高到低是 u2(20.0)、u1(10.0)；外层又按 amount 降序。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%97%AE%E9%A2%98%E6%98%AF%E6%9C%80%E5%B7%A6%E5%89%8D%E7%BC%80%EF%BC%9A%E7%B4%A2%E5%BC%95%20(name%2C%20city)%20%E6%8C%89%20name%20%E4%BC%98%E5%85%88%E6%8E%92%E5%BA%8F%EF%BC%8C%E6%9F%A5%E8%AF%A2%E5%8F%AA%E7%BB%99%20city%EF%BC%8C%E7%BC%BA%E4%BA%86%E6%9C%80%E5%B7%A6%E5%88%97%EF%BC%8C%E7%94%A8%E4%B8%8D%E4%B8%8A%E3%80%82%E6%8A%8A%E5%AE%9A%E4%B9%89%E6%8D%A2%E6%88%90%20(city%2C%20name)%20%E5%90%8E%E8%AE%A1%E5%88%92%E5%8F%98%E6%88%90%20SEARCH%20users%20USING%20INDEX%20idx_users_city_name%20(city%3D%3F)%E3%80%82%E5%BB%BA%E5%A4%8D%E5%90%88%E7%B4%A2%E5%BC%95%E6%97%B6%E5%85%88%E6%83%B3%E6%B8%85%E6%A5%9A%E6%9F%A5%E8%AF%A2%E9%87%8C%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E7%AD%89%E5%80%BC%E5%88%97%E6%98%AF%E8%B0%81%EF%BC%8C%E6%8A%8A%E5%AE%83%E6%94%BE%E6%9C%80%E5%B7%A6%E8%BE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">索引建成了 (name, city)，但按 city 查的计划却是 SCAN。把索引的列顺序调过来，让计划变成 SEARCH。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_name_city ON users (name, city)&quot;</span>)
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, email FROM users WHERE city = 'city3'&quot;</span>))
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_city_name ON users (city, name)&quot;</span>)
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+<span class="kw">print</span>(plan(<span class="str">&quot;SELECT id, email FROM users WHERE city = 'city3'&quot;</span>))
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%B7%A6%E8%BE%B9%E9%80%9A%E9%85%8D%3A%20%5B'SCAN%20users'%5D%0A%E7%AD%89%E5%80%BC%E6%9F%A5%E8%AF%A2%3A%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)'%5D" data-explain="LIKE%20'%25%40lab.local'%20%E7%9A%84%E9%80%9A%E9%85%8D%E5%9C%A8%E5%89%8D%E9%9D%A2%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BB%A5%E5%AE%83%E7%BB%93%E5%B0%BE%E7%9A%84%E5%80%BC%E9%83%BD%E5%8F%AF%E8%83%BD%E5%8C%B9%E9%85%8D%EF%BC%8C%E7%B4%A2%E5%BC%95%E6%8C%89%E3%80%8C%E5%BC%80%E5%A4%B4%E3%80%8D%E6%8E%92%E5%BA%8F%E5%B8%AE%E4%B8%8D%E4%B8%8A%E5%BF%99%EF%BC%8C%E5%8F%AA%E8%83%BD%20SCAN%E3%80%82%E7%AD%89%E5%80%BC%E6%9F%A5%E8%AF%A2%E7%9B%B4%E6%8E%A5%E7%94%A8%E7%B4%A2%E5%BC%95%E5%AE%9A%E4%BD%8D%EF%BC%8C%E6%98%AF%20SEARCH%E3%80%82%E6%83%B3%E5%8A%A0%E9%80%9F%E3%80%8C%E5%90%8E%E7%BC%80%E5%8C%B9%E9%85%8D%E3%80%8D%EF%BC%8C%E5%BE%97%E6%8D%A2%E6%80%9D%E8%B7%AF%EF%BC%9A%E5%BB%BA%E5%80%92%E6%8E%92%E8%A1%A8%E3%80%81%E6%88%96%E8%80%85%E5%9C%A8%20Python%20%E4%BE%A7%E9%A2%84%E5%A4%84%E7%90%86%E5%87%BA%E8%A6%81%E5%8C%B9%E9%85%8D%E7%9A%84%E5%AD%97%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 46</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">前缀通配和等值查询，计划差多少？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;左边通配:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email LIKE '%@lab.local'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;等值查询:&quot;</span>, plan(<span class="str">&quot;SELECT id, name FROM users WHERE email = 'u7@lab.local'&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>LIKE '%@lab.local' 的左边是通配符，索引按开头排序，用不上。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%BB%BA%E7%B4%A2%E5%BC%95%E5%89%8D%3A%20%5B'SCAN%20users'%5D%0A%E5%BB%BA%E7%B4%A2%E5%BC%95%E5%90%8E%3A%20%5B'SEARCH%20users%20USING%20INDEX%20idx_users_email%20(email%3D%3F)'%5D" data-explain="%E6%B2%A1%E6%9C%89%E7%B4%A2%E5%BC%95%E6%97%B6%EF%BC%8C%E5%8F%AA%E8%83%BD%E5%85%A8%E8%A1%A8%E6%89%AB%E4%B8%80%E9%81%8D%E8%BE%B9%E6%89%AB%E8%BE%B9%E6%AF%94%E8%BE%83%20email%EF%BC%8C%E5%86%8D%E6%8E%92%20id%20%E5%8F%96%E5%89%8D%203%20%E6%9D%A1%E3%80%82%E5%BB%BA%E4%BA%86%20idx_users_email%20%E5%90%8E%EF%BC%8C%E5%85%88%E7%94%A8%E7%B4%A2%E5%BC%95%E5%AE%9A%E4%BD%8D%E5%88%B0%20email%20%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%88SEARCH%EF%BC%89%EF%BC%8C%E5%86%8D%E6%8C%89%E4%B8%BB%E9%94%AE%E9%A1%BA%E5%BA%8F%E5%8F%96%E5%87%BA%203%20%E6%9D%A1%E3%80%82LIMIT%20%E6%B2%A1%E6%9C%89%E6%94%B9%E5%8F%98%E8%AE%BF%E9%97%AE%E6%96%B9%E5%BC%8F%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E4%B8%A4%E8%A1%8C%E7%9A%84%E5%8C%BA%E5%88%AB%E5%AE%8C%E5%85%A8%E6%98%AF%E7%B4%A2%E5%BC%95%E5%B8%A6%E6%9D%A5%E7%9A%84%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%AF%BE%E5%AE%9E%E9%AA%8C%E8%A6%81%E4%BD%A0%E4%BA%B2%E6%89%8B%E5%A4%8D%E7%8E%B0%E7%9A%84%E6%A0%B8%E5%BF%83%E5%AF%B9%E6%AF%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 47</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一句查询，建索引前后的执行计划有什么不同？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, email, city) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;u%d&quot;</span> % i, <span class="str">&quot;u%d@lab.local&quot;</span> % i, <span class="str">&quot;city%d&quot;</span> % (i % <span class="num">20</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">2001</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+<span class="kw">print</span>(<span class="str">&quot;建索引前:&quot;</span>, plan(<span class="str">&quot;SELECT name FROM users WHERE email = 'u7@lab.local' ORDER BY id LIMIT 3&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX idx_users_email ON users (email)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;建索引后:&quot;</span>, plan(<span class="str">&quot;SELECT name FROM users WHERE email = 'u7@lab.local' ORDER BY id LIMIT 3&quot;</span>))
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>LIMIT 3 不改变「怎么找」，只改变「找到几条就停」。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>建一个真实的 SQLite 文件库，灌 5000 条事件数据，先记录两条高频查询的「无索引计划」，再给它们建索引，用 EXPLAIN QUERY PLAN 逐条对比 SCAN → SEARCH 的变化；最后建一个统计视图，验证底表一变视图就跟着变。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的电脑，装了 Python 3（自带 sqlite3），随便一个空目录当实验目录。写下方的 lab_s08.py，在实验目录里 python lab_s08.py。实验会生成 lab_s08.db 文件，全程只操作这个自己新建的库，不碰任何真实业务库；想重来一遍就删掉 lab_s08.db 再跑。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建表 events(id INTEGER PRIMARY KEY, user TEXT, kind TEXT, amount REAL, created TEXT)，并用 for 循环灌 5000 行可复现的假数据：user 取 user0~user199，kind 在 login 和 pay 之间交替，amount 取 0~499 的浮点，created 落在 2026-02-01 到 2026-02-28。先 COUNT(*) 确认是 5000 行。</li><li>写一个 plan(sql) 函数：执行 EXPLAIN QUERY PLAN 并把第 4 列（下标 3）收集成列表，这样输出只有 SEARCH/SCAN 那一句，好对比。</li><li>记录两条高频查询在没索引时的计划：q1 = SELECT id, amount FROM events WHERE user = 'user42'；q2 = SELECT id FROM events WHERE kind = 'pay' AND amount &gt; 400。两条都应该是 SCAN events。</li><li>建索引 idx_events_user ON events(user) 与复合索引 idx_events_kind_amount ON events(kind, amount)，再跑一次 q1、q2，确认变成 SEARCH：q1 走 idx_events_user，q2 走覆盖索引 idx_events_kind_amount。</li><li>做两组「索引失效」对照：WHERE upper(user) = 'USER42' 与 WHERE user LIKE '%42'，确认它们仍然是 SCAN；再写一个前缀写死的 LIKE 'user42'，看它在普通索引下是否也走不上（这一步是最容易被网上教程带偏的地方）。</li><li>建视图 hot_users：按 user 汇总条数与金额合计，按金额倒序取前 5。打印结果后往 events 里追加一条 user7 的 99999 元记录，再查视图，确认第一名变了（视图不存数据，底表一变立刻反映）。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>python lab_s08.py 跑完不报错，实验目录里出现 lab_s08.db 文件；用 sqlite3 lab_s08.db &quot;SELECT COUNT(*) FROM events;&quot; 能数到 5000（如果你没删过库）。</span></li><li><input type="checkbox"><span>输出里有「q1 无索引: ['SCAN events']」和「q2 无索引: ['SCAN events']」两行——这是你自己亲手录到的基线，别跳过去。</span></li><li><input type="checkbox"><span>建索引后两行必须变成「q1 建索引后: ['SEARCH events USING INDEX idx_events_user (user=?)']」和「q2 建索引后: ['SEARCH events USING COVERING INDEX idx_events_kind_amount (kind=? AND amount&gt;?)']」。注意 q2 带 COVERING，因为 SELECT 的 id 和条件列都在索引里。</span></li><li><input type="checkbox"><span>「函数包住列」「前缀通配」「前缀写死」三行都是 SCAN 开头：说明前两种写法让索引失效，而普通 BINARY 索引对默认不区分大小写的 LIKE 也帮不上忙。你能用自己的话说出这三条各自的原因。</span></li><li><input type="checkbox"><span>视图部分：先打印出 5 行前 5 名（金额都是 25 条一组的并列），追加一条 99999 元记录后「追加后第一名: ('user7',)」，说明视图每次都重新算，没有缓存。</span></li><li><input type="checkbox"><span>把 lab_s08.py 里的 plan() 换成打印完整的 cur.fetchall()，再看一眼四条记录里的内部编号列——知道那几列是执行引擎的内部信息，日常只看第 4 列的文本就够了。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;lab_s08.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user TEXT, kind TEXT, &quot;</span>
+            <span class="str">&quot;amount REAL, created TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM events&quot;</span>)
+<span class="kw">if</span> cur.fetchone()[<span class="num">0</span>] == <span class="num">0</span>:
+    rows = []
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, <span class="num">5001</span>):
+        rows.append((<span class="str">&quot;user%d&quot;</span> % (i % <span class="num">200</span>),
+                     <span class="str">&quot;login&quot;</span> <span class="kw">if</span> i % <span class="num">3</span> <span class="kw">else</span> <span class="str">&quot;pay&quot;</span>,
+                     <span class="kw">float</span>(i % <span class="num">500</span>),
+                     <span class="str">&quot;2026-02-%02d 10:00:00&quot;</span> % (i % <span class="num">28</span> + <span class="num">1</span>)))
+    cur.executemany(<span class="str">&quot;INSERT INTO events (user, kind, amount, created) VALUES (?, ?, ?, ?)&quot;</span>, rows)
+    conn.<span class="kw">commit</span>()
+
+
+<span class="kw">def</span> plan(sql):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql)
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]
+
+
+q1 = <span class="str">&quot;SELECT id, amount FROM events WHERE user = 'user42'&quot;</span>
+q2 = <span class="str">&quot;SELECT id FROM events WHERE kind = 'pay' AND amount &gt; 400&quot;</span>
+<span class="kw">print</span>(<span class="str">&quot;q1 无索引:&quot;</span>, plan(q1))
+<span class="kw">print</span>(<span class="str">&quot;q2 无索引:&quot;</span>, plan(q2))
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX IF NOT EXISTS idx_events_user ON events (user)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX IF NOT EXISTS idx_events_kind_amount ON events (kind, amount)&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;q1 建索引后:&quot;</span>, plan(q1))
+<span class="kw">print</span>(<span class="str">&quot;q2 建索引后:&quot;</span>, plan(q2))
+
+<span class="kw">print</span>(<span class="str">&quot;函数包住列:&quot;</span>, plan(<span class="str">&quot;SELECT id FROM events WHERE upper(user) = 'USER42'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;前缀通配:&quot;</span>, plan(<span class="str">&quot;SELECT id FROM events WHERE user LIKE '%42'&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;前缀写死:&quot;</span>, plan(<span class="str">&quot;SELECT id FROM events WHERE user LIKE 'user42'&quot;</span>))
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW IF NOT EXISTS hot_users AS SELECT user, COUNT(*) AS n, SUM(amount) AS total &quot;</span>
+            <span class="str">&quot;FROM events GROUP BY user ORDER BY total DESC LIMIT 5&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;视图前 5:&quot;</span>, cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user, n FROM hot_users&quot;</span>).<span class="kw">fetchall</span>())
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO events (user, kind, amount, created) VALUES (?, ?, ?, ?)&quot;</span>,
+            (<span class="str">&quot;user7&quot;</span>, <span class="str">&quot;pay&quot;</span>, <span class="num">99999.0</span>, <span class="str">&quot;2026-02-01 10:00:00&quot;</span>))
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;追加后第一名:&quot;</span>, cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user FROM hot_users LIMIT 1&quot;</span>).fetchone())
+conn.close()</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>① 输出一直是 SCAN events：确认 CREATE INDEX 那句真的执行了（IF NOT EXISTS 在索引已存在时什么也不做，但也不会报错），可以用 PRAGMA index_list('events') 看清单。② 把 q2 的两个条件顺序调换（amount &gt; 400 AND kind = 'pay'）计划通常不变，因为优化器看的是索引能不能用，不是你写的先后。③ 想重跑基线：删掉 lab_s08.db 再跑，否则索引还在，一开始就是 SEARCH，看不到对照。④ 别指望「重建索引」修语法错误：如果 CREATE INDEX 报 near &quot;...&quot;: syntax error，先检查 ON 表名 (列) 这三段是不是齐的。⑤ 全程只用自己新建的 lab_s08.db；想练更多数据可以把 5000 改成 50000，观察 SCAN 的代价随行数增长。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>索引体检单：给一张事件表做一次能复现的性能体检</h2></div>
+  <p class="brief">写一个脚本，对一张 5000 行的事件表做三件事：体检前打印三条典型查询的执行计划，判断哪些需要索引；按判断建索引，再打印一次计划做对比；最后用视图封装一条汇总查询，并验证底表变化会立刻反映到视图里。整份报告要能重复运行：第一次看到「体检前全是 SCAN」，第二次运行因为索引已经在，体检前就已经是 SEARCH——这本身就是一条结论。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>connect() 连上 s08_checkup.db，用 CREATE TABLE IF NOT EXISTS 建 events 表；表里没数据时才灌 5000 行（用 for 循环生成，不用 random），保证重复运行不会翻倍</li><li>plan(conn, sql, params) 支持带参数，返回 EXPLAIN QUERY PLAN 结果里 detail 列（下标 3）组成的列表</li><li>report() 打印每条查询的名称、计划文本，并给出结论：计划里有不带 USING 的 SCAN → 建议给 WHERE 列建索引；有 TEMP B-TREE → 建议给排序列建索引；否则 → 已经走索引</li><li>build_indexes() 用 IF NOT EXISTS 建三个索引：events(user) 单列、(kind, amount) 复合、events(created) 单列</li><li>make_view() 建视图 stat_by_kind：按 kind 汇总条数与 ROUND(SUM(amount), 1)，打印后往底表插一条 pay，再打印视图里 pay 的条数，证明视图不缓存</li><li>main() 里用 try/finally 保证连接一定关闭，最后打印一行收尾提示</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只写 connect() 和 plan()，跑起来确认能打印出三条查询的计划、且第二次运行不会重复灌数据（COUNT 仍是 5000/5001）</li><li>写 report() 的第一版：只打印名称和计划，先不判断结论；眼熟一下 SCAN / SEARCH / USE TEMP B-TREE 三种行</li><li>加判断逻辑：plain_scan 用 startswith('SCAN') 且不含 USING 来识别，temp_sort 用 'TEMP B-TREE' in g；注意别把「SCAN ... USING COVERING INDEX」误判成需要新建索引</li><li>写 build_indexes() 后立刻再跑 report()，确认三条查询的计划全部变化，特别是第三条从「SCAN + TEMP B-TREE」变成「SCAN ... USING COVERING INDEX」且不再有临时排序</li><li>写 make_view()：先打印汇总两行，再插入一条 pay 记录，最后打印视图里 pay 的新条数；用数字变化说明「视图不存数据」</li><li>整体收尾：确认删掉 s08_checkup.db 重跑能看到「体检前全是 SCAN」，不删直接重跑能看到「体检前就已经走索引」，两种情况都解释得通</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+DB = <span class="str">&quot;s08_checkup.db&quot;</span>
+ROWS = <span class="num">5000</span>
+
+QUERIES = [
+    (<span class="str">&quot;按用户查事件&quot;</span>, <span class="str">&quot;SELECT id, kind, amount FROM events WHERE user = ?&quot;</span>),
+    (<span class="str">&quot;按类型加金额门槛&quot;</span>, <span class="str">&quot;SELECT id FROM events WHERE kind = ? AND amount &gt; ?&quot;</span>),
+    (<span class="str">&quot;按时间取最近 20 条&quot;</span>, <span class="str">&quot;SELECT id, created FROM events ORDER BY created DESC LIMIT 20&quot;</span>),
+]
+PARAMS = [(<span class="str">&quot;user42&quot;</span>,), (<span class="str">&quot;pay&quot;</span>, <span class="num">400.0</span>), ()]
+
+
+<span class="kw">def</span> connect():
+    <span class="cmt"># 1 连上 DB, 建好 events 表; 表里没数据时灌 ROWS 行可复现的假数据</span>
+    <span class="cmt">#   注意: 第二次运行不能再灌一遍, 否则行数翻倍</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">def</span> plan(conn, sql, params=()):
+    <span class="cmt"># 2 返回 EXPLAIN QUERY PLAN 结果里的 detail 列(下标 3)组成的列表</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">def</span> report(conn, title):
+    <span class="cmt"># 3 逐条打印 名称 / 计划 / 结论:</span>
+    <span class="cmt">#   计划里有不带 USING 的 SCAN  -&gt; 建议给 WHERE 列建索引</span>
+    <span class="cmt">#   有 TEMP B-TREE              -&gt; 建议给排序列建索引</span>
+    <span class="cmt">#   否则                        -&gt; 已经走索引</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">def</span> build_indexes(conn):
+    <span class="cmt"># 4 建三个索引(都加 IF NOT EXISTS): user 单列, (kind, amount) 复合, created 单列</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">def</span> make_view(conn):
+    <span class="cmt"># 5 建视图 stat_by_kind: 按 kind 汇总条数与金额合计(ROUND 到 1 位)</span>
+    <span class="cmt">#   打印两行汇总, 再往底表插一条 pay, 打印视图里 pay 的新条数</span>
+    <span class="kw">pass</span>
+
+
+<span class="kw">def</span> main():
+    conn = connect()
+    <span class="kw">try</span>:
+        report(conn, <span class="str">&quot;体检前&quot;</span>)
+        build_indexes(conn)
+        report(conn, <span class="str">&quot;体检后&quot;</span>)
+        make_view(conn)
+    <span class="kw">finally</span>:
+        conn.close()
+        <span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+        <span class="kw">print</span>(<span class="str">&quot;连接已关闭, 报告结束&quot;</span>)
+
+
+main()</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+DB = <span class="str">&quot;s08_checkup.db&quot;</span>
+ROWS = <span class="num">5000</span>
+
+QUERIES = [
+    (<span class="str">&quot;按用户查事件&quot;</span>, <span class="str">&quot;SELECT id, kind, amount FROM events WHERE user = ?&quot;</span>),
+    (<span class="str">&quot;按类型加金额门槛&quot;</span>, <span class="str">&quot;SELECT id FROM events WHERE kind = ? AND amount &gt; ?&quot;</span>),
+    (<span class="str">&quot;按时间取最近 20 条&quot;</span>, <span class="str">&quot;SELECT id, created FROM events ORDER BY created DESC LIMIT 20&quot;</span>),
+]
+PARAMS = [(<span class="str">&quot;user42&quot;</span>,), (<span class="str">&quot;pay&quot;</span>, <span class="num">400.0</span>), ()]
+
+
+<span class="kw">def</span> connect():
+    conn = <span class="kw">sqlite3</span>.connect(DB)
+    conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user TEXT, kind TEXT, &quot;</span>
+                 <span class="str">&quot;amount REAL, created TEXT)&quot;</span>)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">if</span> conn.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM events&quot;</span>).fetchone()[<span class="num">0</span>] == <span class="num">0</span>:
+        rows = [(<span class="str">&quot;user%d&quot;</span> % (i % <span class="num">200</span>),
+                 <span class="str">&quot;login&quot;</span> <span class="kw">if</span> i % <span class="num">3</span> <span class="kw">else</span> <span class="str">&quot;pay&quot;</span>,
+                 <span class="kw">float</span>(i % <span class="num">500</span>),
+                 <span class="str">&quot;2026-02-%02d 10:00:00&quot;</span> % (i % <span class="num">28</span> + <span class="num">1</span>)) <span class="kw">for</span> i <span class="kw">in</span> <span class="kw">range</span>(<span class="num">1</span>, ROWS + <span class="num">1</span>)]
+        conn.executemany(<span class="str">&quot;INSERT INTO events (user, kind, amount, created) VALUES (?, ?, ?, ?)&quot;</span>, rows)
+        conn.<span class="kw">commit</span>()
+    <span class="kw">return</span> conn
+
+
+<span class="kw">def</span> plan(conn, sql, params=()):
+    <span class="kw">return</span> [row[<span class="num">3</span>] <span class="kw">for</span> row <span class="kw">in</span> conn.<span class="kw">execute</span>(<span class="str">&quot;EXPLAIN QUERY PLAN &quot;</span> + sql, params).<span class="kw">fetchall</span>()]
+
+
+<span class="kw">def</span> report(conn, title):
+    <span class="kw">print</span>(<span class="str">&quot;=== &quot;</span> + title + <span class="str">&quot; ===&quot;</span>)
+    <span class="kw">for</span> i, (name, sql) <span class="kw">in</span> <span class="kw">enumerate</span>(QUERIES, <span class="num">1</span>):
+        got = plan(conn, sql, PARAMS[i - <span class="num">1</span>])
+        <span class="kw">print</span>(<span class="str">&quot;[%d] %s&quot;</span> % (i, name))
+        <span class="kw">print</span>(<span class="str">&quot;    计划: &quot;</span> + <span class="str">&quot;, &quot;</span>.join(got))
+        plain_scan = [g <span class="kw">for</span> g <span class="kw">in</span> got <span class="kw">if</span> g.startswith(<span class="str">&quot;SCAN&quot;</span>) <span class="kw">and</span> <span class="str">&quot;USING&quot;</span> <span class="kw">not</span> <span class="kw">in</span> g]
+        temp_sort = [g <span class="kw">for</span> g <span class="kw">in</span> got <span class="kw">if</span> <span class="str">&quot;TEMP B-TREE&quot;</span> <span class="kw">in</span> g]
+        <span class="kw">if</span> plain_scan:
+            <span class="kw">print</span>(<span class="str">&quot;    结论: 还在通读整表, 给 WHERE 列建索引&quot;</span>)
+        <span class="kw">elif</span> temp_sort:
+            <span class="kw">print</span>(<span class="str">&quot;    结论: 排序还在用临时结构, 给排序列建索引&quot;</span>)
+        <span class="kw">else</span>:
+            <span class="kw">print</span>(<span class="str">&quot;    结论: 已经走索引, 不用再动&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+
+
+<span class="kw">def</span> build_indexes(conn):
+    conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX IF NOT EXISTS idx_events_user ON events (user)&quot;</span>)
+    conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX IF NOT EXISTS idx_events_kind_amount ON events (kind, amount)&quot;</span>)
+    conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE INDEX IF NOT EXISTS idx_events_created ON events (created)&quot;</span>)
+    conn.<span class="kw">commit</span>()
+
+
+<span class="kw">def</span> make_view(conn):
+    conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE VIEW IF NOT EXISTS stat_by_kind AS &quot;</span>
+                 <span class="str">&quot;SELECT kind, COUNT(*) AS n, ROUND(SUM(amount), 1) AS total &quot;</span>
+                 <span class="str">&quot;FROM events GROUP BY kind ORDER BY kind&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;=== 视图 stat_by_kind ===&quot;</span>)
+    <span class="kw">for</span> row <span class="kw">in</span> conn.<span class="kw">execute</span>(<span class="str">&quot;SELECT kind, n, total FROM stat_by_kind&quot;</span>).<span class="kw">fetchall</span>():
+        <span class="kw">print</span>(<span class="str">&quot;%s 共 %d 条, 金额合计 %s&quot;</span> % (row[<span class="num">0</span>], row[<span class="num">1</span>], row[<span class="num">2</span>]))
+    conn.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO events (user, kind, amount, created) VALUES (?, ?, ?, ?)&quot;</span>,
+                 (<span class="str">&quot;user42&quot;</span>, <span class="str">&quot;pay&quot;</span>, <span class="num">1000.0</span>, <span class="str">&quot;2026-02-28 10:00:00&quot;</span>))
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;底表加一条 pay 后, 视图里 pay 的条数:&quot;</span>, conn.<span class="kw">execute</span>(
+        <span class="str">&quot;SELECT n FROM stat_by_kind WHERE kind = 'pay'&quot;</span>).fetchone()[<span class="num">0</span>])
+
+
+<span class="kw">def</span> main():
+    conn = connect()
+    <span class="kw">try</span>:
+        report(conn, <span class="str">&quot;体检前&quot;</span>)
+        build_indexes(conn)
+        report(conn, <span class="str">&quot;体检后&quot;</span>)
+        make_view(conn)
+    <span class="kw">finally</span>:
+        conn.close()
+        <span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+        <span class="kw">print</span>(<span class="str">&quot;连接已关闭, 报告结束&quot;</span>)
+
+
+main()</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>删掉 s08_checkup.db 后第一次运行，「体检前」三条查询的计划分别是 ['SCAN events']、['SCAN events']、['SCAN events', 'USE TEMP B-TREE FOR ORDER BY']，结论行给出建索引建议</span></li><li><input type="checkbox"><span>「体检后」第 1 条变成 ['SEARCH events USING INDEX idx_events_user (user=?)']，第 2 条变成 ['SEARCH events USING COVERING INDEX idx_events_kind_amount (kind=? AND amount&gt;?)']</span></li><li><input type="checkbox"><span>「体检后」第 3 条变成 ['SCAN events USING COVERING INDEX idx_events_created'] 并且 USE TEMP B-TREE FOR ORDER BY 这一行消失——能解释为什么它仍是 SCAN 却比之前快</span></li><li><input type="checkbox"><span>视图部分打印「login 共 3334 条, 金额合计 831667.0」与「pay 共 1666 条, 金额合计 415833.0」，插一条 pay 之后 pay 变成 1667 条</span></li><li><input type="checkbox"><span>不删库直接第二次运行：体检前就已经是 SEARCH（索引还在），pay 条数从 1667 继续加 1 变成 1668，说明没有重复灌 5000 行数据</span></li><li><input type="checkbox"><span>脚本最后打印「连接已关闭, 报告结束」，没有遗留的 sqlite3 连接；你能对着报告逐条说出「为什么这条要建索引 / 为什么那条不用」</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 QUERIES 扩到 5 条：加一条 WHERE city 类低选择性列（比如 kind 只有两个值）的查询，观察建索引后计划虽然变成 SEARCH，但耗时未必下降，用 time.perf_counter 各测 100 次取平均对比（这是理解「选择性」的最好实验）</li><li>加一个 drop_indexes()，先删索引再跑 report()，让报告能演示「把索引删掉会退回全表扫描」，同时验证删索引不影响表里的数据</li><li>把 make_view() 升级为两条视图：一条明细（保留原始列），一条汇总；再试着往汇总视图 INSERT 一次，把 cannot modify ... because it is a view 的报错原文写进报告</li><li>把报告输出成 Markdown 文件（checkup.md），每条查询一段：SQL、计划、结论；这样可以直接贴进周报或工单</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 47 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/sql/index.html">← SQL目录</a>
+      <a class="btn btn-secondary" href="S07.html">← 第 7 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="S09.html">第 9 课：增删改与事务 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1579 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>约束与级联 · SQL · 璃月实验室</title>
+<meta name="description" content="学完你能给订单表配齐主键、唯一、非空、检查、默认值和外键，用一条 DELETE 看清级联删除到底能删掉多少行，并且知道哪些表永远不该用 CASCADE。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="S10" data-module="sql" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html" selected>3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/sql/index.html">SQL</a><span>/</span><span>第 10 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">45</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ce82ff">SQL 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>约束与级联</h1>
+    <p class="tagline">学完你能给订单表配齐主键、唯一、非空、检查、默认值和外键，用一条 DELETE 看清级联删除到底能删掉多少行，并且知道哪些表永远不该用 CASCADE。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">45 道练习</span>
+      <span class="pill green">项目：订单系统的约束层</span>
+      <span class="pill">先完成第 9 课</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 PRIMARY KEY、UNIQUE、NOT NULL、CHECK、DEFAULT 给表配齐约束，看错误消息就能判断违反的是哪一条</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>在每条连接上打开 PRAGMA foreign_keys，说清 SQLite 外键为什么默认关闭、为什么在事务里会静默失效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>在 RESTRICT 和 CASCADE 之间做出有依据的选择，并用 rowcount 与实际行数的差额说清级联删除的真实影响</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>约束是数据库自己的门卫：主键、唯一、非空、检查</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE users (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    nickname TEXT NOT NULL,
+    age INTEGER CHECK (age &gt;= 18)
+)&quot;</span><span class="str">&quot;&quot;</span>)
+
+<span class="kw">def</span> try_insert(sql, params, label):
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(sql, params)
+        <span class="kw">print</span>(label + <span class="str">&quot; -&gt; 成功&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        <span class="kw">print</span>(label + <span class="str">&quot; -&gt; 被拦下：&quot;</span> + <span class="kw">str</span>(e))
+
+sql = <span class="str">&quot;INSERT INTO users VALUES (?, ?, ?, ?)&quot;</span>
+try_insert(sql, (<span class="num">1</span>, <span class="str">&quot;a@x.com&quot;</span>, <span class="str">&quot;小明&quot;</span>, <span class="num">20</span>), <span class="str">&quot;正常数据&quot;</span>)
+try_insert(sql, (<span class="num">2</span>, <span class="str">&quot;a@x.com&quot;</span>, <span class="str">&quot;小红&quot;</span>, <span class="num">22</span>), <span class="str">&quot;邮箱重复&quot;</span>)
+try_insert(sql, (<span class="num">3</span>, <span class="kw">None</span>, <span class="str">&quot;阿杰&quot;</span>, <span class="num">25</span>), <span class="str">&quot;邮箱留空&quot;</span>)
+try_insert(sql, (<span class="num">4</span>, <span class="str">&quot;b@x.com&quot;</span>, <span class="str">&quot;小云&quot;</span>, <span class="num">15</span>), <span class="str">&quot;年龄 15&quot;</span>)
+try_insert(sql, (<span class="num">1</span>, <span class="str">&quot;c@x.com&quot;</span>, <span class="str">&quot;重复编号&quot;</span>, <span class="num">30</span>), <span class="str">&quot;编号重复&quot;</span>)
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id, email, nickname, age FROM users ORDER BY id&quot;</span>)
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;表里留下：&quot;</span> + <span class="kw">str</span>(row))</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>正常数据 -&gt; 成功
+邮箱重复 -&gt; 被拦下：UNIQUE constraint failed: users.email
+邮箱留空 -&gt; 被拦下：NOT NULL constraint failed: users.email
+年龄 15 -&gt; 被拦下：CHECK constraint failed: age &gt;= 18
+编号重复 -&gt; 被拦下：UNIQUE constraint failed: users.id
+表里留下：(1, 'a@x.com', '小明', 20)</code></div>
+  </div></div>
+  
+  <p class="prose">建表时只写字段名和类型，数据库只保证“格子够不够大”，不保证“格子里的东西对不对”：邮箱可以两个人一样、年龄可以填 -3、姓名可以整个空着。约束（constraint）就是写在建表语句里的规矩，由数据库自己执行——想写进来的数据不合规矩，数据库当场拒绝并报错，这一行根本进不去。</p>
+    <p class="prose">为什么要把规矩写进数据库，而不是在 Python 里 if 一下？因为你的程序不是唯一往库里写数据的东西：还有运维敲的手工 SQL、以后同事写的另一个脚本、导数据的工具、DBA 的批量修数。Python 里的 if 只管得住走这个函数的人，管不住绕过它的人。约束写在表上，谁都得过这道门。</p>
+    <p class="prose">四种最常用的列约束。主键（PRIMARY KEY，这一行的唯一编号，像身份证号）不许重复、不许空，一张表只能有一个。唯一（UNIQUE）是“这一列不许出现两个一样的值”，邮箱、手机号、订单号都用它，一张表可以有多个 UNIQUE 列。非空（NOT NULL）表示这一列必须给值。检查（CHECK）后面跟一个条件，值必须让这个条件成立，比如 age &gt;= 18。</p>
+    <p class="prose">违规时 sqlite3 抛的异常叫 sqlite3.IntegrityError，名字直译就是“完整性错误”。这里有个让人安心的性质：那条语句整条作废，不会出现半条数据进去；表还是原来的表，你只要捕获异常给用户一句人话就行。</p>
+    <p class="prose">错误消息本身就把“违反哪一条、哪一列”说清楚了。UNIQUE constraint failed: users.email 是邮箱重复，NOT NULL constraint failed: users.email 是邮箱留空，CHECK constraint failed: age &gt;= 18 是检查条件没满足。注意两种格式不一样：UNIQUE 和 NOT NULL 报的是“表名.列名”，CHECK 报的是条件原文。照消息改，基本不用猜。</p>
+    <p class="prose">还有一处容易看漏：主键重复报的也是 UNIQUE constraint failed: users.id，不是 PRIMARY KEY constraint failed。因为主键在 SQLite 内部就是一个唯一的索引，两者共用同一套检查，消息也就共用同一句。看到这行别以为是唯一约束在报警。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>约束写在建表语句里、由数据库执行，绕过任何一段 Python 代码它照样拦</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PRIMARY KEY 是行编号，不许重复不许空，一张表一个；UNIQUE 是“这列不许重复”，可以有很多个</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>NOT NULL 管“必须给值”，CHECK 管“给了的话要合法”，两者管的是不同的事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>违规抛 sqlite3.IntegrityError，整条语句作废，不会有半条数据留在表里</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>错误消息分两种格式：表名.列名（UNIQUE、NOT NULL）和条件原文（CHECK）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>主键重复报的也是 UNIQUE constraint failed，别被名字骗了</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2%0A2" data-explain="%E7%AC%AC%E4%B8%89%E6%AC%A1%E6%8F%92%E5%85%A5%20id%20%E5%94%AF%E4%B8%80%E3%80%81name%20%E5%8D%B4%E9%87%8D%E5%A4%8D%EF%BC%8C%E6%92%9E%E4%B8%8A%20UNIQUE%20%E8%A2%AB%E6%8B%92%EF%BC%8C%E6%89%80%E4%BB%A5%20ok%20%E5%8F%AA%E5%8A%A0%E4%BA%86%E4%B8%A4%E6%AC%A1%E3%80%82%E8%A1%A8%E9%87%8C%E5%AE%9E%E9%99%85%E5%8F%AA%E6%9C%89%202%20%E8%A1%8C%E2%80%94%E2%80%94%E8%A2%AB%E6%8B%92%E7%9A%84%E9%82%A3%E8%A1%8C%E4%B8%80%E7%82%B9%E7%97%95%E8%BF%B9%E9%83%BD%E4%B8%8D%E7%95%99%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E7%BA%A6%E6%9D%9F%E5%92%8C%E2%80%9CPython%20%E9%87%8C%E6%A3%80%E6%9F%A5%E4%B8%80%E4%B8%8B%E2%80%9D%E7%9A%84%E5%8C%BA%E5%88%AB%EF%BC%9A%E6%A3%80%E6%9F%A5%E8%BF%87%E4%BA%86%E8%BF%98%E8%A6%81%E6%8B%BC%20SQL%EF%BC%8C%E8%BF%99%E9%87%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E7%9B%B4%E6%8E%A5%E6%8A%8A%E6%95%B4%E6%9D%A1%E8%AF%AD%E5%8F%A5%E6%8C%A1%E5%9C%A8%E9%97%A8%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段代码插三行数据，两个 print 各显示什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)&quot;</span>)
+ok = <span class="num">0</span>
+<span class="kw">for</span> r <span class="kw">in</span> [(<span class="num">1</span>, <span class="str">&quot;配件A&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;配件B&quot;</span>), (<span class="num">3</span>, <span class="str">&quot;配件A&quot;</span>)]:
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?, ?)&quot;</span>, r)
+        ok = ok + <span class="num">1</span>
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError:
+        <span class="kw">pass</span>
+<span class="kw">print</span>(ok)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三行的 id 是 3、没有重复，但 name 和第一行都是“配件A”，而 name 上有 UNIQUE。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="UNIQUE%20constraint%20failed%3A%20t.id" data-explain="%E7%AC%AC%E4%BA%8C%E6%9D%A1%20id%20%E5%8F%88%E6%98%AF%201%EF%BC%8C%E5%92%8C%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%92%9E%E4%B8%BB%E9%94%AE%EF%BC%8C%E6%8A%A5%E7%9A%84%E6%98%AF%20UNIQUE%20constraint%20failed%3A%20t.id%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E5%B9%B6%E6%B2%A1%E6%9C%89%E5%87%BA%E7%8E%B0%E2%80%9CPRIMARY%20KEY%E2%80%9D%E5%AD%97%E6%A0%B7%EF%BC%8C%E5%BE%88%E5%A4%9A%E4%BA%BA%E7%9C%8B%E5%88%B0%E8%BF%99%E5%8F%A5%E4%BC%9A%E4%BB%A5%E4%B8%BA%E6%98%AF%E5%88%AB%E7%9A%84%E5%88%97%E9%87%8D%E5%A4%8D%E4%BA%86%EF%BC%8C%E5%85%B6%E5%AE%9E%20t.id%20%E5%B0%B1%E6%98%AF%E4%B8%BB%E9%94%AE%E3%80%82%E8%A1%A8%E9%87%8C%E4%BB%8D%E7%84%B6%E5%8F%AA%E6%9C%89%E2%80%9C%E5%B0%8F%E6%98%8E%E2%80%9D%E4%B8%80%E6%9D%A1%EF%BC%8C%E5%B0%8F%E7%BA%A2%E6%B2%A1%E8%BF%9B%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">主键重复插入被拦下来了，屏幕上打印的这句错误消息是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;小明&quot;</span>))
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;小红&quot;</span>))
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sqlite3 的 IntegrityError 转成字符串就是把数据库的原话打出来；主键复用的也是唯一索引的检查。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%A6%81%E8%A1%A8%E8%BE%BE%E7%9A%84%E8%A7%84%E5%88%99%E6%98%AF%E2%80%9C%E5%90%8C%E4%B8%80%E5%88%97%E4%B8%8D%E8%AE%B8%E9%87%8D%E5%A4%8D%E2%80%9D%EF%BC%8C%E5%AF%B9%E5%BA%94%E7%9A%84%E7%BA%A6%E6%9D%9F%E5%B0%B1%E6%98%AF%20UNIQUE%E3%80%82%E2%80%9C%E4%B8%8D%E8%AE%B8%E4%B8%BA%E7%A9%BA%E2%80%9D%E6%98%AF%E5%8F%A6%E4%B8%80%E6%9D%A1%E8%A7%84%E5%88%99%EF%BC%8C%E5%BE%97%E5%8F%A6%E5%A4%96%E5%86%99%20NOT%20NULL%E2%80%94%E2%80%94%E4%B8%80%E6%9D%A1%E8%A7%84%E5%88%99%E4%B8%80%E4%B8%AA%E7%BA%A6%E6%9D%9F%EF%BC%8C%E5%88%AB%E6%8C%87%E6%9C%9B%E4%B8%80%E4%B8%AA%E9%A1%B6%E4%B8%A4%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要给 users.email 加上“一个人只能注册一次”的规矩，该选哪种约束？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="UNIQUE%20%E4%BF%9D%E8%AF%81%E8%BF%99%E4%B8%80%E5%88%97%E4%B8%8D%E5%87%BA%E7%8E%B0%E4%B8%A4%E4%B8%AA%E4%B8%80%E6%A0%B7%E7%9A%84%E5%80%BC%EF%BC%8C%E9%87%8D%E5%A4%8D%E6%B3%A8%E5%86%8C%E7%9B%B4%E6%8E%A5%E8%A2%AB%E6%8B%92%EF%BC%9B%E5%86%8D%E9%85%8D%20NOT%20NULL%20%E4%BF%9D%E8%AF%81%E9%82%AE%E7%AE%B1%E4%B8%8D%E8%83%BD%E7%A9%BA%E7%9D%80%E6%B3%A8%E5%86%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>email TEXT NOT NULL UNIQUE</span>
+      </button><button class="opt" data-ok="0" data-why="NOT%20NULL%20%E5%8F%AA%E4%BF%9D%E8%AF%81%E2%80%9C%E4%B8%8D%E6%98%AF%E7%A9%BA%E2%80%9D%EF%BC%8C%E4%B8%A4%E4%B8%AA%E4%BA%BA%E9%83%BD%E5%A1%AB%20a%40x.com%20%E7%85%A7%E6%A0%B7%E9%83%BD%E8%83%BD%E8%BF%9B%EF%BC%8C%E9%87%8D%E5%A4%8D%E8%B4%A6%E5%8F%B7%E4%B8%80%E4%BB%BD%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%B0%91%E3%80%82">
+        <span class="k">B</span>
+        <span>email TEXT NOT NULL</span>
+      </button><button class="opt" data-ok="0" data-why="CHECK%20%E5%8F%AA%E8%83%BD%E6%8B%A6%E4%BD%8F%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E6%98%AF%20a%40x.com%20%E6%97%B6%E6%9D%A1%E4%BB%B6%E4%BE%9D%E7%84%B6%E6%88%90%E7%AB%8B%EF%BC%8C%E6%8B%A6%E4%B8%8D%E4%BD%8F%E9%87%8D%E5%A4%8D%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">email TEXT CHECK (email &lt;&gt; '')</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%BB%E9%94%AE%E6%98%AF%E6%95%B4%E5%BC%A0%E8%A1%A8%E7%9A%84%E5%94%AF%E4%B8%80%E7%BC%96%E5%8F%B7%E4%B8%94%E5%8F%AA%E8%83%BD%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%9B%E9%82%AE%E7%AE%B1%E4%BC%9A%E6%8D%A2%E3%80%81%E4%BC%9A%E6%94%B9%EF%BC%8C%E4%B8%80%E6%94%B9%E6%89%80%E6%9C%89%E5%BC%95%E7%94%A8%E5%AE%83%E7%9A%84%E5%9C%B0%E6%96%B9%E5%85%A8%E6%96%AD%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%BB%E9%94%AE%E4%B8%8D%E5%AE%B9%E8%AE%B8%20NULL%EF%BC%8C%E6%B3%A8%E5%86%8C%E8%A1%A8%E5%8D%95%E9%87%8C%E6%89%8B%E6%9C%BA%E5%8F%B7%E6%88%96%E9%82%AE%E7%AE%B1%E4%BA%8C%E9%80%89%E4%B8%80%E7%9A%84%E5%9C%BA%E6%99%AF%E5%B0%B1%E6%B2%A1%E6%B3%95%E5%86%99%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>把 email 换成主键 PRIMARY KEY</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%90%E5%88%97%E5%AF%B9%E4%B8%80%E9%81%8D%E8%A7%84%E7%9F%A9%EF%BC%9Aid%20%E4%B8%8D%E9%87%8D%E5%A4%8D%E3%80%81email%20%E9%9D%9E%E7%A9%BA%E4%B8%94%E4%B8%8D%E9%87%8D%E5%A4%8D%E3%80%81nickname%20%E9%9D%9E%E7%A9%BA%E3%80%81age%20%E4%B8%8D%E5%B0%8F%E4%BA%8E%2018%E3%80%82%E5%9B%9B%E6%9D%A1%E9%87%8C%E5%89%8D%E4%B8%89%E6%9D%A1%E8%BF%99%E8%A1%8C%E9%83%BD%E6%BB%A1%E8%B6%B3%EF%BC%8C%E5%8F%AA%E6%9C%89%2015%20%E5%B2%81%E5%8D%A1%E5%9C%A8%20CHECK%20%E4%B8%8A%E3%80%82%E5%85%BB%E6%88%90%E4%B9%A0%E6%83%AF%E2%80%94%E2%80%94%E5%86%99%20INSERT%20%E4%B9%8B%E5%89%8D%E5%85%88%E5%9C%A8%E8%84%91%E5%AD%90%E9%87%8C%E8%BF%87%E4%B8%80%E9%81%8D%E6%AF%8F%E4%B8%80%E5%88%97%E7%9A%84%E7%BA%A6%E6%9D%9F%EF%BC%8C%E6%AF%94%E7%AD%89%E6%8A%A5%E9%94%99%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表已经按下面的语句建好了，四条 INSERT 里哪一条会被数据库拦下来？</div>
+  <pre class="ex-code"><code><span class="kw">CREATE</span> <span class="kw">TABLE</span> users (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,
+    nickname TEXT NOT NULL,
+    age INTEGER CHECK (age &gt;= <span class="num">18</span>)
+)</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="15%20%E4%B8%8D%E6%BB%A1%E8%B6%B3%20age%20%3E%3D%2018%20%E8%BF%99%E4%B8%AA%20CHECK%20%E6%9D%A1%E4%BB%B6%EF%BC%8C%E6%8F%92%E5%85%A5%E8%A2%AB%E6%8B%92%EF%BC%8C%E6%8A%A5%20CHECK%20constraint%20failed%3A%20age%20%3E%3D%2018%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">INSERT INTO users VALUES (5, 'b@x.com', '小云', 15)</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BC%96%E5%8F%B7%E4%B8%8D%E9%87%8D%E5%A4%8D%E3%80%81%E9%82%AE%E7%AE%B1%E9%9D%9E%E7%A9%BA%E4%B8%94%E4%B8%8D%E9%87%8D%E5%A4%8D%E3%80%81%E6%98%B5%E7%A7%B0%E9%9D%9E%E7%A9%BA%E3%80%8120%20%E6%BB%A1%E8%B6%B3%E5%B9%B4%E9%BE%84%E6%9D%A1%E4%BB%B6%EF%BC%8C%E5%9B%9B%E6%9D%A1%E8%A7%84%E7%9F%A9%E9%83%BD%E8%BF%87%E4%BA%86%EF%BC%8C%E6%AD%A3%E5%B8%B8%E5%85%A5%E5%BA%93%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">INSERT INTO users VALUES (6, 'c@x.com', '阿杰', 20)</span>
+      </button><button class="opt" data-ok="0" data-why="18%20%E6%BB%A1%E8%B6%B3%20age%20%3E%3D%2018%EF%BC%88%E8%BE%B9%E7%95%8C%E5%90%AB%E7%AD%89%E4%BA%8E%EF%BC%89%EF%BC%8C%E5%85%B6%E4%BD%99%E5%90%84%E5%88%97%E4%B9%9F%E9%83%BD%E5%90%88%E6%B3%95%EF%BC%8C%E4%BC%9A%E6%AD%A3%E5%B8%B8%E5%85%A5%E5%BA%93%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">INSERT INTO users VALUES (7, 'd@x.com', '子豪', 18)</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%A8%E9%83%A8%E5%90%88%E6%B3%95%EF%BC%8C%E8%83%BD%E5%85%A5%E5%BA%93%E3%80%8240%20%E5%B2%81%E5%BD%93%E7%84%B6%E6%BB%A1%E8%B6%B3%E4%B8%8D%E5%B0%8F%E4%BA%8E%2018%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">INSERT INTO users VALUES (8, 'e@x.com', '小美', 40)</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22CHECK%22%2C%22check%22%2C%22Check%22%5D" data-explain="CHECK%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E4%B8%80%E4%B8%AA%E7%BB%93%E6%9E%9C%E4%B8%BA%E7%9C%9F%2F%E5%81%87%E7%9A%84%E6%9D%A1%E4%BB%B6%E8%A1%A8%E8%BE%BE%E5%BC%8F%EF%BC%8C%E5%80%BC%E8%AE%A9%E6%9D%A1%E4%BB%B6%E4%B8%8D%E6%88%90%E7%AB%8B%E5%B0%B1%E6%8B%92%E7%BB%9D%E6%8F%92%E5%85%A5%E3%80%82%E5%AE%83%E5%8F%AA%E8%83%BD%E8%A1%A8%E8%BE%BE%E2%80%9C%E8%83%BD%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%E8%A7%84%E5%88%99%E2%80%9D%EF%BC%8C%E6%AF%94%E5%A6%82%E8%8C%83%E5%9B%B4%E3%80%81%E6%9E%9A%E4%B8%BE%E3%80%81%E4%B8%A4%E5%88%97%E4%B9%8B%E9%97%B4%E7%9A%84%E5%85%B3%E7%B3%BB%EF%BC%9B%E5%86%99%E4%B8%8D%E8%BF%9B%E6%9D%A1%E4%BB%B6%E9%87%8C%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%88%E5%BE%97%E5%8E%BB%E5%88%AB%E7%9A%84%E8%A1%A8%E6%9F%A5%E4%B8%80%E4%B8%8B%E6%89%8D%E7%9F%A5%E9%81%93%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%89%E5%B0%B1%E8%A6%81%E9%9D%A0%E5%A4%96%E9%94%AE%E6%88%96%E8%80%85%E5%BA%94%E7%94%A8%E5%B1%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这个约束关键字，让年龄小于 18 的行插不进去。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, age INTEGER ____ (age &gt;= 18))&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>五个字母，SQL 里“按条件检查”的那个约束，后面跟一对括号包住条件。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E6%B3%95%E7%9A%84%E6%A0%B9%E6%9C%AC%E9%97%AE%E9%A2%98%E4%B8%8D%E6%98%AF%E2%80%9C%E5%B0%91%E5%86%99%E4%BA%86%20if%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E8%A1%A8%E7%BB%93%E6%9E%84%E9%87%8C%E5%8E%8B%E6%A0%B9%E6%B2%A1%E6%9C%89%E8%A7%84%E7%9F%A9%EF%BC%9Aemail%20TEXT%20%E5%85%81%E8%AE%B8%E7%A9%BA%E4%B9%9F%E5%85%81%E8%AE%B8%E9%87%8D%E5%A4%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%89%E6%9D%A1%E5%85%A8%E8%BF%9B%E4%BA%86%E5%BA%93%EF%BC%8C%E4%BA%8B%E5%90%8E%E8%B0%81%E4%B9%9F%E8%AF%B4%E4%B8%8D%E6%B8%85%E5%93%AA%E6%9D%A1%E6%98%AF%E5%AF%B9%E7%9A%84%E3%80%82%E8%A1%A5%E4%B8%8A%20NOT%20NULL%20UNIQUE%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E9%87%8D%E5%A4%8D%E9%82%AE%E7%AE%B1%E5%92%8C%E7%A9%BA%E9%82%AE%E7%AE%B1%E5%9C%A8%E6%95%B0%E6%8D%AE%E5%BA%93%E8%BF%99%E4%B8%80%E5%B1%82%E5%B0%B1%E8%A2%AB%E6%8B%92%EF%BC%8C%E9%94%99%E8%AF%AF%E6%B6%88%E6%81%AF%E8%BF%98%E7%9B%B4%E6%8E%A5%E7%82%B9%E5%90%8D%E6%98%AF%20users.email%E3%80%82%E6%B3%A8%E6%84%8F%20good%20%E7%89%88%E6%9C%AC%E9%87%8C%E5%8A%A0%E4%BA%86%20try%2Fexcept%E2%80%94%E2%80%94%E7%BA%A6%E6%9D%9F%E4%BC%9A%E6%8A%9B%E5%BC%82%E5%B8%B8%EF%BC%8C%E4%BB%A3%E7%A0%81%E5%BE%97%E6%8E%A5%E4%BD%8F%E5%AE%83%EF%BC%8C%E6%8A%8A%20IntegrityError%20%E5%8F%98%E6%88%90%E4%B8%80%E5%8F%A5%E4%BA%BA%E8%AF%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%AE%A9%E7%A8%8B%E5%BA%8F%E5%B4%A9%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张 users 表能收下三条“坏”数据：两个人同一个邮箱、一个邮箱是空的。给它补上约束，让坏数据进不来，同时保持正常数据能入库。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, nickname TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (?, ?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;a@x.com&quot;</span>, <span class="str">&quot;小明&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (?, ?, ?)&quot;</span>, (<span class="num">2</span>, <span class="str">&quot;a@x.com&quot;</span>, <span class="str">&quot;小红&quot;</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (?, ?, ?)&quot;</span>, (<span class="num">3</span>, <span class="kw">None</span>, <span class="str">&quot;阿杰&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;表里 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, nickname TEXT NOT NULL)&quot;</span>)
+
+<span class="kw">def</span> add(email, nickname):
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (email, nickname) VALUES (?, ?)&quot;</span>, (email, nickname))
+        <span class="kw">print</span>(nickname + <span class="str">&quot; 入库&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        <span class="kw">print</span>(nickname + <span class="str">&quot; 被拒：&quot;</span> + <span class="kw">str</span>(e))
+
+add(<span class="str">&quot;a@x.com&quot;</span>, <span class="str">&quot;小明&quot;</span>)
+add(<span class="str">&quot;a@x.com&quot;</span>, <span class="str">&quot;小红&quot;</span>)
+add(<span class="kw">None</span>, <span class="str">&quot;阿杰&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;表里 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="3" data-explain="%E7%BB%93%E6%9E%9C%E6%98%AF%203%20%E8%A1%8C%EF%BC%9A%E4%B8%A4%E4%B8%AA%20NULL%20%E5%92%8C%E4%B8%80%E4%B8%AA%20a%40x.com%20%E5%85%A8%E9%83%BD%E8%BF%9B%E5%8E%BB%E4%BA%86%E3%80%82%E5%8E%9F%E5%9B%A0%E6%98%AF%20SQL%20%E9%87%8C%E5%88%A4%E6%96%AD%E5%94%AF%E4%B8%80%E6%80%A7%E7%94%A8%E7%9A%84%E6%98%AF%E2%80%9C%E7%9B%B8%E7%AD%89%E2%80%9D%EF%BC%8C%E8%80%8C%20NULL%20%3D%20NULL%20%E7%9A%84%E7%BB%93%E6%9E%9C%E6%98%AF%E2%80%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9D%E8%80%8C%E4%B8%8D%E6%98%AF%E7%9C%9F%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AF%8F%E4%B8%AA%20NULL%20%E9%83%BD%E8%A2%AB%E5%BD%93%E6%88%90%E4%BA%92%E4%B8%8D%E7%9B%B8%E5%90%8C%E7%9A%84%E5%80%BC%EF%BC%8CUNIQUE%20%E7%AE%A1%E4%B8%8D%E7%9D%80%E5%AE%83%E4%BB%AC%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E5%9C%A8%20SQLite%20%E9%87%8C%E5%B0%B1%E6%98%AF%E2%80%9CUNIQUE%20%E5%88%97%E5%85%81%E8%AE%B8%E5%A4%9A%E4%B8%AA%20NULL%E2%80%9D%E3%80%82%E6%83%B3%E8%AE%A9%E9%82%AE%E7%AE%B1%E5%BF%85%E5%A1%AB%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%90%8C%E6%97%B6%E5%86%99%20NOT%20NULL%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%8B%E4%B8%80%E8%8A%82%E8%A6%81%E5%B1%95%E5%BC%80%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这一列的 email 只写了 UNIQUE，没写 NOT NULL。三行插入都成功了吗？最后数出来是几行？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY, email TEXT UNIQUE)&quot;</span>)
+<span class="kw">for</span> e <span class="kw">in</span> [<span class="kw">None</span>, <span class="kw">None</span>, <span class="str">&quot;a@x.com&quot;</span>]:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t (email) VALUES (?)&quot;</span>, (e,))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>UNIQUE 比较的是“值是否相同”，NULL 和 NULL 算不算相同？在 SQL 里 NULL 连自己都不等于自己。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>默认值与 CHECK 的边界：NULL 会从检查底下溜过去</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    qty INTEGER NOT NULL DEFAULT 1 CHECK (qty &gt; 0),
+    status TEXT NOT NULL DEFAULT '待付款',
+    note TEXT DEFAULT '无',
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+)&quot;</span><span class="str">&quot;&quot;</span>)
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders DEFAULT VALUES&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (qty) VALUES (?)&quot;</span>, (<span class="num">3</span>,))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (note) VALUES (?)&quot;</span>, (<span class="str">&quot;加急&quot;</span>,))
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id, qty, status, note, length(created_at) FROM orders ORDER BY id&quot;</span>)
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;订单 &quot;</span> + <span class="kw">str</span>(row[<span class="num">0</span>]) + <span class="str">&quot; 数量 &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]) + <span class="str">&quot; 状态 &quot;</span> + row[<span class="num">2</span>]
+          + <span class="str">&quot; 备注 &quot;</span> + row[<span class="num">3</span>] + <span class="str">&quot; 时间戳 &quot;</span> + <span class="kw">str</span>(row[<span class="num">4</span>]) + <span class="str">&quot; 个字符&quot;</span>)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;=== 只写 CHECK 不写 NOT NULL，NULL 会溜过去 ===&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE loose (id INTEGER PRIMARY KEY, price INTEGER CHECK (price &gt; 0))&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO loose (price) VALUES (?)&quot;</span>, (-<span class="num">5</span>,))
+    <span class="kw">print</span>(<span class="str">&quot;price = -5 入库了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;price = -5 被拦下：&quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO loose (price) VALUES (?)&quot;</span>, (<span class="kw">None</span>,))
+<span class="kw">print</span>(<span class="str">&quot;price = NULL 入库了&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM loose&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;loose 表里 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行，价格是空的&quot;</span>)</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>订单 1 数量 1 状态 待付款 备注 无 时间戳 19 个字符
+订单 2 数量 3 状态 待付款 备注 无 时间戳 19 个字符
+订单 3 数量 1 状态 待付款 备注 加急 时间戳 19 个字符
+
+=== 只写 CHECK 不写 NOT NULL，NULL 会溜过去 ===
+price = -5 被拦下：CHECK constraint failed: price &gt; 0
+price = NULL 入库了
+loose 表里 1 行，价格是空的</code></div>
+  </div></div>
+  
+  <p class="prose">不是每一列都要用户填。下单时间、订单状态、数量默认 1——这些用默认值（DEFAULT）。DEFAULT 的意思是“INSERT 这条语句没提到这个列时，用这个值补上”。关键词是“没提到”：你显式写了一个 NULL 进来，那就是真的写空，DEFAULT 不会替你把 NULL 换成默认值。</p>
+    <p class="prose">INSERT INTO orders DEFAULT VALUES 是“一列都不指定，全用默认值”，专门用来验证默认值有没有写对，很值得在写完建表语句后立刻跑一次。</p>
+    <p class="prose">默认值可以是字面量（1、'待付款'），也可以是 CURRENT_TIMESTAMP（当前时间，格式 YYYY-MM-DD HH:MM:SS，固定 19 个字符，所以长度一定）。别的数据库有 NOW()、GETDATE() 之类的写法，SQLite 里 CURRENT_TIMESTAMP 最稳，也能写成 DATETIME('now', 'localtime') 换成本地时间。</p>
+    <p class="prose">接下来是这一节真正的重点，也是新手最容易踩的一个坑：CHECK 拦不住 NULL。像 CHECK (price &gt; 0) 这样的条件，在 price 是 NULL 时算出来的不是“假”，而是“不知道”（SQL 里用 NULL 表示）。SQL 的规则是：只有结果明确为假才算违规，“不知道”算通过。于是价格为空的记录能从 CHECK (price &gt; 0) 底下大摇大摆走进去。</p>
+    <p class="prose">这不是 SQLite 的毛病，SQL 标准就是这么定的，MySQL、PostgreSQL 一样。唯一的补法是：让 CHECK 的列同时写 NOT NULL。两者分工很明确——CHECK 管“给了值的话要合法”，NOT NULL 管“值必须给”。只写 CHECK 等于门上装了个锁，框子却是空的。</p>
+    <p class="prose">最后一类更值钱的 CHECK 是跨列规则。比如“状态是已付款，付款时间就不能为空”，写成 CHECK (status &lt;&gt; '已付款' OR paid_at IS NOT NULL)：不是已付款，前半句就成立，条件通过；是已付款，就必须有付款时间。这类规则写在 Python 里极容易漏——换一条代码路径（后台改单、导入历史数据）就绕过去了；写进表里，它就永远成立。代价是报错消息会把整个条件原样打出来，又长又糙，所以最好给约束起个名字（第 5 节讲）。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DEFAULT 只在 INSERT 没提到这一列时才生效；显式传 NULL 就是 NULL，不会被替换成默认值</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>INSERT INTO 表名 DEFAULT VALUES 一行全用默认值，最适合验证默认值写对没有</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CURRENT_TIMESTAMP 是当前时间，固定 19 个字符，可以数长度来确认有没有写上</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CHECK 对 NULL 放行：NULL &gt; 0 的结果是“不知道”而不是假，只有明确为假才算违规</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CHECK 必须配 NOT NULL 才算一道完整的门：一个管合法性，一个管必须给值</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>跨列规则用 CHECK (A OR B) 表达，比散在 Python 里的 if 更难绕过</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="(1%2C%20'%E5%BE%85%E4%BB%98%E6%AC%BE')" data-explain="%E7%BB%93%E6%9E%9C%E6%98%AF%20(1%2C%201%2C%20'%E5%BE%85%E4%BB%98%E6%AC%BE')%EF%BC%9Aid%20%E7%94%B1%E4%B8%BB%E9%94%AE%E8%87%AA%E5%8A%A8%E8%A1%A5%E4%B8%8A%201%EF%BC%8Cqty%20%E7%94%A8%E4%BA%86%20DEFAULT%201%EF%BC%8Cstatus%20%E7%94%A8%E4%BA%86%20DEFAULT%20'%E5%BE%85%E4%BB%98%E6%AC%BE'%E3%80%82%E8%BF%99%E4%B8%80%E8%A1%8C%E4%BB%A3%E7%A0%81%E6%98%AF%E6%A3%80%E6%9F%A5%E9%BB%98%E8%AE%A4%E5%80%BC%E6%9C%80%E5%BF%AB%E7%9A%84%E5%8A%9E%E6%B3%95%E2%80%94%E2%80%94%E4%B8%8D%E7%94%A8%E7%BC%96%E9%80%A0%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%8F%92%E4%B8%80%E8%A1%8C%E7%A9%BA%E8%AE%B0%E5%BD%95%E5%B0%B1%E7%9F%A5%E9%81%93%E6%AF%8F%E6%9D%A1%E9%BB%98%E8%AE%A4%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E5%86%99%E5%AF%B9%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E5%86%99%E6%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">orders 表建好以后执行 INSERT INTO o DEFAULT VALUES，一列都没给。print 出来是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE o (id INTEGER PRIMARY KEY, qty INTEGER NOT NULL DEFAULT 1, status TEXT NOT NULL DEFAULT '待付款')&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o DEFAULT VALUES&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT qty, status FROM o&quot;</span>)
+<span class="kw">print</span>(cur.fetchone())</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>DEFAULT VALUES 的意思是“全用默认值”；qty 默认 1，status 默认 '待付款'。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%202%EF%BC%9A-5%20%E8%A2%AB%20CHECK%20%E6%8B%A6%E4%BD%8F%EF%BC%8C30%20%E6%AD%A3%E5%B8%B8%E5%85%A5%E5%BA%93%EF%BC%8C%E8%80%8C%20NULL%20%E4%BB%8E%E6%A3%80%E6%9F%A5%E5%BA%95%E4%B8%8B%E6%BA%9C%E4%BA%86%E8%BF%87%E5%8E%BB%EF%BC%8C%E4%B9%9F%E6%88%90%E4%BA%86%E4%B8%80%E8%A1%8C%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%AC%E8%8A%82%E7%9A%84%E6%A0%B8%E5%BF%83%E5%9D%91%E2%80%94%E2%80%94CHECK%20%E5%8F%AA%E6%8A%8A%E2%80%9C%E6%98%8E%E7%A1%AE%E7%AE%97%E5%87%BA%E6%9D%A5%E6%98%AF%E5%81%87%E2%80%9D%E7%9A%84%E5%80%BC%E6%8C%A1%E5%9C%A8%E9%97%A8%E5%A4%96%EF%BC%8C%E2%80%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9D%E5%AE%83%E4%B8%80%E5%BE%8B%E6%94%BE%E8%A1%8C%E3%80%82%E6%89%80%E4%BB%A5%E5%87%A1%E6%98%AF%E6%9C%89%20CHECK%20%E7%9A%84%E5%88%97%EF%BC%8C%E5%87%A0%E4%B9%8E%E9%83%BD%E5%BA%94%E8%AF%A5%E5%90%8C%E6%97%B6%E5%86%99%20NOT%20NULL%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">price 列只写了 CHECK (price &gt; 0)，示例里依次尝试 -5、NULL、30 三个值。最后数出来表里有几行？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY, price INTEGER CHECK (price &gt; 0))&quot;</span>)
+<span class="kw">for</span> p <span class="kw">in</span> [-<span class="num">5</span>, <span class="kw">None</span>, <span class="num">30</span>]:
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t (price) VALUES (?)&quot;</span>, (p,))
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError:
+        <span class="kw">pass</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-5 违反条件被拒；30 合法进去；NULL 呢？NULL &gt; 0 的结果是“不知道”，不是“假”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E6%9D%A1%E8%A7%84%E5%88%99%E5%AF%B9%E5%BA%94%E4%B8%89%E4%B8%AA%E5%85%B3%E9%94%AE%E5%AD%97%EF%BC%8C%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E8%83%BD%E7%9C%81%EF%BC%9A%E5%BF%85%E9%A1%BB%E7%BB%99%E5%80%BC%E7%94%A8%20NOT%20NULL%EF%BC%8C%E6%B2%A1%E5%86%99%E5%B0%B1%E7%94%A8%E5%88%9D%E5%A7%8B%E5%80%BC%E7%94%A8%20DEFAULT%EF%BC%8C%E5%80%BC%E5%BF%85%E9%A1%BB%E6%9D%A5%E8%87%AA%E5%9B%BA%E5%AE%9A%E9%9B%86%E5%90%88%E7%94%A8%20CHECK%20IN%E3%80%82%E6%8A%8A%E7%8A%B6%E6%80%81%E5%88%97%E8%A1%A8%E6%94%BE%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E8%BF%98%E6%9C%89%E4%B8%AA%E5%A5%BD%E5%A4%84%EF%BC%9A%E6%96%B0%E5%A2%9E%E7%8A%B6%E6%80%81%E6%97%B6%E6%94%B9%E4%B8%80%E5%A4%84%E5%BB%BA%E8%A1%A8%E8%AF%AD%E5%8F%A5%E5%B0%B1%E5%85%A8%E4%BD%93%E7%94%9F%E6%95%88%EF%BC%8C%E4%B8%8D%E7%94%A8%E5%8E%BB%E7%BF%BB%E4%BA%94%E4%B8%AA%20Python%20%E6%96%87%E4%BB%B6%E9%87%8C%E7%9A%84%E5%B8%B8%E9%87%8F%E5%AD%97%E5%85%B8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">订单状态只允许“待付款 / 已付款 / 已取消”三个值，默认待付款。哪种写法最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="NOT%20NULL%20%E4%BF%9D%E8%AF%81%E5%BF%85%E6%9C%89%E7%8A%B6%E6%80%81%EF%BC%8CDEFAULT%20%E7%BB%99%E6%96%B0%E5%8D%95%E4%B8%80%E4%B8%AA%E5%88%9D%E5%A7%8B%E5%80%BC%EF%BC%8CCHECK%20IN%20%E6%8A%8A%E5%80%BC%E9%94%81%E6%AD%BB%E5%9C%A8%E8%BF%99%E4%B8%89%E4%B8%AA%E9%87%8C%EF%BC%8C%E4%B8%89%E6%9D%A1%E8%A7%84%E7%9F%A9%E5%90%84%E5%8F%B8%E5%85%B6%E8%81%8C%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">status TEXT NOT NULL DEFAULT '待付款' CHECK (status IN ('待付款', '已付款', '已取消'))</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E4%BF%9D%E8%AF%81%E9%9D%9E%E7%A9%BA%EF%BC%8C%E2%80%9C%E5%B7%B2%E5%8F%91%E8%B4%A7%E2%80%9D%E2%80%9C%E5%B7%B2%E4%BB%98%E6%AC%BE%E6%AC%BE%E2%80%9D%E2%80%9C%E9%9A%8F%E4%BE%BF%E5%86%99%E2%80%9D%E5%85%A8%E9%83%BD%E8%83%BD%E8%BF%9B%E5%BA%93%EF%BC%8C%E7%BB%9F%E8%AE%A1%E6%97%B6%E6%8C%89%E7%8A%B6%E6%80%81%E5%88%86%E7%BB%84%E4%BC%9A%E5%86%92%E5%87%BA%E4%B8%80%E5%A0%86%E6%84%8F%E5%A4%96%E7%9A%84%E7%BB%84%E3%80%82">
+        <span class="k">B</span>
+        <span>status TEXT NOT NULL</span>
+      </button><button class="opt" data-ok="0" data-why="DEFAULT%20%E5%8F%AA%E5%9C%A8%E6%B2%A1%E5%86%99%E8%BF%99%E4%B8%AA%E5%88%97%E6%97%B6%E7%94%9F%E6%95%88%EF%BC%8C%E5%86%99%E4%BA%86%E5%88%AB%E7%9A%84%E5%80%BC%E7%85%A7%E6%A0%B7%E5%85%A5%E5%BA%93%EF%BC%9B%E8%80%8C%E4%B8%94%E6%B2%A1%E5%86%99%20NOT%20NULL%EF%BC%8C%E6%98%BE%E5%BC%8F%E4%BC%A0%20NULL%20%E4%B9%9F%E8%83%BD%E8%BF%9B%E3%80%82">
+        <span class="k">C</span>
+        <span>status TEXT DEFAULT '待付款'</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%8B%A6%E4%BD%8F%E4%BA%86%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E4%BB%BB%E4%BD%95%E6%8B%BC%E9%94%99%E7%9A%84%E8%AF%8D%E9%83%BD%E8%83%BD%E9%80%9A%E8%BF%87%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E9%94%81%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">status TEXT CHECK (status &lt;&gt; '')</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22DEFAULT%22%2C%22default%22%2C%22Default%22%5D" data-explain="%E6%AD%A3%E7%A1%AE%E7%AD%94%E6%A1%88%E6%98%AF%20DEFAULT%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E5%92%8C%20NOT%20NULL%20%E7%9A%84%E5%88%86%E5%B7%A5%EF%BC%9ADEFAULT%20%E5%8F%AA%E5%9C%A8%20INSERT%20%E6%B2%A1%E6%8F%90%E5%88%B0%E8%BF%99%E4%B8%80%E5%88%97%E6%97%B6%E8%A1%A5%E5%80%BC%EF%BC%8C%E5%A6%82%E6%9E%9C%E8%AF%AD%E5%8F%A5%E9%87%8C%E5%86%99%E4%BA%86%20status%20%E5%8D%B4%E4%BC%A0%E4%BA%86%20NULL%EF%BC%8CDEFAULT%20%E4%B8%8D%E4%BC%9A%E6%95%91%E5%9C%BA%EF%BC%8C%E8%BF%99%E6%97%B6%E5%80%99%E8%A6%81%E9%9D%A0%20NOT%20NULL%20%E6%8A%8A%20NULL%20%E6%8C%A1%E4%BD%8F%E3%80%82%E6%89%80%E4%BB%A5%E7%8A%B6%E6%80%81%E5%88%97%E5%B8%B8%E8%A7%81%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%E4%B8%A4%E4%B8%AA%E9%83%BD%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这个关键字，让没写状态的订单自动变成“待付款”。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT NOT NULL ____ '待付款')&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>七个字母，SQL 里“没给值就用这个”的关键字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E7%9C%8B%E7%9D%80%E6%9C%89%E6%A3%80%E6%9F%A5%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%98%AF%E4%B8%AA%E6%BC%8F%E5%8B%BA%EF%BC%9ANULL%20%3E%200%20%E7%9A%84%E7%BB%93%E6%9E%9C%E6%98%AF%E2%80%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9D%EF%BC%8C%E8%80%8C%20CHECK%20%E5%8F%AA%E6%8B%92%E7%BB%9D%E2%80%9C%E6%98%8E%E7%A1%AE%E4%B8%BA%E5%81%87%E2%80%9D%E7%9A%84%E5%80%BC%EF%BC%8C%E6%89%80%E4%BB%A5%20price%20%E4%B8%BA%20NULL%20%E7%9A%84%E9%82%A3%E8%A1%8C%E7%85%A7%E6%A0%B7%E5%85%A5%E5%BA%93%E3%80%82%E5%8F%AF%E6%80%95%E4%B9%8B%E5%A4%84%E5%9C%A8%E4%BA%8E%E5%AE%83%E4%B8%8D%E6%8A%A5%E9%94%99%E2%80%94%E2%80%94%E6%9D%A1%E6%95%B0%E5%8F%98%E6%88%90%202%E3%80%81SUM%20%E5%8D%B4%E5%8F%AA%E7%AE%97%E4%BA%86%E4%B8%80%E6%9D%A1%EF%BC%88SUM%20%E4%BC%9A%E8%B7%B3%E8%BF%87%20NULL%EF%BC%89%EF%BC%8C%E4%BD%A0%E5%AF%B9%E7%9D%80%E6%8A%A5%E8%A1%A8%E7%AE%97%E5%8D%8A%E5%A4%A9%E4%B9%9F%E6%89%BE%E4%B8%8D%E5%88%B0%E5%B7%AE%E5%9C%A8%E5%93%AA%E3%80%82%E8%A1%A5%E4%B8%8A%20NOT%20NULL%20%E4%BB%A5%E5%90%8E%EF%BC%8C%E7%A9%BA%E4%BB%B7%E6%A0%BC%E7%9B%B4%E6%8E%A5%E6%8A%A5%20NOT%20NULL%20constraint%20failed%3A%20items.price%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%EF%BC%9A%E5%8F%AA%E8%A6%81%E6%9C%89%20CHECK%EF%BC%8C%E5%B0%B1%E9%A1%BA%E6%89%8B%E7%9C%8B%E4%B8%80%E7%9C%BC%E8%BF%99%E5%88%97%E6%98%AF%E4%B8%8D%E6%98%AF%E4%B9%9F%E8%AF%A5%20NOT%20NULL%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张 items 表的 price 只写了 CHECK (price &gt; 0)。现在表里混进了一条价格为空的记录，总额还算得出来、条数却是 2。改好它，让空价格插不进来。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE items (id INTEGER PRIMARY KEY, price INTEGER CHECK (price &gt; 0))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO items (price) VALUES (?)&quot;</span>, (<span class="kw">None</span>,))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO items (price) VALUES (?)&quot;</span>, (<span class="num">50</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), SUM(price) FROM items&quot;</span>)
+row = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;条数 &quot;</span> + <span class="kw">str</span>(row[<span class="num">0</span>]) + <span class="str">&quot; 总额 &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]))</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE items (id INTEGER PRIMARY KEY, price INTEGER NOT NULL CHECK (price &gt; 0))&quot;</span>)
+<span class="kw">for</span> p <span class="kw">in</span> (<span class="kw">None</span>, <span class="num">50</span>):
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO items (price) VALUES (?)&quot;</span>, (p,))
+        <span class="kw">print</span>(<span class="kw">str</span>(p) + <span class="str">&quot; 入库&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        <span class="kw">print</span>(<span class="kw">str</span>(p) + <span class="str">&quot; 被拒：&quot;</span> + <span class="kw">str</span>(e))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), SUM(price) FROM items&quot;</span>)
+row = cur.fetchone()
+<span class="kw">print</span>(<span class="str">&quot;条数 &quot;</span> + <span class="kw">str</span>(row[<span class="num">0</span>]) + <span class="str">&quot; 总额 &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]))</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="CHECK%20constraint%20failed%3A%20status%20%3C%3E%20'%E5%B7%B2%E4%BB%98%E6%AC%BE'%20OR%20paid_at%20IS%20NOT%20NULL" data-explain="%E6%8F%92%E5%85%A5%E8%A2%AB%E6%8B%92%EF%BC%8C%E6%B6%88%E6%81%AF%E6%98%AF%20CHECK%20constraint%20failed%3A%20status%20%3C%3E%20'%E5%B7%B2%E4%BB%98%E6%AC%BE'%20OR%20paid_at%20IS%20NOT%20NULL%E3%80%82%E6%B3%A8%E6%84%8F%E6%8A%A5%E9%94%99%E6%89%93%E7%9A%84%E6%98%AF%E6%95%B4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E5%8E%9F%E6%96%87%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9F%90%E4%B8%80%E5%88%97%E7%9A%84%E5%90%8D%E5%AD%97%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E8%B7%A8%E5%88%97%20CHECK%20%E7%9A%84%E4%BB%A3%E4%BB%B7%EF%BC%9A%E6%9D%A1%E4%BB%B6%E4%B8%80%E9%95%BF%EF%BC%8C%E5%85%89%E7%9C%8B%E6%B6%88%E6%81%AF%E4%B8%8D%E5%AE%B9%E6%98%93%E7%AB%8B%E5%88%BB%E5%8F%8D%E5%BA%94%E6%98%AF%E5%93%AA%E4%B8%A4%E5%88%97%E5%9C%A8%E4%BA%92%E7%9B%B8%E7%89%B5%E5%88%B6%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E9%87%8C%E8%BF%99%E7%A7%8D%E7%BA%A6%E6%9D%9F%E6%9C%80%E5%A5%BD%E8%B5%B7%E5%90%8D%E5%AD%97%EF%BC%88CONSTRAINT%20paid_needs_time%20CHECK%20(...)%EF%BC%8C%E6%8A%A5%E9%94%99%E5%B0%B1%E5%8F%98%E6%88%90%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%89%EF%BC%8C%E7%AC%AC%205%20%E8%8A%82%E4%BC%9A%E7%BB%83%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条 CHECK 是跨列的规则：状态写了已付款，就必须同时有付款时间。下面的插入报什么错？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    status TEXT NOT NULL,
+    paid_at TEXT,
+    CHECK (status &lt;&gt; '已付款' OR paid_at IS NOT NULL)
+)&quot;</span><span class="str">&quot;&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (status) VALUES (?)&quot;</span>, (<span class="str">&quot;已付款&quot;</span>,))
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>条件写成 A OR B 的形式，只要有一半成立就不算违规。这里 A 是 status &lt;&gt; '已付款'。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%A0%B9%E5%9B%A0%E6%98%AF%E4%B8%89%E5%80%BC%E9%80%BB%E8%BE%91%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%AF%AD%E6%B3%95%E5%86%99%E9%94%99%E3%80%82%E6%89%80%E4%BB%A5%E9%98%B2%E5%BE%A1%E6%89%8B%E6%AE%B5%E4%B9%9F%E4%B8%8D%E6%98%AF%E6%94%B9%20CHECK%EF%BC%8C%E8%80%8C%E6%98%AF%E8%A1%A5%20NOT%20NULL%EF%BC%9A%E8%AE%A9%20NULL%20%E6%A0%B9%E6%9C%AC%E8%BF%9B%E4%B8%8D%E6%9D%A5%EF%BC%8CCHECK%20%E6%89%8D%E6%9C%89%E6%84%8F%E4%B9%89%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%9C%AC%E8%AF%BE%E5%8F%8D%E5%A4%8D%E5%BC%BA%E8%B0%83%E8%BF%99%E4%B8%A4%E4%B8%AA%E7%BA%A6%E6%9D%9F%E8%A6%81%E6%88%90%E5%AF%B9%E5%87%BA%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 CHECK (price &gt; 0) 拦不住一条价格为空的记录？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="SQL%20%E7%94%A8%E7%9A%84%E6%98%AF%E4%B8%89%E5%80%BC%E9%80%BB%E8%BE%91%EF%BC%9A%E7%9C%9F%E3%80%81%E5%81%87%E3%80%81%E4%B8%8D%E7%9F%A5%E9%81%93%E3%80%82NULL%20%3E%200%20%E5%BE%97%E5%88%B0%E2%80%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9D%EF%BC%8C%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%81%87%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%A3%80%E6%9F%A5%E9%80%9A%E8%BF%87%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%20SQL%20%E6%A0%87%E5%87%86%E7%9A%84%E8%A1%8C%E4%B8%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>因为 NULL 参与比较的结果是“不知道”，而 CHECK 只把“明确为假”的值判为违规</span>
+      </button><button class="opt" data-ok="0" data-why="CHECK%20%E6%98%AF%E6%89%A7%E8%A1%8C%E7%9A%84%EF%BC%9Aprice%20%E5%86%99%E6%88%90%20-5%20%E7%AB%8B%E5%88%BB%E6%8A%A5%20CHECK%20constraint%20failed%3A%20price%20%3E%200%E3%80%82%E5%AE%83%E5%8F%AA%E6%98%AF%E5%AF%B9%20NULL%20%E6%94%BE%E8%A1%8C%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AE%8C%E5%85%A8%E4%B8%8D%E7%AE%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 SQLite 的 CHECK 根本不执行，只是写着好看</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8D%A2%E6%88%90%20REAL%20%E4%B8%80%E6%A0%B7%E6%94%BE%E8%A1%8C%E3%80%82NULL%20%E4%B8%8E%E7%B1%BB%E5%9E%8B%E6%97%A0%E5%85%B3%EF%BC%8C%E5%AE%83%E4%B8%8D%E6%98%AF%E2%80%9C%E6%9F%90%E4%B8%AA%E7%B1%BB%E5%9E%8B%E7%9A%84%E7%A9%BA%E5%80%BC%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E6%B2%A1%E6%9C%89%E5%80%BC%E2%80%9D%EF%BC%8C%E4%BB%BB%E4%BD%95%E7%B1%BB%E5%9E%8B%E6%AF%94%E8%BE%83%E5%87%BA%E6%9D%A5%E9%83%BD%E6%98%AF%E2%80%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 price 的类型声明写错了，应该改成 REAL</span>
+      </button><button class="opt" data-ok="0" data-why="UNIQUE%20%E7%AE%A1%E7%9A%84%E6%98%AF%E2%80%9C%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E9%87%8D%E5%A4%8D%E2%80%9D%EF%BC%8C%E5%92%8C%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E9%80%9A%E8%BF%87%20CHECK%E2%80%9D%E6%98%AF%E4%B8%A4%E7%A0%81%E4%BA%8B%EF%BC%8C%E5%8A%A0%E4%B8%8A%E5%AE%83%E5%8F%AA%E4%BC%9A%E5%A4%9A%E4%B8%80%E6%9D%A1%E9%94%99%E8%AF%AF%E6%B6%88%E6%81%AF%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%A0%B5%E4%BD%8F%20NULL%E3%80%82">
+        <span class="k">D</span>
+        <span>因为要再加一个 UNIQUE 才会开始检查空值</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>外键与引用完整性：SQLite 的外键默认是关着的</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+<span class="kw">print</span>(<span class="str">&quot;=== 第一条连接：什么都不设，直接插 ===&quot;</span>)
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+<span class="kw">print</span>(<span class="str">&quot;默认 foreign_keys = &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>]))
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), amount REAL NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (id, customer_id, amount) VALUES (1001, 99, 50.0)&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;customer_id = 99 的订单插进去了，可是 customers 表里没有 99 这个人&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT o.id, o.customer_id FROM orders o LEFT JOIN customers c ON o.customer_id = c.id WHERE c.id IS NULL&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;找不到主人的订单：&quot;</span> + <span class="kw">str</span>(cur.<span class="kw">fetchall</span>()))
+conn.close()
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;=== 第二条连接：connect 之后先开开关 ===&quot;</span>)
+conn2 = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur2 = conn2.<span class="kw">cursor</span>()
+cur2.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;foreign_keys = &quot;</span> + <span class="kw">str</span>(cur2.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>]))
+cur2.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur2.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), amount REAL NOT NULL)&quot;</span>)
+cur2.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+conn2.<span class="kw">commit</span>()
+<span class="kw">try</span>:
+    cur2.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (id, customer_id, amount) VALUES (1001, 99, 50.0)&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;插进去了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;被拦下：&quot;</span> + <span class="kw">str</span>(e))
+conn2.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>=== 第一条连接：什么都不设，直接插 ===
+默认 foreign_keys = 0
+customer_id = 99 的订单插进去了，可是 customers 表里没有 99 这个人
+找不到主人的订单：[(1001, 99)]
+
+=== 第二条连接：connect 之后先开开关 ===
+foreign_keys = 1
+被拦下：FOREIGN KEY constraint failed</code></div>
+  </div></div>
+  
+  <p class="prose">第 8 课的成绩表里，scores.student_id 存的是 students.id。这层指向关系如果没人管，就会出现“一条成绩属于学号 99，而学生表里压根没有 99”。这种数据叫悬空引用（dangling reference，指向了一个不存在的东西），查的时候 JOIN 一下那一行就凭空消失，报表永远对不上账，而且没有任何报错提醒你。</p>
+    <p class="prose">外键（FOREIGN KEY）就是把这层指向关系写成规矩。在子表那一列后面写 REFERENCES 父表(列)，意思是“这个值必须能在父表的这一列里找到”，找不到就拒绝插入。父表被指向的那一列必须是主键或 UNIQUE，否则数据库不知道拿什么去比对。</p>
+    <p class="prose">这里有一个必须死记的坑：SQLite 默认不检查外键。为了让二十年前的老数据库能原样打开，作者把外键检查做成了连接级开关，默认关着。也就是说你写了 REFERENCES，看起来很像有约束，实际上一条也不检查——demo 里第一条连接插了一条 customer_id = 99 的订单，数据库一个字都没说，那条订单至今找不到主人。</p>
+    <p class="prose">打开它的方式是在每条连接上执行一次 PRAGMA foreign_keys = ON。PRAGMA 是 SQLite 特有的“命令里的命令”，用来设置引擎自己的行为，不是 SQL 标准的一部分。注意“每条连接”：这个开关不会写进 .db 文件，程序重跑、或者另开一个连接，它又回到关闭状态。所以正确写法是把这一行放在 connect 之后、任何 SQL 之前。</p>
+    <p class="prose">再细一层：这个 PRAGMA 在事务里执行会被静默忽略。Python 的 sqlite3 在执行 INSERT、UPDATE、DELETE 时会自动开一个事务，所以如果你先插了几行、再去设 PRAGMA，它什么都不做、也不报错，开关还是 0。稳妥的两种写法：connect 之后立刻设；或者先 conn.commit() 再设，设完再查一遍 PRAGMA foreign_keys 确认真的是 1。</p>
+    <p class="prose">最后一条容易被忽略：外键列也要写 NOT NULL。REFERENCES 只管“给了值的话必须能对上”，跟 CHECK 一样，NULL 会被放行——一条 customer_id 为空的订单既不属于任何客户，也不违反引用完整性，但它显然不该存在。注意这条要分场景：订单必须有下单人，所以 NOT NULL；而员工的“上级”允许为空（老板没有上级），那种列就可以留空。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>悬空引用是子表指向了父表里不存在的 id，JOIN 时凭空少行，而且不报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>REFERENCES 父表(列) 是声明外键的写法，父表那一列必须是主键或 UNIQUE</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SQLite 默认不检查外键，必须每条连接执行 PRAGMA foreign_keys = ON</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>这个开关是连接级的，不写进 .db 文件；程序重跑、另开连接就要重设</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PRAGMA 在事务里会被静默忽略，所以要在 connect 之后、DML 之前设</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>外键列该不该 NOT NULL 要看业务：订单必须有客户，员工的上级可以为空</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="0%0A1" data-explain="%E8%BE%93%E5%87%BA%200%20%E5%92%8C%201%EF%BC%9A%E5%BC%80%E5%85%B3%E6%98%AF%200%EF%BC%88%E5%85%B3%E7%9D%80%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E9%82%A3%E6%9D%A1%E6%8C%87%E5%90%91%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%2099%20%E5%8F%B7%E7%9A%84%E8%AE%A2%E5%8D%95%E9%A1%BA%E5%88%A9%E5%85%A5%E5%BA%93%EF%BC%8C%E8%AE%A2%E5%8D%95%E8%A1%A8%E9%87%8C%E5%B0%B1%E6%9C%89%201%20%E8%A1%8C%E3%80%82%E8%BF%99%E4%B8%AA%20demo%20%E7%9A%84%E5%94%AF%E4%B8%80%E7%9B%AE%E7%9A%84%E5%B0%B1%E6%98%AF%E8%AE%A9%E4%BD%A0%E4%BA%B2%E7%9C%BC%E7%9C%8B%E5%88%B0%E2%80%9C%E5%86%99%E4%BA%86%20REFERENCES%20%E4%BD%86%E6%B2%A1%E7%94%9F%E6%95%88%E2%80%9D%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%B8%A9%E7%9A%84%E5%9D%91%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%9C%A8%20MySQL%20%E9%87%8C%E5%90%8C%E6%A0%B7%E7%9A%84%E8%AF%AD%E5%8F%A5%E6%98%AF%E4%BC%9A%E6%8A%A5%E9%94%99%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条连接什么都没设，就直接插了一条 cid = 99 的订单（c 表里只有 1 号）。两个 print 各显示什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+<span class="kw">print</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>])
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE c (id INTEGER PRIMARY KEY)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE o (id INTEGER PRIMARY KEY, cid INTEGER NOT NULL REFERENCES c(id))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO c VALUES (1)&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o VALUES (1001, 99)&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM o&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行打印的是 PRAGMA foreign_keys 的当前值；SQLite 默认给你的是 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="FOREIGN%20KEY%20constraint%20failed" data-explain="%E6%89%93%E5%8D%B0%20FOREIGN%20KEY%20constraint%20failed%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E5%8F%A5%E6%B6%88%E6%81%AF%E9%87%8C%E6%B2%A1%E6%9C%89%E8%A1%A8%E5%90%8D%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%88%97%E5%90%8D%EF%BC%8C%E6%AF%94%20UNIQUE%20%E9%82%A3%E5%8F%A5%E5%90%AB%E7%B3%8A%E2%80%94%E2%80%94%E5%AE%83%E5%8F%AA%E5%91%8A%E8%AF%89%E4%BD%A0%E2%80%9C%E6%9F%90%E4%B8%AA%E5%A4%96%E9%94%AE%E6%B2%A1%E5%AF%B9%E4%B8%8A%E2%80%9D%E3%80%82%E8%A1%A8%E5%A4%9A%E4%BA%86%E4%BB%A5%E5%90%8E%E9%9D%A0%E5%AE%83%E5%AE%9A%E4%BD%8D%E5%BE%88%E8%B4%B9%E5%8A%B2%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8E%92%E6%9F%A5%E6%97%B6%E5%85%88%E7%9C%8B%E8%BF%99%E6%9D%A1%20INSERT%20%E6%B6%89%E5%8F%8A%E5%93%AA%E5%87%A0%E4%B8%AA%E5%A4%96%E9%94%AE%E5%88%97%EF%BC%8C%E6%88%96%E8%80%85%E7%94%A8%20LEFT%20JOIN%20%E6%89%BE%E5%87%BA%E6%89%80%E6%9C%89%E6%82%AC%E7%A9%BA%E8%A1%8C%E4%B8%80%E6%AC%A1%E7%9C%8B%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这次在 connect 之后先执行了 PRAGMA foreign_keys = ON，再插同样的坏数据。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE c (id INTEGER PRIMARY KEY)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE o (id INTEGER PRIMARY KEY, cid INTEGER NOT NULL REFERENCES c(id))&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o VALUES (1001, 99)&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>开关打开以后，插入时会去 c 表里找 cid = 99，找不到。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22ON%22%2C%22on%22%2C%22On%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20ON%EF%BC%88%E5%86%99%201%20%E6%95%88%E6%9E%9C%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%86%99%20OFF%20%E6%88%96%200%20%E5%B0%B1%E6%98%AF%E5%85%B3%EF%BC%89%E3%80%82%E8%A6%81%E7%B4%A7%E7%9A%84%E4%B8%8D%E6%98%AF%E8%BF%99%E4%BA%94%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E8%80%8C%E6%98%AF%E5%AE%83%E5%87%BA%E7%8E%B0%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%9A%E5%BF%85%E9%A1%BB%E5%9C%A8%20connect%20%E4%B9%8B%E5%90%8E%E3%80%81%E4%BB%BB%E4%BD%95%20INSERT%2FUPDATE%2FDELETE%20%E4%B9%8B%E5%89%8D%E3%80%82%E5%86%99%E5%9C%A8%E8%BF%99%E6%9D%A1%20DML%20%E5%90%8E%E9%9D%A2%EF%BC%8C%E5%AE%83%E5%8F%AF%E8%83%BD%E8%A2%AB%E4%BA%8B%E5%8A%A1%E5%90%83%E6%8E%89%E3%80%81%E9%9D%99%E9%BB%98%E5%A4%B1%E6%95%88%E2%80%94%E2%80%94%E4%B8%8B%E4%B8%80%E9%81%93%E9%A2%98%E5%B0%B1%E6%98%AF%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这一行，让外键检查在这条连接上真正生效。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ____&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个字母，和 OFF 相对的那个开关值。也可以写 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BB%93%E8%AE%BA%E5%B0%B1%E4%B8%80%E5%8F%A5%EF%BC%9ASQLite%20%E9%87%8C%E5%86%99%E4%BA%86%E5%A4%96%E9%94%AE%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%9C%89%E5%A4%96%E9%94%AE%EF%BC%8C%E8%BF%98%E8%A6%81%E5%9C%A8%E6%AF%8F%E6%9D%A1%E8%BF%9E%E6%8E%A5%E4%B8%8A%E6%89%93%E5%BC%80%E5%BC%80%E5%85%B3%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E5%86%99%E4%B8%80%E4%B8%AA%20get_conn()%20%E5%87%BD%E6%95%B0%E7%BB%9F%E4%B8%80%20connect%20%E5%B9%B6%E6%89%A7%E8%A1%8C%20PRAGMA%EF%BC%8C%E6%89%80%E6%9C%89%E4%BB%A3%E7%A0%81%E9%83%BD%E4%BB%8E%E5%AE%83%E6%8B%BF%E8%BF%9E%E6%8E%A5%EF%BC%8C%E9%81%BF%E5%85%8D%E6%9C%89%E4%BA%BA%E6%BC%8F%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">demo 里第一条连接插进了一条 customer_id = 99 的订单，而 customers 表里没有 99。为什么没报错？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%20SQLite%20%E4%B8%BA%E5%85%BC%E5%AE%B9%E8%80%81%E5%BA%93%E5%81%9A%E7%9A%84%E9%80%89%E6%8B%A9%EF%BC%9A%E9%BB%98%E8%AE%A4%E4%B8%8D%E6%A0%A1%E9%AA%8C%E5%A4%96%E9%94%AE%EF%BC%8C%E9%9C%80%E8%A6%81%E6%AF%8F%E6%9D%A1%E8%BF%9E%E6%8E%A5%E8%87%AA%E5%B7%B1%E6%89%93%E5%BC%80%E3%80%82MySQL%20%E7%9A%84%20InnoDB%20%E9%BB%98%E8%AE%A4%E5%B0%B1%E6%98%AF%E5%BC%80%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BB%8E%20MySQL%20%E8%BF%87%E6%9D%A5%E7%9A%84%E4%BA%BA%E7%89%B9%E5%88%AB%E5%AE%B9%E6%98%93%E4%B8%AD%E6%8B%9B%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">因为 SQLite 的外键检查默认是关闭的，没执行 PRAGMA foreign_keys = ON 就完全不检查</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%AD%E6%B3%95%E6%B2%A1%E9%94%99%EF%BC%8C%E6%89%A7%E8%A1%8C%E6%97%B6%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%8A%A5%E9%94%99%E3%80%82%E5%90%8C%E6%A0%B7%E7%9A%84%E5%BB%BA%E8%A1%A8%E8%AF%AD%E5%8F%A5%E5%9C%A8%E6%89%93%E5%BC%80%20PRAGMA%20%E4%B9%8B%E5%90%8E%E5%B0%B1%E8%83%BD%E6%8B%A6%E4%BD%8F%E5%9D%8F%E6%95%B0%E6%8D%AE%E2%80%94%E2%80%94demo%20%E7%AC%AC%E4%BA%8C%E6%9D%A1%E8%BF%9E%E6%8E%A5%E7%94%A8%E7%9A%84%E6%98%AF%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%E7%9A%84%20CREATE%20TABLE%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 REFERENCES 的语法写错了</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%96%E9%94%AE%E5%88%97%E8%A6%81%E4%B8%8D%E8%A6%81%20UNIQUE%20%E6%98%AF%E5%8F%A6%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%88%E8%AE%A2%E5%8D%95%E8%A1%A8%E9%87%8C%E5%90%8C%E4%B8%80%E5%AE%A2%E6%88%B7%E5%BD%93%E7%84%B6%E5%8F%AF%E4%BB%A5%E6%9C%89%E5%A4%9A%E5%BC%A0%E8%AE%A2%E5%8D%95%EF%BC%89%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%A3%80%E6%9F%A5%EF%BC%8C%E5%8A%A0%E4%BB%80%E4%B9%88%E7%BA%A6%E6%9D%9F%E9%83%BD%E4%B8%8D%E4%BC%9A%E6%94%B9%E5%8F%98%E8%BF%99%E4%B8%AA%E4%BA%8B%E5%AE%9E%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 customer_id 列没有加 UNIQUE</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A3%80%E6%9F%A5%E6%98%AF%E9%92%88%E5%AF%B9%E6%8F%92%E5%85%A5%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E5%81%9A%E7%9A%84%EF%BC%8C%E8%B7%9F%E8%A1%A8%E9%87%8C%E6%9C%89%E5%A4%9A%E5%B0%91%E6%95%B0%E6%8D%AE%E6%97%A0%E5%85%B3%E3%80%82%E6%89%93%E5%BC%80%E5%BC%80%E5%85%B3%E5%90%8E%EF%BC%8C%E5%90%8C%E6%A0%B7%E4%B8%80%E6%9D%A1%20INSERT%20%E7%AB%8B%E5%88%BB%E5%B0%B1%E4%BC%9A%E8%A2%AB%E6%8B%A6%E4%B8%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>因为订单表里还没有数据，数据库懒得检查</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="broken%20%E7%89%88%E6%9C%AC%E6%9C%80%E9%98%B4%E7%9A%84%E5%9C%B0%E6%96%B9%E6%98%AF%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E6%89%93%E5%8D%B0%20foreign_keys%20%3D%201%EF%BC%9A%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%BC%80%E5%85%B3%E6%98%AF%E5%BC%80%E7%9A%84%E3%80%81%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%EF%BC%8C%E5%8F%AF%E6%98%AF%E9%82%A3%E6%9D%A1%20customer_id%20%3D%2099%20%E7%9A%84%E8%AE%A2%E5%8D%95%E6%97%A9%E5%B0%B1%E8%BF%9B%E5%8E%BB%E4%BA%86%E3%80%82%E5%8E%9F%E5%9B%A0%E6%98%AF%E5%AE%83%E5%9C%A8%E4%BA%8B%E5%8A%A1%E4%B9%8B%E5%90%8E%E6%89%8D%E6%89%A7%E8%A1%8C%20PRAGMA%EF%BC%8C%E5%AF%B9%E5%B7%B2%E7%BB%8F%E5%8F%91%E7%94%9F%E7%9A%84%E6%8F%92%E5%85%A5%E6%AF%AB%E6%97%A0%E4%BD%9C%E7%94%A8%E3%80%82good%20%E7%89%88%E6%9C%AC%E6%8A%8A%20PRAGMA%20%E6%8C%AA%E5%88%B0%20connect%20%E4%B9%8B%E5%90%8E%E7%9A%84%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8F%92%E5%85%A5%E5%BD%93%E5%9C%BA%E6%8A%A5%20FOREIGN%20KEY%20constraint%20failed%EF%BC%8C%E8%AE%A2%E5%8D%95%E8%A1%A8%E9%87%8C%200%20%E8%A1%8C%E3%80%82%E5%88%A4%E6%96%AD%E8%BF%99%E7%B1%BB%20bug%20%E7%9A%84%E5%8F%A3%E8%AF%80%E6%98%AF%EF%BC%9A%E7%9C%8B%20PRAGMA%20%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%8C%E4%B8%8D%E7%9C%8B%E5%AE%83%E6%9C%89%E6%B2%A1%E6%9C%89%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码想拦住“给不存在的客户下单”，但它把 PRAGMA 写在了数据都已经进去之后。改好它，让坏订单真的插不进去。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders VALUES (1001, 99)&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;订单数 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+<span class="kw">print</span>(<span class="str">&quot;foreign_keys = &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>]))</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders VALUES (1001, 99)&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;插进去了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;被拦下：&quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;订单数 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+<span class="kw">print</span>(<span class="str">&quot;foreign_keys = &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>]))</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0" data-explain="%E6%89%93%E5%8D%B0%200%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%AC%E8%8A%82%E6%9C%80%E9%9A%90%E8%94%BD%E7%9A%84%E9%82%A3%E4%B8%AA%E5%9D%91%EF%BC%9APRAGMA%20%E6%89%A7%E8%A1%8C%E4%BA%86%E3%80%81%E6%B2%A1%E6%8A%A5%E9%94%99%E3%80%81%E4%BD%A0%E4%BB%A5%E4%B8%BA%E5%BC%80%E4%BA%86%EF%BC%8C%E5%AE%9E%E9%99%85%E8%BF%98%E6%98%AF%E5%85%B3%E7%9D%80%E3%80%82%E5%9B%A0%E4%B8%BA%20Python%20%E7%9A%84%20sqlite3%20%E5%9C%A8%E6%89%A7%E8%A1%8C%20DML%20%E6%97%B6%E4%BC%9A%E8%87%AA%E5%8A%A8%E5%BC%80%E4%BA%8B%E5%8A%A1%EF%BC%8C%E8%80%8C%20SQLite%20%E4%B8%8D%E5%85%81%E8%AE%B8%E5%9C%A8%E4%BA%8B%E5%8A%A1%E4%B8%AD%E6%94%B9%E5%8F%98%E8%BF%99%E4%B8%AA%E5%BC%80%E5%85%B3%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%AE%83%E9%80%89%E6%8B%A9%E9%9D%99%E9%BB%98%E5%BF%BD%E7%95%A5%E3%80%82%E8%A7%84%E9%81%BF%E6%96%B9%E6%B3%95%E5%BE%88%E6%9C%B4%E7%B4%A0%E2%80%94%E2%80%94%E6%8A%8A%20PRAGMA%20%E6%94%BE%E5%9C%A8%20connect%20%E4%B9%8B%E5%90%8E%E3%80%81%E4%BB%BB%E4%BD%95%20DML%20%E4%B9%8B%E5%89%8D%EF%BC%9B%E5%A6%82%E6%9E%9C%E9%9D%9E%E8%A6%81%E5%9C%A8%E4%B8%AD%E9%97%B4%E8%AE%BE%EF%BC%8C%E5%85%88%20conn.commit()%EF%BC%8C%E8%AE%BE%E5%AE%8C%E5%86%8D%E6%9F%A5%E4%B8%80%E6%AC%A1%E7%A1%AE%E8%AE%A4%E6%98%AF%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先插了一行数据（自动开了事务），然后才执行 PRAGMA foreign_keys = ON。打印出来是几？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (1)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>INSERT 让 Python 的 sqlite3 自动进入事务状态；PRAGMA 在事务里执行会被忽略，而且不报错。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%E2%80%9C%E7%9C%8B%E4%B8%9A%E5%8A%A1%EF%BC%8C%E4%BD%86%E8%AE%A2%E5%8D%95%E5%BF%85%E9%A1%BB%E6%9C%89%E5%AE%A2%E6%88%B7%EF%BC%8C%E6%89%80%E4%BB%A5%E8%AF%A5%E5%8A%A0%E2%80%9D%E3%80%82%E8%A7%84%E5%88%99%E7%9A%84%E5%B1%82%E6%AC%A1%E8%A6%81%E5%88%86%E6%B8%85%EF%BC%9A%E5%A4%96%E9%94%AE%E4%BF%9D%E8%AF%81%E2%80%9C%E6%8C%87%E5%90%91%E7%9A%84%E5%AF%B9%E8%B1%A1%E5%AD%98%E5%9C%A8%E2%80%9D%EF%BC%8CNOT%20NULL%20%E4%BF%9D%E8%AF%81%E2%80%9C%E5%BF%85%E9%A1%BB%E6%9C%89%E6%8C%87%E5%90%91%E2%80%9D%EF%BC%8C%E4%B8%A4%E6%9D%A1%E4%B8%80%E8%B5%B7%E5%86%99%E6%89%8D%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%E2%80%9C%E4%B8%80%E5%BC%A0%E8%AE%A2%E5%8D%95%E5%BF%85%E9%A1%BB%E5%B1%9E%E4%BA%8E%E4%B8%80%E4%B8%AA%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%E7%9A%84%E5%AE%A2%E6%88%B7%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">orders.customer_id 指向 customers(id)，每张订单都必须有下单人。这一列该不该加 NOT NULL？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%B7%9F%20CHECK%20%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%A4%96%E9%94%AE%E4%B9%9F%E7%AE%A1%E4%B8%8D%E4%BD%8F%20NULL%EF%BC%9ANULL%20%E4%B8%8D%E5%8F%82%E4%B8%8E%E6%AF%94%E5%AF%B9%EF%BC%8C%E7%9B%B4%E6%8E%A5%E8%A2%AB%E6%94%BE%E8%A1%8C%E3%80%82%E6%B2%A1%E6%9C%89%20NOT%20NULL%EF%BC%8C%E4%B8%80%E6%9D%A1%20customer_id%20%E4%B8%BA%E7%A9%BA%E7%9A%84%E8%AE%A2%E5%8D%95%E6%97%A2%E4%B8%8D%E5%B1%9E%E4%BA%8E%E8%B0%81%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%BF%9D%E5%8F%8D%E5%BC%95%E7%94%A8%E5%AE%8C%E6%95%B4%E6%80%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>该加。REFERENCES 只检查“给了值的话能不能对上”，NULL 会被放行，等于允许一张没有主人的订单</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%96%E9%94%AE%E5%92%8C%20NOT%20NULL%20%E6%98%AF%E4%B8%A4%E6%9D%A1%E7%8B%AC%E7%AB%8B%E7%9A%84%E8%A7%84%E7%9F%A9%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E6%95%B0%E6%8D%AE%E5%BA%93%E4%BC%9A%E6%9B%BF%E4%BD%A0%E8%87%AA%E5%8A%A8%E8%A1%A5%E4%B8%8A%20NOT%20NULL%E3%80%82%E7%A4%BA%E4%BE%8B%E9%87%8C%E6%8A%8A%20NOT%20NULL%20%E5%8E%BB%E6%8E%89%EF%BC%8Cinsert%20%E4%B8%80%E6%9D%A1%20NULL%20%E5%B0%B1%E8%BF%9B%E5%8E%BB%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>不用加，写了外键就自动不允许为空</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E6%98%AF%20bug%EF%BC%9ASQL%20%E6%A0%87%E5%87%86%E9%87%8C%20NULL%20%E5%B0%B1%E4%B8%8D%E5%8F%82%E4%B8%8E%E5%A4%96%E9%94%AE%E6%AF%94%E5%AF%B9%E3%80%82MySQL%E3%80%81PostgreSQL%20%E8%A1%8C%E4%B8%BA%E4%B8%80%E8%87%B4%EF%BC%8C%E9%83%BD%E8%A6%81%E6%98%BE%E5%BC%8F%E5%86%99%20NOT%20NULL%E3%80%82">
+        <span class="k">C</span>
+        <span>要加，但这是因为 SQLite 的 NULL 处理有 bug</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%AA%E7%BB%9D%E5%AF%B9%E4%BA%86%E3%80%82%E5%91%98%E5%B7%A5%E7%9A%84%20manager_id%EF%BC%88%E4%B8%8A%E7%BA%A7%EF%BC%89%E3%80%81%E5%8F%AF%E9%80%89%E7%9A%84%E4%BC%98%E6%83%A0%E5%88%B8%20coupon_id%20%E8%BF%99%E7%B1%BB%E2%80%9C%E5%8F%AF%E4%BB%A5%E6%B2%A1%E6%9C%89%E2%80%9D%E7%9A%84%E5%85%B3%E7%B3%BB%EF%BC%8C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E8%AF%A5%E5%85%81%E8%AE%B8%E4%B8%BA%E7%A9%BA%E3%80%82%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E6%98%AF%E4%B8%9A%E5%8A%A1%EF%BC%9A%E8%BF%99%E6%9D%A1%E5%85%B3%E7%B3%BB%E6%98%AF%E4%B8%8D%E6%98%AF%E5%BF%85%E9%A1%BB%E5%AD%98%E5%9C%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>所有外键列都该加 NOT NULL，没有例外</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>ON DELETE CASCADE：一条 DELETE 到底能删掉多少行</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+    amount REAL NOT NULL
+)&quot;</span><span class="str">&quot;&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE order_items (
+    id INTEGER PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    qty INTEGER NOT NULL
+)&quot;</span><span class="str">&quot;&quot;</span>)
+
+cur.executemany(<span class="str">&quot;INSERT INTO customers VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO orders VALUES (?, ?, ?)&quot;</span>, [(<span class="num">101</span>, <span class="num">1</span>, <span class="num">200.0</span>), (<span class="num">102</span>, <span class="num">1</span>, <span class="num">350.0</span>), (<span class="num">103</span>, <span class="num">2</span>, <span class="num">88.0</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO order_items VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="num">1</span>, <span class="num">101</span>, <span class="num">2</span>), (<span class="num">2</span>, <span class="num">101</span>, <span class="num">1</span>), (<span class="num">3</span>, <span class="num">102</span>, <span class="num">4</span>), (<span class="num">4</span>, <span class="num">103</span>, <span class="num">1</span>), (<span class="num">5</span>, <span class="num">103</span>, <span class="num">2</span>), (<span class="num">6</span>, <span class="num">103</span>, <span class="num">3</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> counts(cur):
+    out = []
+    <span class="kw">for</span> tb <span class="kw">in</span> (<span class="str">&quot;customers&quot;</span>, <span class="str">&quot;orders&quot;</span>, <span class="str">&quot;order_items&quot;</span>):
+        out.append(tb + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM &quot;</span> + tb).fetchone()[<span class="num">0</span>]))
+    <span class="kw">return</span> <span class="str">&quot;  &quot;</span>.join(out)
+
+<span class="kw">print</span>(<span class="str">&quot;删除前：&quot;</span> + counts(cur))
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;rowcount 说删了 &quot;</span> + <span class="kw">str</span>(cur.rowcount) + <span class="str">&quot; 行&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;删除后：&quot;</span> + counts(cur))
+<span class="kw">print</span>(<span class="str">&quot;一共没了 &quot;</span> + <span class="kw">str</span>(<span class="num">3</span> - <span class="num">1</span> + <span class="num">6</span> - <span class="num">3</span>) + <span class="str">&quot; 行数据，而 rowcount 只报了 1&quot;</span>)</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>删除前：customers 2  orders 3  order_items 6
+rowcount 说删了 1 行
+删除后：customers 1  orders 1  order_items 3
+一共没了 5 行数据，而 rowcount 只报了 1</code></div>
+  </div></div>
+  
+  <p class="prose">外键打开以后，删父表的一行会立刻遇到一个现实问题：这个客户名下还有订单，删他还是不删？SQL 把这个决定交给你，写在 REFERENCES 后面，叫 ON DELETE 动作（on delete action，删除父行时对子行怎么办）。</p>
+    <p class="prose">常用的四个。RESTRICT 最保守：子表还有指向它的行，就不许删，报 FOREIGN KEY constraint failed——注意这是好事，它逼你先处理子行。CASCADE（级联，cascade 原意是瀑布，一层带一层）是连子行一起删：删客户，他的订单跟着删；订单没了，订单明细又跟着删，一级一级往下传。SET NULL 是把子表那一列改成空。SET DEFAULT 是改成默认值，实际很少用。不写 ON DELETE 时 SQLite 默认按 NO ACTION 处理，效果跟 RESTRICT 接近（有细微差别，但通常一起理解）。</p>
+    <p class="prose">CASCADE 听起来很省事，它的危险也正来自省事：一条 DELETE 会删掉你脑子里根本没数的行。demo 里删掉 1 个客户，三张表一共少了 5 行数据，而 cur.rowcount 只报了 1。rowcount 数的是你那条语句直接删掉的行，级联删掉的那些完全不计入。日志里写“删除 1 条记录”，实际没了 5 条——这是事故报告里最常见的一句话。</p>
+    <p class="prose">更麻烦的是它不报错。RESTRICT 至少还会把你拦住，让你停下来想一想；CASCADE 一声不响删干净，等你第二天发现流水空了，备份可能已经轮转过一轮。危险的不是“删错了”，是“删对了但你不知道范围有多大”。</p>
+    <p class="prose">判断该用哪个，只看一件事：子行是不是父行的附属品。订单明细离开订单就没有意义，删订单顺手删明细完全合理，用 CASCADE。付款流水、审计日志、发票、对账单，记录的是“发生过的事实”——客户注销了，这些记录也必须留着对账，一律用 RESTRICT，或者干脆不建外键、另存一份客户名快照。</p>
+    <p class="prose">工程上的三条建议：CASCADE 只允许出现在纯附属的表上，并且写进代码评审清单；删父行之前先用 SELECT 把会被连带删掉的行数数出来、打印进日志；重要表在开发阶段一律先设 RESTRICT，跑通了再考虑放宽。生产库更常见的做法是软删除（加一列 deleted_at，用 UPDATE 打标记），压根不给 DELETE 机会。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ON DELETE 动作写在 REFERENCES 后面，常见四种：RESTRICT、CASCADE、SET NULL、SET DEFAULT（不写约等于 NO ACTION）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>RESTRICT 会拦住删除并报 FOREIGN KEY constraint failed，至少你知道出事了</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CASCADE 逐级往下传：删父行连带子行，子行又带孙行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>cur.rowcount 只数直接删的行，级联删掉的行完全不计入，日志会严重失真</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判断标准：子行是父行的附属品才用 CASCADE；流水、日志、凭证一律 RESTRICT</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>重要数据用软删除（deleted_at），不给 DELETE 机会；删之前先 SELECT 数一遍受牵连的行</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%201%EF%BC%9A%E5%88%A0%E5%AE%A2%E6%88%B7%201%20%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%8C%E4%BB%96%E7%9A%84%20101%E3%80%81102%20%E4%B8%A4%E5%BC%A0%E8%AE%A2%E5%8D%95%E8%A2%AB%E7%BA%A7%E8%81%94%E5%88%A0%E6%8E%89%EF%BC%8C%E5%8F%AA%E5%89%A9%E5%AE%A2%E6%88%B7%202%20%E7%9A%84%20103%E3%80%82%E4%BD%A0%E5%86%99%E7%9A%84%E6%98%AF%E4%B8%80%E6%9D%A1%20DELETE%EF%BC%8C%E5%88%A0%E7%9A%84%E5%8D%B4%E6%98%AF%E4%B8%80%E4%B8%AA%E5%AE%A2%E6%88%B7%E5%8A%A0%E4%B8%A4%E5%BC%A0%E8%AE%A2%E5%8D%95%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E5%BC%A0%20orders%20%E8%A1%A8%E5%90%8E%E9%9D%A2%E8%BF%98%E6%8C%82%E7%9D%80%E6%98%8E%E7%BB%86%EF%BC%8C%E6%98%8E%E7%BB%86%E8%BF%98%E4%BC%9A%E5%86%8D%E8%A2%AB%E5%B8%A6%E8%B5%B0%E4%B8%80%E5%B1%82%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E7%BA%A7%E8%81%94%E2%80%9D%E4%B8%A4%E4%B8%AA%E5%AD%97%E7%9A%84%E5%88%86%E9%87%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">customers 和 orders 之间是 ON DELETE CASCADE。删掉客户 1 之后，orders 表里还剩几行？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO customers VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO orders VALUES (?, ?)&quot;</span>, [(<span class="num">101</span>, <span class="num">1</span>), (<span class="num">102</span>, <span class="num">1</span>), (<span class="num">103</span>, <span class="num">2</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>客户 1 名下有 101 和 102 两张订单，客户 2 名下是 103。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="rowcount%201%0A%E5%89%A9%E4%BD%99%E8%AE%A2%E5%8D%95%201" data-explain="%E6%98%BE%E7%A4%BA%20rowcount%201%20%E5%92%8C%20%E5%89%A9%E4%BD%99%E8%AE%A2%E5%8D%95%201%E3%80%82%E7%AC%AC%E4%B8%80%E8%A1%8C%E8%97%8F%E7%9D%80%E6%95%B4%E8%8A%82%E8%AF%BE%E6%9C%80%E8%AF%A5%E8%AE%B0%E4%BD%8F%E7%9A%84%E4%BA%8B%E5%AE%9E%EF%BC%9A%E4%BD%A0%E5%88%A0%E4%BA%86%203%20%E8%A1%8C%EF%BC%881%20%E4%B8%AA%E5%AE%A2%E6%88%B7%20%2B%202%20%E5%BC%A0%E8%AE%A2%E5%8D%95%EF%BC%89%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%8D%B4%E5%8F%AA%E5%91%8A%E8%AF%89%E4%BD%A0%201%20%E8%A1%8C%E3%80%82%E5%86%99%E6%93%8D%E4%BD%9C%E6%97%A5%E5%BF%97%E3%80%81%E5%81%9A%E5%88%A0%E9%99%A4%E7%A1%AE%E8%AE%A4%E5%BC%B9%E7%AA%97%E6%97%B6%E5%A6%82%E6%9E%9C%E7%94%A8%20rowcount%20%E5%BD%93%E2%80%9C%E5%8F%97%E5%BD%B1%E5%93%8D%E8%A1%8C%E6%95%B0%E2%80%9D%EF%BC%8C%E6%8A%A5%E5%87%BA%E6%9D%A5%E7%9A%84%E6%95%B0%E4%BC%9A%E6%AF%94%E7%9C%9F%E5%AE%9E%E5%B0%91%E4%B8%80%E5%A4%A7%E6%88%AA%E3%80%82%E8%A6%81%E7%9C%8B%E7%9C%9F%E5%AE%9E%E5%BD%B1%E5%93%8D%EF%BC%8C%E5%88%A0%E4%B9%8B%E5%89%8D%E5%85%88%20SELECT%20COUNT(*)%20%E6%95%B0%E4%B8%80%E9%81%8D%E5%AD%90%E8%A1%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同样的数据，删完客户 1 之后紧接着看 rowcount 和剩余订单数。两行分别显示什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO customers VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO orders VALUES (?, ?)&quot;</span>, [(<span class="num">101</span>, <span class="num">1</span>), (<span class="num">102</span>, <span class="num">1</span>), (<span class="num">103</span>, <span class="num">2</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;rowcount &quot;</span> + <span class="kw">str</span>(cur.rowcount))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;剩余订单 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rowcount 是“这条语句影响的行数”，它只认你直接删的那张表。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E7%9A%84%E4%BE%9D%E6%8D%AE%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E5%AD%90%E8%A1%8C%E6%98%AF%E4%BB%80%E4%B9%88%E2%80%9D%EF%BC%9A%E9%99%84%E5%B1%9E%E5%93%81%EF%BC%88%E8%AE%A2%E5%8D%95%E6%98%8E%E7%BB%86%E3%80%81%E8%B4%AD%E7%89%A9%E8%BD%A6%E8%A1%8C%EF%BC%89%E5%8F%AF%E4%BB%A5%20CASCADE%EF%BC%8C%E4%BA%8B%E5%AE%9E%E8%AE%B0%E5%BD%95%EF%BC%88%E6%B5%81%E6%B0%B4%E3%80%81%E6%97%A5%E5%BF%97%E3%80%81%E5%8F%91%E7%A5%A8%EF%BC%89%E5%BF%85%E9%A1%BB%20RESTRICT%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E4%B8%AA%E5%AE%9E%E6%93%8D%E5%BB%BA%E8%AE%AE%EF%BC%9A%E9%87%8D%E8%A6%81%E8%A1%A8%E5%B9%B2%E8%84%86%E4%B8%8D%E7%BB%99%20DELETE%20%E6%9D%83%E9%99%90%EF%BC%8C%E6%B3%A8%E9%94%80%E6%94%B9%E6%88%90%20UPDATE%20%E4%B8%80%E4%B8%AA%20deleted_at%20%E5%AD%97%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">团队要注销一个客户，但他的付款流水必须留着对账。payments 表的外键动作该选哪个？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%B5%81%E6%B0%B4%E6%98%AF%E5%AF%B9%E8%B4%A6%E5%87%AD%E8%AF%81%EF%BC%8C%E5%B1%9E%E4%BA%8E%E2%80%9C%E5%8F%91%E7%94%9F%E8%BF%87%E7%9A%84%E4%BA%8B%E5%AE%9E%E2%80%9D%E3%80%82RESTRICT%20%E4%BC%9A%E8%AE%A9%E5%88%A0%E9%99%A4%E5%A4%B1%E8%B4%A5%E5%B9%B6%E6%8A%A5%E9%94%99%EF%BC%8C%E8%BF%99%E6%98%AF%E4%B8%80%E4%B8%AA%E5%AE%89%E5%85%A8%E7%9A%84%E5%81%9C%E9%A1%BF%E2%80%94%E2%80%94%E5%AE%83%E6%8A%8A%E2%80%9C%E8%A6%81%E4%B8%8D%E8%A6%81%E8%BF%9E%E6%B5%81%E6%B0%B4%E4%B8%80%E8%B5%B7%E5%A4%84%E7%90%86%E2%80%9D%E8%BF%99%E4%B8%AA%E5%86%B3%E5%AE%9A%E8%BF%98%E7%BB%99%E4%BA%86%E4%BA%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>ON DELETE RESTRICT：还有流水就不许删客户，逼你先归档或走注销流程</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%95%B4%E9%BD%90%E7%9A%84%E4%BB%A3%E4%BB%B7%E6%98%AF%E8%B4%A6%E7%9B%AE%E6%B6%88%E5%A4%B1%E3%80%82%E5%88%A0%E4%B8%80%E4%B8%AA%E5%AE%A2%E6%88%B7%E5%B8%A6%E8%B5%B0%E5%85%A8%E9%83%A8%E5%8E%86%E5%8F%B2%E6%B5%81%E6%B0%B4%EF%BC%8C%E8%B4%A2%E5%8A%A1%E6%8A%A5%E8%A1%A8%E3%80%81%E7%A8%8E%E5%8A%A1%E6%A0%B8%E5%AF%B9%E3%80%81%E7%BA%A0%E7%BA%B7%E8%BF%BD%E6%BA%AF%E5%85%A8%E9%83%A8%E5%A4%B1%E5%8E%BB%E4%BE%9D%E6%8D%AE%EF%BC%8C%E8%80%8C%E4%B8%94%E5%88%A0%E9%99%A4%E8%BF%87%E7%A8%8B%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%81%E6%97%A5%E5%BF%97%E5%8F%AA%E8%AE%B0%201%20%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>ON DELETE CASCADE：删客户顺便把流水清理干净，库更整齐</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%87%91%E9%A2%9D%E5%9C%A8%E3%80%81%E8%B4%A3%E4%BB%BB%E4%BA%BA%E6%B2%A1%E4%BA%86%EF%BC%9A%E5%AE%A1%E8%AE%A1%E6%97%B6%E6%97%A0%E6%B3%95%E8%AF%81%E6%98%8E%E8%BF%99%E7%AC%94%E9%92%B1%E6%98%AF%E8%B0%81%E4%BB%98%E7%9A%84%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%B3%95%E7%BB%99%E5%AE%A2%E6%88%B7%E5%BC%80%E5%8F%91%E7%A5%A8%E6%88%96%E9%80%80%E6%AC%BE%E3%80%82%E7%AD%89%E4%BA%8E%E6%8A%8A%E2%80%9C%E6%9F%A5%E4%B8%8D%E5%88%B0%E2%80%9D%E6%8D%A2%E4%BA%86%E4%B8%AA%E5%BD%A2%E5%BC%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>ON DELETE SET NULL：让流水变成不属于任何人，金额还留着</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%95%E8%BF%87%E8%BF%99%E6%AE%B5%E4%BB%A3%E7%A0%81%E7%9A%84%E6%89%8B%E5%B7%A5%20SQL%E3%80%81%E5%AF%BC%E6%95%B0%E6%8D%AE%E5%B7%A5%E5%85%B7%E3%80%81%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%9C%8D%E5%8A%A1%E7%85%A7%E6%A0%B7%E8%83%BD%E5%88%A0%EF%BC%8C%E7%BA%A6%E6%9D%9F%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%EF%BC%9B%E8%80%8C%E4%B8%94%E6%82%AC%E7%A9%BA%E6%B5%81%E6%B0%B4%E5%B0%B1%E6%AD%A4%E4%BA%A7%E7%94%9F%EF%BC%8C%E5%90%8E%E9%9D%A2%20JOIN%20%E5%AF%B9%E8%B4%A6%E4%BC%9A%E6%82%84%E6%82%84%E5%B0%91%E8%A1%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>不建外键，只在 Python 里判断一下有没有流水</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22CASCADE%22%2C%22cascade%22%2C%22Cascade%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20CASCADE%E3%80%82%E5%AE%83%E9%80%82%E5%90%88%E8%AE%A2%E5%8D%95%E6%98%8E%E7%BB%86%E8%BF%99%E7%B1%BB%E7%BA%AF%E9%99%84%E5%B1%9E%E6%95%B0%E6%8D%AE%EF%BC%9A%E6%98%8E%E7%BB%86%E7%A6%BB%E5%BC%80%E8%AE%A2%E5%8D%95%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E7%8B%AC%E7%AB%8B%E6%84%8F%E4%B9%89%E3%80%82%E4%BD%86%E5%88%AB%E6%8A%8A%E5%AE%83%E5%BD%93%E9%BB%98%E8%AE%A4%E9%80%89%E9%A1%B9%E2%80%94%E2%80%94%E5%90%8C%E4%B8%80%E4%B8%AA%20CASCADE%20%E5%86%99%E5%9C%A8%E6%B5%81%E6%B0%B4%E8%A1%A8%E4%B8%8A%E5%B0%B1%E6%98%AF%E7%81%BE%E9%9A%BE%E3%80%82%E5%86%99%E4%B9%8B%E5%89%8D%E9%97%AE%E8%87%AA%E5%B7%B1%E4%B8%80%E5%8F%A5%EF%BC%9A%E7%88%B6%E8%A1%8C%E6%B2%A1%E4%BA%86%EF%BC%8C%E8%BF%99%E8%A1%8C%E8%BF%98%E6%9C%89%E5%AD%98%E5%9C%A8%E4%BB%B7%E5%80%BC%E5%90%97%EF%BC%9F%E6%B2%A1%E6%9C%89%E6%89%8D%E7%BA%A7%E8%81%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这个外键动作，让删掉订单时它下面的明细一起被删掉。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE ____)&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>七个字母，英文原意是“瀑布”，一级带一级往下落。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="broken%20%E7%89%88%E6%9C%AC%E5%88%A0%E5%AE%8C%E5%AE%A2%E6%88%B7%EF%BC%8C%E6%B5%81%E6%B0%B4%E4%BB%8E%202%20%E6%9D%A1%E5%8F%98%E6%88%90%200%20%E6%9D%A1%EF%BC%8C%E8%80%8C%E6%95%B4%E4%B8%AA%E8%BF%87%E7%A8%8B%E6%B2%A1%E6%9C%89%E4%B8%80%E5%8F%A5%E6%8A%A5%E9%94%99%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%9C%80%E5%9D%8F%E7%9A%84%E4%B8%80%E7%B1%BB%E4%BA%8B%E6%95%85%EF%BC%9A%E6%95%B0%E6%8D%AE%E6%B2%A1%E4%BA%86%E3%80%81%E6%97%A5%E5%BF%97%E5%B9%B2%E5%87%80%E3%80%81%E6%B2%A1%E4%BA%BA%E5%8F%91%E7%8E%B0%E3%80%82good%20%E7%89%88%E6%9C%AC%E6%8A%8A%E5%8A%A8%E4%BD%9C%E6%8D%A2%E6%88%90%20ON%20DELETE%20RESTRICT%EF%BC%8C%E5%88%A0%E9%99%A4%E5%AE%A2%E6%88%B7%E6%97%B6%E6%8A%9B%20FOREIGN%20KEY%20constraint%20failed%EF%BC%8C%E6%B5%81%E6%B0%B4%202%20%E6%9D%A1%E4%B8%80%E6%9D%A1%E4%B8%8D%E5%B0%91%E3%80%82%E6%B3%A8%E6%84%8F%20good%20%E9%87%8C%E5%8A%A0%E4%BA%86%20try%2Fexcept%EF%BC%9ARESTRICT%20%E4%BC%9A%E8%AE%A9%E8%AF%AD%E5%8F%A5%E5%A4%B1%E8%B4%A5%EF%BC%8C%E4%B8%8D%E6%8E%A5%E4%BD%8F%E5%BC%82%E5%B8%B8%E7%A8%8B%E5%BA%8F%E5%B0%B1%E5%B4%A9%E4%BA%86%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E8%BF%99%E6%97%B6%E5%80%99%E5%BA%94%E8%AF%A5%E6%8F%90%E7%A4%BA%E2%80%9C%E8%AF%A5%E5%AE%A2%E6%88%B7%E8%BF%98%E6%9C%89%202%20%E6%9D%A1%E6%B5%81%E6%B0%B4%EF%BC%8C%E8%AF%B7%E5%85%88%E5%BD%92%E6%A1%A3%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">payments 表是付款流水，现在客户一注销，他的流水就跟着被删光了。改成让删除被拦住，同时保持正常查询可用。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE payments (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE, amount REAL NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO payments VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">1</span>, <span class="num">500.0</span>), (<span class="num">2</span>, <span class="num">1</span>, <span class="num">300.0</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM payments&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;还剩 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 条流水&quot;</span>)</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE payments (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT, amount REAL NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO payments VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="num">1</span>, <span class="num">500.0</span>), (<span class="num">2</span>, <span class="num">1</span>, <span class="num">300.0</span>)])
+conn.<span class="kw">commit</span>()
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;客户删掉了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;被拦下：&quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM payments&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;还剩 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 条流水&quot;</span>)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="FOREIGN%20KEY%20constraint%20failed" data-explain="%E5%88%A0%E9%99%A4%E5%A4%B1%E8%B4%A5%EF%BC%8C%E6%89%93%E5%8D%B0%20FOREIGN%20KEY%20constraint%20failed%EF%BC%8C%E5%AE%A2%E6%88%B7%201%20%E5%92%8C%E8%AE%A2%E5%8D%95%E9%83%BD%E8%BF%98%E5%9C%A8%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%20RESTRICT%20%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%9A%E5%AE%83%E6%8A%8A%E4%B8%80%E6%AC%A1%E5%8F%AF%E8%83%BD%E6%89%A9%E5%A4%A7%E8%8C%83%E5%9B%B4%E7%9A%84%E5%88%A0%E9%99%A4%E5%8F%98%E6%88%90%E4%B8%80%E4%B8%AA%E6%98%8E%E7%A1%AE%E7%9A%84%E4%B8%AD%E6%96%AD%EF%BC%8C%E8%AE%A9%E4%BD%A0%E5%81%9C%E4%B8%8B%E6%9D%A5%E7%A1%AE%E8%AE%A4%E3%80%82CASCADE%20%E4%BC%9A%E6%8A%8A%E5%90%8C%E6%A0%B7%E7%9A%84%E6%93%8D%E4%BD%9C%E5%8F%98%E6%88%90%E4%B8%80%E6%AC%A1%E9%9D%99%E9%BB%98%E7%9A%84%E5%A4%A7%E6%89%AB%E9%99%A4%E2%80%94%E2%80%94%E4%B8%A4%E8%80%85%E8%AF%AD%E6%B3%95%E5%8F%AA%E5%B7%AE%E4%B8%80%E4%B8%AA%E8%AF%8D%EF%BC%8C%E5%90%8E%E6%9E%9C%E5%B7%AE%E4%B8%80%E4%B8%AA%E6%95%B0%E9%87%8F%E7%BA%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">orders.customer_id 用的是 ON DELETE RESTRICT，客户 1 名下有订单。执行删除会怎样？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (1, '张三')&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders VALUES (101, 1)&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;客户删掉了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>RESTRICT 的意思是“子表还有行指向我，就不许删我”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AF%AD%E6%B3%95%E4%B8%8A%20SET%20NULL%20%E8%A6%81%E6%B1%82%E5%88%97%E5%8F%AF%E4%B8%BA%E7%A9%BA%EF%BC%8C%E4%B8%9A%E5%8A%A1%E4%B8%8A%E5%AE%83%E7%AD%89%E4%BA%8E%E6%8A%8A%E2%80%9C%E5%BD%92%E5%B1%9E%E5%85%B3%E7%B3%BB%E2%80%9D%E6%8A%B9%E6%8E%89%E3%80%82%E8%AE%A2%E5%8D%95%E8%BF%99%E7%A7%8D%E5%BF%85%E9%A1%BB%E6%9C%89%E4%B8%BB%E4%BA%BA%E7%9A%84%E6%95%B0%E6%8D%AE%E4%B8%8D%E8%AF%A5%E7%94%A8%EF%BC%9B%E7%9C%9F%E6%AD%A3%E9%80%82%E5%90%88%20SET%20NULL%20%E7%9A%84%E6%98%AF%E2%80%9C%E5%8F%AF%E9%80%89%E7%9A%84%E5%BC%B1%E5%85%B3%E8%81%94%E2%80%9D%EF%BC%8C%E6%AF%94%E5%A6%82%E4%BB%BB%E5%8A%A1%E7%9A%84%E5%8F%AF%E9%80%89%E8%B4%9F%E8%B4%A3%E4%BA%BA%E3%80%81%E6%96%87%E7%AB%A0%E7%9A%84%E5%8F%AF%E9%80%89%E6%A0%8F%E7%9B%AE%E2%80%94%E2%80%94%E7%88%B6%E5%AF%B9%E8%B1%A1%E6%B2%A1%E4%BA%86%EF%BC%8C%E5%AD%90%E5%AF%B9%E8%B1%A1%E8%BF%98%E7%8B%AC%E7%AB%8B%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%9A%82%E6%97%B6%E6%B2%A1%E6%8C%82%E9%9D%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把 ON DELETE 设成 SET NULL，让客户注销后订单变成“无主”。有什么前提？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="SET%20NULL%20%E8%A6%81%E5%BE%80%E9%82%A3%E4%B8%80%E5%88%97%E5%86%99%20NULL%EF%BC%8C%E5%A6%82%E6%9E%9C%E5%88%97%E4%B8%8A%E6%9C%89%20NOT%20NULL%EF%BC%8C%E5%88%A0%E9%99%A4%E7%88%B6%E8%A1%8C%E6%97%B6%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%86%B2%E7%AA%81%E6%8A%A5%E9%94%99%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%8A%A8%E4%BD%9C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%B3%95%E5%AE%8C%E6%88%90%E3%80%82">
+        <span class="k">A</span>
+        <span>customer_id 这一列必须允许为空，也就是不能加 NOT NULL</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%97%E4%B8%8A%E5%A6%82%E6%9E%9C%E6%9C%89%20NOT%20NULL%EF%BC%8CSET%20NULL%20%E7%AB%8B%E5%88%BB%E6%92%9E%E5%A2%99%E3%80%82%E8%80%8C%E4%B8%94%E4%B8%9A%E5%8A%A1%E4%B8%8A%E4%B9%9F%E8%8D%92%E5%94%90%EF%BC%9A%E8%AE%A2%E5%8D%95%E5%8F%98%E6%88%90%E6%B2%A1%E4%BA%BA%E4%B8%8B%E7%9A%84%E5%8D%95%EF%BC%8C%E7%BB%9F%E8%AE%A1%E3%80%81%E5%8F%91%E8%B4%A7%E3%80%81%E9%80%80%E6%AC%BE%E5%85%A8%E9%83%BD%E6%B2%A1%E4%BA%86%E4%BE%9D%E6%8D%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>不需要前提，任何列都能设 SET NULL</span>
+      </button><button class="opt" data-ok="0" data-why="DEFAULT%20%E5%8F%AA%E5%9C%A8%20INSERT%20%E6%B2%A1%E5%86%99%E8%BF%99%E4%B8%80%E5%88%97%E6%97%B6%E7%94%9F%E6%95%88%EF%BC%8C%E8%B7%9F%E5%88%A0%E9%99%A4%E7%88%B6%E8%A1%8C%E6%97%B6%E6%94%B9%E5%86%99%E5%AD%90%E8%A1%8C%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%9B%E8%BF%99%E6%98%AF%E6%8A%8A%20DEFAULT%20%E5%92%8C%20SET%20DEFAULT%20%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%E6%90%9E%E6%B7%B7%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>必须先给这一列加上 DEFAULT 0</span>
+      </button><button class="opt" data-ok="0" data-why="SET%20NULL%20%E5%B0%B1%E6%98%AF%E7%BB%99%E5%A4%96%E9%94%AE%E7%94%A8%E7%9A%84%E5%8A%A8%E4%BD%9C%E4%B9%8B%E4%B8%80%E3%80%82%E7%9C%9F%E6%AD%A3%E5%8F%AA%E5%AF%B9%E4%B8%BB%E9%94%AE%E7%9B%B8%E5%85%B3%E7%9A%84%E6%98%AF%E5%88%AB%E7%9A%84%E6%9C%BA%E5%88%B6%EF%BC%88%E6%AF%94%E5%A6%82%20INTEGER%20PRIMARY%20KEY%20%E8%87%AA%E5%A2%9E%E7%BC%96%E5%8F%B7%EF%BC%89%EF%BC%8C%E5%92%8C%E8%BF%99%E9%87%8C%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>SET NULL 只对主键生效，对外键无效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>给订单表设计约束：把业务规则翻译成 CHECK</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE customers (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT UNIQUE
+)&quot;</span><span class="str">&quot;&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    order_no TEXT NOT NULL UNIQUE,
+    customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+    amount REAL NOT NULL CHECK (amount &gt;= 0),
+    status TEXT NOT NULL DEFAULT '待付款' CHECK (status IN ('待付款', '已付款', '已取消'))
+)&quot;</span><span class="str">&quot;&quot;</span>)
+
+cur.executemany(<span class="str">&quot;INSERT INTO customers VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13800000002&quot;</span>)])
+conn.<span class="kw">commit</span>()
+
+bad = [
+    (<span class="str">&quot;缺客户&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A002&quot;</span>, <span class="num">99</span>, <span class="num">50.0</span>)),
+    (<span class="str">&quot;订单号重复&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A001&quot;</span>, <span class="num">1</span>, <span class="num">50.0</span>)),
+    (<span class="str">&quot;金额负数&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A003&quot;</span>, <span class="num">1</span>, -<span class="num">1.0</span>)),
+    (<span class="str">&quot;金额为空&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A004&quot;</span>, <span class="num">1</span>, <span class="kw">None</span>)),
+    (<span class="str">&quot;状态乱写&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount, status) VALUES (?, ?, ?, ?)&quot;</span>, (<span class="str">&quot;A005&quot;</span>, <span class="num">1</span>, <span class="num">10.0</span>, <span class="str">&quot;已发货&quot;</span>)),
+]
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A001&quot;</span>, <span class="num">1</span>, <span class="num">199.0</span>))
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;订单 A001 入库了，状态是 &quot;</span> + cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT status FROM orders WHERE order_no = 'A001'&quot;</span>).fetchone()[<span class="num">0</span>])
+
+<span class="kw">for</span> label, sql, params <span class="kw">in</span> bad:
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(sql, params)
+        <span class="kw">print</span>(label + <span class="str">&quot; -&gt; 竟然通过了&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        <span class="kw">print</span>(label + <span class="str">&quot; -&gt; &quot;</span> + <span class="kw">str</span>(e))
+    conn.rollback()
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;orders 表最后只有 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>订单 A001 入库了，状态是 待付款
+缺客户 -&gt; FOREIGN KEY constraint failed
+订单号重复 -&gt; UNIQUE constraint failed: orders.order_no
+金额负数 -&gt; CHECK constraint failed: amount &gt;= 0
+金额为空 -&gt; NOT NULL constraint failed: orders.amount
+状态乱写 -&gt; CHECK constraint failed: status IN ('待付款', '已付款', '已取消')
+
+orders 表最后只有 1 行</code></div>
+  </div></div>
+  
+  <p class="prose">前四节分开讲了每种约束，这一节把它们合到一张真实的小表上：客户 + 订单。目标是建出一张“坏数据根本进不来”的表，而不是一张“我们约定好别写错”的表。</p>
+    <p class="prose">设计顺序建议这样走：先问“哪一列是这一行的身份证”（主键）；再问“哪一列重复了就出大事”（UNIQUE：订单号、手机号）；再问“哪一列空了这段数据就没意义”（NOT NULL：金额、下单人）；最后问“哪些值在业务上纯属胡说”（CHECK：金额不能为负、状态只能三个、数量必须大于 0）。按这个顺序想，不容易漏。</p>
+    <p class="prose">主键和外键要一起考虑。customers.id 是主键，orders.customer_id 是外键，写成 NOT NULL REFERENCES customers(id) ON DELETE RESTRICT，读出来就是“每张订单必须有个真实存在的客户，而且客户还有单的时候不许删”。这一行同时用上了三条规则，是整套设计里信息密度最高的一处。</p>
+    <p class="prose">状态这种“固定几个值”的列，用 DEFAULT 加 CHECK (status IN (...))。好处是新增状态时改一处建表语句就全体生效，而散在五个 Python 文件里的常量字典早晚有人漏改。但要提前想清楚：SQLite 的 ALTER TABLE 不支持加 CHECK 约束，改状态列表得重建表搬数据，所以这张单子最好一次列全（真需要频繁变更的枚举，业内常用单独的字典表而不是 CHECK）。</p>
+    <p class="prose">约束报错的消息就是你的 debug 地图：UNIQUE constraint failed: orders.order_no 是单号重复，FOREIGN KEY constraint failed 是下单人不存在，NOT NULL constraint failed: orders.amount 是金额没给，CHECK constraint failed: amount &gt;= 0 是金额为负。最后这条有个毛病——它打的是条件原文。表里 CHECK 一多，你分不清是金额还是数量出的问题。解法是给约束起名字：CONSTRAINT amount_not_negative CHECK (amount &gt;= 0)，报错就变成 CHECK constraint failed: amount_not_negative，一眼定位。</p>
+    <p class="prose">最后一个必须建立的意识：约束是最后一道门，不是唯一的门。表单校验、Python 里的类型检查都还要做，因为它们能给出“金额请填数字”这种友好的提示；但真正兜底的只能是数据库约束，因为它是所有写入路径都必须经过的唯一一处。两者的关系不是二选一，而是前一道给人看、后一道给数据看。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>设计顺序：主键 → UNIQUE（重复就出事）→ NOT NULL（空了没意义）→ CHECK（值是胡说）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>外键列写成 NOT NULL REFERENCES 父表(主键) ON DELETE 动作，一行表达三条规则</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>固定枚举值用 DEFAULT + CHECK (col IN (...))，改一处建表语句全体生效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SQLite 的 ALTER TABLE 不能加 CHECK，状态列表要一次想清楚，频繁变更的枚举改用字典表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给 CHECK 起名 CONSTRAINT xxx CHECK (...)，报错直接说出是哪条规矩，不用猜</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>约束是最后一道门：应用层校验给友好提示，数据库约束兜底所有写入路径</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%203%20%E8%A1%8C%E8%A2%AB%E6%8B%A6%EF%BC%9A%E7%AC%AC%202%20%E8%A1%8C%E5%8D%95%E5%8F%B7%20A1%20%E9%87%8D%E5%A4%8D%EF%BC%88UNIQUE%EF%BC%89%EF%BC%8C%E7%AC%AC%203%20%E8%A1%8C%E9%87%91%E9%A2%9D%200.0%20%E4%B8%8D%E6%BB%A1%E8%B6%B3%20%3E%200%EF%BC%88CHECK%EF%BC%89%EF%BC%8C%E7%AC%AC%204%20%E8%A1%8C%E5%8D%95%E5%8F%B7%E6%98%AF%20None%EF%BC%88NOT%20NULL%EF%BC%89%E3%80%82%E5%8F%AA%E6%9C%89%E7%AC%AC%201%E3%80%815%20%E8%A1%8C%E5%85%A5%E5%BA%93%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%83%E4%B9%A0%E5%80%BC%E5%BE%97%E5%A4%9A%E5%81%9A%E5%87%A0%E9%81%8D%E2%80%94%E2%80%94%E6%8A%8A%E2%80%9C%E9%80%90%E8%A1%8C%E8%BF%87%E4%B8%80%E9%81%8D%E7%BA%A6%E6%9D%9F%E2%80%9D%E5%8F%98%E6%88%90%E8%82%8C%E8%82%89%E8%AE%B0%E5%BF%86%EF%BC%8C%E6%AF%94%E4%BA%8B%E5%90%8E%E7%9C%8B%E6%8A%A5%E9%94%99%E5%BF%AB%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张表要求单号非空且唯一、金额大于 0。示例里的五行数据，有几行会被拦下来？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE o (id INTEGER PRIMARY KEY, no TEXT NOT NULL UNIQUE, amount REAL NOT NULL CHECK (amount &gt; 0))&quot;</span>)
+blocked = <span class="num">0</span>
+<span class="kw">for</span> r <span class="kw">in</span> [(<span class="num">1</span>, <span class="str">&quot;A1&quot;</span>, <span class="num">10.0</span>), (<span class="num">2</span>, <span class="str">&quot;A1&quot;</span>, <span class="num">10.0</span>), (<span class="num">3</span>, <span class="str">&quot;A2&quot;</span>, <span class="num">0.0</span>), (<span class="num">4</span>, <span class="kw">None</span>, <span class="num">10.0</span>), (<span class="num">5</span>, <span class="str">&quot;A3&quot;</span>, <span class="num">5.0</span>)]:
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o VALUES (?, ?, ?)&quot;</span>, r)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError:
+        blocked = blocked + <span class="num">1</span>
+<span class="kw">print</span>(blocked)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>逐行对：单号是否重复、单号是否为 None、金额是否大于 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E2%80%9C%E4%B8%8D%E8%83%BD%E9%87%8D%E5%A4%8D%E2%80%9D%E5%92%8C%E2%80%9C%E4%B8%8D%E8%83%BD%E4%B8%BA%E7%A9%BA%E2%80%9D%E6%98%AF%E4%B8%A4%E6%9D%A1%E7%8B%AC%E7%AB%8B%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%86%99%E4%B8%A4%E4%B8%AA%E7%BA%A6%E6%9D%9F%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%AC%E8%8A%82%E8%AE%BE%E8%AE%A1%E9%A1%BA%E5%BA%8F%E7%9A%84%E7%94%A8%E5%A4%84%EF%BC%9A%E5%85%88%E6%83%B3%E6%B8%85%E6%A5%9A%E6%AF%8F%E4%B8%80%E5%88%97%E5%88%B0%E5%BA%95%E8%A6%81%E9%98%B2%E5%93%AA%E4%BA%9B%E6%83%85%E5%86%B5%EF%BC%8C%E5%86%8D%E4%B8%80%E9%A1%B9%E9%A1%B9%E7%BF%BB%E6%88%90%E5%85%B3%E9%94%AE%E5%AD%97%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AE%B0%E4%BD%8F%EF%BC%9AUNIQUE%20%E5%8D%95%E7%8B%AC%E7%94%A8%E6%97%B6%E5%AF%B9%20NULL%20%E6%98%AF%E6%94%BE%E8%A1%8C%E7%9A%84%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%83%E6%9C%80%E5%AE%B9%E6%98%93%E6%BC%8F%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">orders.order_no 是订单号，业务上绝对不能重复、也绝对不能空。该给它配什么约束？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="NOT%20NULL%20%E6%8C%A1%E7%A9%BA%E5%80%BC%EF%BC%8CUNIQUE%20%E6%8C%A1%E9%87%8D%E5%A4%8D%EF%BC%8C%E4%B8%A4%E6%9D%A1%E8%A7%84%E5%88%99%E4%B8%A4%E4%B8%AA%E5%85%B3%E9%94%AE%E5%AD%97%EF%BC%8C%E6%AD%A3%E5%A5%BD%E8%A6%86%E7%9B%96%E2%80%9C%E4%B8%8D%E8%83%BD%E7%A9%BA%E2%80%9D%E5%92%8C%E2%80%9C%E4%B8%8D%E8%83%BD%E9%87%8D%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>order_no TEXT NOT NULL UNIQUE</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E5%86%99%E4%BA%86%20UNIQUE%20%E7%9A%84%E8%AF%9D%EF%BC%8C%E5%A4%9A%E4%B8%AA%20NULL%20%E9%83%BD%E8%83%BD%E8%BF%9B%E5%8E%BB%EF%BC%88NULL%20%E4%B9%8B%E9%97%B4%E4%B8%8D%E7%AE%97%E7%9B%B8%E7%AD%89%EF%BC%89%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%95%99%E4%BA%86%E4%B8%AA%E5%90%8E%E9%97%A8%E3%80%82%E5%BF%85%E9%A1%BB%E8%A1%A5%20NOT%20NULL%E3%80%82">
+        <span class="k">B</span>
+        <span>order_no TEXT UNIQUE</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E4%BF%9D%E8%AF%81%E4%B8%8D%E7%A9%BA%EF%BC%8C%E4%B8%A4%E5%BC%A0%E5%8D%95%E5%AD%90%E5%90%8C%E4%B8%80%E4%B8%AA%E5%8D%95%E5%8F%B7%E7%85%A7%E6%A0%B7%E9%83%BD%E8%83%BD%E8%BF%9B%E5%BA%93%EF%BC%8C%E5%AF%B9%E8%B4%A6%E6%97%B6%E4%BC%9A%E5%87%BA%E7%8E%B0%E4%B8%A4%E6%9D%A1%20A001%E3%80%81%E9%87%91%E9%A2%9D%E4%B8%8D%E5%90%8C%E7%9A%84%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">C</span>
+        <span>order_no TEXT NOT NULL</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%AD%E6%B3%95%E4%B8%8A%E5%8F%AF%E8%A1%8C%EF%BC%8C%E4%BD%86%E4%B8%BB%E9%94%AE%E5%8F%AA%E8%83%BD%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%8C%E5%B7%B2%E7%BB%8F%E8%A2%AB%20id%20%E5%8D%A0%E4%BA%86%EF%BC%9B%E8%80%8C%E4%B8%94%E4%B8%BB%E9%94%AE%E5%88%97%E8%BA%AB%E4%BB%BD%E7%89%B9%E6%AE%8A%EF%BC%88rowid%20%E5%88%AB%E5%90%8D%E3%80%81%E4%B8%8D%E8%83%BD%E4%B8%BA%E7%A9%BA%E3%80%81%E7%B4%A2%E5%BC%95%E6%96%B9%E5%BC%8F%E4%B8%8D%E5%90%8C%EF%BC%89%EF%BC%8C%E4%B8%9A%E5%8A%A1%E5%8D%95%E5%8F%B7%E4%B8%8D%E8%AF%A5%E6%89%BF%E6%8B%85%E8%BF%99%E4%B8%AA%E8%A7%92%E8%89%B2%E3%80%82">
+        <span class="k">D</span>
+        <span>order_no TEXT PRIMARY KEY</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22REFERENCES%22%2C%22references%22%2C%22References%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20REFERENCES%E3%80%82%E5%AE%8C%E6%95%B4%E5%86%99%E6%B3%95%E6%98%AF%20FOREIGN%20KEY%20%E5%8F%AF%E4%BB%A5%E7%9C%81%E7%95%A5%E7%9A%84%E7%AE%80%E5%86%99%E5%BD%A2%E5%BC%8F%EF%BC%9A%E5%88%97%E5%90%8D%20%E7%B1%BB%E5%9E%8B%20REFERENCES%20%E7%88%B6%E8%A1%A8(%E5%88%97)%E3%80%82%E6%B3%A8%E6%84%8F%E7%88%B6%E8%A1%A8%E9%82%A3%E4%B8%80%E5%88%97%E5%BF%85%E9%A1%BB%E6%98%AF%E4%B8%BB%E9%94%AE%E6%88%96%20UNIQUE%EF%BC%8C%E5%90%A6%E5%88%99%E6%95%B0%E6%8D%AE%E5%BA%93%E6%B2%A1%E6%B3%95%E6%AF%94%E5%AF%B9%E3%80%82%E8%BF%98%E6%9C%89%EF%BC%8C%E5%85%89%E5%86%99%20REFERENCES%20%E5%9C%A8%20SQLite%20%E9%87%8C%E4%B8%8D%E5%A4%9F%E2%80%94%E2%80%94%E8%BF%98%E5%BE%97%E5%9C%A8%E6%AF%8F%E6%9D%A1%E8%BF%9E%E6%8E%A5%E4%B8%8A%20PRAGMA%20foreign_keys%20%3D%20ON%EF%BC%8C%E5%90%A6%E5%88%99%E5%AE%83%E5%B0%B1%E6%98%AF%E4%B8%AA%E8%A3%85%E9%A5%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这个关键字，让 orders.customer_id 真的指向 customers 表。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL ____ customers(id))&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>十个字母，外键声明里紧跟父表名的那个关键字，SQL 里表示“引用”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2%20%E5%BC%A0%E8%AE%A2%E5%8D%95%EF%BC%8C%E5%85%B1%204%20%E4%BB%B6" data-explain="%E8%BE%93%E5%87%BA%202%20%E5%BC%A0%E8%AE%A2%E5%8D%95%EF%BC%8C%E5%85%B1%204%20%E4%BB%B6%EF%BC%9A%E7%AC%AC%E4%B8%80%E5%BC%A0%E8%AE%A2%E5%8D%95%E5%8F%AA%E7%BB%99%E4%BA%86%20customer_id%EF%BC%8Cqty%20%E8%B5%B0%E4%BA%86%20DEFAULT%201%EF%BC%9B%E7%AC%AC%E4%BA%8C%E5%BC%A0%E7%BB%99%E4%BA%86%203%EF%BC%9B%E5%8A%A0%E8%B5%B7%E6%9D%A5%202%20%E5%BC%A0%E5%8D%95%E3%80%814%20%E4%BB%B6%E8%B4%A7%E3%80%82%E8%BF%99%E4%B8%80%E9%A2%98%E5%90%8C%E6%97%B6%E7%94%A8%E4%B8%8A%E4%BA%86%E5%A4%96%E9%94%AE%EF%BC%88customer_id%20%E5%BF%85%E9%A1%BB%E6%98%AF%E7%9C%9F%E5%AE%A2%E6%88%B7%EF%BC%89%E3%80%81DEFAULT%EF%BC%88%E6%B2%A1%E5%86%99%E6%95%B0%E9%87%8F%E8%87%AA%E5%8A%A8%E8%A1%A5%201%EF%BC%89%E3%80%81CHECK%EF%BC%88qty%20%3E%200%EF%BC%89%E5%92%8C%20NOT%20NULL%EF%BC%8C%E6%98%AF%E6%9C%AC%E8%AF%BE%E7%BA%A6%E6%9D%9F%E7%BB%84%E5%90%88%E7%9A%84%E6%9C%80%E5%B0%8F%E5%AE%8C%E6%95%B4%E6%A0%B7%E4%BE%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先插一个客户，再插两张订单（一张什么都不给、一张 qty = 3）。两个数字各是几？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id), qty INTEGER NOT NULL DEFAULT 1 CHECK (qty &gt; 0))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (customer_id) VALUES (?)&quot;</span>, (<span class="num">1</span>,))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (customer_id, qty) VALUES (?, ?)&quot;</span>, (<span class="num">1</span>, <span class="num">3</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), SUM(qty) FROM orders&quot;</span>)
+row = cur.fetchone()
+<span class="kw">print</span>(<span class="kw">str</span>(row[<span class="num">0</span>]) + <span class="str">&quot; 张订单，共 &quot;</span> + <span class="kw">str</span>(row[<span class="num">1</span>]) + <span class="str">&quot; 件&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一张订单没写 qty，用 DEFAULT 1；第二张写了 3。SUM(qty) 把两张加起来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%A1%A8%E5%8F%AA%E6%9C%89%20NOT%20NULL%EF%BC%8C%E6%89%80%E4%BB%A5%E5%90%8C%E4%B8%80%E4%B8%AA%E5%8D%95%E5%8F%B7%E5%86%99%E4%B8%A4%E6%AC%A1%E9%83%BD%E6%88%90%E5%8A%9F%EF%BC%8C%E8%A1%A8%E9%87%8C%E8%BA%BA%E7%9D%80%E4%B8%A4%E5%BC%A0%E9%87%91%E9%A2%9D%E4%B8%8D%E5%90%8C%E3%80%81%E5%8D%95%E5%8F%B7%E4%B8%80%E6%A0%B7%E7%9A%84%E8%AE%A2%E5%8D%95%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E5%AF%B9%E8%B4%A6%E7%81%BE%E9%9A%BE%E7%9A%84%E8%B5%B7%E7%82%B9%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%8A%A5%E9%94%99%E3%80%82%E7%BB%99%20order_no%20%E5%8A%A0%E4%B8%8A%20UNIQUE%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AC%A1%E6%8F%92%E5%85%A5%E6%8A%A5%20UNIQUE%20constraint%20failed%3A%20orders.order_no%EF%BC%8C%E8%A1%A8%E9%87%8C%E5%8F%AA%E7%95%99%201%20%E5%BC%A0%E3%80%82good%20%E7%89%88%E6%9C%AC%E6%8A%8A%E6%8F%92%E5%85%A5%E5%8C%85%E8%BF%9B%E5%BE%AA%E7%8E%AF%E5%8A%A0%20try%2Fexcept%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E7%BA%A6%E6%9D%9F%E4%BC%9A%E6%8A%9B%E5%BC%82%E5%B8%B8%EF%BC%9B%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E8%BF%99%E9%87%8C%E5%BA%94%E8%AF%A5%E7%BB%99%E7%94%A8%E6%88%B7%E6%8F%90%E7%A4%BA%E2%80%9C%E8%AF%A5%E5%8D%95%E5%8F%B7%E5%B7%B2%E5%AD%98%E5%9C%A8%EF%BC%8C%E8%AF%B7%E6%A3%80%E6%9F%A5%E6%98%AF%E5%90%A6%E9%87%8D%E5%A4%8D%E6%8F%90%E4%BA%A4%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张 orders 表里出现了两张单号都是 A001 的订单，对账时根本分不清哪张是真的。改好它，让重复单号进不来。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, order_no TEXT NOT NULL, amount REAL NOT NULL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (order_no, amount) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;A001&quot;</span>, <span class="num">199.0</span>))
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (order_no, amount) VALUES (?, ?)&quot;</span>, (<span class="str">&quot;A001&quot;</span>, <span class="num">88.0</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;表里 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 张单号都是 A001 的订单&quot;</span>)</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, order_no TEXT NOT NULL UNIQUE, amount REAL NOT NULL)&quot;</span>)
+<span class="kw">for</span> no, amt <span class="kw">in</span> ((<span class="str">&quot;A001&quot;</span>, <span class="num">199.0</span>), (<span class="str">&quot;A001&quot;</span>, <span class="num">88.0</span>)):
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (order_no, amount) VALUES (?, ?)&quot;</span>, (no, amt))
+        <span class="kw">print</span>(no + <span class="str">&quot; 入库&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        <span class="kw">print</span>(no + <span class="str">&quot; 被拒：&quot;</span> + <span class="kw">str</span>(e))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;表里 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 张订单&quot;</span>)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E6%9C%AC%E8%AF%BE%E8%A6%81%E5%BB%BA%E7%AB%8B%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E5%88%A4%E6%96%AD%EF%BC%9A%E5%BA%94%E7%94%A8%E5%B1%82%E6%A0%A1%E9%AA%8C%E8%B4%9F%E8%B4%A3%E4%BD%93%E9%AA%8C%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E7%BA%A6%E6%9D%9F%E8%B4%9F%E8%B4%A3%E6%AD%A3%E7%A1%AE%E6%80%A7%E3%80%82%E4%B8%A4%E8%80%85%E4%B8%8D%E6%98%AF%E9%87%8D%E5%A4%8D%E5%8A%B3%E5%8A%A8%EF%BC%8C%E8%80%8C%E6%98%AF%E4%B8%A4%E5%B1%82%E9%98%B2%E7%BA%BF%E2%80%94%E2%80%94%E8%80%8C%E4%B8%94%E5%8F%AA%E6%9C%89%E4%B8%8B%E9%9D%A2%E9%82%A3%E5%B1%82%E6%98%AF%E7%BB%95%E4%B8%8D%E8%BF%87%E5%8E%BB%E7%9A%84%EF%BC%88%E5%88%AB%E5%BF%98%E4%BA%86%E8%BF%98%E6%9C%89%20SQL%20%E6%B3%A8%E5%85%A5%EF%BC%9A%E6%8B%BC%E6%8E%A5%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%97%B6%E6%A0%A1%E9%AA%8C%E9%80%BB%E8%BE%91%E6%9C%AC%E8%BA%AB%E9%83%BD%E5%8F%AF%E8%83%BD%E8%A2%AB%E7%BB%95%E8%BF%87%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9F%A5%E8%AF%A2%E4%B8%80%E5%BE%8B%E7%94%A8%20%3F%20%E4%BC%A0%E5%8F%82%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">“金额不能是负数”这条规则，写在数据库 CHECK 里还是在 Python 里 if 一下？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%BA%94%E7%94%A8%E5%B1%82%E7%9A%84%20if%20%E5%8F%AA%E7%AE%A1%E8%B5%B0%E8%BF%99%E4%B8%AA%E5%87%BD%E6%95%B0%E7%9A%84%E4%BA%BA%EF%BC%9B%E6%89%8B%E5%B7%A5%20SQL%E3%80%81%E5%AF%BC%E5%85%A5%E8%84%9A%E6%9C%AC%E3%80%81%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%9C%8D%E5%8A%A1%E9%83%BD%E8%83%BD%E7%BB%95%E8%BF%87%E3%80%82%E8%80%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E7%BA%A6%E6%9D%9F%E6%98%AF%E6%89%80%E6%9C%89%E5%86%99%E5%85%A5%E8%B7%AF%E5%BE%84%E5%94%AF%E4%B8%80%E5%BF%85%E9%A1%BB%E7%BB%8F%E8%BF%87%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>两边都写：Python 里给友好提示，数据库 CHECK 兜底，因为绕过这段代码的写入它管不住</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%BC%E5%85%A5%E5%8E%86%E5%8F%B2%E6%95%B0%E6%8D%AE%E3%80%81%E8%BF%90%E7%BB%B4%E4%BF%AE%E6%95%B0%E3%80%81%E5%90%8C%E4%BA%8B%E6%96%B0%E5%86%99%E7%9A%84%E8%84%9A%E6%9C%AC%E9%83%BD%E4%B8%8D%E8%B5%B0%E4%BD%A0%E7%9A%84%E5%87%BD%E6%95%B0%EF%BC%8C%E8%B4%9F%E6%95%B0%E7%85%A7%E6%A0%B7%E8%BF%9B%E5%BA%93%E3%80%82%E8%80%8C%E4%B8%94%E4%B8%80%E6%97%A6%E8%BF%9B%E4%BA%86%E5%BA%93%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%AF%8F%E4%B8%AA%E8%AF%BB%E5%AE%83%E7%9A%84%E5%9C%B0%E6%96%B9%E9%83%BD%E5%BE%97%E5%86%8D%E9%98%B2%E4%B8%80%E6%AC%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>只在 Python 里写就行，数据库不用管</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E4%BD%86%E6%8A%A5%E7%9A%84%E6%98%AF%20CHECK%20constraint%20failed%3A%20amount%20%3E%3D%200%20%E8%BF%99%E7%A7%8D%E7%BB%99%E6%9C%BA%E5%99%A8%E7%9C%8B%E7%9A%84%E6%B6%88%E6%81%AF%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%9B%E7%BB%99%E7%94%A8%E6%88%B7%E5%BE%88%E9%9A%BE%E7%9C%8B%EF%BC%9B%E5%BA%94%E7%94%A8%E5%B1%82%E6%A0%A1%E9%AA%8C%E8%83%BD%E7%BB%99%E5%87%BA%E2%80%9C%E9%87%91%E9%A2%9D%E4%B8%8D%E8%83%BD%E4%B8%BA%E8%B4%9F%EF%BC%8C%E8%AF%B7%E9%87%8D%E6%96%B0%E8%BE%93%E5%85%A5%E2%80%9D%E8%BF%99%E6%A0%B7%E7%9A%84%E4%BA%BA%E8%AF%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>只在数据库里写就行，反正会报错</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%BA%E5%B7%A5%E6%A3%80%E6%9F%A5%E4%B8%8D%E5%8F%AF%E9%9D%A0%E4%B9%9F%E4%B8%8D%E5%8F%AF%E9%AA%8C%E8%AF%81%EF%BC%9A%E5%87%A0%E5%8D%81%E4%B8%AA%E5%86%99%E5%85%A5%E7%82%B9%E3%80%81%E5%90%8E%E6%9D%A5%E6%8E%A5%E6%89%8B%E7%9A%84%E4%BA%BA%E3%80%81%E7%B4%A7%E6%80%A5%E4%BF%AE%E5%A4%8D%E6%97%B6%E7%9A%84%E4%B8%B4%E6%97%B6%E8%84%9A%E6%9C%AC%EF%BC%8C%E6%80%BB%E4%BC%9A%E6%BC%8F%E4%B8%80%E4%B8%AA%E3%80%82%E7%BA%A6%E6%9D%9F%E7%9A%84%E6%84%8F%E4%B9%89%E5%B0%B1%E6%98%AF%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BE%9D%E8%B5%96%E4%BA%BA%E7%9A%84%E8%AE%B0%E6%80%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>两边都不用写，靠代码评审时人工检查 SQL</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="CHECK%20constraint%20failed%3A%20amount_not_negative" data-explain="%E6%89%93%E5%8D%B0%20CHECK%20constraint%20failed%3A%20amount_not_negative%E3%80%82%E4%B8%8D%E5%91%BD%E5%90%8D%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%8C%E5%90%8C%E6%A0%B7%E7%9A%84%E8%BF%9D%E8%A7%84%E4%BC%9A%E6%8A%A5%20CHECK%20constraint%20failed%3A%20amount%20%3E%3D%200%EF%BC%88%E6%9D%A1%E4%BB%B6%E5%8E%9F%E6%96%87%EF%BC%89%EF%BC%8C%E8%A1%A8%E9%87%8C%20CHECK%20%E4%B8%80%E5%A4%9A%E5%B0%B1%E5%88%86%E4%B8%8D%E6%B8%85%E6%98%AF%E5%93%AA%E6%9D%A1%E3%80%82%E5%91%BD%E5%90%8D%E6%98%AF%E5%87%A0%E4%B9%8E%E9%9B%B6%E6%88%90%E6%9C%AC%E7%9A%84%E6%93%8D%E4%BD%9C%EF%BC%8C%E5%8D%B4%E8%83%BD%E7%9C%81%E6%8E%89%E5%A4%A7%E9%87%8F%E6%8E%92%E6%9F%A5%E6%97%B6%E9%97%B4%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%AF%BE%E6%9C%80%E5%90%8E%E6%83%B3%E8%AE%A9%E4%BD%A0%E5%B8%A6%E8%B5%B0%E7%9A%84%E4%B8%80%E4%B8%AA%E5%B0%8F%E4%B9%A0%E6%83%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条 CHECK 用了 CONSTRAINT 起名字。插入金额 -1.0 时，报错消息是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    amount REAL NOT NULL,
+    CONSTRAINT amount_not_negative CHECK (amount &gt;= 0)
+)&quot;</span><span class="str">&quot;&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (amount) VALUES (?)&quot;</span>, (-<span class="num">1.0</span>,))
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>起名字的写法是 CONSTRAINT 名字 CHECK (条件)，报错时打印的就是这个名字，不是条件原文。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%201%EF%BC%9A%E5%8F%AA%E6%9C%89%E7%AC%AC%201%20%E8%A1%8C%E6%88%90%E5%8A%9F%E3%80%82%E7%AC%AC%202%20%E8%A1%8C%20code%20%E9%87%8D%E5%A4%8D%EF%BC%88UNIQUE%EF%BC%89%EF%BC%8C%E7%AC%AC%203%20%E8%A1%8C%20code%20%E6%98%AF%20None%EF%BC%88NOT%20NULL%EF%BC%89%EF%BC%8C%E7%AC%AC%204%20%E8%A1%8C%E6%98%BE%E5%BC%8F%E4%BC%A0%E4%BA%86%20qty%20%3D%20None%20%E4%B9%9F%E6%92%9E%20NOT%20NULL%E2%80%94%E2%80%94%E9%BB%98%E8%AE%A4%E5%80%BC%E6%95%91%E4%B8%8D%E4%BA%86%E6%98%BE%E5%BC%8F%E7%9A%84%E7%A9%BA%E5%80%BC%E3%80%82%E8%BF%99%E4%B8%80%E9%A2%98%E6%8A%8A%E4%B8%89%E4%B8%AA%E5%9D%91%E4%B8%80%E6%AC%A1%E8%B8%A9%E9%BD%90%EF%BC%9AUNIQUE%20%E7%9A%84%E9%87%8D%E5%A4%8D%E3%80%81NOT%20NULL%20%E7%9A%84%E7%A9%BA%E5%80%BC%E3%80%81%E4%BB%A5%E5%8F%8A%E2%80%9CDEFAULT%20%E4%B8%8D%E7%AD%89%E4%BA%8E%E8%87%AA%E5%8A%A8%E8%A1%A5%20NULL%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张表要求 code 非空且唯一、qty 非空默认 1。四行数据里有几行成功入库？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, qty INTEGER NOT NULL DEFAULT 1)&quot;</span>)
+ok = <span class="num">0</span>
+<span class="kw">for</span> r <span class="kw">in</span> [(<span class="num">1</span>, <span class="str">&quot;A1&quot;</span>, <span class="num">2</span>), (<span class="num">2</span>, <span class="str">&quot;A1&quot;</span>, <span class="num">1</span>), (<span class="num">3</span>, <span class="kw">None</span>, <span class="num">1</span>), (<span class="num">4</span>, <span class="str">&quot;B2&quot;</span>, <span class="kw">None</span>)]:
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?, ?, ?)&quot;</span>, r)
+        ok = ok + <span class="num">1</span>
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError:
+        <span class="kw">pass</span>
+<span class="kw">print</span>(ok)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>注意第 4 行的 qty 是显式传的 None —— DEFAULT 只在“没提这一列”时才生效。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1%0Aa%200%0Ab%200%0Ac%200" data-explain="%E8%BE%93%E5%87%BA%20rowcount%201%EF%BC%8C%E7%84%B6%E5%90%8E%20a%200%E3%80%81b%200%E3%80%81c%200%E3%80%82%E4%B8%80%E6%9D%A1%20DELETE%20%E5%88%A0%E6%8E%89%E4%BA%86%201%2B2%2B3%20%3D%206%20%E8%A1%8C%EF%BC%8C%E8%80%8C%20rowcount%20%E5%8F%AA%E6%8A%A5%201%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E7%BA%A7%E8%81%94%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E4%BD%8E%E4%BC%B0%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9A%E5%BD%B1%E5%93%8D%E8%8C%83%E5%9B%B4%E9%9A%8F%E8%A1%A8%E5%B1%82%E7%BA%A7%E6%94%BE%E5%A4%A7%EF%BC%8C%E6%97%A5%E5%BF%97%E5%8D%B4%E5%8F%AA%E8%AE%B0%E4%B8%80%E8%A1%8C%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E4%B8%89%E5%B1%82%E4%BB%A5%E4%B8%8A%E7%9A%84%E7%BA%A7%E8%81%94%E5%88%A0%E9%99%A4%E5%87%A0%E4%B9%8E%E6%80%BB%E4%BC%9A%E8%B6%85%E5%87%BA%E4%BA%BA%E7%9A%84%E9%A2%84%E6%9C%9F%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9B%B4%E7%A8%B3%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E5%85%88%E6%95%B0%E3%80%81%E5%86%8D%E5%88%A0%E3%80%81%E7%95%99%E6%97%A5%E5%BF%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">a→b→c 两级都是 ON DELETE CASCADE。删掉 a 表唯一那行之后，四行 print 各是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE a (id INTEGER PRIMARY KEY)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE b (id INTEGER PRIMARY KEY, aid INTEGER NOT NULL REFERENCES a(id) ON DELETE CASCADE)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE c (id INTEGER PRIMARY KEY, bid INTEGER NOT NULL REFERENCES b(id) ON DELETE CASCADE)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO a VALUES (1)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO b VALUES (?, ?)&quot;</span>, [(<span class="num">10</span>, <span class="num">1</span>), (<span class="num">11</span>, <span class="num">1</span>)])
+cur.executemany(<span class="str">&quot;INSERT INTO c VALUES (?, ?)&quot;</span>, [(<span class="num">100</span>, <span class="num">10</span>), (<span class="num">101</span>, <span class="num">10</span>), (<span class="num">102</span>, <span class="num">11</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM a WHERE id = 1&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(cur.rowcount)
+<span class="kw">for</span> tb <span class="kw">in</span> [<span class="str">&quot;a&quot;</span>, <span class="str">&quot;b&quot;</span>, <span class="str">&quot;c&quot;</span>]:
+    <span class="kw">print</span>(tb + <span class="str">&quot; &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM &quot;</span> + tb).fetchone()[<span class="num">0</span>]))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>删 a 的 1 号会带走 b 的 10、11；b 的 10 号又带着 c 的 100、101，11 号带着 102。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9B%9B%E4%B8%AA%E9%80%89%E9%A1%B9%E6%AD%A3%E5%A5%BD%E6%98%AF%E6%9C%AC%E8%AF%BE%E5%9B%9B%E4%B8%AA%E6%9C%80%E5%AE%B9%E6%98%93%E8%AF%AF%E8%A7%A3%E7%9A%84%E7%82%B9%EF%BC%9A%E7%BA%A6%E6%9D%9F%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%88%E7%BB%95%E4%B8%8D%E8%BF%87%EF%BC%89%E3%80%81%E5%BA%94%E7%94%A8%E5%B1%82%E6%A0%A1%E9%AA%8C%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E5%AE%83%E3%80%81SQLite%20%E5%A4%96%E9%94%AE%E8%A6%81%E6%98%BE%E5%BC%8F%E6%89%93%E5%BC%80%E3%80%81CHECK%20%E5%AF%B9%20NULL%20%E6%94%BE%E8%A1%8C%E3%80%82%E8%83%BD%E6%8A%8A%E8%BF%99%E5%9B%9B%E6%9D%A1%E8%AE%B2%E6%B8%85%E6%A5%9A%EF%BC%8C%E8%BF%99%E4%B8%80%E8%AF%BE%E5%B0%B1%E9%80%9A%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面关于约束的说法，哪一句是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E6%8A%8A%E8%A7%84%E5%88%99%E6%94%BE%E8%BF%9B%E6%95%B0%E6%8D%AE%E5%BA%93%E7%9A%84%E5%94%AF%E4%B8%80%E7%90%86%E7%94%B1%EF%BC%9A%E5%AE%83%E6%98%AF%E6%89%80%E6%9C%89%E5%86%99%E5%85%A5%E6%96%B9%E5%85%B1%E5%90%8C%E7%9A%84%E5%BF%85%E7%BB%8F%E4%B9%8B%E8%B7%AF%EF%BC%8C%E4%B8%8D%E4%BE%9D%E8%B5%96%E8%B0%81%E7%9A%84%E8%AE%B0%E6%80%A7%E5%92%8C%E8%87%AA%E8%A7%89%E3%80%82">
+        <span class="k">A</span>
+        <span>约束写在表结构上，任何写入路径都绕不过去，包括手工 SQL、导入工具和别的程序</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%A8%8B%E5%BA%8F%E5%8F%AA%E8%A6%86%E7%9B%96%E8%B5%B0%E8%BF%99%E4%B8%AA%E5%87%BD%E6%95%B0%E7%9A%84%E8%B7%AF%E5%BE%84%E3%80%82%E8%BF%90%E7%BB%B4%E7%9A%84%E6%89%8B%E5%B7%A5%20SQL%E3%80%81%E5%AF%BC%E6%95%B0%E6%8D%AE%E7%9A%84%E8%84%9A%E6%9C%AC%E3%80%81%E5%90%8E%E6%9D%A5%E6%8E%A5%E6%89%8B%E7%9A%84%E5%90%8C%E4%BA%8B%E9%83%BD%E8%83%BD%E7%BB%95%E8%BF%87%EF%BC%8C%E8%80%8C%E4%B8%80%E6%97%A6%E5%9D%8F%E6%95%B0%E6%8D%AE%E8%BF%9B%E5%BA%93%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%AF%8F%E4%B8%AA%E8%AF%BB%E5%AE%83%E7%9A%84%E5%9C%B0%E6%96%B9%E9%83%BD%E5%BE%97%E9%87%8D%E6%96%B0%E9%98%B2%E4%B8%80%E9%81%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>只要 Python 里把数据检查一遍，数据库就不用写约束了</span>
+      </button><button class="opt" data-ok="0" data-why="SQLite%20%E7%9A%84%E5%A4%96%E9%94%AE%E6%A3%80%E6%9F%A5%E9%BB%98%E8%AE%A4%E5%85%B3%E9%97%AD%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%AF%8F%E6%9D%A1%E8%BF%9E%E6%8E%A5%E6%89%A7%E8%A1%8C%20PRAGMA%20foreign_keys%20%3D%20ON%EF%BC%9B%E8%80%8C%E4%B8%94%E8%BF%99%E4%B8%AA%20PRAGMA%20%E5%9C%A8%E4%BA%8B%E5%8A%A1%E9%87%8C%E6%89%A7%E8%A1%8C%E4%BC%9A%E8%A2%AB%E9%9D%99%E9%BB%98%E5%BF%BD%E7%95%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>外键只要写了 REFERENCES 就一定生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%EF%BC%9ANULL%20%E4%BC%9A%E8%AE%A9%E6%9D%A1%E4%BB%B6%E7%AE%97%E6%88%90%E2%80%9C%E4%B8%8D%E7%9F%A5%E9%81%93%E2%80%9D%EF%BC%8C%E8%80%8C%20CHECK%20%E5%8F%AA%E6%8B%92%E7%BB%9D%E2%80%9C%E6%98%8E%E7%A1%AE%E4%B8%BA%E5%81%87%E2%80%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%A9%BA%E4%BB%B7%E6%A0%BC%E8%83%BD%E7%9B%B4%E6%8E%A5%E9%80%9A%E8%BF%87%E3%80%82%E8%A6%81%E9%85%8D%20NOT%20NULL%20%E6%89%8D%E8%A1%8C%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">CHECK (price &gt; 0) 顺带保证了价格不会为空</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22UNIQUE%22%2C%22unique%22%2C%22Unique%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20UNIQUE%E3%80%82%E2%80%9C%E4%B8%8D%E8%AE%B8%E9%87%8D%E5%A4%8D%E2%80%9D%E5%92%8C%E2%80%9C%E4%B8%8D%E8%AE%B8%E4%B8%BA%E7%A9%BA%E2%80%9D%E6%98%AF%E4%B8%A4%E6%9D%A1%E8%A7%84%E5%88%99%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%20NOT%20NULL%20%E5%92%8C%20UNIQUE%20%E5%B9%B6%E5%88%97%E5%86%99%E3%80%82%E9%A1%BA%E4%BE%BF%E8%AE%B0%E4%BD%8F%E5%8F%8D%E9%9D%A2%EF%BC%9A%E5%8F%AA%E5%86%99%20UNIQUE%20%E8%80%8C%E4%B8%8D%E5%86%99%20NOT%20NULL%20%E6%97%B6%EF%BC%8C%E5%A4%9A%E4%B8%AA%20NULL%20%E9%83%BD%E8%83%BD%E8%BF%9B%E5%8E%BB%EF%BC%88NULL%20%E4%B9%8B%E9%97%B4%E4%B8%8D%E7%AE%97%E7%9B%B8%E7%AD%89%EF%BC%89%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E7%95%99%E4%BA%86%E4%B8%AA%E5%90%8E%E9%97%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全约束关键字，让同一个邮箱只能注册一次。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL ____)&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>六个字母，SQL 里“不许重复”的那个约束。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="CHECK%20constraint%20failed%3A%20status%20IN%20('%E5%BE%85%E4%BB%98%E6%AC%BE'%2C'%E5%B7%B2%E4%BB%98%E6%AC%BE')%0A2" data-explain="%E5%85%88%E6%89%93%E5%8D%B0%20CHECK%20constraint%20failed%3A%20status%20IN%20('%E5%BE%85%E4%BB%98%E6%AC%BE'%2C'%E5%B7%B2%E4%BB%98%E6%AC%BE')%EF%BC%8C%E5%86%8D%E6%89%93%E5%8D%B0%202%E3%80%82%E6%8A%A5%E9%94%99%E6%89%93%E7%9A%84%E6%98%AF%E6%9D%A1%E4%BB%B6%E5%8E%9F%E6%96%87%EF%BC%8C%E6%8B%AC%E5%8F%B7%E5%BC%95%E5%8F%B7%E9%83%BD%E5%8E%9F%E6%A0%B7%E5%B8%A6%E5%87%BA%E6%9D%A5%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E9%87%8C%E8%BF%99%E7%A7%8D%E6%9E%9A%E4%B8%BE%20CHECK%20%E6%9C%80%E5%A5%BD%E8%B5%B7%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%8C%E5%90%A6%E5%88%99%E6%B6%88%E6%81%AF%E5%8F%88%E9%95%BF%E5%8F%88%E4%B8%8D%E7%9B%B4%E8%A7%82%E3%80%82%E8%80%8C%E8%A1%A8%E9%87%8C%E6%9C%80%E7%BB%88%E6%9C%89%202%20%E8%A1%8C%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%A2%AB%E6%8B%92%E7%9A%84%E9%82%A3%E8%A1%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%AE%8B%E7%95%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">状态列限定只能填“待付款”或“已付款”，默认待付款。插两行正常数据、一行“已发货”，最后打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE o (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT '待付款' CHECK (status IN ('待付款','已付款')))&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o DEFAULT VALUES&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o (status) VALUES (?)&quot;</span>, (<span class="str">&quot;已付款&quot;</span>,))
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO o (status) VALUES (?)&quot;</span>, (<span class="str">&quot;已发货&quot;</span>,))
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(e)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM o&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>前两行合法（一行靠 DEFAULT，一行显式给已付款）；第三行“已发货”不在 IN 列表里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="broken%20%E7%89%88%E6%9C%AC%E4%B8%89%E6%9D%A1%E5%9D%8F%E6%95%B0%E6%8D%AE%EF%BC%88%E5%AE%A2%E6%88%B7%2099%20%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%81%E6%95%B0%E9%87%8F%200%E3%80%81%E7%8A%B6%E6%80%81%E2%80%9C%E5%B7%B2%E5%8F%91%E8%B4%A7%E2%80%9D%EF%BC%89%E5%85%A8%E9%83%BD%E9%A1%BA%E5%88%A9%E5%85%A5%E5%BA%93%EF%BC%8C%E4%B8%80%E6%9D%A1%E9%83%BD%E6%B2%A1%E6%8B%A6%E4%BD%8F%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%A1%A8%E9%87%8C%E5%8E%8B%E6%A0%B9%E6%B2%A1%E6%9C%89%E8%A7%84%E7%9F%A9%E3%80%82good%20%E7%89%88%E6%9C%AC%E8%A1%A5%E9%BD%90%E4%BA%86%E5%9B%9B%E4%BB%B6%E4%BA%8B%EF%BC%9APRAGMA%20foreign_keys%20%3D%20ON%20%E8%AE%A9%E5%A4%96%E9%94%AE%E7%9C%9F%E7%9A%84%E7%94%9F%E6%95%88%E3%80%81customer_id%20%E5%8A%A0%20NOT%20NULL%20%E5%8A%A0%20REFERENCES%E3%80%81qty%20%E5%8A%A0%20CHECK%20(qty%20%3E%200)%E3%80%81status%20%E5%8A%A0%20DEFAULT%20%E5%8A%A0%20CHECK%20IN%E3%80%82%E7%BB%93%E6%9E%9C%E9%82%A3%E6%9D%A1%E5%9D%8F%E6%95%B0%E6%8D%AE%E8%A2%AB%20qty%20%E7%9A%84%20CHECK%20%E5%85%88%E6%8B%A6%E4%B8%8B%EF%BC%88CHECK%20%E7%9A%84%E6%A3%80%E6%9F%A5%E5%85%88%E4%BA%8E%E5%A4%96%E9%94%AE%EF%BC%89%EF%BC%8C%E8%AE%A2%E5%8D%95%E8%A1%A8%E9%87%8C%200%20%E8%A1%8C%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E4%B8%AA%E8%A7%82%E5%AF%9F%EF%BC%9A%E4%B8%80%E6%9D%A1%20INSERT%20%E5%8F%AF%E8%83%BD%E5%90%8C%E6%97%B6%E8%BF%9D%E5%8F%8D%E5%A5%BD%E5%87%A0%E6%9D%A1%E7%BA%A6%E6%9D%9F%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%8F%AA%E4%BC%9A%E6%8A%A5%E6%9C%80%E5%85%88%E8%A7%A6%E5%8F%91%E7%9A%84%E9%82%A3%E4%B8%80%E6%9D%A1%EF%BC%8C%E5%88%AB%E4%BB%A5%E4%B8%BA%E6%8A%A5%E4%BA%86%20A%20%E5%B0%B1%E6%B2%A1%E6%9C%89%20B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张 orders 表什么约束都没有：可以给不存在的客户下单、数量可以填 0、状态可以随便写。把它改成一张坏数据进不来的表。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, qty INTEGER, status TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (customer_id, qty, status) VALUES (?, ?, ?)&quot;</span>, (<span class="num">99</span>, <span class="num">0</span>, <span class="str">&quot;已发货&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(cur.fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE customers (id INTEGER PRIMARY KEY)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE orders (
+    id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(id),
+    qty INTEGER NOT NULL CHECK (qty &gt; 0),
+    status TEXT NOT NULL DEFAULT '待付款' CHECK (status IN ('待付款', '已付款'))
+)&quot;</span><span class="str">&quot;&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (customer_id, qty, status) VALUES (?, ?, ?)&quot;</span>, (<span class="num">99</span>, <span class="num">0</span>, <span class="str">&quot;已发货&quot;</span>))
+    <span class="kw">print</span>(<span class="str">&quot;入库了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;被拦下：&quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;订单数 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%20CASCADE%20%E8%AF%A5%E4%B8%8D%E8%AF%A5%E7%94%A8%EF%BC%8C%E5%8F%AA%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E7%88%B6%E8%A1%8C%E6%B2%A1%E4%BA%86%EF%BC%8C%E5%AD%90%E8%A1%8C%E8%BF%98%E6%9C%89%E7%8B%AC%E7%AB%8B%E5%AD%98%E5%9C%A8%E4%BB%B7%E5%80%BC%E5%90%97%EF%BC%9F%E6%9C%89%EF%BC%88%E6%B5%81%E6%B0%B4%E3%80%81%E6%97%A5%E5%BF%97%E3%80%81%E5%87%AD%E8%AF%81%EF%BC%89%E5%B0%B1%20RESTRICT%EF%BC%8C%E6%B2%A1%E6%9C%89%EF%BC%88%E6%98%8E%E7%BB%86%E3%80%81%E8%B4%AD%E7%89%A9%E8%BD%A6%E8%A1%8C%EF%BC%89%E6%89%8D%20CASCADE%E3%80%82%E5%86%8D%E5%8A%A0%E4%B8%A4%E6%9D%A1%E5%B7%A5%E7%A8%8B%E4%B9%A0%E6%83%AF%EF%BC%9A%E5%88%A0%E4%B9%8B%E5%89%8D%E5%85%88%20SELECT%20COUNT(*)%20%E6%95%B0%E6%B8%85%E6%A5%9A%EF%BC%8C%E9%87%8D%E8%A6%81%E8%A1%A8%E7%94%A8%E8%BD%AF%E5%88%A0%E9%99%A4%E4%BB%A3%E6%9B%BF%20DELETE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事说“加了 ON DELETE CASCADE 省事，客户一删，他所有数据自动清干净”。你怎么判断这句话？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%BA%A7%E8%81%94%E4%BC%9A%E4%B8%80%E5%B1%82%E5%B1%82%E5%BE%80%E4%B8%8B%E4%BC%A0%EF%BC%8C%E5%88%A0%E9%99%A4%E8%8C%83%E5%9B%B4%E9%9A%8F%E8%A1%A8%E7%BB%93%E6%9E%84%E6%94%BE%E5%A4%A7%EF%BC%9B%E8%80%8C%20rowcount%20%E5%8F%AA%E6%95%B0%E7%9B%B4%E6%8E%A5%E5%88%A0%E7%9A%84%E8%A1%8C%EF%BC%8C%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%E9%87%8C%E7%9C%8B%E4%B8%8D%E5%87%BA%E7%9C%9F%E5%AE%9E%E5%BD%B1%E5%93%8D%E3%80%82%E6%B5%81%E6%B0%B4%E3%80%81%E6%97%A5%E5%BF%97%E3%80%81%E5%87%AD%E8%AF%81%E8%BF%99%E7%B1%BB%E2%80%9C%E4%BA%8B%E5%AE%9E%E8%AE%B0%E5%BD%95%E2%80%9D%E7%BB%9D%E4%B8%8D%E8%83%BD%E7%94%A8%20CASCADE%E3%80%82">
+        <span class="k">A</span>
+        <span>危险。删一个客户可能连带删掉订单、明细甚至流水，而且 rowcount 只报 1，日志严重失真</span>
+      </button><button class="opt" data-ok="0" data-why="CASCADE%20%E5%8F%AA%E9%80%82%E5%90%88%E2%80%9C%E7%BA%AF%E9%99%84%E5%B1%9E%E2%80%9D%E6%95%B0%E6%8D%AE%EF%BC%88%E8%AE%A2%E5%8D%95%E6%98%8E%E7%BB%86%E3%80%81%E8%B4%AD%E7%89%A9%E8%BD%A6%E8%A1%8C%EF%BC%89%E3%80%82%E7%BB%99%E6%B5%81%E6%B0%B4%E3%80%81%E5%8F%91%E7%A5%A8%E9%85%8D%20CASCADE%EF%BC%8C%E7%AD%89%E4%BA%8E%E5%AE%A2%E6%88%B7%E4%B8%80%E6%B3%A8%E9%94%80%E5%B0%B1%E6%8A%8A%E8%B4%A2%E5%8A%A1%E4%BE%9D%E6%8D%AE%E4%B8%80%E8%B5%B7%E5%88%A0%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>说得对，CASCADE 就是用来清理关联数据的，所有外键都该配它</span>
+      </button><button class="opt" data-ok="0" data-why="CASCADE%20%E4%B8%8D%E4%BC%9A%E5%BC%B9%E4%BB%BB%E4%BD%95%E7%A1%AE%E8%AE%A4%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%98%AF%E6%95%B0%E6%8D%AE%E5%BA%93%E5%86%85%E9%83%A8%E7%9A%84%E4%B8%80%E6%9D%A1%E8%BF%9E%E9%94%81%E8%A7%84%E5%88%99%EF%BC%9B%E7%A1%AE%E8%AE%A4%E5%BC%B9%E7%AA%97%E6%98%AF%E5%BA%94%E7%94%A8%E5%B1%82%E7%9A%84%E4%BA%8B%EF%BC%8C%E4%BB%A3%E7%A0%81%E4%B8%80%E6%97%A6%E6%BC%8F%E5%86%99%E5%B0%B1%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E6%8F%90%E7%A4%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>没问题，因为 CASCADE 删除前会让用户再确认一次</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%87%E4%BB%BD%E9%80%9A%E5%B8%B8%E6%98%AF%E5%AE%9A%E6%97%B6%E5%85%A8%E9%87%8F%E7%9A%84%EF%BC%8C%E6%81%A2%E5%A4%8D%E4%BC%9A%E6%8A%8A%E8%BF%99%E6%AE%B5%E6%97%B6%E9%97%B4%E5%86%85%E5%85%B6%E4%BB%96%E6%AD%A3%E5%B8%B8%E5%8F%98%E6%9B%B4%E4%B8%80%E8%B5%B7%E5%9B%9E%E6%BB%9A%EF%BC%9B%E8%80%8C%E4%B8%94%E4%BA%8B%E6%95%85%E5%B8%B8%E5%B8%B8%E6%98%AF%E5%87%A0%E5%A4%A9%E5%90%8E%E6%89%8D%E5%8F%91%E7%8E%B0%EF%BC%8C%E5%A4%87%E4%BB%BD%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E8%BD%AE%E8%BD%AC%E8%A6%86%E7%9B%96%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>无所谓，反正有备份可以恢复</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0%0A1" data-explain="%E6%89%93%E5%8D%B0%200%20%E5%92%8C%201%E3%80%82%E7%AC%AC%E4%B8%80%E6%AE%B5%E8%AE%BE%E4%BA%86%E6%B2%A1%E7%94%9F%E6%95%88%EF%BC%88%E5%9B%A0%E4%B8%BA%E5%9C%A8%E4%BA%8B%E5%8A%A1%E9%87%8C%EF%BC%8C%E9%9D%99%E9%BB%98%E5%BF%BD%E7%95%A5%E3%80%81%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%89%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AE%B5%20commit%20%E4%B9%8B%E5%90%8E%E8%AE%BE%E5%B0%B1%E7%94%9F%E6%95%88%E4%BA%86%E3%80%82%E8%BF%99%E4%B8%AA%20bug%20%E7%89%B9%E5%88%AB%E9%98%B4%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%BB%A3%E7%A0%81%E9%87%8C%E6%98%8E%E6%98%8E%E5%86%99%E4%BA%86%20PRAGMA%E3%80%81%E4%B9%9F%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%AE%83%E4%BB%80%E4%B9%88%E4%B9%9F%E6%B2%A1%E5%81%9A%E3%80%82%E7%A8%B3%E5%A6%A5%E5%81%9A%E6%B3%95%EF%BC%9A%E6%8A%8A%20PRAGMA%20%E6%94%BE%E5%9C%A8%20connect%20%E4%B9%8B%E5%90%8E%E7%AB%8B%E5%88%BB%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%B9%B6%E4%B8%94%E6%89%93%E5%8D%B0%E4%B8%80%E6%AC%A1%E7%A1%AE%E8%AE%A4%E5%80%BC%E6%98%AF%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">第一段先插了一行（自动开事务），然后才设 PRAGMA；第二段在 commit 之后又设了一次。两行各打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (1)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+<span class="kw">print</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>PRAGMA 在事务里会被静默忽略；commit 之后再设才真正生效。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22REFERENCES%22%2C%22references%22%2C%22References%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20REFERENCES%E3%80%82%E4%B8%80%E4%B8%B2%E5%AE%8C%E6%95%B4%E7%9A%84%E5%A4%96%E9%94%AE%E5%88%97%E9%80%9A%E5%B8%B8%E9%95%BF%E8%BF%99%E6%A0%B7%EF%BC%9Acustomer_id%20INTEGER%20NOT%20NULL%20REFERENCES%20customers(id)%20ON%20DELETE%20RESTRICT%E2%80%94%E2%80%94NOT%20NULL%20%E7%AE%A1%E5%BF%85%E9%A1%BB%E6%9C%89%E4%B8%8B%E5%8D%95%E4%BA%BA%EF%BC%8CREFERENCES%20%E7%AE%A1%E4%B8%8B%E5%8D%95%E4%BA%BA%E5%BF%85%E9%A1%BB%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%EF%BC%8CON%20DELETE%20RESTRICT%20%E7%AE%A1%E5%AE%A2%E6%88%B7%E8%BF%98%E6%9C%89%E5%8D%95%E6%97%B6%E4%B8%8D%E8%AE%B8%E5%88%A0%E3%80%82%E4%B8%89%E6%9D%A1%E8%A7%84%E5%88%99%E4%B8%80%E4%B8%AA%E9%80%97%E5%8F%B7%E9%83%BD%E4%B8%8D%E7%94%A8%EF%BC%8C%E5%85%A8%E5%9C%A8%E8%BF%99%E4%B8%80%E8%A1%8C%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全外键声明里的关键字，让 orders.customer_id 指向 customers 表。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL ____ customers(id) ON DELETE RESTRICT)&quot;</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>十个字母，SQL 外键声明里表示“引用”的那个关键字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2%202%2043.0" data-explain="%E8%BE%93%E5%87%BA%202%202%2043.0%EF%BC%9Aok%20%E6%98%AF%202%EF%BC%88%E4%B8%A4%E8%A1%8C%E6%88%90%E5%8A%9F%EF%BC%89%EF%BC%8C%E8%A1%A8%E9%87%8C%202%20%E8%A1%8C%EF%BC%8CSUM(qty%20*%20price)%20%3D%202*15.5%20%2B%203*4.0%20%3D%2031%20%2B%2012%20%3D%2043.0%E3%80%82%E6%B3%A8%E6%84%8F%E8%A2%AB%20CHECK%20%E6%8B%A6%E6%8E%89%E7%9A%84%E8%A1%8C%E4%B8%8D%E4%BC%9A%E5%8F%82%E4%B8%8E%E5%90%88%E8%AE%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%2043.0%20%E6%98%AF%E5%8F%AF%E4%BF%A1%E7%9A%84%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E7%BA%A6%E6%9D%9F%E7%9A%84%E4%BB%B7%E5%80%BC%EF%BC%9A%E8%84%8F%E6%95%B0%E6%8D%AE%E8%BF%9B%E4%B8%8D%E6%9D%A5%EF%BC%8C%E6%8A%A5%E8%A1%A8%E5%B0%B1%E4%B8%8D%E9%9C%80%E8%A6%81%E9%A2%9D%E5%A4%96%E7%9A%84%E2%80%9C%E8%BF%87%E6%BB%A4%E5%BC%82%E5%B8%B8%E5%80%BC%E2%80%9D%E9%80%BB%E8%BE%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">qty 必须大于 0、price 不能为负。四行数据里成功几行？最后那个合计是多少？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE items (id INTEGER PRIMARY KEY, qty INTEGER NOT NULL CHECK (qty &gt; 0), price REAL NOT NULL CHECK (price &gt;= 0))&quot;</span>)
+ok = <span class="num">0</span>
+<span class="kw">for</span> d <span class="kw">in</span> [(<span class="num">1</span>, <span class="num">2</span>, <span class="num">15.5</span>), (<span class="num">2</span>, <span class="num">0</span>, <span class="num">10.0</span>), (<span class="num">3</span>, <span class="num">3</span>, <span class="num">4.0</span>), (<span class="num">4</span>, <span class="num">1</span>, -<span class="num">1.0</span>)]:
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO items VALUES (?, ?, ?)&quot;</span>, d)
+        ok = ok + <span class="num">1</span>
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError:
+        <span class="kw">pass</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*), SUM(qty * price) FROM items&quot;</span>)
+row = cur.fetchone()
+<span class="kw">print</span>(ok, row[<span class="num">0</span>], row[<span class="num">1</span>])</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第 2 行 qty 是 0（CHECK 拦），第 4 行 price 是 -1.0（CHECK 拦）；剩下两行的 qty*price 加起来。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>从零给一套订单表配齐约束，亲手把 6 类坏数据一条条挡住；再用一次级联删除，看清“一条 DELETE 到底能删掉多少行”。全程只用内存库，做坏了重跑一次即可。</h2></div>
+  <p class="prose"><b>准备：</b>不用装任何数据库软件：Linux / macOS 上 python3 自带 sqlite3 模块，Windows 用 python 一样。新建一个工作目录（Linux 用 ~/s10-lab，Windows 用 %USERPROFILE%\s10-lab），把代码存成 lab_s10.py。本实验只操作 :memory: 内存库，做坏了重跑一次即可，不碰任何真实数据。不知道怎么写可以先照着本课项目的 starter/solution 骨架改。安全边界：本课所有删除、级联演示都只在这个内存库里做；对任何真实业务库执行 DELETE、DROP 或改外键之前，必须先获得明确授权并做备份。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建三张表 customers、orders、order_items：customers 的 phone 加 UNIQUE；orders 的 order_no 加 NOT NULL UNIQUE、amount 加 NOT NULL CHECK (amount &gt;= 0)、status 加 DEFAULT '待付款' 和 CHECK IN 三个值、customer_id 加 NOT NULL REFERENCES customers(id)；order_items 的 qty 加 NOT NULL CHECK (qty &gt; 0)。并在 connect 之后的第一件事执行 PRAGMA foreign_keys = ON，打印确认值是 1。</li><li>灌数据：2 个客户、3 张订单（101 和 102 属于客户 1，103 属于客户 2）、6 条明细（101 两条、102 一条、103 三条）。打印三张表的行数，应该是 2、3、6。</li><li>依次尝试 6 条坏数据：重复订单号 A001、客户 99 不存在、金额 -1、客户名留空、明细数量 0、状态写“已发货”。每一条都必须被拒绝；把 6 条错误消息抄在纸上，标明各自违反的是哪一类约束（UNIQUE / FOREIGN KEY / CHECK / NOT NULL）。每条试完记得 conn.rollback()，否则后面的测试会互相干扰。</li><li>把 orders.customer_id 和 order_items.order_id 都设成 ON DELETE CASCADE，删掉客户 1，打印删前删后的行数。这一步是故意的破坏性演示，只在内存库里做：观察你只删了 1 行，实际少了几行。</li><li>把 orders.customer_id 改回 ON DELETE RESTRICT，重建表重跑一次删除（用 try/except 接住异常），确认这次删除被拦住，三张表的行数一个都没变。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>第一行打印的 foreign_keys = 1；如果打印 0，说明 PRAGMA 没在 connect 之后立即执行（很可能被自动事务吃掉了，后面的外键测试会全部失效）。</span></li><li><input type="checkbox"><span>灌完数据后三张表的行数分别是 2、3、6（客户 / 订单 / 明细）。</span></li><li><input type="checkbox"><span>6 条坏数据全部被拒绝，没有一条插进去；错误消息里要同时出现 UNIQUE、FOREIGN KEY、CHECK、NOT NULL 四类关键字，少一类就说明有约束漏写了。</span></li><li><input type="checkbox"><span>级联删除那一步：你只写了删 1 个客户，结果订单从 3 变成 1、明细从 6 变成 3，而 rowcount 报的仍然是 1。这一条必须亲眼看到数字，看懂了再往下。</span></li><li><input type="checkbox"><span>第 5 步把外键动作改成 RESTRICT 重跑后，删除被拦下（报 FOREIGN KEY constraint failed），三张表行数仍然是 2、3、6，一条数据都没丢。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/s10-lab &amp;&amp; cd ~/s10-lab
+python3 -c <span class="str">&quot;import sqlite3; print(sqlite3.sqlite_version)&quot;</span>   <span class="cmt"># 3.0 以上就支持本课全部语法</span>
+python3 lab_s10.py
+<span class="cmt"># Windows 上用： python lab_s10.py</span></code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>三个最容易翻车的地方：①PRAGMA 必须写在任何 INSERT 之前，写在 DML 后面会被静默忽略，打印出来还是 0；②CHECK 拦不住 NULL，金额、数量这类列一定要同时写 NOT NULL，否则空的能溜进去；③删父行之前先 SELECT COUNT(*) 数一下子表会连带少多少行，再决定用 CASCADE 还是 RESTRICT——两次删除的代码只差一个词，后果差一个数量级。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>订单系统的约束层</h2></div>
+  <p class="brief">把 lab 里手写的那套表结构整理成一个能反复运行的小模块：建表带全套约束；写入函数只管拼 SQL，校验交给数据库；坏数据用统一入口报告成人话；删客户前先用 RESTRICT 挡住，并告诉调用方“你还有几张订单要处理”。做完你会有一个“坏数据进不来”的订单库骨架，可以直接接到后面的课程里。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>三张表 customers、orders、order_items：id 主键；phone 和 order_no UNIQUE；amount 加 NOT NULL CHECK (amount &gt;= 0)；status 加 DEFAULT '待付款' 和 CHECK IN 三个值；order_items.qty 加 NOT NULL CHECK (qty &gt; 0)</li><li>connect 之后第一件事是 PRAGMA foreign_keys = ON，并写一个 check_fk(cur) 打印当前开关状态，每次启动都能确认它真的生效了</li><li>orders.customer_id 用 ON DELETE RESTRICT（事实记录要留住），order_items.order_id 用 ON DELETE CASCADE（明细是订单的附属品）</li><li>提供 add_customer、add_order、add_item 三个写入函数，全部用 ? 传参；遇到 IntegrityError 时返回一句人话，不把 traceback 抛给上层</li><li>report(cur) 用 JOIN 加 GROUP BY 打印每个客户的订单数和金额合计，金额保留一位小数</li><li>delete_customer(cur, cid) 先数这个客户有几张订单：有就拒绝删除并打印“先处理 N 张订单”，一张都没有才真删</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只写 create_tables 和 init_data，跑一次打印三张表行数，确认是 2、3、6 再往下写，别一次写完再调试。</li><li>写 try_sql(cur, label, sql, params) 这个统一入口：执行 SQL、捕 sqlite3.IntegrityError、打印“标签 -&gt; 错误消息”，然后 rollback，让下一条测试不受脏状态影响。</li><li>写三个 add_ 函数，每个都用一条正常数据加一条坏数据试：add_order 用不存在的 customer_id，add_item 用 qty = 0，看它们各自报什么。</li><li>写 report，先确认两个客户分别是 2 张订单合计 550.0、1 张订单合计 88.0，再去做删除相关的逻辑。</li><li>写 delete_customer：先 SELECT COUNT(*) 数订单再决定拒绝还是删除；用一个新加的无订单客户试成功路径，用客户 1 试拒绝路径。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+<span class="kw">def</span> create_tables(cur):
+    <span class="cmt"># 建三张表，把主键 / UNIQUE / NOT NULL / CHECK / DEFAULT / 外键全写上</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> init_data(cur):
+    <span class="cmt"># 2 个客户、3 张订单、6 条明细</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> check_fk(cur):
+    <span class="cmt"># 打印 PRAGMA foreign_keys 的当前值</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> add_customer(cur, name, phone):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> add_order(cur, order_no, customer_id, amount):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> add_item(cur, order_id, qty):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> try_sql(cur, label, sql, params):
+    <span class="cmt"># 执行一条 SQL，捕 IntegrityError 打印成人话，然后 rollback</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> report(cur):
+    <span class="cmt"># JOIN + GROUP BY，打印每个客户的订单数和金额合计</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> delete_customer(cur, cid):
+    <span class="cmt"># 先数订单，有就拒绝，没有才删</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> main():
+    conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+    cur = conn.<span class="kw">cursor</span>()
+    <span class="cmt"># 别忘了 PRAGMA foreign_keys = ON</span>
+    <span class="cmt"># 建表、灌数据、commit</span>
+    <span class="cmt"># 报告、试坏数据、试删客户</span>
+    conn.close()
+
+main()</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+<span class="kw">def</span> create_tables(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT UNIQUE)&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY,
+        order_no TEXT NOT NULL UNIQUE,
+        customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE RESTRICT,
+        amount REAL NOT NULL CHECK (amount &gt;= 0),
+        status TEXT NOT NULL DEFAULT '待付款' CHECK (status IN ('待付款', '已付款', '已取消'))
+    )&quot;</span><span class="str">&quot;&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE IF NOT EXISTS order_items (
+        id INTEGER PRIMARY KEY,
+        order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        qty INTEGER NOT NULL CHECK (qty &gt; 0)
+    )&quot;</span><span class="str">&quot;&quot;</span>)
+
+<span class="kw">def</span> init_data(cur):
+    cur.executemany(<span class="str">&quot;INSERT INTO customers VALUES (?, ?, ?)&quot;</span>,
+                    [(<span class="num">1</span>, <span class="str">&quot;张三&quot;</span>, <span class="str">&quot;13800000001&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;李四&quot;</span>, <span class="str">&quot;13800000002&quot;</span>)])
+    cur.executemany(<span class="str">&quot;INSERT INTO orders (id, order_no, customer_id, amount) VALUES (?, ?, ?, ?)&quot;</span>,
+                    [(<span class="num">101</span>, <span class="str">&quot;A001&quot;</span>, <span class="num">1</span>, <span class="num">200.0</span>), (<span class="num">102</span>, <span class="str">&quot;A002&quot;</span>, <span class="num">1</span>, <span class="num">350.0</span>), (<span class="num">103</span>, <span class="str">&quot;A003&quot;</span>, <span class="num">2</span>, <span class="num">88.0</span>)])
+    cur.executemany(<span class="str">&quot;INSERT INTO order_items VALUES (?, ?, ?)&quot;</span>,
+                    [(<span class="num">1</span>, <span class="num">101</span>, <span class="num">2</span>), (<span class="num">2</span>, <span class="num">101</span>, <span class="num">1</span>), (<span class="num">3</span>, <span class="num">102</span>, <span class="num">4</span>), (<span class="num">4</span>, <span class="num">103</span>, <span class="num">1</span>), (<span class="num">5</span>, <span class="num">103</span>, <span class="num">2</span>), (<span class="num">6</span>, <span class="num">103</span>, <span class="num">3</span>)])
+
+<span class="kw">def</span> add_customer(cur, name, phone):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO customers (name, phone) VALUES (?, ?)&quot;</span>, (name, phone))
+    <span class="kw">return</span> cur.lastrowid
+
+<span class="kw">def</span> add_order(cur, order_no, customer_id, amount):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>,
+                (order_no, customer_id, amount))
+    <span class="kw">return</span> cur.lastrowid
+
+<span class="kw">def</span> delete_customer(cur, cid):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders WHERE customer_id = ?&quot;</span>, (cid,))
+    n = cur.fetchone()[<span class="num">0</span>]
+    <span class="kw">if</span> n &gt; <span class="num">0</span>:
+        <span class="kw">print</span>(<span class="str">&quot;客户 &quot;</span> + <span class="kw">str</span>(cid) + <span class="str">&quot; 还有 &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 张订单，先处理订单再删&quot;</span>)
+        <span class="kw">return</span> <span class="kw">False</span>
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = ?&quot;</span>, (cid,))
+    <span class="kw">print</span>(<span class="str">&quot;客户 &quot;</span> + <span class="kw">str</span>(cid) + <span class="str">&quot; 已删除&quot;</span>)
+    <span class="kw">return</span> <span class="kw">True</span>
+
+<span class="kw">def</span> check_fk(cur):
+    <span class="kw">print</span>(<span class="str">&quot;foreign_keys = &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys&quot;</span>).fetchone()[<span class="num">0</span>]))
+
+<span class="kw">def</span> try_sql(cur, label, sql, params):
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(sql, params)
+        <span class="kw">print</span>(label + <span class="str">&quot; -&gt; 成功&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        <span class="kw">print</span>(label + <span class="str">&quot; -&gt; &quot;</span> + <span class="kw">str</span>(e))
+    cur.connection.rollback()
+
+<span class="kw">def</span> report(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;SELECT c.name, COUNT(o.id), SUM(o.amount)
+                   FROM customers c JOIN orders o ON o.customer_id = c.id
+                   GROUP BY c.id ORDER BY c.id&quot;</span><span class="str">&quot;&quot;</span>)
+    <span class="kw">for</span> name, n, total <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+        <span class="kw">print</span>(<span class="str">&quot;客户 &quot;</span> + name + <span class="str">&quot; 有 &quot;</span> + <span class="kw">str</span>(n) + <span class="str">&quot; 张订单，合计 &quot;</span> + <span class="kw">str</span>(total))
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA foreign_keys = ON&quot;</span>)
+check_fk(cur)
+create_tables(cur)
+init_data(cur)
+conn.<span class="kw">commit</span>()
+
+report(cur)
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+try_sql(cur, <span class="str">&quot;重复订单号 A001&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A001&quot;</span>, <span class="num">1</span>, <span class="num">10.0</span>))
+try_sql(cur, <span class="str">&quot;客户 99 不存在&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A100&quot;</span>, <span class="num">99</span>, <span class="num">10.0</span>))
+try_sql(cur, <span class="str">&quot;金额 -1&quot;</span>, <span class="str">&quot;INSERT INTO orders (order_no, customer_id, amount) VALUES (?, ?, ?)&quot;</span>, (<span class="str">&quot;A101&quot;</span>, <span class="num">1</span>, -<span class="num">1.0</span>))
+try_sql(cur, <span class="str">&quot;数量 0 的明细&quot;</span>, <span class="str">&quot;INSERT INTO order_items (order_id, qty) VALUES (?, ?)&quot;</span>, (<span class="num">101</span>, <span class="num">0</span>))
+
+<span class="kw">print</span>(<span class="str">&quot;&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM customers WHERE id = 1&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;客户 1 删掉了&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;删客户 1 被拦下：&quot;</span> + <span class="kw">str</span>(e))
+conn.rollback()
+
+new_id = add_customer(cur, <span class="str">&quot;王五&quot;</span>, <span class="str">&quot;13800000003&quot;</span>)
+delete_customer(cur, <span class="num">1</span>)
+delete_customer(cur, new_id)
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;订单还是 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 张&quot;</span>)
+conn.close()</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>一次跑完不报错，最后一行打印“订单还是 3 张”，说明所有坏数据都被拦住、没有一条漏进 orders 表。</span></li><li><input type="checkbox"><span>report 打印两行：客户 张三 有 2 张订单，合计 550.0；客户 李四 有 1 张订单，合计 88.0。</span></li><li><input type="checkbox"><span>四条坏数据分别打印 UNIQUE constraint failed: orders.order_no、FOREIGN KEY constraint failed、CHECK constraint failed: amount &gt;= 0、CHECK constraint failed: qty &gt; 0。</span></li><li><input type="checkbox"><span>delete_customer(cur, 1) 打印“客户 1 还有 2 张订单，先处理订单再删”并返回 False；对一个新加的无订单客户调用，打印“客户 N 已删除”并返回 True。</span></li><li><input type="checkbox"><span>把 customers 表外键上的 RESTRICT 临时改成 CASCADE 重跑，会看到订单从 3 张变成 1 张、明细从 6 条变成 3 条，而 rowcount 依然只报 1——这正是本课要你亲手看见的后果，看完记得改回 RESTRICT。</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 order_items 加一列 unit_price 和 CHECK (unit_price &gt;= 0)，然后写一个校验函数用 SUM(qty * unit_price) 算出明细总额，和 orders.amount 比对，把所有对不上的订单列出来。</li><li>加一张 order_logs 表记录每次状态变更，外键用 ON DELETE RESTRICT：试着删一个有日志的订单，感受“流水不该被级联删”；再补一个软删除函数 soft_delete_order，用 UPDATE 打标记代替 DELETE。</li><li>写一个 audit_constraints(cur) 函数：用 PRAGMA table_info 和 PRAGMA foreign_key_list 把每张表的列、可空性、外键动作打印成清单，逐个核对有没有漏掉的约束——这是接手别人数据库时最快的体检手段。</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 45 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/sql/index.html">← SQL目录</a>
+      <a class="btn btn-secondary" href="S09.html">← 第 9 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="S11.html">第 11 课：范式与反范式 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

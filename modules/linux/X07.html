@@ -1,0 +1,1008 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>进程与信号 · Linux · 璃月实验室</title>
+<meta name="description" content="从 ps 的一张快照和 top 的持续刷新里认出最吃 CPU 的那个进程，再用 TERM 而不是 -9 把它请下去，顺带看懂僵尸到底是怎么来的。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X07" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 7 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">37</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>进程与信号</h1>
+    <p class="tagline">从 ps 的一张快照和 top 的持续刷新里认出最吃 CPU 的那个进程，再用 TERM 而不是 -9 把它请下去，顺带看懂僵尸到底是怎么来的。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">37 道练习</span>
+      <span class="pill green">项目：cpu-hunter.sh：找出最吃 CPU 的进程，先礼后兵地结束它</span>
+      <span class="pill">X06 已完成：会用管道 | 和重定向 &gt; 把命令输出过滤、存下来；有一台自己能随意重启、能杀进程的实验机（本地虚拟机或明确授权的靶场）</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清进程、PID、PPID 与进程树的关系，并用 pstree 和 ps 查出父子链条</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能读懂 ps aux 的每一列，按 CPU 或内存降序找出最吃资源的前几名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能读懂 top 的头部五行和进程区，分清 load average、%Cpu(s) 与 %CPU 各自在说什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按「先 TERM、等几秒、确认、再 KILL」的顺序安全结束进程，并说明 HUP 与 INT 的用途</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能判断一个进程是不是僵尸，解释 kill -9 为什么对它无效，并知道该去处理谁</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>进程是一份跑起来的程序：PID、PPID 与进程树</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>pstree -p $$ 看到一个 shell 和它的子进程</span></div>
+    <pre class="code"><code>sleep 300 &amp;
+echo &quot;刚启动的子进程 PID $!&quot;
+ps -o pid,ppid,comm -p $$ -p $!
+pstree -p $$
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>刚启动的子进程 PID 4180
+    PID    PPID COMMAND
+   4127    4118 bash
+   4180    4127 sleep
+bash(4127)---sleep(4180)</code></div>
+  </div></div>
+  
+  <p class="prose">程序（program）是硬盘上的一个文件，比如 /usr/bin/sleep，不运行的时候它只是静静躺着的一堆字节。进程（process）是这个文件被加载进内存、真正开始跑之后的那一份运行实例。人话：菜谱是程序，照着菜谱正在炒的那锅菜才是进程；同一份菜谱可以同时炒出好几锅，对应同一个程序可以同时有好几个进程。</p>
+    <p class="prose">内核给每个进程发一个编号，叫进程号（PID，process ID）。开机后内核创建的第一个进程固定是 PID 1，在 Kali、Ubuntu、Debian 上它叫 systemd，后面整台机器的进程都是它直接或间接生出来的。</p>
+    <p class="prose">除 PID 还有父进程号（PPID，parent PID），记录是谁把它启动起来的。人话：谁喊你出来干活的，那个人的工号就是你的 PPID。有父就有子，一层层连起来就是一棵进程树（process tree）。</p>
+    <p class="prose">你在终端敲一条命令，通常是 shell 先复制出一个子进程，再让子进程去执行那个程序。所以 ls 的父进程就是你的 bash，ls 跑完立刻退出——子进程的命通常比父进程短。</p>
+    <p class="prose">PID 1 是唯一没有父进程的进程，它的 PPID 记作 0。任何情况下都不该对 1 号随便动手：它是整台机器的根，杀了它等于从底下把系统抽掉。</p>
+    <p class="prose">看树有三个工具。pstree 把父子关系画成一棵树枝状的图，加 -p 会把 PID 挂在进程名后面的括号里；ps -ef --forest 用 ASCII 线条在 ps 里画出同样的层级；最精确的是 ps -o pid,ppid,comm -p PID 直接问某个进程的父子编号，或者用 --ppid PID 反查它所有的孩子。</p>
+    <p class="prose">还有一层常被忽略的关系：进程组（PGID，process group）。同一条管道上的几个命令、同一个终端的作业会被放进同一个进程组。终端里按 Ctrl+C，内核是把信号发给整个前台进程组，所以 cmd1 | cmd2 里的两个进程会一起收到，不是一个一个来。</p>
+    <p class="prose">PID 会被回收再利用：一个进程退出后，它的号过一段时间可能发给新进程。所以昨天记在笔记里的 PID，今天可能已经换了主人；动手之前一定用 ps -p 重新核对 COMMAND 那一列还是不是你要找的东西。</p>
+    <p class="prose">安全边界：ps、pstree 只是看，不改任何东西，在自己的实验机上怎么看都行。但看到 PID 之后要动手之前先问一句：这个进程是谁的、杀了会影响什么。所有操作只在你自己的实验机、CTF 靶场或明确授权的环境里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>程序是硬盘上的文件，进程是它跑起来的那一份实例，一个程序可以有多个进程</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PID 是进程号，PID 1 是 systemd，PPID 是父进程号，PID 1 的 PPID 是 0</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>pstree -p 画树并带 PID，ps -ef --forest 在 ps 里画树，--ppid 反查子进程</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同一管道上的命令同属一个前台进程组，Ctrl+C 发给整个组</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PID 会回收重用，动手前用 ps -p 核对 COMMAND 那一列</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1%20systemd%0A0" data-explain="PID%201%20%E6%98%AF%E5%BC%80%E6%9C%BA%E5%90%8E%E5%86%85%E6%A0%B8%E5%88%9B%E5%BB%BA%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%9C%A8%20systemd%20%E7%B3%BB%E7%9A%84%E5%8F%91%E8%A1%8C%E7%89%88%E9%87%8C%E5%AE%83%E7%9A%84%20comm%20%E6%98%AF%20systemd%EF%BC%88%E4%B8%AA%E5%88%AB%E7%8E%AF%E5%A2%83%E6%98%BE%E7%A4%BA%E6%88%90%20init%EF%BC%8C%E9%82%A3%E5%8F%AA%E6%98%AF%E5%91%BD%E5%90%8D%E5%B7%AE%E5%BC%82%EF%BC%8C%E4%B8%8D%E4%BB%A3%E8%A1%A8%E5%91%BD%E4%BB%A4%E5%86%99%E9%94%99%EF%BC%89%E3%80%82%E5%AE%83%E6%B2%A1%E6%9C%89%E7%88%B6%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%86%85%E6%A0%B8%E6%8A%8A%E5%AE%83%E7%9A%84%20PPID%20%E8%AE%B0%E6%88%90%200%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E8%A1%8C%E5%8F%AA%E6%89%93%E5%8D%B0%E4%B8%80%E4%B8%AA%200%EF%BC%9A%E5%88%97%E5%90%8D%20ppid%20%E5%90%8E%E9%9D%A2%E5%8A%A0%E7%AD%89%E5%8F%B7%E8%A1%A8%E7%A4%BA%E4%B8%8D%E8%A6%81%E8%A1%A8%E5%A4%B4%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B9%B2%E5%87%80%E5%BE%97%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%A1%9E%E8%BF%9B%E8%84%9A%E6%9C%AC%E9%87%8C%E6%AF%94%E8%BE%83%E3%80%82%E6%99%AE%E9%80%9A%E8%BF%9B%E7%A8%8B%E7%9A%84%20PPID%20%E9%83%BD%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%E7%9A%84%20PID%EF%BC%8C%E5%8F%AA%E6%9C%89%201%20%E5%8F%B7%E7%9A%84%20PPID%20%E6%98%AF%200%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先看 PID 1 自己的编号和它的父进程号，屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>ps -o pid,comm --no-headers -p 1
+ps -o ppid= -p 1
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>PID 1 是内核起的第一个进程；-o 后面写成 列名= 会去掉表头。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%B2%BF%E6%A0%91%E5%BE%80%E4%B8%8A%E8%B5%B0%E7%94%A8%20-p%20%E7%9C%8B%E8%87%AA%E5%B7%B1%E7%9A%84%20PPID%EF%BC%8C%E5%BE%80%E4%B8%8B%E8%B5%B0%E7%94%A8%20--ppid%20%E6%89%BE%E5%AD%A9%E5%AD%90%E3%80%82ps%20-o%20pid%2Cppid%2Ccomm%20--ppid%204180%20%E8%BE%93%E5%87%BA%E7%9A%84%E6%AF%8F%E4%B8%80%E8%A1%8C%20X%20%E5%88%97%20PPID%20%E9%83%BD%E6%98%AF%204180%EF%BC%9B%E6%83%B3%E4%B8%80%E6%AC%A1%E7%9C%8B%E5%AE%8C%E6%95%B4%E6%A3%B5%E5%AD%90%E6%A0%91%EF%BC%8Cpstree%20-p%204180%20%E6%9B%B4%E7%9B%B4%E8%A7%82%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%EF%BC%8C%E6%8E%92%E6%9F%A5%E3%80%8C%E8%B0%81%E6%8A%8A%E8%B0%81%E6%8B%89%E8%B5%B7%E6%9D%A5%E7%9A%84%E3%80%8D%E5%B0%B1%E4%B8%8D%E4%BC%9A%E6%9D%A5%E5%9B%9E%E4%B9%B1%E8%AF%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">PID 4180 是一个 sleep 进程，想列出它自己启动的所有子进程，哪一条命令能做到？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A--ppid%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%8F%B7%E6%98%AF%204180%20%E7%9A%84%E9%82%A3%E4%BA%9B%E8%BF%9B%E7%A8%8B%E3%80%8D%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%E5%AE%83%E7%9A%84%E5%AD%A9%E5%AD%90%E3%80%82">
+        <span class="k">A</span>
+        <span>ps -o pid,ppid,comm --ppid 4180</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%9D%A1%E5%8F%AA%E6%89%93%E5%8D%B0%204180%20%E8%87%AA%E5%B7%B1%E7%9A%84%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%8F%B7%EF%BC%8C%E6%98%AF%E5%AE%83%E7%9A%84%E4%B8%8A%E4%B8%80%E7%BA%A7%EF%BC%8C%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">ps -o ppid= -p 4180</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E5%88%97%E5%87%BA%204180%20%E8%87%AA%E5%B7%B1%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%AE%83%E7%9A%84%E5%AD%A9%E5%AD%90%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>ps -p 4180 -o pid,comm</span>
+      </button><button class="opt" data-ok="0" data-why="kill%20-0%20%E6%97%A2%E4%B8%8D%E6%9D%80%E4%B9%9F%E4%B8%8D%E5%88%97%EF%BC%8C%E5%8F%AA%E6%8E%A2%E6%B5%8B%E8%BF%99%E4%B8%AA%20PID%20%E8%BF%98%E5%9C%A8%E4%B8%8D%E5%9C%A8%EF%BC%8C%E7%94%A8%E8%BF%94%E5%9B%9E%E7%A0%81%E5%91%8A%E8%AF%89%E4%BD%A0%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>kill -0 4180</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22pstree%22%5D" data-explain="pstree%20%E7%9A%84%20p%20%E6%98%AF%20process%20%E7%9A%84%E6%84%8F%E6%80%9D%EF%BC%8C-p%20%E8%AE%A9%E6%AF%8F%E4%B8%AA%E8%BF%9B%E7%A8%8B%E5%90%8D%E5%90%8E%E9%9D%A2%E6%8C%82%E4%B8%80%E4%B8%AA%E6%8B%AC%E5%8F%B7%E5%8C%85%E4%BD%8F%E7%9A%84%20PID%E3%80%82%24%24%20%E6%98%AF%E5%BD%93%E5%89%8D%20shell%20%E8%87%AA%E5%B7%B1%E7%9A%84%20PID%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%BB%8E%E4%BD%A0%E8%87%AA%E5%B7%B1%E8%BF%99%E4%B8%80%E5%B1%82%E5%BC%80%E5%A7%8B%E5%BE%80%E4%B8%8B%E7%94%BB%E3%80%82%E5%A6%82%E6%9E%9C%E5%8F%AA%E5%86%99%20pstree%20%E4%B8%8D%E5%B8%A6%E5%8F%82%E6%95%B0%EF%BC%8C%E5%AE%83%E4%BC%9A%E4%BB%8E%20PID%201%20%E5%BC%80%E5%A7%8B%E6%8A%8A%E6%95%B4%E6%A3%B5%E6%A0%91%E7%94%BB%E5%87%BA%E6%9D%A5%EF%BC%8C%E8%BE%93%E5%87%BA%E5%BE%88%E9%95%BF%EF%BC%9B%E5%85%88%E6%8E%A5%20%7C%20head%20-n%2020%20%E7%9C%8B%E5%BC%80%E5%A4%B4%E6%9B%B4%E5%AE%9E%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想用树形看清当前 shell 底下的进程，并让每个进程名后面带上 PID，把命令补完整。</div>
+  <pre class="ex-code"><code>____ -p $$
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把父子关系画成树的命令叫 pstree，-p 是带上 PID。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="head%20-n%201%20%E7%95%99%E4%B8%8B%E7%9A%84%E6%98%AF%E7%AC%AC%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%80%8C%20ps%20%E7%9A%84%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%B0%B8%E8%BF%9C%E6%98%AF%E8%A1%A8%E5%A4%B4%20PID%20COMMAND%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%95%B0%E6%8D%AE%E4%BB%8E%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%89%8D%E5%BC%80%E5%A7%8B%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%8D%E7%AE%A1%203418%20%E6%9C%89%E5%87%A0%E4%B8%AA%E5%AD%A9%E5%AD%90%EF%BC%8C%E4%BD%A0%E9%83%BD%E5%8F%AA%E7%9C%8B%E5%88%B0%E8%A1%A8%E5%A4%B4%EF%BC%8C%E7%BB%93%E8%AE%BA%E8%87%AA%E7%84%B6%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82%E8%A6%81%E5%88%A4%E6%96%AD%E6%9C%89%E6%B2%A1%E6%9C%89%E5%AD%90%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%8E%BB%E6%8E%89%20head%20%E7%9B%B4%E6%8E%A5%E7%9C%8B%EF%BC%8C%E6%88%96%E8%80%85%E6%94%B9%E6%88%90%20head%20-n%205%EF%BC%9B%E6%9B%B4%E4%B8%A5%E8%B0%A8%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E5%8F%AA%E6%95%B0%E6%95%B0%E6%8D%AE%E8%A1%8C%EF%BC%9Aps%20-o%20pid%3D%20--ppid%203418%20%7C%20wc%20-l%EF%BC%8C%E8%BE%93%E5%87%BA%200%20%E6%89%8D%E8%A1%A8%E7%A4%BA%E7%9C%9F%E7%9A%84%E6%B2%A1%E6%9C%89%E5%AD%A9%E5%AD%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认 PID 3418 有没有子进程，执行后只看到一行表头，于是判断它没有孩子。问题在哪？</div>
+  <pre class="ex-code"><code>ps -o pid,comm --ppid 3418 | head -n 1
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ps -o pid,comm --ppid 3418 | head -n 5
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%AD%A3%E7%A1%AE%E6%B5%81%E7%A8%8B%E6%98%AF%E5%8A%A8%E6%89%8B%E5%89%8D%E5%85%88%20ps%20-p%203418%20-o%20pid%2Cstat%2Ccomm%20%E7%9C%8B%E4%B8%80%E7%9C%BC%EF%BC%8C%E7%A1%AE%E8%AE%A4%20COMMAND%20%E8%BF%98%E6%98%AF%E4%BD%A0%E8%A6%81%E6%89%BE%E7%9A%84%E9%82%A3%E4%B8%AA%E8%BF%9B%E7%A8%8B%E5%86%8D%E5%8F%91%E4%BF%A1%E5%8F%B7%E3%80%82%E6%8A%8A%E6%A0%A1%E9%AA%8C%E5%86%99%E8%BF%9B%E5%90%8C%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%B9%9F%E8%A1%8C%EF%BC%8C%E6%AF%94%E5%A6%82%E5%85%88%20ps%20-p%203418%20-o%20comm%3D%20%E5%88%A4%E6%96%AD%E5%86%8D%20kill%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8E%92%E6%9F%A5%E8%AE%B0%E5%BD%95%E9%87%8C%E9%99%A4%E4%BA%86%20PID%20%E8%BF%98%E8%A6%81%E5%86%99%E4%B8%8B%E8%BF%9B%E7%A8%8B%E5%90%8D%E5%92%8C%E5%90%AF%E5%8A%A8%E6%97%B6%E9%97%B4%E2%80%94%E2%80%94PID%20%E5%8D%95%E7%8B%AC%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%E4%B8%8D%E8%B6%B3%E4%BB%A5%E9%94%81%E5%AE%9A%E8%BA%AB%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">笔记里记着「元凶进程 PID 是 3418」，两个小时后再执行 kill 3418，这样做有什么风险？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%9B%E7%A8%8B%E9%80%80%E5%87%BA%E5%90%8E%E5%8F%B7%E4%BC%9A%E8%A2%AB%E9%87%8D%E6%96%B0%E5%88%86%E9%85%8D%EF%BC%8C%E4%B8%A4%E5%B0%8F%E6%97%B6%E5%90%8E%E5%90%8C%E4%B8%80%E4%B8%AA%E5%8F%B7%E5%BE%88%E5%8F%AF%E8%83%BD%E6%8D%A2%E4%BA%86%E4%B8%BB%E4%BA%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>PID 会被回收重用，3418 可能已经属于另一个进程，你会杀掉不相干的东西</span>
+      </button><button class="opt" data-ok="0" data-why="PID%20%E6%98%AF%E5%BE%AA%E7%8E%AF%E5%A4%8D%E7%94%A8%E7%9A%84%EF%BC%8C%E5%90%8C%E6%97%B6%E5%AD%98%E5%9C%A8%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%95%B0%E8%BF%9C%E5%B0%8F%E4%BA%8E%E7%BC%96%E5%8F%B7%E7%A9%BA%E9%97%B4%EF%BC%8C%E5%8F%B7%E4%BC%9A%E8%A2%AB%E5%8F%8D%E5%A4%8D%E5%8F%91%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>PID 一旦分配就不会再变，两小时后一定还是原来那个进程</span>
+      </button><button class="opt" data-ok="0" data-why="kill%20%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E5%B0%B1%E6%98%AF%20PID%EF%BC%88%E6%88%96%20%25%E4%BD%9C%E4%B8%9A%E5%8F%B7%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%90%8D%E5%AD%97%EF%BC%9B%E6%8C%89%E5%90%8D%E5%AD%97%E6%9D%80%E8%A6%81%E7%94%A8%20pkill%20%E6%88%96%20killall%E3%80%82">
+        <span class="k">C</span>
+        <span>kill 只认进程名不认 PID，写 3418 会被当成名字去找</span>
+      </button><button class="opt" data-ok="0" data-why="PID%20%E4%B8%8D%E4%BC%9A%E9%9A%8F%E6%97%B6%E9%97%B4%E8%87%AA%E5%B7%B1%E5%8F%98%E5%8C%96%EF%BC%8C%E4%B8%80%E4%B8%AA%E8%BF%9B%E7%A8%8B%E4%BB%8E%E7%94%9F%E5%88%B0%E6%AD%BB%E7%BC%96%E5%8F%B7%E5%9B%BA%E5%AE%9A%E4%B8%8D%E5%8F%98%EF%BC%8C%E5%8F%98%E7%9A%84%E6%98%AF%E8%BF%99%E4%B8%AA%E5%8F%B7%E4%BB%A5%E5%90%8E%E5%BD%92%E8%B0%81%E3%80%82">
+        <span class="k">D</span>
+        <span>PID 每隔两小时自动加一，3418 会变成 3420</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>ps aux：把整机进程读成一张表</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>ps aux --sort=-%cpu | head -n 4</span></div>
+    <pre class="code"><code>ps aux --sort=-%cpu | head -n 4
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>USER       PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND
+kali      3418 96.4  0.1  11284  3560 pts/1    R+   10:14   1:52 bash /home/kali/x07/consume.sh
+kali      1204 11.2  6.9 3125480 274312 ?      Sl   09:31   1:44 /usr/lib/firefox/firefox
+root         1  0.0  0.3 168932 11944 ?        Ss   09:30   0:03 /sbin/init</code></div>
+  </div></div>
+  
+  <p class="prose">ps 是拍快照的工具：它把此刻系统里有哪些进程列成一张表，打印完自己就退出，不会一直占着屏幕。人话：给整个系统拍一张合影，拍完就走。</p>
+    <p class="prose">ps aux 是 BSD 风格的写法（不带横线），三个字母各有分工：a 表示连别的用户的进程也列出来，u 表示用「用户友好」的格式带上 CPU 和内存百分比，x 表示连没有终端的后台进程也列出来。排查问题基本都用它，因为一屏能看到最重要的几列。</p>
+    <p class="prose">列的意思要认全：USER 是启动它的用户；PID 是进程号；%CPU 是它从启动到现在平均占用的 CPU 百分比；%MEM 是占物理内存的百分比；VSZ 是它申请的虚拟内存总量（单位 KB）；RSS 是真正落在物理内存里的那部分（单位 KB）；TTY 是它挂在哪个终端上，显示 ? 表示没有终端；STAT 是状态码；START 是启动时间；TIME 是累计吃掉的 CPU 时间；COMMAND 是命令行。</p>
+    <p class="prose">VSZ 和 RSS 这两个别混。VSZ 是「它向系统要了多大一片地址空间」，里面很多是还没真正碰过的预留；RSS 是「此刻真占了多大物理内存」。看到某个进程 VSZ 好几 GB 不必惊慌，看 RSS 才知道它实际吃了多少。</p>
+    <p class="prose">STAT 第一位是最重要的状态：R 正在运行或排队等 CPU；S 可中断睡眠，在等键盘、网络、磁盘，绝大多数进程绝大多数时间都在这个状态，看到满屏 S 是正常的；D 不可中断睡眠，通常卡在磁盘 I/O 上，连信号都要等它回到可中断点才处理；T 被暂停（比如按了 Ctrl+Z）；Z 僵尸，进程已经退出，只剩一条退出信息等父进程回收。后面可能再跟附加字母：s 表示会话首进程，l 表示多线程，+ 表示它在前台进程组里。</p>
+    <p class="prose">COMMAND 那一列如果被方括号包起来，比如 [kworker/0:1]，那是内核线程，不是普通用户进程，也不能像杀普通进程那样去动它。</p>
+    <p class="prose">要找最吃 CPU 的，别用眼睛扫满屏。ps aux --sort=-%cpu 按 CPU 降序，字段前面的负号就是从大到小；再配 head -n 5 只留前五行。同理 --sort=-%mem 是按内存降序。想只保留自己关心的列，用 ps -eo pid,pcpu,pmem,args --sort=-pcpu，输出更干净。</p>
+    <p class="prose">必须提醒一个坑：ps aux 里的 %CPU 是整个生命周期的平均值，不是「此刻」。一个跑了两小时、前 10 分钟满负荷、后面一直睡着的进程，%CPU 可能只有 8%，但它确实曾经把机器拖死过。要看当下谁在吃 CPU，得用持续刷新的 top（下一节），或者看 TIME 那一列的累计值。</p>
+    <p class="prose">安全边界不变：ps 只读，不改任何东西。但排查时别把 ps aux 的输出直接喂给 kill——先确认那个 PID 的 COMMAND 是你认识的进程，再动手，而且只在自己拥有权限的实验环境里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ps aux 三项分工：a 列所有用户的进程、u 带百分比、x 连无终端的也列</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>VSZ 是申请的虚拟内存，RSS 是真正占的物理内存，看内存吃紧看 RSS</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>STAT：R 运行、S 睡眠、D 卡在 I/O、T 暂停、Z 僵尸，+ 表示在前台进程组</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>%CPU 是生命周期平均值，TIME 是累计 CPU 时间，瞬时占用要看 top</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>--sort=-%cpu 是降序，配 head -n 5 只看前几名</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3418" data-explain="printf%20%E5%85%88%E9%80%A0%E5%87%BA%E4%B8%80%E4%BB%BD%E4%B8%89%E5%88%97%E8%A1%A8%EF%BC%8C%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E8%A1%A8%E5%A4%B4%EF%BC%8C%E5%90%8E%E9%9D%A2%E4%B8%89%E8%A1%8C%E5%88%86%E5%88%AB%E6%98%AF%20R%E3%80%81S%E3%80%81Z%20%E4%B8%89%E7%A7%8D%E7%8A%B6%E6%80%81%E3%80%82awk%20%E9%80%90%E8%A1%8C%E8%AF%BB%EF%BC%8C%242%20%3D%3D%20%22R%22%20%E5%8F%AA%E5%AF%B9%E7%AC%AC%E4%BA%8C%E5%88%97%E6%98%AF%20R%20%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%E6%88%90%E7%AB%8B%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%E5%AE%83%E7%9A%84%E7%AC%AC%E4%B8%80%E5%88%97%203418%E3%80%82%E7%9C%9F%E6%8E%92%E6%9F%A5%E6%97%B6%E6%8A%8A%20ps%20-eo%20pid%2Cstat%2Ccomm%20%E7%9A%84%E8%BE%93%E5%87%BA%E5%85%88%E5%AD%98%E6%88%90%E6%96%87%E4%BB%B6%EF%BC%8C%E5%86%8D%E7%94%A8%20awk%20%E8%BF%87%E4%B8%80%E9%81%8D%EF%BC%8C%E6%AF%94%E5%9C%A8%E5%87%A0%E7%99%BE%E8%A1%8C%E9%87%8C%E7%94%A8%E7%9C%BC%E7%9D%9B%E6%89%BE%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E3%80%82%E6%B3%A8%E6%84%8F%20STAT%20%E5%B8%B8%E5%B8%A6%E9%99%84%E5%8A%A0%E5%AD%97%E6%AF%8D%EF%BC%88Rs%E3%80%81R%2B%EF%BC%89%EF%BC%8C%E8%A6%81%E5%86%99%E6%88%90%20%242%20~%20%2F%5ER%2F%20%E6%89%8D%E7%A8%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一份和 ps 同形状的三列表存进文件再过滤，屏幕上打印出的是哪个 PID？</div>
+  <pre class="ex-code"><code>printf 'PID STAT\n3418 R\n1204 S\n4390 Z\n' &gt; /tmp/ps.txt
+awk '$2 == &quot;R&quot; {print $1}' /tmp/ps.txt
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 按空白把每行切成列，$2 是第二列、$1 是第一列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="D%20%E8%A1%A8%E7%A4%BA%E8%BF%99%E4%B8%AA%E8%BF%9B%E7%A8%8B%E5%9C%A8%E5%86%85%E6%A0%B8%E9%87%8C%E7%AD%89%E4%B8%80%E4%B8%AA%E4%B8%8D%E8%83%BD%E8%A2%AB%E4%BF%A1%E5%8F%B7%E6%89%93%E6%96%AD%E7%9A%84%E4%BA%8B%E4%BB%B6%EF%BC%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%98%AF%E7%A3%81%E7%9B%98%E6%88%96%E7%BD%91%E7%BB%9C%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%20I%2FO%E3%80%82%E6%AD%A4%E6%97%B6%20kill%20-TERM%20%E5%8F%91%E8%BF%87%E5%8E%BB%E5%AE%83%E4%B9%9F%E4%B8%8D%E4%BC%9A%E7%AB%8B%E5%88%BB%E5%93%8D%E5%BA%94%EF%BC%8C%E8%A6%81%E7%AD%89%E9%82%A3%E4%B8%AA%20I%2FO%20%E5%AE%8C%E6%88%90%E3%80%81%E5%9B%9E%E5%88%B0%E5%8F%AF%E4%B8%AD%E6%96%AD%E7%82%B9%E6%89%8D%E5%A4%84%E7%90%86%E4%BF%A1%E5%8F%B7%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9D%80%E4%B8%8D%E5%8A%A8%20D%20%E7%8A%B6%E6%80%81%E8%BF%9B%E7%A8%8B%E6%97%B6%E5%85%88%E5%8E%BB%E7%9C%8B%E7%A3%81%E7%9B%98%E6%98%AF%E4%B8%8D%E6%98%AF%E5%BF%AB%E6%BB%A1%E4%BA%86%E6%88%96%E6%9C%89%E5%9D%8F%E9%81%93%E3%80%82R%20%E6%89%8D%E6%98%AF%E5%8D%A0%20CPU%EF%BC%8CT%20%E6%98%AF%E6%9A%82%E5%81%9C%EF%BC%8CZ%20%E6%98%AF%E5%83%B5%E5%B0%B8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ps aux 的输出里，某进程的 STAT 一列是 D，说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AD%20%E6%98%AF%E4%B8%8D%E5%8F%AF%E4%B8%AD%E6%96%AD%E7%9D%A1%E7%9C%A0%EF%BC%8C%E7%AD%89%E7%9A%84%E6%98%AF%E4%B8%8D%E8%83%BD%E8%A2%AB%E4%BF%A1%E5%8F%B7%E6%89%93%E6%96%AD%E7%9A%84%E5%86%85%E6%A0%B8%E4%BA%8B%E4%BB%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>它卡在不可中断睡眠里，通常在等磁盘 I/O，连信号都要等它回到可中断点才处理</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%A0%E7%9D%80%20CPU%20%E6%88%96%E8%80%85%E6%8E%92%E9%98%9F%E7%AD%89%20CPU%20%E7%9A%84%E8%BF%9B%E7%A8%8B%E7%8A%B6%E6%80%81%E6%98%AF%20R%EF%BC%8C%E4%B8%8D%E6%98%AF%20D%E3%80%82">
+        <span class="k">B</span>
+        <span>它正在满负荷使用 CPU</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A2%AB%E6%9A%82%E5%81%9C%EF%BC%88%E6%AF%94%E5%A6%82%E6%8C%89%E4%BA%86%20Ctrl%2BZ%EF%BC%89%E7%9A%84%E7%8A%B6%E6%80%81%E6%98%AF%20T%EF%BC%8C%E4%B8%8D%E6%98%AF%20D%E3%80%82">
+        <span class="k">C</span>
+        <span>它已经被暂停，等人把它继续起来</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E7%A7%8D%E7%8A%B6%E6%80%81%E6%98%AF%20Z%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E5%83%B5%E5%B0%B8%EF%BC%8C%E5%92%8C%20D%20%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>它已经退出，只剩一条退出信息等父进程回收</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-%25mem%22%2C%22-%25MEM%22%5D" data-explain="%25mem%20%E6%98%AF%E5%8D%A0%E7%89%A9%E7%90%86%E5%86%85%E5%AD%98%E7%9A%84%E7%99%BE%E5%88%86%E6%AF%94%E3%80%82%E5%89%8D%E9%9D%A2%E5%8A%A0%E8%B4%9F%E5%8F%B7%E6%98%AF%E9%99%8D%E5%BA%8F%EF%BC%88%E5%A4%A7%E7%9A%84%E5%9C%A8%E5%89%8D%EF%BC%89%EF%BC%8C%E4%B8%8D%E5%8A%A0%E6%98%AF%E5%8D%87%E5%BA%8F%E2%80%94%E2%80%94%E5%8D%87%E5%BA%8F%E6%97%B6%E5%87%A0%E4%B9%8E%E4%B8%8D%E5%90%83%E5%86%85%E5%AD%98%E7%9A%84%E5%B0%8F%E8%BF%9B%E7%A8%8B%E6%8E%92%E6%9C%80%E5%89%8D%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E6%9C%BA%E5%99%A8%E5%BE%88%E7%A9%BA%EF%BC%8C%E5%AE%B9%E6%98%93%E8%AF%AF%E5%88%A4%E3%80%82head%20-n%205%20%E5%8F%AA%E7%95%99%E5%89%8D%205%20%E8%A1%8C%E3%80%82%E5%90%8C%E6%A0%B7%E7%9A%84%E5%86%99%E6%B3%95%E6%8A%8A%20%25mem%20%E6%8D%A2%E6%88%90%20%25cpu%20%E5%B0%B1%E6%98%AF%E6%89%BE%20CPU%20%E5%85%83%E5%87%B6%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E4%B8%80%E8%A1%8C%E5%91%BD%E4%BB%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想按内存占用从高到低列出前 5 个进程，把排序参数补完整。</div>
+  <pre class="ex-code"><code>ps aux --sort=____ | head -n 5
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>内存百分比那一列叫 %mem，减号表示降序。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%BD%A0%E8%87%AA%E5%B7%B1%E8%BF%99%E6%9D%A1%20grep%20%E4%B9%9F%E6%98%AF%E4%B8%80%E4%B8%AA%E6%AD%A3%E5%9C%A8%E8%BF%90%E8%A1%8C%E7%9A%84%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%AE%83%E7%9A%84%E5%91%BD%E4%BB%A4%E8%A1%8C%E9%87%8C%E5%B8%A6%E7%9D%80%20consume.sh%20%E8%BF%99%E4%B8%AA%E8%AF%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E5%BF%85%E7%84%B6%E5%87%BA%E7%8E%B0%E5%9C%A8%E7%BB%93%E6%9E%9C%E9%87%8C%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E7%BB%8F%E5%85%B8%E7%9A%84%E3%80%8Cgrep%20%E5%8C%B9%E9%85%8D%E5%88%B0%E8%87%AA%E5%B7%B1%E3%80%8D%E3%80%82%E8%BE%93%E5%87%BA%E4%B8%A4%E8%A1%8C%E6%97%B6%E5%BE%80%E5%BE%80%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E7%9C%9F%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%98%AF%E4%BD%A0%E8%87%AA%E5%B7%B1%E3%80%82%E4%B8%89%E7%A7%8D%E6%94%B9%E6%B3%95%EF%BC%9A%E7%94%A8%20pgrep%20-a%20-f%20consume.sh%EF%BC%88%E7%9B%B4%E6%8E%A5%E5%88%97%E5%87%BA%E5%8C%B9%E9%85%8D%E5%88%B0%E7%9A%84%E8%BF%9B%E7%A8%8B%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E8%87%AA%E5%B7%B1%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E6%8A%8A%E6%A8%A1%E5%BC%8F%E5%86%99%E6%88%90%20ps%20aux%20%7C%20grep%20'%5Bc%5Donsume.sh'%EF%BC%88%E6%96%B9%E6%8B%AC%E5%8F%B7%E8%AE%A9%20grep%20%E8%87%AA%E5%B7%B1%E7%9A%84%E5%91%BD%E4%BB%A4%E8%A1%8C%E4%B8%8D%E5%86%8D%E5%8C%B9%E9%85%8D%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E6%8C%89%20PID%20%E6%9F%A5%20ps%20-p%203418%20-o%20pid%2Cstat%2Ccomm%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认 consume.sh 还在不在跑，执行后看到两行，于是以为有两个进程在跑。问题在哪？</div>
+  <pre class="ex-code"><code>ps aux | grep consume.sh
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>pgrep -a -f consume.sh
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="VSZ%EF%BC%88virtual%20size%EF%BC%89%E6%98%AF%E8%BF%99%E4%B8%AA%E8%BF%9B%E7%A8%8B%E5%90%91%E5%86%85%E6%A0%B8%E8%A6%81%E5%88%B0%E7%9A%84%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E6%80%BB%E9%87%8F%EF%BC%8C%E9%87%8C%E9%9D%A2%E6%9C%89%E5%A4%A7%E9%87%8F%E5%8F%AA%E6%98%AF%E9%A2%84%E7%95%99%E3%80%81%E8%BF%98%E6%B2%A1%E7%A2%B0%E8%BF%87%E7%9A%84%E9%A1%B5%EF%BC%9BRSS%EF%BC%88resident%20set%20size%EF%BC%89%E6%98%AF%E6%AD%A4%E5%88%BB%E7%9C%9F%E6%AD%A3%E9%A9%BB%E7%95%99%E5%9C%A8%E7%89%A9%E7%90%86%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E9%83%A8%E5%88%86%E3%80%82%E5%88%A4%E6%96%AD%E5%86%85%E5%AD%98%E5%90%83%E7%B4%A7%E8%A6%81%E7%9C%8B%20RSS%20%E5%92%8C%E7%B3%BB%E7%BB%9F%E7%9A%84%20available%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%9C%8B%20VSZ%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8CRSS%20%E9%87%8C%E5%8C%85%E5%90%AB%E5%92%8C%E5%85%B6%E4%BB%96%E8%BF%9B%E7%A8%8B%E5%85%B1%E4%BA%AB%E7%9A%84%E5%BA%93%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%8A%E5%87%A0%E4%B8%AA%E8%BF%9B%E7%A8%8B%E7%9A%84%20RSS%20%E7%9B%B8%E5%8A%A0%E4%BC%9A%E6%AF%94%E5%AE%9E%E9%99%85%E5%8D%A0%E7%94%A8%E5%81%8F%E5%A4%A7%EF%BC%8C%E5%88%AB%E6%8B%BF%E5%AE%83%E5%BD%93%E7%B2%BE%E7%A1%AE%E8%B4%A6%E6%9C%AC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">某个进程的 VSZ 显示 3.0 GB，RSS 只有 120 MB，该怎么理解？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AVSZ%20%E6%98%AF%E7%94%B3%E8%AF%B7%E9%87%8F%EF%BC%8CRSS%20%E6%98%AF%E5%AE%9E%E9%99%85%E9%A9%BB%E7%95%99%E5%9C%A8%E7%89%A9%E7%90%86%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E9%87%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>它申请了 3 GB 虚拟地址空间，但真正占用的物理内存只有 120 MB，机器没因此吃掉 3 GB</span>
+      </button><button class="opt" data-ok="0" data-why="3%20GB%20%E6%98%AF%E8%99%9A%E6%8B%9F%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%E7%9A%84%E7%94%B3%E8%AF%B7%E9%87%8F%EF%BC%8C%E7%9C%9F%E6%AD%A3%E5%8E%8B%E5%9C%A8%E7%89%A9%E7%90%86%E5%86%85%E5%AD%98%E4%B8%8A%E7%9A%84%E5%8F%AA%E6%9C%89%20RSS%20%E9%82%A3%20120%20MB%E3%80%82">
+        <span class="k">B</span>
+        <span>它真的占了 3 GB 物理内存，必须马上处理</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E4%B8%AA%E9%83%BD%E6%98%AF%20KB%20%E5%8D%95%E4%BD%8D%E7%9A%84%E9%87%8F%EF%BC%8C%E4%BD%86%E5%90%AB%E4%B9%89%E4%B8%8D%E5%90%8C%EF%BC%9A%E4%B8%80%E4%B8%AA%E6%98%AF%E7%94%B3%E8%AF%B7%E5%88%B0%E7%9A%84%E5%9C%B0%E5%9D%80%E7%A9%BA%E9%97%B4%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%98%AF%E5%AE%9E%E9%99%85%E9%A9%BB%E7%95%99%E7%9A%84%E5%86%85%E5%AD%98%E3%80%82">
+        <span class="k">C</span>
+        <span>VSZ 和 RSS 是同一个东西的两种单位，只是一个用 GB 一个用 MB</span>
+      </button><button class="opt" data-ok="0" data-why="RSS%20%E6%98%AF%20VSZ%20%E9%87%8C%E7%9C%9F%E6%AD%A3%E8%90%BD%E5%9C%A8%E7%89%A9%E7%90%86%E5%86%85%E5%AD%98%E7%9A%84%E9%82%A3%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%AF%94%20VSZ%20%E6%9B%B4%E5%A4%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>RSS 会比 VSZ 大，因为它还包含共享库</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>top：持续刷新着看谁在吃资源</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>nproc 与 top -b -n 1 | head -n 8</span></div>
+    <pre class="code"><code>nproc
+top -b -n 1 | head -n 8
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>2
+top - 10:20:41 up  1:02,  2 users,  load average: 1.84, 0.92, 0.41
+Tasks: 224 total,   2 running, 222 sleeping,   0 stopped,   0 zombie
+%Cpu(s): 94.6 us,  2.1 sy,  0.0 ni,  2.8 id,  0.5 wa,  0.0 hi,  0.0 si,  0.0 st
+MiB Mem :   3934.7 total,    402.1 free,   1650.3 used,   1882.3 buff/cache
+MiB Swap:   2048.0 total,   2048.0 free,      0.0 used.   1941.7 avail Mem
+
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3418 kali      20   0   11284   3560   2900 R  96.4   0.1   1:52.31 bash</code></div>
+  </div></div>
+  
+  <p class="prose">top 与 ps 最大的不同是它会一直刷新：默认每 3 秒重画一次屏幕，进程按 CPU 占用从高到低排好。人话：ps 是拍一张照片，top 是开一台一直在拍的摄像头。</p>
+    <p class="prose">顶部五行是整机的体检报告。第一行 top - 10:20:41 up 1:02, 2 users, load average: 1.84, 0.92, 0.41 依次是当前时间、开机多久、几个登录会话，以及平均负载（load average）——三个数分别是最近 1、5、15 分钟「正在干活或在排队等 CPU 的进程数」。</p>
+    <p class="prose">平均负载要跟 CPU 核数比才有意义，用 nproc 查核数。4 核机器上 load 3.9 表示快满了，load 8.0 表示任务在排队；2 核机器上 load 3.9 就已经严重过载。所以 1.84 这个数本身不说明好坏，得先知道几核。</p>
+    <p class="prose">第二行 Tasks: 224 total, 2 running, 222 sleeping, 0 stopped, 1 zombie 是任务统计：总进程数、正在跑几个、睡着几个、被暂停几个、僵尸几个。僵尸数正常情况下应该是 0，不为 0 就值得去看一眼。</p>
+    <p class="prose">第三行 %Cpu(s): 24.6 us, 3.1 sy, 0.0 ni, 71.2 id, 1.1 wa, 0.0 hi, 0.0 si, 0.0 st 把 CPU 时间的去向拆开：us 是用户态程序用掉的，sy 是内核用掉的，id 是空闲，wa 是等 I/O 的（iowait），st 是被别的虚拟机偷走的。id 越高越闲；wa 高说明瓶颈在磁盘或网络文件系统，不是 CPU 不够。</p>
+    <p class="prose">第四、五行是内存：MiB Mem 那行给出总量、空闲、已用、缓存，最后的 avail Mem 才是「还能拿出多少给新程序用」；MiB Swap 那行看交换分区用了多少，swap 越用越多说明物理内存不够了。</p>
+    <p class="prose">进程区表头：PID、USER、PR（优先级）、NI（nice 值）、VIRT（虚拟内存）、RES（常驻物理内存）、SHR（共享内存）、S（状态）、%CPU、%MEM、TIME+（累计 CPU 时间，精确到百分之一秒）、COMMAND。注意 top 里的 %CPU 是「上次刷新到现在这一小段」的占用，这才是瞬时值；ps aux 的 %CPU 是生命周期平均值，两者数值不同是正常的。</p>
+    <p class="prose">常用按键：P 按 CPU 排序、M 按内存排序、T 按运行时间排序、u 再输用户名只看某个用户的进程、1 展开每个 CPU 核分别看、k 输 PID 直接发信号、q 退出、z 打开彩色、d 改刷新间隔。刚开始记不住没关系，先记住 P 和 q 两个就够用。</p>
+    <p class="prose">要在脚本或管道里用 top，必须加 -b（batch，批次模式）：top -b -n 1 跑一轮就退出并输出纯文本，适合接 head、grep。只写 top -n 1 而不带 -b 时，top 仍要独占终端，进了管道会报 top: failed tty get。只想盯住一个进程用 top -p PID（可以跟多个，也可写成 -p 3418,1204），想看它内部的线程用 top -H -p PID。</p>
+    <p class="prose">安全边界：top 里按 k 就能直接发信号，这已经是在动进程了。确认那个 PID 的命令行是你自己的、或者你有权限处理它，别在共享的生产机上随便按；练习只在自己的实验机和授权靶场里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>top 默认每 3 秒刷新，%CPU 是这一小段的瞬时值，和 ps aux 的平均值不是一回事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>load average 三个数对应 1、5、15 分钟，要跟 nproc 的核数比才有意义</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tasks 行的 zombie 数正常应为 0；%Cpu(s) 里 wa 高说明卡在 I/O</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>快捷键 P 按 CPU、M 按内存、u 按用户、1 展开每核、k 发信号、q 退出</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>进管道必须用 top -b -n 1，只盯一个进程用 top -p PID</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E8%BF%99%E4%B8%80%E8%A1%8C%E6%8C%89%E7%A9%BA%E7%99%BD%E5%88%87%E5%BC%80%E6%98%AF%EF%BC%9A%241%3DTasks%3A%20%242%3D224%20%243%3Dtotal%2C%20%244%3D2%20%245%3Drunning%2C%20%246%3D222%20%247%3Dsleeping%2C%20%248%3D0%20%249%3Dstopped%2C%20%2410%3D1%20%2411%3Dzombie%E3%80%82%E6%89%80%E4%BB%A5%20%2410%20%E6%98%AF%201%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E5%83%B5%E5%B0%B8%E8%BF%9B%E7%A8%8B%E7%9A%84%E4%B8%AA%E6%95%B0%E3%80%82Tasks%20%E8%A1%8C%E6%98%AF%E5%88%A4%E6%96%AD%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%83%B5%E5%B0%B8%E3%80%8D%E6%9C%80%E5%BF%AB%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9A%E5%9C%A8%20top%20%E9%87%8C%E9%82%A3%E4%B8%80%E6%A0%BC%E7%9A%84%E6%A0%87%E7%AD%BE%E5%B0%B1%E6%98%AF%20zombie%EF%BC%8C%E9%9D%9E%200%20%E5%B0%B1%E7%94%A8%20ps%20-eo%20pid%2Cppid%2Cstat%2Ccomm%20%E5%8E%BB%E6%89%BE%E6%98%AF%E8%B0%81%E7%95%99%E4%B8%8B%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一段 top 的 Tasks 行存成文件，只取第 10 列，屏幕上会打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; /tmp/top.txt &lt;&lt;'EOF'
+Tasks: 224 total,   2 running, 222 sleeping,   0 stopped,   1 zombie
+EOF
+awk '{print $10}' /tmp/top.txt
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 按空白切列，逗号紧贴在前一个词后面，不会单独占一列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B9%B3%E5%9D%87%E8%B4%9F%E8%BD%BD%E4%B8%8D%E7%AD%89%E4%BA%8E%20CPU%20%E4%BD%BF%E7%94%A8%E7%8E%87%EF%BC%8C%E5%AE%83%E6%98%AF%E3%80%8C%E6%AD%A3%E5%9C%A8%E8%B7%91%20%2B%20%E5%9C%A8%E6%8E%92%E9%98%9F%E7%AD%89%E3%80%8D%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%95%B0%E3%80%822%20%E6%A0%B8%E6%9C%BA%E5%99%A8%E4%B8%8A%20load%203.90%20%E5%B7%B2%E7%BB%8F%E8%BF%87%E8%BD%BD%E3%80%82%E4%BD%86%E4%B8%8B%E7%BB%93%E8%AE%BA%E5%89%8D%E8%BF%98%E8%A6%81%E7%9C%8B%20%25Cpu(s)%EF%BC%9A%E5%A6%82%E6%9E%9C%20id%20%E5%BE%88%E9%AB%98%E3%80%81wa%20%E4%B9%9F%E5%BE%88%E9%AB%98%EF%BC%8C%E8%AF%B4%E6%98%8E%20CPU%20%E5%9C%A8%E7%A9%BA%E7%9D%80%E6%89%8B%E7%AD%89%20I%2FO%EF%BC%8C%E9%82%A3%E7%A7%8D%E6%83%85%E5%86%B5%E4%B8%8B%E5%8A%A0%20CPU%20%E7%99%BD%E8%8A%B1%E9%92%B1%EF%BC%8C%E8%AF%A5%E6%9F%A5%E7%A3%81%E7%9B%98%E3%80%82%E4%B8%89%E4%B8%AA%E6%95%B0%E4%B8%80%E8%B5%B7%E7%9C%8B%E6%98%AF%E4%B8%BA%E4%BA%86%E7%9F%A5%E9%81%93%E8%B6%8B%E5%8A%BF%EF%BC%8C%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E6%95%B0%E5%8F%AA%E8%83%BD%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%80%E5%88%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台 2 核的机器上 top 显示 load average: 3.90, 3.20, 2.10，最合理的结论是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A2%20%E6%A0%B8%E5%90%8C%E4%B8%80%E6%97%B6%E5%88%BB%E8%88%92%E8%88%92%E6%9C%8D%E6%9C%8D%E5%8F%AA%E8%83%BD%E8%B7%91%202%20%E4%B8%AA%EF%BC%8Cload%203.90%20%E6%84%8F%E5%91%B3%E7%9D%80%E5%B9%B3%E5%9D%87%E6%9C%89%E6%8E%A5%E8%BF%91%202%20%E4%B8%AA%E5%9C%A8%E6%8E%92%E9%98%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>负载已经明显超过核数，有进程在排队等 CPU，机器处于过载状态</span>
+      </button><button class="opt" data-ok="0" data-why="load%20%E4%B8%8D%E6%98%AF%E7%99%BE%E5%88%86%E6%AF%94%EF%BC%8C%E5%AE%83%E6%98%AF%E3%80%8C%E6%AD%A3%E5%9C%A8%E8%B7%91%E5%8A%A0%E4%B8%8A%E5%9C%A8%E6%8E%92%E9%98%9F%E3%80%8D%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%95%B0%EF%BC%8C%E8%A6%81%E8%B7%9F%E6%A0%B8%E6%95%B0%E6%AF%94%EF%BC%8C%E8%B6%85%E8%BF%87%E6%A0%B8%E6%95%B0%E5%B0%B1%E5%9C%A8%E6%8E%92%E9%98%9F%E3%80%82">
+        <span class="k">B</span>
+        <span>2 核机器 load 3.9 属于正常，只有超过 100 才算过载</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%89%E4%B8%AA%E6%95%B0%E5%88%86%E5%88%AB%E6%98%AF%201%E3%80%815%E3%80%8115%20%E5%88%86%E9%92%9F%E7%9A%84%E5%B9%B3%E5%9D%87%E5%80%BC%EF%BC%8C%E5%90%8E%E4%B8%A4%E4%B8%AA%E6%AD%A3%E6%98%AF%E5%88%A4%E6%96%AD%E8%B6%8B%E5%8A%BF%E7%94%A8%E7%9A%84%EF%BC%9A%E4%BB%8E%202.10%20%E5%8D%87%E5%88%B0%203.90%20%E8%AF%B4%E6%98%8E%E5%8E%8B%E5%8A%9B%E5%9C%A8%E5%8F%98%E5%A4%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>load 只看第一个数，后面两个可以忽略</span>
+      </button><button class="opt" data-ok="0" data-why="load%20%E9%AB%98%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%9D%A5%E8%87%AA%E7%AD%89%20I%2FO%20%E7%9A%84%20D%20%E7%8A%B6%E6%80%81%E8%BF%9B%E7%A8%8B%EF%BC%8C%E9%82%A3%E6%97%B6%E5%80%99%20CPU%20%E5%8F%AF%E8%83%BD%E8%BF%98%E5%BE%88%E9%97%B2%EF%BC%8C%E5%BE%97%E7%9C%8B%20%25Cpu(s)%20%E7%9A%84%20wa%20%E5%92%8C%20id%20%E6%89%8D%E8%83%BD%E5%AE%9A%E6%80%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>load 高一定是 CPU 不够，加 CPU 就好</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-p%22%5D" data-explain="top%20-p%203418%20%E5%8F%AA%E6%98%BE%E7%A4%BA%E8%BF%99%E4%B8%80%E4%B8%AA%E8%BF%9B%E7%A8%8B%EF%BC%8C%E4%BD%86%E5%A4%B4%E9%83%A8%E7%9A%84%E6%95%B4%E6%9C%BA%E8%B4%9F%E8%BD%BD%E5%92%8C%E5%86%85%E5%AD%98%E7%85%A7%E6%97%A7%E7%BB%99%E5%87%BA%EF%BC%8C%E6%89%80%E4%BB%A5%E6%97%A2%E6%9C%89%E5%85%A8%E5%B1%80%E5%8F%88%E6%9C%89%E7%BB%86%E8%8A%82%E3%80%82%E5%8F%AF%E4%BB%A5%E5%86%99%E5%A4%9A%E4%B8%AA%EF%BC%9Atop%20-p%203418%20-p%201204%EF%BC%8C%E6%88%96%E8%80%85%20top%20-p%203418%2C1204%E3%80%82%E6%83%B3%E7%9C%8B%E5%AE%83%E5%86%85%E9%83%A8%E7%9A%84%E7%BA%BF%E7%A8%8B%E7%94%A8%20top%20-H%20-p%203418%EF%BC%8C%E9%82%A3%E4%B8%80%E5%88%97%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%88%90%E7%BA%BF%E7%A8%8B%E5%8F%B7%E3%80%82%E9%80%80%E5%87%BA%E8%BF%98%E6%98%AF%E6%8C%89%20q%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想在 top 里盯住 PID 3418 这一个进程，把选项补完整。</div>
+  <pre class="ex-code"><code>top ____ 3418
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ps 里用 -p 指定 PID，top 也用同一个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="top%20%E9%BB%98%E8%AE%A4%E6%98%AF%E4%BA%A4%E4%BA%92%E7%A8%8B%E5%BA%8F%EF%BC%8C%E8%A6%81%E7%8B%AC%E5%8D%A0%E7%BB%88%E7%AB%AF%E3%80%81%E8%A6%81%E8%AF%BB%E9%94%AE%E7%9B%98%E3%80%81%E8%A6%81%E9%87%8D%E7%94%BB%E6%95%B4%E5%B1%8F%EF%BC%8C%E4%B8%80%E6%97%A6%E8%BE%93%E5%87%BA%E6%8E%A5%E5%88%B0%E7%AE%A1%E9%81%93%E5%AE%83%E5%B0%B1%E6%B2%A1%E6%9C%89%E7%BB%88%E7%AB%AF%E5%8F%AF%E7%94%A8%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20failed%20tty%20get%E3%80%82%E5%8A%A0%20-b%EF%BC%88batch%EF%BC%8C%E6%89%B9%E6%AC%A1%E6%A8%A1%E5%BC%8F%EF%BC%89%E4%B9%8B%E5%90%8E%E5%AE%83%E6%8C%89%E7%BA%AF%E6%96%87%E6%9C%AC%E8%BE%93%E5%87%BA%EF%BC%8C%E4%B8%8D%E8%AF%BB%E9%94%AE%E7%9B%98%E4%B9%9F%E4%B8%8D%E9%87%8D%E7%94%BB%EF%BC%8C-n%201%20%E8%A1%A8%E7%A4%BA%E5%8F%AA%E8%B7%91%E4%B8%80%E8%BD%AE%E5%B0%B1%E9%80%80%E5%87%BA%EF%BC%8C%E8%BF%99%E6%A0%B7%E6%89%8D%E9%80%82%E5%90%88%E6%8E%A5%20head%E3%80%81grep%E3%80%81%E9%87%8D%E5%AE%9A%E5%90%91%E3%80%82%E5%8E%9F%E5%88%99%EF%BC%9Atop%20%E8%BF%9B%E8%84%9A%E6%9C%AC%E5%BF%85%E9%A1%BB%E5%B8%A6%20-b%EF%BC%8C%E4%BA%BA%E7%9B%AF%E7%9D%80%E5%B1%8F%E5%B9%95%E7%9C%8B%E6%97%B6%E6%89%8D%E4%B8%8D%E9%9C%80%E8%A6%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在脚本里取出 top 的第一行做记录，管道一接就报 top: failed tty get，怎么改？</div>
+  <pre class="ex-code"><code>top -n 1 | head -n 1
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>top -b -n 1 | head -n 1
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="id%20%E6%98%AF%E7%A9%BA%E9%97%B2%EF%BC%8Cwa%20%E6%98%AF%20iowait%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20CPU%20%E7%A9%BA%E7%9D%80%E6%89%8B%E7%AD%89%E7%A3%81%E7%9B%98%E6%88%96%E7%BD%91%E7%BB%9C%20I%2FO%20%E7%9A%84%E6%97%B6%E9%97%B4%E6%AF%94%E4%BE%8B%E3%80%82id%2078%20%E5%8A%A0%20wa%2019.5%20%E6%84%8F%E5%91%B3%E7%9D%80%20CPU%20%E6%9C%89%E8%BF%91%E4%B8%A4%E6%88%90%E6%97%B6%E9%97%B4%E5%9C%A8%E5%B9%B2%E7%AD%89%20I%2FO%EF%BC%8Cus%20%E6%89%8D%202.0%20%E8%AF%B4%E6%98%8E%E6%B2%A1%E5%A4%9A%E5%B0%91%E6%B4%BB%E8%A6%81%E7%AE%97%E3%80%82%E8%BF%99%E6%97%B6%E5%80%99%E8%AF%A5%E6%9F%A5%E7%9A%84%E6%98%AF%E7%A3%81%E7%9B%98%EF%BC%9Adf%20-h%20%E7%9C%8B%E6%98%AF%E4%B8%8D%E6%98%AF%E5%86%99%E6%BB%A1%E4%BA%86%EF%BC%8Ciostat%20%E7%9C%8B%E6%9C%89%E6%B2%A1%E6%9C%89%E5%93%AA%E5%9D%97%E7%9B%98%20100%25%20%E5%BF%99%EF%BC%8C%E6%88%96%E8%80%85%E7%BD%91%E7%BB%9C%E5%AD%98%E5%82%A8%E6%98%AF%E4%B8%8D%E6%98%AF%E6%8E%89%E7%BA%BF%E3%80%82st%20%E9%AB%98%E6%89%8D%E8%AF%B4%E6%98%8E%E4%BD%A0%E5%9C%A8%E4%B8%80%E5%8F%B0%E8%A2%AB%E5%88%AB%E7%9A%84%E8%99%9A%E6%8B%9F%E6%9C%BA%E6%8A%A2%E8%B5%84%E6%BA%90%E7%9A%84%E6%9C%BA%E5%99%A8%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">top 的 %Cpu(s) 里 id 是 78.0、wa 是 19.5、us 只有 2.0，这说明瓶颈在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Awa%20%E6%98%AF%20iowait%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%20CPU%20%E7%A9%BA%E7%9D%80%E6%89%8B%E7%AD%89%20I%2FO%20%E5%AE%8C%E6%88%90%E7%9A%84%E6%97%B6%E9%97%B4%E6%AF%94%E4%BE%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>CPU 大部分时间在等 I/O，瓶颈在磁盘或网络存储，不在 CPU 算力</span>
+      </button><button class="opt" data-ok="0" data-why="us%20%E5%8F%AA%E6%9C%89%202.0%EF%BC%8C%E7%9C%9F%E6%AD%A3%E5%9C%A8%E7%AE%97%E7%9A%84%E6%97%B6%E9%97%B4%E5%BE%88%E5%B0%91%EF%BC%8C%E5%8A%A0%E6%A0%B8%E5%B8%AE%E4%B8%8D%E4%B8%8A%E5%BF%99%E3%80%82">
+        <span class="k">B</span>
+        <span>CPU 算力严重不足，需要加核</span>
+      </button><button class="opt" data-ok="0" data-why="swap%20%E7%94%A8%E9%87%8F%E8%A6%81%E7%9C%8B%20MiB%20Swap%20%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%9B%E6%8D%A2%E9%A1%B5%E7%A1%AE%E5%AE%9E%E4%BC%9A%E6%8A%AC%E9%AB%98%20wa%EF%BC%8C%E4%BD%86%E5%BF%85%E9%A1%BB%E7%9C%8B%E5%88%B0%20swap%20%E5%B7%B2%E7%94%A8%E5%BE%88%E5%A4%9A%E6%89%8D%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>内存不够，正在大量使用 swap</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A2%AB%E5%81%B7%E8%B5%B0%E7%9A%84%E6%97%B6%E9%97%B4%E8%AE%B0%E5%9C%A8%20st%EF%BC%88steal%EF%BC%89%E9%87%8C%EF%BC%8C%E4%B8%8D%E6%98%AF%20wa%E3%80%82">
+        <span class="k">D</span>
+        <span>有 19.5% 的 CPU 被别的虚拟机偷走了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>信号与 kill：先请它走，再请它滚</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>kill -l 查名字，TERM 之后确认进程已走</span></div>
+    <pre class="code"><code>kill -l 15
+kill -l 9
+kill -0 3418 &amp;&amp; echo &quot;3418 还在&quot;
+kill -TERM 3418
+sleep 1
+ps -p 3418 -o pid,stat,comm
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>TERM
+KILL
+3418 还在
+    PID STAT COMMAND</code></div>
+  </div></div>
+  
+  <p class="prose">所谓「杀进程」，不是把内存里的东西抠掉，而是由内核给这个进程递一张小纸条，纸条上写着一个编号，这个编号叫信号（signal）。进程收到信号后自己决定怎么办：大多数信号可以被程序拦下来，先存盘、关连接、删临时文件，再退出。人话：kill 是敲门递话，不是破门而入。</p>
+    <p class="prose">编号和名字一一对应，命令里写哪个都行：1 是 SIGHUP，2 是 SIGINT，9 是 SIGKILL，15 是 SIGTERM，18 是 SIGCONT，19 是 SIGSTOP，20 是 SIGTSTP。名字前面的 SIG 可以省，kill -TERM 和 kill -15 是同一件事。查对照表用 kill -l（小写 L，list 的意思），查单个信号用 kill -l 15，它打印 TERM。</p>
+    <p class="prose">TERM（15）的意思是「请你退出」，这是默认该用的第一手。kill 4821 不带任何信号参数时发的就是 TERM，等价于 kill -TERM 4821。进程可以捕获它，把缓存落盘、连接关掉、锁文件删掉再走，所以它叫优雅退出（graceful shutdown）。</p>
+    <p class="prose">KILL（9）的意思是「立刻消失」，由内核直接执行，进程没法拦、没法忽略，也拿不到任何收尾机会：写了一半的文件留在那儿，锁文件不删，临时文件不清，正在处理的数据可能坏掉，它的子进程变成孤儿被 PID 1 收养。所以 9 是最后手段，不是第一手段。</p>
+    <p class="prose">正确顺序是三步：先发 TERM；等几秒（比如 sleep 3）；再用 ps -p PID 或 kill -0 PID 确认它是不是真走了；确实不走、并且你确认它该停，才升级到 KILL。这个顺序不只是礼貌问题——数据库、编辑器、包管理器被打断时确实会留下坏数据，下一次启动可能起不来。</p>
+    <p class="prose">HUP（1）原本的含义是「终端断开了」。很多长期运行的服务把它当成「重新读一遍配置文件」的暗号，所以会看到别人用 kill -HUP 让服务重载配置而不中断服务（nginx 就是这种用法）。但对普通程序，HUP 的默认动作是终止，别拿它当「刷新」乱按。顺便说清 nohup 命令：它的作用就是让进程忽略 SIGHUP，这样关掉终端它也不退出。</p>
+    <p class="prose">INT（2）是你按 Ctrl+C 时内核发给前台进程组的信号；TSTP（20）是 Ctrl+Z，也就是挂起。所以「Ctrl+C 没反应」和「kill -TERM 没反应」常常是同一个原因：程序没处理这个信号，或者正卡在不能被打断的调用里。STOP（19）是强制暂停，它和 KILL 一样不能被忽略，被它冻住的进程显示 T 状态，要 kill -CONT 才能继续。</p>
+    <p class="prose">kill 只认两种目标：PID（比如 3418）和作业号（比如 %1）。想按名字杀要用两个同族命令：pgrep 按名字找出 PID，pkill 直接给匹配到的进程发信号。这两个杀伤面比 kill 大得多——pkill python 会把你所有带 python 的进程一起收掉。稳妥做法是先 pgrep -a -x 名字 看清是谁，再 kill 那个具体 PID；非要按名字杀，加 -x 只匹配名字完全相同的进程。</p>
+    <p class="prose">权限这一关绕不过去：普通用户只能给自己的进程发信号，碰别人的会报 Operation not permitted；root 能对所有进程下手，而正因为它能，所以更危险。</p>
+    <p class="prose">安全边界，动手前的三条铁律：不要对 PID 1 发信号，那是整台机器的根；不要在远程连接的机器上杀 sshd 或你正在用的 shell，等于把自己踢下线，还可能锁死别人；动手前先用 ps 看一眼那个 PID 到底是什么。所有练习只在你自己的实验机、CTF 靶场或明确授权的环境里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>kill 发的是信号而不是把内存抠掉，能被处理的信号给了进程收尾机会</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>TERM 是 15、KILL 是 9、HUP 是 1、INT 是 2、STOP 是 19、CONT 是 18</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先 TERM、等几秒、确认、再 KILL，9 会让进程没有收尾机会</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>kill -l 查信号对照表，kill -0 PID 只探测进程是否还存在</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>pkill / pgrep 按名字操作、杀伤面大，先用 pgrep -a -x 确认再按 PID 动手</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="TERM%0AINT" data-explain="kill%20-l%2015%20%E6%89%93%E5%8D%B0%20TERM%EF%BC%8Ckill%20-l%202%20%E6%89%93%E5%8D%B0%20INT%EF%BC%8C%E9%83%BD%E6%98%AF%E7%9F%AD%E5%90%8D%E5%AD%97%E3%80%81%E4%B8%8D%E5%B8%A6%20SIG%20%E5%89%8D%E7%BC%80%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9F%A5%E5%AF%B9%E7%85%A7%E8%A1%A8%E7%9A%84%E6%96%B9%E6%B3%95%EF%BC%9A%E5%BF%98%E4%BA%86%E5%90%8D%E5%AD%97%E5%B0%B1%20kill%20-l%20%E7%BC%96%E5%8F%B7%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%8F%AA%E8%AE%B0%E5%BE%97%E5%90%8D%E5%AD%97%E6%9B%B4%E7%AE%80%E5%8D%95%EF%BC%8Ckill%20-TERM%20%E7%9B%B4%E6%8E%A5%E8%83%BD%E7%94%A8%E3%80%82%E6%B3%A8%E6%84%8F%E5%88%AB%E5%86%99%E6%88%90%20kill%20-l%203418%20%E6%83%B3%E5%8E%BB%E6%9D%80%E8%BF%9B%E7%A8%8B%E2%80%94%E2%80%94%E9%82%A3%E6%98%AF%20list%20%E4%B8%8D%E6%98%AF%20kill%EF%BC%8C%E4%BC%9A%E5%BE%97%E5%88%B0%203418%3A%20invalid%20signal%20specification%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>kill -l 15
+kill -l 2
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>kill -l 后面跟编号时，打印的是这个编号对应的信号名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="TERM%20%E6%98%AF%E8%AF%B7%E6%B1%82%EF%BC%8C%E8%BF%9B%E7%A8%8B%E6%9C%89%E6%9C%BA%E4%BC%9A%E6%8A%8A%E7%BC%93%E5%AD%98%E8%90%BD%E7%9B%98%E3%80%81%E5%85%B3%E8%BF%9E%E6%8E%A5%E3%80%81%E5%88%A0%E9%94%81%E6%96%87%E4%BB%B6%E5%86%8D%E8%B5%B0%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E4%BC%98%E9%9B%85%E9%80%80%E5%87%BA%E3%80%82KILL%20%E6%98%AF%E5%86%85%E6%A0%B8%E7%9B%B4%E6%8E%A5%E7%BB%88%E7%BB%93%EF%BC%8C%E8%BF%9B%E7%A8%8B%E8%BF%9E%E4%B8%80%E5%8F%A5%E9%81%97%E8%A8%80%E9%83%BD%E7%95%99%E4%B8%8D%E4%B8%8B%E3%80%82%E6%89%80%E4%BB%A5%E6%B5%81%E7%A8%8B%E5%9B%BA%E5%AE%9A%E4%B8%BA%EF%BC%9ATERM%20%E2%86%92%20%E7%AD%89%E5%87%A0%E7%A7%92%20%E2%86%92%20%E7%94%A8%20ps%20-p%20%E6%88%96%20kill%20-0%20%E7%A1%AE%E8%AE%A4%20%E2%86%92%20%E8%BF%98%E4%B8%8D%E8%B5%B0%E6%89%8D%20KILL%EF%BC%8C%E5%B9%B6%E6%8A%8A%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8D%87%E7%BA%A7%E5%86%99%E8%BF%9B%E6%97%A5%E5%BF%97%E3%80%82%E5%8F%AA%E6%9C%89%E4%B8%80%E7%A7%8D%E6%83%85%E5%86%B5%E5%8F%AF%E4%BB%A5%E4%B8%80%E4%B8%8A%E6%9D%A5%E5%B0%B1%E7%94%A8%20KILL%EF%BC%9A%E8%BF%9B%E7%A8%8B%E5%B7%B2%E7%BB%8F%E5%A4%B1%E6%8E%A7%E4%B8%94%E4%BD%A0%E7%A1%AE%E8%AE%A4%E5%AE%83%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E9%9C%80%E8%A6%81%E4%BF%9D%E5%AD%98%E7%9A%84%E6%95%B0%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个数据库服务卡住了，要把它停掉，最稳妥的做法是哪一条？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ATERM%20%E8%AE%A9%E8%BF%9B%E7%A8%8B%E6%9C%89%E6%9C%BA%E4%BC%9A%E8%90%BD%E7%9B%98%E3%80%81%E5%85%B3%E8%BF%9E%E6%8E%A5%E3%80%81%E5%88%A0%E9%94%81%E6%96%87%E4%BB%B6%EF%BC%8C%E9%80%80%E5%87%BA%E5%A4%B1%E8%B4%A5%E6%89%8D%E5%8D%87%E7%BA%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>先 kill -TERM PID，等几秒确认它真的退出了，还不走再考虑 kill -KILL PID</span>
+      </button><button class="opt" data-ok="0" data-why="KILL%20%E4%B8%8D%E7%BB%99%E6%94%B6%E5%B0%BE%E6%9C%BA%E4%BC%9A%EF%BC%8C%E6%AD%A3%E5%9C%A8%E5%86%99%E7%9A%84%E6%95%B0%E6%8D%AE%E5%92%8C%E9%94%81%E6%96%87%E4%BB%B6%E5%8F%AF%E8%83%BD%E5%9D%8F%E6%8E%89%EF%BC%8C%E6%9C%8D%E5%8A%A1%E4%B8%8B%E4%B8%80%E6%AC%A1%E5%8F%AF%E8%83%BD%E8%B5%B7%E4%B8%8D%E6%9D%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>直接 kill -9 PID，一次解决得快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%EF%BC%9ATERM%20%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%E8%AF%B7%E5%AE%83%E8%87%AA%E5%B7%B1%E4%BD%93%E9%9D%A2%E9%80%80%E5%87%BA%EF%BC%8C%E5%85%88%209%20%E7%AD%89%E4%BA%8E%E5%85%88%E6%8E%80%E6%A1%8C%E5%AD%90%E5%86%8D%E9%97%AE%E8%AF%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>先 kill -9，不行再 kill -TERM</span>
+      </button><button class="opt" data-ok="0" data-why="HUP%20%E5%AF%B9%E5%BE%88%E5%A4%9A%E6%9C%8D%E5%8A%A1%E6%98%AF%E3%80%8C%E9%87%8D%E8%AF%BB%E9%85%8D%E7%BD%AE%E3%80%8D%E7%9A%84%E6%84%8F%E6%80%9D%EF%BC%8C%E5%8F%91%E8%BF%87%E5%8E%BB%E5%AE%83%E5%8F%8D%E8%80%8C%E4%BC%9A%E9%87%8D%E6%96%B0%E5%8A%A0%E8%BD%BD%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%80%80%E5%87%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>kill -HUP PID，HUP 一定能让它退出</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22HUP%22%2C%22SIGHUP%22%2C%221%22%5D" data-explain="HUP%20%E5%8E%9F%E6%9C%AC%E6%98%AF%E3%80%8C%E7%BB%88%E7%AB%AF%E6%96%AD%E5%BC%80%E3%80%8D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%B8%B8%E9%A9%BB%E5%8C%96%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%BE%88%E5%A4%9A%E6%9C%8D%E5%8A%A1%EF%BC%88nginx%20%E5%92%8C%E4%B8%8D%E5%B0%91%E8%80%81%E7%89%8C%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B%EF%BC%89%E6%8A%8A%E5%AE%83%E8%B5%8B%E4%BA%88%E4%BA%86%E3%80%8C%E9%87%8D%E8%AF%BB%E9%85%8D%E7%BD%AE%E3%80%8D%E7%9A%84%E5%90%AB%E4%B9%89%EF%BC%8C%E6%89%80%E4%BB%A5%20kill%20-HUP%20%E5%B8%B8%E8%A2%AB%E7%94%A8%E6%9D%A5%E5%B9%B3%E6%BB%91%E9%87%8D%E8%BD%BD%E3%80%82%E4%BD%86%E8%BF%99%E4%B8%8D%E6%98%AF%E5%86%85%E6%A0%B8%E4%BF%9D%E8%AF%81%E7%9A%84%E8%A1%8C%E4%B8%BA%EF%BC%8C%E8%80%8C%E6%98%AF%E6%AF%8F%E4%B8%AA%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E5%AE%9E%E7%8E%B0%E7%9A%84%EF%BC%9A%E6%99%AE%E9%80%9A%E5%91%BD%E4%BB%A4%E8%A1%8C%E7%A8%8B%E5%BA%8F%E6%94%B6%E5%88%B0%20HUP%20%E7%9A%84%E9%BB%98%E8%AE%A4%E5%8A%A8%E4%BD%9C%E6%98%AF%E7%BB%88%E6%AD%A2%E3%80%82%E8%A6%81%E7%A1%AE%E8%AE%A4%E6%9F%90%E4%B8%AA%E6%9C%8D%E5%8A%A1%E6%94%AF%E4%B8%8D%E6%94%AF%E6%8C%81%EF%BC%8C%E7%9C%8B%E5%AE%83%E7%9A%84%E6%96%87%E6%A1%A3%E6%88%96%20man%20%E9%87%8C%E7%9A%84%20SIGHUP%20%E6%AE%B5%E8%90%BD%EF%BC%8C%E5%88%AB%E5%87%AD%E6%84%9F%E8%A7%89%E6%8C%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让一个服务重新读一遍配置而不重启，最常用的信号是 HUP，把横线填上。</div>
+  <pre class="ex-code"><code>kill -____ 1204
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个信号的编号是 1，很多服务把它解释成「重载配置」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="kill%20%E7%9A%84%20-l%20%E6%98%AF%20list%EF%BC%88%E5%88%97%E5%87%BA%E4%BF%A1%E5%8F%B7%E6%B8%85%E5%8D%95%EF%BC%89%EF%BC%8C%E5%90%8E%E9%9D%A2%E8%B7%9F%E7%9A%84%E5%BF%85%E9%A1%BB%E6%98%AF%E4%BF%A1%E5%8F%B7%E7%BC%96%E5%8F%B7%E6%88%96%E4%BF%A1%E5%8F%B7%E5%90%8D%EF%BC%8C%E4%BD%A0%E7%BB%99%E4%BA%86%E4%B8%AA%20PID%EF%BC%8C%E5%AE%83%E5%BD%93%E7%84%B6%E8%AF%B4%E3%80%8C%E6%97%A0%E6%95%88%E7%9A%84%E4%BF%A1%E5%8F%B7%E8%A7%84%E6%A0%BC%E3%80%8D%E3%80%82%E5%8F%91%E4%BF%A1%E5%8F%B7%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%20kill%20-%E4%BF%A1%E5%8F%B7%20PID%20%E6%88%96%20kill%20-%E7%BC%96%E5%8F%B7%20PID%EF%BC%8C%E6%AF%94%E5%A6%82%20kill%20-TERM%203418%E3%80%81kill%20-15%203418%EF%BC%8C%E6%9C%80%E7%AE%80%E5%8D%95%E7%9A%84%E6%98%AF%20kill%203418%EF%BC%88%E9%BB%98%E8%AE%A4%E5%B0%B1%E6%98%AF%20TERM%EF%BC%89%E3%80%82%E8%BF%99%E4%B8%AA%E9%94%99%E5%BE%88%E5%B8%B8%E8%A7%81%EF%BC%8C%E5%9B%A0%E4%B8%BA%20-l%20%E5%92%8C%20-1%20%E5%8F%AA%E5%B7%AE%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E8%80%8C%20-1%20%E6%81%B0%E5%A5%BD%E6%98%AF%20SIGHUP%20%E7%9A%84%E7%BC%96%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想结束 PID 3418，结果终端打印 3418: invalid signal specification，进程还活着。怎么改？</div>
+  <pre class="ex-code"><code>kill -l 3418
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>kill -TERM 3418
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8C%89%E5%90%8D%E5%AD%97%E6%9D%80%E6%98%AF%E6%95%A3%E5%BC%B9%E6%9E%AA%E3%80%82%E6%AD%A3%E7%A1%AE%E6%B5%81%E7%A8%8B%E6%98%AF%E5%85%88%E7%B2%BE%E7%A1%AE%E6%89%BE%EF%BC%9Apgrep%20-a%20-f%20consume.py%20%E7%9C%8B%E5%88%B0%E7%A1%AE%E5%88%87%20PID%20%E5%92%8C%E5%AE%8C%E6%95%B4%E5%91%BD%E4%BB%A4%E8%A1%8C%EF%BC%8C%E5%86%8D%20kill%20-TERM%20%E9%82%A3%E4%B8%AA%20PID%20%E6%89%93%E7%82%B9%E3%80%82%E5%A6%82%E6%9E%9C%E4%B8%80%E5%AE%9A%E8%A6%81%E6%8C%89%E5%90%8D%E5%AD%97%EF%BC%8C%E5%8A%A0%20-x%20%E8%A6%81%E6%B1%82%E5%90%8D%E5%AD%97%E5%AE%8C%E5%85%A8%E7%9B%B8%E5%90%8C%E2%80%94%E2%80%94%E4%BD%86%E4%B8%89%E4%B8%AA%E8%84%9A%E6%9C%AC%E7%9A%84%20comm%20%E9%83%BD%E6%98%AF%20python%EF%BC%8Cpkill%20-x%20python%20%E4%BB%8D%E7%84%B6%E4%BC%9A%E4%B8%80%E8%B5%B7%E4%B8%AD%E6%9E%AA%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8C%89%20PID%20%E6%89%8D%E6%98%AF%E5%94%AF%E4%B8%80%E7%B2%BE%E7%A1%AE%E7%9A%84%E5%81%9A%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">机器上同时跑着三个 python 脚本，其中只有 /home/kali/x07/consume.py 失控了。为什么不该用 pkill python？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Apkill%20%E6%98%AF%E6%95%A3%E5%BC%B9%E6%9E%AA%EF%BC%8C%E5%87%A1%E6%98%AF%E5%90%8D%E5%AD%97%E5%8C%B9%E9%85%8D%E7%9A%84%E9%83%BD%E4%B8%AD%E6%9E%AA%E3%80%82">
+        <span class="k">A</span>
+        <span>pkill 按名字匹配，三个 python 会一起收到信号，另外两个正常的也被误杀</span>
+      </button><button class="opt" data-ok="0" data-why="pkill%20%E7%9A%84%E6%9D%83%E9%99%90%E8%A7%84%E5%88%99%E5%92%8C%20kill%20%E4%B8%80%E6%A0%B7%EF%BC%8C%E8%87%AA%E5%B7%B1%E7%9A%84%E8%BF%9B%E7%A8%8B%E9%83%BD%E8%83%BD%E6%9D%80%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">B</span>
+        <span>pkill 只能杀 root 的进程，普通用户的杀不掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E5%8F%AA%E5%8C%B9%E9%85%8D%E5%90%8D%E5%AD%97%E9%87%8C%E5%90%AB%20python%20%E7%9A%84%E8%BF%9B%E7%A8%8B%EF%BC%8C%E4%B8%8D%E4%BC%9A%E7%A2%B0%20PID%201%EF%BC%8C%E9%99%A4%E9%9D%9E%E4%BD%A0%E5%86%99%E7%9A%84%E6%98%AF%20pkill%20systemd%20%E8%BF%99%E7%B1%BB%E5%91%BD%E4%BB%A4%E3%80%82">
+        <span class="k">C</span>
+        <span>pkill 会把信号发给 PID 1，导致系统崩溃</span>
+      </button><button class="opt" data-ok="0" data-why="pkill%20%E6%94%AF%E6%8C%81%20-%E4%BF%A1%E5%8F%B7%20%E5%8F%82%E6%95%B0%EF%BC%8Cpkill%20-TERM%20%E5%90%8D%E5%AD%97%20%E5%AE%8C%E5%85%A8%E5%90%88%E6%B3%95%E3%80%82">
+        <span class="k">D</span>
+        <span>pkill 只认 SIGKILL，不能发别的信号</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>前台跑飞的进程与僵尸：两种收不了场的情况</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>数僵尸、找僵尸、看它的父进程</span></div>
+    <pre class="code"><code>ps -eo stat --no-headers | grep -c '^Z'
+ps -eo pid,ppid,stat,comm | awk '$3 ~ /Z/'
+ps -p 4127 -o pid,stat,etime,args
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>1
+    PID   PPID STAT COMMAND
+   4390   4127 Z    sleep
+    PID STAT     ELAPSED COMMAND
+   4127 Ss        01:12 bash</code></div>
+  </div></div>
+  
+  <p class="prose">在终端里直接敲命令，它就在前台（foreground）运行：占着终端、能读你的键盘、输出直接打在屏幕上。命令后面加 &amp; 就放到后台（background）运行，终端立刻还给你，你可以继续敲别的。人话：前台是当面办事，后台是交给它自己办、我先去干别的。</p>
+    <p class="prose">前台程序跑飞了（比如死循环刷屏），第一手是 Ctrl+C，内核给前台进程组发 SIGINT（2）。如果它连 INT 都不理，按 Ctrl+Z，内核发 SIGTSTP（20）把它挂起，状态变成 T，终端回到你手里。这时 jobs 能看到作业列表，bg %1 让它在后台继续跑，fg %1 把它拉回前台，kill %1 按作业号结束它。</p>
+    <p class="prose">为什么按一次 Ctrl+C 能把 cmd1 | cmd2 里两个进程一起停掉？因为终端控制的是进程组：管道上所有成员属于同一个前台进程组，内核把信号发给整组，不是一个一个发。同理 kill %1 结束的也是整个作业。反过来说，如果 Ctrl+C 之后还有东西在跑，通常是它自己另开了进程组或忽略了这个信号。</p>
+    <p class="prose">挂起不等于结束：T 状态的进程还占着内存、还握着文件，只是不再被调度。挂起的进程越积越多会真的吃资源，确认不要了就用 kill %作业号 收掉。SSH 连接断开时，终端上的进程会收到 HUP 然后退出，想让它活下来就用 nohup 命令 &amp; 或 tmux、screen。</p>
+    <p class="prose">僵尸（zombie）是另一回事。子进程退出时内核不会立刻抹掉它，而是留下一条很短的记录（退出码、用了多少 CPU）等父进程来读。父进程用 wait 系列调用把这条记录读走，子进程才算彻底消失。如果父进程一直不来读，这条空壳就挂在那里，状态显示 Z，ps aux 的 COMMAND 列显示成 [sleep] &lt;defunct&gt;（defunct 就是「已死」）。</p>
+    <p class="prose">僵尸不占 CPU、几乎不占内存，它唯一占的是进程表里的一个位置和一个 PID。所以偶尔一两个僵尸无所谓，父进程退出或机器重启就没了；但如果有几千个，PID 会被耗尽，新进程再也起不来，那时候才真的会出事。</p>
+    <p class="prose">关键结论：kill -9 杀不掉僵尸。僵尸已经死了，没有能接收信号的东西，你发的信号只能投给一个不存在的目标，什么也不会发生。真正的解法在父进程身上：让它正常 wait（改代码），或者结束父进程——父进程一退出，僵尸被 PID 1（systemd）收养并立刻回收。</p>
+    <p class="prose">排查僵尸三步：先数有几个，ps -eo stat --no-headers | grep -c '^Z'，或者直接看 top 的 Tasks 行 zombie 那一格；再找是谁，ps -eo pid,ppid,stat,comm | awk '$3 ~ /Z/'，拿到 PID 和 PPID；最后看父进程在干嘛，ps -p 父PID -o pid,stat,etime,args，如果父进程是个早该退出的脚本或者坏掉的服务，处理父进程才是根治。</p>
+    <p class="prose">安全边界：处理僵尸要动的往往是父进程，而父进程可能是系统服务。杀服务之前先想清楚它管着哪些东西、停了会影响谁。这些操作只在自己拥有权限的实验机或授权靶场上做，别在共享服务器上按。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>&amp; 放后台，Ctrl+C 发 INT，Ctrl+Z 挂起（T 状态），jobs / fg / bg / kill %1 管作业</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>终端按进程组发信号，所以一次 Ctrl+C 能停掉整条管道</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>僵尸是已退出的子进程留下的空壳，等父进程用 wait 回收</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>僵尸不占 CPU 只占 PID，一两个无害，几千个会耗尽 PID</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>kill -9 杀不掉僵尸，要去处理它的父进程</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 5</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%94%B6%E5%88%B0%20TERM%20%E5%85%88%E6%94%B6%E5%B0%BE%0A%E6%94%B6%E5%B0%BE%E4%B9%8B%E5%90%8E%E6%88%91%E8%BF%98%E5%9C%A8" data-explain="trap%20'...'%20TERM%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%EF%BC%9A%E4%BB%A5%E5%90%8E%E6%94%B6%E5%88%B0%20TERM%20%E5%B0%B1%E6%89%A7%E8%A1%8C%E8%BF%99%E6%AE%B5%E5%91%BD%E4%BB%A4%E3%80%82kill%20-TERM%20%24%24%20%E6%8A%8A%E4%BF%A1%E5%8F%B7%E5%8F%91%E7%BB%99%E8%87%AA%E5%B7%B1%EF%BC%8Cbash%20%E5%9C%A8%E8%B7%91%E5%AE%8C%E5%BD%93%E5%89%8D%E5%91%BD%E4%BB%A4%E5%90%8E%E6%89%A7%E8%A1%8C%E7%99%BB%E8%AE%B0%E7%9A%84%E9%82%A3%E4%B8%80%E6%AE%B5%EF%BC%8C%E6%89%93%E5%8D%B0%E3%80%8C%E6%94%B6%E5%88%B0%20TERM%20%E5%85%88%E6%94%B6%E5%B0%BE%E3%80%8D%EF%BC%8C%E7%84%B6%E5%90%8E%E7%BB%A7%E7%BB%AD%E5%BE%80%E4%B8%8B%E8%B7%91%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E8%A1%8C%E4%B9%9F%E7%85%A7%E5%B8%B8%E6%89%93%E5%8D%B0%E3%80%82%E8%BF%99%E6%AD%A3%E5%A5%BD%E8%AF%81%E6%98%8E%20TERM%20%E6%98%AF%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%A4%84%E7%90%86%E7%9A%84%EF%BC%9A%E5%A6%82%E6%9E%9C%E5%A4%84%E7%90%86%E5%87%BD%E6%95%B0%E9%87%8C%E5%86%99%E4%BA%86%20exit%200%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%B0%B1%E4%BC%9A%E5%9C%A8%E6%94%B6%E5%B0%BE%E5%90%8E%E7%BB%93%E6%9D%9F%EF%BC%9B%E6%B2%A1%E5%86%99%20exit%EF%BC%8C%E5%AE%83%E5%B0%B1%E5%8F%AA%E6%98%AF%E3%80%8C%E7%9F%A5%E9%81%93%E4%BA%86%E3%80%8D%E8%80%8C%E5%B7%B2%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%80%E6%89%B9%E7%A8%8B%E5%BA%8F%E4%B8%BA%E4%BB%80%E4%B9%88%E6%94%B6%E5%88%B0%20TERM%20%E8%BF%98%E5%9C%A8%E8%B7%91%E2%80%94%E2%80%94%E5%AE%83%E6%B3%A8%E5%86%8C%E4%BA%86%E5%A4%84%E7%90%86%E5%87%BD%E6%95%B0%E5%8D%B4%E5%BF%98%E4%BA%86%E5%9C%A8%E9%87%8C%E9%9D%A2%E9%80%80%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本给自己发 TERM，但提前装了处理函数，屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>trap 'echo 收到 TERM 先收尾' TERM
+kill -TERM $$
+echo 收尾之后我还在
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>trap 只是登记「收到这个信号就执行这段命令」，它不会让脚本立刻退出。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="Ctrl%2BC%20%E5%8F%91%E7%9A%84%E6%98%AF%20SIGINT%EF%BC%8C%E7%A8%8B%E5%BA%8F%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%E6%88%96%E6%8D%95%E8%8E%B7%E5%AE%83%EF%BC%9BCtrl%2BZ%20%E5%8F%91%E7%9A%84%E6%98%AF%20SIGTSTP%EF%BC%8C%E4%B8%80%E4%B8%AA%E8%BF%9E%20INT%20%E9%83%BD%E4%B8%8D%E7%90%86%E7%9A%84%E7%A8%8B%E5%BA%8F%E9%80%9A%E5%B8%B8%E4%B9%9F%E6%87%92%E5%BE%97%E5%A4%84%E7%90%86%20TSTP%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8C%82%E8%B5%B7%E7%9A%84%E6%88%90%E5%8A%9F%E7%8E%87%E6%9B%B4%E9%AB%98%E3%80%82%E6%8C%82%E8%B5%B7%E5%90%8E%E7%BB%88%E7%AB%AF%E5%9B%9E%E5%88%B0%E4%BD%A0%E6%89%8B%E9%87%8C%EF%BC%8Cjobs%20%E7%9C%8B%E4%BD%9C%E4%B8%9A%E5%8F%B7%EF%BC%8Ckill%20%251%20%E5%8F%91%20TERM%20%E6%94%B6%E6%8E%89%E5%AE%83%EF%BC%8C%E7%9C%9F%E8%A6%81%E7%A1%AC%E6%9D%A5%E5%86%8D%20kill%20-9%20%251%E3%80%82%E8%BF%99%E4%B8%8D%E6%98%AF%E6%9B%B4%E7%A4%BC%E8%B2%8C%EF%BC%8C%E8%80%8C%E6%98%AF%E7%BB%99%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%95%99%E4%BA%86%E7%A1%AE%E8%AE%A4%E5%92%8C%E6%94%B6%E5%B0%BE%E7%9A%84%E4%BD%99%E5%9C%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个前台程序死循环刷屏，你按了 Ctrl+C 它却毫无反应，接下来最合理的动作是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9ACtrl%2BZ%20%E5%8F%91%20SIGTSTP%EF%BC%8C%E9%80%9A%E5%B8%B8%E8%83%BD%E6%8A%8A%E8%BF%9E%20INT%20%E9%83%BD%E4%B8%8D%E7%90%86%E7%9A%84%E7%A8%8B%E5%BA%8F%E5%86%BB%E4%BD%8F%EF%BC%8C%E9%87%8D%E6%96%B0%E6%8B%BF%E5%9B%9E%E7%BB%88%E7%AB%AF%E6%8E%A7%E5%88%B6%E6%9D%83%E3%80%82">
+        <span class="k">A</span>
+        <span>按 Ctrl+Z 把它挂起，终端回到手里后再决定 kill %1 还是 fg %1</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BF%A1%E5%8F%B7%E4%B8%8D%E6%98%AF%E6%8C%89%E6%AC%A1%E6%95%B0%E5%8F%A0%E5%8A%A0%E7%9A%84%EF%BC%8C%E7%A8%8B%E5%BA%8F%E4%B8%8D%E5%A4%84%E7%90%86%20INT%20%E5%B0%B1%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%A4%84%E7%90%86%EF%BC%8C%E5%A4%9A%E6%8C%89%E5%8F%AA%E6%98%AF%E9%87%8D%E5%A4%8D%E5%8F%91%E5%90%8C%E4%B8%80%E4%B8%AA%E4%BF%A1%E5%8F%B7%E3%80%82">
+        <span class="k">B</span>
+        <span>一直按住 Ctrl+C 不放，多按几次总能杀掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%B3%E7%BB%88%E7%AB%AF%E5%8F%AA%E4%BC%9A%E8%AE%A9%E7%BB%88%E7%AB%AF%E4%B8%8A%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%94%B6%E5%88%B0%20HUP%EF%BC%8C%E5%BF%BD%E7%95%A5%20HUP%20%E6%88%96%E5%8F%A6%E5%BC%80%E8%BF%9B%E7%A8%8B%E7%BB%84%E7%9A%84%E8%BF%9B%E7%A8%8B%E4%BC%9A%E6%B4%BB%E4%B8%8B%E6%9D%A5%EF%BC%8C%E8%BF%98%E5%8F%AF%E8%83%BD%E7%95%99%E4%B8%8B%E6%B2%A1%E4%BA%BA%E7%AE%A1%E7%9A%84%E6%AE%8B%E7%95%99%E3%80%82">
+        <span class="k">C</span>
+        <span>直接关掉终端窗口，进程一定跟着消失</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E7%94%A8%E4%BF%A1%E5%8F%B7%E8%A7%A3%E5%86%B3%E7%9A%84%E4%BA%8B%E4%B8%8D%E8%AF%A5%E7%94%A8%E6%96%AD%E7%94%B5%E8%A7%A3%E5%86%B3%EF%BC%8C%E8%BF%98%E5%8F%AF%E8%83%BD%E8%AE%A9%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%81%9C%E5%9C%A8%E8%84%8F%E7%8A%B6%E6%80%81%EF%BC%8C%E4%BB%A3%E4%BB%B7%E5%A4%A7%E5%BE%97%E5%A4%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>关掉整台机器的电源</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22bg%22%5D" data-explain="Ctrl%2BZ%20%E4%B9%8B%E5%90%8E%E4%BD%9C%E4%B8%9A%E5%A4%84%E4%BA%8E%E5%81%9C%E6%AD%A2%EF%BC%88stopped%EF%BC%89%E7%8A%B6%E6%80%81%EF%BC%8Cbg%20%251%20%E8%AE%A9%E5%AE%83%E4%BB%A5%E5%90%8E%E5%8F%B0%E6%96%B9%E5%BC%8F%E7%BB%A7%E7%BB%AD%E8%B7%91%EF%BC%8C%E7%BB%88%E7%AB%AF%E8%BF%98%E7%BB%99%E4%BD%A0%EF%BC%9Bfg%20%251%20%E5%88%99%E6%8A%8A%E5%AE%83%E6%8B%89%E5%9B%9E%E5%89%8D%E5%8F%B0%EF%BC%8C%E4%BD%A0%E4%BC%9A%E9%87%8D%E6%96%B0%E8%A2%AB%E5%AE%83%E7%9A%84%E8%BE%93%E5%87%BA%E5%88%B7%E5%B1%8F%E3%80%82%E4%BD%9C%E4%B8%9A%E5%8F%B7%E7%94%B1%20jobs%20%E5%88%97%E5%87%BA%EF%BC%8C%251%20%E8%A1%A8%E7%A4%BA%E7%AC%AC%201%20%E4%B8%AA%E4%BD%9C%E4%B8%9A%EF%BC%8C%25%2B%20%E6%88%96%20%25%25%20%E8%A1%A8%E7%A4%BA%E5%BD%93%E5%89%8D%E4%BD%9C%E4%B8%9A%E3%80%82%E8%A6%81%E5%BD%BB%E5%BA%95%E7%BB%93%E6%9D%9F%E5%AE%83%E7%94%A8%20kill%20%251%EF%BC%8C%E9%82%A3%E4%BC%9A%E6%8A%8A%20TERM%20%E5%8F%91%E7%BB%99%E6%95%B4%E4%B8%AA%E4%BD%9C%E4%B8%9A%E6%89%80%E5%9C%A8%E7%9A%84%E8%BF%9B%E7%A8%8B%E7%BB%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">刚用 Ctrl+Z 挂起的作业 1，想让它回到后台继续跑（不占终端），把命令补完整。</div>
+  <pre class="ex-code"><code>jobs
+____ %1
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>bg 是 background，fg 是 foreground。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%83%B5%E5%B0%B8%E5%B7%B2%E7%BB%8F%E9%80%80%E5%87%BA%EF%BC%8C%E8%BF%9B%E7%A8%8B%E5%AE%9E%E4%BD%93%E4%B8%8D%E5%AD%98%E5%9C%A8%E4%BA%86%EF%BC%8C%E5%8F%AA%E5%89%A9%E4%B8%80%E6%9D%A1%E7%AD%89%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%9B%9E%E6%94%B6%E7%9A%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%E8%83%BD%E6%8E%A5%E6%94%B6%E4%BF%A1%E5%8F%B7%EF%BC%8C%E6%89%80%E4%BB%A5%20kill%20%E5%A4%9A%E5%B0%91%E9%81%8D%E9%83%BD%E4%B8%8D%E4%BC%9A%E5%8F%98%E3%80%82%E6%AD%A3%E7%A1%AE%E6%96%B9%E5%90%91%E6%98%AF%E7%88%B6%E8%BF%9B%E7%A8%8B%EF%BC%9Aps%20-o%20ppid%3D%20-p%204390%20%E5%BE%97%E5%88%B0%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%8F%B7%204127%EF%BC%8C%E7%A1%AE%E8%AE%A4%E8%BF%99%E4%B8%AA%E7%88%B6%E8%BF%9B%E7%A8%8B%E6%98%AF%E4%BB%80%E4%B9%88%E4%B9%8B%E5%90%8E%E5%86%8D%E5%A4%84%E7%90%86%E5%AE%83%EF%BC%88%E7%BB%93%E6%9D%9F%E5%AE%83%EF%BC%8C%E6%88%96%E8%80%85%E4%BF%AE%E5%AE%83%E7%9A%84%E4%BB%A3%E7%A0%81%E8%AE%A9%E5%AE%83%E8%B0%83%E7%94%A8%20wait%EF%BC%89%E3%80%82%E7%88%B6%E8%BF%9B%E7%A8%8B%E4%B8%80%E9%80%80%E5%87%BA%EF%BC%8C4390%20%E4%BC%9A%E8%A2%AB%20PID%201%20%E6%94%B6%E5%85%BB%E5%B9%B6%E7%AB%8B%E5%88%BB%E5%9B%9E%E6%94%B6%EF%BC%8C%E5%83%B5%E5%B0%B8%E5%B0%B1%E6%B6%88%E5%A4%B1%E4%BA%86%E3%80%82%E6%B3%A8%E6%84%8F%E5%A6%82%E6%9E%9C%E7%88%B6%E8%BF%9B%E7%A8%8B%E6%98%AF%E5%85%B3%E9%94%AE%E6%9C%8D%E5%8A%A1%EF%BC%8C%E5%88%AB%E7%9B%B4%E6%8E%A5%E6%9D%80%EF%BC%8C%E5%85%88%E7%9C%8B%E6%97%A5%E5%BF%97%E5%92%8C%E5%AE%83%E8%87%AA%E5%B7%B1%E7%9A%84%E6%96%87%E6%A1%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">发现一个僵尸进程 PID 4390，执行 kill -9 4390 之后它还在。问题在哪，怎么改？</div>
+  <pre class="ex-code"><code>kill -9 4390
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ps -o ppid= -p 4390
+kill -TERM 4127
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BB%88%E7%AB%AF%E9%A9%B1%E5%8A%A8%E5%8F%AA%E5%81%9A%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E6%89%BE%E5%88%B0%E5%BD%93%E5%89%8D%E5%89%8D%E5%8F%B0%E8%BF%9B%E7%A8%8B%E7%BB%84%EF%BC%8C%E6%8A%8A%20INT%20%E5%8F%91%E7%BB%99%E7%BB%84%E9%87%8C%E6%89%80%E6%9C%89%E6%88%90%E5%91%98%E3%80%82%E6%89%80%E4%BB%A5%20cmd1%20%7C%20cmd2%20%E4%B8%A4%E4%B8%AA%E8%BF%9B%E7%A8%8B%E3%80%81%E4%BB%A5%E5%8F%8A%E5%AE%83%E4%BB%AC%E5%86%8D%E5%88%86%E5%87%BA%E6%9D%A5%E7%9A%84%E5%AD%90%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%8F%AA%E8%A6%81%E8%BF%98%E5%9C%A8%E8%BF%99%E4%B8%AA%E7%BB%84%E9%87%8C%E5%B0%B1%E4%B8%80%E8%B5%B7%E6%94%B6%E5%88%B0%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%20nohup%20%E6%88%96%20setsid%20%E8%83%BD%E6%8A%8A%E7%A8%8B%E5%BA%8F%E4%BB%8E%E7%BB%88%E7%AB%AF%E7%9A%84%E5%BD%B1%E5%93%8D%E9%87%8C%E6%91%98%E5%87%BA%E5%8E%BB%E2%80%94%E2%80%94%E6%8D%A2%E4%BA%86%E8%BF%9B%E7%A8%8B%E7%BB%84%E6%88%96%E4%BC%9A%E8%AF%9D%EF%BC%8C%E7%BB%88%E7%AB%AF%E6%8C%89%20Ctrl%2BC%20%E5%B0%B1%E5%8F%91%E4%B8%8D%E5%88%B0%E5%AE%83%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么按一次 Ctrl+C，前面那条 cmd1 | cmd2 管道里的两个命令会一起停下来？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E7%BB%88%E7%AB%AF%E9%A9%B1%E5%8A%A8%E5%8F%AA%E6%89%BE%E5%BD%93%E5%89%8D%E5%89%8D%E5%8F%B0%E8%BF%9B%E7%A8%8B%E7%BB%84%EF%BC%8C%E6%8A%8A%E4%BF%A1%E5%8F%B7%E5%8F%91%E7%BB%99%E7%BB%84%E9%87%8C%E6%89%80%E6%9C%89%E6%88%90%E5%91%98%E3%80%82">
+        <span class="k">A</span>
+        <span>终端上的作业属于同一个前台进程组，内核把 SIGINT 发给整个进程组</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AE%A1%E9%81%93%E6%88%90%E5%91%98%E4%B9%8B%E9%97%B4%E6%98%AF%E6%95%B0%E6%8D%AE%E6%B5%81%E5%85%B3%E7%B3%BB%EF%BC%8C%E4%B8%80%E4%B8%AA%E9%80%80%E5%87%BA%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%9C%AA%E5%BF%85%E9%80%80%E5%87%BA%EF%BC%8C%E5%AE%83%E5%8F%AF%E8%83%BD%E5%9C%A8%E8%AF%BB%E5%B7%B2%E7%BB%8F%E5%85%B3%E9%97%AD%E7%9A%84%E4%B8%80%E7%AB%AF%E8%80%8C%E7%BB%A7%E7%BB%AD%E8%B7%91%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%BF%9E%E9%94%81%E5%8F%8D%E5%BA%94%E3%80%82">
+        <span class="k">B</span>
+        <span>Ctrl+C 会先杀掉管道里排在最前面的进程，它退出后后面的自动跟着退</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B9%BF%E6%92%AD%E7%BB%99%E6%89%80%E6%9C%89%E8%BF%9B%E7%A8%8B%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%95%B4%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%81%9C%E6%8E%89%EF%BC%8C%E5%86%85%E6%A0%B8%E4%B8%8D%E4%BC%9A%E8%BF%99%E4%B9%88%E5%81%9A%EF%BC%8C%E4%BF%A1%E5%8F%B7%E5%8F%AA%E5%8F%91%E7%BB%99%E5%89%8D%E5%8F%B0%E8%BF%9B%E7%A8%8B%E7%BB%84%E3%80%82">
+        <span class="k">C</span>
+        <span>Ctrl+C 会向系统里所有进程广播 SIGINT</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%8F%E4%B8%AA%E8%BF%9B%E7%A8%8B%E9%83%BD%E6%9C%89%E7%8B%AC%E7%AB%8B%E7%9A%84%20PID%EF%BC%8C%E5%AE%83%E4%BB%AC%E5%85%B1%E4%BA%AB%E7%9A%84%E6%98%AF%E8%BF%9B%E7%A8%8B%E7%BB%84%E5%8F%B7%EF%BC%88PGID%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%20PID%E3%80%82">
+        <span class="k">D</span>
+        <span>管道里的进程共享同一个 PID，所以一起结束</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="--sort%3D-pcpu%20%E7%94%B1%20ps%20%E8%87%AA%E5%B7%B1%E6%8C%89%E6%95%B0%E5%80%BC%E6%AF%94%E8%BE%83%EF%BC%8C%E6%AF%94%20sort%20-k3%20%E7%9A%84%E6%96%87%E6%9C%AC%E6%8E%92%E5%BA%8F%E5%8F%AF%E9%9D%A0%E3%80%82head%20-n%203%20%E7%95%99%E4%B8%89%E8%A1%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E6%97%A2%E8%83%BD%E7%9C%8B%E8%A1%A8%E5%A4%B4%E5%8F%88%E7%9C%8B%E5%88%B0%E4%B8%A4%E4%B8%89%E4%B8%AA%E5%80%99%E9%80%89%EF%BC%9B%E8%A6%81%E5%B9%B2%E5%87%80%E8%BE%93%E5%87%BA%E5%8F%AF%E4%BB%A5%E5%8A%A0%20--no-headers%20%E5%86%8D%E9%85%8D%20head%20-n%201%EF%BC%8C%E6%8B%BF%E5%88%B0%E5%94%AF%E4%B8%80%E9%82%A3%E4%B8%AA%20PID%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%8E%A5%E7%BB%99%E4%B8%8B%E4%B8%80%E5%8F%A5%20kill%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要找出当前最吃 CPU 的进程，下面哪一条最可靠？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E7%94%B1%20ps%20%E8%87%AA%E5%B7%B1%E6%8C%89%E6%95%B0%E5%80%BC%E9%99%8D%E5%BA%8F%E6%8E%92%EF%BC%8C%E5%89%8D%E4%B8%89%E8%A1%8C%E5%90%AB%E8%A1%A8%E5%A4%B4%E6%AD%A3%E5%A5%BD%E8%83%BD%E7%9C%8B%E4%B8%A4%E4%B8%89%E4%B8%AA%E5%80%99%E9%80%89%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">ps -eo pid,pcpu,args --sort=-pcpu | head -n 3</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B0%91%E4%BA%86%E8%B4%9F%E5%8F%B7%E5%B0%B1%E6%98%AF%E5%8D%87%E5%BA%8F%EF%BC%8C%E6%8E%92%E5%9C%A8%E6%9C%80%E5%89%8D%E9%9D%A2%E7%9A%84%E5%85%A8%E6%98%AF%200.0%25%20%E7%9A%84%E5%B0%8F%E8%BF%9B%E7%A8%8B%EF%BC%8C%E4%BC%9A%E7%BB%99%E4%BD%A0%E4%B8%80%E5%BC%A0%E3%80%8C%E6%9C%BA%E5%99%A8%E5%BE%88%E9%97%B2%E3%80%8D%E7%9A%84%E5%81%87%E8%B1%A1%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">ps -eo pid,pcpu,args --sort=pcpu | head -n 3</span>
+      </button><button class="opt" data-ok="0" data-why="sort%20-k3%20%E6%98%AF%E6%8C%89%E7%AC%AC%203%20%E5%88%97%E7%9A%84%E6%96%87%E6%9C%AC%E5%81%9A%E5%8D%87%E5%BA%8F%E6%8E%92%E5%BA%8F%EF%BC%8C10.0%20%E4%BC%9A%E5%9B%A0%E4%B8%BA%E5%AD%97%E7%AC%A6%201%20%E6%AF%94%209%20%E5%B0%8F%E8%80%8C%E8%A2%AB%E6%8E%92%E5%88%B0%209.0%20%E5%89%8D%E9%9D%A2%EF%BC%8C%E6%95%B0%E5%80%BC%E9%A1%BA%E5%BA%8F%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>ps aux | sort -k3</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%BA%E5%99%A8%E4%B8%8A%E5%B9%B6%E6%B2%A1%E6%9C%89%E5%8F%AB%20high-cpu%20%E7%9A%84%E8%BF%9B%E7%A8%8B%EF%BC%8C%E8%BF%99%E8%A1%8C%E5%8F%AA%E4%BC%9A%E5%8C%B9%E9%85%8D%E5%88%B0%E4%BD%A0%E8%87%AA%E5%B7%B1%E8%BF%99%E6%9D%A1%20grep%EF%BC%8C%E4%BB%80%E4%B9%88%E4%B9%9F%E8%AF%B4%E6%98%8E%E4%B8%8D%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>ps aux | grep high-cpu</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%87%AA%E6%A3%80%E9%80%9A%E8%BF%87%0A%E6%9F%A5%E6%97%A0%E6%AD%A4%E8%BF%9B%E7%A8%8B" data-explain="kill%20-0%20%E6%98%AF%E6%8E%A2%E6%B5%8B%E7%94%A8%E7%9A%84%EF%BC%9A%E5%86%85%E6%A0%B8%E7%85%A7%E5%B8%B8%E5%81%9A%E3%80%8C%E6%89%BE%E8%BF%9B%E7%A8%8B%20%2B%20%E6%9F%A5%E6%9D%83%E9%99%90%E3%80%8D%E4%B8%A4%E6%AD%A5%EF%BC%8C%E4%BD%86%E4%B8%8D%E7%9C%9F%E7%9A%84%E9%80%92%E4%BF%A1%E5%8F%B7%E3%80%82%24%24%20%E6%98%AF%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%9A%84%20shell%EF%BC%8C%E5%BD%93%E7%84%B6%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%BF%94%E5%9B%9E%200%EF%BC%8C%26%26%20%E5%90%8E%E9%9D%A2%E9%82%A3%E5%8F%A5%E5%B0%B1%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%89%93%E5%8D%B0%20%E8%87%AA%E6%A3%80%E9%80%9A%E8%BF%87%E3%80%82999999%20%E8%BF%9C%E8%B6%85%E5%BD%93%E5%89%8D%20PID%20%E4%B8%8A%E9%99%90%EF%BC%8C%E6%B2%A1%E8%BF%99%E4%B8%AA%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%BF%94%E5%9B%9E%E9%9D%9E%200%EF%BC%8C%7C%7C%20%E5%90%8E%E9%9D%A2%E9%82%A3%E5%8F%A5%E5%B0%B1%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%89%93%E5%8D%B0%20%E6%9F%A5%E6%97%A0%E6%AD%A4%E8%BF%9B%E7%A8%8B%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%94%E5%9B%9E%E9%9D%9E%200%20%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E6%9D%83%E9%99%90%E4%B8%8D%E5%A4%9F%EF%BC%88%E5%AF%B9%E5%88%AB%E4%BA%BA%E7%9A%84%E8%BF%9B%E7%A8%8B%E4%BC%9A%E6%8A%A5%20Operation%20not%20permitted%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E6%9D%A1%E5%88%A4%E6%96%AD%E6%9C%80%E9%80%82%E5%90%88%E6%9F%A5%E8%87%AA%E5%B7%B1%E7%9A%84%E8%BF%9B%E7%A8%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">屏幕上会打印哪两行？第二条命令对应的进程并不存在。</div>
+  <pre class="ex-code"><code>kill -0 $$ &amp;&amp; echo 自检通过
+kill -0 999999 2&gt;/dev/null || echo 查无此进程
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>kill -0 不发送任何真实信号，只用返回码回答「这个进程还在不在」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22CONT%22%2C%22SIGCONT%22%2C%2218%22%5D" data-explain="STOP%EF%BC%8819%EF%BC%89%E5%92%8C%20CONT%EF%BC%8818%EF%BC%89%E6%98%AF%E4%B8%80%E5%AF%B9%EF%BC%9ASTOP%20%E8%AE%A9%E8%BF%9B%E7%A8%8B%E6%9A%82%E5%81%9C%E3%80%81%E4%B8%8D%E5%86%8D%E8%A2%AB%E8%B0%83%E5%BA%A6%EF%BC%8C%E7%8A%B6%E6%80%81%E6%98%BE%E7%A4%BA%20T%EF%BC%9BCONT%20%E8%AE%A9%E5%AE%83%E6%81%A2%E5%A4%8D%E8%BF%90%E8%A1%8C%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E5%B8%B8%E7%94%A8%E5%9C%A8%E8%B0%83%E8%AF%95%E9%87%8C%EF%BC%9A%E5%85%88%E5%86%BB%E4%BD%8F%E7%9C%8B%E6%B8%85%E6%A5%9A%EF%BC%8C%E5%86%8D%E6%94%BE%E5%AE%83%E7%BB%A7%E7%BB%AD%E3%80%82%E6%B3%A8%E6%84%8F%20STOP%20%E4%B8%8D%E8%83%BD%E8%A2%AB%E5%BF%BD%E7%95%A5%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E5%92%8C%20TERM%20%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E3%80%8C%E6%8C%89%E4%BA%86%20Ctrl%2BZ%20%E8%BF%98%E6%98%AF%E6%B2%A1%E5%8F%8D%E5%BA%94%E3%80%8D%E4%B8%8D%E5%B8%B8%E8%A7%81%EF%BC%8C%E6%9B%B4%E5%B8%B8%E8%A7%81%E7%9A%84%E6%98%AF%E8%BF%9B%E7%A8%8B%E5%8D%A1%E5%9C%A8%20D%20%E7%8A%B6%E6%80%81%E9%87%8C%EF%BC%8C%E9%82%A3%E4%B8%AA%E7%8A%B6%E6%80%81%E4%B8%8B%E4%BB%BB%E4%BD%95%E4%BF%A1%E5%8F%B7%E9%83%BD%E8%A6%81%E6%8E%92%E9%98%9F%E7%AD%89%E5%AE%83%E5%9B%9E%E5%88%B0%E5%8F%AF%E4%B8%AD%E6%96%AD%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个进程被 STOP 冻在 T 状态，想让它继续跑，把信号补完整。</div>
+  <pre class="ex-code"><code>kill -____ 3418
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>继续是 CONT，编号 18，和 STOP（19）正好配对。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%BD%9C%E4%B8%9A%E5%8F%B7%20%251%20%E5%8F%AA%E5%B1%9E%E4%BA%8E%E5%BD%93%E5%89%8D%E8%BF%99%E4%B8%AA%20shell%20%E8%87%AA%E5%B7%B1%E7%9A%84%E4%BD%9C%E4%B8%9A%E8%A1%A8%E3%80%82%E6%8D%A2%E7%BB%88%E7%AB%AF%E3%80%81%E9%87%8D%E5%BC%80%20shell%E3%80%81%E6%88%96%E8%80%85%E9%82%A3%E4%B8%AA%E4%BD%9C%E4%B8%9A%E6%97%A9%E5%B0%B1%E7%BB%93%E6%9D%9F%E4%BA%86%EF%BC%8C%251%20%E5%B0%B1%E6%89%BE%E4%B8%8D%E5%88%B0%E5%AF%B9%E5%BA%94%E8%BF%9B%E7%A8%8B%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20no%20such%20job%E3%80%82%E8%B7%A8%E7%BB%88%E7%AB%AF%E3%80%81%E8%B7%A8%E4%BC%9A%E8%AF%9D%E5%BF%85%E9%A1%BB%E7%94%A8%20PID%EF%BC%9A%E5%85%88%E7%94%A8%20ps%20-eo%20pid%2Cargs%20%E6%88%96%20pgrep%20-a%20-f%20%E6%89%BE%E5%88%B0%E5%AE%83%EF%BC%8C%E5%86%8D%E7%94%A8%20kill%20-TERM%20%E9%82%A3%E4%B8%AA%20PID%E3%80%82%E6%83%B3%E5%9C%A8%E4%B8%8D%E5%90%8C%E7%BB%88%E7%AB%AF%E4%B9%8B%E9%97%B4%E6%9D%A5%E5%9B%9E%E6%93%8D%E4%BD%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E7%A8%8B%E5%BA%8F%EF%BC%8C%E6%AD%A3%E8%A7%84%E5%81%9A%E6%B3%95%E6%98%AF%20tmux%20%E6%88%96%20screen%EF%BC%8C%E9%82%A3%E6%A0%B7%E9%99%84%E7%9D%80%E5%9B%9E%E5%8E%BB%E5%B0%B1%E8%BF%98%E5%9C%A8%E5%8E%9F%E6%9D%A5%E7%9A%84%20shell%20%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">换了一个新终端，想杀上一个终端里用 Ctrl+Z 挂起的作业，执行 kill %1 报 no such job。怎么改？</div>
+  <pre class="ex-code"><code>kill %1
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ps -eo pid,args | grep '[c]onsume.sh'
+kill -TERM 3418
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%83%B5%E5%B0%B8%E6%98%AF%E3%80%8C%E5%B7%B2%E7%BB%8F%E9%80%80%E5%87%BA%E4%BD%86%E8%BF%98%E6%B2%A1%E8%A2%AB%E5%9B%9E%E6%94%B6%E3%80%8D%E7%9A%84%E7%8A%B6%E6%80%81%EF%BC%8C%E5%86%85%E6%A0%B8%E9%87%8C%E5%8F%AA%E5%89%A9%E4%B8%80%E4%B8%AA%E8%A1%A8%E9%A1%B9%EF%BC%8C%E6%B2%A1%E6%9C%89%E8%BF%9B%E7%A8%8B%E5%AE%9E%E4%BD%93%EF%BC%8C%E4%BF%A1%E5%8F%B7%E6%97%A0%E5%A4%84%E5%8F%AF%E6%8A%95%EF%BC%8C%E6%89%80%E4%BB%A5%E4%BB%BB%E4%BD%95%E4%BF%A1%E5%8F%B7%E9%83%BD%E4%B8%8D%E4%BC%9A%E6%9C%89%E6%95%88%E6%9E%9C%E3%80%82%E8%A6%81%E8%AE%A9%E5%AE%83%E6%B6%88%E5%A4%B1%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%9D%A1%E8%B7%AF%EF%BC%9A%E7%88%B6%E8%BF%9B%E7%A8%8B%E8%B0%83%E7%94%A8%20wait%20%E6%8A%8A%E5%AE%83%E6%94%B6%E8%B5%B0%EF%BC%88%E6%94%B9%E4%BB%A3%E7%A0%81%E6%88%96%E7%94%A8%E8%83%BD%E6%AD%A3%E7%A1%AE%E5%A4%84%E7%90%86%E5%AD%90%E8%BF%9B%E7%A8%8B%E7%9A%84%E7%A8%8B%E5%BA%8F%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E7%88%B6%E8%BF%9B%E7%A8%8B%E9%80%80%E5%87%BA%EF%BC%8C%E8%AE%A9%20PID%201%20%E6%8E%A5%E7%AE%A1%E5%B9%B6%E5%9B%9E%E6%94%B6%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 kill -9 拿一个僵尸进程没有办法？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%9B%E7%A8%8B%E5%AE%9E%E4%BD%93%E5%B7%B2%E7%BB%8F%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%86%85%E6%A0%B8%E6%B2%A1%E6%9C%89%E5%AF%B9%E8%B1%A1%E5%8F%AF%E4%BB%A5%E6%8A%95%E9%80%92%E4%BF%A1%E5%8F%B7%E3%80%82">
+        <span class="k">A</span>
+        <span>僵尸已经退出，只剩一条等父进程回收的记录，没有能接收信号的目标</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%83%B5%E5%B0%B8%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E7%89%B9%E6%AE%8A%E6%9D%83%E9%99%90%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E6%9D%83%E9%99%90%EF%BC%8C%E8%80%8C%E5%9C%A8%E5%AE%83%E5%B7%B2%E7%BB%8F%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>僵尸的权限比普通进程高，普通用户杀不掉</span>
+      </button><button class="opt" data-ok="0" data-why="KILL%20%E5%92%8C%E5%89%8D%E5%90%8E%E5%8F%B0%E6%97%A0%E5%85%B3%EF%BC%8C%E5%89%8D%E5%8F%B0%E5%90%8E%E5%8F%B0%E9%83%BD%E8%83%BD%E5%8F%91%E3%80%82">
+        <span class="k">C</span>
+        <span>kill -9 只能杀前台进程，僵尸都在后台</span>
+      </button><button class="opt" data-ok="0" data-why="STOP%20%E5%90%8C%E6%A0%B7%E8%A6%81%E6%8A%95%E9%80%92%E7%BB%99%E6%B4%BB%E7%9A%84%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%AF%B9%E5%B7%B2%E9%80%80%E5%87%BA%E7%9A%84%E8%BF%9B%E7%A8%8B%E4%B8%80%E6%A0%B7%E6%B2%A1%E6%9C%89%E6%8E%A5%E6%94%B6%E8%80%85%E3%80%82">
+        <span class="k">D</span>
+        <span>需要先用 kill -STOP 暂停它，再 kill -9</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%BF%98%E6%B4%BB%E7%9D%80" data-explain="trap%20''%20TERM%20%E8%A1%A8%E7%A4%BA%E5%BF%BD%E7%95%A5%20TERM%EF%BC%9A%E6%94%B6%E5%88%B0%E5%B0%B1%E5%BD%93%E6%B2%A1%E6%94%B6%E5%88%B0%EF%BC%8C%E6%97%A2%E4%B8%8D%E9%80%80%E5%87%BA%E4%B9%9F%E4%B8%8D%E6%89%A7%E8%A1%8C%E4%BB%BB%E4%BD%95%E5%8A%A8%E4%BD%9C%E3%80%82%E8%BF%99%E5%92%8C%E3%80%8C%E6%B2%A1%E8%AE%BE%E7%BD%AE%E5%A4%84%E7%90%86%E5%87%BD%E6%95%B0%E3%80%8D%E4%B8%8D%E4%B8%80%E6%A0%B7%E2%80%94%E2%80%94%E6%B2%A1%E8%AE%BE%E7%BD%AE%E6%97%B6%20TERM%20%E7%9A%84%E9%BB%98%E8%AE%A4%E5%8A%A8%E4%BD%9C%E6%98%AF%E7%BB%88%E6%AD%A2%E8%BF%9B%E7%A8%8B%EF%BC%8C%E8%AE%BE%E7%BD%AE%E4%BA%86%E5%BF%BD%E7%95%A5%E5%B0%B1%E8%83%BD%E6%89%9B%E4%BD%8F%E3%80%82%E6%89%80%E4%BB%A5%20kill%20%E9%82%A3%E4%B8%80%E5%8F%A5%E8%99%BD%E7%84%B6%E8%BF%94%E5%9B%9E%E6%88%90%E5%8A%9F%EF%BC%8C%E8%84%9A%E6%9C%AC%E4%BB%8D%E7%84%B6%E7%BB%A7%E7%BB%AD%EF%BC%8C%E6%89%93%E5%8D%B0%20%E8%BF%98%E6%B4%BB%E7%9D%80%E3%80%82KILL%EF%BC%889%EF%BC%89%E5%92%8C%20STOP%EF%BC%8819%EF%BC%89%E6%98%AF%E5%94%AF%E4%BA%8C%E6%97%A2%E4%B8%8D%E8%83%BD%E8%A2%AB%E6%8D%95%E8%8E%B7%E4%B9%9F%E4%B8%8D%E8%83%BD%E8%A2%AB%E5%BF%BD%E7%95%A5%E7%9A%84%E4%BF%A1%E5%8F%B7%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%209%20%E5%8F%B7%E8%A2%AB%E7%95%99%E5%88%B0%E6%9C%80%E5%90%8E%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本先让 TERM 失效，再给自己发 TERM，屏幕上会打印什么？</div>
+  <pre class="ex-code"><code>trap '' TERM
+kill -TERM $$
+echo 还活着
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>trap 后面跟一对空引号，意思是「忽略这个信号」，而不是「没设置」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22ppid%3D%22%5D" data-explain="ppid%20%E6%98%AF%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%8F%B7%E9%82%A3%E4%B8%80%E5%88%97%EF%BC%8C%E5%86%99%E6%88%90%20ppid%3D%20%E8%A1%A8%E7%A4%BA%E4%B8%8D%E8%A6%81%E8%A1%A8%E5%A4%B4%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%BE%93%E5%87%BA%E5%B0%B1%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%8C%E6%AF%94%E5%A6%82%204127%E3%80%82%E8%BF%99%E4%B8%AA%E6%8A%80%E5%B7%A7%E5%9C%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E7%89%B9%E5%88%AB%E5%A5%BD%E7%94%A8%EF%BC%9APP%3D%24(ps%20-o%20ppid%3D%20-p%203418)%20%E7%9B%B4%E6%8E%A5%E5%BE%97%E5%88%B0%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%8F%B7%EF%BC%8C%E4%B8%8D%E7%94%A8%E5%86%8D%E6%8B%BF%20sed%20%E6%88%96%20awk%20%E5%8E%BB%E7%A0%8D%E8%A1%A8%E5%A4%B4%E3%80%82%E5%90%8C%E6%A0%B7%E7%9A%84%E5%86%99%E6%B3%95%E5%8F%AF%E4%BB%A5%E5%8F%96%E8%87%AA%E5%B7%B1%E7%9A%84%E7%88%B6%E8%BF%9B%E7%A8%8B%EF%BC%9Aps%20-o%20ppid%3D%20-p%20%24%24%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想知道 PID 3418 的父进程是谁，而且希望输出里只有一个数字、不带表头，横线处怎么填？</div>
+  <pre class="ex-code"><code>ps -o ____ -p 3418
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>列名后面加一个等号，这一列的表头就被去掉了。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ps%20aux%20%E7%9A%84%20%25CPU%20%E7%94%A8%E3%80%8C%E7%B4%AF%E8%AE%A1%20CPU%20%E6%97%B6%E9%97%B4%20%C3%B7%20%E8%BF%9B%E7%A8%8B%E5%AD%98%E6%B4%BB%E6%97%B6%E9%97%B4%E3%80%8D%E7%AE%97%EF%BC%8C%E8%B7%91%E5%BE%97%E8%B6%8A%E4%B9%85%E7%9A%84%E8%BF%9B%E7%A8%8B%E8%BF%99%E4%B8%AA%E5%80%BC%E8%B6%8A%E8%A2%AB%E6%91%8A%E8%96%84%EF%BC%9Btop%20%E7%94%A8%E7%9A%84%E6%98%AF%E4%B8%A4%E6%AC%A1%E5%88%B7%E6%96%B0%E4%B9%8B%E9%97%B4%E7%9A%84%E5%A2%9E%E9%87%8F%EF%BC%8C%E6%89%80%E4%BB%A5%E8%83%BD%E6%8A%93%E5%88%B0%E5%BD%93%E5%89%8D%E7%9A%84%E5%B0%96%E5%B3%B0%E3%80%82%E5%88%A4%E6%96%AD%E3%80%8C%E7%8E%B0%E5%9C%A8%E8%B0%81%E5%9C%A8%E6%8B%96%E6%9C%BA%E5%99%A8%E3%80%8D%E7%9C%8B%20top%EF%BC%8C%E5%88%A4%E6%96%AD%E3%80%8C%E8%B0%81%E9%95%BF%E6%9C%9F%E5%90%83%20CPU%E3%80%8D%E7%9C%8B%20ps%20aux%20%E7%9A%84%20TIME%20%E5%92%8C%20%25CPU%E3%80%82%E4%B8%A4%E4%B8%AA%E6%95%B0%E4%B8%8D%E4%B8%80%E8%87%B4%E6%97%B6%E4%B8%8D%E8%A6%81%E4%BB%A5%E4%B8%BA%E5%93%AA%E8%BE%B9%E5%9D%8F%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个进程，ps aux 显示 %CPU 8.0，切到 top 里显示 96.0，怎么解释？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E7%BB%9F%E8%AE%A1%E7%AA%97%E5%8F%A3%E4%B8%8D%E5%90%8C%EF%BC%8C%E9%95%BF%E6%9C%9F%E7%9D%A1%E7%9D%80%E7%9A%84%E8%BF%9B%E7%A8%8B%E5%B9%B3%E5%9D%87%E5%80%BC%E4%BC%9A%E8%A2%AB%E6%8B%89%E4%BD%8E%EF%BC%8C%E7%9F%AD%E7%AA%97%E5%8F%A3%E6%9B%B4%E8%83%BD%E5%8F%8D%E6%98%A0%E5%BD%93%E5%89%8D%E5%8E%8B%E5%8A%9B%E3%80%82">
+        <span class="k">A</span>
+        <span>ps aux 是进程整个生命周期的平均值，top 是上次刷新到现在这一小段的瞬时值，两个数都对</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E7%BB%9F%E8%AE%A1%E7%9A%84%E6%97%B6%E9%97%B4%E7%AA%97%E5%8F%A3%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E4%B8%8D%E7%9B%B8%E7%AD%89%E6%98%AF%E8%AE%BE%E8%AE%A1%E5%A6%82%E6%AD%A4%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%94%99%E8%AF%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>其中一个一定是 bug，两个数应该永远相等</span>
+      </button><button class="opt" data-ok="0" data-why="top%20%E5%8F%AA%E6%98%AF%E7%AA%97%E5%8F%A3%E7%9F%AD%EF%BC%88%E9%BB%98%E8%AE%A4%203%20%E7%A7%92%EF%BC%89%EF%BC%8C%E7%9F%AD%E7%AA%97%E5%8F%A3%E6%AD%A3%E6%98%AF%E5%AE%83%E6%AF%94%20ps%20aux%20%E6%9B%B4%E9%80%82%E5%90%88%E7%9C%8B%E5%BD%93%E5%89%8D%E5%8E%8B%E5%8A%9B%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>top 的数值被放大了，不能信</span>
+      </button><button class="opt" data-ok="0" data-why="%25CPU%20%E6%98%AF%20CPU%20%E7%99%BE%E5%88%86%E6%AF%94%E3%80%81%25MEM%20%E6%89%8D%E6%98%AF%E5%86%85%E5%AD%98%E7%99%BE%E5%88%86%E6%AF%94%EF%BC%8C%E4%B8%A4%E5%88%97%E5%B9%B6%E6%8E%92%E5%AE%B9%E6%98%93%E7%9C%8B%E4%B8%B2%EF%BC%8C%E4%BD%86%E5%90%AB%E4%B9%89%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>ps aux 里那一列不是 CPU 占用率，而是内存</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E9%A2%98%E8%80%83%E7%9A%84%E6%98%AF%E8%BE%B9%E7%95%8C%E6%84%9F%EF%BC%9A%E6%8A%80%E6%9C%AF%E8%83%BD%E5%81%9A%E7%9A%84%E4%BA%8B%E4%B8%8D%E7%AD%89%E4%BA%8E%E8%AF%A5%E5%81%9A%E7%9A%84%E4%BA%8B%E3%80%82PID%201%20%E4%B8%80%E6%97%A6%E8%A2%AB%E6%9D%80%EF%BC%8Csystemd%20%E5%B8%A6%E7%9D%80%E6%95%B4%E6%A3%B5%E8%BF%9B%E7%A8%8B%E6%A0%91%E4%B8%80%E8%B5%B7%E8%B5%B0%EF%BC%8C%E5%A4%9A%E6%95%B0%E7%B3%BB%E7%BB%9F%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%8D%A1%E6%AD%BB%E6%88%96%E6%97%A0%E6%B3%95%E6%AD%A3%E5%B8%B8%E5%85%B3%E6%9C%BA%E3%80%82%E5%90%8C%E7%90%86%EF%BC%8C%E5%9C%A8%E8%BF%9C%E7%A8%8B%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%9D%80%20sshd%20%E6%88%96%E8%87%AA%E5%B7%B1%E6%AD%A3%E5%9C%A8%E7%94%A8%E7%9A%84%20shell%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%87%AA%E5%B7%B1%E9%94%81%E5%9C%A8%E9%97%A8%E5%A4%96%E3%80%82%E6%89%80%E6%9C%89%E7%BB%83%E4%B9%A0%E5%8F%AA%E5%9C%A8%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E6%9C%BA%E3%80%81CTF%20%E9%9D%B6%E5%9C%BA%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E7%8E%AF%E5%A2%83%E9%87%8C%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">即使在自己的实验机上，下面哪种做法也不该做？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9APID%201%20%E6%98%AF%E6%95%B4%E5%8F%B0%E6%9C%BA%E5%99%A8%E7%9A%84%E6%A0%B9%EF%BC%8C%E6%89%93%E5%AE%83%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%B3%BB%E7%BB%9F%E4%BB%8E%E5%BA%95%E4%B8%8B%E6%8A%BD%E6%8E%89%EF%BC%8C%E5%8F%AA%E4%BC%9A%E6%8A%8A%E8%87%AA%E5%B7%B1%E6%90%9E%E6%88%90%E4%B8%80%E5%8F%B0%E8%B5%B7%E4%B8%8D%E6%9D%A5%E7%9A%84%E6%9C%BA%E5%99%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>对 PID 1 发 kill -9，试试系统会怎样</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%A0%87%E5%87%86%E6%B5%81%E7%A8%8B%EF%BC%8C%E5%85%88%E7%A4%BC%E5%90%8E%E5%85%B5%EF%BC%8C%E5%AE%8C%E5%85%A8%E6%AD%A3%E7%A1%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>对自己启动的 consume.sh 先发 TERM，等两秒没走再确认</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%88%E6%A0%B8%E5%AF%B9%E5%86%8D%E5%8A%A8%E6%89%8B%EF%BC%8C%E6%AD%A3%E6%98%AF%E5%BA%94%E8%AF%A5%E5%85%BB%E6%88%90%E7%9A%84%E4%B9%A0%E6%83%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>用 ps -eo pid,args 确认目标命令行之后按 PID 发信号</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%95%99%E4%B8%8B%E6%97%B6%E9%97%B4%E7%BA%BF%E4%BE%BF%E4%BA%8E%E4%BA%8B%E5%90%8E%E5%A4%8D%E7%9B%98%EF%BC%8C%E6%98%AF%E5%A5%BD%E5%81%9A%E6%B3%95%E3%80%82">
+        <span class="k">D</span>
+        <span>把从 TERM 到 KILL 的每一步都写进日志</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="p1%0Ap3" data-explain="awk%20%E9%80%90%E8%A1%8C%E6%8C%89%E7%A9%BA%E7%99%BD%E5%88%87%E5%88%97%EF%BC%8C%242%20%E6%98%AF%E7%AC%AC%E4%BA%8C%E5%88%97%E3%80%82p1%20%E9%82%A3%E8%A1%8C%E7%AC%AC%E4%BA%8C%E5%88%97%E6%98%AF%20Z%EF%BC%8C%E6%89%93%E5%8D%B0%E7%AC%AC%E4%B8%80%E5%88%97%20p1%EF%BC%9Bp2%20%E6%98%AF%20S%20%E8%B7%B3%E8%BF%87%EF%BC%9Bp3%20%E6%98%AF%20Z%EF%BC%8C%E6%89%93%E5%8D%B0%20p3%E3%80%82%E7%9C%9F%E5%AE%9E%E6%8E%92%E6%9F%A5%E6%97%B6%E6%8A%8A%20ps%20-eo%20pid%2Cppid%2Cstat%2Ccomm%20%E7%9A%84%E8%BE%93%E5%87%BA%E6%8E%A5%E5%9C%A8%E5%90%8E%E9%9D%A2%EF%BC%8C%E5%B0%B1%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%88%97%E5%87%BA%E6%89%80%E6%9C%89%E5%83%B5%E5%B0%B8%E7%9A%84%20PID%20%E5%92%8C%E5%AE%83%E4%BB%AC%E7%9A%84%E7%88%B6%E8%BF%9B%E7%A8%8B%E5%8F%B7%E3%80%82%E6%B3%A8%E6%84%8F%20STAT%20%E5%8F%AF%E8%83%BD%E6%98%AF%20Z%20%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E5%B8%A6%E9%99%84%E5%8A%A0%E5%AD%97%E6%AF%8D%E7%9A%84%20Z%2B%EF%BC%8C%E7%94%A8%20%243%20~%20%2FZ%2F%20%E8%BF%99%E7%A7%8D%E5%8C%85%E5%90%AB%E5%8C%B9%E9%85%8D%E6%9B%B4%E7%A8%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把三行进程状态喂给 awk，屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>printf 'p1 Z sleep\np2 S sshd\np3 Z bash\n' | awk '$2 == &quot;Z&quot; {print $1}'
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只比较第二列是否正好等于 Z，第一列和第二行都不满足。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22fg%22%5D" data-explain="fg%20%252%20%E6%8A%8A%E4%BD%9C%E4%B8%9A%202%20%E6%8B%89%E5%9B%9E%E5%89%8D%E5%8F%B0%EF%BC%8C%E4%BD%A0%E4%BC%9A%E9%87%8D%E6%96%B0%E7%9C%8B%E5%88%B0%E5%AE%83%E7%9A%84%E8%BE%93%E5%87%BA%EF%BC%8C%E4%B9%9F%E8%83%BD%E7%94%A8%20Ctrl%2BC%20%E7%9B%B4%E6%8E%A5%E6%89%93%E6%96%AD%E5%AE%83%E3%80%82%E4%BD%9C%E4%B8%9A%E5%8F%B7%E5%85%88%E7%94%A8%20jobs%20%E6%9F%A5%EF%BC%8C%E5%88%AB%E7%8C%9C%EF%BC%9Ajobs%20%E7%9A%84%E8%BE%93%E5%87%BA%E9%87%8C%20%5B1%5D%20%E8%BF%99%E7%A7%8D%E6%96%B9%E6%8B%AC%E5%8F%B7%E9%87%8C%E7%9A%84%E5%B0%B1%E6%98%AF%E4%BD%9C%E4%B8%9A%E5%8F%B7%EF%BC%8CRunning%20%E5%92%8C%20Stopped%20%E6%98%AF%E5%AE%83%E7%9A%84%E7%8A%B6%E6%80%81%E3%80%82%E4%B8%8D%E5%B8%A6%E5%8F%82%E6%95%B0%E7%9A%84%20fg%20%E4%BC%9A%E6%8B%89%E5%9B%9E%E3%80%8C%E5%BD%93%E5%89%8D%E4%BD%9C%E4%B8%9A%E3%80%8D%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E6%9C%80%E8%BF%91%E8%A2%AB%E6%8C%82%E8%B5%B7%E6%88%96%E6%94%BE%E5%88%B0%E5%90%8E%E5%8F%B0%E7%9A%84%E9%82%A3%E4%B8%80%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">作业 2 在后台跑着，想把它拉回前台，把命令补完整。</div>
+  <pre class="ex-code"><code>jobs
+____ %2
+</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>fg 是 foreground（前台），bg 是 background（后台）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="kill%20%E5%8F%AA%E6%8E%A5%E5%8F%97%20PID%20%E5%92%8C%20%25%E4%BD%9C%E4%B8%9A%E5%8F%B7%E4%B8%A4%E7%A7%8D%E7%9B%AE%E6%A0%87%EF%BC%8C%E4%B8%8D%E6%8E%A5%E5%8F%97%E6%96%87%E4%BB%B6%E5%90%8D%E6%88%96%E8%BF%9B%E7%A8%8B%E5%90%8D%EF%BC%8C%E6%89%80%E4%BB%A5%20consume.sh%20%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E6%9F%A5%E6%97%A0%E6%AD%A4%20ID%20%E7%9A%84%E5%8F%82%E6%95%B0%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%A5%20arguments%20must%20be%20process%20or%20job%20IDs%E3%80%82%E8%A6%81%E6%8C%89%E5%90%8D%E5%AD%97%E5%85%88%E6%89%BE%20PID%EF%BC%9Apgrep%20-a%20-f%20consume.sh%20%E4%BC%9A%E5%88%97%E5%87%BA%20PID%20%E5%92%8C%E5%AE%8C%E6%95%B4%E5%91%BD%E4%BB%A4%E8%A1%8C%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%98%AF%E8%A6%81%E5%81%9C%E7%9A%84%E9%82%A3%E4%B8%AA%E4%B9%8B%E5%90%8E%20kill%20-TERM%20%E9%82%A3%E4%B8%AA%20PID%E3%80%82%E9%A1%BA%E5%B8%A6%E4%B8%80%E6%8F%90%EF%BC%8C%E5%8D%B3%E4%BE%BF%E5%8F%82%E6%95%B0%E8%83%BD%E6%8E%A5%E5%8F%97%E5%90%8D%E5%AD%97%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%AF%A5%E4%B8%80%E4%B8%8A%E6%9D%A5%E5%B0%B1%E7%94%A8%20-9%EF%BC%9A%E5%85%88%20TERM%20%E6%89%8D%E6%9C%89%E6%9C%BA%E4%BC%9A%E8%AE%A9%E5%AE%83%E8%87%AA%E5%B7%B1%E6%94%B6%E5%B0%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想结束失控的 consume.sh，执行后终端报 arguments must be process or job IDs。怎么改？</div>
+  <pre class="ex-code"><code>kill -9 consume.sh
+</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>pgrep -a -f consume.sh
+kill -TERM 3418
+</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在一个自己启动的死循环进程上，用 ps 和 top 找出占用 CPU 最高的那个 PID，用 SIGTERM 请它退出，并用收尾记录、返回码和 ps 输出三样证据证明它真的已经不在了；再对比一次 SIGKILL，看清「拿不到收尾机会」是什么样子。</h2></div>
+  <p class="prose"><b>准备：</b>一台自己的实验机（本地虚拟机或明确授权的靶场），普通用户身份、sudo 可用；确认装了 procps-ng（Kali、Ubuntu、Debian 默认满足，ps 和 top 都来自它）；新建目录 ~/x07 用来放脚本；全程只操作你自己启动的进程，绝不对 PID 1、sshd 或别人正在用的 shell 动手。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>在 ~/x07 下写 consume.sh：先用 trap 把「收到 TERM 时写一行带时间的收尾记录到 /tmp/x07-clean.txt 再退出」登记好，再用 while :; do :; done 空转；chmod +x 之后放到后台跑起来，把它的 PID 记进变量。</li><li>用 nproc 记住这台机器几核，再分别用 ps -eo pid,pcpu,args --sort=-pcpu | head -n 5 和 top -b -n 1 确认：最吃 CPU 的就是你刚起的 consume.sh，%CPU 接近 100（多核机器上是接近把一个核跑满）。</li><li>用 kill -TERM 结束那个 PID，sleep 2 之后依次验证三件事：ps -p PID 只剩表头、kill -0 PID 返回非 0、/tmp/x07-clean.txt 里出现了收尾记录。</li><li>重新起一次 consume.sh，这次直接发 kill -9，重复验证 ps 与 kill -0，但不要期待收尾记录：对比 /tmp/x07-clean.txt 的修改时间，理解 KILL 没有收尾机会。</li><li>最后用 top -b -n 1 | head -n 5 看 %Cpu(s) 的 id 是否回到 90 以上、load average 三个数是否在往回走，确认 CPU 被还给了系统。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>终止之后执行 ps -p &quot;$HOG&quot; -o pid,stat,comm，输出里只剩一行表头 PID STAT COMMAND，没有任何数据行</span></li><li><input type="checkbox"><span>kill -0 &quot;$HOG&quot; 2&gt;/dev/null 的退出码 echo $? 是 1（非 0），说明这个 PID 已经不存在；注意判断只对自己启动的进程可靠，别人的进程返回非 0 也可能只是权限不够</span></li><li><input type="checkbox"><span>/tmp/x07-clean.txt 里有一行「收到 TERM 正在收尾 时:分:秒」，时间和执行 kill 的时刻对得上，证明进程收到 TERM 后确实跑过收尾逻辑</span></li><li><input type="checkbox"><span>第二次用 kill -9 的那一轮，ps 和 kill -0 同样显示它已经不在了，但 ls -l /tmp/x07-clean.txt 的修改时间没有变化，说明 KILL 没给它收尾的机会</span></li><li><input type="checkbox"><span>top -b -n 1 | head -n 5 里 %Cpu(s) 的 id 回到 90 以上，load average 的 1 分钟值在几分钟内明显下降，说明被占的 CPU 还回来了</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/x07 &amp;&amp; cd ~/x07
+cat &gt; consume.sh &lt;&lt;'EOF'
+#!/bin/bash
+trap 'echo &quot;收到 TERM 正在收尾 $(date +%T)&quot; &gt; /tmp/x07-clean.txt; exit 0' TERM
+echo &quot;空转进程 PID $$&quot;
+while :; do :; done
+EOF
+chmod +x consume.sh
+./consume.sh &amp;
+HOG=$!
+nproc
+ps -eo pid,pcpu,args --sort=-pcpu | head -n 5
+top -b -n 1 | head -n 8
+kill -TERM &quot;$HOG&quot;
+sleep 2
+ps -p &quot;$HOG&quot; -o pid,stat,comm
+kill -0 &quot;$HOG&quot; 2&gt;/dev/null; echo &quot;kill -0 退出码 $?&quot;
+cat /tmp/x07-clean.txt
+</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>kill -TERM 之后进程还在，先 sleep 2 再查，别立刻上 -9：卡在磁盘 I/O 的进程本来就要等一会儿才处理信号。查之前确认 ps -p 输出里的 COMMAND 还是 consume.sh，否则那个 PID 可能已经被别的进程复用。如果 ./consume.sh &amp; 之后终端停不下来，检查是不是把 echo 写进了循环。这个实验只能对你自己的实验机做，不要对 PID 1、sshd、或不是你启动的进程动手。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>cpu-hunter.sh：找出最吃 CPU 的进程，先礼后兵地结束它</h2></div>
+  <p class="brief">把这一课手工做的流程写成脚本：自动挑出 CPU 占用最高的进程，排除系统关键进程和脚本自己，默认只报告不动手；加 --yes 确认后先发 SIGTERM、最多等 5 秒，仍然不退才升级到 SIGKILL，每一步都写日志，并用退出码说明结果。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>用 ps -eo pid,pcpu,args --sort=-pcpu --no-headers 取第一行，拿到目标 PID、CPU 百分比和完整命令行</li><li>排除 PID 小于等于 2 的进程、脚本自己 $$，以及命令行里带 systemd、/sbin/init、sshd、Xorg 的系统进程，命中就写日志并以退出码 2 退出</li><li>默认只报告不发信号，只有带 --yes 参数才真的动手，符合「先确认再改」的原则</li><li>先 kill -TERM，最多等 5 秒（每 0.5 秒检查一次 /proc/PID 还在不在），仍然在才 kill -KILL</li><li>每一步都追加进 /tmp/x07-hunter.log，并给出退出码：0 成功结束、1 目标不存在、2 被拒绝、3 连 KILL 都没结束</li><li>只能在你自己拥有权限的实验机上运行，脚本里必须明确拒绝对系统关键进程动手</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>写一个 log() 函数，把时间戳和消息一起追加到 /tmp/x07-hunter.log，后面所有动作都通过它留痕</li><li>用 read -r PID CPU ARGS &lt;&lt;&lt; &quot;$(ps ... | head -n 1)&quot; 一行拿到三个字段，先判断 PID 是否为空，为空就写日志并退出 1</li><li>用 case &quot;$ARGS&quot; in 做系统进程拦截，再用 [ &quot;$PID&quot; -le 2 ] 和 [ &quot;$PID&quot; -eq &quot;$$&quot; ] 挡住 PID 1、2 和脚本自己</li><li>用 [ -d /proc/$PID ] 判断进程是否存在；先发 TERM，循环最多 10 次、每次 sleep 0.5 秒，还在就发 KILL，两次动作都写日志</li><li>不带 --yes 先预演一次确认目标选对了，再在 consume.sh 上带 --yes 真跑，最后用 ps -p 与 kill -0 核对结果</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/bash
+# cpu-hunter.sh 找出最吃 CPU 的进程 先礼后兵地结束它
+# 只在你自己拥有权限的实验机上使用
+LOG=/tmp/x07-hunter.log
+log() { echo &quot;$(date '+%F %T') $1&quot; &gt;&gt; &quot;$LOG&quot;; }
+
+# 1 取 CPU 最高的那一行 跳过表头
+____
+
+# 2 白名单与自我保护
+____
+
+# 3 目标不存在就直接收工
+____
+
+# 4 没有 --yes 就只报告不动手
+____
+
+# 5 先发 TERM 最多等 5 秒
+____
+
+# 6 还在才升级到 KILL 最后给退出码
+____
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/bash
+# cpu-hunter.sh 找出最吃 CPU 的进程 先礼后兵地结束它
+# 只在你自己拥有权限的实验机上使用
+LOG=/tmp/x07-hunter.log
+log() { echo &quot;$(date '+%F %T') $1&quot; &gt;&gt; &quot;$LOG&quot;; }
+
+# 1 取 CPU 最高的那一行 跳过表头
+read -r PID CPU ARGS &lt;&lt;&lt; &quot;$(ps -eo pid,pcpu,args --sort=-pcpu --no-headers 2&gt;/dev/null | head -n 1)&quot;
+if [ -z &quot;$PID&quot; ]; then
+    log &quot;没有取到任何进程&quot;
+    exit 1
+fi
+log &quot;候选目标 PID=$PID CPU=$CPU 命令=$ARGS&quot;
+
+# 2 白名单与自我保护
+case &quot;$ARGS&quot; in
+    *systemd*|*&quot;/sbin/init&quot;*|*sshd*|*Xorg*)
+        log &quot;拒绝处理系统关键进程 $ARGS&quot;
+        exit 2
+        ;;
+esac
+if [ &quot;$PID&quot; -le 2 ] || [ &quot;$PID&quot; -eq &quot;$$&quot; ]; then
+    log &quot;拒绝处理 PID $PID&quot;
+    exit 2
+fi
+
+# 3 目标不存在就直接收工
+if [ ! -d &quot;/proc/$PID&quot; ]; then
+    log &quot;目标 $PID 已经不存在&quot;
+    exit 1
+fi
+
+# 4 没有 --yes 就只报告不动手
+if [ &quot;$1&quot; != &quot;--yes&quot; ]; then
+    echo &quot;预演 目标 PID=$PID CPU=$CPU 命令=$ARGS&quot;
+    echo &quot;确认无误后执行 $0 --yes&quot;
+    exit 0
+fi
+
+# 5 先发 TERM 最多等 5 秒
+kill -TERM &quot;$PID&quot; 2&gt;/dev/null &amp;&amp; log &quot;已发送 SIGTERM 给 $PID&quot;
+for _ in $(seq 1 10); do
+    [ -d &quot;/proc/$PID&quot; ] || break
+    sleep 0.5
+done
+
+# 6 还在才升级到 KILL 最后给退出码
+if [ -d &quot;/proc/$PID&quot; ]; then
+    kill -KILL &quot;$PID&quot; 2&gt;/dev/null &amp;&amp; log &quot;SIGTERM 无效 已升级 SIGKILL 给 $PID&quot;
+    sleep 0.5
+fi
+if [ -d &quot;/proc/$PID&quot; ]; then
+    log &quot;失败 $PID 仍未退出&quot;
+    exit 3
+fi
+log &quot;完成 $PID 已退出&quot;
+echo &quot;已结束 PID=$PID&quot;
+exit 0
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>不带 --yes 跑一次：日志里出现预演记录，屏幕和日志都没有「已发送 SIGTERM」，consume.sh 的 PID 用 ps -p 还能查到（它丝毫未动）</span></li><li><input type="checkbox"><span>带 --yes 在 consume.sh 上跑一次：脚本打印「已结束 PID=...」，echo $? 是 0，随后 ps -p 那个 PID 只剩表头</span></li><li><input type="checkbox"><span>让它去碰 sshd 或 PID 1 时走拒绝分支，退出码 2，日志里有拒绝原因，目标进程完全没受影响</span></li><li><input type="checkbox"><span>把 /tmp/x07-hunter.log 从头读到尾，能看清「候选目标 → 发了什么信号 → 等了多久 → 最终结论」这条完整时间线</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把等待时间做成参数：--timeout 秒，默认 5 秒，并把实际等待秒数写进日志</li><li>支持一次处理 CPU 最高的 N 个进程（N 由参数给），但每一个都要单独确认，避免一口气清场</li><li>把 find_target 和 graceful_kill 抽成两个函数，再用 --sort=-%mem 复用同一套流程去排查内存占用</li><li>把结果改成 JSON 输出，方便以后接到监控脚本里用 jq 读</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 37 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X06.html">← 第 6 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X08.html">第 8 课：systemd 服务管理 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

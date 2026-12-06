@@ -1,0 +1,1064 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>systemd 服务管理 · Linux · 璃月实验室</title>
+<meta name="description" content="认清 unit 的类型与位置，用 systemctl 起停与开机自启，从 active/failed 读出结论，用 journalctl 找到原因，最后把自己写的脚本变成一个开机自启、崩了会自动重启的服务。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X08" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 8 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>systemd 服务管理</h1>
+    <p class="tagline">认清 unit 的类型与位置，用 systemctl 起停与开机自启，从 active/failed 读出结论，用 journalctl 找到原因，最后把自己写的脚本变成一个开机自启、崩了会自动重启的服务。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：heartbeat：把一段心跳脚本做成可托管的服务</span>
+      <span class="pill">X07 已完成：会写 bash 脚本、给它 chmod +x、会用重定向把输出写进日志文件</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说出 service、timer、socket、target 这几类 unit 各管什么，知道 unit 文件放在哪、同名时谁优先</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 systemctl 的 start/stop/restart/reload/enable/disable/mask 管服务，并说清 enable 与 start 的区别</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能读懂 systemctl status 的 Loaded 行与 Active 行，区分 active (running)、active (exited)、inactive (dead)、failed</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用 journalctl -u 按服务、按时间、按优先级查日志，并解释 -p err 为什么看不到脚本的 echo</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能自己写一个 .service 文件，用 Restart=on-failure 实现崩溃自动重启，用 WantedBy 实现开机自启</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>unit 是什么：类型谱系与文件位置</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>查 unit 文件的清单、路径与内容</span></div>
+    <pre class="code"><code>systemctl list-unit-files --type=service --no-pager | head -n 4
+systemctl show -p FragmentPath ssh.service
+systemctl cat cron.service | head -n 8</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>UNIT FILE            STATE    VENDOR PRESET
+cron.service         enabled  enabled
+dbus.service         static   -
+e2scrub_reap.service disabled enabled
+FragmentPath=/lib/systemd/system/ssh.service
+# /lib/systemd/system/cron.service
+[Unit]
+Description=Regular background program processing daemon
+Documentation=man:cron(8)
+After=remote-fs.target nss-user-lookup.target
+
+[Service]
+EnvironmentFile=-/etc/default/cron</code></div>
+  </div></div>
+  
+  <p class="prose">systemd 是现在绝大多数 Linux 发行版的 1 号进程（PID 1），也就是内核启动后第一个跑起来的程序。人话：整台机器的总管家，负责按顺序把该起的东西都拉起来，并且一直盯着它们。Debian、Ubuntu、CentOS、RHEL、Fedora、Arch、openSUSE 用的都是它；老系统用的是 SysV init 加一堆 /etc/init.d 脚本。用 ps -p 1 -o comm= 看一眼就能确认自己这台机器是谁在当家，正常输出是 systemd。</p>
+    <p class="prose">unit（单元）是 systemd 认识的配置单位，本质就是一个纯文本文件。人话：一张写给总管家的说明卡，上面写着“这东西叫什么、怎么启动、依赖谁、挂了怎么办”。文件名后缀决定这张卡的种类，比如 hello.service 是服务，backup.timer 是定时器。</p>
+    <p class="prose">常见的几类 unit：.service 是后台常驻或一次性的程序，用得最多；.socket 是套接字，有人连这个端口时才把对应服务拉起来（按需启动）；.timer 是定时器，可以替代 cron；.target 是一组 unit 的集合，multi-user.target 大致等于旧的“运行级别 3”，也就是多用户命令行模式，graphical.target 是带图形界面的那一级；.mount 和 .automount 管挂载点；.path 监视某个路径出现文件就触发；.slice 用来给一组进程做资源分组。日常 90% 的时间你只跟 .service 打交道。</p>
+    <p class="prose">unit 文件放在三个地方，按优先级从高到低是：/etc/systemd/system/ 是管理员自己写的，优先级最高；/run/systemd/system/ 是运行时临时生成的，重启就没了；/usr/lib/systemd/system/ 是发行版软件包自带的（Debian 系习惯写成 /lib/systemd/system/，在使用了 merged-/usr 的系统上 /lib 本身就是 /usr/lib 的软链接，所以两处是同一批文件）。同名 unit 同时存在于 /etc 和 /usr/lib 时，生效的是 /etc 里那份，这就是“改配置不要改发行版原文件，自己在 /etc 里覆盖一份”的由来。</p>
+    <p class="prose">想知道某个 unit 的实际文件在哪，用 systemctl show -p FragmentPath &lt;unit&gt;；想看全文用 systemctl cat &lt;unit&gt;，它会把文件路径连内容一起打出来，比自己去猜目录快得多。</p>
+    <p class="prose">最后分清两个容易混的命令：systemctl list-units 列的是“已经加载进内存、systemd 正在管”的 unit，带 ACTIVE 和 SUB 运行状态；systemctl list-unit-files 列的是“磁盘上有哪些 unit 文件”，带 enabled / disabled / static / masked 这种开机自启状态。一个 unit 可能文件存在但根本没加载，反过来内存里的东西也可能来自别处的生成逻辑。</p>
+    <p class="prose">所有练习都只在自己的实验机（虚拟机、云主机、自己开的 WSL2）或明确授权的靶场里做。改 unit 文件、enable/disable 服务都要 root 权限，动错了地方可能让机器起不来。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>systemd 是 PID 1，unit 是它认识的配置文件，后缀决定类型</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>.service 服务、.timer 定时器、.socket 按需启动、.target 一组 unit 的集合</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>unit 文件优先级 /etc/systemd/system &gt; /run/systemd/system &gt; /usr/lib/systemd/system</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>systemctl show -p FragmentPath 查实际文件路径，systemctl cat 看全文</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>list-units 看内存里在跑的，list-unit-files 看磁盘上的文件和自启状态</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="FragmentPath%3D%2Flib%2Fsystemd%2Fsystem%2Fssh.service" data-explain="systemctl%20show%20%E7%9A%84%E5%B1%9E%E6%80%A7%E5%88%97%E8%A1%A8%E5%BE%88%E9%95%BF%EF%BC%8C%E7%94%A8%20-p%20%E5%8F%AA%E6%8C%91%E8%87%AA%E5%B7%B1%E8%A6%81%E7%9A%84%E9%82%A3%E4%B8%80%E6%9D%A1%E3%80%82FragmentPath%20%E7%9A%84%E5%90%AB%E4%B9%89%E5%B0%B1%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%AA%20unit%20%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E8%90%BD%E5%9C%A8%E5%93%AA%E2%80%9D%E3%80%82Debian%2FUbuntu%20%E4%B8%8A%E5%8F%91%E8%A1%8C%E7%89%88%E8%87%AA%E5%B8%A6%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%9C%A8%20%2Flib%2Fsystemd%2Fsystem%2F%EF%BC%88%E7%AD%89%E4%BA%8E%20%2Fusr%2Flib%2Fsystemd%2Fsystem%2F%EF%BC%8Cmerged-%2Fusr%20%E7%B3%BB%E7%BB%9F%E4%B8%8A%E4%B8%A4%E4%B8%AA%E8%B7%AF%E5%BE%84%E6%98%AF%E5%90%8C%E4%B8%80%E6%89%B9%E6%96%87%E4%BB%B6%EF%BC%89%EF%BC%8C%E4%BD%A0%E8%87%AA%E5%B7%B1%E5%86%99%E7%9A%84%E6%94%BE%20%2Fetc%2Fsystemd%2Fsystem%2F%E3%80%82%E6%8B%BF%E5%88%B0%E8%BF%99%E4%B8%AA%E8%B7%AF%E5%BE%84%E5%B0%B1%E8%83%BD%E7%9B%B4%E6%8E%A5%20cat%20%E7%9C%8B%E5%86%85%E5%AE%B9%EF%BC%8C%E4%B8%8D%E7%94%A8%E9%9D%A0%E7%8C%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想知道 ssh 服务的 unit 文件到底在磁盘哪个路径上，下面这条命令会打印出什么？</div>
+  <pre class="ex-code"><code>systemctl show -p FragmentPath ssh.service</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>show 把 unit 的属性一条条列出来，-p 只保留你点名的那个属性名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="FragmentPath%3D%2Fetc%2Fsystemd%2Fsystem%2Fssh.service" data-explain="%E4%B8%A4%E4%B8%AA%E6%96%87%E4%BB%B6%E9%83%BD%E5%AD%98%E5%9C%A8%E6%97%B6%EF%BC%8C%E7%94%9F%E6%95%88%E7%9A%84%E6%98%AF%20%2Fetc%2Fsystemd%2Fsystem%2F%20%E9%87%8C%E9%82%A3%E4%BB%BD%EF%BC%8CFragmentPath%20%E5%B0%B1%E6%8C%87%E5%90%91%E5%AE%83%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E7%BB%99%E4%BA%86%E4%BD%A0%E4%B8%80%E4%B8%AA%E6%AD%A3%E8%A7%84%E7%9A%84%E6%94%B9%E9%85%8D%E7%BD%AE%E5%8A%9E%E6%B3%95%EF%BC%9A%E4%B8%8D%E7%A2%B0%E8%BD%AF%E4%BB%B6%E5%8C%85%E8%87%AA%E5%B8%A6%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%88%E5%8D%87%E7%BA%A7%E6%97%B6%E4%BC%9A%E8%A2%AB%E8%A6%86%E7%9B%96%EF%BC%89%EF%BC%8C%E8%87%AA%E5%B7%B1%E5%9C%A8%20%2Fetc%2Fsystemd%2Fsystem%2F%20%E9%87%8C%E6%94%BE%E4%B8%80%E4%BB%BD%E5%90%8C%E5%90%8D%E7%9A%84%E8%A6%86%E7%9B%96%E5%AE%83%E3%80%82%E6%83%B3%E7%9C%8B%E6%B8%85%E5%88%B0%E5%BA%95%E6%8B%BC%E4%BA%86%E5%93%AA%E4%BA%9B%E7%89%87%E6%AE%B5%EF%BC%8C%E7%94%A8%20systemctl%20cat%EF%BC%8C%E5%AE%83%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E5%90%8C%E5%90%8D%E5%8D%95%E5%85%83%E9%83%BD%E5%88%97%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个 ssh.service 在 /etc/systemd/system/ 和 /lib/systemd/system/ 下各有一份时，systemd 实际用的是哪一个？</div>
+  <pre class="ex-code"><code>ls /etc/systemd/system/ssh.service /lib/systemd/system/ssh.service
+systemctl show -p FragmentPath ssh.service</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>优先级顺序是 /etc &gt; /run &gt; /usr/lib（/lib 是 /usr/lib 的软链接位置）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E5%9B%9B%E7%B1%BB%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%A7%A6%E5%8F%91%E6%96%B9%E5%BC%8F%EF%BC%9A.service%20%E8%A2%AB%20systemctl%20%E6%88%96%E4%BE%9D%E8%B5%96%E5%85%B3%E7%B3%BB%E5%90%AF%E5%8A%A8%EF%BC%8C.timer%20%E8%A2%AB%E6%97%B6%E9%97%B4%E8%A7%A6%E5%8F%91%EF%BC%8C.socket%20%E8%A2%AB%E8%BF%9E%E6%8E%A5%E8%A7%A6%E5%8F%91%EF%BC%8C.path%20%E8%A2%AB%E6%96%87%E4%BB%B6%E5%87%BA%E7%8E%B0%E8%A7%A6%E5%8F%91%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E4%BB%BB%E5%8A%A1%E5%BE%80%E5%BE%80%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%9Abackup.timer%20%E5%AE%9A%E6%97%B6%E9%97%B4%EF%BC%8Cbackup.service%20%E5%B9%B2%E6%B4%BB%EF%BC%8Cenable%20%E7%9A%84%E6%97%B6%E5%80%99%E8%A6%81%20enable%20%E9%82%A3%E4%B8%AA%20timer%EF%BC%8C%E5%85%89%E5%86%99%20service%20%E4%B8%8D%E4%BC%9A%E5%AE%9A%E6%97%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件名以哪个后缀结尾的 unit 表示“定时器”，也就是到点自动触发别的 unit？</div>
+  <pre class="ex-code"><code>ls /etc/systemd/system/</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A.timer%20%E6%98%AF%20systemd%20%E7%9A%84%E5%AE%9A%E6%97%B6%E5%99%A8%EF%BC%8C%E9%85%8D%E4%B8%80%E4%B8%AA%E5%90%8C%E5%90%8D%E7%9A%84%20.service%EF%BC%8C%E5%88%B0%E7%82%B9%E5%B0%B1%E8%A7%A6%E5%8F%91%E9%82%A3%E4%B8%AA%E6%9C%8D%E5%8A%A1%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%9B%BF%E4%BB%A3%20cron%E3%80%82">
+        <span class="k">A</span>
+        <span>.timer</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82.service%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E6%9C%AC%E8%BA%AB%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%A2%AB%E5%90%AF%E5%8A%A8%E7%9A%84%E9%82%A3%E4%B8%AA%E7%A8%8B%E5%BA%8F%EF%BC%9B%E5%AE%9A%E6%97%B6%E5%99%A8%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E7%8B%AC%E7%AB%8B%E7%9A%84%20unit%20%E6%96%87%E4%BB%B6%EF%BC%8C%E9%9D%A0%E6%97%B6%E9%97%B4%E8%A7%84%E5%88%99%E5%8E%BB%E6%8B%89%E8%B5%B7%E5%AE%83%E3%80%82">
+        <span class="k">B</span>
+        <span>.service</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82.target%20%E6%98%AF%E4%B8%80%E7%BB%84%20unit%20%E7%9A%84%E9%9B%86%E5%90%88%EF%BC%8C%E9%9D%A0%E2%80%9C%E8%BF%9B%E5%85%A5%E6%9F%90%E4%B8%AA%E6%A8%A1%E5%BC%8F%E2%80%9D%E6%9D%A5%E6%88%90%E7%BB%84%E6%8B%89%E8%B5%B7%EF%BC%8C%E5%AE%83%E4%B8%8D%E8%AE%A4%E8%AF%86%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">C</span>
+        <span>.target</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82.socket%20%E6%98%AF%E5%A5%97%E6%8E%A5%E5%AD%97%EF%BC%8C%E8%A7%A6%E5%8F%91%E6%9D%A1%E4%BB%B6%E6%98%AF%E2%80%9C%E6%9C%89%E4%BA%BA%E8%BF%9E%E8%BF%99%E4%B8%AA%E7%AB%AF%E5%8F%A3%E6%88%96%E5%BE%80%E8%BF%99%E4%B8%AA%E5%A5%97%E6%8E%A5%E5%AD%97%E5%86%99%E6%95%B0%E6%8D%AE%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>.socket</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22UnitFileState%22%5D" data-explain="systemctl%20show%20-p%20UnitFileState%20ssh.service%20%E4%BC%9A%E8%BE%93%E5%87%BA%20UnitFileState%3Denabled%E3%80%82%E5%AE%83%E8%B7%9F%20systemctl%20is-enabled%20ssh.service%20%E5%BE%97%E5%88%B0%E7%9A%84%E4%BF%A1%E6%81%AF%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%9C%A8%E8%BE%93%E5%87%BA%E5%BD%A2%E6%80%81%EF%BC%9Ashow%20%E7%BB%99%E4%BD%A0%20name%3Dvalue%20%E4%B8%80%E8%A1%8C%EF%BC%8C%E9%80%82%E5%90%88%E6%8B%BC%E5%88%B0%E8%84%9A%E6%9C%AC%E9%87%8C%E6%88%96%E5%92%8C%E5%88%AB%E7%9A%84%E5%B1%9E%E6%80%A7%E4%B8%80%E8%B5%B7%E7%9C%8B%EF%BC%9Bis-enabled%20%E5%8F%AA%E6%89%93%E4%B8%80%E4%B8%AA%E5%8D%95%E8%AF%8D%EF%BC%8C%E5%90%8C%E6%97%B6%E7%94%A8%E8%BF%94%E5%9B%9E%E7%A0%81%E8%A1%A8%E8%BE%BE%E6%88%90%E4%B8%8D%E6%88%90%E7%AB%8B%E3%80%82static%20%E8%A1%A8%E7%A4%BA%E8%BF%99%E4%B8%AA%20unit%20%E6%B2%A1%E6%9C%89%20%5BInstall%5D%20%E6%AE%B5%E3%80%81%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E8%AF%A5%E8%A2%AB%20enable%EF%BC%8C%E7%94%B1%E5%88%AB%E7%9A%84%20unit%20%E4%BE%9D%E8%B5%96%E7%9D%80%E5%B8%A6%E8%B5%B7%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想查某个 unit 的“开机自启状态”（值是 enabled、disabled、static、masked 之一），横线处该填哪个属性名？</div>
+  <pre class="ex-code"><code>systemctl show -p ____ ssh.service</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>不是 is-enabled 那个命令，这里问的是 show 的一个属性名，名字里带 UnitFile。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="systemd%20%E5%9C%A8%E5%90%AF%E5%8A%A8%E6%97%B6%E6%8A%8A%E7%A3%81%E7%9B%98%E4%B8%8A%E7%9A%84%20unit%20%E6%96%87%E4%BB%B6%E8%AF%BB%E8%BF%9B%E5%86%85%E5%AD%98%EF%BC%8C%E4%B9%8B%E5%90%8E%E5%B9%B2%E6%B4%BB%E9%83%BD%E7%9C%8B%E5%86%85%E5%AD%98%E9%87%8C%E9%82%A3%E4%B8%80%E4%BB%BD%E3%80%82%E4%BD%A0%E6%96%B0%E6%89%94%E8%BF%9B%E5%8E%BB%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E5%AE%83%E5%B9%B6%E4%B8%8D%E7%9F%A5%E9%81%93%EF%BC%8C%E6%89%80%E4%BB%A5%20start%20%E6%8A%A5%E6%89%BE%E4%B8%8D%E5%88%B0%EF%BC%88%E6%9C%89%E6%97%B6%E6%8A%A5%20not%20found%EF%BC%8C%E6%9C%89%E6%97%B6%E9%A1%BA%E5%B8%A6%E6%8F%90%E7%A4%BA%E8%AE%A9%E4%BD%A0%E8%B7%91%20daemon-reload%EF%BC%89%E3%80%82daemon-reload%20%E5%B0%B1%E6%98%AF%E8%AE%A9%E5%AE%83%E9%87%8D%E6%96%B0%E6%89%AB%E4%B8%80%E9%81%8D%E6%89%80%E6%9C%89%20unit%20%E7%9B%AE%E5%BD%95%E3%80%81%E6%8A%8A%E5%86%85%E5%AE%B9%E9%87%8D%E8%AF%BB%E8%BF%9B%E5%86%85%E5%AD%98%E3%80%82%E8%A7%84%E7%9F%A9%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E6%96%B0%E5%BB%BA%E6%88%96%E4%BF%AE%E6%94%B9%E4%BB%BB%E4%BD%95%20unit%20%E6%96%87%E4%BB%B6%E4%B9%8B%E5%90%8E%EF%BC%8C%E9%83%BD%E8%A6%81%20daemon-reload%20%E5%86%8D%20restart%E3%80%82%E5%AE%83%E5%8F%AA%E9%87%8D%E8%AF%BB%E9%85%8D%E7%BD%AE%EF%BC%8C%E4%B8%8D%E4%BC%9A%E9%87%8D%E5%90%AF%E6%AD%A3%E5%9C%A8%E8%B7%91%E7%9A%84%E6%9C%8D%E5%8A%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%89%93%E6%96%AD%E4%B8%9A%E5%8A%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把新写的 myapp.service 拷进 /etc/systemd/system/ 后，直接 systemctl start 却报 Unit myapp.service not found，怎么改？</div>
+  <pre class="ex-code"><code>sudo cp myapp.service /etc/systemd/system/
+sudo systemctl start myapp.service</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo cp myapp.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start myapp.service</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="target%20%E5%8F%AF%E4%BB%A5%E7%90%86%E8%A7%A3%E6%88%90%E2%80%9C%E9%98%B6%E6%AE%B5%E2%80%9D%E3%80%82%E5%BC%80%E6%9C%BA%E8%BF%87%E7%A8%8B%E5%B0%B1%E6%98%AF%E4%B8%80%E7%BA%A7%E4%B8%80%E7%BA%A7%E8%BF%9B%E5%85%A5%E4%B8%8D%E5%90%8C%20target%EF%BC%9Abasic.target%20%E8%B5%B7%E6%9D%A5%E5%9F%BA%E7%A1%80%E6%9C%8D%E5%8A%A1%EF%BC%8Cmulti-user.target%20%E8%B5%B7%E6%9D%A5%E7%BD%91%E7%BB%9C%E5%92%8C%E5%A4%9A%E7%94%A8%E6%88%B7%E6%9C%8D%E5%8A%A1%EF%BC%88%E6%97%A7%E8%BF%90%E8%A1%8C%E7%BA%A7%E5%88%AB%203%EF%BC%89%EF%BC%8Cgraphical.target%20%E5%86%8D%E8%B5%B7%E5%9B%BE%E5%BD%A2%E7%95%8C%E9%9D%A2%EF%BC%88%E6%97%A7%E8%BF%90%E8%A1%8C%E7%BA%A7%E5%88%AB%205%EF%BC%89%E3%80%82%E4%BD%A0%E5%86%99%20unit%20%E6%97%B6%20%5BInstall%5D%20%E6%AE%B5%E9%87%8C%E7%9A%84%20WantedBy%3Dmulti-user.target%EF%BC%8C%E6%84%8F%E6%80%9D%E5%B0%B1%E6%98%AF%E2%80%9C%E8%BF%9B%E5%85%A5%E5%A4%9A%E7%94%A8%E6%88%B7%E9%98%B6%E6%AE%B5%E6%97%B6%E6%8A%8A%E6%88%91%E4%B9%9F%E6%8B%89%E8%B5%B7%E6%9D%A5%E2%80%9D%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E7%9A%84%E6%8C%82%E8%BD%BD%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">multi-user.target 相当于旧 SysV 体系里的什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Amulti-user.target%20%E8%A1%A8%E7%A4%BA%E7%B3%BB%E7%BB%9F%E8%BF%9B%E5%88%B0%E5%A4%9A%E7%94%A8%E6%88%B7%E3%80%81%E8%81%94%E7%BD%91%E3%80%81%E4%BD%86%E6%B2%A1%E6%9C%89%E5%9B%BE%E5%BD%A2%E7%95%8C%E9%9D%A2%E7%9A%84%E7%8A%B6%E6%80%81%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E6%97%A7%E8%BF%90%E8%A1%8C%E7%BA%A7%E5%88%AB%203%E3%80%82">
+        <span class="k">A</span>
+        <span>运行级别 3，也就是多用户命令行模式</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%B3%E6%9C%BA%E5%AF%B9%E5%BA%94%E7%9A%84%E6%98%AF%20poweroff.target%EF%BC%88%E7%9B%B8%E5%BD%93%E4%BA%8E%E8%BF%90%E8%A1%8C%E7%BA%A7%E5%88%AB%200%EF%BC%89%EF%BC%8C%E9%87%8D%E5%90%AF%E5%AF%B9%E5%BA%94%20reboot.target%E3%80%82">
+        <span class="k">B</span>
+        <span>运行级别 0，也就是关机</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82target%20%E4%B8%8D%E6%98%AF%E6%9C%8D%E5%8A%A1%EF%BC%8C%E8%87%AA%E5%B7%B1%E4%B8%8D%E5%81%9A%E4%B8%9A%E5%8A%A1%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E6%8A%8A%E4%B8%80%E5%A0%86%20unit%20%E8%81%9A%E5%9C%A8%E4%B8%80%E8%B5%B7%E8%A1%A8%E8%BE%BE%E2%80%9C%E7%B3%BB%E7%BB%9F%E8%BF%9B%E5%85%A5%E4%BA%86%E6%9F%90%E4%B8%AA%E9%98%B6%E6%AE%B5%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>一个普通的后台服务</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%9A%E6%97%B6%E5%99%A8%E6%98%AF%20.timer%EF%BC%8C%E9%9D%A0%E6%97%B6%E9%97%B4%E8%A7%A6%E5%8F%91%EF%BC%9Btarget%20%E9%9D%A0%E7%9A%84%E6%98%AF%E2%80%9C%E8%BF%9B%E5%85%A5%E8%BF%99%E4%B8%AA%E9%98%B6%E6%AE%B5%E2%80%9D%E8%BF%99%E4%BB%B6%E4%BA%8B%E8%A7%A6%E5%8F%91%E3%80%82">
+        <span class="k">D</span>
+        <span>一个定时器</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>systemctl 常用子命令与开机自启的真身</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>enable 之后看那条符号链接</span></div>
+    <pre class="code"><code>sudo systemctl enable --now cron.service
+systemctl is-enabled cron.service
+systemctl is-active cron.service
+ls -l /etc/systemd/system/multi-user.target.wants/cron.service</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Created symlink /etc/systemd/system/multi-user.target.wants/cron.service → /lib/systemd/system/cron.service.
+enabled
+active
+lrwxrwxrwx 1 root root 32 Jun  3 09:20 /etc/systemd/system/multi-user.target.wants/cron.service -&gt; /lib/systemd/system/cron.service</code></div>
+  </div></div>
+  
+  <p class="prose">systemctl 是跟 systemd 说话的命令行工具，句式很统一：systemctl 动词 unit名。最常用的动词就那么几个：start 现在启动，stop 现在停止，restart 重启（先停再起），reload 让程序重读自己的配置文件而不重启进程，status 看状态，enable 设成开机自启，disable 取消开机自启。加 .service 后缀可以，不加也行，systemctl start cron 和 systemctl start cron.service 等价。</p>
+    <p class="prose">关键区别要刻进脑子：start 管的是“现在”，enable 管的是“以后开机”。start 一个 disabled 的服务，服务此刻在跑，但机器一重启就没了；反过来 enable 一个服务之后它可能仍然没在跑，因为你没 start。日常一条命令搞定就用 systemctl enable --now &lt;unit&gt;，它的意思是“设成开机自启，并且现在就启动”。</p>
+    <p class="prose">enable 到底做了什么？它不复制文件、不改文件内容，只是在某个 target 的 .wants 目录里建一条符号链接。比如 unit 里写了 [Install] WantedBy=multi-user.target，enable 就会创建 /etc/systemd/system/multi-user.target.wants/hello.service 指向真正的 unit 文件。开机进入 multi-user.target 时，systemd 把 .wants 目录里所有链接都拉起来，你的服务就这样跟着起来了。disable 就是把这些链接删掉。人话：在“开机清单”里加一行或划掉一行。</p>
+    <p class="prose">reload 和 restart 的差别在业务中断。reload 让正在跑的程序重读配置（比如 nginx 改完站点后 reload，连接不会断），但它要求 unit 里定义了 ExecReload，没定义的话 systemctl reload 会报 Job type reload is not applicable。restart 是实打实停掉进程再起，会短暂中断，而且内存里的状态全丢。不确定支持不支持，先试 reload，报错了再 restart。</p>
+    <p class="prose">mask 比 disable 更狠。disable 只是去掉开机自启的链接，服务照样可以手动 start；mask 则把 unit 链接到 /dev/null，让 systemd 认为它“绝对不能启动”，连别的服务依赖它都拉不起来，start 会直接报 Unit xxx.service is masked。要恢复得先 unmask。排查“这个服务为什么莫名其妙被拉起来”时，看 masked 状态和 .wants 目录里的链接是两个固定动作。</p>
+    <p class="prose">is-enabled、is-active、is-failed 这三个查询是给脚本判断用的，它们除了在屏幕上打出一个单词，还会用返回码表态：成立返回 0，不成立返回非 0。所以脚本里可以直接写 if systemctl is-active --quiet hello.service; then echo 在跑; fi，不用去比对字符串。加上 --quiet 就连那个单词都不打印了，只留返回码。</p>
+    <p class="prose">最后提醒一句权限：start/stop/enable/disable/mask 都要 root，平时前面加 sudo；status、cat、is-active、list-units 这些只读操作普通用户也能跑。所有操作都只在你自己负责的机器或明确授权的实验环境里做——在生产机上 disable 错一个服务，重启后就少一块功能。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>动词加 unit 名：start/stop/restart/reload/status/enable/disable/mask</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>start 管现在、enable 管开机；enable --now 一次做完两件事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>enable 的本质是在 target 的 .wants 目录里建符号链接，disable 是删链接</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>reload 不中断进程但要求 unit 里有 ExecReload；restart 一定中断</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>is-enabled/is-active/is-failed 靠返回码给脚本判断，加 --quiet 只留返回码</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="disabled%0A1" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%89%93%E5%87%BA%20disabled%20%E8%BF%99%E4%B8%AA%E5%8D%95%E8%AF%8D%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E7%9A%84%20%24%3F%20%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%E4%B8%8A%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9A%84%E8%BF%94%E5%9B%9E%E7%A0%81%E3%80%82is-enabled%20%E5%9C%A8%20unit%20%E4%B8%8D%E6%98%AF%20enabled%20%E6%97%B6%E8%BF%94%E5%9B%9E%201%EF%BC%8C%E6%89%80%E4%BB%A5%20echo%20%24%3F%20%E6%89%93%E5%87%BA%201%E3%80%82%E8%BF%99%E5%B0%B1%E7%BB%99%E4%BA%86%E8%84%9A%E6%9C%AC%E4%B8%80%E4%B8%AA%E5%B9%B2%E5%87%80%E7%9A%84%E5%88%A4%E6%96%AD%E6%96%B9%E5%BC%8F%EF%BC%9Aif%20systemctl%20is-enabled%20cron.service%20%3E%20%2Fdev%2Fnull%3B%20then%20...%20%E6%88%90%E7%AB%8B%E5%B0%B1%E8%AF%B4%E6%98%8E%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E6%98%AF%E5%BC%80%E7%9D%80%E7%9A%84%E3%80%82%E5%90%8C%E7%90%86%20is-active%20%E5%9C%A8%20active%20%E6%97%B6%E8%BF%94%E5%9B%9E%200%EF%BC%8C%E5%85%B6%E5%AE%83%E7%8A%B6%E6%80%81%E8%BF%94%E5%9B%9E%E9%9D%9E%200%EF%BC%9Bis-failed%20%E5%9C%A8%20failed%20%E6%97%B6%E8%BF%94%E5%9B%9E%200%E3%80%82%E6%B3%A8%E6%84%8F%200%20%E4%BB%A3%E8%A1%A8%E6%88%90%E5%8A%9F%E6%88%90%E7%AB%8B%EF%BC%8C%E5%92%8C%E6%97%A5%E5%B8%B8%E6%84%9F%E8%A7%89%E7%9B%B8%E5%8F%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">cron 服务当前是 disabled 状态，下面两条命令会打印什么？</div>
+  <pre class="ex-code"><code>systemctl is-enabled cron.service
+echo $?</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>is-enabled 既打一个单词，也用返回码表态：成立是 0，不成立是非 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="enable%20%E7%9A%84%E4%BA%A7%E7%89%A9%E5%B0%B1%E6%98%AF%E4%B8%80%E6%9D%A1%E9%93%BE%E6%8E%A5%EF%BC%9A%2Fetc%2Fsystemd%2Fsystem%2F%3Ctarget%3E.wants%2F%3Cunit%3E%20%E6%8C%87%E5%90%91%E7%9C%9F%E5%AE%9E%20unit%20%E6%96%87%E4%BB%B6%E8%B7%AF%E5%BE%84%E3%80%82%E7%94%A8%20ls%20-l%20%E7%9C%8B%E8%BF%99%E6%9D%A1%E9%93%BE%E6%8E%A5%EF%BC%8C%E5%B0%BE%E5%B7%B4%E4%B8%8A%E4%BC%9A%E6%98%BE%E7%A4%BA%E5%AE%83%E6%8C%87%E5%90%91%E8%B0%81%E3%80%82%E7%90%86%E8%A7%A3%E4%BA%86%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E5%B0%B1%E8%83%BD%E8%87%AA%E5%B7%B1%E5%88%A4%E6%96%AD%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E6%B2%A1%E6%9C%89%20%5BInstall%5D%20%E6%AE%B5%E7%9A%84%20unit%20enable%20%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%88%E5%AE%83%E4%B8%8D%E7%9F%A5%E9%81%93%E8%AF%A5%E6%8C%82%E5%88%B0%E5%93%AA%E4%B8%AA%20target%EF%BC%89%EF%BC%8C%E4%BB%A5%E5%8F%8A%E4%B8%BA%E4%BB%80%E4%B9%88%20disable%20%E4%B9%8B%E5%90%8E%E6%89%8B%E5%8A%A8%20start%20%E4%BE%9D%E7%84%B6%E8%83%BD%E7%94%A8%EF%BC%88%E5%8F%AA%E6%98%AF%E5%BC%80%E6%9C%BA%E4%B8%8D%E6%8B%89%E4%BA%86%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">systemctl enable myapp.service 到底做了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Aenable%20%E5%8F%AA%E5%8A%A8%E9%93%BE%E6%8E%A5%E4%B8%8D%E5%8A%A8%E8%BF%9B%E7%A8%8B%EF%BC%8C%E9%93%BE%E6%8E%A5%E5%BB%BA%E5%A5%BD%E5%90%8E%E5%BC%80%E6%9C%BA%E8%BF%9B%E5%85%A5%E9%82%A3%E4%B8%AA%20target%20%E6%97%B6%E6%9C%8D%E5%8A%A1%E5%B0%B1%E4%BC%9A%E8%A2%AB%E8%87%AA%E5%8A%A8%E6%8B%89%E8%B5%B7%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">按 unit 里 [Install] 段的 WantedBy，在对应 target 的 .wants 目录里建一条符号链接</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AB%8B%E5%88%BB%E5%90%AF%E5%8A%A8%E6%98%AF%20start%20%E5%B9%B2%E7%9A%84%E4%BA%8B%EF%BC%9Benable%20%E5%AE%8C%E5%A6%82%E6%9E%9C%E4%B8%8D%20start%EF%BC%8Cis-active%20%E4%BE%9D%E7%84%B6%E6%98%AF%20inactive%E3%80%82%E8%A6%81%E4%B8%A4%E4%BB%B6%E4%BA%8B%E4%B8%80%E8%B5%B7%E5%81%9A%E7%94%A8%20enable%20--now%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻把服务进程启动起来</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82enable%20%E4%B8%8D%E5%A4%8D%E5%88%B6%E4%BB%BB%E4%BD%95%E6%96%87%E4%BB%B6%EF%BC%8C%E5%AE%83%E5%8F%AA%E5%88%9B%E5%BB%BA%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%20disable%20%E4%B9%9F%E5%8F%AA%E5%88%A0%E9%93%BE%E6%8E%A5%EF%BC%8Cunit%20%E6%96%87%E4%BB%B6%E4%B8%80%E7%9B%B4%E9%83%BD%E5%9C%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>把 unit 文件复制一份到 /usr/lib/systemd/system/ 里备份</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%97%A5%E5%BF%97%E7%BA%A7%E5%88%AB%E8%B7%9F%20enable%20%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%9A%84%E8%BE%93%E5%87%BA%E9%BB%98%E8%AE%A4%E5%B0%B1%E7%94%B1%20systemd%20%E6%94%B6%E8%BF%9B%20journal%EF%BC%8C%E8%B7%9F%E5%BC%80%E4%B8%8D%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>把服务的日志级别调成开机期间记录</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--now%22%5D" data-explain="enable%20--now%20%E7%AD%89%E4%BA%8E%E5%85%88%20enable%20%E5%86%8D%20start%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%90%88%E6%88%90%E4%B8%80%E6%9D%A1%E3%80%82%E5%AE%83%E7%9C%81%E4%BA%8B%E4%B9%9F%E7%9C%81%E9%94%99%EF%BC%9A%E6%96%B0%E6%89%8B%E5%B8%B8%E7%8A%AF%E7%9A%84%E9%94%99%E6%98%AF%E5%8F%AA%20start%20%E4%B8%8D%20enable%EF%BC%8C%E5%BD%93%E5%9C%BA%E6%B5%8B%E8%AF%95%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%EF%BC%8C%E7%AC%AC%E4%BA%8C%E5%A4%A9%E9%87%8D%E5%90%AF%E6%9C%BA%E5%99%A8%E5%8F%91%E7%8E%B0%E6%9C%8D%E5%8A%A1%E6%B2%A1%E8%B5%B7%E6%9D%A5%EF%BC%9B%E6%88%96%E8%80%85%E5%8F%AA%20enable%20%E4%B8%8D%20start%EF%BC%8C%E9%85%8D%E5%A5%BD%E4%BA%86%E5%8D%B4%E4%B8%80%E7%9B%B4%20inactive%E3%80%82%E7%94%A8%20enable%20--now%20%E4%B8%80%E6%AC%A1%E5%88%B0%E4%BD%8D%EF%BC%8C%E7%84%B6%E5%90%8E%E7%94%A8%20is-enabled%20%E5%92%8C%20is-active%20%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%90%84%E8%87%AA%E7%A1%AE%E8%AE%A4%E4%B8%80%E9%81%8D%EF%BC%8C%E5%88%AB%E5%8F%AA%E7%9C%8B%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让服务“现在就启动，并且以后开机也自动启动”，一条命令搞定，横线处填什么？</div>
+  <pre class="ex-code"><code>sudo systemctl enable ____ myapp.service</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个以两个减号开头的选项，字面意思是“现在”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="start%20%E5%8F%AA%E8%A7%A3%E5%86%B3%E2%80%9C%E8%BF%99%E4%B8%80%E6%AC%A1%E2%80%9D%EF%BC%9A%E8%BF%9B%E7%A8%8B%E8%B5%B7%E6%9D%A5%E4%BA%86%EF%BC%8C%E4%BD%86%E5%BC%80%E6%9C%BA%E6%B8%85%E5%8D%95%E9%87%8C%E6%B2%A1%E6%9C%89%E5%AE%83%EF%BC%8C%E9%87%8D%E5%90%AF%E8%87%AA%E7%84%B6%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82%E8%A6%81%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E5%BF%85%E9%A1%BB%20enable%EF%BC%8C%E5%AE%83%E6%8C%89%20unit%20%E9%87%8C%20%5BInstall%5D%20%E6%AE%B5%E7%9A%84%20WantedBy%20%E5%8E%BB%E5%BB%BA%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%E3%80%82%E6%94%B9%E5%AE%8C%E4%B9%8B%E5%90%8E%E7%94%A8%20systemctl%20is-enabled%20myapp.service%20%E7%A1%AE%E8%AE%A4%E6%89%93%E5%87%BA%20enabled%EF%BC%8C%E5%86%8D%E9%87%8D%E5%90%AF%E9%AA%8C%E8%AF%81%E4%B8%80%E6%AC%A1%E6%89%8D%E7%AE%97%E7%9C%9F%E7%9A%84%E6%90%9E%E5%AE%9A%E3%80%82%E5%A6%82%E6%9E%9C%20enable%20%E6%8A%A5%20no%20installation%20config%EF%BC%8C%E9%82%A3%E6%98%AF%20%5BInstall%5D%20%E6%AE%B5%E6%95%B4%E4%B8%AA%E7%BC%BA%E5%A4%B1%EF%BC%8C%E5%BE%97%E5%85%88%E8%A1%A5%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">手动 systemctl start myapp.service 跑得好好的，重启机器后服务却没起来。命令该改成什么样？</div>
+  <pre class="ex-code"><code>sudo systemctl start myapp.service</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo systemctl enable --now myapp.service</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E6%88%90%E4%B8%89%E6%A1%A3%E5%BC%BA%E5%BA%A6%EF%BC%9Astop%20%E5%8F%AA%E5%81%9C%E7%8E%B0%E5%9C%A8%EF%BC%8Cdisable%20%E8%AE%A9%E5%BC%80%E6%9C%BA%E4%B8%8D%E6%8B%89%E4%BD%86%E6%89%8B%E5%8A%A8%E8%83%BD%E8%B5%B7%EF%BC%8Cmask%20%E8%AE%A9%E8%B0%81%E9%83%BD%E8%B5%B7%E4%B8%8D%E6%9D%A5%E3%80%82mask%20%E7%9A%84%E5%85%B8%E5%9E%8B%E7%94%A8%E9%80%94%E6%98%AF%E9%98%B2%E6%AD%A2%E6%9F%90%E4%B8%AA%E6%9C%8D%E5%8A%A1%E8%A2%AB%E5%88%AB%E7%9A%84%20unit%20%E9%80%9A%E8%BF%87%E4%BE%9D%E8%B5%96%E5%85%B3%E7%B3%BB%E9%97%B4%E6%8E%A5%E6%8B%89%E8%B5%B7%E6%9D%A5%EF%BC%8C%E6%AF%94%E5%A6%82%E4%BD%A0%E7%A1%AE%E5%AE%9A%E4%B8%8D%E9%9C%80%E8%A6%81%E8%93%9D%E7%89%99%EF%BC%8C%E5%B0%B1%20mask%20%E6%8E%89%E8%93%9D%E7%89%99%E7%9B%B8%E5%85%B3%20unit%EF%BC%8C%E9%81%BF%E5%85%8D%E5%AE%83%E8%A2%AB%20Wants%20%E5%B8%A6%E8%B5%B7%E6%9D%A5%E6%B6%88%E8%80%97%E8%B5%84%E6%BA%90%E3%80%82%E6%81%A2%E5%A4%8D%E7%94%A8%20systemctl%20unmask%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">disable 和 mask 的区别，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Amask%20%E6%98%AF%E5%BD%BB%E5%BA%95%E6%8B%89%E9%BB%91%EF%BC%8Cstart%20%E4%BC%9A%E6%8A%A5%20Unit%20is%20masked%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%85%88%20unmask%20%E6%89%8D%E8%83%BD%E6%81%A2%E5%A4%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>disable 只去掉开机自启的链接，手动 start 仍可用；mask 把 unit 链到 /dev/null，连手动 start 都会被拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82disable%20%E4%B9%8B%E5%90%8E%20start%20%E4%BE%9D%E7%84%B6%E6%88%90%E5%8A%9F%EF%BC%8Cmask%20%E4%B9%8B%E5%90%8E%20start%20%E7%9B%B4%E6%8E%A5%E5%A4%B1%E8%B4%A5%EF%BC%8C%E5%B7%AE%E5%88%AB%E5%BE%88%E5%AE%9E%E9%99%85%E3%80%82">
+        <span class="k">B</span>
+        <span>两者完全一样，只是写法不同</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%96%87%E4%BB%B6%E4%B8%80%E7%9B%B4%E5%9C%A8%EF%BC%8Cmask%20%E5%8F%AA%E6%98%AF%E5%BE%80%20%2Fetc%2Fsystemd%2Fsystem%2F%20%E9%87%8C%E6%94%BE%E4%B8%80%E6%9D%A1%E6%8C%87%E5%90%91%20%2Fdev%2Fnull%20%E7%9A%84%E9%93%BE%E6%8E%A5%E5%8E%BB%E7%9B%96%E4%BD%8F%E5%AE%83%EF%BC%8Cunmask%20%E5%B0%B1%E8%83%BD%E8%BF%98%E5%8E%9F%E3%80%82">
+        <span class="k">C</span>
+        <span>mask 会把 unit 文件从磁盘上删掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82disable%20%E5%8F%AA%E5%BD%B1%E5%93%8D%E5%BC%80%E6%9C%BA%EF%BC%8C%E4%B8%8D%E5%8A%A8%E5%BD%93%E5%89%8D%E8%BF%9B%E7%A8%8B%EF%BC%9B%E8%A6%81%E8%AE%A9%E6%AD%A3%E5%9C%A8%E8%B7%91%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%81%9C%E4%B8%8B%E5%BE%97%E5%8F%A6%E5%A4%96%E6%89%A7%E8%A1%8C%20stop%E3%80%82">
+        <span class="k">D</span>
+        <span>disable 会让服务立刻停止运行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%9E%E9%99%85%E6%8E%92%E9%94%99%E6%97%B6%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%A6%81%E7%94%A8%E3%80%82%E6%83%B3%E7%9F%A5%E9%81%93%E2%80%9C%E8%BF%99%E4%B8%AA%E6%9C%8D%E5%8A%A1%E7%8E%B0%E5%9C%A8%E5%88%B0%E5%BA%95%E8%B5%B7%E6%B2%A1%E8%B5%B7%E2%80%9D%EF%BC%8C%E7%94%A8%20list-units%20%E6%88%96%20status%EF%BC%9B%E6%83%B3%E7%9F%A5%E9%81%93%E2%80%9C%E8%BF%99%E4%B8%AA%E6%9C%8D%E5%8A%A1%E8%AE%BE%E6%88%90%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E4%BA%86%E6%B2%A1%E3%80%81%E6%98%AF%E4%B8%8D%E6%98%AF%E8%A2%AB%20mask%20%E4%BA%86%E2%80%9D%EF%BC%8C%E7%94%A8%20list-unit-files%20%E6%88%96%20is-enabled%E3%80%82%E5%8A%A0%E4%B8%8A%20--type%3Dservice%20--state%3Drunning%20%E5%8F%AF%E4%BB%A5%E5%BF%AB%E9%80%9F%E5%BE%97%E5%88%B0%E4%B8%80%E5%BC%A0%E2%80%9C%E5%BD%93%E5%89%8D%E5%9C%A8%E8%B7%91%E7%9A%84%E6%9C%8D%E5%8A%A1%E2%80%9D%E6%B8%85%E5%8D%95%EF%BC%8C%E6%AF%94%20list-units%20%E5%85%A8%E9%87%8F%E8%BE%93%E5%87%BA%E5%A5%BD%E8%AF%BB%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">systemctl list-units 和 systemctl list-unit-files 的区别，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%80%E4%B8%AA%E7%9C%8B%E2%80%9C%E7%8E%B0%E5%9C%A8%E7%B3%BB%E7%BB%9F%E9%87%8C%E6%9C%89%E4%BB%80%E4%B9%88%E5%9C%A8%E8%B7%91%E2%80%9D%EF%BC%8C%E4%B8%80%E4%B8%AA%E7%9C%8B%E2%80%9C%E7%A1%AC%E7%9B%98%E4%B8%8A%E8%A3%85%E4%BA%86%E5%93%AA%E4%BA%9B%E2%80%9D%EF%BC%8C%E4%B8%A4%E8%80%85%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>list-units 列已加载进内存的 unit 并显示 ACTIVE/SUB 运行状态；list-unit-files 列磁盘上的 unit 文件并显示 enabled/disabled 自启状态</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%88%97%E5%87%BA%E6%9D%A5%E7%9A%84%E8%A1%8C%E6%95%B0%E7%BB%8F%E5%B8%B8%E9%83%BD%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%B0%91%E7%9A%84%E6%97%B6%E5%80%99%E5%B7%AE%E5%87%A0%E5%8D%81%E8%A1%8C%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%A4%A7%E9%87%8F%20unit%20%E6%96%87%E4%BB%B6%E5%AD%98%E5%9C%A8%E4%BD%86%E5%BD%93%E5%89%8D%E6%B2%A1%E8%A2%AB%E5%8A%A0%E8%BD%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>两者输出完全一样，只是名字不同</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20ps%20%E6%88%96%20top%20%E5%B9%B2%E7%9A%84%E4%BA%8B%E3%80%82list-unit-files%20%E5%8F%AA%E7%9C%8B%20unit%20%E6%96%87%E4%BB%B6%E7%9A%84%E5%AE%89%E8%A3%85%E4%B8%8E%E8%87%AA%E5%90%AF%E7%8A%B6%E6%80%81%EF%BC%8C%E4%B8%8D%E5%85%B3%E5%BF%83%E8%BF%9B%E7%A8%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>list-unit-files 显示的是正在运行的进程列表</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82list-units%20%E9%BB%98%E8%AE%A4%E6%8A%8A%E6%89%80%E6%9C%89%E5%B7%B2%E5%8A%A0%E8%BD%BD%E7%9A%84%E7%B1%BB%E5%9E%8B%E9%83%BD%E5%88%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E7%94%A8%20--type%3Dservice%20%E6%89%8D%E6%98%AF%E5%8F%AA%E7%9C%8B%E6%9C%8D%E5%8A%A1%E3%80%82">
+        <span class="k">D</span>
+        <span>list-units 只能列服务，不能列定时器和 socket</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>读懂 systemctl status：active、failed 到底在说什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>一个故意写错的服务的状态</span></div>
+    <pre class="code"><code>systemctl status myapp.service --no-pager
+systemctl --failed --no-pager</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>× myapp.service - 我的第一个服务
+     Loaded: loaded (/etc/systemd/system/myapp.service; enabled; vendor preset: enabled)
+     Active: failed (Result: exit-code) since Mon 2024-06-03 10:02:11 CST; 12s ago
+    Process: 3321 ExecStart=/usr/local/bin/hello.sh (code=exited, status=1/FAILURE)
+   Main PID: 3321 (code=exited, status=1/FAILURE)
+        CPU: 9ms
+
+  UNIT        LOAD   ACTIVE SUB    DESCRIPTION
+× myapp.service loaded failed failed 我的第一个服务
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+
+1 loaded units listed.</code></div>
+  </div></div>
+  
+  <p class="prose">systemctl status &lt;unit&gt; 是排查服务的第一步，它一次给你四块信息：行首的状态符号与描述、Loaded 行、Active 行、然后是 Main PID 与它下面的进程树。学会读这几行，你就不用瞎猜了。</p>
+    <p class="prose">Loaded 行有三段，用分号隔开：第一段是配置文件路径，第二段是开机自启状态（enabled / disabled / static / masked），第三段是发行版预设值（vendor preset）。这一行回答的是“这个 unit 被正确读进来了吗”。除了 loaded，还可能看到 not-found（磁盘上根本没有这个 unit 文件，通常是文件名打错或没 daemon-reload）、bad-setting（文件里有不认识的键或者取值非法）、error（读文件本身出错）、masked（被 mask 拉黑了）。</p>
+    <p class="prose">Active 行是整个 status 的核心，形如 Active: active (running) since Mon 2024-06-03 09:12:44 CST; 2h 31min ago。括号外那个大写词是 ACTIVE，只有五种可能：active、inactive、failed、activating、deactivating；括号里的小写词是 SUB，说明细节，取值随 unit 类型不同。人话：大写是结论，小写是补充说明。</p>
+    <p class="prose">四种最常见的组合，必须一眼分辨。active (running)：进程活着，正在跑，这是长期驻留服务想要的。active (exited)：执行动作已经成功跑完、返回码是 0，systemd 认为它完成并在位，多见于 Type=oneshot 加 RemainAfterExit=yes 的一次性任务，这不是故障。inactive (dead)：没在跑，也没出错，可能是你 stop 了它，也可能它从来没被启动。failed：启动失败或者跑着跑着以非 0 退出，这时候才需要动手。</p>
+    <p class="prose">failed 之后紧跟的括号里常有 Result，比如 failed (Result: exit-code)、failed (Result: signal)、failed (Result: start-limit-hit)。再往下 Process 那行给出退出码：status=1/FAILURE 表示程序自己以 1 退出，是我们脚本里的 exit 1；status=203/EXEC 则表示 systemd 在执行这一步就失败了，脚本连第一行都没跑到，原因通常是 ExecStart 路径不存在，或者文件存在但没有执行权限。status=9/KILL 一般是被 kill -9 打死的。</p>
+    <p class="prose">还有一个非常容易看错的地方：active 不等于业务正常。一个 Python 服务起来了但一直抛异常、端口根本没监听，systemd 眼里它依然是 active (running)，因为进程还在。所以完整的判断顺序是：先用 systemctl 看有没有起来，再用 ss -tlnp 看端口有没有在监听，最后用 journalctl -u 看程序自己说了什么。三层都过一遍，才敢说服务是好的。</p>
+    <p class="prose">几个配套的小命令：systemctl --failed 只列失败的 unit，一眼看完现场；systemctl reset-failed &lt;unit&gt; 把失败状态和重启计数清零（修好之后再用，否则它一直挂在失败列表里）；systemctl show -p ExecMainStatus -p ExecMainCode &lt;unit&gt; 只取退出码两项，适合脚本里判断。改配置、修脚本这类操作只在自己的实验环境或授权靶场里做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>status 抓三处：行首状态符号、Loaded 行（文件与自启）、Active 行（大写结论加小写细节）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ACTIVE 只有 active/inactive/failed/activating/deactivating 五种</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>active (exited) 是一次性任务正常跑完，不是故障；failed 才要处理</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>status=1/FAILURE 是脚本自己退出，status=203/EXEC 是 systemd 根本没执行起来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>active (running) 只说明进程活着，业务好不好要再查端口和日志</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%B2%A1%E6%9C%89%E9%97%AE%E9%A2%98%EF%BC%8C%E8%BF%99%E6%98%AF%E4%B8%80%E4%B8%AA%E4%B8%80%E6%AC%A1%E6%80%A7%E4%BB%BB%E5%8A%A1%E8%B7%91%E5%AE%8C%E5%B9%B6%E6%AD%A3%E5%B8%B8%E9%80%80%E5%87%BA%E5%90%8E%E7%9A%84%E7%8A%B6%E6%80%81" data-explain="%E4%B8%A4%E5%B1%82%E8%A6%81%E5%88%86%E5%BC%80%E8%AF%BB%E3%80%82%E5%A4%A7%E5%86%99%20active%20%E8%AF%B4%E6%98%8E%20systemd%20%E8%AE%A4%E4%B8%BA%E8%BF%99%E4%B8%AA%20unit%20%E5%B7%B2%E7%BB%8F%E6%88%90%E5%8A%9F%E5%88%B0%E4%BD%8D%EF%BC%9B%E5%B0%8F%E5%86%99%20exited%20%E8%AF%B4%E6%98%8E%E5%AE%83%E7%9A%84%E4%B8%BB%E8%BF%9B%E7%A8%8B%E5%B7%B2%E7%BB%8F%E8%B7%91%E5%AE%8C%E9%80%80%E5%87%BA%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%200%E3%80%82%E5%B8%B8%E8%A7%81%E4%BA%8E%20Type%3Doneshot%20%E9%85%8D%20RemainAfterExit%3Dyes%20%E7%9A%84%E4%BB%BB%E5%8A%A1%EF%BC%8C%E6%AF%94%E5%A6%82%E2%80%9C%E5%BC%80%E6%9C%BA%E6%97%B6%E6%89%A7%E8%A1%8C%E4%B8%80%E6%AC%A1%E9%85%8D%E7%BD%AE%E8%84%9A%E6%9C%AC%E2%80%9D%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%20active%20(exited)%20%E4%B8%8D%E7%94%A8%E7%AE%A1%E5%AE%83%EF%BC%9B%E7%9C%9F%E6%AD%A3%E4%BB%A3%E8%A1%A8%E5%A4%B1%E8%B4%A5%E7%9A%84%E6%98%AF%E5%A4%A7%E5%86%99%20failed%E3%80%82%E5%A6%82%E6%9E%9C%E4%B8%80%E6%AC%A1%E6%80%A7%E4%BB%BB%E5%8A%A1%E6%9C%AC%E8%AF%A5%E6%98%BE%E7%A4%BA%20active%20(exited)%20%E5%8D%B4%E6%98%BE%E7%A4%BA%20inactive%20(dead)%EF%BC%8C%E9%82%A3%E8%AF%B4%E6%98%8E%E5%AE%83%E8%B7%91%E5%AE%8C%E4%BA%86%E4%BD%86%E6%B2%A1%E8%AE%BE%20RemainAfterExit%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%A7%82%E6%84%9F%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%8A%9F%E8%83%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">status 输出里写着 Active: active (exited)，这说明服务出了什么问题？</div>
+  <pre class="ex-code"><code>systemctl status myapp.service --no-pager
+#   Active: active (exited) since Mon 2024-06-03 09:40:02 CST; 2h ago</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>看括号里的小写子状态：exited 是“退出了”，但括号外大写是 active。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="systemd%20%E6%B2%A1%E8%83%BD%E6%8A%8A%20%2Fusr%2Flocal%2Fbin%2Fhello.sh%20%E6%89%A7%E8%A1%8C%E8%B5%B7%E6%9D%A5%EF%BC%9A%E6%96%87%E4%BB%B6%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E6%88%96%E8%80%85%E6%B2%A1%E6%9C%89%E6%89%A7%E8%A1%8C%E6%9D%83%E9%99%90" data-explain="203%2FEXEC%20%E5%8F%91%E7%94%9F%E5%9C%A8%20exec%20%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E6%84%8F%E5%91%B3%E7%9D%80%E8%84%9A%E6%9C%AC%E8%BF%9E%E8%87%AA%E5%B7%B1%E7%9A%84%E7%AC%AC%E4%B8%80%E8%A1%8C%E9%83%BD%E6%B2%A1%E8%B7%91%E5%88%B0%E3%80%82%E4%B8%A4%E7%A7%8D%E5%8E%9F%E5%9B%A0%EF%BC%9A%E4%B8%80%E6%98%AF%E8%B7%AF%E5%BE%84%E5%86%99%E9%94%99%E6%88%96%E6%96%87%E4%BB%B6%E7%9C%9F%E7%9A%84%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%9B%E4%BA%8C%E6%98%AF%E6%9C%89%E6%96%87%E4%BB%B6%E4%BD%86%E5%B0%91%E4%BA%86%E6%89%A7%E8%A1%8C%E6%9D%83%E9%99%90%EF%BC%8C%E5%BF%98%E4%BA%86%20chmod%20%2Bx%E3%80%82%E7%94%A8%20ls%20-l%20%2Fusr%2Flocal%2Fbin%2Fhello.sh%20%E4%B8%80%E6%AC%A1%E8%83%BD%E7%9C%8B%E6%B8%85%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E6%96%87%E4%BB%B6%E5%9C%A8%E4%B8%8D%E5%9C%A8%EF%BC%8C%E6%9D%83%E9%99%90%E4%BD%8D%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20x%E3%80%82%E7%9B%B8%E6%AF%94%E4%B9%8B%E4%B8%8B%20status%3D1%2FFAILURE%20%E6%98%AF%E8%84%9A%E6%9C%AC%E8%87%AA%E5%B7%B1%E8%B7%91%E8%B5%B7%E6%9D%A5%E5%90%8E%E4%BB%A5%201%20%E9%80%80%E5%87%BA%EF%BC%8C%E9%82%A3%E6%98%AF%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E8%A6%81%E8%B5%B0%20journalctl%20%E7%9C%8B%E5%AE%83%E7%9A%84%E8%BE%93%E5%87%BA%E3%80%82%E5%8C%BA%E5%88%86%E8%BF%99%E4%B8%A4%E7%B1%BB%EF%BC%8C%E8%83%BD%E7%9C%81%E6%8E%89%E5%A4%A7%E9%87%8F%E7%9E%8E%E7%8C%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">status 里出现 Process: 3321 ExecStart=/usr/local/bin/hello.sh (code=exited, status=203/EXEC)，问题出在哪？</div>
+  <pre class="ex-code"><code>systemctl status myapp.service --no-pager
+#    Process: 3321 ExecStart=/usr/local/bin/hello.sh (code=exited, status=203/EXEC)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>EXEC 是“执行”的意思，203 是 systemd 自己给的错误码，不是脚本返回的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%BB%E6%88%90%E4%B8%89%E5%B1%82%E5%88%A4%E6%96%AD%E7%9A%84%E4%B9%A0%E6%83%AF%EF%BC%9Asystemctl%20status%20%E7%9C%8B%20systemd%20%E6%9C%89%E6%B2%A1%E6%9C%89%E6%8A%8A%E8%BF%9B%E7%A8%8B%E6%8B%89%E8%B5%B7%E6%9D%A5%EF%BC%8Css%20-tlnp%20%E7%9C%8B%E7%AB%AF%E5%8F%A3%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9C%9F%E7%9A%84%E5%9C%A8%E7%9B%91%E5%90%AC%EF%BC%8Cjournalctl%20-u%20%E7%9C%8B%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E6%8A%A5%E4%BB%80%E4%B9%88%E3%80%82%E4%B8%89%E5%B1%82%E9%83%BD%E8%BF%87%E4%BA%86%E6%89%8D%E7%AE%97%E6%9C%8D%E5%8A%A1%E5%8F%AF%E7%94%A8%E3%80%82%E5%8F%AA%E7%9C%8B%E7%AC%AC%E4%B8%80%E5%B1%82%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E5%9C%A8%E2%80%9C%E8%BF%9B%E7%A8%8B%E6%B4%BB%E7%9D%80%E4%BD%86%E4%B8%9A%E5%8A%A1%E6%AD%BB%E4%BA%86%E2%80%9D%E7%9A%84%E6%83%85%E5%86%B5%E4%B8%8B%E8%AF%AF%E5%88%A4%E6%88%90%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E2%80%94%E2%80%94%E8%BF%99%E7%A7%8D%E5%8D%8A%E6%AD%BB%E4%B8%8D%E6%B4%BB%E7%9A%84%E7%8A%B6%E6%80%81%E5%9C%A8%E7%9C%9F%E5%AE%9E%E6%8E%92%E9%94%99%E9%87%8C%E9%9D%9E%E5%B8%B8%E5%B8%B8%E8%A7%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 Active 行里的大写状态，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E7%A8%8B%E5%BA%8F%E8%B5%B7%E6%9D%A5%E4%BA%86%E5%8D%B4%E4%B8%80%E7%9B%B4%E6%8A%A5%E9%94%99%E3%80%81%E7%AB%AF%E5%8F%A3%E6%B2%A1%E7%9B%91%E5%90%AC%EF%BC%8Csystemd%20%E7%85%A7%E6%A0%B7%E6%98%BE%E7%A4%BA%20active%20(running)%EF%BC%8C%E4%B8%9A%E5%8A%A1%E5%A5%BD%E4%B8%8D%E5%A5%BD%E8%A6%81%E5%8F%A6%E5%A4%96%E6%9F%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>active 只代表 systemd 认为它已启动或在位，不代表业务一定正常</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82systemd%20%E5%8F%AA%E7%9C%8B%E8%BF%9B%E7%A8%8B%E5%9C%A8%E4%B8%8D%E5%9C%A8%EF%BC%8C%E4%B8%8D%E7%9C%8B%E4%BD%A0%E7%9A%84%E7%A8%8B%E5%BA%8F%E5%86%85%E9%83%A8%E9%80%BB%E8%BE%91%EF%BC%8C%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%E5%BE%97%E9%9D%A0%E7%AB%AF%E5%8F%A3%E6%8E%A2%E6%B5%8B%E3%80%81%E6%97%A5%E5%BF%97%E6%88%96%E8%80%85%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E7%9A%84%E5%81%A5%E5%BA%B7%E6%8E%A5%E5%8F%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>active 就代表业务一切正常，不用再查了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82inactive%20%E6%98%AF%E2%80%9C%E6%B2%A1%E5%9C%A8%E8%B7%91%E4%BD%86%E6%B2%A1%E5%87%BA%E9%94%99%E2%80%9D%EF%BC%8Cfailed%20%E6%98%AF%E2%80%9C%E5%90%AF%E5%8A%A8%E5%A4%B1%E8%B4%A5%E6%88%96%E5%BC%82%E5%B8%B8%E9%80%80%E5%87%BA%E2%80%9D%EF%BC%8C%E5%90%8E%E8%80%85%E6%89%8D%E6%98%AF%E8%A6%81%E4%BF%AE%E7%9A%84%E4%BF%A1%E5%8F%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>inactive 和 failed 是同义词，随便用哪个都行</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%20failed%20%E6%98%AF%E4%BD%A0%E5%90%AF%E5%8A%A8%E7%9A%84%E5%91%BD%E4%BB%A4%E6%9C%AC%E8%BA%AB%E5%87%BA%E4%BA%86%E9%97%AE%E9%A2%98%EF%BC%88%E8%B7%AF%E5%BE%84%E9%94%99%E3%80%81%E6%B2%A1%E6%9D%83%E9%99%90%E3%80%81%E9%85%8D%E7%BD%AE%E9%94%99%E3%80%81%E8%84%9A%E6%9C%AC%20exit%201%EF%BC%89%EF%BC%8Csystemd%20%E5%8F%AA%E6%98%AF%E5%A6%82%E5%AE%9E%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">D</span>
+        <span>出现 failed 一定是 systemd 自己坏了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="Loaded%20%E8%A1%8C%E5%9B%9E%E7%AD%94%E7%9A%84%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%AA%20unit%20%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E6%AD%A3%E7%A1%AE%E8%AF%BB%E8%BF%9B%E6%9D%A5%E2%80%9D%EF%BC%8C%E5%B8%B8%E8%A7%81%E5%8F%96%E5%80%BC%E6%9C%89%20loaded%E3%80%81not-found%E3%80%81masked%E3%80%81bad-setting%E3%80%81error%E3%80%82%E7%9C%8B%E5%88%B0%20masked%20%E5%B0%B1%E7%9F%A5%E9%81%93%E6%98%AF%E6%9C%89%E4%BA%BA%EF%BC%88%E5%8F%AF%E8%83%BD%E6%98%AF%E5%8F%91%E8%A1%8C%E7%89%88%E7%9A%84%E9%BB%98%E8%AE%A4%E7%AD%96%E7%95%A5%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E4%BD%A0%E8%87%AA%E5%B7%B1%EF%BC%89%E6%95%85%E6%84%8F%E5%B0%81%E4%BA%86%E5%AE%83%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%96%B9%E5%90%91%E4%B8%8D%E6%98%AF%E4%BF%AE%E9%85%8D%E7%BD%AE%E8%80%8C%E6%98%AF%E7%A1%AE%E8%AE%A4%E8%A6%81%E4%B8%8D%E8%A6%81%20unmask%E3%80%82%E7%9C%8B%E5%88%B0%20not-found%20%E5%88%99%E5%85%88%E7%A1%AE%E8%AE%A4%E6%96%87%E4%BB%B6%E5%90%8D%E6%9C%89%E6%B2%A1%E6%9C%89%E6%89%93%E9%94%99%E3%80%81%E6%98%AF%E4%B8%8D%E6%98%AF%E5%BF%98%E4%BA%86%20daemon-reload%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">Loaded 行显示 masked，意味着什么？</div>
+  <pre class="ex-code"><code>systemctl status bluetooth.service --no-pager
+#     Loaded: masked (Reason: Unit bluetooth.service is masked.)</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Amask%20%E6%98%AF%E5%BD%BB%E5%BA%95%E7%A6%81%E7%94%A8%EF%BC%8C%E8%A6%81%E6%81%A2%E5%A4%8D%E5%BF%85%E9%A1%BB%E5%85%88%20systemctl%20unmask%EF%BC%8C%E5%86%8D%20daemon-reload%E3%80%82">
+        <span class="k">A</span>
+        <span>这个 unit 被拉黑了，指向 /dev/null，手动 start 也会被拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%AF%AD%E6%B3%95%E6%88%96%E5%8F%96%E5%80%BC%E9%94%99%E8%AF%AF%E6%98%BE%E7%A4%BA%E7%9A%84%E6%98%AF%20bad-setting%20%E6%88%96%20error%EF%BC%8C%E9%82%A3%E6%98%AF%E5%8F%A6%E4%B8%80%E7%B1%BB%E9%97%AE%E9%A2%98%EF%BC%8C%E9%9C%80%E8%A6%81%E7%9C%8B%20journalctl%20-xe%20%E6%89%BE%E5%85%B7%E4%BD%93%E8%A1%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>unit 文件里有语法错误</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E7%9A%84%E6%98%AF%20disabled%EF%BC%9Bmasked%20%E8%BF%9E%E6%89%8B%E5%8A%A8%E5%90%AF%E5%8A%A8%E9%83%BD%E4%B8%8D%E5%85%81%E8%AE%B8%E3%80%82">
+        <span class="k">C</span>
+        <span>只是不开机自启，手动 start 还能用</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B4%A9%E6%BA%83%E5%AF%B9%E5%BA%94%E7%9A%84%E6%98%AF%20Active%20%E8%A1%8C%E9%87%8C%E7%9A%84%20failed%EF%BC%8CLoaded%20%E8%A1%8C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E6%AD%A4%E5%8F%98%E6%88%90%20masked%E3%80%82">
+        <span class="k">D</span>
+        <span>服务刚刚崩溃，等它自己恢复就行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--failed%22%5D" data-explain="systemctl%20--failed%20%E7%AD%89%E4%BB%B7%E4%BA%8E%20list-units%20--state%3Dfailed%EF%BC%8C%E8%BE%93%E5%87%BA%E4%B8%80%E5%BC%A0%E5%B8%A6%20%C3%97%20%E5%89%8D%E7%BC%80%E7%9A%84%E5%B0%8F%E8%A1%A8%E6%A0%BC%E3%80%82%E4%BF%AE%E5%A5%BD%E9%97%AE%E9%A2%98%E4%B9%8B%E5%90%8E%E8%AE%B0%E5%BE%97%20systemctl%20reset-failed%20%3Cunit%3E%EF%BC%8C%E6%8A%8A%E5%A4%B1%E8%B4%A5%E7%8A%B6%E6%80%81%E5%92%8C%E9%87%8D%E5%90%AF%E8%AE%A1%E6%95%B0%E6%B8%85%E6%8E%89%EF%BC%8C%E5%90%A6%E5%88%99%E5%AE%83%E4%BC%9A%E4%B8%80%E7%9B%B4%E7%95%99%E5%9C%A8%E5%A4%B1%E8%B4%A5%E5%88%97%E8%A1%A8%E9%87%8C%EF%BC%8C%E8%AE%A9%E4%BD%A0%E8%AF%AF%E4%BB%A5%E4%B8%BA%E8%BF%98%E6%B2%A1%E5%A5%BD%E3%80%82reset-failed%20%E4%B8%8D%E5%90%AF%E5%8A%A8%E6%9C%8D%E5%8A%A1%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%B8%85%E7%8A%B6%E6%80%81%EF%BC%8C%E6%B8%85%E5%AE%8C%E8%BF%98%E8%A6%81%20start%20%E4%B8%80%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想列出当前处于失败状态的 unit，横线处填什么？</div>
+  <pre class="ex-code"><code>systemctl ____ --no-pager</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个以两个减号开头的选项，意思是“失败的”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ExecStart%20%E5%BF%85%E9%A1%BB%E5%86%99%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82systemd%20%E6%89%A7%E8%A1%8C%E6%9C%8D%E5%8A%A1%E6%97%B6%E7%9A%84%20PATH%20%E8%B7%9F%E4%BD%A0%E7%99%BB%E5%BD%95%20shell%20%E9%87%8C%E7%9A%84%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%8C%E5%86%99%E4%B8%AA%E7%9B%B8%E5%AF%B9%E5%90%8D%E5%AD%97%E5%AE%83%E4%B8%8D%E7%9F%A5%E9%81%93%E5%8E%BB%E5%93%AA%E6%89%BE%EF%BC%9B%E8%80%8C%E4%B8%94%20unit%20%E6%96%87%E4%BB%B6%E4%B8%8D%E7%BB%8F%E8%BF%87%20shell%20%E8%A7%A3%E6%9E%90%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%83%8F%E7%BB%88%E7%AB%AF%E9%87%8C%E9%82%A3%E6%A0%B7%E6%8C%89%20PATH%20%E6%90%9C%E7%B4%A2%E5%91%BD%E4%BB%A4%E3%80%82%E6%94%B9%E6%88%90%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E5%90%8E%E8%AE%B0%E5%BE%97%20daemon-reload%20%E5%86%8D%20restart%E3%80%82%E8%BF%99%E6%97%B6%E5%A6%82%E6%9E%9C%20status%20%E5%8F%98%E6%88%90%20status%3D1%2FFAILURE%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%84%9A%E6%9C%AC%E7%9C%9F%E7%9A%84%E8%B7%91%E8%B5%B7%E6%9D%A5%E4%BA%86%E3%80%81%E5%8F%AA%E6%98%AF%E8%87%AA%E5%B7%B1%E4%BB%A5%201%20%E9%80%80%E5%87%BA%EF%BC%8C%E6%8E%A5%E4%B8%8B%E6%9D%A5%E5%B0%B1%E8%AF%A5%E5%8E%BB%20journalctl%20-u%20%E7%9C%8B%E5%AE%83%E6%89%93%E5%8D%B0%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">unit 里写 ExecStart=hello.sh，服务一起来就报 203/EXEC，怎么改？</div>
+  <pre class="ex-code"><code>[Service]
+ExecStart=hello.sh</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>[Service]
+ExecStart=/usr/local/bin/hello.sh</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>journalctl：服务日志在哪、怎么看</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>看一个失败服务的日志</span></div>
+    <pre class="code"><code>sudo journalctl -u myapp.service -n 6 --no-pager
+sudo journalctl -u myapp.service -b -p err --no-pager</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Jun 03 10:02:11 kali systemd[1]: Started 我的第一个服务.
+Jun 03 10:02:11 kali hello.sh[3321]: 开始运行 2024-06-03 10:02:11
+Jun 03 10:02:11 kali hello.sh[3321]: 准备做点什么
+Jun 03 10:02:11 kali hello.sh[3321]: 故意退出 1
+Jun 03 10:02:11 kali systemd[1]: myapp.service: Main process exited, code=exited, status=1/FAILURE
+Jun 03 10:02:11 kali systemd[1]: myapp.service: Failed with result 'exit-code'.
+Jun 03 10:02:11 kali systemd[1]: myapp.service: Main process exited, code=exited, status=1/FAILURE
+Jun 03 10:02:11 kali systemd[1]: myapp.service: Failed with result 'exit-code'.</code></div>
+  </div></div>
+  
+  <p class="prose">systemd 自带一套日志系统，叫 journal。它把内核消息、systemd 自己的消息、以及每个服务打印到标准输出和标准错误的内容，全部收进一个二进制日志里。人话：一本由总管统一记账的本子，谁说了什么都按时间顺序记上。默认位置是 /var/log/journal/（持久保存）；如果这个目录不存在，日志就写在 /run/log/journal/ 里，重启后清空。想知道自己这台机器属于哪种，ls /var/log/journal 看一眼即可。</p>
+    <p class="prose">journalctl 就是读这本账的工具。最常用的一个组合是 journalctl -u &lt;unit&gt;，只显示某个服务的日志。-u 可以重复写多次，一次看几个服务。人话：在整本账里只翻跟这个服务有关的那几页。</p>
+    <p class="prose">每行日志的格式是固定的：Jun 03 10:02:11 主机名 进程名[PID]: 内容。前面三段是系统补的，最后冒号后面才是程序真正打印的东西。想只看程序自己说的内容，加 -o cat，它会把前面那些前缀全省掉。想让最新的在最上面，加 -r 倒序。</p>
+    <p class="prose">几个筛选参数要熟：-n 20 只看最后 20 行（不加 -n 默认把全部倒给你，几千行刷屏）；-f 实时跟随，跟 tail -f 一样，程序一边写你一边看，调试时最有用，Ctrl+C 退出；-b 只看本次开机以来的日志，-b -1 看上一次开机；--since 和 --until 按时间切片，可以写 today、yesterday、10 min ago、2024-06-03 09:00:00 这些形式；-p err 只看优先级 err 及更严重的记录（级别从重到轻是 emerg、alert、crit、err、warning、notice、info、debug）。</p>
+    <p class="prose">-p 有个新手必踩的坑：你脚本里的 echo 打到标准输出的内容，被 journal 记为 info 级别，所以用 -p err 会把它们全部滤掉，屏幕上只剩 systemd 自己写的 Failed with result 这类行。找脚本自己的报错时不要加 -p，或者用 -p info。</p>
+    <p class="prose">权限和习惯：普通用户看不到别人和其他服务的日志，要 sudo，或者把自己加进 systemd-journal 组。写进脚本时一定加 --no-pager，否则 journalctl 会把输出交给分页器 less，人不在终端跟前它就永远等在那里，脚本卡死。看磁盘占用用 journalctl --disk-usage，清理用 journalctl --vacuum-time=7d 只留最近 7 天。</p>
+    <p class="prose">最后一条安全习惯：日志是长期留存、多人都能看的东西，所以别把密码、token、完整身份证号打到标准输出里——写进去就擦不掉了。所有这些查询都只在自己负责的机器上做；翻别人的机器日志属于越权。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>journal 是 systemd 的集中日志，服务打印的内容默认也会被收进来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>journalctl -u &lt;unit&gt; 只看一个服务，-f 跟随、-n 20 看尾部、-b 只看本次开机</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>--since 和 --until 按时间切片，-p err 只看 err 及以上级别</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-o cat 去掉前缀只留消息正文；脚本里必须加 --no-pager 防卡死</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-p err 会滤掉脚本自己的 echo（那是 info 级别），找脚本报错别加 -p</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="myapp.service%3A%20Failed%20with%20result%20'exit-code'." data-explain="%E9%BB%98%E8%AE%A4%E6%A0%BC%E5%BC%8F%E4%BC%9A%E6%8A%8A%20Jun%2003%2010%3A02%3A11%20kali%20systemd%5B1%5D%3A%20%E8%BF%99%E6%AE%B5%E5%89%8D%E7%BC%80%E5%8A%A0%E4%B8%8A%EF%BC%9B-o%20cat%20%E5%8F%AA%E4%BF%9D%E7%95%99%E5%86%92%E5%8F%B7%E5%90%8E%E9%9D%A2%E7%9A%84%E6%B6%88%E6%81%AF%E6%9C%AC%E8%BA%AB%E3%80%82-n%201%20%E6%98%AF%E6%9C%80%E5%90%8E%201%20%E8%A1%8C%EF%BC%8C%E8%80%8C%E6%9C%80%E5%90%8E%E4%B8%80%E8%A1%8C%E6%AD%A3%E6%98%AF%20systemd%20%E8%AE%B0%E5%BD%95%E7%9A%84%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0%E3%80%82%E8%B0%83%E8%84%9A%E6%9C%AC%E6%97%B6%E6%9B%B4%E5%B8%B8%E7%9C%8B%E7%9A%84%E6%98%AF%20-o%20cat%20%E5%8A%A0%20-n%2050%EF%BC%8C%E8%BF%99%E6%A0%B7%E5%88%B7%E5%87%BA%E6%9D%A5%E5%85%A8%E6%98%AF%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E8%AF%B4%E7%9A%84%E8%AF%9D%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%89%8D%E7%BC%80%E5%B9%B2%E6%89%B0%E3%80%82%E6%83%B3%E7%9C%8B%E5%AE%8C%E6%95%B4%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B0%B1%E6%8A%8A%20-o%20cat%20%E5%8E%BB%E6%8E%89%EF%BC%8C%E5%89%8D%E7%BC%80%E9%87%8C%E7%9A%84%E4%B8%BB%E6%9C%BA%E5%90%8D%E5%92%8C%20PID%20%E8%83%BD%E5%B8%AE%E4%BD%A0%E7%A1%AE%E8%AE%A4%E6%98%AF%E5%93%AA%E4%B8%AA%E8%BF%9B%E7%A8%8B%E6%89%93%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只看这个服务最后一行日志的正文（不要时间、主机名、进程名那些前缀），下面这条命令会打印什么？</div>
+  <pre class="ex-code"><code>journalctl -u myapp.service -n 1 -o cat --no-pager</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-n 1 只留最后一行，-o cat 只输出消息正文。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%E4%B8%80%E8%B5%B7%E7%94%A8%E8%83%BD%E5%BF%AB%E9%80%9F%E5%AE%9A%E4%BD%8D%E2%80%9C%E8%BF%99%E6%AC%A1%E5%BC%80%E6%9C%BA%E4%BB%A5%E6%9D%A5%E5%87%BA%E8%BF%87%E4%BB%80%E4%B9%88%E4%B8%A5%E9%87%8D%E9%94%99%E8%AF%AF%E2%80%9D%EF%BC%8C%E6%98%AF%E6%8E%92%E9%9A%9C%E8%B5%B7%E6%89%8B%E5%BC%8F%E3%80%82%E8%A6%81%E7%BC%A9%E5%B0%8F%E8%8C%83%E5%9B%B4%E5%86%8D%E5%8A%A0%20--since%2010%20min%20ago%20%E6%88%96%20-u%20%E5%85%B7%E4%BD%93%E6%9C%8D%E5%8A%A1%E3%80%82%E6%B3%A8%E6%84%8F%20-b%20-1%20%E7%9C%8B%E7%9A%84%E6%98%AF%E4%B8%8A%E4%B8%80%E6%AC%A1%E5%BC%80%E6%9C%BA%E7%9A%84%E6%97%A5%E5%BF%97%EF%BC%8C%E6%9C%BA%E5%99%A8%E9%87%8D%E5%90%AF%E5%90%8E%E6%83%B3%E5%A4%8D%E7%9B%98%E4%B8%8A%E6%AC%A1%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8C%82%E6%8E%89%EF%BC%8C%E5%B0%B1%E7%94%A8%E8%BF%99%E4%B8%AA%E3%80%82%E6%97%A5%E5%BF%97%E8%A2%AB%20vacuum%20%E6%B8%85%E6%8E%89%E4%B9%8B%E5%90%8E%E5%B0%B1%E6%9F%A5%E4%B8%8D%E5%88%B0%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E9%87%8D%E8%A6%81%E9%97%AE%E9%A2%98%E8%A6%81%E5%BD%93%E5%9C%BA%E7%9C%8B%E5%AE%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">journalctl -u myapp.service -b -p err 里的 -b 和 -p err 各是什么意思？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A-b%20%E6%98%AF%20boot%20%E7%9A%84%E6%84%8F%E6%80%9D%EF%BC%8C%E6%8A%8A%E8%8C%83%E5%9B%B4%E9%99%90%E5%AE%9A%E5%9C%A8%E6%9C%AC%E6%AC%A1%E5%BC%80%E6%9C%BA%EF%BC%9B-p%20%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E8%BF%87%E6%BB%A4%EF%BC%8Cerr%20%E5%8F%8A%E4%BB%A5%E4%B8%8A%E5%8C%85%E6%8B%AC%20crit%E3%80%81alert%E3%80%81emerg%E3%80%82">
+        <span class="k">A</span>
+        <span>-b 只看本次开机以来的日志，-p err 只看优先级 err 及更严重的记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-b%20%E8%B7%9F%E5%90%8E%E5%8F%B0%E6%97%A0%E5%85%B3%EF%BC%8C%E5%AE%83%E9%99%90%E5%AE%9A%E5%BC%80%E6%9C%BA%E6%AC%A1%E6%95%B0%EF%BC%9B-p%20%E4%B9%9F%E4%B8%8D%E6%98%AF%E7%AB%AF%E5%8F%A3%EF%BC%88%E7%AB%AF%E5%8F%A3%E6%98%AF%20port%EF%BC%89%EF%BC%8C%E5%AE%83%E6%98%AF%20priority%20%E4%BC%98%E5%85%88%E7%BA%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>-b 表示看后台进程，-p err 表示只看错误端口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82journalctl%20%E6%98%AF%E5%8F%AA%E8%AF%BB%E6%9F%A5%E7%9C%8B%E5%B7%A5%E5%85%B7%EF%BC%8C%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%E9%83%BD%E5%9C%A8%E5%81%9A%E7%AD%9B%E9%80%89%EF%BC%8C%E4%B8%8D%E5%86%99%E4%BB%BB%E4%BD%95%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">C</span>
+        <span>-b 表示备份日志，-p err 表示把错误写进文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%BB%98%E8%AE%A4%E5%B0%B1%E6%98%AF%E4%BB%8E%E6%97%A7%E5%88%B0%E6%96%B0%EF%BC%8C-b%20%E9%99%90%E8%8C%83%E5%9B%B4%E4%B8%8D%E9%99%90%E9%A1%BA%E5%BA%8F%EF%BC%9B%E8%A6%81%E5%80%92%E5%BA%8F%E6%98%AF%20-r%EF%BC%8C%E8%A6%81%E7%9C%8B%E6%9C%80%E5%90%8E%E5%87%A0%E6%9D%A1%E6%98%AF%20-n%E3%80%82">
+        <span class="k">D</span>
+        <span>-b 表示从最旧的开始看，-p err 表示只看第一条错误</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-u%22%5D" data-explain="-u%20%E5%90%8E%E9%9D%A2%E8%B7%9F%20unit%20%E5%90%8D%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%86%99%E5%85%A8%20ssh.service%20%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%8F%AA%E5%86%99%20ssh%E3%80%82%E5%AE%83%E6%94%AF%E6%8C%81%E9%87%8D%E5%A4%8D%EF%BC%9Ajournalctl%20-u%20ssh%20-u%20cron%20%E4%B8%80%E6%AC%A1%E7%9C%8B%E4%B8%A4%E4%B8%AA%E6%9C%8D%E5%8A%A1%E7%9A%84%E6%97%A5%E5%BF%97%EF%BC%8C%E8%BE%93%E5%87%BA%E4%BC%9A%E6%8C%89%E6%97%B6%E9%97%B4%E6%B7%B7%E6%8E%92%E5%9C%A8%E4%B8%80%E8%B5%B7%EF%BC%8C%E6%96%B9%E4%BE%BF%E5%AF%B9%E9%BD%90%E2%80%9CA%20%E5%87%BA%E9%97%AE%E9%A2%98%E6%97%B6%20B%20%E5%9C%A8%E5%B9%B2%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82%E4%B8%8D%E5%8A%A0%20-u%20%E5%B0%B1%E6%98%AF%E7%9C%8B%E5%85%A8%E7%B3%BB%E7%BB%9F%E6%97%A5%E5%BF%97%EF%BC%8C%E4%BF%A1%E6%81%AF%E9%87%8F%E5%A4%A7%E5%88%B0%E6%B2%A1%E6%B3%95%E8%AF%BB%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9F%A5%E6%9C%8D%E5%8A%A1%E9%97%AE%E9%A2%98%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%8A%A8%E4%BD%9C%E6%B0%B8%E8%BF%9C%E6%98%AF%E5%8A%A0%20-u%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只看 ssh 服务自己的日志，横线处填什么？</div>
+  <pre class="ex-code"><code>sudo journalctl ____ ssh.service --no-pager</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>unit 的首字母，一个短选项。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="journalctl%20%E9%BB%98%E8%AE%A4%E6%8A%8A%E8%BE%93%E5%87%BA%E4%BA%A4%E7%BB%99%E5%88%86%E9%A1%B5%E5%99%A8%EF%BC%88less%EF%BC%89%E6%98%BE%E7%A4%BA%EF%BC%8C%E7%BB%99%E4%BA%BA%E7%BF%BB%E9%A1%B5%E7%94%A8%E3%80%82%E7%BB%88%E7%AB%AF%E9%87%8C%E4%BD%A0%E8%83%BD%E6%8C%89%20q%20%E9%80%80%E5%87%BA%EF%BC%8C%E4%BD%86%E8%84%9A%E6%9C%AC%E9%87%8C%E6%B2%A1%E4%BA%BA%E6%8C%89%E9%94%AE%EF%BC%8C%E8%BF%9B%E7%A8%8B%E5%B0%B1%E4%B8%80%E7%9B%B4%E7%AD%89%E7%9D%80%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E5%8D%A1%E6%AD%BB%E3%80%82%E5%8A%A0%20--no-pager%20%E8%AE%A9%E5%AE%83%E7%9B%B4%E6%8E%A5%E6%8A%8A%E5%86%85%E5%AE%B9%E5%90%90%E5%88%B0%E6%A0%87%E5%87%86%E8%BE%93%E5%87%BA%EF%BC%8C%E7%AE%A1%E9%81%93%E6%89%8D%E8%83%BD%E6%AD%A3%E5%B8%B8%E5%B7%A5%E4%BD%9C%E3%80%82%E5%90%8C%E6%A0%B7%E7%9A%84%E5%9D%91%E5%9C%A8%20systemctl%20status%E3%80%81systemctl%20list-units%20%E4%B8%8A%E4%B9%9F%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E7%BB%9F%E4%B8%80%E5%8A%A0%E4%B8%8A%20--no-pager%20%E6%98%AF%E5%A5%BD%E4%B9%A0%E6%83%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">写进脚本里的这条命令一跑就停在那儿不动，脚本卡死了，怎么改？</div>
+  <pre class="ex-code"><code>journalctl -u myapp.service | grep -i fail</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>journalctl -u myapp.service --no-pager | grep -i fail</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E6%9C%80%E5%AE%9E%E7%94%A8%EF%BC%9A%E6%8E%92%E6%9F%A5%E8%84%9A%E6%9C%AC%E9%97%AE%E9%A2%98%E6%97%B6%E5%85%88%E4%B8%8D%E5%B8%A6%20-p%20%E7%9C%8B%E5%85%A8%E9%87%8F%E8%BE%93%E5%87%BA%EF%BC%88journalctl%20-u%20myapp%20-n%2050%20--no-pager%EF%BC%89%EF%BC%8C%E8%83%BD%E5%90%8C%E6%97%B6%E7%9C%8B%E5%88%B0%20systemd%20%E7%9A%84%E5%88%A4%E6%96%AD%E5%92%8C%E4%BD%A0%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E7%9A%84%E8%AF%9D%EF%BC%8C%E4%B8%A4%E8%BE%B9%E4%B8%80%E5%AF%B9%E7%85%A7%E5%8E%9F%E5%9B%A0%E5%B0%B1%E5%87%BA%E6%9D%A5%E4%BA%86%E3%80%82%E6%83%B3%E6%8C%89%E7%BA%A7%E5%88%AB%E7%AD%9B%E7%B3%BB%E7%BB%9F%E7%BA%A7%E6%95%85%E9%9A%9C%E6%97%B6%E6%89%8D%E7%94%A8%20-p%20err%E3%80%82%E8%A6%81%E8%AE%A9%E8%87%AA%E5%B7%B1%E7%9A%84%E6%9F%90%E8%A1%8C%E6%97%A5%E5%BF%97%E6%8C%89%E9%94%99%E8%AF%AF%E7%BA%A7%E5%88%AB%E8%BF%9B%20journal%EF%BC%8C%E6%99%AE%E9%80%9A%20echo%20%E5%81%9A%E4%B8%8D%E5%88%B0%EF%BC%8C%E5%BE%97%E7%94%A8%E7%B3%BB%E7%BB%9F%E7%9A%84%E6%97%A5%E5%BF%97%E6%8E%A5%E5%8F%A3%EF%BC%8C%E5%88%9D%E5%AD%A6%E9%98%B6%E6%AE%B5%E4%B8%8D%E5%BF%85%E7%BA%A0%E7%BC%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本里用 echo 打印的报错，为什么用 journalctl -u myapp -p err 看不到？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A-p%20%E8%BF%87%E6%BB%A4%E7%9A%84%E6%98%AF%E4%BC%98%E5%85%88%E7%BA%A7%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E8%B0%81%E7%9A%84%E9%94%99%E2%80%9D%EF%BC%8C%E8%84%9A%E6%9C%AC%E7%9A%84%20echo%20%E6%98%AF%20info%20%E7%BA%A7%E5%88%AB%EF%BC%8C%E7%BA%A7%E5%88%AB%E4%B8%8D%E5%A4%9F%E5%B0%B1%E8%A2%AB%E7%AD%9B%E6%8E%89%E3%80%82">
+        <span class="k">A</span>
+        <span>程序打到标准输出的内容按 info 级别收进 journal，-p err 会把它们滤掉，要找脚本输出就别加 -p 或改成 -p info</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82systemd%20%E9%BB%98%E8%AE%A4%E6%8A%8A%E6%9C%8D%E5%8A%A1%E7%9A%84%E6%A0%87%E5%87%86%E8%BE%93%E5%87%BA%E5%92%8C%E6%A0%87%E5%87%86%E9%94%99%E8%AF%AF%E9%83%BD%E6%94%B6%E8%BF%9B%20journal%EF%BC%8C%E6%89%80%E4%BB%A5%20echo%20%E7%9A%84%E5%86%85%E5%AE%B9%E4%B8%80%E5%AE%9A%E5%9C%A8%E9%87%8C%E9%9D%A2%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%BA%A7%E5%88%AB%E6%98%AF%20info%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 echo 的输出根本不会进 journal</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-p%20%E5%AF%B9%E6%89%80%E6%9C%89%E8%AE%B0%E5%BD%95%E4%B8%80%E8%A7%86%E5%90%8C%E4%BB%81%E5%9C%B0%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E8%BF%87%E6%BB%A4%EF%BC%8C%E5%8F%AA%E6%98%AF%20systemd%20%E8%87%AA%E5%B7%B1%E6%8A%A5%E7%9A%84%E5%A4%B1%E8%B4%A5%E6%B6%88%E6%81%AF%E9%80%9A%E5%B8%B8%E6%98%AF%20err%20%E7%BA%A7%EF%BC%8C%E6%89%8D%E6%98%BE%E5%BE%97%E5%83%8F%E6%98%AF%E5%8F%AA%E5%89%A9%E5%AE%83%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 -p err 只对 systemd 自己的消息有效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82journal%20%E6%98%AF%E5%8D%B3%E6%97%B6%E5%86%99%E5%85%A5%E7%9A%84%EF%BC%8C%E6%9C%8D%E5%8A%A1%E4%B8%80%E6%89%93%E5%8D%B0%E5%B0%B1%E8%83%BD%E6%9F%A5%E5%88%B0%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%87%A0%E5%88%86%E9%92%9F%E5%BB%B6%E8%BF%9F%E8%BF%99%E7%A7%8D%E6%9C%BA%E5%88%B6%E3%80%82">
+        <span class="k">D</span>
+        <span>因为日志有延迟，要等几分钟才会出现</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22today%22%5D" data-explain="--since%20%E6%8E%A5%E5%8F%97%E5%A5%BD%E5%87%A0%E7%A7%8D%E5%86%99%E6%B3%95%EF%BC%9Atoday%E3%80%81yesterday%E3%80%8110%20min%20ago%E3%80%812%20hours%20ago%E3%80%812024-06-03%2009%3A00%3A00%E3%80%82%E9%85%8D%E5%A5%97%E7%9A%84%20--until%20%E6%8C%87%E5%AE%9A%E7%BB%93%E6%9D%9F%E6%97%B6%E9%97%B4%EF%BC%8C%E4%B8%A4%E4%B8%AA%E4%B8%80%E8%B5%B7%E7%94%A8%E5%B0%B1%E8%83%BD%E7%B2%BE%E7%A1%AE%E5%9C%88%E5%AE%9A%E2%80%9C10%20%E7%82%B9%E5%88%B0%2010%20%E7%82%B9%E5%8D%8A%E4%B9%8B%E9%97%B4%E5%8F%91%E7%94%9F%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%97%A5%E5%BF%97%E5%BE%88%E5%A4%9A%E6%97%B6%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%8C%83%E5%9B%B4%E9%99%90%E5%AE%9A%E8%83%BD%E6%8A%8A%E5%87%A0%E5%8D%83%E8%A1%8C%E5%8E%8B%E5%88%B0%E5%87%A0%E5%8D%81%E8%A1%8C%EF%BC%8C%E6%98%AF%E6%8F%90%E9%AB%98%E6%95%88%E7%8E%87%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E4%B8%80%E6%8B%9B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想看今天以来的日志，横线处填什么？</div>
+  <pre class="ex-code"><code>sudo journalctl -u myapp.service --since ____ --no-pager</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个英文单词，意思就是“今天”。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>写一个自己的 unit：开机自启 + 崩溃自动重启</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>hello.service 从创建到跑起来</span></div>
+    <pre class="code"><code>sudo tee /etc/systemd/system/hello.service &gt; /dev/null &lt;&lt;'EOF'
+[Unit]
+Description=hello 自检服务
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/hello/hello.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now hello.service
+systemctl status hello.service --no-pager</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Created symlink /etc/systemd/system/multi-user.target.wants/hello.service → /etc/systemd/system/hello.service.
+● hello.service - hello 自检服务
+     Loaded: loaded (/etc/systemd/system/hello.service; enabled; vendor preset: enabled)
+     Active: active (running) since Mon 2024-06-03 11:05:20 CST; 1s ago
+   Main PID: 4188 (hello.sh)
+      Tasks: 2 (limit: 4579)
+     Memory: 1.1M
+        CPU: 4ms
+     CGroup: /system.slice/hello.service
+             ├─4188 /bin/bash /opt/hello/hello.sh
+             └─4210 sleep 60</code></div>
+  </div></div>
+  
+  <p class="prose">写一个服务只有三步：先有一段能跑的脚本，再写一个 unit 文件告诉 systemd 怎么跑它，最后 daemon-reload 加 enable --now。unit 文件放在 /etc/systemd/system/ 下，文件名和 unit 名一致，比如 heartbeat.service。文件属主 root、权限 644，普通用户改不了这个是正常的。</p>
+    <p class="prose">unit 文件分三段，分工必须记牢。[Unit] 只放“这是谁、跟谁有依赖关系”，常用的有 Description=一行描述、After=在某个 unit 之后启动、Wants=想要某个 unit 一起起来（它起不来也不影响我）。[Service] 放“具体怎么跑”，核心键是 ExecStart=程序绝对路径加参数。[Install] 放“怎么开机自启”，典型内容就是 WantedBy=multi-user.target。</p>
+    <p class="prose">[Install] 段是 enable 的前提。没有这一段，systemctl enable 会直接报 The unit files have no installation config（意思是“这个 unit 没告诉我该挂到哪个开机阶段，它不该被 enable”），服务只能手动 start。很多人第一次写 unit 忘了这段，然后困惑“为什么设不了开机自启”，原因就在这里。</p>
+    <p class="prose">ExecStart 有几个硬规矩。必须是绝对路径，因为 systemd 不经过 shell、不查 PATH。写多个参数就直接空格分开，比如 ExecStart=/usr/bin/python3 /opt/app/main.py。最关键是：unit 文件不是 shell 脚本，管道、重定向、&amp;&amp; 这些语法完全不会被解释，写了也只会被当成普通参数传给程序。真需要 shell 特性就显式借一个 shell：ExecStart=/bin/bash -c '/opt/app/run.sh | tee /var/log/app.log'；更干净的做法是把这些逻辑写进脚本本身，unit 里只留一行绝对路径。</p>
+    <p class="prose">Type= 决定 systemd 怎么判断“起来了”。Type=simple 是默认值，ExecStart 的进程一启动就认为服务到位，适合一直在前台跑的程序。Type=oneshot 适合跑完就结束的任务，配 RemainAfterExit=yes 才会在跑完之后显示 active (exited)；一次性任务如果用 simple，脚本一退出 systemd 就认为服务挂了，配上 Restart=always 还会被反复拉起。</p>
+    <p class="prose">自动重启靠 Restart= 和 RestartSec=。Restart=on-failure 表示进程以非 0 退出或被信号杀掉时重启（正常退出不管），最常用；Restart=always 表示不管怎么退出都重启；Restart=no 是默认不重启。RestartSec=3 是每次重启前等 3 秒，避免疯狂刷日志。systemd 还自带防抖：默认 10 秒内最多允许启动 5 次，超了就放弃重试，unit 进入 failed 并记下 Result: start-limit-hit，日志里能看到 start request repeated too quickly。这不是配置错，而是在保护机器不被一个坏服务拖死——先把失败原因修好，再 systemctl reset-failed 清掉计数重新开始。</p>
+    <p class="prose">调试的固定顺序：写完 unit 先 daemon-reload，再 start，然后 status 看结论，接着 journalctl -u 看原因，改完再 daemon-reload 加 restart。顺序跳步是最常见的时间浪费：不 reload 就 restart，改的配置根本没生效，你会以为是配置写错了。</p>
+    <p class="prose">安全提醒：加 User= 让服务用普通用户跑，比用 root 跑安全得多（万一程序被攻破，损失差着一个数量级）；Restart=always 配上自己写死循环的脚本会把机器 CPU 拉满，写之前先手动把脚本跑通；绝对不要动 systemd 自身相关的 unit（systemd-journald、systemd-logind 这些），弄坏了可能开不了机。本课所有实验都只在你自己的实验机、CTF 环境或明确授权的靶场上做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>unit 放 /etc/systemd/system/，三段分工：[Unit] 描述依赖、[Service] 怎么跑、[Install] 怎么自启</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ExecStart 必须绝对路径，且不经过 shell，管道和重定向要靠 /bin/bash -c</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>没有 [Install] WantedBy= 就 enable 不了，会报 no installation config</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Restart=on-failure 加 RestartSec=3 实现崩溃重启，10 秒 5 次会触发启动频率限制</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>改完 unit 一律 daemon-reload 再 restart，顺序跳步等于白改</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="The%20unit%20files%20have%20no%20installation%20config%20(WantedBy%3D%2C%20RequiredBy%3D%2C%20Also%3D%2C%20Alias%3D%20settings%20in%20the%20%5BInstall%5D%20section%2C%20and%20DefaultInstance%3D%20for%20template%20units)." data-explain="%E8%BF%99%E6%9D%A1%E6%8A%A5%E9%94%99%E5%90%8E%E9%9D%A2%E9%80%9A%E5%B8%B8%E8%BF%98%E6%9C%89%E4%B8%80%E5%8F%A5%20This%20means%20they%20are%20not%20meant%20to%20be%20enabled%20using%20systemctl%EF%BC%88%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E8%BF%99%E7%B1%BB%20unit%20%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E8%AF%A5%E7%94%A8%20systemctl%20%E6%9D%A5%20enable%E2%80%9D%EF%BC%89%EF%BC%8C%E4%BB%A5%E5%8F%8A%E4%B8%80%E4%B8%B2%E5%8F%AF%E8%83%BD%E7%9A%84%E5%8E%9F%E5%9B%A0%E8%AF%B4%E6%98%8E%E3%80%82%E6%A0%B9%E5%9B%A0%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9Aenable%20%E9%9D%A0%20%5BInstall%5D%20%E6%AE%B5%E7%9A%84%20WantedBy%20%E5%86%B3%E5%AE%9A%E6%8C%82%E8%BD%BD%E7%82%B9%EF%BC%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E6%AE%B5%E5%AE%83%E6%97%A0%E4%BB%8E%E4%B8%8B%E6%89%8B%E3%80%82%E8%A1%A5%E4%B8%8A%20%5BInstall%5D%20%E6%AE%B5%E5%86%99%E4%B8%80%E8%A1%8C%20WantedBy%3Dmulti-user.target%EF%BC%8Cdaemon-reload%20%E4%B9%8B%E5%90%8E%E5%B0%B1%E8%83%BD%20enable%20%E4%BA%86%E3%80%82%E9%A1%BA%E5%B8%A6%E7%90%86%E8%A7%A3%EF%BC%9A%E8%BF%99%E7%B1%BB%E6%B2%A1%E6%9C%89%20%5BInstall%5D%20%E7%9A%84%20unit%20%E5%9C%A8%20list-unit-files%20%E9%87%8C%E6%98%BE%E7%A4%BA%E4%B8%BA%20static%EF%BC%8C%E5%B0%B1%E6%98%AF%E2%80%9C%E7%94%B1%E5%88%AB%E4%BA%BA%E4%BE%9D%E8%B5%96%E7%9D%80%E5%B8%A6%E8%B5%B7%E6%9D%A5%EF%BC%8C%E4%B8%8D%E8%87%AA%E5%B7%B1%E5%BC%80%E6%9C%BA%E5%90%AF%E5%8A%A8%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个 unit 少了 [Install] 段，执行 enable 会得到什么结果？</div>
+  <pre class="ex-code"><code>[Unit]
+Description=hello
+
+[Service]
+ExecStart=/opt/hello/hello.sh
+
+# 没有 [Install] 段
+sudo systemctl enable hello.service</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>enable 不知道该把链接挂到哪个 target 的 .wants 目录里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="Type%20%E5%86%B3%E5%AE%9A%20systemd%20%E7%94%A8%E4%BB%80%E4%B9%88%E6%A0%87%E5%87%86%E5%88%A4%E6%96%AD%E2%80%9C%E5%90%AF%E5%8A%A8%E6%88%90%E5%8A%9F%E2%80%9D%E3%80%82simple%20%E9%80%82%E5%90%88%E5%89%8D%E5%8F%B0%E5%B8%B8%E9%A9%BB%EF%BC%8Coneshot%20%E9%80%82%E5%90%88%E4%B8%80%E6%AC%A1%E6%80%A7%E4%BB%BB%E5%8A%A1%EF%BC%8Cforking%20%E7%BB%99%E8%80%81%E5%BC%8F%E8%87%AA%E5%B7%B1%E5%90%8E%E5%8F%B0%E5%8C%96%E7%9A%84%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B%EF%BC%8Cnotify%20%E7%BB%99%E4%BC%9A%E4%B8%BB%E5%8A%A8%E6%8A%A5%E5%91%8A%E7%9A%84%E7%A8%8B%E5%BA%8F%E3%80%82%E9%80%89%E9%94%99%20Type%20%E7%9A%84%E5%85%B8%E5%9E%8B%E7%97%87%E7%8A%B6%E6%98%AF%E7%8A%B6%E6%80%81%E6%B0%B8%E8%BF%9C%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%9A%E4%B8%80%E6%AC%A1%E6%80%A7%E4%BB%BB%E5%8A%A1%E7%94%A8%20simple%EF%BC%8C%E8%B7%91%E5%AE%8C%E5%8F%98%20inactive%20%E6%88%96%E8%80%85%E8%A2%AB%E5%8F%8D%E5%A4%8D%E9%87%8D%E5%90%AF%EF%BC%9B%E5%B8%B8%E9%A9%BB%E6%9C%8D%E5%8A%A1%E7%94%A8%20oneshot%EF%BC%8Csystemd%20%E4%BC%9A%E5%9C%A8%E5%AE%83%E9%80%80%E5%87%BA%E5%90%8E%E8%AE%A4%E4%B8%BA%E4%BB%BB%E5%8A%A1%E7%BB%93%E6%9D%9F%E3%80%82%E4%B8%8D%E7%A1%AE%E5%AE%9A%E6%97%B6%E5%85%88%E7%9C%8B%E7%A8%8B%E5%BA%8F%E6%98%AF%E4%B8%8D%E6%98%AF%E4%B8%80%E7%9B%B4%E5%9C%A8%E5%89%8D%E5%8F%B0%E4%B8%8D%E9%80%80%E5%87%BA%EF%BC%9A%E6%98%AF%E5%B0%B1%20simple%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%B0%B1%20oneshot%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个跑完就退出的脚本（比如备份一次就结束），[Service] 段该写哪个 Type？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Aoneshot%20%E5%B0%B1%E6%98%AF%E4%B8%BA%E2%80%9C%E5%B9%B2%E5%AE%8C%E5%B0%B1%E9%80%80%E2%80%9D%E7%9A%84%E4%BB%BB%E5%8A%A1%E8%AE%BE%E8%AE%A1%E7%9A%84%EF%BC%8C%E9%80%80%E5%87%BA%E7%A0%81%200%20%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E4%BB%BB%E5%8A%A1%E6%88%90%E5%8A%9F%E5%AE%8C%E6%88%90%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">Type=oneshot，配 RemainAfterExit=yes 才能在跑完后显示 active (exited)</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82simple%20%E8%AE%A4%E4%B8%BA%20ExecStart%20%E7%9A%84%E8%BF%9B%E7%A8%8B%E4%BC%9A%E4%B8%80%E7%9B%B4%E8%B7%91%EF%BC%8C%E8%84%9A%E6%9C%AC%E4%B8%80%E9%80%80%E5%87%BA%20systemd%20%E5%B0%B1%E5%88%A4%E5%AE%9A%E6%9C%8D%E5%8A%A1%E7%BB%93%E6%9D%9F%EF%BC%8C%E9%85%8D%20Restart%20%E8%BF%98%E4%BC%9A%E8%A2%AB%E5%8F%8D%E5%A4%8D%E6%8B%89%E8%B5%B7%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">Type=simple，因为它是默认值，什么都适用</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82forking%20%E6%98%AF%E7%BB%99%E9%82%A3%E4%BA%9B%E8%87%AA%E5%B7%B1%E5%90%8E%E5%8F%B0%E5%8C%96%E3%80%81%E7%88%B6%E8%BF%9B%E7%A8%8B%E9%80%80%E5%87%BA%E7%9A%84%E8%80%81%E5%BC%8F%E5%AE%88%E6%8A%A4%E8%BF%9B%E7%A8%8B%E7%94%A8%E7%9A%84%EF%BC%8C%E6%99%AE%E9%80%9A%E8%84%9A%E6%9C%AC%E5%A5%97%E4%B8%8A%E5%8E%BB%E5%8F%8D%E8%80%8C%E5%88%A4%E6%96%AD%E4%B8%8D%E5%87%86%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">Type=forking，因为脚本会 fork 出子进程</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82notify%20%E8%A6%81%E6%B1%82%E7%A8%8B%E5%BA%8F%E4%B8%BB%E5%8A%A8%E8%B0%83%E7%94%A8%20sd_notify%20%E5%8F%91%E6%B6%88%E6%81%AF%EF%BC%8C%E6%99%AE%E9%80%9A%20bash%20%E8%84%9A%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%81%9A%E8%BF%99%E4%BB%B6%E4%BA%8B%EF%BC%8C%E4%BC%9A%E8%AE%A9%E6%9C%8D%E5%8A%A1%E4%B8%80%E7%9B%B4%E5%8D%A1%E5%9C%A8%20activating%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">Type=notify，让脚本自己通知 systemd 启动完成</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22WantedBy%3Dmulti-user.target%22%5D" data-explain="WantedBy%3Dmulti-user.target%20%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E8%BF%9B%E5%85%A5%E5%A4%9A%E7%94%A8%E6%88%B7%E9%98%B6%E6%AE%B5%E6%97%B6%E6%8A%8A%E6%88%91%E6%8B%89%E8%B5%B7%E6%9D%A5%E2%80%9D%EF%BC%8Cenable%20%E4%BC%9A%E6%8D%AE%E6%AD%A4%E5%88%9B%E5%BB%BA%20%2Fetc%2Fsystemd%2Fsystem%2Fmulti-user.target.wants%2F%3Cunit%3E%20%E8%BF%99%E6%9D%A1%E9%93%BE%E6%8E%A5%E3%80%82%E6%83%B3%E6%9B%B4%E6%97%A9%E5%90%AF%E5%8A%A8%EF%BC%88%E6%AF%94%E5%A6%82%E5%9C%A8%E7%BD%91%E7%BB%9C%E5%B0%B1%E7%BB%AA%E5%89%8D%EF%BC%89%E5%8F%AF%E4%BB%A5%E6%8C%82%20basic.target%EF%BC%8C%E6%83%B3%E8%AE%A9%E6%9C%8D%E5%8A%A1%E4%BE%9D%E8%B5%96%E7%BD%91%E7%BB%9C%E5%8F%AF%E7%94%A8%E5%B0%B1%E6%8A%8A%20After%3Dnetwork-online.target%20%E5%86%99%E8%BF%9B%20%5BUnit%5D%20%E6%AE%B5%E3%80%82%E5%AF%B9%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E8%87%AA%E5%BB%BA%E6%9C%8D%E5%8A%A1%EF%BC%8CWantedBy%3Dmulti-user.target%20%E5%B0%B1%E6%98%AF%E6%A0%87%E5%87%86%E7%AD%94%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让服务在开机进入多用户模式时自动启动，[Install] 段横线处该填什么？</div>
+  <pre class="ex-code"><code>[Install]
+____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>WantedBy 后面接一个 target 名，多用户命令行模式那个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="unit%20%E6%96%87%E4%BB%B6%E4%B8%8D%E6%98%AF%20shell%20%E8%84%9A%E6%9C%AC%E3%80%82ExecStart%20%E7%9A%84%E5%86%85%E5%AE%B9%E4%BC%9A%E8%A2%AB%E7%9B%B4%E6%8E%A5%E6%8B%86%E6%88%90%E2%80%9C%E7%A8%8B%E5%BA%8F%E5%8A%A0%E4%B8%80%E4%B8%B2%E5%8F%82%E6%95%B0%E2%80%9D%E5%8E%BB%20exec%EF%BC%8C%E7%AE%A1%E9%81%93%E7%AC%A6%E5%9C%A8%E8%BF%99%E9%87%8C%E5%8F%AA%E6%98%AF%E6%99%AE%E9%80%9A%E5%AD%97%E7%AC%A6%EF%BC%8C%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E5%8F%82%E6%95%B0%E4%BC%A0%E7%BB%99%20hello.sh%EF%BC%8C%E8%A1%8C%E4%B8%BA%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%AF%B9%EF%BC%88%E5%B8%B8%E8%A7%81%E8%A1%A8%E7%8E%B0%E6%98%AF%E6%9C%8D%E5%8A%A1%E8%B5%B7%E4%B8%8D%E6%9D%A5%EF%BC%8C%E6%88%96%E8%80%85%E8%84%9A%E6%9C%AC%E6%94%B6%E5%88%B0%E8%8E%AB%E5%90%8D%E5%85%B6%E5%A6%99%E7%9A%84%E5%8F%82%E6%95%B0%EF%BC%89%E3%80%82%E8%A6%81%E7%94%A8%20shell%20%E7%89%B9%E6%80%A7%E5%B0%B1%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E5%80%9F%E4%B8%80%E4%B8%AA%20shell%20%E6%9D%A5%E8%A7%A3%E6%9E%90%EF%BC%9A%2Fbin%2Fbash%20-c%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E4%B8%80%E6%AE%B5%E5%91%BD%E4%BB%A4%E3%80%82%E6%9B%B4%E7%9C%81%E4%BA%8B%E4%B9%9F%E6%9B%B4%E6%B8%85%E6%A5%9A%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E6%8A%8A%E7%AE%A1%E9%81%93%E3%80%81%E9%87%8D%E5%AE%9A%E5%90%91%E8%BF%99%E4%BA%9B%E5%86%99%E8%BF%9B%E8%84%9A%E6%9C%AC%E6%9C%AC%E8%BA%AB%EF%BC%8Cunit%20%E9%87%8C%E5%8F%AA%E7%95%99%20ExecStart%3D%2Fopt%2Fhello%2Fhello.sh%20%E4%B8%80%E8%A1%8C%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在 unit 里把脚本输出同时存一份到文件，写成下面这样，服务一起就报错。怎么改？</div>
+  <pre class="ex-code"><code>[Service]
+ExecStart=/opt/hello/hello.sh | tee /var/log/hello.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>[Service]
+ExecStart=/bin/bash -c '/opt/hello/hello.sh | tee /var/log/hello.log'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%20systemd%20%E7%9A%84%E8%87%AA%E6%88%91%E4%BF%9D%E6%8A%A4%E6%9C%BA%E5%88%B6%EF%BC%8C%E5%8F%82%E6%95%B0%E6%98%AF%20DefaultStartLimitBurst%EF%BC%88%E9%BB%98%E8%AE%A4%205%20%E6%AC%A1%EF%BC%89%E5%92%8C%20DefaultStartLimitIntervalSec%EF%BC%88%E9%BB%98%E8%AE%A4%2010%20%E7%A7%92%EF%BC%89%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%9C%A8%20%5BUnit%5D%20%E6%AE%B5%E7%94%A8%20StartLimitBurst%20%E5%92%8C%20StartLimitIntervalSec%20%E8%B0%83%E6%95%B4%E2%80%94%E2%80%94%E4%BD%86%E6%AD%A3%E7%A1%AE%E7%9A%84%E5%81%9A%E6%B3%95%E9%80%9A%E5%B8%B8%E4%B8%8D%E6%98%AF%E8%B0%83%E5%A4%A7%E9%99%90%E5%88%B6%EF%BC%8C%E8%80%8C%E6%98%AF%E4%BF%AE%E6%8E%89%E5%A4%B1%E8%B4%A5%E5%8E%9F%E5%9B%A0%E3%80%82%E5%A4%84%E7%90%86%E6%B5%81%E7%A8%8B%EF%BC%9Ajournalctl%20-u%20%E7%9C%8B%E7%9C%9F%E5%AE%9E%E6%8A%A5%E9%94%99%EF%BC%8C%E6%94%B9%E8%84%9A%E6%9C%AC%E6%88%96%20unit%EF%BC%8Cdaemon-reload%EF%BC%8Csystemctl%20reset-failed%20%E6%B8%85%E6%8E%89%E8%AE%A1%E6%95%B0%EF%BC%8C%E5%86%8D%20start%E3%80%82%E4%B8%8D%20reset%20%E7%9A%84%E8%AF%9D%EF%BC%8C%E8%AE%A1%E6%95%B0%E8%BF%98%E5%9C%A8%EF%BC%8C%E5%8F%AF%E8%83%BD%E5%88%9A%E6%94%B9%E5%A5%BD%E5%B0%B1%E5%8F%88%E8%A2%AB%E9%99%90%E5%88%B6%E6%8B%A6%E4%BD%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务因为配置错误反复启动失败，日志里出现 start request repeated too quickly，说明什么？</div>
+  <pre class="ex-code"><code>systemctl status myapp.service --no-pager
+#     Active: failed (Result: start-limit-hit) since ...</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E9%BB%98%E8%AE%A4%2010%20%E7%A7%92%E5%86%85%E6%9C%80%E5%A4%9A%E5%90%AF%E5%8A%A8%205%20%E6%AC%A1%EF%BC%8C%E8%B6%85%E4%BA%86%E5%B0%B1%E5%81%9C%E6%89%8B%E4%BF%9D%E6%8A%A4%E6%9C%BA%E5%99%A8%EF%BC%8C%E4%BF%AE%E5%A5%BD%E5%8E%9F%E5%9B%A0%E5%90%8E%E8%A6%81%20reset-failed%20%E6%B8%85%E8%AE%A1%E6%95%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>systemd 的启动频率限制生效了：短时间内失败太多次就放弃重试，unit 进入 failed</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%A3%81%E7%9B%98%E6%BB%A1%E4%BC%9A%E6%9C%89%E5%8D%95%E7%8B%AC%E7%9A%84%E6%8A%A5%E9%94%99%EF%BC%8C%E6%AF%94%E5%A6%82%20No%20space%20left%20on%20device%EF%BC%8C%E8%B7%9F%E5%90%AF%E5%8A%A8%E9%A2%91%E7%8E%87%E9%99%90%E5%88%B6%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>磁盘写满了，日志写不下去</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%9D%A1%E6%B6%88%E6%81%AF%E6%81%B0%E6%81%B0%E6%98%AF%20journal%20%E8%AE%B0%E4%B8%8B%E6%9D%A5%E7%9A%84%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%97%A5%E5%BF%97%E7%B3%BB%E7%BB%9F%E5%B7%A5%E4%BD%9C%E6%AD%A3%E5%B8%B8%E3%80%82">
+        <span class="k">C</span>
+        <span>日志服务自己挂了，所以记不下东西</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%89%8B%E5%8A%A8%20stop%20%E7%9A%84%E7%BB%93%E6%9E%9C%E6%98%AF%20inactive%20(dead)%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%20start-limit-hit%20%E8%BF%99%E4%B8%AA%20Result%E3%80%82">
+        <span class="k">D</span>
+        <span>有人手动 stop 了这个服务</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22daemon-reload%22%5D" data-explain="daemon-reload%20%E5%8F%AA%E9%87%8D%E8%AF%BB%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B8%8D%E5%8A%A8%E6%AD%A3%E5%9C%A8%E8%B7%91%E7%9A%84%E8%BF%9B%E7%A8%8B%E3%80%82%E6%89%80%E4%BB%A5%E2%80%9C%E6%94%B9%E4%BA%86%20unit%20%E4%BD%86%E8%A1%8C%E4%B8%BA%E4%B8%80%E7%82%B9%E6%B2%A1%E5%8F%98%E2%80%9D%E7%9A%84%E6%A0%87%E5%87%86%E8%A7%A3%E6%B3%95%E5%B0%B1%E6%98%AF%E5%85%88%20daemon-reload%20%E5%86%8D%20restart%EF%BC%9B%E5%8F%AA%20restart%20%E4%B8%8D%20reload%EF%BC%8Csystemd%20%E7%94%A8%E7%9A%84%E8%BF%98%E6%98%AF%E5%86%85%E5%AD%98%E9%87%8C%E9%82%A3%E4%BB%BD%E6%97%A7%E9%85%8D%E7%BD%AE%EF%BC%8C%E4%BD%A0%E4%BC%9A%E8%AF%AF%E5%88%A4%E6%88%90%E8%87%AA%E5%B7%B1%E7%9A%84%E4%BF%AE%E6%94%B9%E5%86%99%E9%94%99%E4%BA%86%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%8F%AA%E6%94%B9%E8%84%9A%E6%9C%AC%E5%86%85%E5%AE%B9%EF%BC%88%E8%80%8C%E4%B8%8D%E6%94%B9%20unit%20%E6%96%87%E4%BB%B6%EF%BC%89%E6%97%B6%EF%BC%8C%E5%8F%AA%E9%9C%80%E8%A6%81%20restart%20%E8%AE%A9%E6%9C%8D%E5%8A%A1%E9%87%8D%E6%96%B0%E6%89%A7%E8%A1%8C%E8%84%9A%E6%9C%AC%EF%BC%8C%E4%B8%8D%E7%94%A8%20daemon-reload%E3%80%82%E5%88%86%E6%B8%85%E6%94%B9%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E8%83%BD%E7%9C%81%E6%8E%89%E4%B8%80%E5%8D%8A%E6%8A%98%E8%85%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">改完 unit 文件后要让它生效，横线处填什么命令？</div>
+  <pre class="ex-code"><code>sudo systemctl ____
+sudo systemctl restart hello.service</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>让 systemd 重新读一遍磁盘上的 unit 文件。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="enabled%0Aactive" data-explain="enable%20--now%20%E4%BC%9A%E5%85%88%E5%BB%BA%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%E7%9A%84%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%EF%BC%88%E7%BB%88%E7%AB%AF%E4%B8%8A%E6%8F%90%E7%A4%BA%20Created%20symlink%20%E4%B9%8B%E7%B1%BB%EF%BC%89%EF%BC%8C%E5%86%8D%E7%AB%8B%E5%88%BB%E5%90%AF%E5%8A%A8%E6%9C%8D%E5%8A%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E9%9A%8F%E5%90%8E%20is-enabled%20%E6%89%93%E5%87%BA%20enabled%E3%80%81is-active%20%E6%89%93%E5%87%BA%20active%E3%80%82%E8%BF%99%E4%B8%A4%E6%9D%A1%E6%9F%A5%E8%AF%A2%E6%98%AF%E9%AA%8C%E8%AF%81%E6%9C%8D%E5%8A%A1%E9%85%8D%E7%BD%AE%E6%98%AF%E5%90%A6%E5%AE%8C%E6%95%B4%E7%9A%84%E6%A0%87%E5%87%86%E7%BB%84%E5%90%88%EF%BC%9A%E5%8F%AA%E6%9C%89%20enabled%20%E8%AF%B4%E6%98%8E%E5%BC%80%E6%9C%BA%E8%83%BD%E8%B5%B7%E4%BD%86%E7%8E%B0%E5%9C%A8%E6%98%AF%E5%81%9C%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%9C%89%20active%20%E8%AF%B4%E6%98%8E%E7%8E%B0%E5%9C%A8%E5%9C%A8%E8%B7%91%E4%BD%86%E9%87%8D%E5%90%AF%E5%B0%B1%E6%B2%A1%E4%BA%86%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E5%AF%B9%E6%89%8D%E7%AE%97%E9%85%8D%E7%BD%AE%E5%88%B0%E4%BD%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对一个已经写好 unit 的服务执行下面三条命令，两条查询命令会依次打出什么？</div>
+  <pre class="ex-code"><code>sudo systemctl enable --now heartbeat.service
+systemctl is-enabled heartbeat.service
+systemctl is-active heartbeat.service</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一条命令除了 Created symlink 提示之外，两个查询各自只打一个单词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%20systemd%20%E7%AE%A1%E7%90%86%E9%87%8C%E6%9C%80%E7%BB%8F%E5%85%B8%E7%9A%84%E8%AF%AF%E5%88%A4%EF%BC%9A%E6%8A%8A%E2%80%9C%E8%BF%9B%E7%A8%8B%E6%B4%BB%E7%9D%80%E2%80%9D%E5%BD%93%E6%88%90%E2%80%9C%E6%9C%8D%E5%8A%A1%E5%8F%AF%E7%94%A8%E2%80%9D%E3%80%82%E5%88%A4%E6%96%AD%E9%A1%BA%E5%BA%8F%E5%9B%BA%E5%AE%9A%E4%B8%BA%E4%B8%89%E6%AD%A5%E2%80%94%E2%80%94systemctl%20status%20%E7%9C%8B%E8%BF%9B%E7%A8%8B%E5%9C%A8%E4%B8%8D%E5%9C%A8%EF%BC%8Css%20-tlnp%20%E7%9C%8B%E7%AB%AF%E5%8F%A3%E6%9C%89%E6%B2%A1%E6%9C%89%E7%9C%9F%E5%9C%A8%E7%9B%91%E5%90%AC%EF%BC%88%E6%B3%A8%E6%84%8F%E7%9B%91%E5%90%AC%E5%9C%B0%E5%9D%80%E6%98%AF%200.0.0.0%20%E8%BF%98%E6%98%AF%E5%8F%AA%E6%9C%89%20127.0.0.1%EF%BC%8C%E8%BF%99%E4%B8%80%E7%82%B9%E7%BB%8F%E5%B8%B8%E5%B0%B1%E6%98%AF%E5%8E%9F%E5%9B%A0%EF%BC%89%EF%BC%8Cjournalctl%20-u%20%E7%9C%8B%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E7%9A%84%E6%8A%A5%E9%94%99%E3%80%82%E4%B8%89%E6%AD%A5%E8%B5%B0%E5%AE%8C%E5%9F%BA%E6%9C%AC%E8%83%BD%E5%AE%9A%E4%BD%8D%E5%88%B0%E6%98%AF%E9%85%8D%E7%BD%AE%E9%97%AE%E9%A2%98%E8%BF%98%E6%98%AF%E7%A8%8B%E5%BA%8F%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务在 status 里显示 active (running)，但用 curl 连它应该监听的端口一直失败。最该先做的是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Aactive%20%E5%8F%AA%E8%AF%B4%E6%98%8E%E8%BF%9B%E7%A8%8B%E6%B4%BB%E7%9D%80%EF%BC%8C%E7%9B%91%E5%90%AC%E5%9C%B0%E5%9D%80%E3%80%81%E7%AB%AF%E5%8F%A3%E5%8F%B7%E3%80%81%E5%88%9D%E5%A7%8B%E5%8C%96%E6%98%AF%E5%90%A6%E5%AE%8C%E6%88%90%E9%83%BD%E5%BE%97%E5%8F%A6%E5%A4%96%E6%9F%A5%EF%BC%8C%E8%BF%99%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%9B%B4%E6%8E%A5%E7%BB%99%E5%87%BA%E4%BA%8B%E5%AE%9E%E3%80%82">
+        <span class="k">A</span>
+        <span>用 ss -tlnp 看那个端口到底有没有在监听，再 journalctl -u 看程序自己报了什么</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%8A%B6%E6%80%81%E6%98%BE%E7%A4%BA%E5%AE%8C%E5%85%A8%E6%AD%A3%E7%A1%AE%E2%80%94%E2%80%94%E8%BF%9B%E7%A8%8B%E7%A1%AE%E5%AE%9E%E6%B4%BB%E7%9D%80%E3%80%82%E9%97%AE%E9%A2%98%E5%9C%A8%E7%A8%8B%E5%BA%8F%E5%86%85%E9%83%A8%EF%BC%8C%E8%B7%9F%20systemd%20%E6%9C%AC%E8%BA%AB%E6%97%A0%E5%85%B3%EF%BC%8C%E9%87%8D%E8%A3%85%E5%8F%AA%E4%BC%9A%E5%B8%A6%E6%9D%A5%E6%96%B0%E9%A3%8E%E9%99%A9%E3%80%82">
+        <span class="k">B</span>
+        <span>立刻重装 systemd，因为状态显示不对</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%9B%E7%A8%8B%E6%B2%A1%E6%8C%82%EF%BC%8C%E9%87%8D%E5%90%AF%E7%AD%96%E7%95%A5%E4%B8%8D%E4%BC%9A%E8%A7%A6%E5%8F%91%EF%BC%9B%E5%B0%B1%E7%AE%97%E6%89%8B%E5%8A%A8%20restart%EF%BC%8C%E9%85%8D%E7%BD%AE%E9%94%99%E7%9A%84%E7%A8%8B%E5%BA%8F%E8%B5%B7%E6%9D%A5%E8%BF%98%E6%98%AF%E4%B8%80%E6%A0%B7%E8%BF%9E%E4%B8%8D%E4%B8%8A%EF%BC%8C%E5%8F%8D%E8%80%8C%E6%8A%8A%E7%8E%B0%E5%9C%BA%E6%B8%85%E6%8E%89%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>先把 Restart 改成 always，让它自动重启几次试试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%87%8D%E5%90%AF%E6%98%AF%E6%9C%80%E7%B2%97%E6%9A%B4%E7%9A%84%E6%89%8B%E6%AE%B5%EF%BC%8C%E4%BC%9A%E6%89%93%E6%96%AD%E5%85%B6%E4%BB%96%E6%9C%8D%E5%8A%A1%E3%80%81%E6%B8%85%E6%8E%89%E7%8E%B0%E5%9C%BA%E7%BA%BF%E7%B4%A2%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A4%A7%E6%A6%82%E7%8E%87%E9%87%8D%E5%90%AF%E5%AE%8C%E7%8E%B0%E8%B1%A1%E7%85%A7%E6%97%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>重启整台机器</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="systemd%20%E6%8A%8A%20unit%20%E9%85%8D%E7%BD%AE%E8%AF%BB%E8%BF%9B%E5%86%85%E5%AD%98%E5%90%8E%E4%B8%80%E7%9B%B4%E7%94%A8%E5%86%85%E5%AD%98%E9%82%A3%E4%BB%BD%EF%BC%8C%E5%8F%AA%E6%9C%89%20daemon-reload%20%E4%BC%9A%E8%AE%A9%E5%AE%83%E9%87%8D%E6%96%B0%E6%89%AB%E7%9B%98%E3%80%82%E6%89%80%E4%BB%A5%E6%A0%87%E5%87%86%E6%93%8D%E4%BD%9C%E6%B0%B8%E8%BF%9C%E6%98%AF%E4%B8%A4%E6%AD%A5%EF%BC%9Adaemon-reload%20%E5%8A%A0%20restart%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%A6%82%E6%9E%9C%E4%BD%A0%E5%8F%AA%E6%94%B9%E4%BA%86%E8%84%9A%E6%9C%AC%E5%86%85%E5%AE%B9%E8%80%8C%E6%B2%A1%E5%8A%A8%20unit%20%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B0%B1%E5%8F%AA%E9%9C%80%E8%A6%81%20restart%20%E8%AE%A9%E6%9C%8D%E5%8A%A1%E9%87%8D%E6%96%B0%E6%89%A7%E8%A1%8C%E8%84%9A%E6%9C%AC%E2%80%94%E2%80%94%E5%88%86%E6%B8%85%E6%94%B9%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%8C%E8%83%BD%E5%B0%91%E5%81%9A%E5%BE%88%E5%A4%9A%E6%97%A0%E7%94%A8%E5%8A%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">改了 /etc/systemd/system/myapp.service 里的 ExecStart，然后 systemctl restart myapp.service，行为一点没变。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9Aunit%20%E6%96%87%E4%BB%B6%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%8A%A8%E9%87%8D%E8%AF%BB%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%85%88%20daemon-reload%20%E5%86%8D%20restart%20%E6%89%8D%E7%94%9F%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>忘了 systemctl daemon-reload，systemd 还在用内存里的旧配置</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9D%83%E9%99%90%E9%97%AE%E9%A2%98%E4%BC%9A%E5%9C%A8%20daemon-reload%20%E6%97%B6%E6%8A%A5%E9%94%99%E6%88%96%E5%9C%A8%20Loaded%20%E8%A1%8C%E6%98%BE%E7%A4%BA%E5%BC%82%E5%B8%B8%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%AE%89%E9%9D%99%E5%9C%B0%E6%B2%BF%E7%94%A8%E6%97%A7%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>unit 文件权限不对，systemd 拒绝读取</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82mask%20%E4%B9%8B%E5%90%8E%20restart%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%A4%B1%E8%B4%A5%E5%B9%B6%E6%8F%90%E7%A4%BA%20Unit%20is%20masked%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E2%80%9C%E7%85%A7%E6%97%A7%E8%BF%90%E8%A1%8C%E2%80%9D%E7%9A%84%E7%8E%B0%E8%B1%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>服务被 mask 了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82journald%20%E5%8F%AA%E7%AE%A1%E8%AE%B0%E6%97%A5%E5%BF%97%EF%BC%8C%E8%B7%9F%20unit%20%E9%85%8D%E7%BD%AE%E8%83%BD%E4%B8%8D%E8%83%BD%E9%87%8D%E8%AF%BB%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>journald 服务没启动，所以配置没生效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-n%22%5D" data-explain="-n%2020%20%E6%98%AF%E6%9C%80%E5%90%8E%2020%20%E8%A1%8C%EF%BC%8C-b%20%E9%99%90%E5%AE%9A%E6%9C%AC%E6%AC%A1%E5%BC%80%E6%9C%BA%EF%BC%8C-u%20%E9%99%90%E5%AE%9A%E6%9C%8D%E5%8A%A1%EF%BC%8C--no-pager%20%E4%B8%8D%E5%88%86%E9%A1%B5%E3%80%82%E8%BF%99%E5%9B%9B%E4%B8%AA%E5%8F%82%E6%95%B0%E5%90%88%E8%B5%B7%E6%9D%A5%E6%98%AF%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E6%8E%92%E6%9F%A5%E8%B5%B7%E6%89%8B%E5%BC%8F%EF%BC%9Asudo%20journalctl%20-u%20%E6%9C%8D%E5%8A%A1%E5%90%8D%20-b%20-n%2050%20--no-pager%E3%80%82%E4%B8%8D%E5%8A%A0%20-n%20%E4%BC%9A%E6%8A%8A%E5%85%A8%E9%83%A8%E5%8E%86%E5%8F%B2%E6%97%A5%E5%BF%97%E5%80%92%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%87%A0%E5%8D%83%E8%A1%8C%E5%88%B7%E5%B1%8F%EF%BC%8C%E5%8F%8D%E8%80%8C%E6%89%BE%E4%B8%8D%E5%88%B0%E9%87%8D%E7%82%B9%EF%BC%9B%E5%85%88%E7%9C%8B%E5%B0%BE%E9%83%A8%EF%BC%8C%E9%9C%80%E8%A6%81%E5%BE%80%E5%89%8D%E8%BF%BD%E6%BA%AF%E5%86%8D%E5%8A%A0%20--since%20%E7%BC%A9%E5%B0%8F%E6%97%B6%E9%97%B4%E8%8C%83%E5%9B%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想看某个服务本次开机以来的日志最后 20 行，横线处填什么？</div>
+  <pre class="ex-code"><code>sudo journalctl -u myapp.service -b ____ 20 --no-pager</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>表示“行数”的那个短选项。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="systemctl%20status%20%E9%BB%98%E8%AE%A4%E6%8A%8A%E8%BE%93%E5%87%BA%E4%BA%A4%E7%BB%99%E5%88%86%E9%A1%B5%E5%99%A8%EF%BC%88less%EF%BC%89%EF%BC%8C%E5%9C%A8%E7%BB%88%E7%AB%AF%E9%87%8C%E7%AD%89%E4%BA%BA%E6%8C%89%20q%20%E6%88%96%E7%A9%BA%E6%A0%BC%E3%80%82%E8%84%9A%E6%9C%AC%E9%87%8C%E6%B2%A1%E6%9C%89%E4%BA%BA%E6%8C%89%E9%94%AE%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%B0%B8%E8%BF%9C%E7%AD%89%E4%B8%8B%E5%8E%BB%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E7%A8%8B%E5%BA%8F%E5%8D%A1%E6%AD%BB%E3%80%82%E5%8A%A0%20--no-pager%20%E8%AE%A9%E5%AE%83%E7%9B%B4%E6%8E%A5%E8%BE%93%E5%87%BA%E5%88%B0%E6%A0%87%E5%87%86%E8%BE%93%E5%87%BA%EF%BC%8C%E7%AE%A1%E9%81%93%E5%B0%B1%E8%83%BD%E6%AD%A3%E5%B8%B8%E6%8E%A5%E4%BD%8F%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E6%AF%9B%E7%97%85%20journalctl%E3%80%81systemctl%20list-units%20%E9%83%BD%E6%9C%89%EF%BC%8C%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E7%BB%9F%E4%B8%80%E5%8A%A0%E4%B8%8A%EF%BC%8C%E6%88%96%E8%80%85%E8%AE%BE%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%20SYSTEMD_PAGER%3Dcat%20%E4%B9%9F%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本里有这么一行，执行时一直卡住不动（屏幕上停在冒号提示符），怎么改？</div>
+  <pre class="ex-code"><code>systemctl status myapp.service | grep Active</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>systemctl status myapp.service --no-pager | grep Active</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="203%2FEXEC%20%E6%98%AF%20systemd%20%E6%B2%A1%E8%83%BD%E6%89%A7%E8%A1%8C%E8%BF%99%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%88%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%88%96%E6%B2%A1%E6%9C%89%E6%89%A7%E8%A1%8C%E6%9D%83%E9%99%90%EF%BC%89%EF%BC%9B1%2FFAILURE%20%E6%98%AF%E6%96%87%E4%BB%B6%E8%B7%91%E8%B5%B7%E6%9D%A5%E4%BA%86%EF%BC%8C%E8%84%9A%E6%9C%AC%E8%87%AA%E5%B7%B1%E4%BB%A5%201%20%E9%80%80%E5%87%BA" data-explain="%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E6%8C%87%E5%90%91%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E7%9A%84%E6%8E%92%E6%9F%A5%E6%96%B9%E5%90%91%E3%80%82203%2FEXEC%20%E6%97%B6%E8%84%9A%E6%9C%AC%E4%B8%80%E8%A1%8C%E9%83%BD%E6%B2%A1%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%8E%BB%E7%9C%8B%E8%B7%AF%E5%BE%84%E5%86%99%E5%AF%B9%E6%B2%A1%E6%9C%89%E3%80%81%E6%96%87%E4%BB%B6%E5%9C%A8%E4%B8%8D%E5%9C%A8%E3%80%81chmod%20%2Bx%20%E5%81%9A%E4%BA%86%E6%B2%A1%E6%9C%89%E3%80%821%2FFAILURE%20%E8%AF%B4%E6%98%8E%E8%84%9A%E6%9C%AC%E5%B7%B2%E7%BB%8F%E5%9C%A8%E8%B7%91%EF%BC%8C%E6%98%AF%E5%AE%83%E8%87%AA%E5%B7%B1%20exit%201%EF%BC%8C%E9%82%A3%E5%B0%B1%E5%8E%BB%E7%9C%8B%20journalctl%20-u%20%E9%87%8C%E5%AE%83%E6%89%93%E5%8D%B0%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%81%E5%93%AA%E4%B8%80%E6%AD%A5%E5%88%A4%E6%96%AD%E5%A4%B1%E8%B4%A5%E3%80%82%E6%96%B0%E6%89%8B%E5%B8%B8%E6%8A%8A%E4%B8%A4%E8%80%85%E6%B7%B7%E4%B8%BA%E4%B8%80%E8%B0%88%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%9C%A8%E6%9D%83%E9%99%90%E9%97%AE%E9%A2%98%E4%B8%8A%E5%8F%8D%E5%A4%8D%E6%9F%A5%E8%84%9A%E6%9C%AC%E9%80%BB%E8%BE%91%EF%BC%8C%E7%99%BD%E8%B4%B9%E6%97%B6%E9%97%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">status 里 Process 那行的 status=1/FAILURE 和 status=203/EXEC，含义有什么不同？</div>
+  <pre class="ex-code"><code>#    Process: 3321 ExecStart=/usr/local/bin/hello.sh (code=exited, status=203/EXEC)
+#    Process: 3321 ExecStart=/usr/local/bin/hello.sh (code=exited, status=1/FAILURE)</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>EXEC 出错说明还没进到脚本里；1 是脚本自己的退出码。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%80%E5%8F%A5%E5%8F%A3%E8%AF%80%EF%BC%9A%5BUnit%5D%20%E6%98%AF%E8%B0%81%E5%92%8C%E4%BE%9D%E8%B5%96%EF%BC%8C%5BService%5D%20%E6%80%8E%E4%B9%88%E8%B7%91%EF%BC%8C%5BInstall%5D%20%E6%80%8E%E4%B9%88%E8%87%AA%E5%90%AF%E3%80%82%E6%94%BE%E9%94%99%E6%AE%B5%E6%98%AF%E6%9C%80%E9%9A%90%E8%94%BD%E7%9A%84%E9%94%99%E8%AF%AF%E4%B9%8B%E4%B8%80%EF%BC%8C%E5%9B%A0%E4%B8%BA%20systemd%20%E9%80%9A%E5%B8%B8%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E8%BF%99%E4%B8%AA%20unit%20%E8%B5%B7%E4%B8%8D%E6%9D%A5%E8%80%8C%E6%8A%A5%E6%98%8E%E6%98%BE%E7%9A%84%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%AE%89%E9%9D%99%E5%9C%B0%E5%BF%BD%E7%95%A5%E9%82%A3%E4%B8%AA%E9%94%AE%E2%80%94%E2%80%94%E4%BD%A0%E4%BC%9A%E5%9C%A8%E2%80%9C%E6%88%91%E6%98%8E%E6%98%8E%E5%86%99%E4%BA%86%20Restart%20%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E9%87%8D%E5%90%AF%E2%80%9D%E4%B8%8A%E8%80%97%E5%BE%88%E4%B9%85%E3%80%82%E6%80%80%E7%96%91%E6%94%BE%E9%94%99%E6%AE%B5%E6%97%B6%E7%94%A8%20systemctl%20cat%20%E6%8A%8A%E6%96%87%E4%BB%B6%E6%89%93%E5%87%BA%E6%9D%A5%E5%AF%B9%E7%85%A7%E7%BB%93%E6%9E%84%EF%BC%8C%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个 unit 文件里三段配置的职责，哪一项说得对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E4%B8%89%E6%AE%B5%E5%88%86%E5%B7%A5%E6%98%AF%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%EF%BC%8C%E6%94%BE%E9%94%99%E6%AE%B5%E7%9A%84%E9%94%AE%E4%BC%9A%E8%A2%AB%20systemd%20%E5%BF%BD%E7%95%A5%EF%BC%8C%E7%97%87%E7%8A%B6%E6%98%AF%E2%80%9C%E5%86%99%E4%BA%86%E5%8D%B4%E6%B2%A1%E6%95%88%E6%9E%9C%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">[Unit] 放描述和依赖关系，[Service] 放怎么启动（ExecStart、Restart），[Install] 放怎么开机自启（WantedBy）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8A%8A%20ExecStart%20%E5%86%99%E8%BF%9B%20%5BUnit%5D%20%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%8D%E8%AE%A4%E8%AF%86%E7%9A%84%E9%94%AE%E5%BF%BD%E7%95%A5%EF%BC%8C%E6%9C%8D%E5%8A%A1%E6%A0%B9%E6%9C%AC%E8%B5%B7%E4%B8%8D%E6%9D%A5%EF%BC%8C%E8%BF%98%E4%BC%9A%E5%9C%A8%E6%97%A5%E5%BF%97%E9%87%8C%E7%95%99%E4%B8%80%E6%9D%A1%20unknown%20key%20%E7%9A%84%E5%91%8A%E8%AD%A6%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">[Unit] 放怎么启动，[Service] 放开机自启，[Install] 放描述</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82systemd%20%E6%8C%89%E6%AE%B5%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%AE%B5%E5%A4%96%E7%9A%84%E9%94%AE%E7%9B%B4%E6%8E%A5%E5%BF%BD%E7%95%A5%EF%BC%8C%E5%BE%80%E5%BE%80%E4%B8%8D%E6%8A%A5%E8%87%B4%E5%91%BD%E9%94%99%E8%AF%AF%EF%BC%8C%E6%89%80%E4%BB%A5%E9%94%99%E4%BA%86%E5%BE%88%E9%9A%BE%E5%8F%91%E7%8E%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>三段可以随便写，systemd 会自己判断每个键属于哪一段</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BC%BA%20%5BInstall%5D%20%E5%8F%AA%E5%BD%B1%E5%93%8D%20enable%EF%BC%88%E5%BC%80%E6%9C%BA%E8%87%AA%E5%90%AF%EF%BC%89%EF%BC%8C%E6%89%8B%E5%8A%A8%20start%20%E7%85%A7%E6%A0%B7%E8%83%BD%E8%B7%91%EF%BC%8Clist-unit-files%20%E9%87%8C%E4%BC%9A%E6%98%BE%E7%A4%BA%E4%B8%BA%20static%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">[Install] 段是必须的，缺了服务就启动不了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22reset-failed%22%5D" data-explain="reset-failed%20%E6%B8%85%E6%8E%89%E5%A4%B1%E8%B4%A5%E7%8A%B6%E6%80%81%E5%92%8C%E5%90%AF%E5%8A%A8%E8%AE%A1%E6%95%B0%EF%BC%8C%E8%AE%A9%20unit%20%E5%9B%9E%E5%88%B0%E5%B9%B2%E5%87%80%E7%8A%B6%E6%80%81%E3%80%82%E5%AE%83%E4%B8%8D%E5%90%AF%E5%8A%A8%E6%9C%8D%E5%8A%A1%EF%BC%8C%E6%B8%85%E5%AE%8C%E8%BF%98%E8%A6%81%20start%EF%BC%88%E6%88%96%E8%80%85%20restart%EF%BC%89%E3%80%82%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%BF%85%E9%A1%BB%E7%94%A8%EF%BC%9A%E6%92%9E%E4%B8%8A%E5%90%AF%E5%8A%A8%E9%A2%91%E7%8E%87%E9%99%90%E5%88%B6%EF%BC%88Result%3A%20start-limit-hit%EF%BC%89%E4%B9%8B%E5%90%8E%EF%BC%8C%E4%B8%8D%20reset%20%E7%9A%84%E8%AF%9D%E5%8D%B3%E4%BD%BF%E9%97%AE%E9%A2%98%E4%BF%AE%E5%A5%BD%E4%BA%86%E4%B9%9F%E5%8F%AF%E8%83%BD%E7%AB%8B%E5%88%BB%E5%8F%88%E8%A2%AB%E6%8B%A6%E4%BD%8F%E3%80%82%E5%8F%AA%E6%94%B9%E9%85%8D%E7%BD%AE%E6%B2%A1%E6%92%9E%E9%99%90%E5%88%B6%E7%9A%84%E6%83%85%E5%86%B5%E4%B8%8B%E4%B8%80%E8%88%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务修好之后，想把它的 failed 状态和重启计数清掉，横线处填什么？</div>
+  <pre class="ex-code"><code>sudo systemctl ____ myapp.service</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>reset 加上 failed，中间一个连字符。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="-f%20%E6%98%AF%E8%B0%83%E8%AF%95%E6%97%B6%E7%9A%84%E4%B8%BB%E5%8A%9B%EF%BC%9A%E5%85%88%20systemctl%20restart%20%E6%9C%8D%E5%8A%A1%EF%BC%8C%E5%90%8C%E6%97%B6%E5%BC%80%E7%9D%80%20journalctl%20-u%20%E6%9C%8D%E5%8A%A1%E5%90%8D%20-f%EF%BC%8C%E5%B0%B1%E8%83%BD%E7%9C%8B%E7%9D%80%E5%AE%83%E4%BB%8E%E5%90%AF%E5%8A%A8%E5%88%B0%E6%8A%A5%E9%94%99%E7%9A%84%E5%AE%8C%E6%95%B4%E8%BF%87%E7%A8%8B%EF%BC%8C%E6%AF%94%E5%8F%8D%E5%A4%8D%E6%89%8B%E5%8A%A8%E6%9F%A5%E6%97%A5%E5%BF%97%E5%BF%AB%E5%BE%97%E5%A4%9A%E3%80%82%E5%AE%83%E5%8F%AA%E6%98%BE%E7%A4%BA%E4%BB%8E%E7%8E%B0%E5%9C%A8%E5%BC%80%E5%A7%8B%E7%9A%84%E8%BF%BD%E5%8A%A0%E5%86%85%E5%AE%B9%EF%BC%8C%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%8E%86%E5%8F%B2%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B8%B8%E5%92%8C%20-n%2020%20%E4%B8%80%E8%B5%B7%E7%94%A8%EF%BC%9Ajournalctl%20-u%20myapp%20-n%2020%20-f%20%E5%85%88%E7%BB%99%E4%BD%A0%2020%20%E8%A1%8C%E4%B8%8A%E4%B8%8B%E6%96%87%E5%86%8D%E6%8E%A5%E7%9D%80%E8%B7%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">journalctl -u myapp.service -f 的作用是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A-f%20%E6%98%AF%20follow%EF%BC%8C%E8%A1%8C%E4%B8%BA%E5%92%8C%20tail%20-f%20%E4%B8%80%E6%A0%B7%EF%BC%8C%E8%B0%83%E6%9C%8D%E5%8A%A1%E6%97%B6%E6%9C%80%E5%B8%B8%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>持续跟随输出，服务每写一条日志就实时显示出来，按 Ctrl+C 退出</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8C%89%E7%8A%B6%E6%80%81%E6%88%96%E7%BA%A7%E5%88%AB%E7%AD%9B%E9%80%89%E7%94%A8%20-p%EF%BC%8C-f%20%E5%8F%AA%E7%AE%A1%E8%B7%9F%E9%9A%8F%EF%BC%8C%E4%B8%8D%E7%AE%A1%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>只显示失败状态的日志</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%80%92%E5%BA%8F%E6%98%AF%20-r%EF%BC%9B-f%20%E6%98%AF%E4%BB%8E%E5%BD%93%E5%89%8D%E6%9C%AB%E5%B0%BE%E5%AE%9E%E6%97%B6%E5%BE%80%E4%B8%8B%E8%BF%BD%E5%8A%A0%E6%98%BE%E7%A4%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>把日志倒序显示，最新的在最上面</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%8C%89%E5%AD%97%E6%AE%B5%E8%BF%87%E6%BB%A4%E6%98%AF%20-F%20%E6%9F%A5%E7%9C%8B%E5%8F%AF%E7%94%A8%E5%AD%97%E6%AE%B5%E3%80%81%E6%88%96%20FIELD%3Dvalue%20%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E8%B7%9F%20-f%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>按某个字段过滤日志内容</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Restart%20%E5%B1%9E%E4%BA%8E%20%5BService%5D%20%E6%AE%B5%E7%9A%84%E9%94%AE%EF%BC%8C%E5%86%99%E5%9C%A8%20%5BUnit%5D%20%E6%AE%B5%E9%87%8C%20systemd%20%E4%B8%8D%E8%AE%A4%E8%AF%86%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%BF%BD%E7%95%A5%EF%BC%88%E6%9C%89%E6%97%B6%E5%8F%AA%E5%9C%A8%20journal%20%E9%87%8C%E7%95%99%E4%B8%80%E6%9D%A1%20unknown%20key%20%E7%9A%84%E5%91%8A%E8%AD%A6%EF%BC%8C%E4%B8%8D%E7%9C%8B%E6%A0%B9%E6%9C%AC%E5%8F%91%E7%8E%B0%E4%B8%8D%E4%BA%86%EF%BC%89%E3%80%82unit%20%E4%B8%89%E6%AE%B5%E7%9A%84%E5%88%86%E5%B7%A5%EF%BC%9A%5BUnit%5D%20%E5%8F%AA%E6%94%BE%E6%8F%8F%E8%BF%B0%E5%92%8C%E4%BE%9D%E8%B5%96%EF%BC%88Description%E3%80%81After%E3%80%81Wants%EF%BC%89%EF%BC%8C%5BService%5D%20%E6%94%BE%E2%80%9C%E6%80%8E%E4%B9%88%E8%B7%91%E2%80%9D%EF%BC%88ExecStart%E3%80%81Type%E3%80%81Restart%E3%80%81RestartSec%E3%80%81User%E3%80%81WorkingDirectory%EF%BC%89%EF%BC%8C%5BInstall%5D%20%E6%94%BE%E2%80%9C%E6%80%8E%E4%B9%88%E8%87%AA%E5%90%AF%E2%80%9D%EF%BC%88WantedBy%EF%BC%89%E3%80%82%E6%90%AC%E5%88%B0%E6%AD%A3%E7%A1%AE%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%8C%E8%A1%A5%E4%B8%80%E4%B8%AA%20RestartSec%3D3%20%E6%8E%A7%E5%88%B6%E9%97%B4%E9%9A%94%EF%BC%8C%E5%86%8D%20daemon-reload%20%E5%8A%A0%20restart%EF%BC%8C%E4%B9%8B%E5%90%8E%E6%89%8B%E5%8A%A8%20kill%20-9%20%E6%89%93%E6%AD%BB%E8%BF%9B%E7%A8%8B%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%88%B0%E5%AE%83%E8%87%AA%E5%8A%A8%E5%9B%9E%E6%9D%A5%EF%BC%8Cjournal%20%E9%87%8C%E4%BC%9A%E5%87%BA%E7%8E%B0%20Scheduled%20restart%20job%2C%20restart%20counter%20is%20at%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">希望脚本以非 0 退出后自动重启，写成下面这样却完全没重启，为什么？该怎么写？</div>
+  <pre class="ex-code"><code>[Unit]
+Description=hello
+Restart=on-failure
+
+[Service]
+ExecStart=/opt/hello/hello.sh
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>[Unit]
+Description=hello
+
+[Service]
+ExecStart=/opt/hello/hello.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>把自己写的一段脚本做成 systemd 服务，亲手验证三件事：能正常跑起来（active）、被强杀后会自动重启（restart counter 增加）、机器重启后会自动起来（enabled）。</h2></div>
+  <p class="prose"><b>准备：</b>一台你自己负责的 Linux：虚拟机、云主机都可以；WSL2 也行，但要求它已经启用了 systemd。准备条件：能用 sudo 提权；ps -p 1 -o comm= 输出 systemd；systemctl --version 有输出；/opt 目录可写。全程只在这台自己的实验机上操作，不要动别人的机器。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>写 /opt/hello/hello.sh：启动时打一行带时间戳的 hello 启动，然后进 while true 循环，每 10 秒打一行心跳再 sleep 10；用 chmod +x 给它执行权限。</li><li>写 /etc/systemd/system/hello.service：[Unit] 段有 Description 和 After=network.target；[Service] 段有 Type=simple、ExecStart 绝对路径、Restart=on-failure、RestartSec=3；[Install] 段写 WantedBy=multi-user.target。</li><li>daemon-reload 后 enable --now，用 status 确认 Active 是 active (running)、Loaded 里是 enabled，再用 journalctl -u 看到 hello 启动和至少两行心跳。</li><li>用 systemctl show -p MainPID --value 拿到 PID，sudo kill -9 打死它，等 5 秒后再看 status，确认 Main PID 变了、服务回到 active (running)，journal 里出现 Scheduled restart job, restart counter is at 1.。</li><li>把脚本改成第一行就 exit 1（或把 ExecStart 改成不存在的路径），restart 后确认进入 failed，用 status 的 Process 行和 journalctl 各自说明原因；然后把脚本改回来、restart，确认恢复 active。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>systemctl is-enabled hello.service 打出 enabled，并且 systemctl is-active hello.service 打出 active —— 两条同时成立才算开机自启配置成功。</span></li><li><input type="checkbox"><span>status 里 Loaded 行是 loaded (/etc/systemd/system/hello.service; enabled; ...)，Active 行是 active (running)，Main PID 后面跟的进程名是 hello.sh。</span></li><li><input type="checkbox"><span>journalctl -u hello.service -b --no-pager 里能看到一行 hello 启动和至少两行心跳，说明脚本的 echo 确实被收进了 journal。</span></li><li><input type="checkbox"><span>kill -9 之后 5 秒内，status 里的 Main PID 换成了新数字、Active 仍是 active (running)，journal 里出现 Scheduled restart job, restart counter is at 1. 以及第二段 hello 启动。</span></li><li><input type="checkbox"><span>故意把脚本改成 exit 1 之后，status 变成 failed (Result: exit-code)、Process 行是 status=1/FAILURE；把它改成不存在的路径后，Process 行是 status=203/EXEC。你能分别说出这两种情况该去查什么。</span></li><li><input type="checkbox"><span>（可选，也最有说服力）sudo reboot 之后不做任何手工操作，等机器起来直接 systemctl is-active hello.service，仍然是 active。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>sudo mkdir -p /opt/hello
+sudo tee /opt/hello/hello.sh &gt; /dev/null &lt;&lt;'EOF'
+#!/bin/bash
+echo &quot;hello 启动 $(date '+%F %T')&quot;
+while true; do
+    echo &quot;心跳 $(date '+%F %T')&quot;
+    sleep 10
+done
+EOF
+sudo chmod +x /opt/hello/hello.sh
+sudo tee /etc/systemd/system/hello.service &gt; /dev/null &lt;&lt;'EOF'
+[Unit]
+Description=hello 自检服务
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/opt/hello/hello.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now hello.service
+systemctl status hello.service --no-pager
+sudo journalctl -u hello.service -b -n 20 --no-pager
+# 打死进程，看它自己回来
+sudo kill -9 $(systemctl show -p MainPID --value hello.service)
+sleep 5
+systemctl status hello.service --no-pager
+sudo journalctl -u hello.service -b -n 10 --no-pager</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>① systemd 报 Unit hello.service not found：九成是忘了 daemon-reload，或者文件名不是 hello.service。② status 显示 203/EXEC：脚本没有执行权限，sudo chmod +x /opt/hello/hello.sh。③ 一直停在 activating (auto-restart)：说明进程起得来但马上退出，去看 journalctl 里脚本自己打印的报错；如果出现 start request repeated too quickly，那是 10 秒内失败 5 次触发了启动频率限制，修好原因后先 sudo systemctl reset-failed hello.service 再 start。④ 在 WSL2 里 systemctl 报 System has not been booted with systemd：需要在 /etc/wsl.conf 里写 [boot] 段并加 systemd=true，然后 wsl --shutdown 重开。⑤ 心跳不出现但状态是 active：检查脚本里是不是把日期命令的引号写错，导致 sleep 的参数成了空值。⑥ 每一步都只在你自己的实验机上做，收尾可以 systemctl disable --now hello.service。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>heartbeat：把一段心跳脚本做成可托管的服务</h2></div>
+  <p class="brief">把一段每 5 秒记一次心跳的脚本做成 systemd 服务：开机自启、异常退出自动拉起、运行痕迹能用 journalctl 查到，而且整套东西用一份安装脚本一次装好，重复执行也不报错。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>脚本 /opt/heartbeat/heartbeat.sh 每 5 秒往标准输出打一行带时间戳的心跳，同时把同一行追加到 /opt/heartbeat/heartbeat.log</li><li>unit 文件 /etc/systemd/system/heartbeat.service：ExecStart 用绝对路径，Type=simple，并设 WorkingDirectory=/opt/heartbeat</li><li>Restart=on-failure 加 RestartSec=3：脚本以非 0 退出时 3 秒后自动重启</li><li>[Install] 段写 WantedBy=multi-user.target；enable --now 之后 is-enabled 是 enabled、is-active 是 active</li><li>提供一个 install.sh，sudo bash install.sh 一条命令完成安装，重复跑不报错（先 mkdir -p，写文件用覆盖而不是追加）</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先在 /opt/heartbeat 下把 heartbeat.sh 写出来并 chmod +x，手动跑几秒再 Ctrl+C 停掉，确认它能稳定输出心跳、heartbeat.log 里也有内容</li><li>写 /etc/systemd/system/heartbeat.service，三段齐全；ExecStart 写 /opt/heartbeat/heartbeat.sh 的绝对路径，别用相对名</li><li>daemon-reload 之后先 start 再 status，用 journalctl -u heartbeat -f 看着心跳一行行进来，确认标准输出这条路是通的</li><li>用 kill -9 打死后观察自动重启：status 里 Main PID 变化、journal 出现 Scheduled restart job；再用 is-enabled 确认开机自启已设</li><li>把上面的步骤收进 install.sh（写脚本、写 unit、chmod、daemon-reload、enable --now、打印 status），重复执行一次确认幂等，最后 sudo reboot 验证开机自启</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/bash
+# install.sh 把 heartbeat.sh 装成 systemd 服务（只在自己的实验机上跑）
+set -e
+
+APP_DIR=/opt/heartbeat
+UNIT=/etc/systemd/system/heartbeat.service
+
+mkdir -p &quot;$APP_DIR&quot;
+
+# 1 把 heartbeat.sh 写进 $APP_DIR（用 cat &gt; 加引号的 heredoc，避免变量被提前展开）
+____
+
+# 2 给脚本执行权限
+____
+
+# 3 把 unit 文件写进 $UNIT：三段齐全，ExecStart 绝对路径，Restart=on-failure
+____
+
+# 4 让 systemd 重读配置，再设成开机自启并立刻启动
+____
+
+# 5 打印状态，肉眼确认 active (running) 和 enabled
+systemctl status heartbeat.service --no-pager
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/bash
+# install.sh 把 heartbeat.sh 装成 systemd 服务（只在自己的实验机上跑）
+set -e
+
+APP_DIR=/opt/heartbeat
+UNIT=/etc/systemd/system/heartbeat.service
+
+mkdir -p &quot;$APP_DIR&quot;
+
+cat &gt; &quot;$APP_DIR/heartbeat.sh&quot; &lt;&lt;'SCRIPT'
+#!/bin/bash
+echo &quot;heartbeat 启动 $(date '+%F %T')&quot;
+while true; do
+    line=&quot;心跳 $(date '+%F %T')&quot;
+    echo &quot;$line&quot;
+    echo &quot;$line&quot; &gt;&gt; /opt/heartbeat/heartbeat.log
+    sleep 5
+done
+SCRIPT
+chmod +x &quot;$APP_DIR/heartbeat.sh&quot;
+
+cat &gt; &quot;$UNIT&quot; &lt;&lt;'UNITFILE'
+[Unit]
+Description=heartbeat 心跳服务
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/heartbeat
+ExecStart=/opt/heartbeat/heartbeat.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+UNITFILE
+
+systemctl daemon-reload
+systemctl enable --now heartbeat.service
+systemctl is-enabled heartbeat.service
+systemctl is-active heartbeat.service
+systemctl status heartbeat.service --no-pager
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>sudo bash install.sh 跑完后，systemctl is-enabled heartbeat.service 打出 enabled、is-active 打出 active，status 里 Active 行是 active (running)。</span></li><li><input type="checkbox"><span>journalctl -u heartbeat.service -b -n 20 --no-pager 里能看到 heartbeat 启动和连续的几行心跳，间隔约 5 秒；/opt/heartbeat/heartbeat.log 里的行数用 wc -l 看跟 journal 里大致相符。</span></li><li><input type="checkbox"><span>sudo kill -9 $(systemctl show -p MainPID --value heartbeat.service) 之后 5 秒内 Main PID 换成新数字、状态仍是 active，journal 里出现 Scheduled restart job, restart counter is at 1.。</span></li><li><input type="checkbox"><span>把脚本里加一行 exit 1 再 sudo systemctl restart heartbeat.service，status 变成 failed (Result: exit-code)，Process 行是 status=1/FAILURE；改回来再 restart 即恢复 active。</span></li><li><input type="checkbox"><span>再执行一次 sudo bash install.sh 不报错、服务仍然正常（幂等），并且 sudo reboot 后不手工操作，is-active 依然是 active。</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给服务加 User=nobody（或自建的普通用户），把日志文件目录用 chown 交给它，然后对比一次用 root 跑和用普通用户跑在 status 里的差别</li><li>把每次重启的时间也记下来：在脚本里读 /proc/uptime 或直接打时间戳，事后用 journalctl --since today 数一共重启了几次，把结论写进注释</li><li>再做一个 heartbeat.timer 加一个 heartbeat-check.service：每分钟检查 heartbeat.log 最后一行的时间戳，超过 60 秒没更新就记一条错误日志，体验 timer 与 service 的配合</li><li>给 unit 加 StandardOutput=append:/var/log/heartbeat.log 之类的输出配置，对比它和脚本里自己用追加重定向写文件这两种做法，说清各自优缺点</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X07.html">← 第 7 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X09.html">第 9 课：作业控制与定时任务 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>权限与特殊位 · Linux · 璃月实验室</title>
+<meta name="description" content="学完能读懂 ls -l 里那一串 rwx，并用 chmod / chown / umask 把文件与团队共享目录的权限真正管住">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="X05" data-module="linux" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html" selected>5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/linux/index.html">Linux</a><span>/</span><span>第 5 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">45</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ff9600">Linux 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>权限与特殊位</h1>
+    <p class="tagline">学完能读懂 ls -l 里那一串 rwx，并用 chmod / chown / umask 把文件与团队共享目录的权限真正管住</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">45 道练习</span>
+      <span class="pill green">项目：一键配置团队共享目录</span>
+      <span class="pill">会 cd / ls / cat，知道 sudo 是「临时以管理员身份执行」，能看懂终端里的英文报错</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>读出 -rwxr-xr-x 这类串的每一段含义，并说清目录的 x 和文件的 x 为什么不是一回事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用符号法（u+x）和数字法（chmod 644）两种方式改权限，用 chown / chgrp 改属主属组</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 umask 控制新建文件和目录的默认权限，算得出 022、077、002 各会得到什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>独立配出一个带 SGID 与 sticky 的团队共享目录，并验证别人删不掉你的文件</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>rwx 到底管什么：文件的 x 与目录的 x</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>只给 r 不给 x 的目录</span></div>
+    <pre class="code"><code>$ id -un
+alice
+$ mkdir r_only
+$ touch r_only/file
+$ chmod 444 r_only
+$ ls -ld r_only
+dr--r--r-- 2 alice alice 4096 Mar 14 11:02 r_only
+$ sudo -u bob ls r_only
+file
+$ sudo -u bob cat r_only/file
+cat: r_only/file: Permission denied</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>dr--r--r-- 2 alice alice 4096 Mar 14 11:02 r_only
+file
+cat: r_only/file: Permission denied</code></div>
+  </div></div>
+  
+  <p class="prose">先说一个词：权限位（permission bits）。ls -l 每行开头的那 10 个字符就是它。第一个字符表示类型：- 是普通文件，d 是目录（directory），l 是符号链接，后面 9 个字符才是权限，按每 3 个一组切开，分别对应属主（user，缩写 u，文件的拥有者）、属组（group，缩写 g）、其他（others，缩写 o）。所以 -rwxr-xr-x 读作：普通文件，属主可读可写可执行，属组可读可执行，其他人可读可执行。</p>
+    <p class="prose">对文件来说，r 是能读出内容（cat），w 是能改动内容（编辑、追加），x 是能把它当程序执行。对目录来说，这三个字母的含义完全不同，这也是新手最容易翻车的地方。目录的 r 是能列出里面有哪些名字（ls 目录名）；目录的 w 是能在里面新建、删除、重命名条目；目录的 x 是「通行权」，能进入这个目录、能访问里面已知名字的条目。</p>
+    <p class="prose">为什么目录要有单独的 x？因为目录内部存的是「文件名到 inode」的对照表，光知道名字不够，还得被允许走到那张表里去取。所以对一个只有 r 没有 x 的目录，你能 ls 出文件名，但 cat 那个文件、cd 进去都会失败。反过来说，只给 x 不给 r（--x）时你进得去也打不开已知文件，但列不出名字，这种组合在实际中很少用。</p>
+    <p class="prose">还有一条容易忽略的规则：删除或重命名一个文件，看的是它所在目录的 w 权限，跟文件自己的权限无关。所以别人的文件只要放在你能写的目录里，你就能删掉它，哪怕那个文件是 -r--r--r--。这正是后面 sticky 位存在的理由。</p>
+    <p class="prose">最后是匹配规则：内核判断权限时只会匹配一次。如果当前用户就是文件属主，就只看属主那三位；如果属主不匹配但用户在属组里，就只看组那三位；否则看其他那三位。三段不会叠加，属主那三位不会给组员用。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ls -l 第一字段共 10 位：第 1 位是类型，后 9 位按 u / g / o 每 3 位一组</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>文件的 x 是「能执行」，目录的 x 是「能进入并访问其中的条目」，两者不是一回事</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>目录的 r 只给文件名列表，目录的 w 才能新建和删除条目；删文件看目录的 w，不看文件的 rwx</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>权限只匹配一次：属主命中就只看属主位，不再叠加组位和其他位</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="cat%3A%20r_only%2Ffile%3A%20Permission%20denied" data-explain="%E7%9B%AE%E5%BD%95%E7%9A%84%20r%20%E5%8F%AA%E5%85%81%E8%AE%B8%E8%AF%BB%E5%87%BA%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E6%96%87%E4%BB%B6%E5%90%8D%E5%88%97%E8%A1%A8%EF%BC%8Cx%20%E6%89%8D%E5%85%81%E8%AE%B8%E7%A9%BF%E8%BF%87%E7%9B%AE%E5%BD%95%E5%8E%BB%E8%AE%BF%E9%97%AE%E5%85%B7%E4%BD%93%E6%9D%A1%E7%9B%AE%E3%80%82bob%20%E8%83%BD%20ls%20%E5%88%B0%20file%EF%BC%8C%E4%BD%86%E6%B2%A1%E6%9C%89%20x%20%E5%B0%B1%E6%8B%BF%E4%B8%8D%E5%88%B0%20file%20%E7%9A%84%20inode%EF%BC%8Ccat%20%E6%89%93%E4%B8%8D%E5%BC%80%EF%BC%8C%E5%86%85%E6%A0%B8%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%A5%20Permission%20denied%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">r_only 目录的权限是 dr--r--r--，里面有个文件 file（alice 建好之后才把目录改成 444）。以另一个普通用户 bob 的身份执行下面的命令，终端会打印什么？</div>
+  <pre class="ex-code"><code>sudo -u bob cat r_only/file</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>目录只有 r 没有 x，名字能看到，但拿不到文件本身。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9B%AE%E5%BD%95%E7%9A%84%20r%E3%80%81w%E3%80%81x%20%E5%88%86%E5%88%AB%E6%98%AF%E3%80%8C%E5%88%97%E5%90%8D%E5%AD%97%E3%80%8D%E3%80%8C%E6%94%B9%E6%9D%A1%E7%9B%AE%E3%80%8D%E3%80%8C%E8%B5%B0%E8%BF%9B%E5%8E%BB%E3%80%8D%E3%80%82x%20%E6%98%AF%E8%AE%BF%E9%97%AE%E5%86%85%E5%AE%B9%E7%9A%84%E5%89%8D%E6%8F%90%EF%BC%8C%E7%BC%BA%E4%BA%86%E5%AE%83%EF%BC%8Cr%20%E5%8F%AA%E8%83%BD%E6%8D%A2%E5%88%B0%E4%B8%80%E4%BB%BD%E6%96%87%E4%BB%B6%E5%90%8D%E6%B8%85%E5%8D%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对目录来说，x 权限的作用是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82x%20%E6%98%AF%E7%9B%AE%E5%BD%95%E7%9A%84%E9%80%9A%E8%A1%8C%E6%9D%83%EF%BC%8Ccd%20%E8%BF%9B%E5%8E%BB%E3%80%81%E6%89%93%E5%BC%80%E9%87%8C%E9%9D%A2%E5%B7%B2%E7%9F%A5%E5%90%8D%E5%AD%97%E7%9A%84%E6%96%87%E4%BB%B6%E9%83%BD%E8%A6%81%E5%AE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>允许进入该目录，并访问其中已知名字的条目</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E7%9B%AE%E5%BD%95%E7%9A%84%20r%20%E6%9D%83%E9%99%90%EF%BC%8C%E8%B7%9F%20x%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>允许列出目录里的所有文件名</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E7%9B%AE%E5%BD%95%E7%9A%84%20w%20%E6%9D%83%E9%99%90%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%9E%E9%99%85%E5%88%9B%E5%BB%BA%E6%9D%A1%E7%9B%AE%E6%97%B6%E5%86%85%E6%A0%B8%E8%A6%81%E6%B1%82%20w%20%E5%92%8C%20x%20%E5%90%8C%E6%97%B6%E5%85%B7%E5%A4%87%E3%80%82">
+        <span class="k">C</span>
+        <span>允许在目录里新建和删除文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E4%B8%8D%E8%83%BD%E6%89%A7%E8%A1%8C%E6%9F%90%E4%B8%AA%E7%A8%8B%E5%BA%8F%E7%9C%8B%E7%9A%84%E6%98%AF%E9%82%A3%E4%B8%AA%E6%96%87%E4%BB%B6%E8%87%AA%E5%B7%B1%E7%9A%84%20x%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%9B%AE%E5%BD%95%E7%9A%84%20x%E3%80%82">
+        <span class="k">D</span>
+        <span>允许执行目录里的程序</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22u%2Bx%22%2C%22u%2Bx%22%5D" data-explain="u%20%E4%BB%A3%E8%A1%A8%E5%B1%9E%E4%B8%BB%EF%BC%88user%EF%BC%89%EF%BC%8C%2B%20%E8%A1%A8%E7%A4%BA%E5%9C%A8%E5%8E%9F%E6%9C%89%E6%9D%83%E9%99%90%E4%B8%8A%E5%A2%9E%E5%8A%A0%EF%BC%8Cx%20%E6%98%AF%E6%89%A7%E8%A1%8C%E4%BD%8D%E3%80%82%E6%95%B4%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%8F%AA%E5%8A%A8%E5%B1%9E%E4%B8%BB%E9%82%A3%E4%B8%89%E4%BD%8D%EF%BC%8C%E7%BB%84%E5%92%8C%E5%85%B6%E4%BB%96%E4%BF%9D%E6%8C%81%20r--%20%E4%B8%8D%E5%8F%98%EF%BC%8C%E6%89%80%E4%BB%A5%E7%BB%93%E6%9E%9C%E6%98%AF%20-rwxr--r--%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">note.txt 现在是 -rw-r--r--，要给它加上属主的执行权限，让它变成 -rwxr--r--。把命令补全。</div>
+  <pre class="ex-code"><code>chmod ____ note.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>符号法的结构是：谁(ugo) 动作(+ - =) 权限(rwx)。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="444%20%E6%98%AF%20r--r--r--%EF%BC%8C%E4%B8%89%E4%B8%AA%E8%BA%AB%E4%BB%BD%E9%83%BD%E5%8F%AA%E6%9C%89%E8%AF%BB%EF%BC%8C%E6%B2%A1%E6%9C%89%E7%9B%AE%E5%BD%95%E5%BF%85%E9%9C%80%E7%9A%84%20x%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B0%81%E9%83%BD%E8%BF%9B%E4%B8%8D%E5%8E%BB%E3%80%82%E5%8A%A0%E5%9B%9E%20x%20%E5%BE%97%E5%88%B0%20555%EF%BC%88r-xr-xr-x%EF%BC%89%EF%BC%9Ar%20%E4%BF%9D%E7%95%99%E5%88%97%E5%90%8D%E5%AD%97%E7%9A%84%E8%83%BD%E5%8A%9B%EF%BC%8Cx%20%E8%AE%A9%E6%AF%8F%E4%B8%AA%E4%BA%BA%E9%83%BD%E8%83%BD%E8%BF%9B%E5%85%A5%E5%B9%B6%E8%AF%BB%E5%8F%96%E5%85%B6%E4%B8%AD%E6%96%87%E4%BB%B6%E3%80%82%E5%8F%AA%E6%83%B3%E6%94%BE%E5%BC%80%E5%B1%9E%E4%B8%BB%E8%87%AA%E5%B7%B1%E7%9A%84%E8%AF%9D%EF%BC%8C750%20%E4%B9%9F%E5%8F%AF%E4%BB%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">做实验时为了「安全只读」，有人把 docs 目录设成了 444，结果连他自己都进不去了：ls docs 能看到文件名，cd docs 和 cat docs/a.txt 全失败。要保留所有人能列名字，同时恢复能进入并读文件，下面这条命令该怎么改？</div>
+  <pre class="ex-code"><code>chmod 444 docs</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>chmod 555 docs</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%9D%83%E9%99%90%E6%A3%80%E6%9F%A5%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%98%AF%EF%BC%9A%E4%BD%A0%E6%98%AF%E5%B1%9E%E4%B8%BB%E5%90%97%EF%BC%9F%E4%B8%8D%E6%98%AF%20%E2%80%94%E2%80%94%20%E4%BD%A0%E5%9C%A8%E5%B1%9E%E7%BB%84%E9%87%8C%E5%90%97%EF%BC%9F%E5%9C%A8%20%E2%80%94%E2%80%94%20%E7%94%A8%E7%BB%84%E9%82%A3%E4%B8%89%E4%BD%8D%20rw-%EF%BC%8C%E5%86%99%E6%9D%83%E9%99%90%E6%9C%89%EF%BC%8C%E6%89%80%E4%BB%A5%E8%83%BD%E5%86%99%E3%80%82%E4%B8%89%E6%AE%B5%E5%8F%AA%E5%8F%96%E4%B8%80%E6%AE%B5%EF%BC%8C%E4%B8%8D%E4%BC%9A%E6%8A%8A%E5%B1%9E%E4%B8%BB%E4%BD%8D%E5%92%8C%E7%BB%84%E4%BD%8D%E5%8A%A0%E8%B5%B7%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">report.txt 的权限是 -rw-rw----，属主是 alice，属组是 devs。bob 属于 devs 组但不是属主。bob 能写这个文件吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%B1%9E%E4%B8%BB%E4%BD%8D%E5%8F%AA%E7%AE%A1%20alice%20%E8%87%AA%E5%B7%B1%EF%BC%8Cbob%20%E8%B5%B0%E7%9A%84%E6%98%AF%E7%BB%84%E4%BD%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>能，bob 不匹配属主，权限检查落到属组那三位 rw- 上</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B1%9E%E4%B8%BB%E4%BD%8D%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%8F%82%E4%B8%8E%20bob%20%E7%9A%84%E5%88%A4%E5%AE%9A%EF%BC%8C%E5%86%85%E6%A0%B8%E5%8F%AA%E5%8C%B9%E9%85%8D%E4%B8%80%E6%AC%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>不能，因为属主位里没有给别人写权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E9%9C%80%E8%A6%81%EF%BC%8C%E7%BB%84%E4%BD%8D%20rw-%20%E5%B7%B2%E7%BB%8F%E7%9B%B4%E6%8E%A5%E6%94%BE%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>能，但必须先 chown 把文件交给 bob</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E6%98%AF%E5%B1%9E%E4%B8%BB%E5%B9%B6%E4%B8%8D%E5%A6%A8%E7%A2%8D%E4%BB%96%E5%8C%B9%E9%85%8D%E7%BB%84%E4%BD%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>不能，因为他不是属主</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="deleted" data-explain="%E5%88%A0%E9%99%A4%E6%96%87%E4%BB%B6%E4%B8%8D%E7%9C%8B%E6%96%87%E4%BB%B6%E8%87%AA%E5%B7%B1%E7%9A%84%20rwx%EF%BC%8C%E7%9C%8B%E7%9A%84%E6%98%AF%E5%AE%83%E6%89%80%E5%9C%A8%E7%9B%AE%E5%BD%95%E7%9A%84%20w%E3%80%82shared%20%E5%AF%B9%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%E6%98%AF%20rwx%EF%BC%8Cbob%20%E6%9C%89%E7%9B%AE%E5%BD%95%20w%20%E5%92%8C%20x%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%88%A0%E6%8E%89%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E4%BB%BB%E4%BD%95%E6%9D%A1%E7%9B%AE%E3%80%82%E6%89%80%E4%BB%A5%20rm%20%E6%88%90%E5%8A%9F%EF%BC%8Cecho%20%E4%B9%9F%E8%B7%9F%E7%9D%80%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%89%93%E5%8D%B0%20deleted%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E6%B2%A1%E6%9C%89%20sticky%20%E4%BD%8D%E7%9A%84%E5%85%B1%E4%BA%AB%E7%9B%AE%E5%BD%95%E4%BC%9A%E5%87%BA%E9%97%AE%E9%A2%98%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">shared 目录的权限是 drwxrwxrwx，alice.txt 的权限是 -r--r--r--（只有属主 alice 能读，谁都写不了）。bob 执行下面的命令，会打印什么？</div>
+  <pre class="ex-code"><code>sudo -u bob rm shared/alice.txt &amp;&amp; echo deleted</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>问自己：rm 到底是在改文件，还是在改目录？</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>符号法：u、g、o 加 + - =</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>符号法逐步改一个文件</span></div>
+    <pre class="code"><code>$ ls -l note.txt
+-rw-r--r-- 1 alice devs 21 Mar 14 10:10 note.txt
+$ chmod u+x note.txt
+$ ls -l note.txt
+-rwxr--r-- 1 alice devs 21 Mar 14 10:10 note.txt
+$ chmod g+rw,o-r note.txt
+$ ls -l note.txt
+-rwxrw---- 1 alice devs 21 Mar 14 10:10 note.txt
+$ chmod a+r note.txt
+$ ls -l note.txt
+-rwxrw-r-- 1 alice devs 21 Mar 14 10:10 note.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>-rw-r--r-- 1 alice devs 21 Mar 14 10:10 note.txt
+-rwxr--r-- 1 alice devs 21 Mar 14 10:10 note.txt
+-rwxrw---- 1 alice devs 21 Mar 14 10:10 note.txt
+-rwxrw-r-- 1 alice devs 21 Mar 14 10:10 note.txt</code></div>
+  </div></div>
+  
+  <p class="prose">符号法（symbolic mode）是「说清楚改谁、怎么改」。它由三段拼起来：谁（u 属主、g 属组、o 其他、a 所有人，a 等于 ugo）、动作（+ 增加、- 去掉、= 直接设成）、权限（r、w、x，后面还有 s 和 t）。所以 u+x 读作「给属主加执行」，g-w 读作「去掉属组的写」。</p>
+    <p class="prose">多个改动可以用逗号串在一条命令里，一次改完：chmod g+rw,o-r note.txt。这一点很实用，因为它只动你点名的那些位，不会像数字法那样把没提到的位一起覆盖掉。你不知道文件原来的权限、只想补一位时，符号法更安全。</p>
+    <p class="prose">= 和 + 的区别值得单独记：= 是「先清空这一段再设成后面的值」。比如文件原本是 -rwx------，执行 chmod u=rw 之后属主三位变成 rw-，原来的 x 被清掉了；而 chmod u+rw 只会加上 rw，x 还在，结果还是 rwx。要一次把某一段清空，写 chmod o= 就行（等号后面什么都不写）。</p>
+    <p class="prose">加 -R（recursive，递归）会把改动套到目录及其下所有内容上。注意它的杀伤力：chmod -R 对目录里每个文件都按同一套规则处理，给脚本加上不该有的 x，或者把别人的私钥放开，都可能是一瞬间的事。执行前先用 ls -lR 或 find 看一眼范围。</p>
+    <p class="prose">符号法和数字法完全等价，选哪个看场景：只改一位用符号法更不容易误伤，要一次设定整组权限用数字法更短。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>结构：谁（u/g/o/a）+ 动作（+ / - / =）+ 权限（r/w/x），多段可用逗号并列</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>= 是覆盖（先清空这一段），+ 和 - 是增量，不确定原权限时优先用 + / -</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>a 是 ugo 的简写；不给 who 只写 +x 时，默认等价于 a+x</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>chmod -R 递归作用到目录下所有内容，先看清范围再执行</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="-rwxrw----" data-explain="g%2Brw%20%E6%8A%8A%E5%B1%9E%E7%BB%84%E4%BB%8E%20r--%20%E5%8F%98%E6%88%90%20rw-%EF%BC%9Bo-r%20%E6%8A%8A%E5%85%B6%E4%BB%96%E4%BB%8E%20r--%20%E5%8F%98%E6%88%90%20---%EF%BC%9B%E5%B1%9E%E4%B8%BB%E9%82%A3%E4%B8%89%E4%BD%8D%20rwx%20%E6%B2%A1%E8%A2%AB%E6%8F%90%E5%88%B0%EF%BC%8C%E4%BF%9D%E6%8C%81%E4%B8%8D%E5%8F%98%E3%80%82%E4%B8%89%E7%BB%84%E6%8B%BC%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%20-rwxrw----%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">note.txt 当前是 -rwxr--r--，执行下面这条命令后，ls -l 的第一字段变成什么？</div>
+  <pre class="ex-code"><code>chmod g+rw,o-r note.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>逗号前后是两个独立的小改动，都对同一个文件生效。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%3D%20%E6%98%AF%E8%B5%8B%E5%80%BC%E8%AF%AD%E4%B9%89%EF%BC%9A%E8%BF%99%E4%B8%80%E6%AE%B5%E5%85%88%E5%BD%92%E9%9B%B6%EF%BC%8C%E5%86%8D%E5%86%99%E5%85%A5%E7%AD%89%E5%8F%B7%E5%90%8E%E9%9D%A2%E7%9A%84%E6%9D%83%E9%99%90%E3%80%82%2B%20%E6%98%AF%E5%A2%9E%E9%87%8F%E8%AF%AD%E4%B9%89%EF%BC%9A%E5%8F%AA%E5%9C%A8%E7%8E%B0%E6%9C%89%E5%80%BC%E4%B8%8A%E8%BF%BD%E5%8A%A0%E3%80%82%E6%96%87%E4%BB%B6%E5%8E%9F%E6%9C%AC%E6%98%AF%20-rwx------%20%E6%97%B6%EF%BC%8Cu%3Drw%20%E5%BE%97%E5%88%B0%20-rw-------%EF%BC%8Cu%2Brw%20%E8%BF%98%E6%98%AF%20-rwx------%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">chmod u=rw file 和 chmod u+rw file 的区别是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%89%80%E4%BB%A5%E6%96%87%E4%BB%B6%E5%8E%9F%E6%9C%AC%E6%9C%89%20x%20%E6%97%B6%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%BB%A4%E7%BB%93%E6%9E%9C%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">= 会先把属主三位清空再设成 rw，+ 只在原有基础上增加</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BD%93%E5%B1%9E%E4%B8%BB%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%9C%89%20x%20%E6%97%B6%EF%BC%8C%3D%20%E4%BC%9A%E6%8A%8A%E5%AE%83%E6%B8%85%E6%8E%89%EF%BC%8C%2B%20%E4%BC%9A%E4%BF%9D%E7%95%99%EF%BC%8C%E7%BB%93%E6%9E%9C%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>没有任何区别，两种写法等价</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E7%A7%8D%E5%86%99%E6%B3%95%E5%AF%B9%E6%96%87%E4%BB%B6%E5%92%8C%E7%9B%AE%E5%BD%95%E9%83%BD%E6%9C%89%E6%95%88%EF%BC%8C%E8%B7%9F%E7%B1%BB%E5%9E%8B%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">= 只对目录有效，+ 只对文件有效</span>
+      </button><button class="opt" data-ok="0" data-why="%2B%20%E5%8F%AA%E4%BD%9C%E7%94%A8%E4%BA%8E%20who%20%E6%8C%87%E5%AE%9A%E7%9A%84%E9%82%A3%E4%B8%80%E6%AE%B5%EF%BC%8Cu%2Brw%20%E5%8F%AA%E6%94%B9%E5%B1%9E%E4%B8%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>+ 会同时影响属组和其他人</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22a%2Br%22%2C%22%2Br%22%5D" data-explain="a%20%E8%A1%A8%E7%A4%BA%20all%EF%BC%8C%E7%AD%89%E4%BB%B7%E4%BA%8E%E5%90%8C%E6%97%B6%E5%86%99%20ugo%E3%80%82a%2Br%20%E7%BB%99%E5%B1%9E%E4%B8%BB%E3%80%81%E5%B1%9E%E7%BB%84%E3%80%81%E5%85%B6%E4%BB%96%E9%83%BD%E5%8A%A0%E4%B8%8A%E8%AF%BB%EF%BC%8C%E5%BE%97%E5%88%B0%20-rw-r--r--%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%8D%E5%86%99%20who%20%E6%97%B6%20chmod%20%E9%BB%98%E8%AE%A4%E6%8C%89%20a%20%E5%A4%84%E7%90%86%EF%BC%8C%E6%89%80%E4%BB%A5%20%2Br%20%E6%95%88%E6%9E%9C%E7%9B%B8%E5%90%8C%EF%BC%8C%E4%BD%86%E6%98%BE%E5%BC%8F%E5%86%99%20a%20%E6%9B%B4%E5%A5%BD%E8%AF%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">note.txt 现在是 -rw-------，要给它加上所有人的读权限（变成 -rw-r--r--）。把命令补全。</div>
+  <pre class="ex-code"><code>chmod ____ note.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>a 是 ugo 三个身份的简写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%AC%A6%E5%8F%B7%E6%B3%95%E7%9A%84%E4%B8%89%E6%AE%B5%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%EF%BC%9A%E5%85%88%20who%EF%BC%88u%2Fg%2Fo%2Fa%EF%BC%89%EF%BC%8C%E5%86%8D%E5%8A%A8%E4%BD%9C%EF%BC%88%2B%20-%20%3D%EF%BC%89%EF%BC%8C%E6%9C%80%E5%90%8E%E6%9D%83%E9%99%90%EF%BC%88r%2Fw%2Fx%EF%BC%89%E3%80%82%E5%86%99%E6%88%90%20%2Bxu%20%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%8A%A8%E4%BD%9C%E5%92%8C%E6%9D%83%E9%99%90%E7%9A%84%E4%BD%8D%E7%BD%AE%E5%AF%B9%E8%B0%83%E4%BA%86%EF%BC%8Cchmod%20%E8%A7%A3%E6%9E%90%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%AA%E6%A8%A1%E5%BC%8F%E4%B8%B2%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8A%A5%20invalid%20mode%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%20u%2Bx%20%E6%89%8D%E6%98%AF%E3%80%8C%E5%B1%9E%E4%B8%BB%20%2B%20%E6%89%A7%E8%A1%8C%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 file 的属主可执行，执行的命令报错：chmod: invalid mode: '+xu'。给出正确写法。</div>
+  <pre class="ex-code"><code>chmod +xu file</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>chmod u+x file</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="-rw-r--r--" data-explain="a%20%E6%98%AF%E6%89%80%E6%9C%89%E4%BA%BA%EF%BC%8C-x%20%E5%8E%BB%E6%8E%89%E6%89%A7%E8%A1%8C%E4%BD%8D%E3%80%82%E4%B8%89%E4%B8%AA%E8%BA%AB%E4%BB%BD%E5%90%84%E8%87%AA%E7%9A%84%20x%20%E9%83%BD%E8%A2%AB%E6%B8%85%E6%8E%89%EF%BC%9Arwx%E2%86%92rw-%EF%BC%8Cr-x%E2%86%92r--%EF%BC%8Cr-x%E2%86%92r--%EF%BC%8C%E6%8B%BC%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%20-rw-r--r--%E3%80%82%E8%84%9A%E6%9C%AC%E5%8E%BB%E6%8E%89%20x%20%E4%B9%8B%E5%90%8E%E5%B0%B1%E4%B8%8D%E8%83%BD%E7%94%A8%20.%2Frun.sh%20%E7%9B%B4%E6%8E%A5%E8%B7%91%E4%BA%86%EF%BC%8C%E5%8F%AA%E8%83%BD%20bash%20run.sh%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">run.sh 现在是 -rwxr-xr-x，执行下面这条命令后，它的权限字段变成什么？</div>
+  <pre class="ex-code"><code>chmod a-x run.sh</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>a-x 等于 u-x,g-x,o-x 三条一起做。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="rwx%20%E8%BF%99%E4%B8%89%E4%BD%8D%E6%98%AF%E7%BB%99%E6%99%AE%E9%80%9A%E6%9D%83%E9%99%90%E7%94%A8%E7%9A%84%EF%BC%8Cs%20%E5%92%8C%20t%20%E6%98%AF%E9%A2%9D%E5%A4%96%E7%9A%84%E4%B8%80%E5%B1%82%E7%89%B9%E6%AE%8A%E4%BD%8D%EF%BC%8C%E5%9B%A0%E4%B8%BA%20ls%20%E5%8F%AA%E6%9C%89%2010%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%8F%AF%E6%98%BE%E7%A4%BA%EF%BC%8C%E5%B0%B1%E6%8A%8A%E5%AE%83%E4%BB%AC%E5%A1%9E%E8%BF%9B%20x%20%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%9A%E7%BB%84%E4%BD%8D%E6%94%BE%20s%20%E8%A1%A8%E7%A4%BA%20SGID%EF%BC%8Cother%20%E4%BD%8D%E6%94%BE%20t%20%E8%A1%A8%E7%A4%BA%20sticky%EF%BC%8C%E5%B1%9E%E4%B8%BB%E4%BD%8D%E6%94%BE%20s%20%E8%A1%A8%E7%A4%BA%20SUID%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">chmod g+s dir 里的 s 属于什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82s%20%E6%98%AF%20setgid%EF%BC%8C%E5%8D%A0%20x%20%E7%9A%84%E6%98%BE%E7%A4%BA%E4%BD%8D%E7%BD%AE%E4%BD%86%E8%AF%AD%E4%B9%89%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>特殊位（SGID），不在 rwx 三字母里，只是显示时占用了组 x 的位置</span>
+      </button><button class="opt" data-ok="0" data-why="sticky%20%E5%8F%AA%E6%9C%89%E4%B8%80%E7%A7%8D%EF%BC%8C%E6%98%BE%E7%A4%BA%E5%9C%A8%20other%20%E7%9A%84%20x%20%E4%BD%8D%E4%B8%8A%EF%BC%8C%E5%86%99%E6%88%90%20t%EF%BC%8C%E6%B2%A1%E6%9C%89%20group%20sticky%20%E8%BF%99%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>表示 group 的 sticky</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A7%86%E8%A7%89%E4%B8%8A%E5%8D%A0%E7%94%A8%20x%20%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%8C%E4%BD%86%20s%20%E8%A1%A8%E7%A4%BA%20setgid%EF%BC%8C%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%8A%A0%E4%B8%8A%E7%BB%84%E6%89%A7%E8%A1%8C%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">C</span>
+        <span>就是 g+x 的另一种写法</span>
+      </button><button class="opt" data-ok="0" data-why="setuid%20%E6%98%AF%20SUID%EF%BC%8C%E6%98%BE%E7%A4%BA%E5%9C%A8%E5%B1%9E%E4%B8%BB%E7%9A%84%20x%20%E4%BD%8D%E4%B8%8A%EF%BC%8C%E5%AF%B9%E5%BA%94%E6%95%B0%E5%AD%97%204%EF%BC%9B%E7%BB%84%E4%BD%8D%E4%B8%8A%E7%9A%84%20s%20%E6%98%AF%20SGID%EF%BC%8C%E5%AF%B9%E5%BA%94%202%E3%80%82">
+        <span class="k">D</span>
+        <span>表示 setuid，让程序以属主身份运行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>数字法：一位八进制代表一组权限</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>数字法设三种典型权限</span></div>
+    <pre class="code"><code>$ chmod 640 note.txt
+$ ls -l note.txt
+-rw-r----- 1 alice devs 21 Mar 14 10:10 note.txt
+$ chmod 755 run.sh
+$ ls -l run.sh
+-rwxr-xr-x 1 alice devs 40 Mar 14 10:12 run.sh
+$ chmod 600 key.pem
+$ ls -l key.pem
+-rw------- 1 alice devs 1679 Mar 14 10:13 key.pem</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>-rw-r----- 1 alice devs 21 Mar 14 10:10 note.txt
+-rwxr-xr-x 1 alice devs 40 Mar 14 10:12 run.sh
+-rw------- 1 alice devs 1679 Mar 14 10:13 key.pem</code></div>
+  </div></div>
+  
+  <p class="prose">数字法（octal mode，八进制模式）把每组 rwx 当成一个 0 到 7 的加法：r 值 4、w 值 2、x 值 1，有哪几位就把数字加起来。所以 rwx=7，rw-=6，r-x=5，r--=4，-w-=2，--x=1，---=0。三组按 u g o 的顺序排成一个三位数，chmod 644 就是「属主 rw-，属组 r--，其他 r--」。</p>
+    <p class="prose">常用的几个值最好背下来：644 普通文件（自己可写，别人可读），755 可执行程序和目录（自己可写可执行，别人可读可执行），600 私钥和密钥文件（只有自己能读写），640 组内可读（配置里放密码时常见），700 私有目录（别人连进都进不来），777 谁都能写——除了 /tmp 这类特殊目录，正常场景基本不该出现。</p>
+    <p class="prose">数字法还能写第四位，也就是最前面那一位，用来放特殊位：4 是 SUID，2 是 SGID，1 是 sticky，可以相加。所以 4755 是「SUID + rwxr-xr-x」，2755 是「SGID + rwxr-xr-x」，1777 是「sticky + rwxrwxrwx」，也就是 /tmp 的经典权限。不写第四位就是没有特殊位。</p>
+    <p class="prose">数字法有一个必须知道的副作用：它是整体覆盖，不是增量。chmod 644 file 会把文件原来的执行位、特殊位一起清掉，不管你原来是什么。所以对来路不明的文件用数字法之前，先 ls -l 记一下原值，改坏了能改回去。</p>
+    <p class="prose">八进制每一位只能取 0 到 7。写成 chmod 64 file 会被拒绝，报 chmod: invalid mode: '64'，因为缺了一位，chmod 不知道该把 6 和 4 分给谁。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>r=4 w=2 x=1，每组相加得 0-7，三组按 u g o 顺序组成三位数字</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>644 普通文件、755 程序与目录、600 私钥、700 私有目录是最常用的四组</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>第四位（最前一位）是特殊位：4=SUID、2=SGID、1=sticky，可相加如 4755 / 1777</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>数字法是整体覆盖，会清掉没写出来的位；每一位只能是 0-7，不能缺位</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="drwxr-x---" data-explain="7%20%E6%8B%86%E6%88%90%204%2B2%2B1%20%E6%98%AF%20rwx%EF%BC%8C5%20%E6%8B%86%E6%88%90%204%2B1%20%E6%98%AF%20r-x%EF%BC%8C0%20%E6%98%AF%20---%E3%80%82%E5%8A%A0%E4%B8%8A%E7%9B%AE%E5%BD%95%E7%B1%BB%E5%9E%8B%E5%AD%97%E7%AC%A6%20d%EF%BC%8C%E5%BE%97%E5%88%B0%20drwxr-x---%EF%BC%9A%E5%B1%9E%E4%B8%BB%E5%85%A8%E6%9D%83%EF%BC%8C%E5%B1%9E%E7%BB%84%E8%83%BD%E8%BF%9B%E8%83%BD%E5%88%97%EF%BC%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E5%AE%8C%E5%85%A8%E8%A2%AB%E6%8C%A1%E5%9C%A8%E9%97%A8%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目录 proj 执行下面这条命令后，ls -ld proj 的第一字段是什么？</div>
+  <pre class="ex-code"><code>chmod 750 proj</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>7 = rwx，5 = r-x，0 = ---。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="6%20%3D%204%2B2%20%3D%20rw-%EF%BC%8C4%20%3D%20r--%EF%BC%8C0%20%3D%20---%E3%80%82%E4%B8%89%E6%AE%B5%E4%BE%9D%E6%AC%A1%E6%8B%BC%E6%8E%A5%E5%B0%B1%E6%98%AF%20-rw-r-----%EF%BC%9A%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%EF%BC%8C%E5%B1%9E%E7%BB%84%E5%8F%AA%E5%8F%AF%E8%AF%BB%EF%BC%8C%E5%85%B6%E4%BB%96%E6%97%A0%E4%BB%BB%E4%BD%95%E6%9D%83%E9%99%90%E3%80%82%E8%BF%99%E7%A7%8D%E6%A8%A1%E5%BC%8F%E5%B8%B8%E8%A7%81%E4%BA%8E%E7%BB%84%E5%86%85%E5%85%B1%E4%BA%AB%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">chmod 640 得到的权限串是哪一个？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%826%3Drw-%EF%BC%8C4%3Dr--%EF%BC%8C0%3D---%E3%80%82">
+        <span class="k">A</span>
+        <span>-rw-r-----</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%20660%EF%BC%8C%E7%BB%84%E4%BD%8D%E5%A4%9A%E4%BA%86%E4%B8%80%E4%B8%AA%20w%E3%80%82">
+        <span class="k">B</span>
+        <span>-rw-rw----</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%20644%EF%BC%8Cother%20%E4%BD%8D%E4%B8%8D%E8%AF%A5%E6%9C%89%E8%AF%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>-rw-r--r--</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%20440%EF%BC%8C%E5%B1%9E%E4%B8%BB%E5%B0%91%E4%BA%86%E5%86%99%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">D</span>
+        <span>-r--r-----</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22750%22%5D" data-explain="rwx%20%3D%204%2B2%2B1%20%3D%207%EF%BC%8Cr-x%20%3D%204%2B1%20%3D%205%EF%BC%8C---%20%3D%200%EF%BC%8C%E6%8B%BC%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%20750%E3%80%82%E6%89%A7%E8%A1%8C%E5%90%8E%20ls%20-ld%20proj%20%E4%BC%9A%E6%98%BE%E7%A4%BA%20drwxr-x---%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把目录 proj 设成 rwxr-x---，用三位八进制数字法写出命令。</div>
+  <pre class="ex-code"><code>chmod ____ proj</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rwx 是 7，r-x 是 5，--- 是 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%85%AB%E8%BF%9B%E5%88%B6%E6%A8%A1%E5%BC%8F%E6%AF%8F%E4%B8%80%E4%BD%8D%E5%AF%B9%E5%BA%94%E4%B8%80%E7%BB%84%E8%BA%AB%E4%BB%BD%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%E4%B8%89%E4%BD%8D%EF%BC%88%E6%88%96%E5%9B%9B%E4%BD%8D%EF%BC%89%EF%BC%8C%E6%AF%8F%E4%B8%80%E4%BD%8D%E5%8F%96%E5%80%BC%200-7%E3%80%82%E5%8F%AA%E5%86%99%2064%20%E5%8F%AA%E6%9C%89%E4%B8%A4%E7%BB%84%EF%BC%8Cchmod%20%E6%97%A0%E6%B3%95%E5%88%A4%E6%96%AD%E8%BF%99%206%20%E5%92%8C%204%20%E6%98%AF%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%B1%9E%E7%BB%84%E3%80%81%E8%BF%98%E6%98%AF%E5%B1%9E%E7%BB%84%E5%92%8C%E5%85%B6%E4%BB%96%EF%BC%8C%E4%BA%8E%E6%98%AF%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%E3%80%82%E8%A1%A5%E5%85%A8%E6%88%90%20640%20%E5%8D%B3%E5%8F%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想给 note.txt 设成 rw-r-----，执行下面命令时报错 chmod: invalid mode: '64'。给出正确命令。</div>
+  <pre class="ex-code"><code>chmod 64 note.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>chmod 640 note.txt</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="-rw-------%201%20alice%20devs%201679%20Mar%2014%2011%3A13%20key.pem" data-explain="600%20%E7%AD%89%E4%BA%8E%20rw-------%EF%BC%9A%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%EF%BC%8C%E5%B1%9E%E7%BB%84%E5%92%8C%E5%85%B6%E4%BB%96%E9%83%BD%E6%98%AF%20---%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E6%98%AF%E6%95%B4%E4%BD%93%E8%A6%86%E7%9B%96%EF%BC%8C%E5%8E%9F%E6%9D%A5%E7%9A%84%E7%BB%84%E8%AF%BB%E5%92%8C%E5%85%B6%E4%BB%96%E8%AF%BB%E8%A2%AB%E4%B8%80%E8%B5%B7%E6%B8%85%E6%8E%89%E3%80%82%E7%A7%81%E9%92%A5%E3%80%81SSH%20%E7%9A%84%20id_rsa%E3%80%81%E5%AD%98%E6%94%BE%E5%8F%A3%E4%BB%A4%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E9%83%BD%E8%AF%A5%E6%98%AF%20600%EF%BC%8CSSH%20%E7%94%9A%E8%87%B3%E4%BC%9A%E5%9C%A8%E7%A7%81%E9%92%A5%E6%9D%83%E9%99%90%E8%BF%87%E5%AE%BD%E6%97%B6%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%E4%BD%BF%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">私钥文件 key.pem 原来任何人都能读（-rw-r--r--），执行下面的命令后，ls -l key.pem 输出什么？</div>
+  <pre class="ex-code"><code>chmod 600 key.pem; ls -l key.pem</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>6 = rw-，后面两位都是 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%96%B0%E5%BB%BA%E6%97%B6%E5%86%85%E6%A0%B8%E5%85%88%E7%BB%99%E4%B8%80%E4%B8%AA%E5%9F%BA%E7%A1%80%E6%9D%83%E9%99%90%EF%BC%9A%E6%99%AE%E9%80%9A%E6%96%87%E4%BB%B6%200666%EF%BC%88%E5%8F%AF%E8%AF%BB%E5%8F%AF%E5%86%99%EF%BC%8C%E4%BD%86%E4%BB%8E%E4%B8%8D%E8%87%AA%E5%8A%A8%E7%BB%99%E6%89%A7%E8%A1%8C%EF%BC%89%EF%BC%8C%E7%9B%AE%E5%BD%95%200777%E3%80%82%E7%84%B6%E5%90%8E%E6%8C%89%20umask%20%E6%8A%8A%E5%AF%B9%E5%BA%94%E4%BD%8D%E6%B8%85%E6%8E%89%EF%BC%9A0666%20%E6%B8%85%E6%8E%89%20022%20%E5%BE%97%200644%EF%BC%8C0777%20%E6%B8%85%E6%8E%89%20022%20%E5%BE%97%200755%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么在 umask 为 022 的系统上，新建的普通文件默认是 644，而新建目录默认是 755？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%96%87%E4%BB%B6%E5%9F%BA%E7%A1%80%E5%80%BC%20666%20%E9%87%8C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%B2%A1%E6%9C%89%20x%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%20755%20%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>因为内核给文件的基础权限是 666、给目录是 777，再被 umask 022 屏蔽掉对应位</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%87%E4%BB%B6%E5%8F%AF%E4%BB%A5%E6%9C%89%20x%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%92%8C%E7%A8%8B%E5%BA%8F%E9%83%BD%E6%98%AF%EF%BC%9B%E5%8F%AA%E6%98%AF%E6%96%B0%E5%BB%BA%E6%96%87%E4%BB%B6%E6%97%B6%E5%9F%BA%E7%A1%80%E6%9D%83%E9%99%90%20666%20%E4%B8%8D%E5%90%AB%20x%EF%BC%8C%E9%9C%80%E8%A6%81%E6%89%8B%E5%8A%A8%E5%8A%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>因为文件天生不能有执行权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9B%AE%E5%BD%95%E7%A1%AE%E5%AE%9E%E9%9D%A0%20x%20%E6%89%8D%E8%83%BD%E8%BF%9B%E5%85%A5%EF%BC%8C%E4%BD%86%20755%20%E4%B8%8D%E6%98%AF%E3%80%8C%E5%BF%85%E9%A1%BB%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%20777%20%E5%87%8F%E5%8E%BB%20umask%20022%20%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%9Bumask%20077%20%E6%97%B6%E6%96%B0%E7%9B%AE%E5%BD%95%E6%98%AF%20700%E3%80%82">
+        <span class="k">C</span>
+        <span>因为目录必须带执行权限才能工作</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%80%BC%E6%98%AF%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E9%9A%8F%20umask%20%E5%8F%98%E5%8C%96%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%86%99%E6%AD%BB%E7%9A%84%E5%B8%B8%E9%87%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 root 在系统里写死了这两个值</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22755%22%5D" data-explain="rwx%20%3D%207%EF%BC%8Cr-x%20%3D%205%EF%BC%8Cr-x%20%3D%205%EF%BC%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E6%98%AF%20755%E3%80%82%E8%BF%99%E6%98%AF%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%96%87%E4%BB%B6%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E6%A8%A1%E5%BC%8F%EF%BC%9A%E8%87%AA%E5%B7%B1%E4%BF%9D%E7%95%99%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8C%E5%88%AB%E4%BA%BA%E5%8F%AA%E8%83%BD%E8%AF%BB%E5%92%8C%E8%B7%91%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%94%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本 run.sh 要变成 -rwxr-xr-x（属主可写可执行，其他人可读可执行），用数字法写出命令。</div>
+  <pre class="ex-code"><code>chmod ____ run.sh</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>rwx 是 7，r-x 是 5，r-x 也是 5。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>属主、属组与 umask</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>umask 如何决定新文件的权限</span></div>
+    <pre class="code"><code>$ umask
+0022
+$ touch a.txt; mkdir b
+$ ls -ld a.txt b
+-rw-r--r-- 1 alice devs    0 Mar 14 11:20 a.txt
+drwxr-xr-x 2 alice devs 4096 Mar 14 11:20 b
+$ umask 0077
+$ touch c.txt; mkdir d
+$ ls -ld c.txt d
+-rw------- 1 alice devs    0 Mar 14 11:21 c.txt
+drwx------ 2 alice devs 4096 Mar 14 11:21 d
+$ sudo chown root:devs b
+$ ls -ld b
+drwxr-xr-x 2 root devs 4096 Mar 14 11:20 b</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>0022
+-rw-r--r-- 1 alice devs    0 Mar 14 11:20 a.txt
+drwxr-xr-x 2 alice devs 4096 Mar 14 11:20 b
+-rw------- 1 alice devs    0 Mar 14 11:21 c.txt
+drwx------ 2 alice devs 4096 Mar 14 11:21 d
+drwxr-xr-x 2 root devs 4096 Mar 14 11:20 b</code></div>
+  </div></div>
+  
+  <p class="prose">每个文件都有两个身份标签：属主（owner，一个用户）和属组（owning group，一个组）。属主用 chown（change owner）改，属组用 chgrp（change group）改，chown user:group file 可以一条命令同时改两个；冒号后面留空（chown :devs file）表示只改组。</p>
+    <p class="prose">chown 有一个特权规则：只有 root 能把文件送给别的用户。普通用户即使对自己创建的文件，也只能改组（而且只能改成自己所在的组），不能改属主。这是为了防止「把文件伪造成别人的」这类问题。加 -R 可以递归改整个目录树，这在搬数据、换项目负责人时很常用，但也要小心范围。</p>
+    <p class="prose">接下来是 umask（user file-creation mode mask，直译「用户建文件权限掩码」）。它不是权限，而是一组「屏蔽位」：新建文件或目录时，内核先给基础权限（文件 666、目录 777），然后把 umask 里为 1 的位清掉。所以 022 会让文件变成 644、目录变成 755；077 会让文件变成 600、目录变成 700；002 会让文件变成 664、目录变成 775，这也是团队共享场景里常见的选择。</p>
+    <p class="prose">注意 umask 不是十进制减法。umask 033 时，666 减 033 看上去像 633，但正确答案是 644，因为这是按位清除：033 的组位是 3（-wx），清掉 666 组位里的 w 和 x（本来就没有 x），剩下 r--；其他位同理剩 r--。算的时候按「哪些位要被拿掉」想，别按数字减。</p>
+    <p class="prose">umask 是 shell 的内建设置，只对当前 shell 和它启动的子进程有效。所以在一个终端里 umask 077 后新开一个终端，又回到 0022；想永久生效，得写进 ~/.bashrc（只对自己）或 /etc/profile、/etc/login.defs（对所有用户）。直接敲 umask 不带参数就是查看当前值，umask -S 会用 rwx 形式显示。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>chown 改属主、chgrp 改属组、chown user:group 一次改两个；只有 root 能把文件送给别的用户</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>umask 是屏蔽位，不是减法：目录 777 &amp; ~umask，文件 666 &amp; ~umask</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>022 → 文件 644 / 目录 755；077 → 600 / 700；002 → 664 / 775</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>umask 只影响当前 shell 及其子进程，持久化要写进 ~/.bashrc 或 /etc/profile</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="drwxr-x---" data-explain="777%20%E6%8C%89%E4%BD%8D%E6%B8%85%E6%8E%89%20027%EF%BC%9A%E5%B1%9E%E4%B8%BB%E4%BD%8D%207%20%E4%B8%8D%E6%B8%85%EF%BC%88%E8%BF%98%E6%98%AF%20rwx%EF%BC%89%EF%BC%8C%E7%BB%84%E4%BD%8D%207%20%E6%B8%85%E6%8E%89%202%20%E4%B9%9F%E5%B0%B1%E6%98%AF%20w%EF%BC%88%E5%89%A9%20r-x%EF%BC%89%EF%BC%8C%E5%85%B6%E4%BB%96%E4%BD%8D%207%20%E6%B8%85%E6%8E%89%207%EF%BC%88%E5%89%A9%20---%EF%BC%89%E3%80%82%E7%BB%93%E6%9E%9C%20750%EF%BC%8C%E5%8D%B3%20drwxr-x---%E3%80%82%E5%90%8E%E9%9D%A2%E7%9A%84%E9%93%BE%E6%8E%A5%E6%95%B0%E3%80%81%E5%B1%9E%E4%B8%BB%E3%80%81%E6%97%B6%E9%97%B4%E7%AD%89%E5%AD%97%E6%AE%B5%E7%85%A7%E5%B8%B8%E6%98%BE%E7%A4%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">当前 umask 是 027，执行下面的命令后，ls -ld proj 的第一字段是什么？</div>
+  <pre class="ex-code"><code>umask 027; mkdir proj; ls -ld proj</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>目录基础权限 777，把 umask 里为 1 的位清掉：0 清属主组、2 清组位写、7 清其他全部。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%94%B9%E5%B1%9E%E7%BB%84%E7%9A%84%E6%A0%87%E5%87%86%E5%B7%A5%E5%85%B7%E6%98%AF%20chgrp%EF%BC%9B%E7%94%A8%20chown%20%E7%9A%84%E8%AF%9D%E5%BF%85%E9%A1%BB%E5%86%99%E6%88%90%20chown%20%3Aops%20report.txt%EF%BC%88%E5%86%92%E5%8F%B7%E5%89%8D%E7%95%99%E7%A9%BA%EF%BC%89%E6%89%8D%E8%A1%A8%E7%A4%BA%E5%8F%AA%E6%94%B9%E7%BB%84%E3%80%82%E7%9B%B4%E6%8E%A5%E5%86%99%20chown%20ops%20%E6%98%AF%E6%8A%8A%20ops%20%E5%BD%93%E6%88%90%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">report.txt 目前属主是 alice、属组是 devs，权限 -rw-rw-r--。现在只想把属组改成 ops（ops 组存在），其他都不变，最直接的一条命令是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82chgrp%20%E4%B8%93%E9%97%A8%E6%94%B9%E5%B1%9E%E7%BB%84%EF%BC%8C%E4%B8%8D%E5%8A%A8%E5%B1%9E%E4%B8%BB%E5%92%8C%E6%9D%83%E9%99%90%E4%BD%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>chgrp ops report.txt</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%8F%AA%E4%BC%9A%E6%8A%8A%E5%B1%9E%E4%B8%BB%E8%AE%BE%E6%88%90%20alice%EF%BC%8C%E5%B1%9E%E7%BB%84%E4%BB%8D%E6%98%AF%20devs%EF%BC%8C%E6%94%B9%E4%BA%86%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%94%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>chown alice report.txt</span>
+      </button><button class="opt" data-ok="0" data-why="chmod%20%E5%8F%AA%E6%8E%A5%E5%8F%97%20rwx%20%E5%92%8C%20s%2Ft%20%E8%BF%99%E4%BA%9B%E6%A8%A1%E5%BC%8F%E5%AD%97%E7%AC%A6%EF%BC%8C%E4%B8%8D%E6%8E%A5%E5%8F%97%E7%BB%84%E5%90%8D%EF%BC%8C%E4%BC%9A%E6%8A%A5%20invalid%20mode%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">chmod g=ops report.txt</span>
+      </button><button class="opt" data-ok="0" data-why="chown%20%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E6%8C%89%E3%80%8C%E7%94%A8%E6%88%B7%E3%80%8D%E8%A7%A3%E9%87%8A%EF%BC%8C%E8%BF%99%E4%BC%9A%E6%8A%8A%E5%B1%9E%E4%B8%BB%E6%94%B9%E6%88%90%E7%94%A8%E6%88%B7%20ops%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%94%B9%E7%BB%84%E3%80%82">
+        <span class="k">D</span>
+        <span>chown ops report.txt</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22077%22%2C%220077%22%2C%2277%22%5D" data-explain="666%20%E6%B8%85%E6%8E%89%20077%EF%BC%9A%E5%B1%9E%E4%B8%BB%E4%BD%8D%E4%B8%8D%E5%8A%A8%EF%BC%88rw-%EF%BC%89%EF%BC%8C%E7%BB%84%E4%BD%8D%207%20%E5%85%A8%E9%83%A8%E6%B8%85%E7%A9%BA%EF%BC%8C%E5%85%B6%E4%BB%96%E4%BD%8D%207%20%E5%85%A8%E9%83%A8%E6%B8%85%E7%A9%BA%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%98%AF%20600%EF%BC%8C%E5%8D%B3%20-rw-------%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E9%BB%98%E8%AE%A4%E6%96%87%E4%BB%B6%E5%8F%AA%E7%BB%99%E8%87%AA%E5%B7%B1%E7%9C%8B%E3%80%8D%E7%9A%84%E5%B8%B8%E8%A7%81%E5%81%9A%E6%B3%95%EF%BC%8C%E9%80%82%E5%90%88%E6%94%BE%E4%B8%AA%E4%BA%BA%E8%B5%84%E6%96%99%E7%9A%84%E5%B7%A5%E4%BD%9C%E7%9B%AE%E5%BD%95%E3%80%82%E6%B3%A8%E6%84%8F%20077%20%E5%90%8C%E6%A0%B7%E4%BC%9A%E8%AE%A9%E6%96%B0%E5%BB%BA%E7%9B%AE%E5%BD%95%E5%8F%98%E6%88%90%20700%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要让之后新建的普通文件默认就是「只有属主能读写」（-rw-------），umask 应该设成多少？补全命令。</div>
+  <pre class="ex-code"><code>umask ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>文件基础权限是 666，要得到 600，就得把组位和其他位上的 r、w 全部清掉，也就是这三组都用 7。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="chown%20%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E6%8C%89%E7%94%A8%E6%88%B7%E8%A7%A3%E9%87%8A%EF%BC%8C%E6%89%80%E4%BB%A5%20sudo%20chown%20ops%20%2Fsrv%2Fteam%20%E6%98%AF%E6%8A%8A%E5%B1%9E%E4%B8%BB%E6%94%B9%E6%88%90%E7%94%A8%E6%88%B7%20ops%E3%80%82%E5%8F%AA%E6%94%B9%E5%B1%9E%E7%BB%84%E8%A6%81%E7%94%A8%20chgrp%EF%BC%8C%E6%88%96%E8%80%85%E5%86%99%E6%88%90%20chown%20%3Aops%20%2Fsrv%2Fteam%EF%BC%88%E5%86%92%E5%8F%B7%E5%89%8D%E7%95%99%E7%A9%BA%E8%A1%A8%E7%A4%BA%E5%B1%9E%E4%B8%BB%E4%B8%8D%E5%8F%98%EF%BC%89%E3%80%82%E8%A6%81%E6%8A%8A%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%B1%9E%E7%BB%84%E4%B8%80%E8%B5%B7%E6%94%B9%EF%BC%8C%E5%86%99%20chown%20user%3Agroup%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把 /srv/team 的属组换成 ops 组，有人执行了下面这条命令，结果属主变成了用户 ops，属组没动。给出只改属组的正确命令。</div>
+  <pre class="ex-code"><code>sudo chown ops /srv/team</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo chgrp ops /srv/team</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="drwxr-xr-x%202%20alice%20alice%204096%20Mar%2014%2012%3A00%20a%0Adrwxr-xr-x%202%20alice%20alice%204096%20Mar%2014%2012%3A00%20b" data-explain="0777%20%E6%B8%85%E6%8E%89%20022%20%E5%BE%97%200755%EF%BC%8C%E6%89%80%E4%BB%A5%20a%20%E5%92%8C%20b%20%E9%83%BD%E6%98%AF%20drwxr-xr-x%E3%80%82mkdir%20-p%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E7%BC%BA%E5%A4%B1%E7%9A%84%E4%B8%AD%E9%97%B4%E5%B1%82%E4%B8%80%E8%B5%B7%E5%BB%BA%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%B8%8D%E4%BC%9A%E7%BB%99%E4%B8%AD%E9%97%B4%E5%B1%82%E4%B8%8D%E5%90%8C%E7%9A%84%E6%9D%83%E9%99%90%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%A4%E5%B1%82%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">umask 是 022 时执行下面的命令，a 和 b 的权限分别是什么？</div>
+  <pre class="ex-code"><code>umask 022; mkdir -p a/b; ls -ld a b</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>mkdir -p 建出的每一层目录都走同一套默认权限规则。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%A4%E5%BC%A0%E5%9F%BA%E7%A1%80%E8%A1%A8%EF%BC%9A%E6%96%87%E4%BB%B6%20666%EF%BC%88%E4%BB%8E%E4%B8%8D%E8%87%AA%E5%8A%A8%E5%B8%A6%20x%EF%BC%89%E3%80%81%E7%9B%AE%E5%BD%95%20777%E3%80%82umask%20%E9%87%8C%E4%B8%BA%201%20%E7%9A%84%E4%BD%8D%E5%B0%B1%E6%98%AF%E8%A6%81%E8%A2%AB%E6%8B%BF%E6%8E%89%E7%9A%84%E4%BD%8D%E3%80%82umask%20033%20%E6%97%B6%E7%BB%84%E4%BD%8D%203%20%E8%A1%A8%E7%A4%BA%20-wx%EF%BC%8C%E6%B8%85%E6%8E%89%20w%20%E5%92%8C%20x%EF%BC%8C%E5%89%A9%20r--%EF%BC%9B%E5%85%B6%E4%BB%96%E4%BD%8D%E5%90%8C%E6%A0%B7%E5%89%A9%20r--%EF%BC%8C%E6%89%80%E4%BB%A5%E6%96%87%E4%BB%B6%E6%98%AF%20644%20%E8%80%8C%E4%B8%8D%E6%98%AF%20633%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 umask 的计算方式，下面哪种说法是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E6%98%AF%E6%8C%89%E4%BD%8D%E6%B8%85%E9%99%A4%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8D%81%E8%BF%9B%E5%88%B6%E5%87%8F%E6%B3%95%E3%80%82">
+        <span class="k">A</span>
+        <span>它是一组屏蔽位，把基础权限里对应的位清掉：目录从 777 出发，文件从 666 出发</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%81%E8%BF%9B%E5%88%B6%E5%87%8F%E6%B3%95%E4%BC%9A%E7%AE%97%E9%94%99%EF%BC%9Aumask%20033%20%E6%97%B6%20666-033%3D633%EF%BC%8C%E4%BD%86%E6%AD%A3%E7%A1%AE%E7%BB%93%E6%9E%9C%E6%98%AF%20644%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%A6%81%E6%B8%85%E7%9A%84%E6%98%AF%20w%20%E5%92%8C%20x%20%E4%BD%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>就是把基础权限的数字直接减去 umask 的数字</span>
+      </button><button class="opt" data-ok="0" data-why="umask%20%E5%8F%AA%E5%BD%B1%E5%93%8D%E6%96%B0%E5%BB%BA%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%B7%B2%E5%AD%98%E5%9C%A8%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%9B%E8%80%8C%E4%B8%94%E5%AE%83%E6%98%AF%E6%8B%BF%E8%B5%B0%E6%9D%83%E9%99%90%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">C</span>
+        <span>会在已有文件上叠加权限，把它加宽</span>
+      </button><button class="opt" data-ok="0" data-why="umask%20%E5%AF%B9%E6%AF%8F%E4%B8%AA%E7%94%A8%E6%88%B7%E9%83%BD%E7%94%9F%E6%95%88%EF%BC%8Croot%20%E5%8F%AA%E6%98%AF%E9%80%9A%E5%B8%B8%E8%AE%BE%E6%88%90%20022%E3%80%82">
+        <span class="k">D</span>
+        <span>只对 root 创建的文件生效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22chown%22%5D" data-explain="chown%20root%3Adevs%20%2Fsrv%2Fteam%20%E6%8A%8A%E5%B1%9E%E4%B8%BB%E8%AE%BE%E6%88%90%20root%E3%80%81%E5%B1%9E%E7%BB%84%E8%AE%BE%E6%88%90%20devs%E3%80%82%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E4%B8%8D%E8%83%BD%E6%8A%8A%E6%96%87%E4%BB%B6%E9%80%81%E7%BB%99%E5%88%AB%E4%BA%BA%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E6%9D%A1%E8%A6%81%E5%8A%A0%20sudo%20%E4%BB%A5%20root%20%E8%BA%AB%E4%BB%BD%E6%89%A7%E8%A1%8C%E3%80%82%E4%B8%8D%E5%8A%A0%20sudo%20%E4%BC%9A%E6%8A%A5%20Operation%20not%20permitted%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 /srv/team 的属主设为 root、属组设为 devs，用一条命令完成。</div>
+  <pre class="ex-code"><code>sudo ____ root:devs /srv/team</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>改属主的命令，冒号后面接组名可以顺带改组。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>SUID、SGID、sticky 的真实用途</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>共享目录从 SGID 到 sticky</span></div>
+    <pre class="code"><code>$ ls -l /usr/bin/passwd
+-rwsr-xr-x 1 root root 68208 Mar  9 08:31 /usr/bin/passwd
+$ sudo groupadd -f devs
+$ sudo mkdir -p /srv/team
+$ sudo chown root:devs /srv/team
+$ sudo chmod 2775 /srv/team
+$ ls -ld /srv/team
+drwxrwsr-x 2 root devs 4096 Mar 14 11:30 /srv/team
+$ sudo -u alice touch /srv/team/a.txt
+$ sudo -u bob touch /srv/team/b.txt
+$ ls -l /srv/team
+total 0
+-rw-r--r-- 1 alice devs 0 Mar 14 11:31 a.txt
+-rw-r--r-- 1 bob   devs 0 Mar 14 11:31 b.txt
+$ sudo chmod 3775 /srv/team
+$ ls -ld /srv/team
+drwxrwsr-t 2 root devs 4096 Mar 14 11:30 /srv/team
+$ sudo -u bob rm /srv/team/a.txt
+rm: cannot remove '/srv/team/a.txt': Operation not permitted</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>-rwsr-xr-x 1 root root 68208 Mar  9 08:31 /usr/bin/passwd
+drwxrwsr-x 2 root devs 4096 Mar 14 11:30 /srv/team
+total 0
+-rw-r--r-- 1 alice devs 0 Mar 14 11:31 a.txt
+-rw-r--r-- 1 bob   devs 0 Mar 14 11:31 b.txt
+drwxrwsr-t 2 root devs 4096 Mar 14 11:30 /srv/team
+rm: cannot remove '/srv/team/a.txt': Operation not permitted</code></div>
+  </div></div>
+  
+  <p class="prose">这三个叫特殊位（special bits），它们不占 rwx，只是借用 ls 里 x 的显示位置：小写 s / t 表示对应的 x 位也在，大写 S / T 表示 x 位不在（基本说明这个特殊位没起作用）。数字法里它们在第四位：4 是 SUID（set-user-ID），2 是 SGID（set-group-ID），1 是 sticky，可以相加成 4755、2775、1777 这样的四位数。</p>
+    <p class="prose">SUID 放在可执行文件上，效果是：任何人运行这个程序时，进程都以文件属主的身份运行。真实用途就一个经典例子——/usr/bin/passwd。它属主是 root、带 SUID，普通用户运行它改自己密码时，进程就成了 root，才能写进只有 root 能写的 /etc/shadow，同时 passwd 自己在程序内部只允许你改自己的条目。风险也在这：一个 SUID root 的程序如果有漏洞，任何人都能借它拿到 root，所以它是提权排查的重点。另外，Linux 内核会忽略写在脚本上的 SUID，给 .sh 设 SUID 是无效的。</p>
+    <p class="prose">SGID 有两个含义。放在可执行文件上，是「以文件属组的身份运行」；放在目录上，是「这个目录里新建的文件和子目录，属组自动继承该目录的属组」。后者才是日常最有用的用法：团队共享目录设成 2775，不管谁往里放文件，文件的组都是团队组，别人就能按组权限协作，不用每次手动 chgrp。</p>
+    <p class="prose">sticky 位只对目录有意义。目录设了 sticky 之后，里面的文件只有三种人能删除或重命名：文件属主、目录属主、root。真实用途同样是经典例子——/tmp 的权限是 drwxrwxrwt，所有人都能在里面建自己的临时文件，但删不掉别人的。没有 sticky 的 777 目录等于谁都能破坏谁的数据。</p>
+    <p class="prose">安全提醒：SUID 提权、sticky 绕过、目录权限配置错误都是 CTF 里的常见考点，但只有在自己的虚拟机、容器或明确授权的靶场里做这些实验才是合法的。别对生产机器、别对别人的系统 chmod 4777 一个程序，也别用 SUID 技巧去试探不属于你的主机。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>特殊位借用 x 的显示位置：小写 s/t 表示 x 也在，大写 S/T 表示 x 不在；数字第四位 4=SUID、2=SGID、1=sticky</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SUID 让程序以文件属主身份运行，典型是 /usr/bin/passwd 写 /etc/shadow；脚本上的 SUID 被内核忽略</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SGID 在目录上让新建条目继承目录的属组，是团队共享目录的标准配置（如 2775）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>sticky 让目录里的文件只有文件属主、目录属主和 root 能删，典型是 1777 的 /tmp</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="-rwsr-xr-x" data-explain="4755%20%3D%20SUID%20%2B%20rwx%20%2B%20r-x%20%2B%20r-x%E3%80%82SUID%20%E5%80%9F%E7%94%A8%E5%B1%9E%E4%B8%BB%E4%BD%8D%E7%9A%84%20x%20%E4%BD%8D%E7%BD%AE%E6%98%BE%E7%A4%BA%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%B1%9E%E4%B8%BB%E7%9A%84%20x%20%E4%BD%8D%E6%9C%AC%E6%9D%A5%E6%98%AF%201%EF%BC%8C%E5%B0%B1%E6%98%BE%E7%A4%BA%E6%88%90%E5%B0%8F%E5%86%99%20s%EF%BC%9A-rwsr-xr-x%E3%80%82%E5%A6%82%E6%9E%9C%E5%B1%9E%E4%B8%BB%E6%B2%A1%E6%9C%89%20x%EF%BC%884644%EF%BC%89%EF%BC%8C%E4%BC%9A%E6%98%BE%E7%A4%BA%E5%A4%A7%E5%86%99%20S%EF%BC%8C%E8%A1%A8%E7%A4%BA%20SUID%20%E4%BD%8D%E5%9C%A8%E4%BD%86%E8%B5%B7%E4%B8%8D%E5%88%B0%E4%BD%9C%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件 tool 原本是 -rwxr-xr-x，执行下面的命令后，ls -l tool 的第一字段变成什么？</div>
+  <pre class="ex-code"><code>chmod 4755 tool</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第四位 4 是 SUID，它显示在属主的 x 位置上；属主本来就有 x，所以是小写 s。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="drwxrwxrwt%20%E6%8B%86%E5%BC%80%E7%9C%8B%EF%BC%9A%E7%B1%BB%E5%9E%8B%20d%EF%BC%8Cother%20%E4%B8%89%E4%BD%8D%E6%98%AF%20rwt%EF%BC%8C%E6%9C%80%E5%90%8E%E9%82%A3%E4%B8%AA%20t%20%E5%B0%B1%E6%98%AF%20sticky%E3%80%82%E5%AE%83%E4%B8%8D%E9%99%90%E5%88%B6%E8%B0%81%E8%83%BD%E5%88%9B%E5%BB%BA%E6%96%87%E4%BB%B6%EF%BC%88w%20%E7%85%A7%E6%97%A7%EF%BC%89%EF%BC%8C%E5%8F%AA%E9%99%90%E5%88%B6%E5%88%A0%E9%99%A4%E5%92%8C%E6%94%B9%E5%90%8D%E2%80%94%E2%80%94%E5%8F%AA%E8%83%BD%E5%8A%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/tmp 的权限是 drwxrwxrwt，这对普通用户意味着什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82other%20%E4%BD%8D%E6%98%AF%20rwt%EF%BC%8Cw%20%E5%BC%80%E6%94%BE%EF%BC%8Ct%20%E9%99%90%E5%88%B6%E5%88%A0%E9%99%A4%E3%80%82">
+        <span class="k">A</span>
+        <span>谁都能在 /tmp 里建自己的文件，但只有文件属主、/tmp 属主或 root 能删除或重命名别人的文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B1%9E%E4%B8%BB%E5%BD%93%E7%84%B6%E8%83%BD%E5%88%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8Csticky%20%E5%8F%AA%E6%8B%A6%E5%88%AB%E4%BA%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>谁都不能删除 /tmp 里的文件，包括文件属主自己</span>
+      </button><button class="opt" data-ok="0" data-why="sticky%20%E5%8F%AA%E7%AE%A1%E5%88%A0%E9%99%A4%E5%92%8C%E9%87%8D%E5%91%BD%E5%90%8D%EF%BC%8C%E8%B7%9F%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%E8%83%BD%E4%B8%8D%E8%83%BD%E5%86%99%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>/tmp 里的文件自动变成只读，不能修改</span>
+      </button><button class="opt" data-ok="0" data-why="other%20%E4%BD%8D%E6%98%AF%20rwt%EF%BC%8Cw%20%E5%B0%B1%E6%98%AF%E7%BB%99%E6%89%80%E6%9C%89%E4%BA%BA%E7%9A%84%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8Croot%20%E7%9A%84%E9%99%90%E5%88%B6%E4%B8%8D%E5%9C%A8%E8%BF%99%E4%B8%80%E4%BD%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>只有 root 能往 /tmp 里写文件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22g%2Bs%22%2C%222775%22%2C%223775%22%5D" data-explain="g%2Bs%20%E7%BB%99%E7%9B%AE%E5%BD%95%E8%AE%BE%20SGID%EF%BC%8C%E6%96%B0%E5%BB%BA%E6%96%87%E4%BB%B6%E4%B8%8E%E5%AD%90%E7%9B%AE%E5%BD%95%E7%9A%84%E5%B1%9E%E7%BB%84%E4%BC%9A%E7%BB%A7%E6%89%BF%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E7%9A%84%E5%B1%9E%E7%BB%84%EF%BC%88devs%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%88%9B%E5%BB%BA%E8%80%85%E7%9A%84%E4%B8%BB%E7%BB%84%E3%80%82%E6%95%B0%E5%AD%97%E6%B3%95%E5%86%99%202775%20%E6%95%88%E6%9E%9C%E7%9B%B8%E5%90%8C%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%BF%98%E6%83%B3%E5%8A%A0%20sticky%EF%BC%8C%E5%86%99%203775%EF%BC%882%2B1%3D3%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要让 /srv/team 里新建的文件自动继承 devs 组，需要给目录加 SGID。用符号法写出这条命令。</div>
+  <pre class="ex-code"><code>sudo chmod ____ /srv/team</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>SGID 加在组位上，符号法用 g+s。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="775%20%E5%8F%AA%E8%AE%BE%E7%BD%AE%E4%BA%86%E5%9F%BA%E7%A1%80%20rwx%20%E4%B8%89%E4%BD%8D%EF%BC%8C%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E7%A2%B0%E7%AC%AC%E5%9B%9B%E4%BD%8D%EF%BC%8C%E6%89%80%E4%BB%A5%20sticky%20%E6%98%AF%200%E3%80%82sticky%20%E5%9C%A8%E7%AC%AC%E5%9B%9B%E4%BD%8D%EF%BC%8C%E5%80%BC%E4%B8%BA%201%EF%BC%8C%E8%A6%81%E5%86%99%E6%88%90%201775%E3%80%82%E6%89%A7%E8%A1%8C%E5%90%8E%20ls%20-ld%20%E4%BC%9A%E6%98%BE%E7%A4%BA%20drwxrwxr-t%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让 /srv/team 保留 775 的权限并带上 sticky，执行了下面的命令，之后 ls -ld 里看不到 t。给出正确命令。</div>
+  <pre class="ex-code"><code>sudo chmod 775 /srv/team</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo chmod 1775 /srv/team</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="ls%20%E7%94%A8%E5%B0%8F%E5%86%99%20s%20%E8%A1%A8%E7%A4%BA%E3%80%8C%E7%89%B9%E6%AE%8A%E4%BD%8D%E5%9C%A8%EF%BC%8C%E4%B8%94%E5%AF%B9%E5%BA%94%E7%9A%84%20x%20%E4%B9%9F%E5%9C%A8%E3%80%8D%EF%BC%8C%E7%94%A8%E5%A4%A7%E5%86%99%20S%20%E8%A1%A8%E7%A4%BA%E3%80%8C%E7%89%B9%E6%AE%8A%E4%BD%8D%E5%9C%A8%EF%BC%8C%E4%BD%86%20x%20%E4%B8%8D%E5%9C%A8%E3%80%8D%E3%80%82x%20%E4%B8%8D%E5%9C%A8%E7%9A%84%E6%96%87%E4%BB%B6%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E8%83%BD%E6%89%A7%E8%A1%8C%EF%BC%8CSUID%20%E4%B9%9F%E5%B0%B1%E6%B2%A1%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%E5%A4%A7%E5%86%99%20S%20%E9%80%9A%E5%B8%B8%E6%84%8F%E5%91%B3%E7%9D%80%E9%85%8D%E7%BD%AE%E5%86%99%E6%BC%8F%E4%BA%86%20x%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">ls -l 显示某个文件是 -rwSr--r--，这说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%A4%A7%E5%86%99%20S%20%E6%AD%A3%E6%98%AF%E3%80%8Cs%20%E4%BD%8D%E5%9C%A8%E3%80%81x%20%E4%BD%8D%E4%B8%8D%E5%9C%A8%E3%80%8D%E7%9A%84%E6%98%BE%E7%A4%BA%E6%96%B9%E5%BC%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>SUID 位已设置，但属主的 x 位没有设置，所以这个 SUID 实际不起作用</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E8%AF%AD%E6%B3%95%E9%94%99%E8%AF%AF%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E5%90%88%E6%B3%95%E7%9A%84%E6%9D%83%E9%99%90%E7%BB%84%E5%90%88%204644%20%E7%9A%84%E6%98%BE%E7%A4%BA%E5%BD%A2%E5%BC%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>文件权限设置语法有错误，系统无法解析</span>
+      </button><button class="opt" data-ok="0" data-why="sticky%20%E6%98%BE%E7%A4%BA%E5%9C%A8%20other%20%E4%BD%8D%E7%9A%84%20x%20%E4%BD%8D%E7%BD%AE%EF%BC%8C%E6%98%AF%20t%20%E6%88%96%20T%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%B1%9E%E4%B8%BB%E4%BD%8D%E7%9A%84%20S%E3%80%82">
+        <span class="k">C</span>
+        <span>表示这个文件带 sticky 位</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E9%99%90%E4%B8%B2%E8%B7%9F%E6%96%87%E4%BB%B6%E7%B1%BB%E5%9E%8B%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%EF%BC%8C%E6%98%AF%E5%90%A6%E8%84%9A%E6%9C%AC%E8%A6%81%E7%9C%8B%E5%86%85%E5%AE%B9%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E6%98%AF%E4%B8%8D%E6%98%AF%20%23!">
+        <span class="k">D</span>
+        <span>表示这个文件是 shell 脚本</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="drwxr-sr-x" data-explain="2755%20%3D%20SGID%20%2B%20rwx%20%2B%20r-x%20%2B%20r-x%E3%80%82SGID%20%E5%80%9F%E7%94%A8%E7%BB%84%E4%BD%8D%E6%98%BE%E7%A4%BA%EF%BC%8C%E7%BB%84%E4%BD%8D%20x%20%E4%B8%BA%201%20%E6%89%80%E4%BB%A5%E6%98%AF%E5%B0%8F%E5%86%99%20s%EF%BC%9Adrwxr-sr-x%E3%80%82%E4%B9%8B%E5%90%8E%E5%9C%A8%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E9%87%8C%E6%96%B0%E5%BB%BA%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B1%9E%E7%BB%84%E4%BC%9A%E7%BB%A7%E6%89%BF%20team2%20%E7%9A%84%E5%B1%9E%E7%BB%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目录 team2 执行下面的命令后，第一字段是什么？</div>
+  <pre class="ex-code"><code>chmod 2755 team2</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第四位 2 = SGID，显示在组位的 x 位置；组本来有 x 所以是小写 s。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Linux%20%E5%86%85%E6%A0%B8%E4%BC%9A%E5%BF%BD%E7%95%A5%E8%A7%A3%E9%87%8A%E5%9E%8B%E8%84%9A%E6%9C%AC%E4%B8%8A%E7%9A%84%20SUID%20%E4%BD%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%BB%99%20.sh%20%E8%AE%BE%20SUID%20%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E5%AE%83%E4%BB%A5%20root%20%E8%BF%90%E8%A1%8C%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E5%86%85%E6%A0%B8%E5%B1%82%E9%9D%A2%E7%9A%84%E8%AE%BE%E8%AE%A1%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9D%83%E9%99%90%E6%B2%A1%E8%AE%BE%E5%AF%B9%E3%80%82%E5%8F%AF%E8%A1%8C%E5%81%9A%E6%B3%95%E6%98%AF%EF%BC%9A%E6%8A%8A%E8%84%9A%E6%9C%AC%E6%94%BE%E5%88%B0%E5%8F%AA%E6%9C%89%20root%20%E8%83%BD%E5%86%99%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%88%E5%A6%82%20%2Fusr%2Flocal%2Fsbin%EF%BC%89%E3%80%81%E8%AE%BE%E6%88%90%20755%EF%BC%8C%E7%84%B6%E5%90%8E%E7%94%A8%20sudo%20%E8%A7%84%E5%88%99%E6%8E%88%E6%9D%83%E7%89%B9%E5%AE%9A%E7%94%A8%E6%88%B7%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%88%96%E7%94%A8%20root%20%E7%9A%84%20systemd%20timer%20%E5%AE%9A%E6%97%B6%E8%B7%91%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%20sudoers%20%E6%96%87%E4%BB%B6%E6%9D%83%E9%99%90%E5%BF%85%E9%A1%BB%E6%98%AF%200440%EF%BC%8C%E5%B9%B6%E4%B8%94%E8%A6%81%E7%94%A8%20visudo%20%E6%A0%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有同学给一个 bash 脚本设了 SUID，希望它以 root 身份运行，但执行后 echo $UID 还是他自己的 UID。他执行的是下面这条命令。请指出问题，并给出在 Linux 上真正可行的做法（假设他已经有 sudo 权限）。</div>
+  <pre class="ex-code"><code>chmod 4755 /home/alice/backup.sh</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>echo 'alice ALL=(root) /usr/local/sbin/backup.sh' | sudo tee /etc/sudoers.d/backup</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="drwxrwxr-x%202%20alice%20alice%204096%20Mar%2014%2012%3A00%20d%0A-rw-rw-r--%201%20alice%20alice%20%20%20%200%20Mar%2014%2012%3A00%20f" data-explain="%E7%9B%AE%E5%BD%95%20777%20%E6%B8%85%E6%8E%89%20002%20%E5%BE%97%20775%EF%BC%88drwxrwxr-x%EF%BC%89%EF%BC%8C%E6%96%87%E4%BB%B6%20666%20%E6%B8%85%E6%8E%89%20002%20%E5%BE%97%20664%EF%BC%88-rw-rw-r--%EF%BC%89%E3%80%82umask%20002%20%E6%98%AF%E5%9B%A2%E9%98%9F%E5%8D%8F%E4%BD%9C%E5%B8%B8%E8%A7%81%E8%AE%BE%E7%BD%AE%EF%BC%9A%E5%90%8C%E7%BB%84%E7%9A%84%E4%BA%BA%E8%83%BD%E4%B8%80%E8%B5%B7%E6%94%B9%EF%BC%8C%E7%BB%84%E5%A4%96%E5%8F%AA%E8%83%BD%E8%AF%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">umask 是 002 时，新建的文件 f 和目录 d 权限分别是什么？</div>
+  <pre class="ex-code"><code>umask 002; touch f; mkdir d; ls -ld d f</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>002 只清掉 other 的写位。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="drwxrw----%20%E7%9A%84%E7%BB%84%E4%BD%8D%E6%98%AF%20rw-%EF%BC%8C%E6%B2%A1%E6%9C%89%20x%E3%80%82%E7%9B%AE%E5%BD%95%E7%9A%84%20w%20%E8%AE%A9%E3%80%8C%E6%94%B9%E6%9D%A1%E7%9B%AE%E3%80%8D%E8%BF%99%E4%B8%AA%E5%8A%A8%E4%BD%9C%E5%90%88%E6%B3%95%EF%BC%8C%E4%BD%86%E5%86%85%E6%A0%B8%E8%BF%98%E9%9C%80%E8%A6%81%20x%20%E6%89%8D%E8%83%BD%E8%BF%9B%E5%85%A5%E7%9B%AE%E5%BD%95%E6%89%A7%E8%A1%8C%E8%BF%99%E4%B8%AA%E5%8A%A8%E4%BD%9C%E3%80%82%E6%89%80%E4%BB%A5%20bob%20%E6%97%A2%20cd%20%E4%B8%8D%E8%BF%9B%E5%8E%BB%EF%BC%8C%E4%B9%9F%E5%BB%BA%E4%B8%8D%E4%BA%86%E6%96%87%E4%BB%B6%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E7%BB%84%E4%BD%8D%E7%BB%99%E5%88%B0%20rwx%EF%BC%88%E5%A6%82%202775%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目录 docs 的权限是 drwxrw----，属主 alice，属组 devs，bob 是 devs 组成员。bob 能在 docs 里新建文件吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%9C%A8%E7%9B%AE%E5%BD%95%E9%87%8C%E5%88%9B%E5%BB%BA%E6%96%87%E4%BB%B6%E9%9C%80%E8%A6%81%20w%20%E5%92%8C%20x%20%E5%90%8C%E6%97%B6%E5%85%B7%E5%A4%87%E3%80%82">
+        <span class="k">A</span>
+        <span>不能，组位虽然有 w，但没有 x，无法穿过目录去创建条目</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9B%AE%E5%BD%95%E7%9A%84%20w%20%E5%8F%AA%E8%A1%A8%E7%A4%BA%E5%85%81%E8%AE%B8%E6%94%B9%E6%9D%A1%E7%9B%AE%EF%BC%8C%E5%86%85%E6%A0%B8%E8%BF%98%E8%A6%81%E6%B1%82%20x%20%E6%89%8D%E8%83%BD%E5%AE%9A%E4%BD%8D%E5%88%B0%E7%9B%AE%E5%BD%95%E5%86%85%E5%AE%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>能，w 就是写权限，写了就能建</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BB%BA%E4%B8%8D%E5%87%BA%E6%9D%A5%EF%BC%8C%E9%97%AE%E9%A2%98%E5%8F%91%E7%94%9F%E5%9C%A8%E5%88%9B%E5%BB%BA%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E8%B7%9F%E4%B9%8B%E5%90%8E%E8%AF%BB%E6%96%87%E4%BB%B6%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>能，只是建完之后读不了自己的文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E5%8C%B9%E9%85%8D%E5%B1%9E%E4%B8%BB%E4%BC%9A%E8%90%BD%E5%88%B0%E7%BB%84%E4%BD%8D%E5%88%A4%E6%96%AD%EF%BC%8C%E7%BB%84%E4%BD%8D%20rw-%20%E6%98%AF%E5%91%BD%E4%B8%AD%E7%9A%84%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%BC%BA%E7%9A%84%E6%98%AF%20x%E3%80%82">
+        <span class="k">D</span>
+        <span>不能，因为他不匹配属主那三位</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22u%3Drw%2Cg%3Dr%2Co%3D%22%2C%22u%3Drw%2Cg%3Dr%2Co-rwx%22%5D" data-explain="u%3Drw%20%E6%8A%8A%E5%B1%9E%E4%B8%BB%E8%AE%BE%E6%88%90%20rw-%EF%BC%8Cg%3Dr%20%E6%8A%8A%E5%B1%9E%E7%BB%84%E8%AE%BE%E6%88%90%20r--%EF%BC%8Co%3D%20%E6%8A%8A%E5%85%B6%E4%BB%96%E6%B8%85%E7%A9%BA%E3%80%82%E5%90%88%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%20-rw-r-----%EF%BC%8C%E4%B8%8E%E6%95%B0%E5%AD%97%E6%B3%95%20640%20%E7%AD%89%E4%BB%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用符号法把 file 设成 -rw-r-----，写成一个逗号表达式。</div>
+  <pre class="ex-code"><code>chmod ____ file</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>用 = 把每一段直接赋值，其他位要清空。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="777%20%E8%AE%A9%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E5%AF%B9%E6%89%80%E6%9C%89%E6%96%87%E4%BB%B6%E5%8F%AF%E5%86%99%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E6%94%B9%E3%80%81%E5%88%A0%E5%88%AB%E4%BA%BA%E7%9A%84%E8%B5%84%E6%96%99%E9%83%BD%E4%B8%8D%E7%94%A8%E7%BB%8F%E8%BF%87%E5%90%8C%E6%84%8F%EF%BC%8C%E8%BF%98%E4%BC%9A%E6%8A%8A%E6%96%87%E4%BB%B6%E5%8E%9F%E6%9C%89%E7%9A%84%E6%89%A7%E8%A1%8C%E4%BD%8D%E4%B8%80%E8%B5%B7%E6%89%93%E5%BC%80%E3%80%82u%3DrwX%2Cg%3DrwX%2Co%3D%20%E5%8F%AA%E7%BB%99%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%B1%9E%E7%BB%84%E8%AF%BB%E5%86%99%EF%BC%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E5%BD%BB%E5%BA%95%E6%97%A0%E6%9D%83%E9%99%90%EF%BC%9B%E5%A4%A7%E5%86%99%20X%20%E6%98%AF%20chmod%20%E7%9A%84%E7%89%B9%E6%AE%8A%E5%90%AB%E4%B9%89%EF%BC%9A%E5%8F%AA%E7%BB%99%E7%9B%AE%E5%BD%95%E5%92%8C%E3%80%8C%E5%8E%9F%E6%9C%AC%E5%B0%B1%E5%B8%A6%20x%20%E7%9A%84%E6%96%87%E4%BB%B6%E3%80%8D%E5%8A%A0%E6%89%A7%E8%A1%8C%E4%BD%8D%EF%BC%8C%E6%99%AE%E9%80%9A%E6%96%87%E4%BB%B6%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%AF%AF%E5%8A%A0%E4%B8%8A%20x%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人在共享服务器上遇到「权限不够」，直接执行了下面的命令。这在多用户机器上是严重事故，请给出最小权限的替代写法（属主和属组可读写，其他人无权限，目录继续可进入）。</div>
+  <pre class="ex-code"><code>sudo chmod -R 777 /srv/team</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo chmod -R u=rwX,g=rwX,o= /srv/team</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%2Ftmp%20%E4%B9%8B%E6%89%80%E4%BB%A5%E8%83%BD%E6%88%90%E4%B8%BA%E5%85%A8%E7%94%A8%E6%88%B7%E5%8F%AF%E5%86%99%E7%9A%84%E5%85%AC%E5%85%B1%E7%9B%AE%E5%BD%95%EF%BC%8C%E9%9D%A0%E7%9A%84%E5%B0%B1%E6%98%AF%20sticky%EF%BC%9Aw%20%E8%AE%A9%E5%A4%A7%E5%AE%B6%E9%83%BD%E8%83%BD%E5%BB%BA%EF%BC%8Ct%20%E8%AE%A9%E5%A4%A7%E5%AE%B6%E5%8F%AA%E8%83%BD%E5%88%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E3%80%82%E6%94%B9%E6%88%90%200777%20%E5%90%8E%E5%8F%AA%E5%89%A9%20w%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E6%B8%85%E6%8E%89%E5%88%AB%E4%BA%BA%E7%9A%84%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%EF%BC%8C%E7%94%9A%E8%87%B3%E8%83%BD%E9%80%9A%E8%BF%87%E6%9B%BF%E6%8D%A2%E5%88%AB%E4%BA%BA%E6%AD%A3%E5%9C%A8%E7%94%A8%E7%9A%84%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E6%9D%A5%E5%BD%B1%E5%93%8D%E8%BF%9B%E7%A8%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">如果把 /tmp 的权限从 drwxrwxrwt 改成 0777，会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8E%BB%E6%8E%89%20sticky%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%88%A0%E9%99%A4%E5%8F%AA%E7%9C%8B%E7%9B%AE%E5%BD%95%E7%9A%84%20w%EF%BC%8C%E8%80%8C%20777%20%E5%AF%B9%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E9%83%BD%E5%BC%80%E6%94%BE%20w%E3%80%82">
+        <span class="k">A</span>
+        <span>任何用户都能删除或重命名 /tmp 里别人的文件，只要知道文件名</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%99%BB%E5%BD%95%E6%B5%81%E7%A8%8B%E4%B8%8D%E4%BE%9D%E8%B5%96%20%2Ftmp%20%E7%9A%84%E8%BF%99%E4%B8%AA%E4%BD%8D%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E6%AD%A4%E5%85%A8%E9%83%A8%E5%A4%B1%E8%B4%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>普通用户再也无法登录系统</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E9%99%90%E4%BD%8D%E8%B7%9F%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E7%B1%BB%E5%9E%8B%E6%97%A0%E5%85%B3%EF%BC%8C%E6%94%B9%E6%9D%83%E9%99%90%E4%B8%8D%E4%BC%9A%E8%AE%A9%20tmpfs%20%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span>tmpfs 文件系统会失效，数据全部丢失</span>
+      </button><button class="opt" data-ok="0" data-why="t%20%E6%98%AF%E7%9C%9F%E5%AE%9E%E7%9A%84%20sticky%20%E4%BD%8D%EF%BC%8C%E6%9C%89%E5%AE%9E%E9%99%85%E7%9A%84%E5%86%85%E6%A0%B8%E9%99%90%E5%88%B6%E4%BD%9C%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%A3%85%E9%A5%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>没有任何变化，t 只是 ls 里的一个显示标记</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="drwxrwxrwt" data-explain="1777%20%3D%20sticky%20%2B%20rwxrwxrwx%E3%80%82sticky%20%E6%98%BE%E7%A4%BA%E5%9C%A8%20other%20%E7%9A%84%20x%20%E4%BD%8D%E7%BD%AE%EF%BC%8Cother%20%E6%9C%AC%E6%9D%A5%E6%9C%89%20x%20%E6%89%80%E4%BB%A5%E6%98%AF%E5%B0%8F%E5%86%99%20t%EF%BC%9Adrwxrwxrwt%EF%BC%8C%E5%92%8C%20%2Ftmp%20%E4%B8%80%E6%A8%A1%E4%B8%80%E6%A0%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">执行下面的命令后，ls -ld /srv/pub 的第一字段是什么？</div>
+  <pre class="ex-code"><code>sudo chmod 1777 /srv/pub</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22umask%22%5D" data-explain="umask%20%E4%B8%8D%E5%B8%A6%E5%8F%82%E6%95%B0%E6%97%B6%E6%89%93%E5%8D%B0%E5%BD%93%E5%89%8D%E5%B1%8F%E8%94%BD%E5%80%BC%EF%BC%8Cbash%20%E9%87%8C%E9%80%9A%E5%B8%B8%E6%98%BE%E7%A4%BA%200022%E3%80%82%E5%8A%A0%20-S%20%E4%BC%9A%E6%8D%A2%E6%88%90%20u%3Drwx%2Cg%3Drx%2Co%3Drx%20%E8%BF%99%E7%A7%8D%E5%8F%AF%E8%AF%BB%E5%BD%A2%E5%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想查看当前 shell 的 umask 值，输入命令：</div>
+  <pre class="ex-code"><code>____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>就是设置它的那条命令，不带参数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="drwxrwsr-x%20%E9%87%8C%E7%BB%84%E4%BD%8D%E7%9A%84%20s%20%E5%B0%B1%E6%98%AF%20SGID%20%E7%9A%84%E6%A0%87%E5%BF%97%E3%80%82%E5%AE%83%E8%AE%A9%E7%9B%AE%E5%BD%95%E6%88%90%E4%B8%BA%E3%80%8C%E7%BB%84%E7%BB%A7%E6%89%BF%E5%AE%B9%E5%99%A8%E3%80%8D%EF%BC%9A%E4%BB%BB%E4%BD%95%E4%BA%BA%E5%9C%A8%E9%87%8C%E9%9D%A2%E6%96%B0%E5%BB%BA%E6%96%87%E4%BB%B6%E5%92%8C%E5%AD%90%E7%9B%AE%E5%BD%95%EF%BC%8C%E5%B1%9E%E7%BB%84%E9%83%BD%E8%AE%BE%E4%B8%BA%E8%AF%A5%E7%9B%AE%E5%BD%95%E7%9A%84%E5%B1%9E%E7%BB%84%20devs%E3%80%82%E5%9B%A2%E9%98%9F%E5%85%B1%E4%BA%AB%E7%9B%AE%E5%BD%95%E5%B0%B1%E6%98%AF%E9%9D%A0%E5%AE%83%E7%9C%81%E6%8E%89%E6%AF%8F%E6%AC%A1%20chgrp%20%E7%9A%84%E9%BA%BB%E7%83%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目录 /srv/team 的权限是 drwxrwsr-x，属组 devs。alice 的主组是 alice，她在这个目录里新建了 a.txt。a.txt 的属组是谁？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E7%BB%84%E4%BD%8D%E4%B8%8A%E7%9A%84%20s%20%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E8%AE%BE%E4%BA%86%20SGID%E3%80%82">
+        <span class="k">A</span>
+        <span>devs，因为目录带 SGID，新建条目的属组继承目录的属组</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E9%BB%98%E8%AE%A4%E8%A7%84%E5%88%99%EF%BC%8C%E4%BD%86%E7%9B%AE%E5%BD%95%E5%B8%A6%20SGID%20%E6%97%B6%E4%BC%9A%E8%A6%86%E7%9B%96%E5%AE%83%E3%80%82">
+        <span class="k">B</span>
+        <span>alice，新建文件总是用创建者的主组</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B1%9E%E4%B8%BB%E4%B8%8D%E7%9C%8B%E4%B8%8A%E7%BA%A7%E7%9B%AE%E5%BD%95%EF%BC%8C%E7%9C%8B%E7%9A%84%E6%98%AF%E5%88%9B%E5%BB%BA%E8%80%85%EF%BC%9B%E8%BF%99%E9%87%8C%E9%97%AE%E7%9A%84%E6%98%AF%E5%B1%9E%E7%BB%84%E3%80%82">
+        <span class="k">C</span>
+        <span>root，因为文件继承上级属主</span>
+      </button><button class="opt" data-ok="0" data-why="umask%20%E5%8F%AA%E5%BD%B1%E5%93%8D%20rwx%20%E6%9D%83%E9%99%90%E4%BD%8D%EF%BC%8C%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%B6%89%E5%8F%8A%E5%B1%9E%E4%B8%BB%E5%B1%9E%E7%BB%84%E3%80%82">
+        <span class="k">D</span>
+        <span>由 umask 决定</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="g%2Bw%20%E6%94%BE%E5%BC%80%E7%9A%84%E5%AF%B9%E8%B1%A1%E6%98%AF%E3%80%8C%E6%96%87%E4%BB%B6%E7%9A%84%E5%B1%9E%E7%BB%84%E3%80%8D%EF%BC%8C%E8%80%8C%E8%BF%99%E9%87%8C%E7%9A%84%E5%B1%9E%E7%BB%84%E8%BF%98%E6%98%AF%20root%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E6%9C%89%20root%20%E7%BB%84%E6%88%90%E5%91%98%E6%8B%BF%E5%88%B0%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8Cdevs%20%E7%BB%84%E7%9A%84%20bob%20%E4%B8%80%E7%82%B9%E6%B2%A1%E5%8F%98%E3%80%82%E8%A6%81%E5%85%88%E6%8A%8A%E5%B1%9E%E7%BB%84%E6%8D%A2%E6%88%90%20devs%EF%BC%88chgrp%20%E9%9C%80%E8%A6%81%20sudo%EF%BC%8C%E5%9B%A0%E4%B8%BA%20alice%20%E4%B8%8D%E6%98%AF%20root%20%E4%B8%94%E8%A6%81%E6%8D%A2%E5%88%B0%E5%88%AB%E7%9A%84%E7%BB%84%EF%BC%89%EF%BC%8C%E5%86%8D%E6%94%BE%E5%BC%80%E7%BB%84%E5%86%99%E3%80%82%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%E4%B9%9F%E6%B2%A1%E5%85%B3%E7%B3%BB%EF%BC%8C%E4%BD%86%E4%B8%A4%E6%AD%A5%E9%83%BD%E8%A6%81%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">report.txt 的属主是 alice，属组是 root。alice 想让 devs 组的 bob 能改这个文件，执行了下面的命令，但 bob 依然没有写权限。给出正确做法（alice 有 sudo 权限）。</div>
+  <pre class="ex-code"><code>chmod g+w report.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>sudo chgrp devs report.txt; chmod g+w report.txt</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="umask%20%E6%98%AF%E8%BF%9B%E7%A8%8B%E7%9A%84%E4%B8%80%E4%B8%AA%E5%B1%9E%E6%80%A7%EF%BC%8C%E9%9A%8F%20shell%20%E8%BF%9B%E7%A8%8B%E5%AD%98%E5%9C%A8%E8%80%8C%E5%AD%98%E5%9C%A8%E3%80%82%E4%BD%A0%E5%9C%A8%E7%BB%88%E7%AB%AF%E9%87%8C%E6%95%B2%E7%9A%84%20umask%20077%20%E5%8F%AA%E6%94%B9%E4%BA%86%E8%BF%99%E4%B8%AA%20shell%20%E8%BF%9B%E7%A8%8B%EF%BC%8C%E5%AE%83%E9%80%80%E5%87%BA%E5%90%8E%E8%AE%BE%E7%BD%AE%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82%E5%86%99%E8%BF%9B%20~%2F.bashrc%20%E5%90%8E%EF%BC%8C%E6%AF%8F%E6%AC%A1%E5%90%AF%E5%8A%A8%E4%BA%A4%E4%BA%92%E5%BC%8F%20bash%20%E9%83%BD%E4%BC%9A%E9%87%8D%E6%96%B0%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%95%88%E6%9E%9C%E6%89%8D%E6%98%AF%E6%8C%81%E4%B9%85%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在一个终端里执行 umask 077 之后，新开一个终端，umask 又变回 0022。为什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%96%B0%E7%BB%88%E7%AB%AF%E6%98%AF%E6%96%B0%20shell%EF%BC%8C%E9%87%8D%E6%96%B0%E8%AF%BB%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E5%BE%97%E5%88%B0%E9%BB%98%E8%AE%A4%E5%80%BC%E3%80%82">
+        <span class="k">A</span>
+        <span>umask 是 shell 内建的设置，只作用于当前 shell 及其子进程；要永久生效得写进 ~/.bashrc 或 /etc/profile</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E4%BB%A5%E6%8C%81%E4%B9%85%E5%8C%96%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%A6%81%E5%86%99%E8%BF%9B%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E8%80%8C%E4%B8%8D%E6%98%AF%E5%9C%A8%E7%BB%88%E7%AB%AF%E9%87%8C%E6%95%B2%E3%80%82">
+        <span class="k">B</span>
+        <span>系统会定时把 umask 重置为默认值，无法持久化</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E5%AE%8C%E5%85%A8%E5%8F%AF%E4%BB%A5%E6%94%B9%E8%87%AA%E5%B7%B1%20shell%20%E7%9A%84%20umask%EF%BC%8C%E6%94%B9%E5%8A%A8%E5%9C%A8%E5%BD%93%E6%AC%A1%E4%BC%9A%E8%AF%9D%E5%86%85%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span>只有 root 能修改 umask，普通用户的改动会被忽略</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E9%9C%80%E8%A6%81%E9%87%8D%E5%90%AF%EF%BC%8C%E6%96%B0%E5%BC%80%E4%B8%80%E4%B8%AA%20shell%20%E5%B0%B1%E4%BC%9A%E9%87%8D%E6%96%B0%E8%AF%BB%E5%8F%96%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>必须重启系统才会应用新的 umask</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22alice%3Adevs%22%2C%22alice.devs%22%5D" data-explain="chown%20alice%3Adevs%20report.txt%20%E5%90%8C%E6%97%B6%E8%AE%BE%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%B1%9E%E7%BB%84%E3%80%82%E5%86%92%E5%8F%B7%E6%98%AF%E7%8E%B0%E5%9C%A8%E7%9A%84%E6%A0%87%E5%87%86%E5%86%99%E6%B3%95%EF%BC%8C%E8%80%81%E5%BC%8F%E7%B3%BB%E7%BB%9F%E4%B9%9F%E6%8E%A5%E5%8F%97%E7%82%B9%E5%8F%B7%20alice.devs%EF%BC%8C%E4%BD%86%E6%96%B0%E7%B3%BB%E7%BB%9F%E9%87%8C%E7%82%B9%E5%8F%B7%E5%8F%AF%E8%83%BD%E5%92%8C%E7%94%A8%E6%88%B7%E5%90%8D%E9%87%8C%E7%9A%84%E7%82%B9%E5%86%B2%E7%AA%81%EF%BC%8C%E5%BB%BA%E8%AE%AE%E7%BB%9F%E4%B8%80%E7%94%A8%E5%86%92%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 report.txt 的属主改成 alice、属组改成 devs，用一条命令完成。</div>
+  <pre class="ex-code"><code>sudo chown ____ report.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>用户和组之间用冒号隔开。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="4000%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E7%AC%AC%E5%9B%9B%E4%BD%8D%E8%AE%BE%E6%88%90%20SUID%EF%BC%8C%E5%90%8E%E4%B8%89%E4%BD%8D%E5%85%A8%E6%98%AF%200%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%20rwx%20%E6%9D%83%E9%99%90%E5%85%A8%E9%83%A8%E6%B8%85%E7%A9%BA%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%9D%83%E9%99%90%E4%B8%B2%E5%8F%98%E6%88%90%20---S------%EF%BC%9ASUID%20%E4%BD%8D%E5%9C%A8%EF%BC%8C%E4%BD%86%E6%B2%A1%E6%9C%89%20x%EF%BC%8C%E7%A8%8B%E5%BA%8F%E8%B7%91%E4%B8%8D%E8%B5%B7%E6%9D%A5%E3%80%82%E6%AD%A3%E7%A1%AE%E5%86%99%E6%B3%95%E6%98%AF%E6%8A%8A%20SUID%20%E5%92%8C%E5%9F%BA%E7%A1%80%E6%9D%83%E9%99%90%E4%B8%80%E8%B5%B7%E5%86%99%E5%85%A8%EF%BC%9A4755%20%3D%20SUID%20%2B%20rwxr-xr-x%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让程序 tool 保持 755 的权限并加上 SUID，有人执行了下面的命令，结果 tool 变成 ---S------，谁都执行不了。给出正确命令。</div>
+  <pre class="ex-code"><code>chmod 4000 tool</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>chmod 4755 tool</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>亲手配一个团队共享目录并加上 sticky 位，验证「别人删不掉我的文件」，同时用去掉 sticky 的反证确认拦住删除的确实是这个位</h2></div>
+  <p class="prose"><b>准备：</b>一台属于你自己的 Linux 虚拟机、容器或云主机（Debian / Ubuntu / CentOS / Kali 都行），你有 sudo 权限。实验会创建组 devs 和用户 alice、bob；如果这两个用户已存在，把 useradd 那两行跳过。所有操作只在自己的实验环境里做，不要在共享的生产机器上试。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>创建组 devs，并让 alice、bob 都成为 devs 成员（useradd -G devs 或 usermod -aG devs）</li><li>以 root 建 /srv/team，属主 root、属组 devs，权限设成 1775（组可写 + sticky）</li><li>分别以 alice 和 bob 的身份在 /srv/team 里各建一个文件，确认两人都能写入</li><li>以 bob 身份尝试删除 alice 的文件，确认被拒绝；再以 alice 身份删自己的文件，确认成功</li><li>把目录临时改成 0775（去掉 sticky），再让 bob 删 alice 新建的文件，确认这次能删掉——这一步是反证</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>ls -ld /srv/team 的第一字段是 drwxrwxr-t（末尾是 t，不是 r-x）</span></li><li><input type="checkbox"><span>alice 和 bob 都能成功 touch 出各自的文件，说明组写权限真的生效了（否则后面的删除测试没意义）</span></li><li><input type="checkbox"><span>bob 删 alice 的文件时终端报 rm: cannot remove '/srv/team/alice.txt': Operation not permitted，并且文件仍然在（用 ls /srv/team 确认）</span></li><li><input type="checkbox"><span>alice 删自己的 alice.txt 成功，rm 没有任何输出，ls 之后文件消失</span></li><li><input type="checkbox"><span>把目录改成 0775 后，bob 删掉 alice 新建的 alice.txt 成功——证明拦住删除的是 sticky 位本身，不是别的设置</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>sudo groupadd devs
+sudo useradd -m -G devs alice
+sudo useradd -m -G devs bob
+sudo install -d -o root -g devs -m 1775 /srv/team
+ls -ld /srv/team
+sudo -u alice touch /srv/team/alice.txt
+sudo -u bob touch /srv/team/bob.txt
+ls -l /srv/team
+sudo -u bob rm /srv/team/alice.txt
+sudo -u alice rm /srv/team/alice.txt
+sudo -u alice touch /srv/team/alice.txt
+sudo chmod 0775 /srv/team
+ls -ld /srv/team
+sudo -u bob rm /srv/team/alice.txt</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果报的是 Permission denied 而不是 Operation not permitted，说明问题不在 sticky，而是目录没给组写权限：先看 ls -ld /srv/team 是不是 drwxrwxr-t，再确认 alice、bob 真的在 devs 组里（id alice 能看到 groups=...）。如果 sudo -u 报错，说明当前账号没有 sudo 权限，换一台你能管理的实验机。注意 root 不受 sticky 限制，用 sudo rm 删别人的文件照样能成功，这不算实验失败。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>一键配置团队共享目录</h2></div>
+  <p class="brief">写一个可重复执行的 bash 脚本：创建团队组与成员，把 /srv/team 配成「组内可协作 + 新人放进去的文件自动属组 + 谁都删不掉别人的文件」，并在最后自检权限与 sticky 是否生效。重复运行不能报错、不能破坏已有成员关系。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>脚本幂等：组已存在、用户已存在时不报错，成员关系不会被清掉（用 getent 和 id 先判断）</li><li>目录最终权限必须是 drwxrwsr-t（SGID 让新建文件继承 devs 组，sticky 保护各人的文件）</li><li>脚本末尾自动验证并打印结果：以两个不同用户各建一个文件，确认属组都是 devs，并确认其中一个用户删不掉另一个用户的文件</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>写幂等的建组建用户部分：getent group devs 判断组，id alice 判断用户，已存在就跳过</li><li>用 install -d -o root -g devs -m 3775 /srv/team 一次性建好目录并设定属主属组与权限</li><li>用 sudo -u 分别以 alice、bob 身份各写一个文件，打印 ls -l 结果确认属组继承</li><li>以 bob 身份尝试删除 alice 的文件，把返回码和报错打印出来作为自检结论</li><li>加一段清理或回滚说明：若要撤掉，删掉 /srv/team 与相关用户，避免留下实验残留</li></ol></div>
+  </div>
+  
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# 团队共享目录配置（在自己的实验机上用 sudo 运行）
+set -euo pipefail
+GROUP=devs
+DIR=/srv/team
+USERS=&quot;alice bob&quot;
+
+# 1. 幂等建组
+getent group &quot;$GROUP&quot; &gt;/dev/null || groupadd &quot;$GROUP&quot;
+
+# 2. 幂等建用户并加入组（-aG 不会清掉用户已有的其他组）
+for u in $USERS; do
+  if id &quot;$u&quot; &gt;/dev/null 2&gt;&amp;1; then
+    usermod -aG &quot;$GROUP&quot; &quot;$u&quot;
+  else
+    useradd -m -G &quot;$GROUP&quot; &quot;$u&quot;
+  fi
+done
+
+# 3. 目录：SGID + sticky = 3775
+install -d -o root -g &quot;$GROUP&quot; -m 3775 &quot;$DIR&quot;
+chmod 3775 &quot;$DIR&quot;
+printf '目录: %s\n' &quot;$(stat -c '%A %U:%G' &quot;$DIR&quot;)&quot;
+
+# 4. 两个用户各建一个文件，验证组继承
+for u in $USERS; do
+  sudo -u &quot;$u&quot; bash -c &quot;echo made-by-$u &gt; $DIR/$u.txt&quot;
+done
+ls -l &quot;$DIR&quot;
+
+# 5. 自检：bob 尝试删 alice 的文件，应当失败
+if sudo -u bob rm -f &quot;$DIR/alice.txt&quot; 2&gt;/dev/null; then
+  echo 'FAIL: sticky 未生效，bob 删掉了 alice 的文件'
+  exit 1
+fi
+echo 'PASS: sticky 生效，bob 无法删除 alice 的文件'
+ls -l &quot;$DIR&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>ls -ld /srv/team 输出 drwxrwsr-t 2 root devs ...（同时有 s 和 t）</span></li><li><input type="checkbox"><span>脚本输出 PASS，且 ls -l /srv/team 里 alice.txt 与 bob.txt 的属组都是 devs，两个文件都还在</span></li><li><input type="checkbox"><span>把脚本再运行一次不报错，alice、bob 的附加组没有丢失（id alice 里仍有 devs）</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 sticky 换成 ACL：用 setfacl -m g:devs:rwx,d:g:devs:rwx /srv/team 让默认权限也继承，对比它和 SGID 目录在「新建子目录的属组」上的差别</li><li>加一条只清理自己文件的安全回收任务：find /srv/team -user &quot;$USER&quot; -mtime +7 -delete，并解释为什么不能省略 -user（否则会删掉别人的文件）</li><li>写一个检查脚本，遍历 /tmp 与 /srv 下所有带 SUID 位的文件（find / -perm -4000 -type f），说明每一个为什么需要 SUID</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 45 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/linux/index.html">← Linux目录</a>
+      <a class="btn btn-secondary" href="X04.html">← 第 4 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="X06.html">第 6 课：ACL 与 sudo 最小授权 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

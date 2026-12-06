@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP 地址与子网划分：从 32 位二进制到 VLSM 实战 · 网络 · 璃月实验室</title>
+<meta name="description" content="一次按位与把网络地址切出来，一张表算出能放几台；最后把 192.168.10.0/24 亲手切成 100/50/25/10 四段，并用真命令验证它确实生效。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="N04" data-module="network" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html" selected>4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/network/index.html">网络</a><span>/</span><span>第 4 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#1cb0f6">网络启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>IP 地址与子网划分：从 32 位二进制到 VLSM 实战</h1>
+    <p class="tagline">一次按位与把网络地址切出来，一张表算出能放几台；最后把 192.168.10.0/24 亲手切成 100/50/25/10 四段，并用真命令验证它确实生效。</p>
+    <div class="meta-row">
+      <span class="pill">32 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：自动 VLSM 地址规划器 + 可直接粘进设计文档的表格</span>
+      <span class="pill">第 1–3 课：网络分层与 OSI、以太网与 IP 地址、DNS 解析。会开终端、会用 `$(( ))` 做整数运算就够了；不需要提前背过任何子网表。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把一个 IPv4 地址换成 32 位二进制，说出它属于哪一类、默认掩码是什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用掩码与按位与算出任意地址的网络地址、广播地址和可用范围</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 2^(32−n) − 2 算可用主机数，并把多个连续子网聚合成一条路由</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按“从大到小 + 块对齐”的四步法把 192.168.10.0/24 切成 100/50/25/10 四段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 ip / ip route get / arp / tcpdump / ping 验证子网配置是否真的生效</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>IPv4 地址是 32 位二进制：点分十进制只是给人看的写法</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>octets.sh</span></div>
+    <pre class="code"><code>ip=192.168.10.37
+IFS=. read -r a b c d &lt;&lt;&lt; &quot;$ip&quot;
+for o in $a $b $c $d; do
+  printf '%3d -&gt; ' &quot;$o&quot;
+  for bit in 128 64 32 16 8 4 2 1; do
+    printf '%d' $(( (o &amp; bit) != 0 ))
+  done
+  printf '\n'
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>192 -&gt; 11000000
+168 -&gt; 10101000
+ 10 -&gt; 00001010
+ 37 -&gt; 00100101</code></div>
+  </div></div>
+  
+  <p class="prose">IPv4 地址就是你在 `ip addr` 或 ipconfig 里看到的 `192.168.10.37` 这种四段数字。但它在机器里根本不是四段数字，而是一个 32 位长的二进制数：位（bit）就是一位 0 或 1，32 位就是 32 个 0/1 排成一排。为了让人读得下去，我们把 32 位剪成 4 段，每段 8 位，把每段换算成十进制，中间用点隔开 —— 这个写法叫点分十进制（dotted decimal）。所以一个地址永远由四个 0 到 255 之间的数字组成，不可能出现 300。</p>
+    <p class="prose">为什么按 8 位一段剪？因为 8 位二进制刚好能表示 0 到 255 共 256 个值，而且每一段正好对齐掩码里的一个字节（后面讲掩码时你会看到这个设计有多方便）。八个权值记住就够用：128 64 32 16 8 4 2 1，从大到小试，能减就写 1。192 拆成 `11000000`，168 拆成 `10101000`，10 拆成 `00001010`，37 拆成 `00100101`（32+4+1）。把这四个二进制串接起来，就是这台机器的完整地址。</p>
+    <p class="prose">一个 32 位地址还被切成两部分：前面一段是网络号（network part，说明“这台机器在哪个网络里”），后面一段是主机号（host part，说明“是这个网络里的哪一台”）。关键问题只有一个：分界点在哪。早期答案是写死在地址里的 —— 看第一个八位组的大小分成 A / B / C 三类，类决定默认掩码。这套做法叫分类地址（classful addressing）。</p>
+    <p class="prose">分类表要背下来：A 类第一个八位组 1–126，默认 /8（掩码 255.0.0.0）；B 类 128–191，默认 /16（255.255.0.0）；C 类 192–223，默认 /24（255.255.255.0）；D 类 224–239 是组播（multicast，一个人发、一群人同时收，比如视频流和路由协议打招呼）；E 类 240–255 保留做实验用。0 和 127 另有含义：`0.0.0.0` 表示“本机 / 还没有地址”，`127.0.0.1` 是回环地址（loopback，自己发给自己，包不出网卡）。</p>
+    <p class="prose">为什么分类被淘汰？一个 B 类有 65534 个可用地址，可 1993 年大量机构只需要几百个 —— 于是整块 B 类被占住却只用了一小角，地址飞快耗尽；同时路由器只能按类整块宣告路由，没法按需要聚合。1993 年的 CIDR 把“分界点”从地址里拿出来，改成用前缀长度明说（第 3 节细讲）。今天你看到的 /24、/26 就是这套新写法的产物，A/B/C 只是历史名词，考试和面试还会问。</p>
+    <p class="prose">三类私有地址（private address，谁都能在自己局域网里用、不会和公网冲突，代价是不能直接上互联网，要 NAT 换成公网地址）：`10.0.0.0/8`、`172.16.0.0/12`（也就是 172.16 到 172.31）、`192.168.0.0/16`。我们这课的例子 192.168.10.0/24 就在第三段里。</p>
+    <p class="prose">还有一段值得单独记：`169.254.0.0/16` 链路本地地址（link-local，意思是“没人给我分配地址时，我先自己挑一个”）。Windows 上一台机器显示 169.254.x.x，基本等于它 DHCP 没拿到地址，这是排错时最先看的一个信号。</p>
+    <p class="prose">最后补一个术语口径：下面说的“主机”不是机箱，而是“这个 IP 地址代表的一个端点”。一台机器两块网卡就是两个主机身份，各有一个地址。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>IPv4 是 32 位二进制，写法上切成 4 个 8 位组，每组十进制 0–255，用点连接</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每个八位组的权值是 128 64 32 16 8 4 2 1，最大 255 就是 11111111</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>32 位分成网络号 + 主机号，分界点早期由 A/B/C 类决定，现在由前缀长度说明</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>A 1–126 → /8；B 128–191 → /16；C 192–223 → /24；D 224–239 组播；E 240–255 保留</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>0.0.0.0 表示未指定，127.0.0.1 是回环，169.254/16 是拿不到地址时的自救段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>私有地址三段：10/8、172.16/12、192.168/16，出公网必须 NAT</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="00100101" data-explain="%E7%94%A8%20128%2064%2032%2016%208%204%202%201%20%E4%BE%9D%E6%AC%A1%E5%8E%BB%E2%80%9C%E8%AF%95%E5%87%8F%E2%80%9D%EF%BC%9A37%20%E5%87%8F%E4%B8%8D%E4%BA%86%20128%E3%80%8164%EF%BC%8C%E5%87%8F%E5%BE%97%2032%20%E5%89%A9%205%EF%BC%9B%E5%87%8F%E4%B8%8D%E4%BA%86%2016%E3%80%818%EF%BC%8C%E5%87%8F%E5%BE%97%204%20%E5%89%A9%201%EF%BC%9B%E5%87%8F%E4%B8%8D%E4%BA%86%202%EF%BC%8C%E5%87%8F%E5%BE%97%201%20%E5%89%A9%200%E3%80%82%E5%91%BD%E4%B8%AD%E7%9A%84%E4%B8%89%E4%BD%8D%E6%98%AF%2032%E3%80%814%E3%80%811%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%AB%E4%B8%AA%E4%BD%8D%E7%BD%AE%E4%BE%9D%E6%AC%A1%E6%98%AF%200%200%201%200%200%201%200%201%EF%BC%8C%E5%86%99%E4%BD%9C%2000100101%E3%80%82%E8%84%9A%E6%9C%AC%E9%87%8C%20%60o%20%26%20bit%60%20%E6%98%AF%E6%8C%89%E4%BD%8D%E4%B8%8E%EF%BC%9A%E6%9F%90%E4%B8%80%E4%BD%8D%E5%9C%A8%20o%20%E9%87%8C%E6%98%AF%201%EF%BC%8C%E4%B8%8E%E5%87%BA%E6%9D%A5%E6%89%8D%E9%9D%9E%200%E3%80%82%E5%AD%A6%E8%BF%99%E4%B8%AA%E4%B8%8D%E6%98%AF%E4%B8%BA%E4%BA%86%E6%89%8B%E7%AE%97%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E5%90%8E%E9%9D%A2%E7%9C%8B%E6%87%82%E6%8E%A9%E7%A0%81%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E6%80%8E%E4%B9%88%E6%9D%A5%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 37 换成 8 位二进制，这段脚本输出什么？</div>
+  <pre class="ex-code"><code>o=37
+for bit in 128 64 32 16 8 4 2 1; do
+  printf '%d' $(( (o &amp; bit) != 0 ))
+done
+echo</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>37 = 32 + 4 + 1，对应权值 32、4、1 的三个位置写 1，其余写 0，从 128 那一端开始写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%86%E7%B1%BB%E5%8F%AA%E7%9C%8B%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%85%AB%E4%BD%8D%E7%BB%84%E7%9A%84%E6%95%B0%E5%80%BC%E5%8C%BA%E9%97%B4%EF%BC%8C%E5%92%8C%E5%90%8E%E9%9D%A2%E4%B8%89%E6%AE%B5%E6%97%A0%E5%85%B3%EF%BC%9A1%E2%80%93126%20%E6%98%AF%20A%E3%80%81128%E2%80%93191%20%E6%98%AF%20B%E3%80%81192%E2%80%93223%20%E6%98%AF%20C%E3%80%81224%E2%80%93239%20%E6%98%AF%20D%E3%80%81240%E2%80%93255%20%E6%98%AF%20E%E3%80%82127%20%E5%92%8C%200%20%E8%A2%AB%E5%8D%95%E7%8B%AC%E7%95%99%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%89%80%E4%BB%A5%20A%20%E7%B1%BB%E4%B8%8D%E6%98%AF%E4%BB%8E%200%20%E5%BC%80%E5%A7%8B%E7%AE%97%E3%80%82%E8%AE%B0%E4%BD%8F%E8%BF%99%E6%9D%A1%EF%BC%8C%E7%9C%8B%E5%88%B0%E4%BB%BB%E4%BD%95%E5%9C%B0%E5%9D%80%E9%83%BD%E8%83%BD%E4%B8%80%E7%A7%92%E8%AF%B4%E5%87%BA%E5%AE%83%E7%9A%84%E7%B1%BB%E5%88%AB%E5%92%8C%E9%BB%98%E8%AE%A4%E6%8E%A9%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个地址属于 B 类（默认掩码 255.255.0.0）？</div>
+  <pre class="ex-code"><code># 只看第一个八位组落在哪个区间</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%8210%20%E8%90%BD%E5%9C%A8%201%E2%80%93126%EF%BC%8C%E6%98%AF%20A%20%E7%B1%BB%EF%BC%8C%E9%BB%98%E8%AE%A4%E5%89%8D%E7%BC%80%20%2F8%EF%BC%88%E6%8E%A9%E7%A0%81%20255.0.0.0%EF%BC%89%EF%BC%9B%E5%AE%83%E5%90%8C%E6%97%B6%E4%B9%9F%E6%98%AF%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%E6%AE%B5%2010%2F8%20%E9%87%8C%E7%9A%84%E4%B8%80%E5%91%98%E3%80%82">
+        <span class="k">A</span>
+        <span>10.20.30.40</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82172%20%E8%90%BD%E5%9C%A8%20128%E2%80%93191%EF%BC%8C%E6%98%AF%20B%20%E7%B1%BB%EF%BC%8C%E9%BB%98%E8%AE%A4%20%2F16%20%3D%20255.255.0.0%EF%BC%9B%E5%AE%83%E5%90%8C%E6%97%B6%E5%B1%9E%E4%BA%8E%E7%A7%81%E6%9C%89%E6%AE%B5%20172.16%2F12%E3%80%82">
+        <span class="k">B</span>
+        <span>172.16.5.9</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82192%20%E8%90%BD%E5%9C%A8%20192%E2%80%93223%EF%BC%8C%E6%98%AF%20C%20%E7%B1%BB%EF%BC%8C%E9%BB%98%E8%AE%A4%20%2F24%EF%BC%88255.255.255.0%EF%BC%89%E3%80%82%E8%BF%99%E6%98%AF%E5%AE%B6%E7%94%A8%E8%B7%AF%E7%94%B1%E5%99%A8%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>192.168.1.1</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82224%20%E8%90%BD%E5%9C%A8%20224%E2%80%93239%EF%BC%8C%E6%98%AF%20D%20%E7%B1%BB%E7%BB%84%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%AE%83%E4%BB%A3%E8%A1%A8%E7%9A%84%E6%98%AF%E4%B8%80%E7%BB%84%E6%8E%A5%E6%94%B6%E8%80%85%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9C%E8%BF%99%E5%8F%B0%E4%B8%BB%E6%9C%BA%E2%80%9D%E7%9A%84%E6%A6%82%E5%BF%B5%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E6%8E%A9%E7%A0%81%E8%BF%99%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>224.0.0.9</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22255%22%2C%220xff%22%2C%220xFF%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20255%E3%80%82%E5%85%AB%E4%B8%AA%E4%BD%8D%E7%BD%AE%E5%85%A8%E5%A1%AB%201%20%E5%B0%B1%E6%98%AF%20128%2B64%2B32%2B16%2B8%2B4%2B2%2B1%20%3D%20255%20%3D%202%5E8%20%E2%88%92%201%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%20IPv4%20%E6%AF%8F%E4%B8%80%E6%AE%B5%E6%9C%80%E5%A4%A7%E5%8F%AA%E8%83%BD%E5%88%B0%20255%EF%BC%8C%E4%BD%A0%E5%86%99%20192.168.1.256%20%E4%B8%80%E5%AE%9A%E6%98%AF%E6%89%93%E9%94%99%E4%BA%86%E3%80%82%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%200%E2%80%93255%20%E5%88%9A%E5%A5%BD%20256%20%E4%B8%AA%E5%80%BC%EF%BC%8C%E6%8E%A9%E7%A0%81%E6%89%8D%E5%A4%A9%E7%84%B6%E6%8C%89%E5%AD%97%E8%8A%82%E5%AF%B9%E9%BD%90%EF%BC%9A255.255.255.0%20%E5%B0%B1%E6%98%AF%E5%89%8D%2024%20%E4%BD%8D%E5%85%A8%201%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个八位组（8 位）能表示的最大十进制数是多少？</div>
+  <pre class="ex-code"><code>printf '8 位二进制 11111111 换算成十进制是 ____\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>128+64+32+16+8+4+2+1 加起来，或者记 2 的 8 次方减 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%AC%AC%E4%B8%89%E4%B8%AA%E5%88%86%E6%94%AF%E5%8F%AA%E5%88%A4%E5%88%B0%20224%20%E4%BB%A5%E4%B8%8B%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%20224%20%E6%9C%AC%E8%BA%AB%E8%AE%A9%E7%BB%99%E4%BA%86%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E5%88%86%E6%94%AF%EF%BC%9B%E8%80%8C%20D%20%E7%B1%BB%E6%AD%A3%E5%A5%BD%E6%98%AF%20224%E2%80%93239%EF%BC%8C%60%5B%20224%20-lt%20224%20%5D%60%20%E4%B8%8D%E6%88%90%E7%AB%8B%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%B0%B1%E4%B8%80%E8%B7%AF%E6%8E%89%E5%88%B0%20E%E3%80%82%E8%A1%A5%E4%B8%80%E4%B8%AA%20%60elif%20%5B%20%22%24first%22%20-lt%20240%20%5D%3B%20then%20cls%3DD%60%EF%BC%8C%E6%8A%8A%20E%20%E7%B1%BB%E6%94%B6%E7%B4%A7%E5%88%B0%20240%20%E4%BB%A5%E4%B8%8A%E5%B0%B1%E5%AF%B9%E4%BA%86%E3%80%82%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%9C%89%E5%AE%9E%E9%99%85%E5%90%8E%E6%9E%9C%EF%BC%9A224.0.0.9%20%E6%98%AF%20RIPv2%20%E7%94%A8%E7%9A%84%E7%BB%84%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%8A%8A%E5%AE%83%E5%BD%93%20E%20%E7%B1%BB%E2%80%9C%E4%BF%9D%E7%95%99%E5%9C%B0%E5%9D%80%E2%80%9D%E4%BC%9A%E5%BE%97%E5%87%BA%E2%80%9C%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E8%83%BD%E7%94%A8%E2%80%9D%E7%9A%84%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%EF%BC%8C%E5%AE%9E%E9%99%85%E4%B8%8A%E5%AE%83%E6%98%AF%E4%B8%80%E7%BB%84%E8%B7%AF%E7%94%B1%E5%99%A8%E5%90%8C%E6%97%B6%E6%94%B6%E7%9A%84%E5%9C%B0%E5%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想判断 224.0.0.9 属于哪一类，结果却输出了 E 类。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>first=224
+if   [ &quot;$first&quot; -lt 128 ]; then cls=A
+elif [ &quot;$first&quot; -lt 192 ]; then cls=B
+elif [ &quot;$first&quot; -lt 224 ]; then cls=C
+elif [ &quot;$first&quot; -le 255 ]; then cls=E
+fi
+echo &quot;224.0.0.9 属于 $cls 类&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>first=224
+if   [ &quot;$first&quot; -lt 128 ]; then cls=A
+elif [ &quot;$first&quot; -lt 192 ]; then cls=B
+elif [ &quot;$first&quot; -lt 224 ]; then cls=C
+elif [ &quot;$first&quot; -lt 240 ]; then cls=D
+else cls=E
+fi
+echo &quot;224.0.0.9 属于 $cls 类&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="127.0.0.0%2F8%20%E6%95%B4%E6%AE%B5%EF%BC%88127.0.0.1%20%E5%88%B0%20127.255.255.254%EF%BC%89%E9%83%BD%E4%BF%9D%E7%95%99%E7%BB%99%E5%9B%9E%E7%8E%AF%EF%BC%8C%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E6%98%AF%20127.0.0.1%E3%80%82%E5%AE%83%E5%9C%A8%E4%BD%A0%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%B0%B8%E8%BF%9C%E5%8F%AF%E7%94%A8%EF%BC%8C%E5%93%AA%E6%80%95%E7%BD%91%E7%BA%BF%E6%8B%94%E4%BA%86%E3%80%81%E7%BD%91%E5%8D%A1%E6%B2%A1%E9%85%8D%E5%9C%B0%E5%9D%80%EF%BC%8C%60ping%20127.0.0.1%60%20%E7%85%A7%E6%A0%B7%E9%80%9A%20%E2%80%94%E2%80%94%20%E6%89%80%E4%BB%A5%E5%AE%83%E6%98%AF%E5%88%A4%E6%96%AD%E2%80%9C%E6%9C%AC%E6%9C%BA%E5%8D%8F%E8%AE%AE%E6%A0%88%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9D%8F%E2%80%9D%E7%9A%84%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E4%BD%A0%E6%8A%8A%E5%AE%83%E9%85%8D%E5%88%B0%20eth0%20%E4%B8%8A%EF%BC%8C%E5%A4%96%E9%9D%A2%E7%9A%84%E4%BA%BA%E8%AE%BF%E9%97%AE%E8%BF%99%E4%B8%AA%20IP%20%E5%8F%AA%E4%BC%9A%E6%89%93%E5%88%B0%E8%87%AA%E5%B7%B1%E7%9A%84%E5%9B%9E%E7%8E%AF%EF%BC%8C%E6%B0%B8%E8%BF%9C%E5%88%B0%E4%B8%8D%E4%BA%86%E4%BD%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 127.0.0.1 不能当作普通主机地址配给一台服务器？</div>
+  <pre class="ex-code"><code># 127.0.0.0/8 整段保留给回环</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%9B%9E%E7%8E%AF%E7%9A%84%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E5%8F%91%E7%BB%99%E8%87%AA%E5%B7%B1%E7%9A%84%E5%8C%85%E4%B8%8D%E5%87%BA%E7%BD%91%E5%8D%A1%EF%BC%8C%E7%94%B1%E5%86%85%E6%A0%B8%E7%9B%B4%E6%8E%A5%E8%BD%AC%E5%9B%9E%E6%9D%A5%E2%80%9D%EF%BC%8C%E5%AE%83%E7%9A%84%E7%94%A8%E9%80%94%E5%B0%B1%E6%98%AF%E5%9C%A8%E6%9C%AC%E6%9C%BA%E6%B5%8B%E5%8D%8F%E8%AE%AE%E6%A0%88%E3%80%82">
+        <span class="k">A</span>
+        <span>127.0.0.0/8 整段保留给回环，包不会真的发到网卡上，别的机器永远访问不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82127%20%E4%B8%8D%E6%98%AF%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%E6%AE%B5%EF%BC%8C%E7%A7%81%E6%9C%89%E6%AE%B5%E6%98%AF%2010%2F8%EF%BC%9B%E8%80%8C%E4%B8%94%E2%80%9C%E7%A7%81%E6%9C%89%E2%80%9D%E5%8F%AA%E6%98%AF%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E4%B8%8A%E5%85%AC%E7%BD%91%EF%BC%8C%E5%90%8C%E5%B1%80%E5%9F%9F%E7%BD%91%E5%86%85%E8%BF%98%E6%98%AF%E8%83%BD%E4%BA%92%E9%80%9A%E7%9A%84%EF%BC%8C%E5%9B%9E%E7%8E%AF%E8%BF%9E%E5%B1%80%E5%9F%9F%E7%BD%91%E9%83%BD%E4%B8%8D%E9%80%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>因为它是 A 类私有地址，只能在局域网内部使用</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82.1%20%E5%8F%AA%E6%98%AF%E5%A4%A7%E5%AE%B6%E4%B9%A0%E6%83%AF%E7%BB%99%E7%BD%91%E5%85%B3%E7%94%A8%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E6%A0%87%E5%87%86%E8%A7%84%E5%AE%9A%20.1%20%E5%BF%85%E9%A1%BB%E6%98%AF%E7%BD%91%E5%85%B3%EF%BC%9B192.168.1.1%20%E5%BD%93%E6%99%AE%E9%80%9A%E4%B8%BB%E6%9C%BA%E4%B9%9F%E5%AE%8C%E5%85%A8%E5%90%88%E6%B3%95%E3%80%82">
+        <span class="k">C</span>
+        <span>因为它以 .1 结尾，.1 是网关专用地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82127.0.0.1%20%E6%98%AF%E6%A0%87%E5%87%86%20IPv4%EF%BC%9BIPv6%20%E7%9A%84%E5%9B%9E%E7%8E%AF%E6%98%AF%20%60%3A%3A1%60%E3%80%82">
+        <span class="k">D</span>
+        <span>因为它是 IPv6 的写法</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2F16" data-explain="%E8%BE%93%E5%87%BA%20%2F16%E3%80%82%E8%84%9A%E6%9C%AC%E6%95%B0%E7%9A%84%E6%98%AF%E2%80%9C%E6%8E%A9%E7%A0%81%E9%87%8C%201%20%E7%9A%84%E4%B8%AA%E6%95%B0%E2%80%9D%EF%BC%9A%60o%20%26%20(o-1)%60%20%E6%AF%8F%E6%AC%A1%E6%B6%88%E6%8E%89%E6%9C%80%E4%BD%8E%E4%BD%8D%E7%9A%84%E9%82%A3%E4%B8%AA%201%EF%BC%8C%E5%BE%AA%E7%8E%AF%E5%87%A0%E6%AC%A1%E5%B0%B1%E6%9C%89%E5%87%A0%E4%B8%AA%201%EF%BC%8C255%20%E8%A6%81%E5%BE%AA%E7%8E%AF%208%20%E6%AC%A1%E3%80%82255.255.0.0%20%3D%2016%20%E4%B8%AA%201%20%2B%2016%20%E4%B8%AA%200%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%20%2F16%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%20B%20%E7%B1%BB%E7%9A%84%E9%BB%98%E8%AE%A4%E6%8E%A9%E7%A0%81%E3%80%82%E8%BF%99%E4%B8%AA%E2%80%9C1%20%E7%9A%84%E4%B8%AA%E6%95%B0%20%3D%20%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E2%80%9D%E7%9A%84%E5%AF%B9%E5%BA%94%E5%85%B3%E7%B3%BB%E5%BF%85%E9%A1%BB%E8%83%8C%E7%86%9F%EF%BC%8C%E5%9B%A0%E4%B8%BA%20%60ip%20addr%60%20%E5%8F%AA%E6%98%BE%E7%A4%BA%20%2Fn%EF%BC%8C%E8%80%8C%E5%BE%88%E5%A4%9A%E8%80%81%E8%AE%BE%E5%A4%87%E3%80%81%E9%98%B2%E7%81%AB%E5%A2%99%E7%95%8C%E9%9D%A2%E5%8F%AA%E8%AE%A9%E5%A1%AB%20255.255.x.x%EF%BC%8C%E4%B8%A4%E8%BE%B9%E8%A6%81%E8%83%BD%E4%BA%92%E7%9B%B8%E7%BF%BB%E8%AF%91%E3%80%82%E6%B3%A8%E6%84%8F%E6%8E%A9%E7%A0%81%E5%BF%85%E9%A1%BB%E6%98%AF%E5%B7%A6%E8%BE%B9%E8%BF%9E%E7%BB%AD%201%E3%80%81%E5%8F%B3%E8%BE%B9%E8%BF%9E%E7%BB%AD%200%EF%BC%8C%E5%86%99%E6%88%90%20255.255.192.255%20%E8%BF%99%E7%A7%8D%E5%A4%B9%E5%BF%83%E7%9A%84%E5%BD%A2%E7%8A%B6%E6%98%AF%E9%9D%9E%E6%B3%95%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">掩码 255.255.0.0 写成前缀长度是几？脚本输出什么？</div>
+  <pre class="ex-code"><code>mask=255.255.0.0
+n=0
+IFS=. read -r a b c d &lt;&lt;&lt; &quot;$mask&quot;
+for o in $a $b $c $d; do
+  while [ &quot;$o&quot; -gt 0 ]; do
+    n=$(( n + 1 ))
+    o=$(( o &amp; (o - 1) ))
+  done
+done
+echo &quot;/$n&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>255 是 8 个 1，0 是 0 个 1；两个 255 加起来就是答案。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>子网掩码：一次按位与，把网络地址切出来</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>subnet.sh</span></div>
+    <pre class="code"><code>ip=192.168.10.37
+prefix=26
+IFS=. read -r a b c d &lt;&lt;&lt; &quot;$ip&quot;
+addr=$(( (a&lt;&lt;24) | (b&lt;&lt;16) | (c&lt;&lt;8) | d ))
+size=$(( 1 &lt;&lt; (32 - prefix) ))
+mask=$(( 0xFFFFFFFF ^ (size - 1) ))
+net=$(( addr &amp; mask ))
+bc=$(( net + size - 1 ))
+int2ip() { echo &quot;$(( ($1&gt;&gt;24)&amp;255 )).$(( ($1&gt;&gt;16)&amp;255 )).$(( ($1&gt;&gt;8)&amp;255 )).$(( $1&amp;255 ))&quot;; }
+echo &quot;主机地址 $(int2ip $addr)&quot;
+echo &quot;子网掩码 $(int2ip $mask)  /$prefix&quot;
+echo &quot;网络地址 $(int2ip $net)&quot;
+echo &quot;广播地址 $(int2ip $bc)&quot;
+echo &quot;可用范围 $(int2ip $((net+1))) - $(int2ip $((bc-1)))&quot;
+echo &quot;可用主机 $(( size - 2 ))&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>主机地址 192.168.10.37
+子网掩码 255.255.255.192  /26
+网络地址 192.168.10.0
+广播地址 192.168.10.63
+可用范围 192.168.10.1 - 192.168.10.62
+可用主机 62</code></div>
+  </div></div>
+  
+  <p class="prose">子网掩码（subnet mask）是另一个 32 位数，唯一作用是标出“32 位里前多少位是网络位、后多少位是主机位”。规则很死：从左往右一串连续的 1，后面全是 0，不允许中间夹 0 再出 1。说人话：掩码是一把尺子，1 盖住的部分是“网络”，0 留出来的部分是“机器”。</p>
+    <p class="prose">1 的个数叫前缀长度（prefix length），写成 `/26` 这种形式，所以“掩码”和“前缀”说的是同一件事的两种写法。26 个 1 = 三个整字节（24 位）+ 末字节的前两位，末字节就是 `11000000` = 192，于是 /26 的掩码是 255.255.255.192。常用对照：/24 → .0，/25 → .128，/26 → .192，/27 → .224，/28 → .240，/29 → .248，/30 → .252。</p>
+    <p class="prose">按位与（bitwise AND）是这里的核心运算：两个位都是 1 才得 1，否则得 0。把 IP 和掩码逐位与一遍，主机位全被清零，剩下的就是网络地址（network address，这一段地址的“街道名”）。例如 192.168.10.37 与 255.255.255.192 相与，得到 192.168.10.0 —— 说明 37 这个门牌属于“192.168.10.0 这条街”。</p>
+    <p class="prose">不想手算二进制也行，有个更快的块大小算法：块大小 = 256 − 掩码最后一段的十进制值。掩码 .192 → 块 64；.224 → 块 32；.240 → 块 16；.248 → 块 8；.252 → 块 4。然后看主机号落在第几个块里（向下取整），块起点就是网络地址：37 ÷ 64 = 0 余 37，落在第 0 块 → 网络地址 192.168.10.0；200 ÷ 32 = 6 余 8，落在第 6 块 → 192.168.10.192。</p>
+    <p class="prose">三条固定结论，背下来就能算任何一段：网络地址 = 块的第一个地址；广播地址（broadcast address，这一段里所有人一起收的地址）= 块起点 + 块大小 − 1；可用地址 = 块起点 + 1 到 广播 − 1，数量 = 块大小 − 2。为什么要减 2：网络地址代表“整条街”，广播地址代表“全街一起听”，这两个都不能分给某一台机器，否则语义打架。</p>
+    <p class="prose">这里有个新手最常踩的坑：把块大小当可用数。看到 /26 就说“这段能放 64 台”，实际只能放 62 台 —— 网络地址和广播地址各占一个。另一个坑是把广播地址配给主机：`ip addr add 192.168.10.63/26 dev eth0` 敲下去通常不会报错，因为 Linux 只检查格式，不替你检查语义，但这一段从此没有可用的广播地址，收不到任何广播包，现象会非常诡异。</p>
+    <p class="prose">掩码还有一层运行时含义，比算数更重要：它决定一个包是“直接交给目标”还是“交给网关”。目标地址与本机在同一子网 → 直接发（先 ARP 目标）；不在同一子网 → 交给默认网关。所以掩码写错一位，包的去向就全错，这是“能 ping 通网关、却 ping 不通隔壁那台机器”的最常见原因。第 5 节会用真命令把这条规则逐条验证一遍。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>掩码是 32 位：左边连续 1（网络位）+ 右边连续 0（主机位），1 的个数就是前缀 /n</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/26 的掩码是 255.255.255.192：24 位整字节 + 末字节前两位 11</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>网络地址 = IP 与掩码按位与；块大小 = 256 − 掩码末段值（.192→64、.224→32、.240→16）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>广播地址 = 块起点 + 块大小 − 1；可用地址 = 广播 − 网络 − 2 个</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>网络地址和广播地址都不能配给主机，`ip addr` 不会替你拦</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>掩码决定直连还是走网关，写错就出现“网关通、同网段不通”的怪现象</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="192.168.10.192" data-explain="%E8%BE%93%E5%87%BA%20192.168.10.192%E3%80%82%2F27%20%E6%8E%A9%E7%A0%81%20255.255.255.224%EF%BC%8C%E5%9D%97%E5%A4%A7%E5%B0%8F%20%3D%20256%20%E2%88%92%20224%20%3D%2032%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AF%8F%E4%B8%80%E5%9D%97%E7%9A%84%E8%B5%B7%E7%82%B9%E6%98%AF%200%E3%80%8132%E3%80%8164%E3%80%8196%E3%80%81128%E3%80%81160%E3%80%81192%E3%80%81224%E3%80%82200%20%E8%90%BD%E5%9C%A8%20192%E2%80%93223%20%E8%BF%99%E4%B8%80%E5%9D%97%EF%BC%8C%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%B0%B1%E6%98%AF%20192.168.10.192%EF%BC%8C%E5%B9%BF%E6%92%AD%20192.168.10.223%EF%BC%8C%E5%8F%AF%E7%94%A8%20193%E2%80%93222%20%E5%85%B1%2030%20%E4%B8%AA%E3%80%82%E6%8B%BF%E5%9D%97%E5%A4%A7%E5%B0%8F%E5%81%9A%E6%95%B4%E9%99%A4%E6%98%AF%E6%9C%80%E7%A8%B3%E7%9A%84%E6%89%8B%E7%AE%97%E6%96%B9%E5%BC%8F%EF%BC%8C%E6%AF%94%E8%BD%AC%E4%BA%8C%E8%BF%9B%E5%88%B6%E5%BF%AB%EF%BC%8C%E4%B9%9F%E4%B8%8D%E5%AE%B9%E6%98%93%E9%94%99%E4%B8%80%E4%BD%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.168.10.200/27 的网络地址是多少？</div>
+  <pre class="ex-code"><code>ip=192.168.10.200
+prefix=27
+IFS=. read -r a b c d &lt;&lt;&lt; &quot;$ip&quot;
+addr=$(( (a&lt;&lt;24) | (b&lt;&lt;16) | (c&lt;&lt;8) | d ))
+size=$(( 1 &lt;&lt; (32 - prefix) ))
+mask=$(( 0xFFFFFFFF ^ (size - 1) ))
+net=$(( addr &amp; mask ))
+echo &quot;$(( (net&gt;&gt;24)&amp;255 )).$(( (net&gt;&gt;16)&amp;255 )).$(( (net&gt;&gt;8)&amp;255 )).$(( net&amp;255 ))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>/27 的块大小是 32，把 200 按 32 取整：200 ÷ 32 = 6 余 8，第 6 块从 192 开始。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E6%9C%AB%E5%AD%97%E8%8A%82%E6%8B%86%E6%88%90%E4%BA%8C%E8%BF%9B%E5%88%B6%E6%9C%80%E4%B8%8D%E5%AE%B9%E6%98%93%E9%94%99%EF%BC%9A%2F25%20%3D%2010000000%20%3D%20128%EF%BC%8C%2F26%20%3D%2011000000%20%3D%20192%EF%BC%8C%2F27%20%3D%2011100000%20%3D%20224%EF%BC%8C%2F28%20%3D%2011110000%20%3D%20240%E3%80%82%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%80%92%E8%BF%87%E6%9D%A5%E8%AE%B0%E5%9D%97%E5%A4%A7%E5%B0%8F%EF%BC%9A128%E3%80%8164%E3%80%8132%E3%80%8116%EF%BC%8C%E7%94%A8%20256%20%E4%B8%80%E5%87%8F%E5%B0%B1%E6%98%AF%E6%8E%A9%E7%A0%81%E6%9C%AB%E6%AE%B5%E3%80%82%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E9%83%BD%E5%AF%B9%E5%BE%97%E4%B8%8A%EF%BC%8C%E8%AF%B4%E6%98%8E%E4%BD%A0%E8%AE%B0%E7%9A%84%E4%B8%8D%E6%98%AF%E6%AD%BB%E8%A1%A8%E8%80%8C%E6%98%AF%E7%AE%97%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">前缀 /26 对应的子网掩码是哪一个？</div>
+  <pre class="ex-code"><code># /26 = 24 位整字节 + 末字节前两位</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20%2F24%EF%BC%8C%E6%9C%AB%E5%AD%97%E8%8A%82%208%20%E4%BD%8D%E5%85%A8%E6%98%AF%200%EF%BC%9B%2F26%20%E5%A4%9A%E5%80%9F%E4%BA%86%202%20%E4%BD%8D%EF%BC%8C%E6%9C%AB%E5%AD%97%E8%8A%82%E4%B8%8D%E5%8F%AF%E8%83%BD%E6%98%AF%200%E3%80%82">
+        <span class="k">A</span>
+        <span>255.255.255.0</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20%2F25%EF%BC%8C%E6%9C%AB%E5%AD%97%E8%8A%82%E5%8F%AA%E6%9C%89%E6%9C%80%E9%AB%98%E4%BD%8D%E6%98%AF%201%EF%BC%8810000000%20%3D%20128%EF%BC%89%EF%BC%8C%E6%AF%94%20%2F26%20%E5%B0%91%E4%B8%80%E4%BD%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>255.255.255.128</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%9C%AB%E5%AD%97%E8%8A%82%2011000000%20%3D%20128%20%2B%2064%20%3D%20192%EF%BC%8C%E5%89%8D%E4%B8%A4%E4%BD%8D%E6%98%AF%201%EF%BC%8C%E5%AF%B9%E5%BA%94%20%2F24%20%2B%202%20%3D%20%2F26%E3%80%82">
+        <span class="k">C</span>
+        <span>255.255.255.192</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82224%20%3D%2011100000%20%E6%98%AF%E4%B8%89%E4%BD%8D%201%EF%BC%8C%E5%AF%B9%E5%BA%94%20%2F27%EF%BC%8C%E6%AF%94%20%2F26%20%E5%8F%88%E9%95%BF%E4%B8%80%E4%BD%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>255.255.255.224</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22192.168.10.63%22%2C%22192.168.10.63%2F26%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20192.168.10.63%E3%80%82%E8%BF%99%E4%B8%80%E6%AE%B5%E8%A6%86%E7%9B%96%20.0%20%E5%88%B0%20.63%EF%BC%8C%E4%B8%A4%E7%AB%AF%E7%9A%84%20.0%EF%BC%88%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%EF%BC%89%E5%92%8C%20.63%EF%BC%88%E5%B9%BF%E6%92%AD%EF%BC%89%E9%83%BD%E4%B8%8D%E8%83%BD%E9%85%8D%E7%BB%99%E4%B8%BB%E6%9C%BA%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%9F%E6%AD%A3%E8%83%BD%E7%94%A8%E7%9A%84%E6%98%AF%20.1%20%E5%88%B0%20.62%20%E5%85%B1%2062%20%E4%B8%AA%E3%80%82%E7%AE%97%E5%B9%BF%E6%92%AD%E6%9C%80%E5%BF%AB%E7%9A%84%E5%8A%9E%E6%B3%95%E5%B0%B1%E6%98%AF%E2%80%9C%E4%B8%8B%E4%B8%80%E5%9D%97%E7%9A%84%E8%B5%B7%E7%82%B9%E5%87%8F%201%E2%80%9D%EF%BC%9A%E4%B8%8B%E4%B8%80%E5%9D%97%E4%BB%8E%2064%20%E5%BC%80%E5%A7%8B%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E4%B8%80%E5%9D%97%E7%9A%84%E5%B9%BF%E6%92%AD%E6%98%AF%2063%E3%80%82%E5%90%8C%E6%A0%B7%E5%9C%B0%EF%BC%8C.128%2F26%20%E7%9A%84%E5%B9%BF%E6%92%AD%E6%98%AF%20.191%EF%BC%8C.192%2F26%20%E7%9A%84%E5%B9%BF%E6%92%AD%E6%98%AF%20.255%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.168.10.37/26 的广播地址是多少？</div>
+  <pre class="ex-code"><code>printf '网络地址 192.168.10.0，块大小 64\n'
+printf '192.168.10.37/26 的广播地址是 ____\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>广播 = 块起点 + 块大小 − 1，块起点是 .0，块大小 64。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60last%20%2B%20size%60%20%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%E6%98%AF%E2%80%9C%E4%B8%8B%E4%B8%80%E5%9D%97%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E8%80%8C%E5%B9%BF%E6%92%AD%E6%98%AF%E2%80%9C%E6%9C%AC%E5%9D%97%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E4%B8%A4%E8%80%85%E5%B7%AE%201%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%E5%87%8F%201%E3%80%82%E8%BF%99%E4%B8%AA%E5%B7%AE%E4%B8%80%E5%9C%A8%E5%AE%9E%E9%99%85%E8%A7%84%E5%88%92%E9%87%8C%E5%BE%88%E8%87%B4%E5%91%BD%EF%BC%9A%E6%8A%8A%20.64%20%E5%BD%93%E6%88%90%E6%9C%AC%E6%AE%B5%E5%B9%BF%E6%92%AD%E5%88%86%E5%87%BA%E5%8E%BB%EF%BC%8C%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8A%8A%E4%B8%8B%E4%B8%80%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E9%85%8D%E7%BB%99%E4%BA%86%E4%B8%80%E5%8F%B0%E4%B8%BB%E6%9C%BA%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%A6%82%E6%9E%9C%E8%A7%84%E5%88%92%E6%97%B6%E6%8C%89%20.64%20%E4%BD%9C%E4%B8%BA%E6%9C%AC%E6%AE%B5%E2%80%9C%E7%BB%93%E5%B0%BE%E2%80%9D%E5%8E%BB%E7%AE%97%E4%B8%8B%E4%B8%80%E6%AE%B5%E8%B5%B7%E7%82%B9%EF%BC%8C%E4%B8%A4%E6%AE%B5%E5%B0%B1%E4%BC%9A%E9%87%8D%E5%8F%A0%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%87%BA%E7%8E%B0%E2%80%9C%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%85%B1%E7%94%A8%E4%B8%80%E4%B8%AA%20IP%E2%80%9D%E7%9A%84%E5%86%B2%E7%AA%81%EF%BC%8C%E7%97%87%E7%8A%B6%E6%98%AF%E9%9A%8F%E6%9C%BA%E4%B8%A2%E5%8C%85%E5%92%8C%20ARP%20%E6%89%93%E6%9E%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想算 192.168.10.37/26 的广播地址，结果输出了 192.168.10.64，问题在哪？</div>
+  <pre class="ex-code"><code>size=64
+last=0
+echo &quot;192.168.10.37/26 的广播地址 192.168.10.$(( last + size ))&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>size=64
+last=0
+echo &quot;192.168.10.37/26 的广播地址 192.168.10.$(( last + size - 1 ))&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9C%8B%E5%88%B0%20224%20%E5%B0%B1%E8%AF%A5%E6%9D%A1%E4%BB%B6%E5%8F%8D%E5%B0%84%E5%87%BA%20%2F27%20%E5%92%8C%E2%80%9C%E5%9D%97%2032%E2%80%9D%E3%80%82256%20%E2%88%92%20224%20%3D%2032%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AF%8F%E5%9D%97%E7%9A%84%E8%B5%B7%E7%82%B9%E6%98%AF%200%E3%80%8132%E3%80%8164%E2%80%A6%E2%80%A6%EF%BC%9B%E5%8F%AF%E7%94%A8%E5%9C%B0%E5%9D%80%2030%20%E4%B8%AA%E3%80%82%E8%BF%99%E4%B8%89%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%88%2F27%E3%80%81224%E3%80%8132%E3%80%8130%EF%BC%89%E6%98%AF%E4%B8%80%E7%BB%84%EF%BC%8C%E8%A6%81%E8%83%BD%E4%BA%92%E7%9B%B8%E7%A7%92%E6%8D%A2%EF%BC%8C%E5%9B%A0%E4%B8%BA%E7%8E%B0%E5%AE%9E%E9%87%8C%E7%9A%84%E8%AE%BE%E5%A4%87%E7%95%8C%E9%9D%A2%E6%9C%89%E7%9A%84%E8%AE%A9%E4%BD%A0%E5%A1%AB%20255.255.255.224%EF%BC%8C%E6%9C%89%E7%9A%84%E8%AE%A9%E4%BD%A0%E5%A1%AB%20%2F27%EF%BC%8C%E8%BF%98%E6%9C%89%E7%9A%84%E5%8F%AA%E8%AF%B4%E2%80%9C30%20%E5%8F%B0%E2%80%9D%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%98%AF%E5%90%8C%E4%B8%80%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">掩码 255.255.255.224 对应哪个前缀？</div>
+  <pre class="ex-code"><code># 末字节 224 = 11100000</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2F25%20%E7%9A%84%E6%9C%AB%E5%AD%97%E8%8A%82%E6%98%AF%2010000000%20%3D%20128%EF%BC%8C%E6%AF%94%E8%BF%99%E4%B8%AA%E5%B0%8F%E4%B8%80%E5%8D%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>/25</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2F26%20%E7%9A%84%E6%9C%AB%E5%AD%97%E8%8A%82%E6%98%AF%2011000000%20%3D%20192%EF%BC%8C%E5%B0%91%E4%BA%86%E4%B8%80%E4%B8%AA%201%E3%80%82">
+        <span class="k">B</span>
+        <span>/26</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82224%20%3D%2011100000%EF%BC%8C%E6%9C%AB%E5%AD%97%E8%8A%82%E6%9C%89%203%20%E4%B8%AA%201%EF%BC%8C24%20%2B%203%20%3D%2027%EF%BC%9B%E5%9D%97%E5%A4%A7%E5%B0%8F%20256%20%E2%88%92%20224%20%3D%2032%EF%BC%8C%E5%8F%AF%E7%94%A8%2030%20%E4%B8%AA%E3%80%82">
+        <span class="k">C</span>
+        <span>/27</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2F28%20%E7%9A%84%E6%9C%AB%E5%AD%97%E8%8A%82%E6%98%AF%2011110000%20%3D%20240%EF%BC%8C%E5%A4%9A%E4%BA%86%E4%B8%80%E4%B8%AA%201%EF%BC%8C%E5%9D%97%E5%A4%A7%E5%B0%8F%E5%8F%AA%E6%9C%89%2016%E3%80%82">
+        <span class="k">D</span>
+        <span>/28</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="192.168.10.128" data-explain="%E8%BE%93%E5%87%BA%20192.168.10.128%E3%80%82%E8%BF%99%E4%B8%80%E6%AE%B5%E6%98%AF%20.128%20%E5%88%B0%20.191%EF%BC%8C%E5%8F%AF%E7%94%A8%20.129%20%E5%88%B0%20.190%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E5%92%8C%E4%B8%8A%E4%B8%80%E9%A2%98%E7%9A%84%20192.168.10.37%2F26%EF%BC%88.0%E2%80%93.63%EF%BC%89%E4%B8%8D%E6%98%AF%E5%90%8C%E4%B8%80%E6%AE%B5%20%E2%80%94%E2%80%94%20%E4%B8%AD%E9%97%B4%E7%9A%84%20.64%2F26%EF%BC%88.64%E2%80%93.127%EF%BC%89%E8%A2%AB%E8%B7%B3%E8%BF%87%E4%BA%86%E3%80%82%E5%88%A4%E6%96%AD%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%9C%A8%E4%B8%8D%E5%9C%A8%E5%90%8C%E4%B8%80%E5%AD%90%E7%BD%91%EF%BC%8C%E5%BF%85%E9%A1%BB%E4%B8%A4%E4%B8%AA%E9%83%BD%E6%8D%A2%E6%88%90%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%86%8D%E6%AF%94%EF%BC%8C%E5%8F%AA%E6%AF%94%E5%89%8D%E4%B8%89%E6%AE%B5%EF%BC%88%E7%9C%8B%E7%9D%80%E9%83%BD%E5%83%8F%20192.168.10.x%EF%BC%89%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%AF%AF%E5%88%A4%EF%BC%8C%E7%AC%AC%205%20%E8%8A%82%E4%BC%9A%E4%B8%93%E9%97%A8%E7%94%A8%E5%91%BD%E4%BB%A4%E6%8A%93%E8%BF%99%E4%B8%AA%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.168.10.130/26 属于哪个子网（网络地址）？</div>
+  <pre class="ex-code"><code>ip_last=130
+block=64
+net_last=$(( ip_last / block * block ))
+echo &quot;192.168.10.$net_last&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>130 ÷ 64 = 2 余 2，落在第 2 块，块起点是 64 × 2 = 128。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>CIDR：前缀、可用地址数，以及把多段地址合成一条路由</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>prefix-table.sh</span></div>
+    <pre class="code"><code>for p in 24 25 26 27 28 29 30; do
+  size=$(( 1 &lt;&lt; (32 - p) ))
+  printf '/%-2d 总 %-3d 可用 %-3d 掩码 255.255.255.%d\n' \
+    &quot;$p&quot; &quot;$size&quot; &quot;$(( size - 2 ))&quot; &quot;$(( 256 - size ))&quot;
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>/24 总 256 可用 254 掩码 255.255.255.0
+/25 总 128 可用 126 掩码 255.255.255.128
+/26 总 64  可用 62  掩码 255.255.255.192
+/27 总 32  可用 30  掩码 255.255.255.224
+/28 总 16  可用 14  掩码 255.255.255.240
+/29 总 8   可用 6   掩码 255.255.255.248
+/30 总 4   可用 2   掩码 255.255.255.252</code></div>
+  </div></div>
+  
+  <p class="prose">CIDR 的全名是无类域间路由（Classless Inter-Domain Routing），说白了就是“不再管 A/B/C，直接用 /n 说清楚前 n 位是网络”。/26 里的 26 叫前缀长度。人话对照：掩码是“用 1 盖住网络位”，前缀长度是“数一数盖了几位”，`ip addr` 显示的是后者，防火墙界面常常要你填前者。</p>
+    <p class="prose">可用主机数的算法只有一条：主机位有 h = 32 − n 位，能编出 2^h 个地址，减去网络地址和广播地址，就是 2^h − 2。/26 → h = 6 → 64 − 2 = 62。人话：一个子网像一节车厢，车头挂名牌、车尾装喇叭，这两个位置不能坐人。所以“能放几台”永远比“有多少个地址”少 2。</p>
+    <p class="prose">常用的几张表必须张口就来：/24 有 256 个地址、254 个可用；/25 128 / 126；/26 64 / 62；/27 32 / 30；/28 16 / 14；/29 8 / 6；/30 4 / 2。记法：前缀每长一位，地址数减半；可用数就是减半后再减 2。表里的 /30 是点对点链路的经典选择 —— 两台路由器直连，正好两个地址。</p>
+    <p class="prose">两个特例：/31 在点对点链路上按 RFC 3021 可以两个地址都用，因为这种链路两端直接相连、不存在“广播给全段”的需求；/32 表示单个主机路由，只代表一台机器（拨号、VPN 给对端分的地址常见）。别拿 /31 去接交换机下面的一排电脑 —— 那样只有两个地址可分。</p>
+    <p class="prose">切子网的数量是另一道常见算术题：父块 /24 切成 /26，能切 2^(26−24) = 4 段，每段 64 个地址。反过来，4 个 /26 正好拼回一个 /24。考试里“要 6 个子网，每个至少 20 台”这类题，就是先按子网数定前缀、再回头检查每段够不够。</p>
+    <p class="prose">反方向叫路由聚合（supernet，超网）：连续且对齐的几段小地址能合成一条大路由。192.168.10.0/24 和 192.168.11.0/24 合起来是 192.168.10.0/23，覆盖 .10.0 到 .11.255。但“对齐”这道门很硬：/23 的第三段必须是偶数，所以 `192.168.11.0/23` 是非法的 —— 它实际表示的是 192.168.10.0/23，你写的和它理解的不是一回事。</p>
+    <p class="prose">规划顺序比背表更重要：先数清楚需求（多少台主机、多少个子网、要不要留扩展），再倒推主机位，最后才定前缀。反过来先拍一个 /24，再往里塞部门，结果不是塞不下就是浪费一大半 —— 这正是下一节 VLSM 要解决的问题。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CIDR 用 /n 表示前 n 位是网络位，取代了 A/B/C 的固定分界</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>可用主机数 = 2^(32−n) − 2，减掉的正是网络地址和广播地址</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/24 254、/25 126、/26 62、/27 30、/28 14、/29 6、/30 2</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/31 只用于点对点链路（RFC 3021，两个地址都能用），/32 表示单个主机路由</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>父块切子网：子网数 = 2^(新前缀 − 原前缀)</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>聚合要求连续且对齐：192.168.10.0/24 + 192.168.11.0/24 = 192.168.10.0/23</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先数需求再定前缀，不要先拍前缀再塞设备</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="14" data-explain="%E8%BE%93%E5%87%BA%2014%E3%80%8216%20%E4%B8%AA%E5%9C%B0%E5%9D%80%E9%87%8C%EF%BC%8C.0%20%E6%98%AF%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E3%80%81.15%20%E6%98%AF%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%A4%B9%E5%9C%A8%E4%B8%AD%E9%97%B4%E7%9A%84%20.1%20%E5%88%B0%20.14%20%E6%89%8D%E6%98%AF%E8%83%BD%E9%85%8D%E7%BB%99%E6%9C%BA%E5%99%A8%E7%9A%84%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%80%E4%B8%AA%20%2F28%20%E5%8F%AF%E4%BB%A5%E6%8E%A5%2014%20%E5%8F%B0%E8%AE%BE%E5%A4%87%20%E2%80%94%E2%80%94%20%E5%B8%B8%E8%A7%81%E4%BA%8E%E7%BB%99%20AP%E3%80%81%E6%89%93%E5%8D%B0%E6%9C%BA%E3%80%81%E6%91%84%E5%83%8F%E5%A4%B4%E8%BF%99%E7%A7%8D%E5%B0%8F%E7%89%87%E5%8C%BA%E5%9F%9F%E3%80%82%E6%B3%A8%E6%84%8F%E5%88%AB%E5%92%8C%E2%80%9C%E6%8E%A9%E7%A0%81%20240%E2%80%9D%E6%B7%B7%E8%B5%B7%E6%9D%A5%EF%BC%9A240%20%E6%98%AF%E6%8E%A9%E7%A0%81%E7%9A%84%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%EF%BC%8C16%20%E6%98%AF%E8%BF%99%E4%B8%80%E6%AE%B5%E9%87%8C%E7%9A%84%E5%9C%B0%E5%9D%80%E6%80%BB%E6%95%B0%EF%BC%8C14%20%E6%89%8D%E6%98%AF%E5%8F%AF%E7%94%A8%E6%95%B0%EF%BC%8C%E4%B8%89%E4%B8%AA%E6%95%B0%E6%98%AF%E4%B8%89%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/28 这个子网有多少个可用主机地址？</div>
+  <pre class="ex-code"><code>h=$(( 32 - 28 ))
+echo $(( (1 &lt;&lt; h) - 2 ))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>h = 4，地址总数 2^4 = 16，再去掉网络地址和广播地址。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%88%E7%AE%97%E9%9C%80%E6%B1%82%E5%AF%B9%E5%BA%94%E7%9A%84%E6%9C%80%E5%B0%8F%E5%9D%97%EF%BC%9A50%20%E5%8F%B0%E9%9C%80%E8%A6%81%202%5Eh%20%E2%88%92%202%20%E2%89%A5%2050%EF%BC%8Ch%20%3D%206%20%E6%97%B6%2062%20%E5%A4%9F%E7%94%A8%EF%BC%8Ch%20%3D%205%20%E6%97%B6%2030%20%E4%B8%8D%E5%A4%9F%EF%BC%8C%E6%89%80%E4%BB%A5%E5%9D%97%E5%A4%A7%E5%B0%8F%2064%E3%80%81%E5%89%8D%E7%BC%80%20%2F26%E3%80%82%E5%86%8D%E7%90%86%E8%A7%A3%E2%80%9C%E4%B8%8D%E6%B5%AA%E8%B4%B9%E2%80%9D%E7%9A%84%E5%90%AB%E4%B9%89%EF%BC%9A%2F25%20%E4%B9%9F%E8%83%BD%E8%A3%85%EF%BC%8C%E4%BD%86%E4%BC%9A%E8%AE%A9%E4%B8%80%E5%8D%8A%E5%9C%B0%E5%9D%80%E7%A9%BA%E7%9D%80%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%BF%99%E6%AE%B5%E5%9C%B0%E5%9D%80%E5%B0%86%E6%9D%A5%E8%A6%81%E5%88%86%E7%BB%99%E5%88%AB%E7%9A%84%E9%83%A8%E9%97%A8%EF%BC%8C%E6%B5%AA%E8%B4%B9%E4%B8%80%E5%8D%8A%E5%B0%B1%E6%84%8F%E5%91%B3%E7%9D%80%E9%82%A3%E4%B8%AA%E9%83%A8%E9%97%A8%E5%B0%91%E4%B8%80%E5%9D%97%E3%80%82%E7%9C%9F%E5%AE%9E%E8%A7%84%E5%88%92%E9%87%8C%E9%80%9A%E5%B8%B8%E8%BF%98%E4%BC%9A%E5%A4%9A%E7%95%99%2010%25%E2%80%9320%25%20%E4%BD%99%E9%87%8F%EF%BC%8C50%20%E5%8F%B0%E7%BB%99%20%2F26%EF%BC%88%E4%BD%99%2012%20%E4%B8%AA%EF%BC%89%E5%B0%B1%E6%98%AF%E6%A0%87%E5%87%86%E5%81%9A%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个部门有 50 台主机，希望前缀“够用且不浪费”，该选哪个？</div>
+  <pre class="ex-code"><code># 需求 50 台，先找最小的够用块</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%88%E4%B8%8D%E6%98%AF%E6%9C%80%E4%BC%98%EF%BC%89%E3%80%82%2F25%20%E6%9C%89%20126%20%E4%B8%AA%E5%8F%AF%E7%94%A8%EF%BC%8C%E7%A1%AE%E5%AE%9E%E8%A3%85%E5%BE%97%E4%B8%8B%2050%20%E5%8F%B0%EF%BC%8C%E4%BD%86%E5%A4%9A%E5%87%BA%E6%9D%A5%E7%9A%84%2076%20%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%B0%B1%E6%AD%A4%E9%97%B2%E7%BD%AE%EF%BC%9B%E9%A2%98%E7%9B%AE%E8%A6%81%E6%B1%82%E2%80%9C%E5%A4%9F%E7%94%A8%E4%B8%94%E4%B8%8D%E6%B5%AA%E8%B4%B9%E2%80%9D%EF%BC%8C%E5%AE%83%E4%B8%8D%E6%98%AF%E6%9C%80%E5%B0%8F%E5%A4%9F%E7%94%A8%E5%9D%97%E3%80%82">
+        <span class="k">A</span>
+        <span>/25</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%2F26%20%E6%9C%89%2062%20%E4%B8%AA%E5%8F%AF%E7%94%A8%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%A3%85%2050%20%E5%8F%B0%E5%88%9A%E5%A5%BD%E5%A4%9F%EF%BC%8C%E4%BD%99%E9%87%8F%2012%20%E4%B8%AA%E7%95%99%E7%BB%99%E7%BD%91%E5%85%B3%E3%80%81%E6%89%93%E5%8D%B0%E6%9C%BA%E5%92%8C%E4%BB%A5%E5%90%8E%E5%8A%A0%E6%9C%BA%E5%99%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>/26</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2F27%20%E5%8F%AA%E6%9C%89%2030%20%E4%B8%AA%E5%8F%AF%E7%94%A8%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%A3%85%E4%B8%8D%E4%B8%8B%2050%20%E5%8F%B0%EF%BC%8C%E9%85%8D%E5%88%B0%E7%AC%AC%2031%20%E5%8F%B0%E5%B0%B1%E5%86%8D%E4%B9%9F%E5%88%86%E4%B8%8D%E5%87%BA%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">C</span>
+        <span>/27</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2F28%20%E5%8F%AA%E6%9C%89%2014%20%E4%B8%AA%E5%8F%AF%E7%94%A8%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%BF%9E%2050%20%E5%8F%B0%E7%9A%84%E9%9B%B6%E5%A4%B4%E9%83%BD%E4%B8%8D%E5%A4%9F%E3%80%82">
+        <span class="k">D</span>
+        <span>/28</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%224%22%2C%22%E5%9B%9B%22%2C%224%E4%B8%AA%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%204%E3%80%82%E5%AD%90%E7%BD%91%E6%95%B0%20%3D%202%5E(%E6%96%B0%E5%89%8D%E7%BC%80%20%E2%88%92%20%E5%8E%9F%E5%89%8D%E7%BC%80)%20%3D%202%5E(24%E2%88%9222)%20%3D%204%EF%BC%8C%E5%88%86%E5%88%AB%E6%98%AF%20192.168.8.0%2F24%E3%80%819.0%2F24%E3%80%8110.0%2F24%E3%80%8111.0%2F24%E3%80%82%E8%BF%99%E9%87%8C%E8%A6%81%E6%B3%A8%E6%84%8F%E5%9F%BA%E5%9C%B0%E5%9D%80%E5%BF%85%E9%A1%BB%E5%AF%B9%E9%BD%90%EF%BC%9A%60192.168.10.0%2F22%60%20%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%BE%88%E5%83%8F%E5%9B%9E%E4%BA%8B%EF%BC%8C%E4%BD%86%2010%20%E4%B8%8D%E6%98%AF%204%20%E7%9A%84%E5%80%8D%E6%95%B0%EF%BC%8C%E5%AE%83%E5%AE%9E%E9%99%85%E8%A1%A8%E7%A4%BA%E7%9A%84%E6%98%AF%20192.168.8.0%2F22%20%E2%80%94%E2%80%94%20%E5%86%99%E9%94%99%E5%9F%BA%E5%9C%B0%E5%9D%80%E6%AF%94%E5%86%99%E9%94%99%E5%89%8D%E7%BC%80%E6%9B%B4%E9%9A%BE%E5%8F%91%E7%8E%B0%EF%BC%8C%E5%9B%A0%E4%B8%BA%20%60ip%20addr%60%20%E5%8F%AA%E4%BC%9A%E9%BB%98%E9%BB%98%E6%8C%89%E6%8E%A9%E7%A0%81%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.168.8.0/22 能切成几个 /24 子网？</div>
+  <pre class="ex-code"><code>printf '192.168.8.0/22 的第三段从 8 开始，覆盖 8 到 11 四个 /24\n'
+printf '能切出的 /24 子网数量是 ____ 个\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>前缀差是 22 到 24，等于 2 位；2 的 2 次方是几？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="1%20%3C%3C%205%20%3D%2032%20%E7%AE%97%E7%9A%84%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%80%E6%AE%B5%E7%9A%84%E5%9C%B0%E5%9D%80%E6%80%BB%E6%95%B0%E2%80%9D%EF%BC%8C%E8%BF%98%E5%8C%85%E6%8B%AC%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E4%B8%A4%E4%B8%AA%E4%B8%8D%E8%83%BD%E7%94%A8%E7%9A%84%E4%BD%8D%E7%BD%AE%E3%80%82%E5%B0%91%E4%BA%86%E5%87%8F%202%20%E8%BF%99%E4%B8%80%E6%AD%A5%E3%80%8232%20%E4%B8%AA%E5%9C%B0%E5%9D%80%E9%87%8C%EF%BC%8C%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%EF%BC%88%E5%9D%97%E8%B5%B7%E7%82%B9%EF%BC%89%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%88%E5%9D%97%E6%9C%AB%E5%B0%BE%EF%BC%89%E9%83%BD%E4%B8%8D%E8%83%BD%E5%88%86%E7%BB%99%E4%B8%BB%E6%9C%BA%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AF%E7%94%A8%E6%98%AF%2030%E3%80%82%E8%BF%99%E4%B8%AA%E9%94%99%E8%AF%AF%E5%9C%A8%E8%A7%84%E5%88%92%E6%97%B6%E5%90%8E%E6%9E%9C%E5%BE%88%E7%9B%B4%E6%8E%A5%EF%BC%9A%E6%8C%89%2032%20%E5%8F%B0%E5%8E%BB%E6%8E%92%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%20IP%20%E4%B8%80%E5%AE%9A%E9%85%8D%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%A6%81%E4%B9%88%E6%8A%A5%E2%80%9C%E5%9C%B0%E5%9D%80%E5%B7%B2%E8%A2%AB%E5%8D%A0%E7%94%A8%E2%80%9D%EF%BC%8C%E8%A6%81%E4%B9%88%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%8A%A2%E5%90%8C%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%82%E5%87%A1%E6%98%AF%E9%97%AE%E2%80%9C%E8%83%BD%E6%94%BE%E5%87%A0%E5%8F%B0%E2%80%9D%EF%BC%8C%E7%AD%94%E6%A1%88%E6%B0%B8%E8%BF%9C%E6%98%AF%202%5Eh%20%E2%88%92%202%EF%BC%9B%E5%8F%AA%E6%9C%89%E9%97%AE%E2%80%9C%E8%BF%99%E4%B8%80%E6%AE%B5%E6%9C%89%E5%A4%9A%E5%B0%91%E4%B8%AA%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E6%89%8D%E6%98%AF%202%5Eh%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想算 /27 的可用主机数，结果输出 32，实际应该是 30。怎么改？</div>
+  <pre class="ex-code"><code>h=$(( 32 - 27 ))
+size=$(( 1 &lt;&lt; h ))
+echo &quot;/27 可用主机 $size&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>h=$(( 32 - 27 ))
+size=$(( 1 &lt;&lt; h ))
+echo &quot;/27 可用主机 $(( size - 2 ))&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%2F30%20%E6%98%AF%204%20%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%812%20%E4%B8%AA%E5%8F%AF%E7%94%A8%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E4%B8%8A%E2%80%9C%E4%B8%A4%E5%8F%B0%E8%AE%BE%E5%A4%87%E7%9B%B4%E8%BF%9E%E2%80%9D%E8%BF%99%E4%B8%AA%E5%9C%BA%E6%99%AF%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E6%98%AF%E8%BF%90%E8%90%A5%E5%95%86%E5%92%8C%E4%BC%81%E4%B8%9A%E4%B8%93%E7%BA%BF%E9%93%BE%E8%B7%AF%E7%9A%84%E9%BB%98%E8%AE%A4%E9%80%89%E6%8B%A9%E3%80%82%E6%83%B3%E5%86%8D%E7%9C%81%E5%9C%B0%E5%9D%80%E5%8F%AF%E4%BB%A5%E7%94%A8%20%2F31%EF%BC%88RFC%203021%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%9C%B0%E5%9D%80%E9%83%BD%E8%83%BD%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%B5%AA%E8%B4%B9%EF%BC%89%EF%BC%8C%E4%BD%86%E5%89%8D%E6%8F%90%E6%98%AF%E9%93%BE%E8%B7%AF%E4%B8%A4%E7%AB%AF%E9%83%BD%E6%94%AF%E6%8C%81%E3%80%82%E8%BF%99%E9%87%8C%E4%B9%9F%E9%A1%BA%E6%89%8B%E8%AE%B0%E4%BD%8F%20%2F30%20%E7%9A%84%E5%9D%97%E5%A4%A7%E5%B0%8F%E6%98%AF%204%EF%BC%9A%E8%B5%B7%E7%82%B9%E5%BF%85%E9%A1%BB%E6%98%AF%204%20%E7%9A%84%E5%80%8D%E6%95%B0%EF%BC%8C192.168.10.0%2F30%E3%80%81.4%2F30%E3%80%81.8%2F30%E2%80%A6%E2%80%A6%20%E6%8E%92%E9%93%BE%E8%B7%AF%E5%9C%B0%E5%9D%80%E6%97%B6%E6%8C%89%204%20%E5%BE%80%E4%B8%8B%E6%95%B0%E5%B0%B1%E4%B8%8D%E4%BC%9A%E9%87%8D%E5%8F%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/30 的点对点链路上，能配几台设备（可用地址几个）？</div>
+  <pre class="ex-code"><code># 点对点：两台路由器直连</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%A0%B7%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%80%9A%E3%80%82%2F30%20%E6%98%AF%E6%9C%89%E5%8F%AF%E7%94%A8%E5%9C%B0%E5%9D%80%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%98%AF%20%2F31%20%E6%89%8D%E6%98%AF%E9%82%A3%E7%A7%8D%E9%9C%80%E8%A6%81%E7%89%B9%E4%BE%8B%E7%9A%84%E6%83%85%E5%86%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>0 个</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%A0%B7%E5%8F%AA%E8%83%BD%E5%8D%95%E5%90%91%E9%85%8D%E4%B8%80%E5%8F%B0%EF%BC%8C%E9%93%BE%E8%B7%AF%E4%B8%A4%E7%AB%AF%E9%83%BD%E5%BE%97%E6%9C%89%E5%9C%B0%E5%9D%80%E6%89%8D%E8%83%BD%E9%80%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>1 个</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%2F30%20%E5%85%B1%204%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%8E%BB%E6%8E%89%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%89%A9%202%20%E4%B8%AA%E7%BB%99%E9%93%BE%E8%B7%AF%E4%B8%A4%E7%AB%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>2 个</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%824%20%E6%98%AF%E5%9C%B0%E5%9D%80%E6%80%BB%E6%95%B0%EF%BC%8C%E5%85%B6%E4%B8%AD%20.0%20%E5%92%8C%20.3%20%E5%88%86%E5%88%AB%E8%A2%AB%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E5%8D%A0%E7%94%A8%EF%BC%8C%E4%B8%8D%E8%83%BD%E9%85%8D%E7%BB%99%E4%B8%BB%E6%9C%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>4 个</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="192.168.10.0%2F23" data-explain="%E8%BE%93%E5%87%BA%20192.168.10.0%2F23%E3%80%8210%20%3D%2000001010%EF%BC%8C11%20%3D%2000001011%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%9C%80%E4%BD%8E%E4%BD%8D%E4%B8%8D%E5%90%8C%EF%BC%9B%E6%8A%8A%E8%BF%99%E4%B8%80%E4%BD%8D%E4%BB%8E%E7%BD%91%E7%BB%9C%E4%BD%8D%E9%87%8C%E8%AE%A9%E5%87%BA%E5%8E%BB%EF%BC%8C%E4%B8%A4%E6%AE%B5%E5%B0%B1%E8%83%BD%E5%86%99%E6%88%90%E4%B8%80%E6%9D%A1%E8%B7%AF%E7%94%B1%EF%BC%8C%E8%A6%86%E7%9B%96%20192.168.10.0%20%E5%88%B0%20192.168.11.255%E3%80%82%60y%20%26%20254%60%20%E5%B0%B1%E6%98%AF%E6%8A%8A%E6%9C%80%E4%BD%8E%E4%BD%8D%E6%B8%85%E9%9B%B6%EF%BC%8C%E5%BE%97%E5%88%B0%E5%AF%B9%E9%BD%90%E5%90%8E%E7%9A%84%E5%9F%BA%E5%9C%B0%E5%9D%80%2010%E3%80%82%E5%89%8D%E6%8F%90%E6%9D%A1%E4%BB%B6%E6%9C%89%E4%B8%A4%E4%B8%AA%EF%BC%9A%E4%B8%A4%E6%AE%B5%E5%BF%85%E9%A1%BB%E7%9B%B8%E9%82%BB%EF%BC%8C%E5%B9%B6%E4%B8%94%E5%9F%BA%E5%9C%B0%E5%9D%80%E5%BF%85%E9%A1%BB%E5%AF%B9%E9%BD%90%EF%BC%88%2F23%20%E7%9A%84%E7%AC%AC%E4%B8%89%E6%AE%B5%E6%98%AF%E5%81%B6%E6%95%B0%EF%BC%89%EF%BC%9B%60192.168.11.0%2F23%60%20%E5%86%99%E5%87%BA%E6%9D%A5%E6%98%AF%E9%9D%9E%E6%B3%95%E7%9A%84%EF%BC%8C%E5%AE%83%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%20192.168.10.0%2F23%20%E5%A4%84%E7%90%86%EF%BC%8C%E8%BF%99%E7%A7%8D%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%AF%B9%E3%80%81%E5%AE%9E%E9%99%85%E4%B8%8D%E6%98%AF%E4%BD%A0%E6%83%B3%E7%9A%84%E9%82%A3%E6%AE%B5%E2%80%9D%E6%98%AF%E9%85%8D%E7%BD%AE%E4%BA%8B%E6%95%85%E7%9A%84%E9%AB%98%E5%8F%91%E5%8C%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 192.168.10.0/24 和 192.168.11.0/24 聚合成一条路由，结果是什么？</div>
+  <pre class="ex-code"><code>a=192.168.10.0
+b=192.168.11.0
+IFS=. read -r w x y z &lt;&lt;&lt; &quot;$a&quot;
+echo &quot;$w.$x.$(( y &amp; 254 )).0/23&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三段 10 和 11 只有最后一位不同，把这一位让出去（前缀从 /24 退到 /23）。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>VLSM：让每一段刚好够用 —— 从大到小、块要对齐</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>vlsm-plan.sh</span></div>
+    <pre class="code"><code>cursor=0
+for need in 100 50 25 10; do
+  m=0
+  while [ $(( (1 &lt;&lt; m) - 2 )) -lt &quot;$need&quot; ]; do m=$(( m + 1 )); done
+  size=$(( 1 &lt;&lt; m ))
+  [ $(( cursor % size )) -ne 0 ] &amp;&amp; cursor=$(( (cursor / size + 1) * size ))
+  printf '%3d 台  /%-2d  块 %-3d  起 .%-3d 止 .%-3d  广播 .%d\n' \
+    &quot;$need&quot; &quot;$(( 32 - m ))&quot; &quot;$size&quot; &quot;$cursor&quot; &quot;$(( cursor + size - 2 ))&quot; &quot;$(( cursor + size - 1 ))&quot;
+  cursor=$(( cursor + size ))
+done
+echo &quot;剩余 .$cursor - .255 共 $(( 256 - cursor )) 个地址&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>100 台  /25  块 128  起 .0   止 .126  广播 .127
+ 50 台  /26  块 64   起 .128 止 .190  广播 .191
+ 25 台  /27  块 32   起 .192 止 .222  广播 .223
+ 10 台  /28  块 16   起 .224 止 .238  广播 .239
+剩余 .240 - .255 共 16 个地址</code></div>
+  </div></div>
+  
+  <p class="prose">VLSM 全名可变长子网掩码（Variable Length Subnet Mask），意思是同一个父块里，允许每个子网用不同长度的前缀。对照的是 FLSM（定长子网掩码，全切一样长）。人话：FLSM 是把蛋糕切成大小相同的块，VLSM 是谁吃得多谁拿大块。</p>
+    <p class="prose">为什么需要它？本课的题就是最好的例子：192.168.10.0/24 要分给 100、50、25、10 台设备的四个部门。全切 4 个 /26（每段 62 个）—— 100 台那段装不下；全切 2 个 /25 —— 另外两个部门要挤在 126 个地址里，剩下一半空着。两种定长切法都不合适，只能让每段长度不同。</p>
+    <p class="prose">四步法，按顺序做：第一步，把需求从大到小排序。大块（/25、/26）要求更严格的起点对齐，先安排它，剩下的碎块才好塞；反过来先塞小的，最后往往发现 100 台那段找不到连续 128 个地址。第二步，每个需求求最小主机位：找最小的 h 使 2^h − 2 ≥ 需求 —— 100 → h=7（126 个），50 → h=6（62 个），25 → h=5（30 个），10 → h=4（14 个）。</p>
+    <p class="prose">第三步，起点必须对齐到自己的块大小。块大小 = 2^h，起始地址必须是块大小的整数倍，否则这一段会跨进上一段的地盘。人话：能坐 128 人的一排座位，只能从第 0、128、256… 号开始，不可能从第 100 号开始 —— 因为一排 128 个座位从 100 号开始就压到 256 号那一排去了。第四步，分完一段，游标移到“本段广播 + 1”，也就是下一段的起点。</p>
+    <p class="prose">按这四步走完，结果就是 192.168.10.0/25（100 台，可用 .1–.126）、192.168.10.128/26（50 台，.129–.190）、192.168.10.192/27（25 台，.193–.222）、192.168.10.224/28（10 台，.225–.238）。一共用掉 128+64+32+16 = 240 个地址，剩下 .240 到 .255 这 16 个，正好又是一个 /28。</p>
+    <p class="prose">关于“对齐”有个很实在的后果：Linux 的 `ip addr add` 不检查对齐。你敲 `ip addr add 192.168.10.100/26 dev eth0`，它不报错，但内核按掩码算出来的子网是 192.168.10.64/26 —— 你以为的“100 起头的那一段”根本不存在。所以对齐这件事必须自己保证，命令不会替你兜底。</p>
+    <p class="prose">剩下的 16 个地址不是垃圾：它正好是一个 /28、能再放 14 台，可以留给以后加部门、留给管理网（交换机 / 带外管理口）、或者给 AP 和打印机。VLSM 规划得好不好，往往就看这两件事：有没有留出连续的可扩展空间、段与段之间是否保持连续（连续才方便将来聚合成一条路由宣告出去，乱序分配会把地址打散，路由表越变越长）。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>VLSM = 一个父块里混用不同前缀，按实际需求切；FLSM = 全切一样长</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先按需求从大到小排序再分配，否则大块找不到连续空间</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>主机位 h 取满足 2^h − 2 ≥ 需求 的最小值，块大小 = 2^h</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每段起点必须对齐到自己的块大小（128 的块只能从 0/128/256… 起）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>本段广播 = 起点 + 块大小 − 1；下一段起点 = 广播 + 1</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>192.168.10.0/24 分 100/50/25/10 → /25 /26 /27 /28，用掉 240，剩 .240/28</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ip addr 不校验对齐，掩码算出来的子网才是真的</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="7" data-explain="%E8%BE%93%E5%87%BA%207%E3%80%82%E5%BE%AA%E7%8E%AF%E4%BB%8E%20m%3D0%20%E5%BC%80%E5%A7%8B%E8%AF%95%EF%BC%9Am%3D6%20%E6%97%B6%2064%E2%88%922%20%3D%2062%20%3C%20100%20%E8%BF%98%E4%B8%8D%E6%BB%A1%E8%B6%B3%EF%BC%8Cm%3D7%20%E6%97%B6%20128%E2%88%922%20%3D%20126%20%E2%89%A5%20100%EF%BC%8C%E5%81%9C%E3%80%82%E6%89%80%E4%BB%A5%20100%20%E5%8F%B0%E8%A6%81%207%20%E4%B8%AA%E4%B8%BB%E6%9C%BA%E4%BD%8D%EF%BC%8C%E5%9D%97%E5%A4%A7%E5%B0%8F%20128%E3%80%81%E5%89%8D%E7%BC%80%2032%E2%88%927%20%3D%20%2F25%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20VLSM%20%E9%87%8C%E2%80%9C%E9%9C%80%E6%B1%82%20%E2%86%92%20%E4%B8%BB%E6%9C%BA%E4%BD%8D%20%E2%86%92%20%E5%89%8D%E7%BC%80%E2%80%9D%E7%9A%84%E6%A0%87%E5%87%86%E6%8D%A2%E7%AE%97%EF%BC%8C%E6%89%80%E6%9C%89%E6%AE%B5%E8%90%BD%E9%83%BD%E8%B5%B0%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E5%8F%AA%E6%98%AF%E9%9C%80%E6%B1%82%E6%95%B0%E5%AD%97%E4%B8%8D%E5%90%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要放 100 台主机，最少需要几个主机位？</div>
+  <pre class="ex-code"><code>need=100
+m=0
+while [ $(( (1 &lt;&lt; m) - 2 )) -lt &quot;$need&quot; ]; do m=$(( m + 1 )); done
+echo &quot;$m&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>2^6 − 2 = 62 不够，2^7 − 2 = 126 够；循环每次把 m 加一，停下来时 m 就是答案。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BB%8E%E5%A4%A7%E5%88%B0%E5%B0%8F%E6%98%AF%E4%B8%BA%E4%BA%86%E9%81%BF%E5%85%8D%E7%A2%8E%E7%89%87%EF%BC%9A%2F25%20%E9%9C%80%E8%A6%81%20128%20%E4%B8%AA%E8%BF%9E%E7%BB%AD%E4%B8%94%E5%AF%B9%E9%BD%90%E5%88%B0%20128%20%E7%9A%84%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%BF%99%E7%A7%8D%E4%BD%8D%E7%BD%AE%E5%9C%A8%20%2F24%20%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%A4%E4%B8%AA%EF%BC%88.0%20%E5%92%8C%20.128%EF%BC%89%EF%BC%9B%E4%B8%80%E6%97%A6%E8%A2%AB%E5%87%A0%E4%B8%AA%20%2F27%E3%80%81%2F28%20%E5%8D%A0%E6%8E%89%E5%85%B6%E4%B8%AD%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E8%BF%99%E4%B8%AA%20128%20%E7%9A%84%E5%9D%97%E5%B0%B1%E6%8B%BC%E4%B8%8D%E5%87%BA%E6%9D%A5%E4%BA%86%E3%80%82%E6%89%80%E4%BB%A5%E5%85%88%E6%94%BE%E5%A4%A7%E9%9C%80%E6%B1%82%EF%BC%8C%E5%86%8D%E8%AE%A9%E5%B0%8F%E9%9C%80%E6%B1%82%E5%8E%BB%E5%A1%AB%E5%89%A9%E4%B8%8B%E7%9A%84%E7%A9%BA%E9%9A%99%EF%BC%8C%E8%BF%99%E6%A0%B7%E6%AF%8F%E4%B8%80%E6%AE%B5%E9%83%BD%E5%A4%A9%E7%84%B6%E5%AF%B9%E9%BD%90%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E4%BA%92%E7%9B%B8%E5%8E%8B%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">分配 192.168.10.0/24 时，应该先给哪个需求分配地址？</div>
+  <pre class="ex-code"><code># 需求 100 / 50 / 25 / 10</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%A4%A7%E5%9D%97%E8%A6%81%E6%B1%82%E8%B5%B7%E7%82%B9%E4%B8%A5%E6%A0%BC%E5%AF%B9%E9%BD%90%EF%BC%8C%E5%85%88%E6%94%BE%E5%AE%83%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%B0%8F%E5%9D%97%E6%89%8D%E8%83%BD%E5%A1%AB%E8%BF%9B%E7%A9%BA%E9%9A%99%EF%BC%9B%E5%85%88%E6%94%BE%E5%B0%8F%E7%9A%84%E4%BC%9A%E6%8A%8A%E5%A4%A7%E5%9D%97%E7%9A%84%E8%BF%9E%E7%BB%AD%E7%A9%BA%E9%97%B4%E5%88%87%E7%A2%8E%E3%80%82">
+        <span class="k">A</span>
+        <span>100 台那段，也就是需求最大的</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%80%E4%B8%AA%E7%BB%8F%E5%85%B8%E4%BA%8B%E6%95%85%EF%BC%9A%E5%85%88%E5%8D%A0%20.224%2F28%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E7%A2%8E%E5%9D%97%EF%BC%8C%E5%89%A9%E4%B8%8B%20128%20%E4%B8%AA%E8%BF%9E%E7%BB%AD%E5%9C%B0%E5%9D%80%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E8%A2%AB%E5%88%87%E5%BC%80%EF%BC%8C100%20%E5%8F%B0%E9%82%A3%E6%AE%B5%E5%B0%B1%E6%94%BE%E4%B8%8D%E4%B8%8B%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>10 台那段，先满足小的更省事</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%A1%BA%E5%BA%8F%E5%86%B3%E5%AE%9A%E7%A2%8E%E7%89%87%E5%88%86%E5%B8%83%EF%BC%8C%E5%8F%8D%E5%BA%8F%E5%88%86%E9%85%8D%E7%BB%8F%E5%B8%B8%E7%9B%B4%E6%8E%A5%E5%A4%B1%E8%B4%A5%EF%BC%8C%E6%88%96%E8%80%85%E6%8A%8A%E5%A4%A7%E5%9D%97%E6%8C%A4%E5%88%B0%E4%B8%8D%E8%BF%9E%E7%BB%AD%E7%9A%84%E4%BD%8D%E7%BD%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>随便哪个都行，结果一样</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%90%8D%E5%AD%97%E5%92%8C%E5%9C%B0%E5%9D%80%E5%A4%A7%E5%B0%8F%E6%97%A0%E5%85%B3%EF%BC%8C%E6%8C%89%E5%90%8D%E5%AD%97%E5%88%86%E9%85%8D%E7%AD%89%E4%BA%8E%E9%9A%8F%E6%9C%BA%E5%88%86%E9%85%8D%EF%BC%8C%E5%90%8C%E6%A0%B7%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%A4%A7%E5%9D%97%E6%94%BE%E4%B8%8D%E4%B8%8B%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>按部门名字母序</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22192.168.10.192%22%2C%22192.168.10.192%2F27%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20192.168.10.192%2F27%E3%80%82%E6%B8%B8%E6%A0%87%E6%B0%B8%E8%BF%9C%E6%8C%87%E5%90%91%E2%80%9C%E4%B8%8A%E4%B8%80%E6%AE%B5%E5%B9%BF%E6%92%AD%20%2B%201%E2%80%9D%EF%BC%9A.127%20%2B%201%20%3D%20.128%EF%BC%8C.191%20%2B%201%20%3D%20.192%E3%80%82%E8%BF%99%E9%87%8C%E5%AF%B9%E9%BD%90%E5%88%9A%E5%A5%BD%E4%B9%9F%E6%BB%A1%E8%B6%B3%20%E2%80%94%E2%80%94%20192%20%C3%B7%2032%20%3D%206%EF%BC%8C%E6%98%AF%E6%95%B4%E6%95%B0%E3%80%82%E5%A6%82%E6%9E%9C%E4%B8%8A%E4%B8%80%E6%AE%B5%E7%BB%93%E6%9D%9F%E5%9C%A8%20.180%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AE%B5%E8%A6%81%E6%94%BE%20%2F27%20%E5%B0%B1%E5%BF%85%E9%A1%BB%E8%B7%B3%E5%88%B0%20.192%EF%BC%88%E4%B8%8D%E8%83%BD%E4%BB%8E%20.181%20%E5%BC%80%E5%A7%8B%EF%BC%89%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E5%AF%B9%E9%BD%90%E2%80%9D%E5%9C%A8%E5%AE%9E%E9%99%85%E6%93%8D%E4%BD%9C%E9%87%8C%E7%9A%84%E6%A0%B7%E5%AD%90%EF%BC%9A%E5%AE%81%E5%8F%AF%E7%A9%BA%E5%87%A0%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%83%BD%E8%AE%A9%E4%B8%80%E6%AE%B5%E9%AA%91%E5%9C%A8%E5%8F%A6%E4%B8%80%E6%AE%B5%E8%BA%AB%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按 100/50/25/10 的顺序分配，25 台那段的网络地址是多少？</div>
+  <pre class="ex-code"><code>printf '已用 192.168.10.0/25 (0-127) 和 192.168.10.128/26 (128-191)\n'
+printf '25 台需要 /27，下一个空闲起点是 ____\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>上一段 .128/26 的广播是 .191，下一段从 .192 开始；而 192 正好是 32 的倍数，对齐没问题。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60cursor%20%2B%20size%20-%201%60%20%E8%AE%A9%E4%B8%8B%E4%B8%80%E6%AE%B5%E7%9A%84%E8%B5%B7%E7%82%B9%E8%90%BD%E5%9C%A8%E2%80%9C%E6%9C%AC%E6%AE%B5%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E2%80%9D%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%B9%BF%E6%92%AD%E7%9A%84%E4%B8%8B%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%82%E6%9C%AC%E6%AE%B5%E5%8D%A0%E6%BB%A1%20size%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%88%E4%BB%8E%E8%B5%B7%E7%82%B9%E5%88%B0%20%E8%B5%B7%E7%82%B9%2Bsize%E2%88%921%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8B%E4%B8%80%E6%AE%B5%E7%9A%84%E8%B5%B7%E7%82%B9%E6%98%AF%20%60cursor%20%2B%20size%60%EF%BC%8C%E4%B8%8D%E6%98%AF%20%60cursor%20%2B%20size%20-%201%60%E3%80%82%E6%8C%89%E9%94%99%E7%9A%84%E9%82%A3%E7%89%88%E7%AE%97%EF%BC%9A.0%20%E8%B5%B7%E5%A7%8B%E3%80%81%E5%9D%97%20128%20%E2%86%92%20%E4%B8%8B%E4%B8%80%E6%AE%B5%E4%BB%8E%20.127%20%E5%BC%80%E5%A7%8B%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%E4%B8%8A%E4%B8%80%E6%AE%B5%E7%9A%84%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%9B.127%20%E5%9D%97%2064%20%E2%86%92%20%E4%B8%8B%E4%B8%80%E6%AE%B5%20.190%EF%BC%8C%E5%8F%88%E6%98%AF%E5%AE%83%E8%87%AA%E5%B7%B1%E7%9A%84%E5%B9%BF%E6%92%AD%E3%80%82%E6%95%B4%E5%BC%A0%E8%A1%A8%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%8F%AA%E9%94%99%E4%B8%80%E4%BD%8D%EF%BC%8C%E5%AE%9E%E9%99%85%E6%AF%8F%E4%B8%A4%E6%AE%B5%E9%83%BD%E9%87%8D%E5%8F%A0%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%A7%84%E5%88%92%E8%90%BD%E5%88%B0%E8%AE%BE%E5%A4%87%E4%B8%8A%E5%B0%B1%E6%98%AF%E2%80%9C%E4%B8%A4%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%8A%A2%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%E2%80%9D%EF%BC%8C%E7%97%87%E7%8A%B6%E6%98%AF%E9%9A%8F%E6%9C%BA%E4%B8%A2%E5%8C%85%E3%80%81ARP%20%E4%BA%92%E7%9B%B8%E8%A6%86%E7%9B%96%E3%80%82%E4%BF%AE%E5%A5%BD%E4%B9%8B%E5%90%8E%E8%BE%93%E5%87%BA%20.0%2F.128%2F.192%2F.224%EF%BC%8C%E5%89%A9%E4%BD%99%E4%BB%8E%20.240%20%E5%BC%80%E5%A7%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想按 100/50/25/10 规划地址，输出却出现了 .127、.190、.221 这样的起点，段与段重叠。错在哪？</div>
+  <pre class="ex-code"><code>cursor=0
+for size in 128 64 32 16; do
+  echo &quot;起 .$cursor 块 $size&quot;
+  cursor=$(( cursor + size - 1 ))
+done
+echo &quot;下一段起点 .$cursor&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cursor=0
+for size in 128 64 32 16; do
+  [ $(( cursor % size )) -ne 0 ] &amp;&amp; cursor=$(( (cursor / size + 1) * size ))
+  echo &quot;起 .$cursor 块 $size&quot;
+  cursor=$(( cursor + size ))
+done
+echo &quot;下一段起点 .$cursor&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="128%2B64%2B32%2B16%20%3D%20240%EF%BC%8C%E6%89%80%E4%BB%A5%20.240%20%E5%88%B0%20.255%20%E5%AE%8C%E6%95%B4%E5%9C%B0%E7%95%99%E4%BA%86%E4%B8%8B%E6%9D%A5%EF%BC%8C%E8%80%8C%E4%B8%94%E8%B5%B7%E7%82%B9%20.240%20%E6%98%AF%2016%20%E7%9A%84%E5%80%8D%E6%95%B0%E3%80%81%E5%AF%B9%E9%BD%90%E6%88%90%E7%AB%8B%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E5%B9%B2%E5%87%80%E7%9A%84%20%2F28%EF%BC%8C%E8%83%BD%E5%86%8D%E6%94%BE%2014%20%E5%8F%B0%E3%80%82%E8%A7%84%E5%88%92%E6%97%B6%E9%80%9A%E5%B8%B8%E6%8A%8A%E5%AE%83%E7%95%99%E7%BB%99%E2%80%9C%E4%BB%A5%E5%90%8E%E5%8A%A0%E7%9A%84%E9%83%A8%E9%97%A8%E2%80%9D%E2%80%9C%E7%AE%A1%E7%90%86%E7%BD%91%2F%E5%B8%A6%E5%A4%96%E7%AE%A1%E7%90%86%E5%8F%A3%E2%80%9D%E6%88%96%E8%80%85%E4%B8%B4%E6%97%B6%E6%B5%8B%E8%AF%95%EF%BC%8C%E6%AF%94%E6%8A%8A%E5%AE%83%E5%88%87%E7%A2%8E%E5%88%86%E7%BB%99%E4%B8%80%E5%A0%86%E5%8D%95%E6%9C%BA%E6%9B%B4%E5%80%BC%20%E2%80%94%E2%80%94%20%E7%95%99%E4%B8%80%E6%95%B4%E5%9D%97%E5%8F%AF%E6%89%A9%E5%B1%95%E7%A9%BA%E9%97%B4%EF%BC%8C%E6%98%AF%20VLSM%20%E8%A7%84%E5%88%92%E5%A5%BD%E5%9D%8F%E7%9A%84%E5%88%86%E6%B0%B4%E5%B2%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四段分配完，192.168.10.240 到 192.168.10.255 这 16 个地址处于什么状态？</div>
+  <pre class="ex-code"><code># 100/50/25/10 用掉 128+64+32+16 = 240 个</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%94%A8%E6%8E%89%E7%9A%84%E6%98%AF%20240%20%E4%B8%AA%EF%BC%8C%E8%BF%98%E5%89%A9%2016%20%E4%B8%AA%EF%BC%9B240%20%E4%B8%8D%E7%AD%89%E4%BA%8E%20256%EF%BC%8C%E8%BF%99%2016%20%E4%B8%AA%E6%98%AF%E7%9C%9F%E5%AE%9E%E5%8F%AF%E7%94%A8%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>已经全部用完，/24 没有剩余地址了</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%8216%20%E4%B8%AA%E5%9C%B0%E5%9D%80%E3%80%81%E8%B5%B7%E7%82%B9%20.240%20%E6%98%AF%2016%20%E7%9A%84%E5%80%8D%E6%95%B0%E3%80%81%E5%AF%B9%E9%BD%90%E6%88%90%E7%AB%8B%EF%BC%8C%E6%AD%A3%E5%A5%BD%E4%B8%80%E4%B8%AA%20%2F28%EF%BC%8C%E5%8F%AF%E7%94%A8%20.241%E2%80%93.254%20%E5%85%B1%2014%20%E4%B8%AA%E3%80%82">
+        <span class="k">B</span>
+        <span>还是一个完整的 /28，能再放 14 台设备</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%89%A9%E4%B8%8B%E5%8F%AA%E6%9C%89%2016%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%80%E4%B8%AA%20%2F24%20%E6%98%AF%E6%95%B4%E6%AE%B5%20256%20%E4%B8%AA%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%89%A9%E4%BD%99%E9%83%A8%E5%88%86%E3%80%82">
+        <span class="k">C</span>
+        <span>还能再放 256 台设备</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E4%B8%80%E6%AE%B5%E9%87%8C%E5%8F%AA%E6%9C%89%20.255%20%E6%98%AF%20%2F24%20%E7%9A%84%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%8C.240%20%E6%98%AF%E8%BF%99%2016%20%E4%B8%AA%E5%9C%B0%E5%9D%80%E7%9A%84%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%AD%E9%97%B4%2014%20%E4%B8%AA%E9%83%BD%E8%83%BD%E9%85%8D%E7%BB%99%E4%B8%BB%E6%9C%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>它是广播地址，整块都不能用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="240" data-explain="%E8%BE%93%E5%87%BA%20240%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E9%97%AE%E7%9A%84%E6%98%AF%E2%80%9C%E5%8D%A0%E7%94%A8%E2%80%9D%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%8F%AF%E7%94%A8%E2%80%9D%EF%BC%9A128%2B64%2B32%2B16%20%3D%20240%20%E5%8C%85%E5%90%AB%E4%BA%86%E6%AF%8F%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E3%80%82%E5%8F%AF%E7%94%A8%E7%9A%84%E5%8F%AA%E6%9C%89%20126%2B62%2B30%2B14%20%3D%20232%20%E4%B8%AA%EF%BC%8C%E5%8F%A6%E5%A4%96%208%20%E4%B8%AA%E6%98%AF%E5%9B%9B%E6%AE%B5%E5%90%84%E8%87%AA%E7%9A%84%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E5%9C%A8%E5%86%99%E8%AE%BE%E8%AE%A1%E6%96%87%E6%A1%A3%E6%97%B6%E9%83%BD%E8%A6%81%E5%87%BA%E7%8E%B0%EF%BC%8C%E5%9B%A0%E4%B8%BA%20IPAM%EF%BC%88%E5%9C%B0%E5%9D%80%E7%AE%A1%E7%90%86%EF%BC%89%E7%B3%BB%E7%BB%9F%E6%8C%89%E2%80%9C%E5%8D%A0%E7%94%A8%E2%80%9D%E7%BB%9F%E8%AE%A1%EF%BC%8C%E8%80%8C%E5%AE%B9%E9%87%8F%E8%AF%84%E5%AE%A1%E7%9C%8B%E7%9A%84%E6%98%AF%E2%80%9C%E5%8F%AF%E7%94%A8%E2%80%9D%E3%80%82%E5%89%A9%E4%B8%8B%20256%20%E2%88%92%20240%20%3D%2016%20%E4%B8%AA%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%8A%E4%B8%80%E9%A2%98%E9%82%A3%E4%B8%AA%20%2F28%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这四段分配一共占用了多少个地址（含网络地址和广播地址）？</div>
+  <pre class="ex-code"><code>echo $(( 128 + 64 + 32 + 16 ))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四段的块大小分别是 128、64、32、16，直接相加。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>上机核对：用 ip / arp / ping / tcpdump 验证子网真的生效了</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>subnet-check.sh</span></div>
+    <pre class="code"><code># 本机 eth0: 192.168.10.65/26，网关 192.168.10.126
+ip -4 -br addr show dev eth0
+ip route show dev eth0
+ip route get 192.168.10.70
+ip route get 192.168.10.130</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>eth0             UP             192.168.10.65/26
+default via 192.168.10.126 dev eth0
+192.168.10.64/26 dev eth0 proto kernel scope link src 192.168.10.65
+192.168.10.70 dev eth0 src 192.168.10.65 uid 1000
+192.168.10.130 via 192.168.10.126 dev eth0 src 192.168.10.65 uid 1000</code></div>
+  </div></div>
+  
+  <p class="prose">`ip -4 addr` 或 `ip -br addr` 看地址，斜杠后面的数字是前缀长度，不是掩码。先把它换成网络地址和可用范围，再谈别的。人话对照：前缀是“网络位有几节”，掩码是“哪几节”，两个说法指同一件事。一台机器配错前缀，后面所有判断都会跟着错。</p>
+    <p class="prose">`ip route` 里带 `proto kernel scope link` 的那几行叫直连路由（connected route），是配地址时内核自动生成的：给 eth0 配 192.168.10.65/26，内核自动加一条 `192.168.10.64/26 dev eth0`。路由表里没有覆盖到的地址，`ping` 会直接报 `Network is unreachable` —— 这是判断“这段到底在不在我网里”最快的方法，比 ping 更早给出结论。</p>
+    <p class="prose">`ip route get &lt;IP&gt;` 直接告诉你内核会怎么走：同子网输出 `dev eth0 src ...`，出子网输出 `via &lt;网关&gt;`。排错时先跑它，一行就能分清“走直连”还是“走网关”，比抓包快得多。</p>
+    <p class="prose">ARP（地址解析协议）负责“知道对方 IP、但不知道 MAC 时，广播问一句‘谁是这个 IP’”。同一子网内，你 ARP 的是目标主机；跨子网时，你 ARP 的是网关，不是最终目标 —— 这一点最能验证掩码有没有写对。用 `tcpdump -n -e arp` 能看到这个广播帧，目的 MAC 是 `ff:ff:ff:ff:ff:ff`。</p>
+    <p class="prose">`arp -n` 或 `ip neigh` 看邻居表（neighbor table，本机记下来的“IP 与 MAC 对应关系”缓存）：REACHABLE / STALE 表示有记录，FAILED / INCOMPLETE 表示发了 ARP 但没人回应 —— 可能是对端关机、不在同一网段，或者被防火墙挡了。有些精简镜像没装 net-tools，`arp` 命令不存在，用 `ip neigh` 完全等价。</p>
+    <p class="prose">`ss -tuln` 看本机在监听哪些端口。它和子网没关系，但“连不上”的排错里必须一起看：地址能通、端口不通，问题就不在子网，而在服务没起或防火墙。把“网络层通不通”和“传输层通不通”分开查，能省掉一半瞎猜。</p>
+    <p class="prose">最后给一张现象对照表，遇到问题先对号：能 ping 通网关、ping 不通同网段另一台 → 优先怀疑掩码或 ARP；两台能互相 ARP 到、就是 ping 不通 → 对端防火墙挡了 ICMP；`ping` 直接报 Network unreachable → 没有路由，多半是地址或前缀配错；能 ping 通 IP 但域名不行 → 那是 DNS 的问题，和子网无关。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>`ip -br addr` 里的 /26 是前缀长度；先算网络地址，再判断同不同网段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>配地址会自动生成直连路由（proto kernel scope link）；没有覆盖的路由就是 unreachable</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>`ip route get &lt;IP&gt;` 一行说明走网关还是直连，排错先跑它</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同子网 ARP 的是目标 IP，跨子网 ARP 的是网关 —— 看 tcpdump 就能验证掩码对不对</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>`arp -n` 与 `ip neigh` 等价；FAILED / INCOMPLETE = 发了 ARP 没人应</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>网关通、同网段不通优先怀疑掩码；地址通、端口不通就别在子网上浪费时间</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="192.168.10.192%2F27" data-explain="%E8%BE%93%E5%87%BA%20192.168.10.192%2F27%E3%80%82%E7%9C%9F%E5%AE%9E%E8%BE%93%E5%87%BA%E6%98%AF%20%60192.168.10.192%2F27%20dev%20eth0%20proto%20kernel%20scope%20link%20src%20192.168.10.200%60%20%E2%80%94%E2%80%94%20%E5%9C%B0%E5%9D%80%E6%98%AF%E4%BD%A0%E9%85%8D%E7%9A%84%20.200%EF%BC%8C%E8%B7%AF%E7%94%B1%E6%8C%89%20.192%2F27%20%E6%8C%82%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%BE%8B%E5%9C%A8%E6%8E%92%E9%94%99%E6%97%B6%E5%BE%88%E6%9C%89%E7%94%A8%EF%BC%9A%E7%9C%8B%E5%88%B0%E8%B7%AF%E7%94%B1%E8%A1%A8%E9%87%8C%E7%9A%84%E5%89%8D%E7%BC%80%EF%BC%8C%E5%B0%B1%E8%83%BD%E5%8F%8D%E6%8E%A8%E5%AE%83%E8%A6%86%E7%9B%96%E4%BA%86%E5%93%AA%E4%BA%9B%E5%9C%B0%E5%9D%80%E3%80%81%E5%8C%85%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%AE%83%E6%8E%A5%E4%BD%8F%E3%80%82%E5%A6%82%E6%9E%9C%E4%BD%A0%E9%85%8D%E7%9A%84%E6%98%AF%20%2F24%EF%BC%8C%E8%B7%AF%E7%94%B1%E8%A1%A8%E9%87%8C%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%20192.168.10.0%2F24%EF%BC%88%E8%A6%86%E7%9B%96%E6%95%B4%E6%AE%B5%EF%BC%89%EF%BC%8C%E9%82%A3%E5%92%8C%20%2F27%20%E6%98%AF%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E7%9A%84%E8%A1%8C%E4%B8%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 eth0 配 `192.168.10.200/27` 之后，`ip route show dev eth0` 里那条直连路由写的是什么网络？</div>
+  <pre class="ex-code"><code>prefix=27
+size=$(( 1 &lt;&lt; (32 - prefix) ))
+echo &quot;192.168.10.$(( 200 / size * size ))/$prefix&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>直连路由按网络地址记，不按你敲的那个主机地址记；/27 的块大小是 32。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain=".65%2F26%20%E8%A6%86%E7%9B%96%20.64%E2%80%93.127%EF%BC%8C.130%20%E8%90%BD%E5%9C%A8%20.128%2F26%EF%BC%88128%E2%80%93191%EF%BC%89%EF%BC%8C%E8%B7%A8%E5%AD%90%E7%BD%91%E3%80%82%E8%B7%A8%E5%AD%90%E7%BD%91%E6%97%B6%E6%9C%AC%E6%9C%BA%E4%B8%8D%E7%9C%8B%E7%9B%AE%E6%A0%87%E7%9A%84%20MAC%EF%BC%8C%E8%80%8C%E6%98%AF%20ARP%20%E7%BD%91%E5%85%B3%EF%BC%8C%E6%8A%8A%E6%95%B4%E5%B8%A7%E4%BA%A4%E7%BB%99%E7%BD%91%E5%85%B3%EF%BC%8C%E7%94%B1%E5%AE%83%E7%BB%A7%E7%BB%AD%E8%BD%AC%E5%8F%91%E3%80%82%E6%89%80%E4%BB%A5%20tcpdump%20%E9%87%8C%E4%BC%9A%E7%9C%8B%E5%88%B0%20ARP%20%E8%AF%B7%E6%B1%82%E9%97%AE%E7%9A%84%E6%98%AF%20192.168.10.126%20%E7%9A%84%20MAC%20%E2%80%94%E2%80%94%20%E5%A6%82%E6%9E%9C%E6%8E%A9%E7%A0%81%E8%A2%AB%E8%AF%AF%E5%86%99%E6%88%90%20%2F24%EF%BC%8C%E4%BD%A0%E5%B0%B1%E4%BC%9A%E7%9C%8B%E5%88%B0%20ARP%20%E7%9B%B4%E6%8E%A5%E9%97%AE%20.130%EF%BC%8C%E8%80%8C%E9%82%A3%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%9C%A8%E5%88%AB%E7%9A%84%E5%AD%90%E7%BD%91%E9%87%8C%EF%BC%8C%E5%AE%9E%E9%99%85%E6%B2%A1%E4%BA%BA%E5%BA%94%EF%BC%8C%E7%8E%B0%E8%B1%A1%E5%B0%B1%E6%98%AF%E2%80%9C%E7%BD%91%E5%85%B3%20ping%20%E5%BE%97%E9%80%9A%E3%80%81%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%20ping%20%E4%B8%8D%E9%80%9A%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">本机地址 192.168.10.65/26，要访问 192.168.10.130。数据帧会先发给谁？</div>
+  <pre class="ex-code"><code># /26 的块大小是 64，65 属于 .64/26</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82.130%20%E8%90%BD%E5%9C%A8%20.128%2F26%EF%BC%88128%E2%80%93191%EF%BC%89%E9%87%8C%EF%BC%8C%E6%9C%AC%E6%9C%BA%E7%9A%84%20.64%2F26%20%E5%8F%AA%E8%A6%86%E7%9B%96%2064%E2%80%93127%EF%BC%8C%E7%9B%AE%E6%A0%87%E4%B8%8D%E5%9C%A8%E5%90%8C%E4%B8%80%E5%AD%90%E7%BD%91%EF%BC%8C%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%8F%91%E3%80%82">
+        <span class="k">A</span>
+        <span>直接 ARP 192.168.10.130，然后把包发给它</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%B7%A8%E5%AD%90%E7%BD%91%E6%97%B6%E6%9C%AC%E6%9C%BA%E5%8F%AA%E8%B4%9F%E8%B4%A3%E9%80%81%E5%88%B0%E7%BD%91%E5%85%B3%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E8%B7%AF%E6%80%8E%E4%B9%88%E8%B5%B0%E6%98%AF%E7%BD%91%E5%85%B3%E7%9A%84%E4%BA%8B%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E2%80%9C%E6%8E%A9%E7%A0%81%E5%86%B3%E5%AE%9A%E5%8E%BB%E5%90%91%E2%80%9D%E7%9A%84%E7%9B%B4%E6%8E%A5%E4%BD%93%E7%8E%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>先 ARP 网关（这里配的是 192.168.10.126），把包交给网关</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B7%B2%E7%BB%8F%E6%8B%BF%E5%88%B0%20IP%20%E4%BA%86%E5%B0%B1%E4%B8%8D%E9%9C%80%E8%A6%81%E8%A7%A3%E6%9E%90%E5%90%8D%E5%AD%97%EF%BC%8CDNS%20%E6%98%AF%E2%80%9C%E5%90%8D%E5%AD%97%20%E2%86%92%20%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E8%BF%99%E9%87%8C%E6%98%AF%E2%80%9C%E5%9C%B0%E5%9D%80%20%E2%86%92%20%E5%9C%B0%E5%9D%80%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>先查 DNS，看 192.168.10.130 对应哪台机器</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%828.8.8.8%20%E6%98%AF%E5%85%AC%E7%BD%91%20DNS%20%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E5%92%8C%E8%BF%99%E4%B8%AA%E5%86%85%E7%BD%91%E8%AE%BF%E9%97%AE%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>把包直接发给 8.8.8.8</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22via%22%2C%22VIA%22%2C%22Via%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20via%E3%80%82%60ip%20route%20get%60%20%E7%9A%84%E8%BE%93%E5%87%BA%E5%8F%AA%E6%9C%89%E4%B8%A4%E7%A7%8D%E5%BD%A2%E7%8A%B6%EF%BC%9A%60%3C%E7%9B%AE%E6%A0%87%3E%20dev%20eth0%20src%20%3C%E6%BA%90%E5%9C%B0%E5%9D%80%3E%60%EF%BC%88%E7%9B%B4%E8%BF%9E%EF%BC%89%E5%92%8C%20%60%3C%E7%9B%AE%E6%A0%87%3E%20via%20%3C%E7%BD%91%E5%85%B3%3E%20dev%20eth0%20src%20%3C%E6%BA%90%E5%9C%B0%E5%9D%80%3E%60%EF%BC%88%E7%BB%8F%E7%BD%91%E5%85%B3%EF%BC%89%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%92%E9%94%99%E6%97%B6%E7%9C%8B%E5%88%B0%20via%20%E5%B0%B1%E7%9F%A5%E9%81%93%E5%8C%85%E8%A2%AB%E4%BA%A4%E7%BB%99%E4%BA%86%E7%BD%91%E5%85%B3%EF%BC%8C%E6%8E%A5%E4%B8%8B%E6%9D%A5%E8%AF%A5%E6%9F%A5%E7%9A%84%E6%98%AF%E7%BD%91%E5%85%B3%E8%83%BD%E4%B8%8D%E8%83%BD%E5%88%B0%E3%80%81%E7%BD%91%E5%85%B3%E4%B8%8A%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9B%9E%E7%A8%8B%E8%B7%AF%E7%94%B1%EF%BC%9B%E7%9C%8B%E4%B8%8D%E5%88%B0%20via%20%E5%B0%B1%E6%98%AF%E7%9B%B4%E8%BF%9E%EF%BC%8C%E8%AF%A5%E6%9F%A5%E7%9A%84%E6%98%AF%20ARP%20%E5%92%8C%E4%BA%8C%E5%B1%82%E3%80%82%E4%B8%80%E8%A1%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E8%83%BD%E6%8A%8A%E9%97%AE%E9%A2%98%E5%88%86%E6%88%90%E4%B8%A4%E5%8D%8A%EF%BC%8C%E8%BF%99%E6%98%AF%E5%AE%83%E6%AF%94%20ping%20%E5%A5%BD%E7%94%A8%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">`ip route get 8.8.8.8` 的输出里，表示“经网关转发”的关键词是哪个？</div>
+  <pre class="ex-code"><code>printf '8.8.8.8 via 192.168.10.1 dev eth0 src 192.168.10.65\n'
+printf '表示“经网关转发”的关键词是 ____\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>同一子网时这行里没有它；只要出现这个词，就说明不是直连。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%89%8D%E7%BC%80%E5%86%99%E6%88%90%E4%BA%86%20%2F24%EF%BC%8C%E5%86%85%E6%A0%B8%E5%B0%B1%E8%AE%A4%E4%B8%BA%E6%95%B4%E6%AE%B5%20192.168.10.0%2F24%20%E9%83%BD%E6%98%AF%E7%9B%B4%E8%BF%9E%EF%BC%8C%E5%8E%BB%20.50%20%E7%9A%84%E5%8C%85%E4%B8%8D%E5%86%8D%E4%BA%A4%E7%BB%99%E7%BD%91%E5%85%B3%E3%80%82%E9%85%8D%E6%88%90%20%2F24%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%86%85%E6%A0%B8%E7%94%9F%E6%88%90%E7%9A%84%E6%98%AF%20192.168.10.0%2F24%20%E7%9B%B4%E8%BF%9E%E8%B7%AF%E7%94%B1%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%8E%BB%20192.168.10.50%20%E7%9A%84%E5%8C%85%E8%A2%AB%E5%88%A4%E5%AE%9A%E4%B8%BA%E2%80%9C%E5%90%8C%E5%AD%90%E7%BD%91%E2%80%9D%EF%BC%8C%E7%9B%B4%E6%8E%A5%20ARP%20.50%20%E2%80%94%E2%80%94%20%E5%8F%AF%20.50%20%E5%9C%A8%E5%88%AB%E7%9A%84%E5%AD%90%E7%BD%91%E9%87%8C%EF%BC%8C%E4%B8%AD%E9%97%B4%E9%9A%94%E7%9D%80%E8%B7%AF%E7%94%B1%E5%99%A8%EF%BC%8CARP%20%E6%B0%B8%E8%BF%9C%E6%B2%A1%E4%BA%BA%E5%9B%9E%EF%BC%8C%E5%8C%85%E5%B0%B1%E6%AD%BB%E5%9C%A8%E6%9C%AC%E5%9C%B0%E3%80%82ping%20%E7%BD%91%E5%85%B3%E8%83%BD%E9%80%9A%E3%80%81ping%20.190%20%E8%83%BD%E9%80%9A%EF%BC%88.190%20%E7%A1%AE%E5%AE%9E%E5%9C%A8%20.128%2F26%20%E9%87%8C%E4%BD%86%E8%A2%AB%20%2F24%20%E5%BD%93%E6%88%90%E7%9B%B4%E8%BF%9E%EF%BC%8C%E4%BA%8C%E5%B1%82%E5%85%B6%E5%AE%9E%E5%8F%AF%E8%BE%BE%EF%BC%89%EF%BC%8C%E8%BF%99%E4%BA%9B%E2%80%9C%E9%80%9A%E2%80%9D%E5%8F%8D%E8%80%8C%E6%8E%A9%E7%9B%96%E4%BA%86%E9%97%AE%E9%A2%98%E3%80%82%E6%94%B9%E6%88%90%20%2F26%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%8E%BB%20.50%20%E7%9A%84%E5%8C%85%E4%B8%8D%E5%9C%A8%20.128%2F26%20%E5%86%85%EF%BC%8C%E6%89%8D%E4%BC%9A%E8%B5%B0%20%60via%20192.168.10.129%60%EF%BC%8C%E8%B7%AF%E5%BE%84%E7%AB%8B%E5%88%BB%E6%AD%A3%E7%A1%AE%E3%80%82%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E6%B0%B8%E8%BF%9C%E6%98%AF%E8%B7%AF%E7%94%B1%E8%A1%A8%EF%BC%9A%60ip%20route%60%20%E9%87%8C%E5%87%BA%E7%8E%B0%20192.168.10.0%2F24%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E5%89%8D%E7%BC%80%E9%85%8D%E9%94%99%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这台机器在 .130 这个 /26 子网里，网关是 192.168.10.129。配置写成了下面这样，结果 ping 同网段的 192.168.10.190 通，ping 网关通，但 ping 另一个子网的 192.168.10.50 一直超时。错在哪？</div>
+  <pre class="ex-code"><code>ip addr add 192.168.10.130/24 dev eth0
+ip route add default via 192.168.10.129
+ip -4 -br addr show dev eth0</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ip addr add 192.168.10.130/26 dev eth0
+ip route add default via 192.168.10.129
+ip -4 -br addr show dev eth0</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%82%BB%E5%B1%85%E8%A1%A8%E7%9A%84%E7%8A%B6%E6%80%81%E6%98%AF%E5%88%86%E5%B1%82%E7%9A%84%EF%BC%9AREACHABLE%20%E6%98%AF%E6%9C%80%E8%BF%91%E7%A1%AE%E8%AE%A4%E8%BF%87%E3%80%81STALE%20%E6%98%AF%E8%AE%B0%E5%BD%95%E8%BF%98%E5%9C%A8%E4%BD%86%E9%9C%80%E8%A6%81%E6%97%B6%E5%86%8D%E7%A1%AE%E8%AE%A4%E3%80%81FAILED%20%2F%20INCOMPLETE%20%E6%98%AF%E2%80%9C%E5%8F%91%E4%BA%86%20ARP%20%E6%B2%A1%E5%BE%97%E5%88%B0%E5%9B%9E%E5%BA%94%E2%80%9D%E3%80%82FAILED%20%E5%8F%AA%E6%98%AF%E4%B8%80%E4%B8%AA%E7%8E%B0%E8%B1%A1%EF%BC%8C%E5%BE%80%E4%B8%8B%E6%9F%A5%E4%B8%89%E6%9D%A1%EF%BC%9A%E5%AF%B9%E7%AB%AF%E5%9C%A8%E4%B8%8D%E5%9C%A8%E7%BA%BF%EF%BC%88%E5%8F%A6%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%20%60ip%20-br%20addr%60%EF%BC%89%E3%80%81%E4%B8%A4%E5%8F%B0%E6%98%AF%E4%B8%8D%E6%98%AF%E7%9C%9F%E5%9C%A8%E5%90%8C%E4%B8%80%E5%AD%90%E7%BD%91%EF%BC%88%E5%90%84%E8%87%AA%E6%8D%A2%E7%AE%97%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%EF%BC%89%E3%80%81%E4%B8%AD%E9%97%B4%E6%9C%89%E6%B2%A1%E6%9C%89%E9%9A%94%E7%A6%BB%EF%BC%88%E9%98%B2%E7%81%AB%E5%A2%99%E3%80%81VLAN%E3%80%81%E7%AB%AF%E5%8F%A3%E9%9A%94%E7%A6%BB%EF%BC%89%E3%80%82%E5%BE%88%E5%A4%9A%E6%97%B6%E5%80%99%20FAILED%20%E7%9A%84%E6%A0%B9%E5%9B%A0%E5%86%99%E9%94%99%E6%8E%A9%E7%A0%81%20%E2%80%94%E2%80%94%20%E6%9C%AC%E6%9C%BA%E4%BB%A5%E4%B8%BA%E5%90%8C%E7%BD%91%E6%AE%B5%E6%89%80%E4%BB%A5%E5%8E%BB%20ARP%EF%BC%8C%E5%AE%9E%E9%99%85%E7%9B%AE%E6%A0%87%E5%9C%A8%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%AD%90%E7%BD%91%EF%BC%8C%E5%BD%93%E7%84%B6%E6%B2%A1%E4%BA%BA%E5%BA%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">邻居表里出现 `192.168.10.130 dev eth0  FAILED`，最合理的解释是？</div>
+  <pre class="ex-code"><code># 查看邻居表
+# ip neigh
+# arp -n</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82FAILED%20%E5%8F%AA%E8%AF%B4%E6%98%8E%E2%80%9C%E9%97%AE%E4%BA%86%E6%B2%A1%E4%BA%BA%E7%AD%94%E2%80%9D%EF%BC%8C%E5%85%B7%E4%BD%93%E5%8E%9F%E5%9B%A0%E8%A6%81%E7%9C%8B%E5%AF%B9%E7%AB%AF%E7%8A%B6%E6%80%81%E5%92%8C%E5%AD%90%E7%BD%91%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>本机发了 ARP 请求，但没有收到回应：对端关机、不在同一网段，或被防火墙挡了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BD%91%E5%8D%A1%E5%9D%8F%E5%8F%AA%E6%98%AF%E4%BC%97%E5%A4%9A%E5%8F%AF%E8%83%BD%E4%B9%8B%E4%B8%80%EF%BC%8C%E5%85%88%E8%A6%81%E6%8E%92%E9%99%A4%E5%AF%B9%E7%AB%AF%E5%85%B3%E6%9C%BA%E3%80%81IP%20%E9%85%8D%E9%94%99%E3%80%81%E4%B8%8D%E5%9C%A8%E5%90%8C%E7%BD%91%E6%AE%B5%E3%80%81%E9%98%B2%E7%81%AB%E5%A2%99%E8%BF%99%E4%BA%9B%E6%9B%B4%E5%B8%B8%E8%A7%81%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>一定是对端的网卡坏了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E6%9C%89%E8%B7%AF%E7%94%B1%E7%9A%84%E8%AF%9D%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%8F%91%20ARP%EF%BC%8C%60ping%60%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%20Network%20is%20unreachable%EF%BC%8C%E9%82%BB%E5%B1%85%E8%A1%A8%E9%87%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E7%95%99%E4%B8%8B%E8%BF%99%E4%B8%80%E6%9D%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>说明本机没有到 192.168.10.130 的路由</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%BB%E5%B1%85%E8%A1%A8%E5%A4%84%E7%90%86%E7%9A%84%E6%98%AF%20IP%20%E5%88%B0%20MAC%20%E7%9A%84%E6%98%A0%E5%B0%84%EF%BC%8C%E5%92%8C%E5%9F%9F%E5%90%8D%E8%A7%A3%E6%9E%90%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>说明 DNS 解析失败了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0" data-explain="%E8%BE%93%E5%87%BA%200%E3%80%8265%20%E4%B8%8E%E6%8E%A9%E7%A0%81%E7%9B%B8%E4%B8%8E%E5%BE%97%20.64%EF%BC%8C130%20%E4%B8%8E%E6%8E%A9%E7%A0%81%E7%9B%B8%E4%B8%8E%E5%BE%97%20.128%EF%BC%8C%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E4%B8%8D%E5%90%8C%20%E2%86%92%20%E4%B8%8D%E5%90%8C%E5%AD%90%E7%BD%91%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E7%BD%91%E6%AE%B5%E3%80%81%E5%AE%9E%E9%99%85%E4%B8%8D%E6%98%AF%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%EF%BC%9A%E5%89%8D%E4%B8%89%E6%AE%B5%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%EF%BC%8C%E6%96%B0%E6%89%8B%E5%BE%88%E5%AE%B9%E6%98%93%E7%9B%B4%E6%8E%A5%E5%88%A4%E5%AE%9A%E5%90%8C%E7%BD%91%E6%AE%B5%E3%80%82%E5%88%A4%E5%AE%9A%E5%BF%85%E9%A1%BB%E5%81%9A%E2%80%9C%E5%90%84%E8%87%AA%E4%B8%8E%E6%8E%A9%E7%A0%81%E7%9B%B8%E4%B8%8E%E5%86%8D%E6%AF%94%E2%80%9D%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%AA%E6%AF%94%E5%89%8D%E9%9D%A2%E5%87%A0%E6%AE%B5%20%E2%80%94%E2%80%94%20%E5%8F%AA%E6%AF%94%E5%89%8D%E5%87%A0%E6%AE%B5%E7%AD%89%E4%BA%8E%E9%BB%98%E8%AE%A4%E6%8E%A9%E7%A0%81%E6%98%AF%20%2F24%EF%BC%8C%E6%8D%A2%E6%88%90%20%2F26%E3%80%81%2F27%20%E5%B0%B1%E5%85%A8%E9%94%99%E3%80%82%E8%BF%99%E4%B8%AA%E5%88%A4%E6%96%AD%E5%9C%A8%E9%85%8D%E7%BD%91%E5%85%B3%E3%80%81%E5%86%99%E9%98%B2%E7%81%AB%E5%A2%99%E8%A7%84%E5%88%99%E3%80%81%E5%88%92%E5%88%86%20VLAN%20%E6%97%B6%E6%AF%8F%E5%A4%A9%E9%83%BD%E8%A6%81%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">判断 192.168.10.65/26 和 192.168.10.130/26 是否在同一子网，脚本输出什么（1 = 同子网，0 = 不同）？</div>
+  <pre class="ex-code"><code>a=192.168.10.65
+b=192.168.10.130
+prefix=26
+int() { local IFS=.; read -r w x y z &lt;&lt;&lt; &quot;$1&quot;; echo $(( (w&lt;&lt;24)|(x&lt;&lt;16)|(y&lt;&lt;8)|z )); }
+size=$(( 1 &lt;&lt; (32 - prefix) ))
+mask=$(( 0xFFFFFFFF ^ (size - 1) ))
+if [ $(( $(int &quot;$a&quot;) &amp; mask )) -eq $(( $(int &quot;$b&quot;) &amp; mask )) ]; then
+  echo 1
+else
+  echo 0
+fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>整段 192.168.10.x 看着像同一个网，但 /26 把它切成了 4 段：.0/.64/.128/.192。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="192.168.10.127" data-explain="%E8%BE%93%E5%87%BA%20192.168.10.127%E3%80%82%E5%9B%9B%E6%AE%B5%20%2F26%20%E5%88%86%E5%88%AB%E6%98%AF%20.0%EF%BC%88%E5%B9%BF%E6%92%AD%20.63%EF%BC%89%E3%80%81.64%EF%BC%88%E5%B9%BF%E6%92%AD%20.127%EF%BC%89%E3%80%81.128%EF%BC%88%E5%B9%BF%E6%92%AD%20.191%EF%BC%89%E3%80%81.192%EF%BC%88%E5%B9%BF%E6%92%AD%20.255%EF%BC%89%E3%80%82%E8%A7%84%E5%BE%8B%E5%BE%88%E6%95%B4%E9%BD%90%EF%BC%9A%E6%AF%8F%E4%B8%80%E6%AE%B5%E7%9A%84%E5%B9%BF%E6%92%AD%E9%83%BD%E6%98%AF%E2%80%9C%E4%B8%8B%E4%B8%80%E6%AE%B5%E8%B5%B7%E7%82%B9%E5%87%8F%201%E2%80%9D%E3%80%82%E6%89%8B%E7%AE%97%E6%97%B6%E5%85%88%E5%86%99%E5%9B%9B%E6%AE%B5%E7%9A%84%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%EF%BC%880%2F64%2F128%2F192%EF%BC%89%EF%BC%8C%E5%B9%BF%E6%92%AD%E8%87%AA%E7%84%B6%E5%B0%B1%E5%87%BA%E6%9D%A5%E4%BA%86%EF%BC%8C%E6%AF%94%E9%80%90%E6%AE%B5%E5%8A%A0%2063%20%E7%A8%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.168.10.0/24 切成 4 个等长 /26，其中 192.168.10.64/26 这一段的广播地址是多少？</div>
+  <pre class="ex-code"><code>block=64
+net_last=64
+echo &quot;192.168.10.$(( net_last + block - 1 ))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>块起点 64，块大小 64，广播 = 起点 + 块大小 − 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%80%E6%9D%A1%E4%B8%8D%E5%8F%98%E9%87%8F%EF%BC%9A%E5%9C%B0%E5%9D%80%E6%80%BB%E6%95%B0%20%3D%202%5E(32%E2%88%92%E5%89%8D%E7%BC%80)%EF%BC%8C%E5%8F%AF%E7%94%A8%20%3D%20%E6%80%BB%E6%95%B0%20%E2%88%92%202%E3%80%82%E8%BF%99%E4%B8%A4%E7%AB%AF%E4%B8%8D%E8%83%BD%E9%85%8D%E7%9A%84%E7%90%86%E7%94%B1%E6%98%AF%E8%AF%AD%E4%B9%89%EF%BC%9A%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E4%BB%A3%E8%A1%A8%E2%80%9C%E6%95%B4%E6%AE%B5%E2%80%9D%EF%BC%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E4%BB%A3%E8%A1%A8%E2%80%9C%E5%85%A8%E6%AE%B5%E4%B8%80%E8%B5%B7%E6%94%B6%E2%80%9D%EF%BC%8C%E7%BB%99%E6%9F%90%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%8D%A0%E7%94%A8%E5%B0%B1%E4%BC%9A%E5%92%8C%E8%BF%99%E4%B8%A4%E4%B8%AA%E8%AF%AD%E4%B9%89%E5%86%B2%E7%AA%81%E3%80%82%E6%89%80%E4%BB%A5%E4%BB%BB%E4%BD%95%E2%80%9C%E8%83%BD%E6%94%BE%E5%87%A0%E5%8F%B0%E2%80%9D%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E7%AD%94%E6%A1%88%E9%83%BD%E6%AF%94%E2%80%9C%E6%9C%89%E5%A4%9A%E5%B0%91%E5%9C%B0%E5%9D%80%E2%80%9D%E5%B0%91%202%EF%BC%8C%E5%8C%85%E6%8B%AC%20%2F26%20%E7%9A%84%2062%E3%80%81%2F27%20%E7%9A%84%2030%E3%80%81%2F30%20%E7%9A%84%202%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/26 子网有 62 个可用地址，这个 62 是怎么来的？</div>
+  <pre class="ex-code"><code># 块大小 64</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%B8%BB%E6%9C%BA%E4%BD%8D%206%20%E4%BD%8D%E8%83%BD%E7%BC%96%2064%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%A4%E7%AB%AF%E7%9A%84%E4%B8%A4%E4%B8%AA%E4%B8%8D%E8%83%BD%E9%85%8D%E7%BB%99%E4%B8%BB%E6%9C%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>2^6 − 2：64 个地址里去掉网络地址和广播地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%89%8D%E7%BC%80%E5%86%B3%E5%AE%9A%E7%9A%84%E6%98%AF%E7%BD%91%E7%BB%9C%E4%BD%8D%E6%9C%89%E5%A4%9A%E5%B0%91%EF%BC%8C%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%92%8C%20256%20%E7%9B%B8%E5%87%8F%E6%9D%A5%E7%AE%97%E5%9C%B0%E5%9D%80%E6%95%B0%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">因为前缀是 26，所以 256 − 26 = 230 个</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%98%E6%BC%8F%E4%BA%86%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E4%B8%8D%E8%83%BD%E7%94%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%E5%87%8F%202%E3%80%82">
+        <span class="k">C</span>
+        <span>64 − 1：只是去掉了广播地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E4%B8%AA%E7%AE%97%E5%BC%8F%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E7%BD%91%E7%BB%9C%E5%90%AB%E4%B9%89%EF%BC%8C%E5%89%8D%E7%BC%80%E9%95%BF%E5%BA%A6%E4%B8%8D%E6%98%AF%E5%9C%B0%E5%9D%80%E6%95%B0%E9%87%8F%E7%9A%84%E4%B9%98%E6%95%B0%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">26 × 2 = 52 个</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2F25%22%2C%2225%22%2C%22%2F25%20%22%2C%22%2F25%EF%BC%88126%20%E5%8F%B0%EF%BC%89%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20%2F25%E3%80%82100%20%E5%8F%B0%E9%9C%80%E8%A6%81%207%20%E4%B8%AA%E4%B8%BB%E6%9C%BA%E4%BD%8D%EF%BC%88126%20%E4%B8%AA%E5%8F%AF%E7%94%A8%EF%BC%89%EF%BC%8C%E5%89%8D%E7%BC%80%2032%20%E2%88%92%207%20%3D%2025%E3%80%82%E8%8B%A5%E7%94%A8%20%2F26%20%E5%8F%AA%E6%9C%89%2062%20%E4%B8%AA%EF%BC%8C%E8%A3%85%E4%B8%8D%E4%B8%8B%20100%20%E5%8F%B0%EF%BC%9B%E8%8B%A5%E7%94%A8%20%2F24%20%E6%9C%89%20254%20%E4%B8%AA%EF%BC%8C%E8%83%BD%E8%A3%85%E4%BD%86%E6%B5%AA%E8%B4%B9%E4%B8%80%E5%8D%8A%E4%BB%A5%E4%B8%8A%E3%80%82%E8%BF%99%E6%9D%A1%E2%80%9C%E9%9C%80%E6%B1%82%20%E2%86%92%20%E4%B8%BB%E6%9C%BA%E4%BD%8D%20%E2%86%92%20%E5%89%8D%E7%BC%80%E2%80%9D%E7%9A%84%E6%8D%A2%E7%AE%97%EF%BC%8C%E6%98%AF%E6%95%B4%E5%A5%97%E5%AD%90%E7%BD%91%E8%A7%84%E5%88%92%E7%9A%84%E5%8F%91%E5%8A%A8%E6%9C%BA%EF%BC%8C%E6%9C%AC%E8%AF%BE%E5%90%8E%E9%9D%A2%E6%89%80%E6%9C%89%20VLSM%20%E5%88%86%E9%85%8D%E9%83%BD%E5%9C%A8%E9%87%8D%E5%A4%8D%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要放 100 台主机，最小可用的前缀是 ____。</div>
+  <pre class="ex-code"><code>printf '100 台需要最小块 128\n'
+printf '最小可用前缀是 ____\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>2^6 − 2 = 62 不够，2^7 − 2 = 126 够；块大小 128 对应前缀 32 − 7。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%8B%E4%B8%80%E6%AE%B5%E8%B5%B7%E7%82%B9%E5%BA%94%E8%AF%A5%E6%98%AF%E2%80%9C%E6%9C%AC%E6%AE%B5%E8%B5%B7%E7%82%B9%20%2B%20%E5%9D%97%E5%A4%A7%E5%B0%8F%E2%80%9D%EF%BC%8C%E5%86%99%E6%88%90%20%E2%88%921%20%E5%B0%B1%E9%80%80%E5%88%B0%E4%BA%86%E6%9C%AC%E6%AE%B5%E7%9A%84%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E4%B8%8A%E3%80%82%E5%9D%97%20128%20%E4%BB%8E%20.0%20%E8%B5%B7%EF%BC%8C%E5%8D%A0%E6%BB%A1%20.0%20%E5%88%B0%20.127%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AE%B5%E5%BF%85%E9%A1%BB%E4%BB%8E%20.128%20%E5%BC%80%E5%A7%8B%EF%BC%9B%60cursor%20%2B%20size%20-%201%60%20%E7%BB%99%E5%87%BA%E7%9A%84%20.127%20%E6%AD%A3%E5%A5%BD%E6%98%AF%E6%9C%AC%E6%AE%B5%E5%B9%BF%E6%92%AD%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%8B%E4%B8%80%E6%AE%B5%E9%AA%91%E5%9C%A8%E4%B8%8A%E4%B8%80%E6%AE%B5%E6%9C%80%E5%90%8E%E4%B8%80%E6%A0%BC%E4%B8%8A%E3%80%82%E5%9B%9B%E6%AE%B5%E4%B8%A4%E4%B8%A4%E9%87%8D%E5%8F%A0%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E7%9C%9F%E6%9C%BA%E4%B8%8A%E5%B0%B1%E6%98%AF%E2%80%9C%E4%B8%A4%E5%8F%B0%E8%AE%BE%E5%A4%87%E6%8A%A2%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%E2%80%9D%EF%BC%8CARP%20%E8%A1%A8%E6%9D%A5%E5%9B%9E%E6%94%B9%EF%BC%8C%E8%A1%A8%E7%8E%B0%E6%98%AF%E9%9A%8F%E6%9C%BA%E4%B8%A2%E5%8C%85%E3%80%82%E6%94%B9%E5%AF%B9%E4%B9%8B%E5%90%8E%E6%98%AF%20.0%20%2F%20.128%20%2F%20.192%20%2F%20.224%EF%BC%8C%E4%B8%8B%E4%B8%80%E6%AE%B5%E8%B5%B7%E7%82%B9%20.240%EF%BC%8C%E5%92%8C%E6%9C%AC%E8%AF%BE%20VLSM%20%E7%9A%84%E7%BB%93%E6%9E%9C%E5%AE%8C%E5%85%A8%E4%B8%80%E8%87%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想把 /24 按 128/64/32/16 四块分下去，输出里下一段起点是 .127、.190，段与段重叠。怎么改？</div>
+  <pre class="ex-code"><code>cursor=0
+for size in 128 64 32 16; do
+  echo &quot;起 .$cursor 块 $size&quot;
+  cursor=$(( cursor + size - 1 ))
+done
+echo &quot;下一段起点 .$cursor&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cursor=0
+for size in 128 64 32 16; do
+  [ $(( cursor % size )) -ne 0 ] &amp;&amp; cursor=$(( (cursor / size + 1) * size ))
+  echo &quot;起 .$cursor 块 $size&quot;
+  cursor=$(( cursor + size ))
+done
+echo &quot;下一段起点 .$cursor&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="128" data-explain="%E8%BE%93%E5%87%BA%20128%E3%80%82%E8%BF%99%E4%B8%80%E7%82%B9%E5%9C%A8%E5%AE%B9%E9%87%8F%E7%BB%9F%E8%AE%A1%E9%87%8C%E5%B8%B8%E8%A2%AB%E5%BF%BD%E7%95%A5%EF%BC%9A%E4%B8%80%E6%AE%B5%20%2F25%20%E5%8D%B3%E4%BD%BF%E5%8F%AA%E6%94%BE%20100%20%E5%8F%B0%EF%BC%8C%E4%B9%9F%E5%90%83%E6%8E%89%E4%BA%86%20128%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%8F%AF%E7%94%A8%20126%20%E4%B8%AA%E3%80%81%E6%B5%AA%E8%B4%B9%2026%20%E4%B8%AA%E3%80%82%E6%95%B4%E4%B8%AA%20%2F24%20%E5%B0%B1%E6%98%AF%20256%20%E4%B8%AA%EF%BC%8C%E4%B8%80%E6%AE%B5%20%2F25%20%E7%9B%B4%E6%8E%A5%E5%90%83%E6%8E%89%E4%B8%80%E5%8D%8A%E3%80%82%E6%89%80%E4%BB%A5%20VLSM%20%E7%9A%84%E4%BB%B7%E5%80%BC%E4%B8%8D%E6%98%AF%E2%80%9C%E7%9C%81%E5%88%B0%E6%9E%81%E8%87%B4%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E5%88%AB%E8%AE%A9%20100%20%E5%8F%B0%E5%8D%A0%E6%8E%89%20254%20%E4%B8%AA%E3%80%81%E8%BF%98%E8%AE%A9%2010%20%E5%8F%B0%E9%82%A3%E6%AE%B5%E6%97%A0%E5%A4%84%E5%8F%AF%E5%8E%BB%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">100 台那一段（/25）实际占用了多少个地址（含网络地址与广播地址）？</div>
+  <pre class="ex-code"><code>echo $(( 1 &lt;&lt; 7 ))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>/25 的块大小是 128，不管里面放了 100 台还是 1 台，占用都是整块。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%2F31%20%E4%B8%80%E5%85%B1%202%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%8C%89%E2%80%9C%E5%87%8F%202%E2%80%9D%E7%9A%84%E8%A7%84%E5%88%99%E5%8F%AF%E7%94%A8%E6%95%B0%E6%AD%A3%E5%A5%BD%E6%98%AF%200%EF%BC%8C%E6%89%80%E4%BB%A5%E9%BB%98%E8%AE%A4%E4%B8%8D%E8%83%BD%E7%94%A8%E3%80%82RFC%203021%20%E7%BB%99%E7%82%B9%E5%AF%B9%E7%82%B9%E9%93%BE%E8%B7%AF%E5%BC%80%E4%BA%86%E5%8F%A3%E5%AD%90%EF%BC%9A%E4%B8%A4%E7%AB%AF%E7%9B%B4%E8%BF%9E%E3%80%81%E4%B8%8D%E5%AD%98%E5%9C%A8%E5%B9%BF%E6%92%AD%E9%9C%80%E6%B1%82%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%9C%B0%E5%9D%80%E9%83%BD%E8%83%BD%E5%88%86%E9%85%8D%E7%BB%99%E6%8E%A5%E5%8F%A3%EF%BC%8C%E8%BF%99%E8%AE%A9%E8%BF%90%E8%90%A5%E5%95%86%E5%92%8C%E6%B1%87%E8%81%9A%E9%93%BE%E8%B7%AF%E7%9C%81%E6%8E%89%E4%B8%80%E5%8D%8A%E5%9C%B0%E5%9D%80%E3%80%82%E4%BD%86%E5%AE%83%E5%8F%AA%E9%80%82%E7%94%A8%E4%BA%8E%E7%82%B9%E5%AF%B9%E7%82%B9%E5%9C%BA%E6%99%AF%EF%BC%9B%E6%8E%A5%E4%BA%A4%E6%8D%A2%E6%9C%BA%E3%80%81%E6%8E%A5%E5%A4%9A%E5%8F%B0%E8%AE%BE%E5%A4%87%E6%97%B6%E5%BF%85%E9%A1%BB%E7%94%A8%20%2F30%20%E6%88%96%E6%9B%B4%E9%95%BF%EF%BC%8C%E5%90%A6%E5%88%99%E5%9C%B0%E5%9D%80%E4%B8%8D%E5%A4%9F%E5%88%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">/31 这个前缀在什么场景下才用得上？</div>
+  <pre class="ex-code"><code># /31 共 2 个地址</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E7%A7%8D%E9%93%BE%E8%B7%AF%E4%B8%A4%E7%AB%AF%E7%9B%B4%E6%8E%A5%E7%9B%B8%E8%BF%9E%EF%BC%8C%E6%B2%A1%E6%9C%89%E2%80%9C%E5%B9%BF%E6%92%AD%E7%BB%99%E5%85%A8%E6%AE%B5%E2%80%9D%E7%9A%84%E9%9C%80%E6%B1%82%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%A4%E4%B8%AA%E5%9C%B0%E5%9D%80%E9%83%BD%E8%83%BD%E7%94%A8%EF%BC%8C%E6%AD%A3%E5%A5%BD%E7%9C%81%E4%B8%8B%E4%B8%80%E5%8D%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>两台路由器直连的点对点链路（RFC 3021，两个地址都能当主机用）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%2F31%20%E5%8F%AA%E6%9C%89%202%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%8E%A5%E4%B8%80%E5%8F%B0%E9%83%BD%E4%B8%8D%E5%A4%9F%EF%BC%8C%E6%9B%B4%E5%88%AB%E8%AF%B4%2030%20%E5%8F%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>交换机下面接 30 台电脑</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20%2F32%EF%BC%88%E5%8D%95%E4%B8%AA%E4%B8%BB%E6%9C%BA%E8%B7%AF%E7%94%B1%EF%BC%89%E7%9A%84%E7%94%A8%E9%80%94%EF%BC%8C%E5%8F%AA%E4%BB%A3%E8%A1%A8%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>只给一台服务器配地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%9C%B0%E5%9D%80%E6%B1%A0%E8%87%B3%E5%B0%91%E8%A6%81%E6%9C%89%E5%87%A0%E5%8D%81%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C%2F31%20%E5%8F%AA%E6%9C%89%202%20%E4%B8%AA%EF%BC%8C%E5%88%86%E5%AE%8C%E4%B8%A4%E5%8F%B0%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>无线 AP 给手机分地址的地址池</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22192.168.10.255%22%2C%22192.168.10.255%2F24%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20192.168.10.255%E3%80%82%E6%95%B4%E6%AE%B5%20%2F24%20%E7%9A%84%E5%8F%AF%E7%94%A8%E8%8C%83%E5%9B%B4%E6%98%AF%20.1%20%E5%88%B0%20.254%EF%BC%8C%E4%B8%A4%E7%AB%AF%E5%88%86%E5%88%AB%E6%98%AF%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E5%92%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E5%92%8C%E2%80%9C%E5%AD%90%E7%BD%91%E5%B9%BF%E6%92%AD%E2%80%9D%E7%9A%84%E5%8C%BA%E5%88%AB%EF%BC%9A%E5%A6%82%E6%9E%9C%E6%88%91%E4%BB%AC%E6%8A%8A%E8%BF%99%E6%AE%B5%E5%88%87%E6%88%90%20%2F26%EF%BC%8C%E9%82%A3%E4%B9%88%E6%AF%8F%E6%AE%B5%E9%83%BD%E6%9C%89%E8%87%AA%E5%B7%B1%E7%9A%84%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%EF%BC%88.63%E3%80%81.127%E3%80%81.191%E3%80%81.255%EF%BC%89%EF%BC%8C%E5%8F%91%E5%BE%80%20.255%20%E7%9A%84%E5%B9%BF%E6%92%AD%E5%8F%AA%E6%9C%89%E6%9C%80%E5%90%8E%E9%82%A3%E4%B8%80%E6%AE%B5%E8%83%BD%E6%94%B6%E5%88%B0%E3%80%82%E5%81%9A%E5%B9%BF%E6%92%AD%E7%B1%BB%E5%AE%9E%E9%AA%8C%EF%BC%88%E6%AF%94%E5%A6%82%20%60ping%20-b%60%EF%BC%89%E6%97%B6%EF%BC%8C%E5%B9%BF%E6%92%AD%E5%9C%B0%E5%9D%80%E4%B8%80%E5%AE%9A%E8%A6%81%E7%94%A8%E5%AF%B9%E5%BA%94%E5%AD%90%E7%BD%91%E7%9A%84%EF%BC%8C%E7%94%A8%E9%94%99%E6%AE%B5%E5%B0%B1%E6%B2%A1%E4%BA%BA%E5%BA%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">192.168.10.0/24 这一整段的广播地址是 ____。</div>
+  <pre class="ex-code"><code>printf '块大小 256，起点 .0\n'
+printf '192.168.10.0/24 的广播地址是 ____\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>广播 = 起点 + 块大小 − 1，块 256、起点 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="255.240.0.0" data-explain="%E8%BE%93%E5%87%BA%20255.240.0.0%E3%80%82%2F12%20%E6%98%AF%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%E9%87%8C%E5%94%AF%E4%B8%80%E4%B8%80%E4%B8%AA%E2%80%9C%E4%B8%8D%E6%98%AF%E6%95%B4%E5%AD%97%E8%8A%82%E5%AF%B9%E9%BD%90%E2%80%9D%E7%9A%84%E5%B8%B8%E7%94%A8%E6%AE%B5%EF%BC%9A%E5%AE%83%E8%A6%86%E7%9B%96%20172.16.0.0%20%E5%88%B0%20172.31.255.255%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AE%B5%E4%BB%8E%2011110000%20%E5%BC%80%E5%A7%8B%EF%BC%8C%E5%8F%AA%E8%83%BD%E5%8F%96%2016%E2%80%9331%20%E8%BF%99%2016%20%E4%B8%AA%E5%80%BC%EF%BC%8C%E6%89%80%E4%BB%A5%20172.32%20%E5%B7%B2%E7%BB%8F%E4%B8%8D%E6%98%AF%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%E4%BA%86%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BE%88%E5%A4%9A%E4%BA%BA%E4%BC%9A%E8%AE%B0%E6%88%90%20172.16%2F16%20%E2%80%94%E2%80%94%20%E9%82%A3%E6%98%AF%E6%8A%8A%20%2F12%20%E8%AE%B0%E6%88%90%E4%BA%86%20%2F16%EF%BC%8C%E8%8C%83%E5%9B%B4%E4%BC%9A%E7%BC%A9%E6%B0%B4%2016%20%E5%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">172.16.0.0/12 的掩码写成点分十进制是多少？</div>
+  <pre class="ex-code"><code>prefix=12
+size=$(( 1 &lt;&lt; (32 - prefix) ))
+mask=$(( 0xFFFFFFFF ^ (size - 1) ))
+echo &quot;$(( (mask&gt;&gt;24)&amp;255 )).$(( (mask&gt;&gt;16)&amp;255 )).$(( (mask&gt;&gt;8)&amp;255 )).$(( mask&amp;255 ))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>/12 = 8 + 4：第二个八位组前 4 位是 1（11110000 = 240），其余全 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E6%AE%B5%E7%A7%81%E6%9C%89%E5%9C%B0%E5%9D%80%EF%BC%9A10.0.0.0%2F8%E3%80%81172.16.0.0%2F12%E3%80%81192.168.0.0%2F16%E3%80%82%E5%AE%83%E4%BB%AC%E7%9A%84%E5%85%B1%E5%90%8C%E7%82%B9%E6%98%AF%E2%80%9C%E4%BB%BB%E4%BD%95%E4%BA%BA%E9%83%BD%E8%83%BD%E5%9C%A8%E8%87%AA%E5%B7%B1%E5%86%85%E7%BD%91%E7%94%A8%E3%80%81%E4%B8%8D%E7%94%A8%E7%94%B3%E8%AF%B7%E2%80%9D%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E4%B8%8A%E4%BA%92%E8%81%94%E7%BD%91%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%BB%8F%E8%BF%87%20NAT%20%E6%8D%A2%E6%88%90%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%82%E5%88%A4%E9%A2%98%E5%8F%AA%E8%AE%A4%E6%95%B0%E5%80%BC%E5%8C%BA%E9%97%B4%EF%BC%9A172.16%E2%80%93172.31%20%E6%98%AF%20%2F12%20%E7%9A%84%E7%9C%9F%E5%AE%9E%E8%8C%83%E5%9B%B4%EF%BC%88%E4%B8%8D%E6%98%AF%20172.16%2F16%EF%BC%89%EF%BC%8C192.168%20%E7%9A%84%E7%AC%AC%E4%B8%89%E6%AE%B5%E5%BF%85%E9%A1%BB%E6%AD%A3%E5%A5%BD%E6%98%AF%20168%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个地址是私有地址？</div>
+  <pre class="ex-code"><code># 私有段：10/8、172.16/12、192.168/16</code></pre>
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82172.16%2F12%20%E8%A6%86%E7%9B%96%20172.16%20%E5%88%B0%20172.31%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%9C%A8%E8%8C%83%E5%9B%B4%E5%86%85%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%9C%A8%E5%86%85%E7%BD%91%E8%87%AA%E7%94%B1%E4%BD%BF%E7%94%A8%E3%80%81%E5%87%BA%E5%85%AC%E7%BD%91%E9%9D%A0%20NAT%E3%80%82">
+        <span class="k">A</span>
+        <span>172.16.5.9</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82172.32%20%E5%B7%B2%E7%BB%8F%E8%B6%85%E5%87%BA%20172.16%2F12%EF%BC%88%E5%8F%AA%E5%88%B0%20172.31%EF%BC%89%EF%BC%8C%E5%AE%83%E6%98%AF%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">B</span>
+        <span>172.32.5.9</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%A7%81%E6%9C%89%E6%AE%B5%E6%98%AF%20192.168%2F16%EF%BC%8C%E7%AC%AC%E4%B8%89%E6%AE%B5%E5%BF%85%E9%A1%BB%E6%98%AF%20168%EF%BC%9B192.169%20%E5%B1%9E%E4%BA%8E%E5%85%AC%E7%BD%91%E3%80%82">
+        <span class="k">C</span>
+        <span>192.169.0.1</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%A7%81%E6%9C%89%E6%AE%B5%E6%98%AF%2010%2F8%EF%BC%8C%E5%8D%B3%2010.x.x.x%EF%BC%9B11.x%20%E6%98%AF%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">D</span>
+        <span>11.0.0.1</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22192.168.10.126%22%2C%22192.168.10.126%20%E7%BD%91%E5%85%B3%22%2C%22%E7%BD%91%E5%85%B3%22%5D" data-explain="%E7%AD%94%E6%A1%88%E6%98%AF%20192.168.10.126%EF%BC%88%E9%BB%98%E8%AE%A4%E7%BD%91%E5%85%B3%EF%BC%89%E3%80%82%E5%9B%A0%E4%B8%BA%20.130%20%E4%B8%8D%E5%9C%A8%20.64%2F26%20%E9%87%8C%EF%BC%8C%E6%9C%AC%E6%9C%BA%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%8F%91%E7%BB%99%E5%AE%83%EF%BC%8C%E5%8F%AA%E8%83%BD%E6%8A%8A%E5%B8%A7%E4%BA%A4%E7%BB%99%E7%BD%91%E5%85%B3%EF%BC%8C%E6%89%80%E4%BB%A5%20ARP%20%E9%97%AE%E7%9A%84%E6%98%AF%E7%BD%91%E5%85%B3%E7%9A%84%20MAC%E3%80%82tcpdump%20%E9%87%8C%E4%BC%9A%E7%9C%8B%E5%88%B0%20%60ARP%2C%20Request%20who-has%20192.168.10.126%20tell%20192.168.10.65%60%EF%BC%8C%E7%9B%AE%E7%9A%84%20MAC%20%E6%98%AF%E5%B9%BF%E6%92%AD%20%60ff%3Aff%3Aff%3Aff%3Aff%3Aff%60%EF%BC%8C%E7%BD%91%E5%85%B3%E5%9B%9E%E4%B8%80%E4%B8%AA%20%60ARP%2C%20Reply%20192.168.10.126%20is-at%20...%60%E3%80%82%E5%A6%82%E6%9E%9C%E6%8A%93%E5%88%B0%E7%9A%84%E8%AF%B7%E6%B1%82%E9%97%AE%E7%9A%84%E6%98%AF%20.130%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%8E%A9%E7%A0%81%E8%A2%AB%E8%AF%AF%E5%86%99%E6%88%90%20%2F24%20%E2%80%94%E2%80%94%20%E8%BF%99%E5%B0%B1%E6%98%AF%E7%94%A8%E6%8A%93%E5%8C%85%E9%AA%8C%E8%AF%81%E5%AD%90%E7%BD%91%E9%85%8D%E7%BD%AE%E7%9A%84%E6%A0%87%E5%87%86%E6%89%8B%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从 192.168.10.65/26 ping 192.168.10.130（本机网关 192.168.10.126），tcpdump 里第一条 ARP 请求问的是谁的 MAC？</div>
+  <pre class="ex-code"><code>printf '本机 .65/26 覆盖 64-127，目标 .130 在 128-191\n'
+printf '第一条 ARP 请求问的是 ____ 的 MAC\n'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>跨子网时，本机 ARP 的是默认网关，不是最终目标。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AD%90%E7%BD%91%E6%95%B0%20%3D%202%5E(%E6%96%B0%E5%89%8D%E7%BC%80%20%E2%88%92%20%E5%8E%9F%E5%89%8D%E7%BC%80)%20%3D%202%5E4%20%3D%2016%EF%BC%8C%E6%AF%8F%E6%AE%B5%2016%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C16%20%C3%97%2016%20%3D%20256%20%E6%AD%A3%E5%A5%BD%E9%93%BA%E6%BB%A1%20%2F24%E3%80%82%E8%BF%99%E4%B8%AA%E5%AE%B9%E9%87%8F%E5%92%8C%20VLSM%20%E4%B9%9F%E8%87%AA%E6%B4%BD%EF%BC%9A%E6%9C%AC%E8%AF%BE%E7%9A%84%E5%9B%9B%E6%AE%B5%E7%94%A8%E4%BA%86%20240%E3%80%81%E5%89%A9%2016%EF%BC%8C%E9%82%A3%2016%20%E4%B8%AA%E6%81%B0%E5%A5%BD%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%20%2F28%E3%80%82%E7%AE%97%E8%BF%99%E7%B1%BB%E9%A2%98%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E5%8F%AF%E4%BB%A5%E4%BA%92%E9%AA%8C%EF%BC%9A%E5%85%88%E7%AE%97%E5%AD%90%E7%BD%91%E6%95%B0%E5%86%8D%E7%9C%8B%E6%AF%8F%E6%AE%B5%E5%A4%9F%E4%B8%8D%E5%A4%9F%E7%94%A8%EF%BC%8816%20%E6%AE%B5%20%C3%97%2014%20%E5%8F%B0%E5%8F%AF%E7%94%A8%20%3D%20224%20%E5%8F%B0%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E5%85%88%E7%AE%97%E5%9C%B0%E5%9D%80%E6%80%BB%E9%87%8F%EF%BC%88256%20%C3%B7%2016%20%3D%2016%20%E6%AE%B5%EF%BC%89%EF%BC%8C%E4%B8%A4%E8%BE%B9%E5%AF%B9%E5%BE%97%E4%B8%8A%E6%89%8D%E8%AF%B4%E6%98%8E%E6%B2%A1%E6%9C%89%E7%AE%97%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个 192.168.10.0/24 最多能切出多少个 /28 子网？</div>
+  <pre class="ex-code"><code># 前缀差 28 − 24 = 4</code></pre>
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%824%20%E6%98%AF%202%5E2%EF%BC%8C%E5%AF%B9%E5%BA%94%20%2F24%20%E5%88%87%20%2F26%20%E7%9A%84%E6%83%85%E5%86%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>4 个</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%828%20%E6%98%AF%202%5E3%EF%BC%8C%E5%AF%B9%E5%BA%94%20%2F27%E3%80%82">
+        <span class="k">B</span>
+        <span>8 个</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%822%5E(28%E2%88%9224)%20%3D%2016%EF%BC%8C%E6%AF%8F%E4%B8%AA%20%2F28%20%E6%9C%89%2016%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8C16%20%C3%97%2016%20%3D%20256%EF%BC%8C%E5%88%9A%E5%A5%BD%E5%A1%AB%E6%BB%A1%E6%95%B4%E6%AE%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>16 个</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%8264%20%E6%98%AF%202%5E6%EF%BC%8C%E5%AF%B9%E5%BA%94%20%2F30%EF%BC%88%E6%AF%8F%E4%B8%AA%20%2F30%20%E5%8F%AA%E6%9C%89%204%20%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%89%E3%80%82">
+        <span class="k">D</span>
+        <span>64 个</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%60%24%7Ba%25.*%7D%60%20%E5%8F%AA%E6%98%AF%E7%A0%8D%E6%8E%89%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%8E%A9%E7%A0%81%E5%86%99%E6%AD%BB%E6%88%90%20%2F24%EF%BC%9B%2F26%20%E6%8A%8A%E8%BF%99%E6%AE%B5%E5%8F%88%E5%88%87%E6%88%90%E4%BA%86%204%20%E6%AE%B5%EF%BC%8C65%20%E5%92%8C%20130%20%E5%88%86%E5%88%AB%E8%90%BD%E5%9C%A8%20.64%20%E5%92%8C%20.128%20%E4%B8%A4%E6%AE%B5%E9%87%8C%E3%80%82%E5%8F%AA%E6%AF%94%E5%89%8D%E4%B8%89%E6%AE%B5%EF%BC%8C%E6%9C%AC%E8%B4%A8%E4%B8%8A%E6%98%AF%E9%BB%98%E8%AE%A4%E2%80%9C%E6%8E%A9%E7%A0%81%E6%98%AF%20%2F24%E2%80%9D%E3%80%82%E5%8F%AF%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E9%85%8D%E7%9A%84%E6%98%AF%20%2F26%EF%BC%9A65%20%E4%B8%8E%E6%8E%A9%E7%A0%81%E7%9B%B8%E4%B8%8E%E5%BE%97%20.64%EF%BC%8C130%20%E5%BE%97%20.128%EF%BC%8C%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E4%B8%8D%E5%90%8C%E5%B0%B1%E6%98%AF%E4%B8%8D%E5%90%8C%E5%AD%90%E7%BD%91%EF%BC%8C%E8%B7%A8%E5%AD%90%E7%BD%91%E5%BF%85%E9%A1%BB%E7%BB%8F%E7%BD%91%E5%85%B3%E3%80%82%E7%9C%9F%E5%AE%9E%E7%9A%84%E5%8D%B1%E5%AE%B3%E6%98%AF%E9%85%8D%E7%BD%AE%E7%B1%BB%E9%94%99%E8%AF%AF%EF%BC%9A%E4%BB%A5%E4%B8%BA%E5%90%8C%E5%AD%90%E7%BD%91%E5%B0%B1%E4%B8%8D%E9%85%8D%E7%BD%91%E5%85%B3%E3%80%81%E6%88%96%E8%80%85%E5%9C%A8%E9%98%B2%E7%81%AB%E5%A2%99%E4%B8%8A%E6%8C%89%E2%80%9C%E5%90%8C%E7%BD%91%E6%AE%B5%E2%80%9D%E6%94%BE%E8%A1%8C%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%8C%85%E6%A0%B9%E6%9C%AC%E5%88%B0%E4%B8%8D%E4%BA%86%E5%AF%B9%E7%AB%AF%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E5%90%84%E8%87%AA%E4%B8%8E%E6%8E%A9%E7%A0%81%E7%9B%B8%E4%B8%8E%EF%BC%8C%E5%86%8D%E6%AF%94%E7%BD%91%E7%BB%9C%E5%9C%B0%E5%9D%80%E2%80%9D%EF%BC%8C%E6%8E%A9%E7%A0%81%E4%B8%80%E5%8F%98%E7%BB%93%E8%AE%BA%E5%B0%B1%E5%8F%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想判断两台机器是否在同一子网，结果对 192.168.10.65 和 192.168.10.130（都是 /26）判成了“同子网”。错在哪？</div>
+  <pre class="ex-code"><code>a=192.168.10.65
+b=192.168.10.130
+if [ &quot;${a%.*}&quot; = &quot;${b%.*}&quot; ]; then
+  echo &quot;同子网&quot;
+else
+  echo &quot;不同子网&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>a=192.168.10.65
+b=192.168.10.130
+prefix=26
+int() { local IFS=.; read -r w x y z &lt;&lt;&lt; &quot;$1&quot;; echo $(( (w&lt;&lt;24)|(x&lt;&lt;16)|(y&lt;&lt;8)|z )); }
+size=$(( 1 &lt;&lt; (32 - prefix) ))
+mask=$(( 0xFFFFFFFF ^ (size - 1) ))
+if [ $(( $(int &quot;$a&quot;) &amp; mask )) -eq $(( $(int &quot;$b&quot;) &amp; mask )) ]; then
+  echo &quot;同子网&quot;
+else
+  echo &quot;不同子网&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>把 192.168.10.0/24 用 VLSM 切成 100 / 50 / 25 / 10 四段，在真机上把四段都配出来，并用 ip / ip route get / arp / tcpdump / ping 证明四段对齐、无重叠、剩余空间真实存在</h2></div>
+  <p class="prose"><b>准备：</b>一台 Linux（虚拟机就够，Debian/Ubuntu/CentOS 都行），需要 root 权限（下面都用 sudo），装好 iproute2（`ip` 命令，基本系统自带）和 tcpdump（`sudo apt install tcpdump` 或 `sudo dnf install tcpdump`）。不用真的接四台交换机：用 dummy 类型网卡挂四个地址来验证规划与路由，再用 network namespace + veth 对做两组真实收发（同子网通、跨子网要网关）。所有命令只在你自己的实验机上跑，别在别人的网络里配地址或抓包。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>任务 1 先算后配：用第 4 节的脚本算出四段表，把每段的网络地址、前缀、掩码、可用范围、广播地址抄在纸上；确认 128+64+32+16 = 240，剩余 .240 到 .255 是 16 个地址</li><li>任务 2 建 dummy 网卡并挂四个地址（每段取第一台）：`sudo ip link add dummy0 type dummy`、`sudo ip link set dummy0 up`，再依次 `sudo ip addr add 192.168.10.1/25`、`.129/26`、`.193/27`、`.225/28`（都加在 dev dummy0 上）</li><li>任务 3 看内核自动生成的四条直连路由：`ip route show dev dummy0`，逐条对照任务 1 的表，确认前缀是 /25 /26 /27 /28 而不是清一色 /24</li><li>任务 4 验证边界与剩余空间：`ip route get 192.168.10.126`（应命中 .0/25）、`ip route get 192.168.10.190`（应命中 .128/26）、`ip route get 192.168.10.238`（应命中 .224/28）、`ip route get 192.168.10.240`（应报 Network is unreachable，因为剩余 /28 没配）</li><li>任务 5 真实收发（同子网）：建两个 netns 当两台主机，用一对 veth 直连：`sudo ip netns add s1`、`sudo ip netns add s2`、`sudo ip link add s1a type veth peer name s2a`，分别把 s1a 塞进 s1、s2a 塞进 s2，然后 s1 配 192.168.10.1/25、s2 配 192.168.10.2/25，两边 `ip link set ... up`；`sudo ip netns exec s1 ping -c 2 192.168.10.2` 应通，同时在另一个窗口跑 `sudo ip netns exec s1 tcpdump -n -e -i s1a arp` 抓 ARP</li><li>任务 6 真实收发（跨子网）：跨子网必须中间有路由器。再建 r1 当路由器（两条 veth：一侧 192.168.10.126/26 接 c1，另一侧 192.168.10.129/26 接 c2），c1 配 192.168.10.65/26、c2 配 192.168.10.130/26，r1 里开 `net.ipv4.ip_forward=1`；先不配网关，c1 ping c2 应报 Network is unreachable；再给 c1 配默认网关 via .126、c2 配 via .129，ping 应通，`ip neigh` 里出现的邻居是网关 .126 而不是 .130</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>`ip -4 -br addr show dev dummy0` 只列出四个 inet，且前缀分别是 /25、/26、/27、/28，地址是 .1、.129、.193、.225（每段第一台，不是网络地址）</span></li><li><input type="checkbox"><span>`ip route show dev dummy0` 出现 192.168.10.0/25、192.168.10.128/26、192.168.10.192/27、192.168.10.224/28 四条 proto kernel scope link，段与段无重叠、无空隙</span></li><li><input type="checkbox"><span>`ip route get 192.168.10.240` 返回 `Network is unreachable`，而 `ip route get 192.168.10.238` 命中 192.168.10.224/28 —— 证明剩余那 16 个地址确实空着</span></li><li><input type="checkbox"><span>`sudo ip netns exec s1 ping -c 2 192.168.10.2` 通（0% packet loss），`ip neigh show dev s1a` 里 192.168.10.2 是 REACHABLE 或 STALE、MAC 不是全 0；tcpdump 抓到的 ARP 目的 MAC 是 ff:ff:ff:ff:ff:ff，请求里问的是 192.168.10.2 本人</span></li><li><input type="checkbox"><span>跨子网那组：不配默认路由时 `ping 192.168.10.130` 直接报 Network is unreachable；配上默认网关（c1 via .126、c2 via .129）并打开 r1 的 ip_forward 后 ping 通，且 c1 的邻居表里是网关 192.168.10.126，不是目标 .130 —— 这就是“跨子网 ARP 的是网关”的实证</span></li><li><input type="checkbox"><span>手抄的四段表与脚本输出逐行一致：网络地址 0/128/192/224、广播 127/191/223/239、可用 126/62/30/14，合计占用 240</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 1 建 dummy 网卡，把四段的第一台地址挂上去（顺序就是从大到小）
+sudo ip link add dummy0 type dummy
+sudo ip link set dummy0 up
+sudo ip addr add 192.168.10.1/25   dev dummy0
+sudo ip addr add 192.168.10.129/26 dev dummy0
+sudo ip addr add 192.168.10.193/27 dev dummy0
+sudo ip addr add 192.168.10.225/28 dev dummy0
+
+# 2 看地址与自动生成的四条直连路由（关注前缀不是清一色 /24）
+ip -4 -br addr show dev dummy0
+ip route show dev dummy0
+
+# 3 用一条命令验证&quot;这个地址归哪一段&quot;
+ip route get 192.168.10.126
+ip route get 192.168.10.190
+ip route get 192.168.10.238
+ip route get 192.168.10.240
+
+# 4 同子网真实收发：两个 netns 用一对 veth 直连，192.168.10.1/25 与 .2/25
+sudo ip netns add s1
+sudo ip netns add s2
+sudo ip link add s1a type veth peer name s2a
+sudo ip link set s1a netns s1
+sudo ip link set s2a netns s2
+sudo ip netns exec s1 ip link set lo up
+sudo ip netns exec s2 ip link set lo up
+sudo ip netns exec s1 ip addr add 192.168.10.1/25 dev s1a
+sudo ip netns exec s1 ip link set s1a up
+sudo ip netns exec s2 ip addr add 192.168.10.2/25 dev s2a
+sudo ip netns exec s2 ip link set s2a up
+sudo ip netns exec s1 ping -c 2 192.168.10.2
+sudo ip netns exec s1 ip neigh show dev s1a
+
+# 5 抓 ARP 看它问的是谁（同子网问目标本身，跨子网问网关）
+# 另开一个窗口先跑下面这条，再回上面的窗口重跑 ping
+sudo ip netns exec s1 tcpdump -n -e -i s1a arp
+
+# 6 跨子网：c1 192.168.10.65/26 -- 路由器 r1 (.126/26 | .129/26) -- c2 192.168.10.130/26
+sudo ip netns add r1
+sudo ip netns add c1
+sudo ip netns add c2
+sudo ip netns exec r1 ip link set lo up
+sudo ip link add c1a type veth peer name r1a
+sudo ip link add c2a type veth peer name r1b
+sudo ip link set c1a netns c1
+sudo ip link set r1a netns r1
+sudo ip link set c2a netns c2
+sudo ip link set r1b netns r1
+sudo ip netns exec c1 ip addr add 192.168.10.65/26  dev c1a
+sudo ip netns exec c1 ip link set c1a up
+sudo ip netns exec c2 ip addr add 192.168.10.130/26 dev c2a
+sudo ip netns exec c2 ip link set c2a up
+sudo ip netns exec r1 ip addr add 192.168.10.126/26 dev r1a
+sudo ip netns exec r1 ip link set r1a up
+sudo ip netns exec r1 ip addr add 192.168.10.129/26 dev r1b
+sudo ip netns exec r1 ip link set r1b up
+sudo ip netns exec r1 sysctl -w net.ipv4.ip_forward=1
+sudo ip netns exec c1 ping -c 2 192.168.10.130     # 还没有默认路由，应当 Network is unreachable
+sudo ip netns exec c1 ip route add default via 192.168.10.126
+sudo ip netns exec c2 ip route add default via 192.168.10.129
+sudo ip netns exec c1 ping -c 2 192.168.10.130
+sudo ip netns exec c1 ip neigh show dev c1a        # 邻居是网关 .126，不是 .130
+
+# 7 收工清理：删 netns 会连带删掉里面的 veth，不用逐个删
+sudo ip link del dummy0
+sudo ip netns del s1
+sudo ip netns del s2
+sudo ip netns del r1
+sudo ip netns del c1
+sudo ip netns del c2</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>对齐口诀：起点必须能被块大小整除（128 的块只能从 0/128/256 起，32 的块只能从 0/32/64… 起）。`ip addr add` 不校验对齐，配歪了也不报错，只能靠 `ip route` 看出真相。看到 `Network is unreachable` 就是没有路由覆盖它，先查前缀和地址；看到 `FAILED`/`INCOMPLETE` 是 ARP 没人应，先查对端在不在线、在不在同一子网。精简镜像里没有 `arp` 命令就用 `ip neigh`，完全等价。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>自动 VLSM 地址规划器 + 可直接粘进设计文档的表格</h2></div>
+  <p class="brief">写一个 `vlsm.sh`，输入父网段和一堆主机需求，输出对齐、无重叠、从大到小的 VLSM 规划表，并附带可直接执行的 `ip addr add` 命令清单和剩余空间统计。它要能替你完成本课 lab 的手算部分，也能直接贴进网络设计文档。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>参数：`./vlsm.sh &lt;网络/前缀&gt; &lt;主机数...&gt;`，例如 `./vlsm.sh 192.168.10.0/24 100 50 25 10`</li><li>校验：基地址必须是该前缀的网络地址；需求必须是正整数；总量不能超过父块容量，越界要报错并以非零码退出</li><li>分配：需求自动从大到小排序，每段求最小主机位、算块大小、起点对齐，输出网络地址/前缀/掩码/可用范围/广播/可用数</li><li>输出剩余空间：起始地址、地址个数，以及它够不够再切一个 /24 之类的最小块</li><li>输出 `ip addr add &lt;每段第一台&gt;/&lt;前缀&gt; dev eth0` 命令清单，可直接复制执行</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>第 1 步 骨架：抄 starter，先只做参数解析和 `toint`/`int2ip`，跑 `./vlsm.sh 192.168.10.0/24 100 50 25 10` 确认只打印参数不报错，再验证 `toint 192.168.10.0` = 3232238080、`int2ip 3232238080` 回到原地址</li><li>第 2 步 对齐校验：算父掩码，若 `start &amp; 父掩码 != start` 就报错退出（拿 `192.168.10.130/26` 试，必须报错）</li><li>第 3 步 排序与分配：用 `sort -rn` 把需求从大到小排；每个需求用 while 循环求最小主机位，块大小 `1 &lt;&lt; h`，起点不对齐就抬到下一个块边界</li><li>第 4 步 表格输出：用 `printf` 定列宽打印表头与每行，检查四段是 0/25、128/26、192/27、224/28，可用 126/62/30/14</li><li>第 5 步 命令清单与剩余空间：每段额外打印一条 `ip addr add`，末尾打印剩余起始地址与个数（应为 .240、16 个）</li><li>第 6 步 边界测试：`./vlsm.sh 192.168.10.0/24 200 200`（第二段放不下，应报错）、`./vlsm.sh 192.168.10.0/24 0`（非法需求，应报错）、`./vlsm.sh 10.0.0.0/8 500 300 100`（应正常给出 /23、/23、/25 之类的大块结果）</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# vlsm.sh &lt;网络/前缀&gt; &lt;主机数...&gt;
+# 例: ./vlsm.sh 192.168.10.0/24 100 50 25 10
+set -u
+
+base=${1:?用法: vlsm.sh 192.168.10.0/24 100 50 25 10}
+shift
+[ &quot;$#&quot; -gt 0 ] || { echo &quot;至少给一个主机需求&quot; &gt;&amp;2; exit 1; }
+
+toint() { local IFS=.; read -r a b c d &lt;&lt;&lt; &quot;$1&quot;; echo $(( (a&lt;&lt;24)|(b&lt;&lt;16)|(c&lt;&lt;8)|d )); }
+int2ip() { echo &quot;$(( ($1&gt;&gt;24)&amp;255 )).$(( ($1&gt;&gt;16)&amp;255 )).$(( ($1&gt;&gt;8)&amp;255 )).$(( $1&amp;255 ))&quot;; }
+
+IFS=/ read -r net prefix &lt;&lt;&lt; &quot;$base&quot;
+start=$(toint &quot;$net&quot;)
+psize=$(( 1 &lt;&lt; (32 - prefix) ))
+echo &quot;基地址 $net/$prefix 起点 $start 容量 $psize&quot;
+echo &quot;换算自检: $(int2ip &quot;$start&quot;)&quot;
+
+# TODO 1: 校验 start 是否对齐到 /prefix（start &amp; 父掩码 == start），否则报错退出
+# TODO 2: 需求从大到小排序
+# TODO 3: 每个需求求最小主机位 h、块大小 1&lt;&lt;h、起点对齐、算广播
+# TODO 4: printf 打印表头 + 每行（子网/可用/起/止/广播/掩码）
+# TODO 5: 每段打印 ip addr add 命令，末尾打印剩余空间
+
+echo &quot;TODO: 还没实现分配逻辑&quot;
+exit 0</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# vlsm.sh &lt;网络/前缀&gt; &lt;主机数...&gt;
+# 例: ./vlsm.sh 192.168.10.0/24 100 50 25 10
+set -u
+
+base=${1:?用法: vlsm.sh 192.168.10.0/24 100 50 25 10}
+shift
+[ &quot;$#&quot; -gt 0 ] || { echo &quot;至少给一个主机需求&quot; &gt;&amp;2; exit 1; }
+
+toint() { local IFS=.; read -r a b c d &lt;&lt;&lt; &quot;$1&quot;; echo $(( (a&lt;&lt;24)|(b&lt;&lt;16)|(c&lt;&lt;8)|d )); }
+int2ip() { echo &quot;$(( ($1&gt;&gt;24)&amp;255 )).$(( ($1&gt;&gt;16)&amp;255 )).$(( ($1&gt;&gt;8)&amp;255 )).$(( $1&amp;255 ))&quot;; }
+
+IFS=/ read -r net prefix &lt;&lt;&lt; &quot;$base&quot;
+
+# 参数校验
+[[ &quot;$prefix&quot; =~ ^[0-9]+$ ]] || { echo &quot;前缀不合法: $prefix&quot; &gt;&amp;2; exit 1; }
+[ &quot;$prefix&quot; -ge 8 ] &amp;&amp; [ &quot;$prefix&quot; -le 30 ] || { echo &quot;前缀只支持 8..30&quot; &gt;&amp;2; exit 1; }
+for h in &quot;$@&quot;; do
+  [[ &quot;$h&quot; =~ ^[0-9]+$ ]] &amp;&amp; [ &quot;$h&quot; -gt 0 ] || { echo &quot;主机数必须是正整数: $h&quot; &gt;&amp;2; exit 1; }
+done
+
+start=$(toint &quot;$net&quot;)
+psize=$(( 1 &lt;&lt; (32 - prefix) ))
+pmask=$(( 0xFFFFFFFF ^ (psize - 1) ))
+if [ $(( start &amp; pmask )) -ne &quot;$start&quot; ]; then
+  echo &quot;错误: $net 不是 /$prefix 的网络地址（应当对齐到块大小 $psize）&quot; &gt;&amp;2
+  exit 1
+fi
+end=$(( start + psize - 1 ))
+
+# 从大到小排序，大的块先占位，避免碎片
+needs=$(printf '%s\n' &quot;$@&quot; | sort -rn)
+
+printf '%-18s %-6s %-16s %-16s %-16s %s\n' &quot;子网&quot; &quot;可用&quot; &quot;起&quot; &quot;止&quot; &quot;广播&quot; &quot;掩码&quot;
+for h in $needs; do
+  m=0
+  while [ $(( (1 &lt;&lt; m) - 2 )) -lt &quot;$h&quot; ]; do m=$(( m + 1 )); done
+  size=$(( 1 &lt;&lt; m ))
+  # 起点必须对齐到自己的块大小
+  [ $(( start % size )) -ne 0 ] &amp;&amp; start=$(( (start / size + 1) * size ))
+  if [ $(( start + size - 1 )) -gt &quot;$end&quot; ]; then
+    echo &quot;错误: $h 台的 /$(( 32 - m )) 已超出父块剩余空间&quot; &gt;&amp;2
+    exit 2
+  fi
+  bc=$(( start + size - 1 ))
+  printf '%-18s %-6d %-16s %-16s %-16s 255.255.255.%d\n' \
+    &quot;$(int2ip &quot;$start&quot;)/$(( 32 - m ))&quot; &quot;$(( size - 2 ))&quot; \
+    &quot;$(int2ip $(( start + 1 )))&quot; &quot;$(int2ip $(( bc - 1 )))&quot; &quot;$(int2ip &quot;$bc&quot;)&quot; \
+    &quot;$(( 256 - size ))&quot;
+  printf '   -&gt; ip addr add %s/%d dev eth0\n' &quot;$(int2ip $(( start + 1 )))&quot; &quot;$(( 32 - m ))&quot;
+  start=$(( bc + 1 ))
+done
+
+left=$(( end - start + 1 ))
+if [ &quot;$left&quot; -gt 0 ]; then
+  echo &quot;剩余 $left 个地址，从 $(int2ip &quot;$start&quot;) 到 $(int2ip &quot;$end&quot;)&quot;
+else
+  echo &quot;剩余 0 个地址，父块刚好用满&quot;
+fi</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>`./vlsm.sh 192.168.10.0/24 100 50 25 10` 输出四行，子网依次 192.168.10.0/25、.128/26、.192/27、.224/28，可用数 126/62/30/14，剩余行显示 16 个地址、从 192.168.10.240 开始</span></li><li><input type="checkbox"><span>每段的“起”是网络地址 + 1、“止”是广播 − 1，相邻段的广播加 1 正好等于下一段的网络地址：无重叠、无空隙</span></li><li><input type="checkbox"><span>`./vlsm.sh 192.168.10.130/26 10` 以非零码退出并提示“不是 /26 的网络地址”；`./vlsm.sh 192.168.10.0/24 200 200` 也以非零码退出，不静默截断</span></li><li><input type="checkbox"><span>输出里的 `ip addr add .../25 dev eth0` 等四条命令可以直接粘到 lab 的 dummy0 上执行（把 eth0 换成 dummy0），`ip route` 随即出现四条对应的直连路由</span></li><li><input type="checkbox"><span>把需求换成 `60 20 8` 再跑一次，结果仍然对齐、无重叠，且剩余空间统计正确（父块 256 减掉实际占用）</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加 `--json` 开关，输出结构化结果（子网/前缀/起/止/广播/可用），方便别的脚本或 CMDB 消费</li><li>加“预留网关”开关：每段自动跳过第一个地址给网关（起从网络地址 + 2 开始），并在表格里标出网关列</li><li>支持从文件读需求表（`部门,主机数` 每行一条），输出带部门名的表格，并按部门名生成注释</li><li>支持 `/31`、`/32` 特例：需求为 2 且指定 `--p2p` 时输出 /31，避免浪费</li><li>把规划结果直接生成一份 Markdown 表格文件（`--md plan.md`），贴进设计文档不用再排版</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/network/index.html">← 网络目录</a>
+      <a class="btn btn-secondary" href="N03.html">← 第 3 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="N05.html">第 5 课：IPv6 基础：128 位地址、三种收件方式与自动配置 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>
