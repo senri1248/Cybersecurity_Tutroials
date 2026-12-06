@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>前端基础与同源策略 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能把一个登录表单的数据流一步步画出来：DOM 里取到什么、请求里带走了什么、浏览器按什么规则拦下跨源读取，以及为什么页面上的校验一个 curl 就能绕过去。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B03" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 3 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>前端基础与同源策略</h1>
+    <p class="tagline">学完你能把一个登录表单的数据流一步步画出来：DOM 里取到什么、请求里带走了什么、浏览器按什么规则拦下跨源读取，以及为什么页面上的校验一个 curl 就能绕过去。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：登录链路审查：把表单、请求、同源、CORS 与校验一次说清</span>
+      <span class="pill">本模块第 1、2 课（HTTP 请求与响应、Cookie 与会话），以及 Linux 模块里的 curl、grep、管道基础。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把一页 HTML 读成一棵 DOM 树，用标签名、#id、.class、[属性] 四类选择器指出某个节点</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清表单提交与 fetch 各把数据放在哪里、用什么编码，并写出一次真实的表单编码请求</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 scheme + 主机 + 端口 判断两个地址是否同源，说清同源策略挡的是「读」不是「发」</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>看懂 CORS 的 ACAO、Allow-Credentials 与 OPTIONS 预检，指出通配符加凭证这个典型错误配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清前端校验只是体验、安全边界在服务端，并用 curl 亲手绕过一次 required</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>DOM 与选择器：页面在浏览器里到底是棵树</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>s01-01-dom.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; login.html &lt;&lt;'HTML'
+&lt;form id=&quot;login&quot; action=&quot;/api/login&quot; method=&quot;post&quot;&gt;
+  &lt;input id=&quot;user&quot; class=&quot;field&quot; name=&quot;user&quot;&gt;
+  &lt;input id=&quot;pass&quot; class=&quot;field&quot; name=&quot;pass&quot; type=&quot;password&quot;&gt;
+  &lt;button type=&quot;submit&quot;&gt;登录&lt;/button&gt;
+&lt;/form&gt;
+HTML
+grep -c '&lt;input' login.html
+grep -o 'id=&quot;[a-z]*&quot;' login.html
+grep -o 'class=&quot;field&quot;' login.html | wc -l</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>2
+id=&quot;login&quot;
+id=&quot;user&quot;
+id=&quot;pass&quot;
+2</code></div>
+  </div></div>
+  
+  <p class="prose">浏览器收到 HTML 后并不是当文本念，而是先把它解析成一棵节点树，这棵树叫 DOM（Document Object Model，文档对象模型；一句人话：把一页 HTML 拆成一张家谱，每个标签是树上的一位成员，谁包在谁里面一目了然）。树根是 document，往下是 html，再往下是 head 与 body，表单、输入框、按钮都是这棵树上的节点。</p>
+    <p class="prose">页面里所有交互的第一步都是「在这棵树上找到某个节点」，然后读它的属性、改它的内容。找节点靠选择器（selector，一句人话：指认家谱成员的一套规则）。最常用的四类：标签名直接写 input；id 用 #user（id 全页唯一，所以 # 后面只该命中一个）；class 用 .field（class 可以让很多元素共用）；属性用 [name=&quot;user&quot;]（元素没有 id 时最实用的一种）。</p>
+    <p class="prose">这里有个后面会反复用到的分界：DOM 只活在浏览器里。用户在自己浏览器的控制台里改 DOM、删掉 required、把某个值改成 admin，服务器完全不知道，因为服务器只收到你发出去的那个请求，收不到你这棵树。想让服务端看到改动，唯一的办法是把值放进请求里发出去。</p>
+    <p class="prose">用 shell 也能看清一页的结构：curl 把 HTML 源码取回来，grep 数标签、挑属性，就能得到「这页有几个输入框、它们的 id 和 name 分别是什么」。python3 的 html.parser 还能按树的顺序走一遍。但要注意：这一步只是替你省眼睛，真正解析出 DOM 的是浏览器；也正因为 curl 不解析 DOM，它才会完全无视页面上的 required 这类提示。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DOM 是浏览器把 HTML 解析出来的节点树，服务器看不到它，只看到请求</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>四类常用选择器：标签名、#id、.class、[属性=&quot;值&quot;]，其中 id 全页唯一</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>curl 拿源码 + grep 挑属性可以核对表单结构，但它不执行页面里的任何检查</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E4%B8%A4%E4%B8%AA%20input%20%E5%90%84%E5%9C%A8%E4%B8%80%E8%A1%8C%E4%B8%8A%EF%BC%8C%E6%89%80%E4%BB%A5%20grep%20-c%20%E6%89%93%E5%8D%B0%202%EF%BC%8C%E7%AD%89%E4%BB%B7%E4%BA%8E%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%20document.querySelectorAll('input').length%E3%80%82%E5%A6%82%E6%9E%9C%E6%8A%8A%E4%B8%A4%E4%B8%AA%20input%20%E6%8C%A4%E5%9C%A8%E5%90%8C%E4%B8%80%E8%A1%8C%EF%BC%8Cgrep%20-c%20%E4%BC%9A%E6%89%93%E5%8D%B0%201%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%8F%AA%E6%95%B0%E8%A1%8C%E2%80%94%E2%80%94%E6%83%B3%E6%95%B0%E6%AC%A1%E6%95%B0%E5%B0%B1%E7%94%A8%20grep%20-o%20'%3Cinput'%20%7C%20wc%20-l%E3%80%82%E8%BF%99%E7%B1%BB%E5%B0%8F%E5%B7%AE%E5%88%AB%E5%9C%A8%E6%A0%B8%E5%AF%B9%E9%A1%B5%E9%9D%A2%E7%BB%93%E6%9E%84%E6%97%B6%E7%BB%8F%E5%B8%B8%E5%86%B3%E5%AE%9A%E7%BB%93%E8%AE%BA%E5%AF%B9%E4%B8%8D%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把一小段 HTML 里的输入框数出来。它会打印什么？</div>
+  <pre class="ex-code"><code>printf '&lt;form id=&quot;login&quot;&gt;\n  &lt;input name=&quot;user&quot;&gt;\n  &lt;input name=&quot;pass&quot;&gt;\n&lt;/form&gt;\n' | grep -c '&lt;input'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是匹配到几行，不是出现了几次。这里两个 input 各占一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E6%8B%A9%E5%99%A8%E7%9A%84%E5%89%8D%E7%BC%80%E5%B0%B1%E6%98%AF%E5%88%A4%E6%8D%AE%EF%BC%9A%23%20%E6%89%BE%20id%E3%80%81.%20%E6%89%BE%20class%E3%80%81%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E5%B8%A6%E6%89%BE%E6%A0%87%E7%AD%BE%E5%90%8D%E3%80%81%E6%96%B9%E6%8B%AC%E5%8F%B7%E9%87%8C%E5%86%99%E5%B1%9E%E6%80%A7%E3%80%82%E8%AE%A4%E5%87%86%E8%BF%99%E5%9B%9B%E4%B8%AA%EF%BC%8C%E9%A1%B5%E9%9D%A2%E9%87%8C%E6%83%B3%E6%89%BE%E5%93%AA%E4%B8%AA%E8%8A%82%E7%82%B9%E9%83%BD%E8%83%BD%E4%B8%80%E6%AC%A1%E8%AF%B4%E5%87%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">选择器 .field 选中的是哪些元素？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%8B%B1%E6%96%87%E5%8F%A5%E7%82%B9%E6%89%93%E5%A4%B4%E6%98%AF%20class%20%E9%80%89%E6%8B%A9%E5%99%A8%EF%BC%8C%E4%B8%80%E4%B8%AA%20class%20%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%BE%88%E5%A4%9A%E5%85%83%E7%B4%A0%E5%85%B1%E7%94%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E5%B8%B8%E5%B8%B8%E8%BF%94%E5%9B%9E%E4%B8%80%E7%BB%84%E3%80%82">
+        <span class="k">A</span>
+        <span>class 属性里含 field 这个值的元素</span>
+      </button><button class="opt" data-ok="0" data-why="id%20%E9%80%89%E6%8B%A9%E5%99%A8%E7%94%A8%E7%9A%84%E6%98%AF%E8%8B%B1%E6%96%87%E4%BA%95%E5%8F%B7%20%23%EF%BC%8C%E5%86%99%E6%88%90%20%23field%E3%80%82%E7%94%A8%20.%20%E5%8E%BB%E6%89%BE%20id%20%E4%BC%9A%E4%B8%80%E4%B8%AA%E9%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>id 等于 field 的那一个元素</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%87%E7%AD%BE%E5%90%8D%E9%80%89%E6%8B%A9%E5%99%A8%E4%B8%8D%E5%B8%A6%E4%BB%BB%E4%BD%95%E5%89%8D%E7%BC%80%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%86%99%20field%20%E6%89%8D%E6%98%AF%E6%89%BE%E6%A0%87%E7%AD%BE%EF%BC%9B%E8%80%8C%E4%B8%94%20field%20%E4%B8%8D%E6%98%AF%E6%A0%87%E5%87%86%20HTML%20%E6%A0%87%E7%AD%BE%E3%80%82">
+        <span class="k">C</span>
+        <span>标签名是 field 的元素</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%BE%20name%20%E8%A6%81%E7%94%A8%E5%B1%9E%E6%80%A7%E9%80%89%E6%8B%A9%E5%99%A8%EF%BC%8C%E5%86%99%E6%88%90%20%5Bname%3D%22field%22%5D%EF%BC%8C%E5%8F%A5%E7%82%B9%E4%B8%8D%E7%AE%A1%E5%B1%9E%E6%80%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>name 属性等于 field 的元素</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%23%22%2C%22%E8%8B%B1%E6%96%87%E4%BA%95%E5%8F%B7%22%2C%22%E4%BA%95%E5%8F%B7%22%2C%22sharp%22%2C%22hash%22%5D" data-explain="id%20%E9%80%89%E6%8B%A9%E5%99%A8%E7%9A%84%E5%89%8D%E7%BC%80%E6%98%AF%E8%8B%B1%E6%96%87%E4%BA%95%E5%8F%B7%20%23%EF%BC%8C%E6%89%80%E4%BB%A5%E5%86%99%20'%23user'%E3%80%82%E5%90%8C%E4%B8%80%E4%BB%BD%E9%A1%B5%E9%9D%A2%E4%B8%8A%20id%20%E5%BF%85%E9%A1%BB%E5%94%AF%E4%B8%80%EF%BC%8C%E5%9B%A0%E6%AD%A4%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%E6%9C%80%E5%A4%9A%E5%91%BD%E4%B8%AD%E4%B8%80%E4%B8%AA%E5%85%83%E7%B4%A0%EF%BC%9B%E8%BF%99%E4%B9%9F%E6%98%AF%E8%A1%A8%E5%8D%95%E9%87%8C%E7%BB%99%E5%85%B3%E9%94%AE%E6%8E%A7%E4%BB%B6%E9%85%8D%20id%20%E7%9A%84%E7%90%86%E7%94%B1%E2%80%94%E2%80%94%E6%8B%BF%E5%88%B0%E5%94%AF%E4%B8%80%E5%8F%A5%E6%9F%84%EF%BC%8C%E8%AF%BB%E5%86%99%E9%83%BD%E7%A8%B3%E3%80%82%E6%B3%A8%E6%84%8F%E7%AC%A6%E5%8F%B7%E5%BF%85%E9%A1%BB%E7%94%A8%E8%8B%B1%E6%96%87%E5%8D%8A%E8%A7%92%EF%BC%8C%E4%B8%AD%E6%96%87%E5%85%A8%E8%A7%92%E7%9A%84%EF%BC%83%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E4%BC%9A%E9%9D%99%E9%BB%98%E5%8C%B9%E9%85%8D%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按 id 取元素时，CSS 选择器里 id 前面要加的那个符号是什么？把符号填进引号前的位置。</div>
+  <pre class="ex-code"><code>document.querySelector('____user')   // 取出 id 为 user 的输入框</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>键盘上数字 3 上面那个符号，英文名叫 hash。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%9C%89%E9%97%AE%E9%A2%98%E7%9A%84%E7%89%88%E6%9C%AC%E5%9C%A8%E6%89%BE%20id%3D%22user%22%EF%BC%8C%E8%80%8C%E9%A1%B5%E9%9D%A2%E9%87%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E5%86%99%20id%EF%BC%8C%E6%89%80%E4%BB%A5%E8%AE%A1%E6%95%B0%E6%98%AF%200%EF%BC%8C%E7%9B%B8%E5%BD%93%E4%BA%8E%20querySelector%20%E8%BF%94%E5%9B%9E%20null%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%20.value%20%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%9B%E9%94%99%E3%80%82%E4%BF%AE%E6%B3%95%E6%9C%89%E4%B8%A4%E6%9D%A1%EF%BC%9A%E7%BB%99%E5%85%83%E7%B4%A0%E8%A1%A5%E4%B8%8A%20id%3D%22user%22%EF%BC%8C%E6%88%96%E8%80%85%E6%94%B9%E7%94%A8%E5%B1%9E%E6%80%A7%E9%80%89%E6%8B%A9%E5%99%A8%20%5Bname%3D%22user%22%5D%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E6%9B%B4%E6%8E%A8%E8%8D%90%E5%90%8E%E8%80%85%E6%8C%89%E7%8E%B0%E6%9C%89%E7%BB%93%E6%9E%84%E5%86%99%EF%BC%8C%E6%94%B9%20HTML%20%E5%8F%AF%E8%83%BD%E5%BD%B1%E5%93%8D%E5%88%AB%E5%A4%84%EF%BC%9B%E4%BD%86%E6%97%A0%E8%AE%BA%E5%93%AA%E6%9D%A1%EF%BC%8C%E5%88%A4%E6%8D%AE%E9%83%BD%E6%98%AF%E3%80%8C%E9%80%89%E6%8B%A9%E5%99%A8%E5%92%8C%E9%A1%B5%E9%9D%A2%E4%B8%8A%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%E7%9A%84%E5%B1%9E%E6%80%A7%E5%AF%B9%E9%BD%90%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">页面里的输入框只有 name，没有 id，而脚本用 #user 去取，拿到的是 null。请改成能取到元素的写法。</div>
+  <pre class="ex-code"><code># 有问题: 页面里只有 name, 没有 id, 用 #user 取不到
+cd /tmp/b03 || mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; login.html &lt;&lt;'HTML'
+&lt;input name=&quot;user&quot; class=&quot;field&quot;&gt;
+HTML
+grep -c 'id=&quot;user&quot;' login.html</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 选择器要和页面上真实存在的属性对齐
+cd /tmp/b03 || mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; login.html &lt;&lt;'HTML'
+&lt;input name=&quot;user&quot; class=&quot;field&quot;&gt;
+HTML
+grep -o 'name=&quot;user&quot;' login.html</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E5%8F%AA%E6%9C%89%E5%89%8D%E4%B8%A4%E8%A1%8C%E5%90%AB%E5%AE%8C%E6%95%B4%E7%9A%84%20class%3D%22field%22%EF%BC%8C%E7%AC%AC%E4%B8%89%E8%A1%8C%E6%98%AF%20class%3D%22other%22%EF%BC%8C%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%EF%BC%8C%E7%AD%89%E4%BB%B7%E4%BA%8E%20querySelectorAll('.field').length%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E8%83%BD%E9%AA%97%E8%BF%87%E4%BA%BA%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%20grep%20'field'%E2%80%94%E2%80%94%E5%AE%83%E4%BC%9A%E6%8A%8A%E4%BB%BB%E4%BD%95%E5%90%AB%20field%20%E5%AD%97%E6%A0%B7%E7%9A%84%E5%B1%9E%E6%80%A7%E9%83%BD%E7%AE%97%E4%B8%8A%EF%BC%8C%E5%88%A4%E6%96%AD%E5%85%83%E7%B4%A0%E7%B1%BB%E5%9E%8B%E6%97%B6%E8%A6%81%E6%8A%8A%E7%AD%89%E5%8F%B7%E5%92%8C%E5%BC%95%E5%8F%B7%E4%B8%80%E8%B5%B7%E5%86%99%E8%BF%9B%E6%A8%A1%E5%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段同时存在两个 class 为 field 的 div 和一个别的 class。用 grep 数 class 为 field 的元素，会打印什么？</div>
+  <pre class="ex-code"><code>printf '&lt;div class=&quot;field&quot;&gt;a&lt;/div&gt;\n&lt;div class=&quot;field&quot;&gt;b&lt;/div&gt;\n&lt;div class=&quot;other&quot;&gt;c&lt;/div&gt;\n' | grep -c 'class=&quot;field&quot;'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两行的 class 是 field，第三行是 other，模式里写的是整段 class=&quot;field&quot;。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E8%BE%B9%E7%95%8C%E6%98%AF%E6%95%B4%E8%AF%BE%E7%9A%84%E5%9C%B0%E5%9F%BA%EF%BC%9ADOM%20%E5%BD%92%E6%B5%8F%E8%A7%88%E5%99%A8%EF%BC%8C%E8%AF%B7%E6%B1%82%E5%BD%92%E7%BD%91%E7%BB%9C%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E4%BF%A1%E8%AF%B7%E6%B1%82%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E9%A1%B5%E9%9D%A2%E4%B8%8A%E6%98%BE%E7%A4%BA%E7%9A%84%E6%98%AF%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E3%80%8D%E4%B8%8D%E4%BB%A3%E8%A1%A8%E3%80%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%A4%E4%B8%BA%E4%BD%A0%E6%98%AF%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E3%80%8D%EF%BC%8C%E5%8F%8D%E8%BF%87%E6%9D%A5%E4%B9%9F%E4%B8%80%E6%A0%B7%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%AD%A3%E6%98%AF%E4%B8%8B%E4%B8%80%E8%AF%BE%E4%B9%8B%E5%90%8E%E6%89%80%E6%9C%89%E8%B6%8A%E6%9D%83%E9%97%AE%E9%A2%98%E7%9A%84%E8%B5%B7%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户在自己浏览器的控制台里把 &lt;input id=&quot;user&quot;&gt; 的值改成了 admin，服务端会知道吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%8A%A8%E5%8F%91%E7%94%9F%E3%80%82%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E5%9C%A8%E4%BD%A0%E5%8F%91%E5%87%BA%E8%AF%B7%E6%B1%82%E6%97%B6%E6%89%8D%E6%8A%8A%E5%86%85%E5%AE%B9%E9%80%81%E5%87%BA%E5%8E%BB%EF%BC%8CDOM%20%E6%9C%AC%E8%BA%AB%E4%B8%8D%E4%BA%A7%E7%94%9F%E4%BB%BB%E4%BD%95%E7%BD%91%E7%BB%9C%E6%B5%81%E9%87%8F%E3%80%82">
+        <span class="k">A</span>
+        <span>会，浏览器会把 DOM 的改动自动同步给服务器</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%89%8B%E9%87%8C%E5%8F%AA%E6%9C%89%20HTTP%20%E8%AF%B7%E6%B1%82%EF%BC%8CDOM%20%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%AC%E5%9C%B0%E7%9A%84%E8%A1%A8%E7%A4%BA%EF%BC%8C%E4%B8%A4%E8%80%85%E4%B9%8B%E9%97%B4%E5%94%AF%E4%B8%80%E7%9A%84%E9%80%9A%E9%81%93%E6%98%AF%E4%BD%A0%E4%B8%BB%E5%8A%A8%E5%8F%91%E5%87%BA%E7%9A%84%E8%AF%B7%E6%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>不会；只有把值放进请求（表单提交或 fetch）时，服务端才看得到</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%B7%E6%B1%82%E9%87%8C%E4%B8%8D%E4%BC%9A%E8%87%AA%E5%8A%A8%E5%B8%A6%20id%E3%80%82%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%B8%A6%E7%9A%84%E6%98%AF%20Cookie%EF%BC%8Cid%20%E5%8F%AA%E6%98%AF%E9%A1%B5%E9%9D%A2%E5%86%85%E9%83%A8%E5%AE%9A%E4%BD%8D%E7%94%A8%E7%9A%84%E5%B1%9E%E6%80%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>会，因为 id 会随每个请求自动发送过去</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E7%A7%8D%E6%96%B9%E6%B3%95%E9%83%BD%E4%B8%80%E6%A0%B7%EF%BC%9A%E6%B2%A1%E8%A2%AB%E6%94%BE%E8%BF%9B%E8%AF%B7%E6%B1%82%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%80%E5%BE%8B%E6%94%B6%E4%B8%8D%E5%88%B0%E3%80%82%E6%96%B9%E6%B3%95%E5%8F%AA%E5%86%B3%E5%AE%9A%E6%94%BE%20URL%20%E8%BF%98%E6%98%AF%E6%94%BE%E8%AF%B7%E6%B1%82%E4%BD%93%E3%80%82">
+        <span class="k">D</span>
+        <span>取决于用的是 GET 还是 POST</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>表单提交与 fetch：数据是怎么从输入框走到服务端的</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>s02-01-form-vs-json.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; echo.py &lt;&lt;'PY'
+import http.server, json
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length', '0'))
+        body = self.rfile.read(n).decode('utf-8', 'replace')
+        out = json.dumps({'ct': self.headers.get('Content-Type'), 'body': body})
+        b = out.encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+    def log_message(self, *a):
+        pass
+http.server.HTTPServer(('127.0.0.1', 8021), H).serve_forever()
+PY
+python3 echo.py &gt;/dev/null 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+curl -s -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data 'user=alice&amp;pass=a123' http://127.0.0.1:8021/api/login
+echo
+curl -s -X POST -H 'Content-Type: application/json' --data '{&quot;user&quot;:&quot;alice&quot;}' http://127.0.0.1:8021/api/login
+echo
+kill $SRV</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>{&quot;ct&quot;: &quot;application/x-www-form-urlencoded&quot;, &quot;body&quot;: &quot;user=alice&amp;pass=a123&quot;}
+{&quot;ct&quot;: &quot;application/json&quot;, &quot;body&quot;: &quot;{\&quot;user\&quot;:\&quot;alice\&quot;}&quot;}</code></div>
+  </div></div>
+  
+  <p class="prose">表单是浏览器自带的一种发请求方式，不写一行 JavaScript 也能用。用户点提交时浏览器做四件事：把每个带 name 的控件的当前值读出来；按 名字=值 的格式用英文 &amp; 拼成一串；按 form 的 method 决定放地址栏还是放请求体；按 enctype 决定编码方式。</p>
+    <p class="prose">method 的两个常用值决定了数据在哪。GET 把键值对拼到 URL 后面变成查询字符串，于是它会出现在地址栏、浏览历史、服务器访问日志和别人转发出去的链接里；POST 把键值对放进请求体，地址栏干净，但内容照样能被看到、被改，只是没写在地址上。敏感数据不该进 URL，原因就在这里。</p>
+    <p class="prose">默认编码方式叫 application/x-www-form-urlencoded，键值对按 URL 编码规则转义：空格变 +，&amp; 变 %26，中文变 %E4%B8%AD 这种形式。这样值里带 &amp; 就不会把字段拆坏。要上传文件必须把 enctype 改成 multipart/form-data，默认那种编码装不下二进制。</p>
+    <p class="prose">fetch 是 JavaScript 里发请求的函数。它不像表单那样替你收拾东西：body 要自己拼，Content-Type 要自己写，Cookie 默认只在同源请求里带（credentials 默认 same-origin），跨源想带必须显式写 credentials: 'include'，而且被请求的服务器还得点头（下一节讲）。表单和 fetch 最后都会变成同一个东西：一个带方法、带头、带体的 HTTP 请求。</p>
+    <p class="prose">还有一个高频坑：提交时用的键是 name 属性的值，不是 id。控件只写了 id 没写 name，页面上看得见、能输入，请求里却完全没有它。排错时先 grep 一下 name=，比盯着页面看快得多。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>表单提交的本质：把带 name 的控件拼成 name=value&amp;...，再按 method 决定放 URL 还是放请求体</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认编码 application/x-www-form-urlencoded 会把 &amp; 转成 %26、空格转成 +；传文件必须用 multipart/form-data</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>fetch 不替你收拾请求：body、Content-Type、跨源带 Cookie 的 credentials 都要显式写；提交的键永远是 name</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="user%3Dalice%26pass%3Da%2526b" data-explain="%E7%BB%93%E6%9E%9C%E6%98%AF%20user%3Dalice%26pass%3Da%2526b%E3%80%82%E5%80%BC%E9%87%8C%E7%9A%84%20%26%20%E8%A2%AB%E8%BD%AC%E4%B9%89%E6%88%90%20%2526%EF%BC%8C%E5%90%A6%E5%88%99%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%89%20%26%20%E5%88%87%E5%BC%80%E6%97%B6%E4%BC%9A%E5%88%87%E5%87%BA%E7%AC%AC%E4%B8%89%E4%B8%AA%E5%AD%97%E6%AE%B5%20b%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20x-www-form-urlencoded%20%E7%9A%84%E7%94%A8%E9%80%94%EF%BC%9A%E8%AE%A9%E5%80%BC%E9%87%8C%E7%9A%84%E5%88%86%E9%9A%94%E7%AC%A6%E4%B8%8D%E5%86%8D%E6%98%AF%E5%88%86%E9%9A%94%E7%AC%A6%E3%80%82%E7%A9%BA%E6%A0%BC%E4%BC%9A%E8%A2%AB%E8%BD%AC%E6%88%90%20%2B%EF%BC%8C%E4%B8%AD%E6%96%87%E4%BC%9A%E5%8F%98%E6%88%90%20%25XX%20%E5%BD%A2%E5%BC%8F%EF%BC%8C%E5%8E%9F%E7%90%86%E7%9B%B8%E5%90%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面用 Python 标准库把两个字段编码成表单格式。它会打印什么？</div>
+  <pre class="ex-code"><code>python3 -c &quot;import urllib.parse as u; print(u.urlencode({'user': 'alice', 'pass': 'a&amp;b'}))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>urlencode 会把值里的 &amp; 当成需要转义的字符，转成 %26，这样它就不会被误认为字段分隔符。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%80%E6%9D%A1%EF%BC%9Aname%20%E6%98%AF%E6%8F%90%E4%BA%A4%E6%97%B6%E7%9A%84%E9%94%AE%EF%BC%8Cid%20%E6%98%AF%E9%A1%B5%E9%9D%A2%E9%87%8C%E7%9A%84%E5%AE%9A%E4%BD%8D%E7%AC%A6%E3%80%82%E4%B8%A4%E8%80%85%E5%8F%AF%E4%BB%A5%E5%90%8C%E5%90%8D%E4%B9%9F%E5%8F%AF%E4%BB%A5%E4%B8%8D%E5%90%8C%E5%90%8D%EF%BC%8C%E4%BD%86%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E8%AE%A4%20name%E3%80%82%E5%86%99%E5%89%8D%E7%AB%AF%E6%97%B6%E6%8A%8A%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%B1%9E%E6%80%A7%E9%83%BD%E5%86%99%E4%B8%8A%E6%98%AF%E5%A5%BD%E4%B9%A0%E6%83%AF%EF%BC%9Aid%20%E7%BB%99%E8%84%9A%E6%9C%AC%E7%94%A8%EF%BC%8Cname%20%E7%BB%99%E8%AF%B7%E6%B1%82%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表单里写 &lt;input id=&quot;user&quot; name=&quot;login_name&quot;&gt;，提交时请求里的键是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8F%90%E4%BA%A4%E7%94%A8%E7%9A%84%E9%94%AE%E5%8F%96%E8%87%AA%20name%20%E5%B1%9E%E6%80%A7%EF%BC%8C%E5%92%8C%20id%20%E6%97%A0%E5%85%B3%E3%80%82%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%89%20name%20%E5%8F%96%E4%B8%8D%E5%88%B0%E5%80%BC%EF%BC%8C%E9%80%9A%E5%B8%B8%E6%98%AF%E5%89%8D%E7%AB%AF%20name%20%E5%86%99%E9%94%99%E6%88%96%E6%B2%A1%E5%86%99%E3%80%82">
+        <span class="k">A</span>
+        <span>login_name</span>
+      </button><button class="opt" data-ok="0" data-why="user%20%E6%98%AF%20id%20%E7%9A%84%E5%80%BC%EF%BC%8Cid%20%E5%8F%AA%E7%94%A8%E4%BA%8E%E9%A1%B5%E9%9D%A2%E5%86%85%E5%AE%9A%E4%BD%8D%EF%BC%88%E6%AF%94%E5%A6%82%20%23user%EF%BC%89%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E8%AF%B7%E6%B1%82%E9%87%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>user</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%87%E7%AD%BE%E5%90%8D%E4%B8%8D%E4%BC%9A%E5%BD%93%E9%94%AE%E7%94%A8%E3%80%82%E4%B8%80%E4%B8%AA%E8%A1%A8%E5%8D%95%E9%87%8C%E6%9C%89%E5%A4%9A%E4%B8%AA%20input%EF%BC%8C%E9%9D%A0%E6%A0%87%E7%AD%BE%E5%90%8D%E5%8C%BA%E5%88%86%E4%B8%8D%E5%87%BA%E8%B0%81%E6%98%AF%E8%B0%81%E3%80%82">
+        <span class="k">C</span>
+        <span>input</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E4%BC%9A%E6%9B%BF%E6%8E%A7%E4%BB%B6%E7%BC%96%E5%90%8D%E5%AD%97%E3%80%82%E6%B2%A1%E6%9C%89%20name%20%E7%9A%84%E6%8E%A7%E4%BB%B6%E7%9B%B4%E6%8E%A5%E4%B8%8D%E6%8F%90%E4%BA%A4%EF%BC%8C%E4%B8%8D%E4%BC%9A%E9%80%80%E5%8C%96%E6%88%90%E5%BA%8F%E5%8F%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>按控件在页面里的顺序，叫 field1、field2 这样的名字</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22application%2Fx-www-form-urlencoded%22%2C%22x-www-form-urlencoded%22%5D" data-explain="%E9%BB%98%E8%AE%A4%E5%80%BC%E6%98%AF%20application%2Fx-www-form-urlencoded%E3%80%82%E8%A6%81%E4%BC%A0%E6%96%87%E4%BB%B6%E6%97%B6%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E5%86%99%20enctype%3D%22multipart%2Fform-data%22%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E6%8A%8A%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%E5%BD%93%E6%99%AE%E9%80%9A%E6%96%87%E6%9C%AC%E7%BC%96%E7%A0%81%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%A7%A3%E5%87%BA%E6%9D%A5%E6%98%AF%E5%9D%8F%E6%95%B0%E6%8D%AE%E3%80%82%E6%8E%92%E9%94%99%E6%97%B6%E5%85%88%E7%9C%8B%E8%AF%B7%E6%B1%82%E5%A4%B4%E9%87%8C%E7%9A%84%20Content-Type%EF%BC%8C%E5%86%8D%E7%9C%8B%E4%BD%93%E9%87%8C%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%EF%BC%8C%E8%BF%99%E6%AF%94%E7%8C%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BB%A3%E7%A0%81%E5%BF%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">浏览器表单默认用哪种编码把键值对放进请求体？补全这个 Content-Type 的值。</div>
+  <pre class="ex-code"><code>Content-Type: ____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个词用斜杠和连字符连起来，意思是「应用 / 按 URL 编码的表单」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%26%20%E6%8A%8A%E8%BF%99%E4%B8%80%E4%B8%B2%E5%88%87%E6%88%90%20user%3Dalice%20%E5%92%8C%20pass%3Da123%20%E4%B8%A4%E8%A1%8C%EF%BC%8Cwc%20-l%20%E6%95%B0%E8%A1%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E8%BF%99%E4%B8%AA%E6%96%B9%E6%B3%95%E5%9C%A8%E5%AE%9E%E6%88%98%E9%87%8C%E5%BE%88%E5%A5%BD%E7%94%A8%EF%BC%9A%E6%8B%BF%E5%88%B0%E8%AF%B7%E6%B1%82%E4%BD%93%E5%85%88%20tr%20'%26'%20'%5Cn'%20%E6%91%8A%E5%B9%B3%EF%BC%8C%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%88%B0%E5%BA%95%E6%8F%90%E4%BA%A4%E4%BA%86%E5%93%AA%E4%BA%9B%E5%AD%97%E6%AE%B5%E2%80%94%E2%80%94%E5%8C%85%E6%8B%AC%E9%82%A3%E4%BA%9B%E9%A1%B5%E9%9D%A2%E4%B8%8A%E7%9C%8B%E4%B8%8D%E8%A7%81%E7%9A%84%20hidden%20%E5%AD%97%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面把一串表单提交内容按字段切开并数行数。它会打印什么数字？</div>
+  <pre class="ex-code"><code>printf 'user=alice&amp;pass=a123\n' | tr '&amp;' '\n' | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个 &amp; 就是一次分隔，两个字段切开后是两行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B7%A8%E6%BA%90%E5%B8%A6%E5%87%AD%E8%AF%81%E6%98%AF%E5%8F%8C%E6%96%B9%E5%85%B1%E5%90%8C%E5%86%B3%E5%AE%9A%EF%BC%9Acredentials%3A%20'include'%20%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%90%8C%E6%84%8F%EF%BC%8CAccess-Control-Allow-Credentials%3A%20true%20%E5%8A%A0%E5%85%B7%E4%BD%93%E6%BA%90%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%90%8C%E6%84%8F%E3%80%82%E5%8F%AA%E5%86%99%E4%B8%80%E8%BE%B9%E9%83%BD%E4%B8%8D%E6%88%90%E7%AB%8B%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E3%80%8C%E9%80%9A%E9%85%8D%E7%AC%A6%20%2B%20%E5%85%81%E8%AE%B8%E5%87%AD%E8%AF%81%E3%80%8D%E8%BF%99%E7%A7%8D%E9%85%8D%E7%BD%AE%E4%BC%9A%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9B%B4%E6%8E%A5%E5%88%A4%E4%B8%BA%E6%97%A0%E6%95%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 fetch 向另一个源发请求，还想让对方看到你的 Cookie，最关键的写法是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%B4%9F%E8%B4%A3%E3%80%8C%E6%84%BF%E6%84%8F%E5%B8%A6%E3%80%8D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%B4%9F%E8%B4%A3%E3%80%8C%E5%85%81%E8%AE%B8%E4%BD%A0%E5%B8%A6%E3%80%8D%EF%BC%8C%E4%B8%A4%E4%BB%B6%E4%BA%8B%E9%83%BD%E5%BE%97%E6%88%90%E7%AB%8B%EF%BC%8C%E7%BC%BA%E4%B8%80%E4%B8%AA%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E4%B8%8D%E6%8A%8A%20Cookie%20%E5%8F%91%E5%87%BA%E5%8E%BB%E6%88%96%E4%B8%8D%E8%AE%A9%E8%84%9A%E6%9C%AC%E8%AF%BB%E5%93%8D%E5%BA%94%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">fetch(url, {credentials: 'include'})，同时服务器要回具体的 ACAO 与 Allow-Credentials</span>
+      </button><button class="opt" data-ok="0" data-why="no-cors%20%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%EF%BC%9A%E5%AE%83%E6%8A%8A%E5%93%8D%E5%BA%94%E5%8F%98%E6%88%90%E4%B8%8D%E9%80%8F%E6%98%8E%E5%93%8D%E5%BA%94%EF%BC%8C%E8%84%9A%E6%9C%AC%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%86%85%E5%AE%B9%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%85%81%E8%AE%B8%E8%AF%B7%E6%B1%82%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E9%80%9A%E5%B8%B8%E7%94%A8%E4%BA%8E%E5%8A%A0%E8%BD%BD%E9%9D%99%E6%80%81%E8%B5%84%E6%BA%90%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">fetch(url, {mode: 'no-cors'}) 就能带 Cookie 并读响应</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E7%A6%81%E6%AD%A2%E8%84%9A%E6%9C%AC%E8%AE%BE%E7%BD%AE%20Cookie%20%E8%BF%99%E4%B8%AA%E8%AF%B7%E6%B1%82%E5%A4%B4%EF%BC%8C%E5%86%99%E4%BA%86%E4%BC%9A%E8%A2%AB%E7%9B%B4%E6%8E%A5%E5%BF%BD%E7%95%A5%EF%BC%8C%E8%BF%99%E6%98%AF%E4%B8%BA%E9%81%BF%E5%85%8D%E8%84%9A%E6%9C%AC%E9%9A%8F%E6%84%8F%E4%BC%AA%E9%80%A0%E8%BA%AB%E4%BB%BD%E3%80%82">
+        <span class="k">C</span>
+        <span>手动在 headers 里加 Cookie 头</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%98%E8%AE%A4%E6%98%AF%20same-origin%EF%BC%8C%E5%8F%AA%E5%AF%B9%E5%90%8C%E6%BA%90%E8%AF%B7%E6%B1%82%E5%B8%A6%20Cookie%EF%BC%9B%E8%B7%A8%E6%BA%90%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%B8%A6%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E5%86%99%20include%E3%80%82">
+        <span class="k">D</span>
+        <span>什么都不用写，fetch 默认会带所有 Cookie</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%9C%89%E9%97%AE%E9%A2%98%E7%9A%84%E7%89%88%E6%9C%AC%20grep%20-c%20'name%3D'%20%E8%BE%93%E5%87%BA%200%EF%BC%9A%E8%A1%A8%E5%8D%95%E9%87%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%20name%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8F%90%E4%BA%A4%E6%97%B6%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E9%94%AE%E5%80%BC%E5%AF%B9%EF%BC%8C%E8%AF%B7%E6%B1%82%E4%BD%93%E6%98%AF%E7%A9%BA%E7%9A%84%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%BD%93%E7%84%B6%E5%8F%96%E4%B8%8D%E5%88%B0%E5%80%BC%E3%80%82%E4%BF%AE%E5%A5%BD%E4%B9%8B%E5%90%8E%E6%AF%8F%E4%B8%AA%E6%8E%A7%E4%BB%B6%E9%83%BD%E5%B8%A6%20name%EF%BC%8C%E6%8F%90%E4%BA%A4%E6%97%B6%E6%89%8D%E4%BC%9A%E5%8F%98%E6%88%90%20user%3D...%26pass%3D...%20%E8%BF%99%E6%A0%B7%E7%9A%84%E4%B8%B2%E3%80%82%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E5%BE%88%E7%A1%AC%EF%BC%9A%E8%AF%B7%E6%B1%82%E4%BD%93%E9%87%8C%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E9%94%AE%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E5%89%8D%E7%AB%AF%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%8F%90%E4%BA%A4%E5%AE%83%EF%BC%8C%E4%B8%8E%E5%90%8E%E7%AB%AF%E4%BB%A3%E7%A0%81%E6%97%A0%E5%85%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个表单提交后服务端什么都收不到。请找出原因并修好。</div>
+  <pre class="ex-code"><code># 有问题: 控件只有 id, 没有 name, 浏览器不会提交它们
+cd /tmp/b03 || mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; login.html &lt;&lt;'HTML'
+&lt;form action=&quot;/api/login&quot; method=&quot;post&quot;&gt;
+  &lt;input id=&quot;user&quot;&gt;
+  &lt;input id=&quot;pass&quot; type=&quot;password&quot;&gt;
+&lt;/form&gt;
+HTML
+grep -c 'name=' login.html</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 给每个要提交的控件加上 name
+mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; login.html &lt;&lt;'HTML'
+&lt;form action=&quot;/api/login&quot; method=&quot;post&quot;&gt;
+  &lt;input id=&quot;user&quot; name=&quot;user&quot;&gt;
+  &lt;input id=&quot;pass&quot; name=&quot;pass&quot; type=&quot;password&quot;&gt;
+&lt;/form&gt;
+HTML
+grep -o 'name=&quot;[a-z]*&quot;' login.html</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>同源策略：浏览器按什么门牌号分敌我</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>s03-01-origin.sh</span></div>
+    <pre class="code"><code>python3 - &lt;&lt;'PY'
+from urllib.parse import urlsplit
+
+def origin(u):
+    p = urlsplit(u)
+    port = p.port or (443 if p.scheme == 'https' else 80)
+    return (p.scheme, p.hostname, port)
+
+base = origin('http://127.0.0.1:8012/login')
+for u in ['http://127.0.0.1:8012/cart', 'http://127.0.0.1:8013/login',
+          'https://127.0.0.1:8012/', 'http://localhost:8012/',
+          'http://127.0.0.1:8012/deep/path?q=1']:
+    print(u, '同源' if origin(u) == base else '不同源')
+PY</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>http://127.0.0.1:8012/cart 同源
+http://127.0.0.1:8013/login 不同源
+https://127.0.0.1:8012/ 不同源
+http://localhost:8012/ 不同源
+http://127.0.0.1:8012/deep/path?q=1 同源</code></div>
+  </div></div>
+  
+  <p class="prose">浏览器里的一切权限都按「源」来划。源（origin，一句人话：一套 scheme + 主机 + 端口 的门牌号）由三部分构成，三者完全相同才算同源，任何一项不同就是另一个源。http://127.0.0.1:8012 与 http://127.0.0.1:8013 端口不同，不同源；http://a.example 与 https://a.example 协议不同，不同源；http://a.example 与 http://a.example:80 是同一个源（80 是 http 的默认端口，写不写都一样）。</p>
+    <p class="prose">同源策略（Same-Origin Policy，SOP）是浏览器的一条硬规则：A 源页面里的脚本，不能读 B 源的响应内容，也不能读 B 源存的 Cookie 和 localStorage。它守的是「读」。它不守「发」——请求照样能发出去，历史上 img、script、form 这些标签本来就能跨源加载，只是脚本拿不到响应里的内容。</p>
+    <p class="prose">为什么必须这么守：你打开的每一页里都有别人写的脚本。没有这道墙，你去逛一个论坛，那个论坛的脚本就能用你已登录的 Cookie 去读你的网银、邮箱，再把内容发回给攻击者。SOP 把「读」这一步掐死，是浏览器替你守的一道墙。</p>
+    <p class="prose">三个常见误区。第一，SOP 不防 CSRF：请求该发还是发出去了，挡住的只是脚本读结果。第二，SOP 只存在于浏览器里，curl、python、postman 完全不受它约束，所以它不能当访问控制用，服务端的鉴权一步都少不了。第三，用 file:// 直接双击打开本地 HTML 时，那个页面的源很特殊（常常被算作不透明源），fetch 同目录的文件会失败；本地调试一律起一个 http 服务再访问。</p>
+    <p class="prose">最后一个易混点：SOP 判的是「谁在发请求」，不是「谁被信任」。地址栏里写的是哪个源，页面就跑在哪个源下；服务端信任谁、给了谁权限，和这个事情无关。所以改 hosts 把域名指到同一台机器，源还是不同的源——它比的是字符串里的 scheme、主机名和端口。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>源 = scheme + 主机 + 端口，三者全同才算同源，端口不同就是另一个源</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SOP 管的是「跨源读响应」，不管「跨源发请求」，所以它挡不住 CSRF</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SOP 只在浏览器里生效，curl 不受限；它不能替代服务端鉴权，本地调试要用 http 服务</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="diff" data-explain="%E6%89%93%E5%8D%B0%20diff%E3%80%82%E4%BA%8C%E8%80%85%E5%9C%A8%E7%89%A9%E7%90%86%E4%B8%8A%E6%98%AF%E5%90%8C%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E3%80%81%E5%90%8C%E4%B8%80%E4%B8%AA%E6%9C%8D%E5%8A%A1%EF%BC%8C%E4%BD%86%E6%BA%90%E6%AF%94%E8%BE%83%E6%AF%94%E7%9A%84%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%9A%E4%B8%BB%E6%9C%BA%E5%90%8D%E4%B8%80%E4%B8%AA%E6%98%AF%20127.0.0.1%E3%80%81%E4%B8%80%E4%B8%AA%E6%98%AF%20localhost%EF%BC%8C%E5%B0%B1%E4%B8%8D%E5%90%8C%E6%BA%90%E3%80%82%E5%AE%9E%E9%99%85%E5%90%8E%E6%9E%9C%E5%BE%88%E5%85%B7%E4%BD%93%EF%BC%9ACookie%20%E6%8C%89%E4%B8%BB%E6%9C%BA%E5%90%8D%E5%AD%98%EF%BC%8C%E5%9C%A8%20localhost%20%E9%A1%B5%E9%9D%A2%E9%87%8C%E6%8B%BF%E4%B8%8D%E5%88%B0%20127.0.0.1%20%E4%B8%8A%E7%9A%84%20Cookie%EF%BC%9B%E8%B7%A8%E6%BA%90%E8%AF%BB%E5%86%99%E4%B9%9F%E4%BC%9A%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8B%A6%E3%80%82%E6%89%80%E4%BB%A5%E9%A1%B9%E7%9B%AE%E9%87%8C%E8%A6%81%E7%BB%9F%E4%B8%80%E7%94%A8%E5%93%AA%E4%B8%80%E4%B8%AA%E5%86%99%EF%BC%8C%E5%B0%B1%E4%B8%80%E7%9B%B4%E7%94%A8%E5%93%AA%E4%B8%80%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面比较两个地址的三元组。它会打印什么？</div>
+  <pre class="ex-code"><code>python3 -c &quot;from urllib.parse import urlsplit as u; a=u('http://127.0.0.1:8012/'); b=u('http://localhost:8012/'); print('diff' if (a.scheme,a.hostname,a.port)!=(b.scheme,b.hostname,b.port) else 'same')&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>127.0.0.1 和 localhost 指向同一台机器，但它们是两个不同的主机名字符串。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%8C%E6%BA%90%E5%8F%AA%E7%9C%8B%20scheme%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B8%89%E9%A1%B9%EF%BC%8C%E8%B7%AF%E5%BE%84%E3%80%81%E6%9F%A5%E8%AF%A2%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%81%E9%94%9A%E7%82%B9%E9%83%BD%E4%B8%8D%E7%AE%97%E3%80%82%E5%88%A4%E6%96%AD%E6%97%B6%E6%8A%8A%E4%B8%89%E9%A1%B9%E5%88%97%E5%87%BA%E6%9D%A5%E9%80%90%E4%B8%AA%E6%AF%94%EF%BC%8C%E6%AF%94%E5%87%AD%E7%9B%B4%E8%A7%89%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E2%80%94%E2%80%94%E7%AB%AF%E5%8F%A3%E5%B7%AE%E4%B8%80%E4%BD%8D%E3%80%81%E5%8D%8F%E8%AE%AE%E5%A4%9A%E4%B8%80%E4%B8%AA%20s%EF%BC%8C%E9%83%BD%E7%AE%97%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%BA%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个地址与 http://127.0.0.1:8012/login 同源？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82scheme%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B8%89%E9%A1%B9%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%EF%BC%8C%E8%B7%AF%E5%BE%84%E5%92%8C%E6%9F%A5%E8%AF%A2%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8D%E5%8F%82%E4%B8%8E%E5%90%8C%E6%BA%90%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">A</span>
+        <span>http://127.0.0.1:8012/cart</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%AB%AF%E5%8F%A3%208013%20%E4%B8%8E%208012%20%E4%B8%8D%E5%90%8C%EF%BC%8C%E7%AB%AF%E5%8F%A3%E6%98%AF%E4%B8%89%E5%85%83%E7%BB%84%E7%9A%84%E4%B8%80%E9%A1%B9%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%B8%8D%E5%90%8C%E6%BA%90%E3%80%82">
+        <span class="k">B</span>
+        <span>http://127.0.0.1:8013/login</span>
+      </button><button class="opt" data-ok="0" data-why="scheme%20%E4%BB%8E%20http%20%E5%8F%98%E6%88%90%20https%EF%BC%8C%E5%8D%8F%E8%AE%AE%E4%B8%8D%E5%90%8C%E5%B0%B1%E6%98%AF%E4%B8%8D%E5%90%8C%E6%BA%90%EF%BC%8C%E5%8D%B3%E4%BD%BF%E4%B8%BB%E6%9C%BA%E5%92%8C%E7%AB%AF%E5%8F%A3%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>https://127.0.0.1:8012/login</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E5%86%99%E7%AB%AF%E5%8F%A3%E5%B0%B1%E6%98%AF%E9%BB%98%E8%AE%A4%2080%EF%BC%8C%E4%B8%8E%208012%20%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E5%90%8C%E6%BA%90%E3%80%82">
+        <span class="k">D</span>
+        <span>http://127.0.0.1/login</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2280%22%5D" data-explain="http%20%E7%9A%84%E9%BB%98%E8%AE%A4%E7%AB%AF%E5%8F%A3%E6%98%AF%2080%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%A4%E7%A7%8D%E5%86%99%E6%B3%95%E5%90%8C%E6%BA%90%EF%BC%9BHTTPS%20%E7%9A%84%E6%98%AF%20443%E3%80%82%E8%BF%99%E4%B8%AA%E9%BB%98%E8%AE%A4%E5%80%BC%E7%BB%8F%E5%B8%B8%E5%9D%91%E4%BA%BA%EF%BC%9A%E6%9C%AC%E5%9C%B0%E6%9C%8D%E5%8A%A1%E8%B7%91%E5%9C%A8%208000%20%E6%88%96%208012%20%E4%B8%8A%E6%97%B6%EF%BC%8C%E7%9C%81%E7%95%A5%E7%AB%AF%E5%8F%A3%E8%AE%BF%E9%97%AE%E5%88%B0%E7%9A%84%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E6%BA%90%E3%80%82%E5%86%99%E5%9C%B0%E5%9D%80%E6%97%B6%E5%85%BB%E6%88%90%E5%B8%A6%E7%AB%AF%E5%8F%A3%E7%9A%84%E4%B9%A0%E6%83%AF%EF%BC%8C%E8%83%BD%E7%9C%81%E6%8E%89%E5%BE%88%E5%A4%9A%E3%80%8C%E4%B8%BA%E4%BB%80%E4%B9%88%20Cookie%20%E4%B8%8D%E7%94%9F%E6%95%88%E3%80%8D%E7%9A%84%E6%8E%92%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">http://a.example 不写端口时，浏览器认为它的端口是多少？把数字填上。</div>
+  <pre class="ex-code"><code>http://a.example == http://a.example:____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>http 的默认端口，和 HTTPS 的 443 成对记。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E3%80%8C%E5%8F%91%E3%80%8D%E5%92%8C%E3%80%8C%E8%AF%BB%E3%80%8D%E5%88%86%E5%BC%80%E6%98%AF%E7%90%86%E8%A7%A3%E6%95%B4%E6%9D%A1%E9%93%BE%E8%B7%AF%E7%9A%84%E5%85%B3%E9%94%AE%E3%80%82%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%8F%91%E9%80%81%E4%B8%8D%E8%A2%AB%E6%8B%A6%EF%BC%8CCSRF%20%E6%89%8D%E4%BC%9A%E6%88%90%E7%AB%8B%E2%80%94%E2%80%94%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E9%A1%B5%E9%9D%A2%E7%A1%AE%E5%AE%9E%E8%83%BD%E8%AE%A9%E4%BD%A0%E7%9A%84%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B8%A6%E7%9D%80%20Cookie%20%E5%8F%91%E5%87%BA%E8%AF%B7%E6%B1%82%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E7%9C%8B%E4%B8%8D%E5%88%B0%E7%BB%93%E6%9E%9C%E3%80%82%E6%89%80%E4%BB%A5%E9%98%B2%20CSRF%20%E5%BE%97%E9%9D%A0%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%A1%E9%AA%8C%E5%92%8C%20SameSite%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%8C%87%E6%9C%9B%20SOP%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同源策略挡住的到底是哪一件事？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%8D%E6%8C%A1%E5%8F%91%E9%80%81%E3%80%82img%E3%80%81script%E3%80%81form%20%E4%B8%80%E7%9B%B4%E9%83%BD%E8%83%BD%E8%B7%A8%E6%BA%90%E5%8F%91%E8%AF%B7%E6%B1%82%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%84%9A%E6%9C%AC%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%93%8D%E5%BA%94%E5%86%85%E5%AE%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>跨源请求发不出去</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82SOP%20%E7%9A%84%E6%A0%B8%E5%BF%83%E5%B0%B1%E6%98%AF%E8%BF%99%E6%9D%A1%E3%80%8C%E8%AF%BB%E3%80%8D%E7%9A%84%E9%99%90%E5%88%B6%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%AD%A3%E6%98%AF%20CORS%20%E8%A6%81%E6%9D%A5%E5%BC%80%E7%9A%84%E9%82%A3%E9%81%93%E5%8F%A3%E5%AD%90%E3%80%82">
+        <span class="k">B</span>
+        <span>跨源请求的响应内容不能被页面脚本读取</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%BB%B6%E4%BA%8B%E7%94%B1%20Cookie%20%E7%9A%84%20SameSite%20%E5%B1%9E%E6%80%A7%E5%92%8C%20fetch%20%E7%9A%84%20credentials%20%E5%86%B3%E5%AE%9A%EF%BC%8C%E4%B8%8D%E6%98%AF%20SOP%20%E6%9C%AC%E8%BA%AB%E5%9C%A8%E7%AE%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>跨源请求不能带 Cookie</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B7%A8%E6%BA%90%E5%9B%BE%E7%89%87%E7%85%A7%E6%A0%B7%E8%83%BD%E6%98%BE%E7%A4%BA%EF%BC%8C%E8%BF%99%E6%98%AF%E5%8E%86%E5%8F%B2%E5%BD%A2%E6%88%90%E7%9A%84%E4%BE%8B%E5%A4%96%EF%BC%9B%E5%8F%AA%E6%98%AF%E7%94%A8%20canvas%20%E5%8E%BB%E8%AF%BB%E5%AE%83%E7%9A%84%E5%83%8F%E7%B4%A0%E6%97%B6%E4%BC%9A%E8%A2%AB%E5%88%A4%E5%AE%9A%E4%B8%BA%E5%8F%97%E6%B1%A1%E6%9F%93%E8%80%8C%E6%8B%92%E7%BB%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>跨源页面里的图片无法显示</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%9C%89%E9%97%AE%E9%A2%98%E7%9A%84%E7%89%88%E6%9C%AC%E6%89%93%E5%8D%B0%20different%20host%EF%BC%9A%E4%B8%BB%E6%9C%BA%E5%90%8D%E4%B8%80%E4%B8%AA%E6%98%AF%20localhost%E3%80%81%E4%B8%80%E4%B8%AA%E6%98%AF%20127.0.0.1%EF%BC%8C%E6%BA%90%E5%B0%B1%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E4%BA%8E%E6%98%AF%20CORS%20%E8%A6%81%E9%A2%9D%E5%A4%96%E9%85%8D%E7%BD%AE%E3%80%81Cookie%20%E4%B9%9F%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%AF%B9%E9%9D%A2%E7%9A%84%E9%82%A3%E4%BB%BD%E3%80%82%E6%94%B9%E6%88%90%E5%90%8C%E4%B8%80%E4%B8%AA%E4%B8%BB%E6%9C%BA%E5%90%8D%E4%B9%8B%E5%90%8E%E6%89%93%E5%8D%B0%20same%20host%EF%BC%8C%E6%8E%A5%E5%8F%A3%E5%92%8C%E9%A1%B5%E9%9D%A2%E5%90%8C%E6%BA%90%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%B8%A6%20Cookie%E3%80%81%E8%84%9A%E6%9C%AC%E8%87%AA%E5%8A%A8%E8%83%BD%E8%AF%BB%E5%93%8D%E5%BA%94%E3%80%82%E5%B7%A5%E7%A8%8B%E5%81%9A%E6%B3%95%EF%BC%9A%E6%9C%AC%E5%9C%B0%E5%BC%80%E5%8F%91%E7%BB%9F%E4%B8%80%E7%94%A8%20127.0.0.1%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E8%AE%A9%E9%A1%B5%E9%9D%A2%E5%92%8C%E6%8E%A5%E5%8F%A3%E8%B5%B0%E5%90%8C%E4%B8%80%E4%B8%AA%E7%AB%AF%E5%8F%A3%E7%94%B1%E5%90%8C%E4%B8%80%E4%B8%AA%E6%9C%8D%E5%8A%A1%E6%8F%90%E4%BE%9B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">页面在 localhost 上、接口在 127.0.0.1 上，结果被当成跨源，Cookie 也不带。请把地址统一，让两者同源。</div>
+  <pre class="ex-code"><code># 有问题: 页面用 localhost, 接口用 127.0.0.1, 是两个源
+python3 -c &quot;from urllib.parse import urlsplit as u; a=u('http://localhost:8012/'); b=u('http://127.0.0.1:8012/api'); print('same host' if a.hostname==b.hostname else 'different host')&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 页面和接口用同一个主机名, 落在同一个源下
+python3 -c &quot;from urllib.parse import urlsplit as u; a=u('http://127.0.0.1:8012/'); b=u('http://127.0.0.1:8012/api'); print('same host' if a.hostname==b.hostname else 'different host')&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E5%B8%AE%E4%BD%A0%E6%8A%8A%E3%80%8C%E5%8A%A0%E8%BD%BD%E3%80%8D%E5%92%8C%E3%80%8C%E8%AF%BB%E5%8F%96%E3%80%8D%E5%BD%BB%E5%BA%95%E5%88%86%E5%BC%80%EF%BC%9A%E5%8A%A0%E8%BD%BD%E8%B7%A8%E6%BA%90%E8%B5%84%E6%BA%90%E6%98%AF%E5%B8%B8%E6%80%81%EF%BC%8C%E8%AF%BB%E5%8F%96%E8%B7%A8%E6%BA%90%E5%86%85%E5%AE%B9%E6%98%AF%E5%8F%97%E6%8E%A7%E7%9A%84%E3%80%82%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%E3%80%8C%E5%9B%BE%E7%89%87%E8%83%BD%E6%98%BE%E7%A4%BA%E3%80%8D%E5%B0%B1%E4%BB%A5%E4%B8%BA%E3%80%8C%E6%B2%A1%E6%9C%89%E5%90%8C%E6%BA%90%E9%99%90%E5%88%B6%E3%80%8D%EF%BC%8C%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E5%BE%97%E5%87%BA%E7%9A%84%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">某个页面在 http://127.0.0.1:8012 上，它用 &lt;img src=&quot;http://127.0.0.1:8013/x.png&quot;&gt; 引用另一端口上的图片，会怎样？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%B7%A8%E6%BA%90%E5%8A%A0%E8%BD%BD%E5%9B%BE%E7%89%87%E6%98%AF%E5%8E%86%E5%8F%B2%E4%BE%8B%E5%A4%96%EF%BC%8C%E5%85%81%E8%AE%B8%E6%98%BE%E7%A4%BA%EF%BC%9Bcanvas%20%E8%AF%BB%E5%83%8F%E7%B4%A0%E4%BC%9A%E5%9B%A0%E5%8F%97%E6%B1%A1%E6%9F%93%EF%BC%88tainted%EF%BC%89%E8%80%8C%E8%A2%AB%E6%8B%92%E7%BB%9D%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%80%E7%A7%8D%E3%80%8C%E8%83%BD%E7%9C%8B%E4%B8%8D%E8%AE%B8%E8%AF%BB%E3%80%8D%E7%9A%84%E4%B8%80%E8%87%B4%E5%A4%84%E7%90%86%E3%80%82">
+        <span class="k">A</span>
+        <span>图片正常显示，但脚本不能用 canvas 读它的像素</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E5%90%8C%E6%BA%90%E4%B8%8D%E9%98%BB%E6%AD%A2%E5%9B%BE%E7%89%87%E5%8A%A0%E8%BD%BD%E3%80%82%E8%B7%A8%E6%BA%90%E5%9B%BE%E7%89%87%E3%80%81%E6%A0%B7%E5%BC%8F%E3%80%81%E8%84%9A%E6%9C%AC%E7%9A%84%E5%8A%A0%E8%BD%BD%E4%B8%80%E7%9B%B4%E9%83%BD%E8%A2%AB%E5%85%81%E8%AE%B8%EF%BC%8C%E8%A2%AB%E9%99%90%E5%88%B6%E7%9A%84%E6%98%AF%E8%84%9A%E6%9C%AC%E8%AF%BB%E5%8F%96%E7%BB%93%E6%9E%9C%E3%80%82">
+        <span class="k">B</span>
+        <span>图片加载失败，因为不同源</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E8%A1%8C%E3%80%82%E8%AF%BB%E5%83%8F%E7%B4%A0%E5%B1%9E%E4%BA%8E%E3%80%8C%E8%AF%BB%E8%B7%A8%E6%BA%90%E5%86%85%E5%AE%B9%E3%80%8D%EF%BC%8C%E4%BC%9A%E8%A2%AB%E5%88%A4%E4%B8%BA%E5%8F%97%E6%B1%A1%E6%9F%93%EF%BC%8C%E9%99%A4%E9%9D%9E%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%98%8E%E7%A1%AE%E7%94%A8%20CORS%20%E5%A4%B4%E6%8E%88%E6%9D%83%E3%80%82">
+        <span class="k">C</span>
+        <span>图片显示，且脚本可以自由读取像素</span>
+      </button><button class="opt" data-ok="0" data-why="SOP%20%E6%98%AF%E9%9D%99%E9%BB%98%E6%89%A7%E8%A1%8C%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%BC%B9%E7%AA%97%E5%BE%81%E6%B1%82%E7%94%A8%E6%88%B7%E6%84%8F%E8%A7%81%EF%BC%9B%E9%9C%80%E8%A6%81%E6%8E%88%E6%9D%83%E6%97%B6%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%94%A8%E5%93%8D%E5%BA%94%E5%A4%B4%E5%A3%B0%E6%98%8E%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%94%A8%E6%88%B7%E7%82%B9%E7%A1%AE%E8%AE%A4%E3%80%82">
+        <span class="k">D</span>
+        <span>浏览器会弹窗询问用户是否允许</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>CORS：服务器怎么开口允许别人来读</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>s04-01-cors.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; cors.py &lt;&lt;'PY'
+import http.server
+ALLOW = {'http://127.0.0.1:8012'}
+class H(http.server.BaseHTTPRequestHandler):
+    def _cors(self):
+        o = self.headers.get('Origin', '')
+        if o in ALLOW:
+            self.send_header('Access-Control-Allow-Origin', o)
+            self.send_header('Access-Control-Allow-Credentials', 'true')
+            self.send_header('Access-Control-Allow-Methods', 'POST, GET, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+            self.send_header('Access-Control-Max-Age', '600')
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+    def do_GET(self):
+        self.send_response(200)
+        self._cors()
+        b = b'{&quot;ok&quot;: true}'
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+    def log_message(self, *a):
+        pass
+http.server.HTTPServer(('127.0.0.1', 8013), H).serve_forever()
+PY
+python3 cors.py &gt;/dev/null 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+curl -s -i -X OPTIONS -H 'Origin: http://127.0.0.1:8012' -H 'Access-Control-Request-Method: POST' http://127.0.0.1:8013/api/login | grep -i '^access-control'
+echo ---
+curl -s -i -H 'Origin: http://evil.example' http://127.0.0.1:8013/api/login | grep -ci '^access-control'
+kill $SRV</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Access-Control-Allow-Origin: http://127.0.0.1:8012
+Access-Control-Allow-Credentials: true
+Access-Control-Allow-Methods: POST, GET, OPTIONS
+Access-Control-Allow-Headers: Content-Type
+Access-Control-Max-Age: 600
+---
+0</code></div>
+  </div></div>
+  
+  <p class="prose">跨源读有时是正当需求：前端在 8012 端口、接口在 8013 端口，开发时天天遇到。于是有了 CORS（Cross-Origin Resource Sharing，跨源资源共享；一句人话：被访问的那一方开一张「允许你来读」的条子，浏览器验条子放行）。关键在于开条子的是被请求的 B 站，不是发起请求的 A 站——A 站没法给自己发条子。</p>
+    <p class="prose">分两种情况。第一种叫简单请求：方法是 GET、HEAD、POST 之一，且只带少数几个安全头，Content-Type 只能是 application/x-www-form-urlencoded、multipart/form-data、text/plain。这种请求直接发出，浏览器再看响应里有没有 Access-Control-Allow-Origin（常简称 ACAO）且是否匹配当前源，匹配才把响应交给脚本。</p>
+    <p class="prose">第二种要发预检（preflight，一句人话：先问一句「我能不能这样来」，得到许可再真发）。带自定义头、用 application/json、用 PUT 或 DELETE 都算这种情况。浏览器先自动发一个 OPTIONS 请求，带上 Origin 与 Access-Control-Request-Method，服务器要回 ACAO、Access-Control-Allow-Methods、Access-Control-Allow-Headers，全部对上浏览器才发真请求。你自己用 curl 发的 OPTIONS 只是模仿，真正的预检由浏览器发起。</p>
+    <p class="prose">要带 Cookie 时规则更严：客户端写 credentials: 'include'，服务器必须是具体源而不是通配符，同时回 Access-Control-Allow-Credentials: true。ACAO: * 配 Allow-Credentials: true 会被浏览器直接判为无效，因为「谁都能读」加「带着你的身份读」等于没有边界。</p>
+    <p class="prose">几个必须记住的坑：把请求里的 Origin 原样反射回去再加允许凭证，等于任何站点都能读你带 Cookie 的响应，这是真实出现过的严重漏洞；ACAO: * 不是「安全设置」，它表示谁都能读；CORS 只是浏览器给的读权限，curl 完全不受它管，所以它不是鉴权、也不防 CSRF；预检结果会被缓存（Access-Control-Max-Age），改了白名单别指望立刻生效。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CORS 由被请求方（服务器）用响应头授权，发起方不能给自己发条子</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>带自定义头、application/json、PUT/DELETE 会触发 OPTIONS 预检；简单请求直接发但同样要验 ACAO</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>要带凭证必须具体源 + Allow-Credentials: true，通配符配凭证会被浏览器拒绝；CORS 不是鉴权也不防 CSRF</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E5%8F%AA%E5%8C%B9%E9%85%8D%E5%88%B0%20Access-Control-Request-Method%20%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%201%E3%80%82%E8%BF%99%E4%BB%BD%E5%A4%B4%E7%9A%84%E7%BB%84%E5%90%88%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E9%A2%84%E6%A3%80%E8%AF%B7%E6%B1%82%E7%9A%84%E6%8C%87%E7%BA%B9%EF%BC%9A%E6%96%B9%E6%B3%95%E6%98%AF%20OPTIONS%E3%80%81%E5%B8%A6%20Origin%E3%80%81%E5%B8%A6%20Access-Control-Request-Method%E3%80%82%E7%9C%8B%E5%88%B0%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%B5%8F%E8%A7%88%E5%99%A8%E6%AD%A3%E5%9C%A8%E6%9B%BF%E9%A1%B5%E9%9D%A2%E9%97%AE%E3%80%8C%E6%88%91%E8%83%BD%E4%B8%8D%E8%83%BD%E7%94%A8%20POST%20%E5%8A%A0%E8%BF%99%E4%B8%AA%E5%A4%B4%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把一份预检请求的头摊开，数其中带 Access-Control-Request-Method 的行。会打印什么？</div>
+  <pre class="ex-code"><code>printf 'OPTIONS /api/login HTTP/1.1\nHost: api.example\nOrigin: http://127.0.0.1:8012\nAccess-Control-Request-Method: POST\nAccess-Control-Request-Headers: content-type\n\n' | grep -c '^Access-Control-Request-Method:'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>模式里写全了 Method: 这段，Headers 那行是另一个头，匹配不上。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F%EF%BC%9ACORS%20%E6%98%AF%E8%A2%AB%E8%AE%BF%E9%97%AE%E6%96%B9%E5%BC%80%E7%9A%84%E6%9D%A1%E5%AD%90%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%92%E6%9F%A5%E8%B7%A8%E6%BA%90%E5%A4%B1%E8%B4%A5%E6%97%B6%EF%BC%8C%E6%B0%B8%E8%BF%9C%E5%85%88%E7%9C%8B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%93%8D%E5%BA%94%E5%A4%B4%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20ACAO%E3%80%81%E5%80%BC%E6%98%AF%E4%B8%8D%E6%98%AF%E5%BD%93%E5%89%8D%E6%BA%90%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%85%88%E6%94%B9%E5%89%8D%E7%AB%AF%E4%BB%A3%E7%A0%81%E3%80%82%E5%89%8D%E7%AB%AF%E8%83%BD%E6%94%B9%E7%9A%84%E5%8F%AA%E6%9C%89%E3%80%8C%E6%84%BF%E4%B8%8D%E6%84%BF%E6%84%8F%E5%B8%A6%E5%87%AD%E8%AF%81%E3%80%8D%E8%BF%99%E4%B8%80%E5%8D%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一次跨源读取能不能成功，最终由谁说了算？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%9D%A1%E5%AD%90%E7%94%B1%E8%A2%AB%E8%AE%BF%E9%97%AE%E6%96%B9%E5%BC%80%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E8%B4%9F%E8%B4%A3%E9%AA%8C%E6%9D%A1%E5%AD%90%E5%B9%B6%E6%8C%89%E6%9D%A1%E5%AD%90%E6%94%BE%E8%A1%8C%EF%BC%8C%E5%8F%91%E8%B5%B7%E6%96%B9%E8%87%AA%E5%B7%B1%E8%AF%B4%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E7%AE%97%E3%80%82">
+        <span class="k">A</span>
+        <span>被请求的那个服务器：它在响应里用 CORS 头声明允许谁读</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%83%BD%E8%A1%A8%E8%BE%BE%E3%80%8C%E6%88%91%E6%83%B3%E5%B8%A6%E5%87%AD%E8%AF%81%E3%80%8D%EF%BC%8C%E4%BD%86%E5%85%81%E8%AE%B8%E4%B8%8D%E5%85%81%E8%AE%B8%E7%94%B1%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9B%9E%E7%9A%84%E5%A4%B4%E5%86%B3%E5%AE%9A%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8D%95%E6%96%B9%E9%9D%A2%E5%A3%B0%E6%98%8E%E6%97%A0%E6%95%88%E3%80%82">
+        <span class="k">B</span>
+        <span>发起请求的页面：它在 fetch 里声明一下就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A7%84%E5%88%99%E6%98%AF%E7%A1%AE%E5%AE%9A%E7%9A%84%EF%BC%8C%E5%90%84%E5%AE%B6%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AE%9E%E7%8E%B0%E5%90%8C%E4%B8%80%E5%A5%97%E6%A0%87%E5%87%86%EF%BC%9B%E5%B7%AE%E5%88%AB%E5%8F%AA%E5%9C%A8%E5%B0%91%E6%95%B0%E8%BE%B9%E7%BC%98%E8%A1%8C%E4%B8%BA%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%9A%8F%E6%9C%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>浏览器随机决定，取决于是哪个浏览器</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E6%B2%A1%E6%9C%89%E8%BF%99%E6%A0%B7%E7%9A%84%E5%BC%80%E5%85%B3%E3%80%82SOP%20%E4%B8%8E%20CORS%20%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BC%BA%E5%88%B6%E6%89%A7%E8%A1%8C%E7%9A%84%EF%BC%8C%E4%B8%8D%E4%BA%A4%E7%BB%99%E7%94%A8%E6%88%B7%E9%80%90%E7%AB%99%E7%82%B9%E5%86%B3%E5%AE%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>用户在浏览器设置里勾选的那个开关</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B8%A6%E5%87%AD%E8%AF%81%E7%9A%84%E8%B7%A8%E6%BA%90%E8%A7%84%E5%88%99%E6%98%AF%E3%80%8C%E7%B2%BE%E7%A1%AE%E6%BA%90%20%2B%20%E6%98%BE%E5%BC%8F%E5%85%81%E8%AE%B8%E5%87%AD%E8%AF%81%E3%80%8D%EF%BC%8C%E9%80%9A%E9%85%8D%E7%AC%A6%E8%BF%99%E6%9D%A1%E8%B7%AF%E8%A2%AB%E6%A0%87%E5%87%86%E5%A0%B5%E6%AD%BB%E3%80%82%E8%BF%99%E4%B9%9F%E6%8F%90%E9%86%92%E4%BD%A0%EF%BC%9A%E4%B8%80%E6%97%A6%E7%9C%8B%E5%88%B0%E6%97%A2%E6%9C%89%20*%20%E5%8F%88%E6%9C%89%E5%87%AD%E8%AF%81%E7%9A%84%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%88%AB%E4%BB%A5%E4%B8%BA%E5%AE%83%E5%AE%BD%E6%9D%BE%E8%83%BD%E7%94%A8%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E5%BD%93%E6%88%90%E6%97%A0%E6%95%88%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%8A%9F%E8%83%BD%E4%B8%8A%E6%98%AF%E5%9D%8F%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">跨源请求要带 Cookie，服务器的 ACAO 该怎么写？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%B8%A6%E5%87%AD%E8%AF%81%E6%97%B6%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A6%81%E6%B1%82%E6%BA%90%E5%BF%85%E9%A1%BB%E7%B2%BE%E7%A1%AE%E5%8C%B9%E9%85%8D%EF%BC%8C%E4%B8%94%E5%87%AD%E8%AF%81%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E5%A3%B0%E6%98%8E%E5%85%81%E8%AE%B8%E3%80%82">
+        <span class="k">A</span>
+        <span>回具体源（如 http://127.0.0.1:8012），并回 Access-Control-Allow-Credentials: true</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B8%A6%E5%87%AD%E8%AF%81%E6%97%B6%20*%20%E7%9B%B4%E6%8E%A5%E8%A2%AB%E5%88%A4%E6%97%A0%E6%95%88%E3%80%82%E9%80%9A%E9%85%8D%E7%AC%A6%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E3%80%8C%E8%B0%81%E9%83%BD%E8%83%BD%E8%AF%BB%E3%80%8D%EF%BC%8C%E8%BF%99%E4%B8%8E%E3%80%8C%E5%B8%A6%E7%9D%80%E4%BD%A0%E7%9A%84%E8%BA%AB%E4%BB%BD%E8%AF%BB%E3%80%8D%E4%B8%8D%E8%83%BD%E5%B9%B6%E5%AD%98%E3%80%82">
+        <span class="k">B</span>
+        <span>回 * 就够了，通配符表示允许所有</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%20ACAO%20%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E6%8A%8A%E5%93%8D%E5%BA%94%E6%89%A3%E4%B8%8B%E4%B8%8D%E7%BB%99%E8%84%9A%E6%9C%AC%EF%BC%8C%E4%B8%8E%E7%BD%91%E6%AE%B5%E3%80%81%E6%98%AF%E5%90%A6%E5%90%8C%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>不用回任何头，浏览器会自动放行同网段的请求</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E4%B8%AA%E5%A4%B4%E7%BC%BA%E4%B8%80%E4%B8%8D%E5%8F%AF%EF%BC%9A%E6%B2%A1%E6%9C%89%20ACAO%20%E8%BF%9E%E3%80%8C%E5%85%81%E8%AE%B8%E5%93%AA%E4%B8%AA%E6%BA%90%E3%80%8D%E9%83%BD%E6%B2%A1%E8%AF%B4%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%80%E5%BE%8B%E6%8C%89%E6%8B%92%E7%BB%9D%E5%A4%84%E7%90%86%E3%80%82">
+        <span class="k">D</span>
+        <span>回 Access-Control-Allow-Credentials: true 就够了，ACAO 可省</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22OPTIONS%22%2C%22options%22%2C%22Options%22%5D" data-explain="%E9%A2%84%E6%A3%80%E7%94%A8%20OPTIONS%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A6%81%E5%9B%9E%202xx%20%E5%8A%A0%20ACAO%E3%80%81Allow-Methods%E3%80%81Allow-Headers%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%89%8D%E7%BB%A7%E7%BB%AD%E5%8F%91%E7%9C%9F%E8%AF%B7%E6%B1%82%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%A4%E7%82%B9%EF%BC%9Acurl%20%E5%8F%91%E7%9A%84%20OPTIONS%20%E5%8F%AA%E6%98%AF%E6%A8%A1%E4%BB%BF%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%A2%84%E6%A3%80%E7%94%B1%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%8F%91%E8%B5%B7%E3%80%81%E4%B9%9F%E7%94%B1%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%88%A4%E6%96%AD%E7%BB%93%E6%9E%9C%EF%BC%9B%E6%9C%89%E4%BA%9B%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%AF%B9%20OPTIONS%20%E8%BF%94%E5%9B%9E%20200%20%E5%8D%B4%E6%BC%8F%E4%BA%86%20ACAO%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E9%80%9A%E4%BA%86%E5%85%B6%E5%AE%9E%E8%BF%98%E6%98%AF%E4%BC%9A%E8%A2%AB%E6%8B%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">浏览器发起预检时用的是哪个 HTTP 方法？补全这条 curl 命令。</div>
+  <pre class="ex-code"><code>curl -s -i -X ____ -H 'Origin: http://127.0.0.1:8012' -H 'Access-Control-Request-Method: POST' http://127.0.0.1:8013/api/login</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个方法的名字就是「选项」，专门用来问服务器支持哪些操作。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8F%8D%E5%B0%84%20Origin%20%E7%AD%89%E4%BA%8E%E5%91%8A%E8%AF%89%E6%B5%8F%E8%A7%88%E5%99%A8%E3%80%8C%E8%B0%81%E9%83%BD%E8%83%BD%E8%AF%BB%E3%80%8D%EF%BC%8C%E9%85%8D%E4%B8%8A%E5%85%81%E8%AE%B8%E5%87%AD%E8%AF%81%E5%B0%B1%E6%98%AF%E3%80%8C%E4%BB%BB%E4%BD%95%E7%AB%99%E7%82%B9%E9%83%BD%E8%83%BD%E5%B8%A6%E7%9D%80%E7%94%A8%E6%88%B7%E7%9A%84%E8%BA%AB%E4%BB%BD%E8%AF%BB%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E3%80%8D%EF%BC%8C%E8%BF%99%E6%98%AF%E7%9C%9F%E5%AE%9E%E5%8F%91%E7%94%9F%E8%BF%87%E5%A4%9A%E8%B5%B7%E7%9A%84%E6%95%B0%E6%8D%AE%E6%B3%84%E9%9C%B2%E6%88%90%E5%9B%A0%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%E7%B2%BE%E7%A1%AE%E6%AF%94%E5%AF%B9%EF%BC%8C%E4%B8%8D%E5%8C%B9%E9%85%8D%E5%B0%B1%E4%B8%8D%E5%9B%9E%20ACAO%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E7%84%B6%E6%8B%92%E7%BB%9D%EF%BC%9B%E5%90%8C%E6%97%B6%E5%8A%A0%20Vary%3A%20Origin%EF%BC%8C%E9%81%BF%E5%85%8D%E7%BC%93%E5%AD%98%E6%8A%8A%E7%BB%99%20A%20%E7%AB%99%E7%9A%84%E5%93%8D%E5%BA%94%E5%A4%8D%E7%94%A8%E7%BB%99%20B%20%E7%AB%99%E8%80%8C%E7%BB%95%E8%BF%87%E6%A0%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面的 CORS 配置把请求里的 Origin 原样反射回去，还允许带凭证。请改成白名单校验。</div>
+  <pre class="ex-code"><code># 有问题: 反射任意 Origin, 等于对全世界开放带凭证的读取
+o='http://evil.example'
+printf 'Access-Control-Allow-Origin: %s\n' &quot;$o&quot;
+printf 'Access-Control-Allow-Credentials: true\n'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 只对白名单里的源回 ACAO, 并且加 Vary: Origin
+ALLOW='http://127.0.0.1:8012 http://127.0.0.1:8013'
+o='http://evil.example'
+case &quot; $ALLOW &quot; in
+  *&quot; $o &quot;*)
+    printf 'Access-Control-Allow-Origin: %s\n' &quot;$o&quot;
+    printf 'Access-Control-Allow-Credentials: true\n' ;;
+  *)
+    printf 'Vary: Origin\n'
+    printf '# 不回 ACAO, 浏览器拒绝把响应交给脚本\n' ;;
+esac</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="CORS%20%E8%A7%A3%E5%86%B3%E7%9A%84%E6%98%AF%E3%80%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9A%84%E9%A1%B5%E9%9D%A2%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E8%B0%81%E8%83%BD%E8%AE%BF%E9%97%AE%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E3%80%8D%E3%80%82%E6%8A%8A%20CORS%20%E5%BD%93%E6%9D%83%E9%99%90%E6%8E%A7%E5%88%B6%E6%98%AF%E7%BB%8F%E5%85%B8%E8%AF%AF%E8%A7%A3%EF%BC%8C%E5%90%8E%E6%9E%9C%E6%98%AF%E8%87%AA%E4%BB%A5%E4%B8%BA%E4%B8%8A%E4%BA%86%E9%94%81%E5%85%B6%E5%AE%9E%E9%97%A8%E4%B8%80%E7%9B%B4%E5%BC%80%E7%9D%80%E3%80%82%E5%88%A4%E6%96%AD%E6%96%B9%E6%B3%95%E5%BE%88%E7%9B%B4%E6%8E%A5%EF%BC%9A%E7%94%A8%20curl%20%E7%9B%B4%E6%8E%A5%E6%89%93%E4%B8%80%E4%B8%8B%EF%BC%8C%E8%83%BD%E6%8B%BF%E5%88%B0%E6%95%B0%E6%8D%AE%E5%B0%B1%E8%AF%B4%E6%98%8E%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%8E%A7%E5%88%B6%E4%B8%8D%E5%9C%A8%20CORS%20%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">某接口只对白名单源回 ACAO，能不能就此认为接口是安全的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8D%E9%9C%80%E8%A6%81%E6%B5%8F%E8%A7%88%E5%99%A8%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%8F%91%E8%AF%B7%E6%B1%82%E5%B0%B1%E7%BB%95%E8%BF%87%E4%BA%86%E6%95%B4%E5%A5%97%20CORS%EF%BC%9B%E6%8E%A5%E5%8F%A3%E5%AE%89%E5%85%A8%E5%BF%85%E9%A1%BB%E9%9D%A0%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%89%B4%E6%9D%83%E4%B8%8E%E8%BE%93%E5%85%A5%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>不能，CORS 只是浏览器的读权限，用 curl 或脚本直接调根本不受它约束</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E4%B8%8D%E6%98%AF%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E3%80%82%E5%93%8D%E5%BA%94%E5%A4%B4%E5%8F%AA%E6%98%AF%E7%BB%99%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9C%8B%E7%9A%84%EF%BC%8C%E9%9D%9E%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%AF%E4%BB%A5%E5%AE%8C%E5%85%A8%E6%97%A0%E8%A7%86%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%9B%A0%E6%AD%A4%E6%8B%92%E7%BB%9D%E8%AF%B7%E6%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>能，CORS 头就相当于访问控制列表</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BC%80%E5%87%AD%E8%AF%81%E5%8F%AA%E4%BC%9A%E8%AE%A9%E8%A7%84%E5%88%99%E6%9B%B4%E4%B8%A5%EF%BC%8C%E5%B9%B6%E4%B8%8D%E4%BC%9A%E6%8A%8A%20CORS%20%E5%8F%98%E6%88%90%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%EF%BC%9Bcurl%20%E4%BB%8D%E6%97%A7%E7%95%85%E9%80%9A%E6%97%A0%E9%98%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>能，但要同时开 Allow-Credentials 才生效</span>
+      </button><button class="opt" data-ok="0" data-why="Max-Age%20%E5%8F%AA%E6%98%AF%E9%A2%84%E6%A3%80%E7%BB%93%E6%9E%9C%E7%9A%84%E7%BC%93%E5%AD%98%E6%97%B6%E9%95%BF%EF%BC%8C%E5%92%8C%E9%89%B4%E6%9D%83%E5%AE%8C%E5%85%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>不能，除非把 Max-Age 调大</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>前端校验不可信：安全边界只有一条</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>s05-01-bypass-client-check.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/b03 &amp;&amp; cd /tmp/b03
+cat &gt; api.py &lt;&lt;'PY'
+import http.server, json
+from urllib.parse import parse_qs
+class H(http.server.BaseHTTPRequestHandler):
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length', '0'))
+        d = parse_qs(self.rfile.read(n).decode('utf-8', 'replace'))
+        user = (d.get('user') or [''])[0]
+        pw = (d.get('pass') or [''])[0]
+        if len(user) &lt; 3 or len(pw) &lt; 8:
+            code, out = 400, {'error': 'invalid_input'}
+        else:
+            code, out = 200, {'ok': True, 'user': user}
+        b = json.dumps(out).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+    def log_message(self, *a):
+        pass
+http.server.HTTPServer(('127.0.0.1', 8022), H).serve_forever()
+PY
+python3 api.py &gt;/dev/null 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+curl -s -w ' [%{http_code}]\n' -X POST --data 'user=alice&amp;pass=Pa55w0rd' http://127.0.0.1:8022/api/login
+curl -s -w ' [%{http_code}]\n' -X POST --data 'user=a&amp;pass=1' http://127.0.0.1:8022/api/login
+kill $SRV</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>{&quot;ok&quot;: true, &quot;user&quot;: &quot;alice&quot;} [200]
+{&quot;error&quot;: &quot;invalid_input&quot;} [400]</code></div>
+  </div></div>
+  
+  <p class="prose">前端校验指页面上那些 required、pattern、maxlength 以及 JavaScript 里写的检查。它的作用是让人不用等一个来回就知道「这儿填错了」，属于体验。它不在安全边界上：请求可以用 curl 发，字段可以用开发者工具改，JavaScript 可以关掉。</p>
+    <p class="prose">安全边界（trust boundary；一句人话：一条线，线那边送来的东西一律不信）在服务端。服务端必须把每个字段当陌生输入重新校验：类型对不对、长度在不在范围内、字符集合不合规、取值在不在白名单里，以及业务规则（余额够不够、这个名字有没有权限）。前端做过的检查，服务端要再做一遍，不是重复劳动，而是唯一算数的那一遍。</p>
+    <p class="prose">「前端藏起来」也不等于「看不见」。隐藏字段、被 CSS 藏起来的元素、注释里的接口地址、响应 JSON 里的 is_admin，用户都能看到也能改。所以凡是涉及权限和价格的信息，都必须由服务端从可信来源（会话、数据库）取，不能采信客户端提交的值。</p>
+    <p class="prose">校验方法上，先做规范化再做白名单（只允许已知的好）比黑名单（禁止已知的坏）可靠：黑名单永远漏一种写法，白名单漏了就拒绝。错误提示也要克制：登录失败统一说「用户名或口令不正确」，别把「用户不存在」和「口令错误」分开说，后者等于免费送人一个账号枚举接口。本节所有绕过与枚举的动手练习，只在自己搭的 127.0.0.1 本地服务、CTF 靶场或明确授权的目标上做；对真实系统做同类验证必须先拿到书面授权。</p>
+    <p class="prose">把整课串起来看一遍这条链路：DOM 里读输入 → 拼成请求 → 浏览器按同源规则决定能不能读响应 → 服务端解析并校验 → 回响应 → 前端再更新 DOM。这一圈里，前端能做的只是「体验」和「表达意图」，能拍板的动作全部在服务端。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>required、pattern、maxlength、JS 检查都只是体验，curl 与开发者工具能一次性绕过</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>安全边界在服务端：每个字段都要重新校验类型、长度、字符集、白名单与业务规则</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>隐藏字段与前端传来的权限、价格一律不可信，必须由服务端从会话或数据库取；失败提示要统一以防账号枚举</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E6%89%93%E5%8D%B0%201%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%80%E8%A1%8C%E5%8F%AA%E8%AF%B4%E6%98%8E%E6%BA%90%E7%A0%81%E9%87%8C%E5%87%BA%E7%8E%B0%E4%BA%86%20required%20%E8%BF%99%E4%B8%AA%E5%AD%97%E6%A0%B7%E2%80%94%E2%80%94curl%20%E5%92%8C%20grep%20%E9%83%BD%E4%B8%8D%E6%89%A7%E8%A1%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A1%8C%E4%B8%BA%EF%BC%8C%E5%AE%83%E4%BB%AC%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%20required%20%E5%B0%B1%E6%8B%92%E7%BB%9D%E6%8F%90%E4%BA%A4%E3%80%82%E6%89%80%E4%BB%A5%E8%BF%99%E4%B8%AA%E6%95%B0%E5%8F%AA%E8%83%BD%E5%BD%93%E7%BB%93%E6%9E%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%BD%93%E5%AE%89%E5%85%A8%E8%AF%81%E6%8D%AE%E3%80%82%E7%9C%9F%E6%AD%A3%E7%9A%84%E8%AF%81%E6%8D%AE%E6%98%AF%EF%BC%9A%E7%94%A8%20curl%20%E5%8F%91%E4%B8%80%E4%B8%AA%E7%A9%BA%E5%AD%97%E6%AE%B5%EF%BC%8C%E7%9C%8B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%9B%9E%20200%20%E8%BF%98%E6%98%AF%204xx%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段在 HTML 里数 required 出现几行。它会打印什么？打印出来的这个数能证明什么？</div>
+  <pre class="ex-code"><code>printf '&lt;input name=&quot;user&quot; required&gt;\n' | grep -c 'required'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 只数行数，它不认识 HTML，也不知道 required 是干什么的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E5%8F%A5%E8%AF%9D%E8%A6%81%E8%83%BD%E8%84%B1%E5%8F%A3%E8%80%8C%E5%87%BA%EF%BC%9A%E5%89%8D%E7%AB%AF%E6%A0%A1%E9%AA%8C%E6%98%AF%E4%BD%93%E9%AA%8C%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%A1%E9%AA%8C%E6%98%AF%E5%AE%89%E5%85%A8%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E8%A6%81%E6%9C%89%EF%BC%8C%E4%BD%86%E5%8F%AA%E6%9C%89%E5%90%8E%E8%80%85%E7%AE%97%E6%95%B0%E3%80%82%E8%AF%84%E5%AE%A1%E4%B8%80%E4%B8%AA%E5%8A%9F%E8%83%BD%E6%97%B6%EF%BC%8C%E5%85%88%E9%97%AE%E3%80%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E5%86%8D%E6%9F%A5%E4%B8%80%E9%81%8D%E3%80%8D%EF%BC%8C%E5%86%8D%E9%97%AE%E5%89%8D%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E6%8F%90%E7%A4%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">前端校验在整条链路里的正确定位是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E7%9A%84%E4%BB%B7%E5%80%BC%E6%98%AF%E5%8D%B3%E6%97%B6%E5%8F%8D%E9%A6%88%EF%BC%9B%E5%AE%83%E7%9A%84%E8%83%BD%E5%8A%9B%E8%BE%B9%E7%95%8C%E6%98%AF%E3%80%8C%E7%94%A8%E6%88%B7%E5%8F%AF%E4%BB%A5%E4%B8%8D%E9%85%8D%E5%90%88%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>改善体验、少一次来回，但它不是安全边界，服务端必须重新校验</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%89%8D%E7%AB%AF%E6%A3%80%E6%9F%A5%E5%8F%AA%E8%B7%91%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%EF%BC%8Ccurl%20%E4%B8%80%E5%8F%A5%E9%83%BD%E4%B8%8D%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8D%E6%9F%A5%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9F%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>它是安全边界，只要写了就够，服务端可以不查</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B7%B7%E6%B7%86%E5%8F%AA%E8%AE%A9%E4%BB%A3%E7%A0%81%E9%9A%BE%E8%AF%BB%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%8F%98%E3%80%8C%E4%BB%A3%E7%A0%81%E5%9C%A8%E7%94%A8%E6%88%B7%E6%9C%BA%E5%99%A8%E4%B8%8A%E6%89%A7%E8%A1%8C%E3%80%81%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%85%B3%E6%8E%89%E3%80%8D%E8%BF%99%E4%B8%AA%E4%BA%8B%E5%AE%9E%E3%80%82">
+        <span class="k">C</span>
+        <span>它可以替代服务端校验，只要把 JavaScript 混淆一下就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%89%E7%94%A8%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%94%A8%E5%A4%84%E6%98%AF%E4%BD%93%E9%AA%8C%EF%BC%9A%E5%8D%B3%E6%97%B6%E6%8F%90%E7%A4%BA%E8%83%BD%E5%87%8F%E5%B0%91%E6%97%A0%E6%95%88%E8%AF%B7%E6%B1%82%E5%92%8C%E7%94%A8%E6%88%B7%E5%9B%B0%E6%83%91%E3%80%82%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E5%AE%83%E6%9C%89%EF%BC%8C%E8%80%8C%E5%9C%A8%E6%8A%8A%E5%AE%83%E5%BD%93%E6%88%90%E9%98%B2%E7%BA%BF%E3%80%82">
+        <span class="k">D</span>
+        <span>它对安全毫无用处，应该全部去掉</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%E6%9C%8D%E5%8A%A1%22%2C%22%E6%9C%8D%E5%8A%A1%E7%AB%AF%22%2C%22%E6%9C%8D%E5%8A%A1%E5%99%A8%22%2C%22%E5%90%8E%E7%AB%AF%22%2C%22server%22%5D" data-explain="%E6%9C%8D%E5%8A%A1%E7%AB%AF%E3%80%82%E7%90%86%E7%94%B1%E6%98%AF%E8%83%BD%E5%8A%9B%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B9%A0%E6%83%AF%EF%BC%9A%E5%8F%AA%E6%9C%89%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%90%8C%E6%97%B6%E6%8F%A1%E6%9C%89%E5%8F%AF%E4%BF%A1%E7%9A%84%E8%BA%AB%E4%BB%BD%E3%80%81%E5%8F%AF%E4%BF%A1%E7%9A%84%E6%95%B0%E6%8D%AE%E5%92%8C%E5%85%B6%E4%BB%96%E7%94%A8%E6%88%B7%E7%9A%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E4%B9%9F%E5%8F%AA%E6%9C%89%E5%AE%83%E6%97%A0%E6%B3%95%E8%A2%AB%E7%94%A8%E6%88%B7%E5%85%B3%E6%8E%89%E3%80%82%E5%89%8D%E7%AB%AF%E8%83%BD%E5%81%9A%E7%9A%84%E4%BA%8B%EF%BC%8C%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E6%9B%BF%E8%87%AA%E5%B7%B1%E5%85%B3%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">唯一算数的校验发生在哪一端？把空填上。</div>
+  <pre class="ex-code"><code># 前端校验只改善体验, 唯一算数的校验在 ____ 端</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>与「浏览器端」相对的那一边，数据最终落地的地方。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%9C%89%E9%97%AE%E9%A2%98%E7%9A%84%E7%89%88%E6%9C%AC%E8%AF%BB%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%A0%E6%9D%A5%E7%9A%84%20role%3Dadmin%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%E3%80%8C%E6%8E%88%E4%BA%88%E6%9D%83%E9%99%90%3A%20admin%E3%80%8D%E2%80%94%E2%80%94%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E5%9C%A8%E8%AF%B7%E6%B1%82%E9%87%8C%E5%8A%A0%E4%B8%80%E4%B8%AA%20role%3Dadmin%20%E5%B0%B1%E6%88%90%E4%BA%86%E7%AE%A1%E7%90%86%E5%91%98%EF%BC%8C%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E5%8F%AB%E8%B6%8A%E6%9D%83%E3%80%82%E4%BF%AE%E5%A5%BD%E4%BB%A5%E5%90%8E%E8%A7%92%E8%89%B2%E5%8F%96%E8%87%AA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%82%A3%E5%BC%A0%E8%A1%A8%EF%BC%88%E7%8E%B0%E5%AE%9E%E9%87%8C%E5%B0%B1%E6%98%AF%E6%95%B0%E6%8D%AE%E5%BA%93%E6%88%96%E4%BC%9A%E8%AF%9D%E8%AE%B0%E5%BD%95%EF%BC%89%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%AA%E8%83%BD%E6%8F%90%E4%BE%9B%E4%BC%9A%E8%AF%9D%E7%BC%96%E5%8F%B7%EF%BC%8C%E8%80%8C%E7%BC%96%E5%8F%B7%E6%9C%AC%E8%BA%AB%E4%B8%8D%E5%B8%A6%E4%BB%BB%E4%BD%95%E6%9D%83%E9%99%90%E4%BF%A1%E6%81%AF%E3%80%82%E8%A6%81%E7%82%B9%EF%BC%9A%E8%BA%AB%E4%BB%BD%E5%8F%AF%E4%BB%A5%E7%94%B1%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8F%90%E4%BE%9B%E7%BA%BF%E7%B4%A2%EF%BC%8C%E6%9D%83%E9%99%90%E5%BF%85%E9%A1%BB%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%88%A4%E5%AE%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把客户端提交的 role 直接当成权限用。请改成从服务端记录里取角色。</div>
+  <pre class="ex-code"><code># 有问题: 权限来自客户端提交的字段, 改一个词就提权了
+client=$(printf 'sid=4f7c2b9e&amp;role=admin')
+role=$(printf '%s' &quot;$client&quot; | tr '&amp;' '\n' | grep '^role=' | cut -d= -f2)
+echo &quot;授予权限: $role&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 只用会话编号去服务端记录里查角色, 客户端提交的 role 丢弃
+mkdir -p /tmp/b03 &amp;&amp; printf 'sid,role\n4f7c2b9e,member\n' &gt; /tmp/b03/roles.csv
+sid=4f7c2b9e
+role=$(awk -F, -v s=&quot;$sid&quot; '$1==s{print $2}' /tmp/b03/roles.csv)
+echo &quot;授予权限: ${role:-guest}&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B4%A6%E5%8F%B7%E6%9E%9A%E4%B8%BE%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%8D%B1%E5%AE%B3%E4%B8%8D%E5%A4%A7%EF%BC%8C%E5%AE%9E%E9%99%85%E6%98%AF%E7%88%86%E7%A0%B4%E5%92%8C%E9%92%93%E9%B1%BC%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%9A%E5%85%88%E7%A1%AE%E8%AE%A4%E5%93%AA%E4%BA%9B%E7%94%A8%E6%88%B7%E5%90%8D%E6%9C%89%E6%95%88%EF%BC%8C%E5%86%8D%E6%8A%8A%E5%8A%9B%E6%B0%94%E9%9B%86%E4%B8%AD%E8%BF%87%E5%8E%BB%E3%80%82%E9%98%B2%E6%8A%A4%E8%A6%81%E7%82%B9%E6%98%AF%E4%B8%89%E4%B8%AA%E4%B8%80%E8%87%B4%EF%BC%9A%E6%96%87%E6%A1%88%E4%B8%80%E8%87%B4%E3%80%81%E7%8A%B6%E6%80%81%E7%A0%81%E4%B8%80%E8%87%B4%E3%80%81%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E5%B0%BD%E9%87%8F%E4%B8%80%E8%87%B4%E3%80%82%E8%BF%99%E6%9D%A1%E5%8F%AA%E5%9C%A8%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E9%87%8C%E9%AA%8C%E8%AF%81%EF%BC%8C%E5%88%AB%E5%AF%B9%E7%BA%BF%E4%B8%8A%E7%AB%99%E7%82%B9%E8%AF%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录失败时，下面哪种提示方式最不容易被用来枚举账号？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%97%A2%E4%B8%8D%E5%8C%BA%E5%88%86%E8%B4%A6%E5%8F%B7%E6%98%AF%E5%90%A6%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%B9%9F%E4%B8%8D%E9%80%9A%E8%BF%87%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E6%B3%84%E9%9C%B2%EF%BC%8C%E6%9E%9A%E4%B8%BE%E8%80%85%E6%8B%BF%E4%B8%8D%E5%88%B0%E6%9C%89%E6%95%88%E4%BF%A1%E5%8F%B7%E3%80%82">
+        <span class="k">A</span>
+        <span>统一回「用户名或口令不正确」，并且两种情况耗时接近、状态码相同</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%8F%A5%E8%AF%9D%E7%9B%B4%E6%8E%A5%E5%9B%9E%E7%AD%94%E4%BA%86%E3%80%8C%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E5%AD%98%E5%9C%A8%E5%90%97%E3%80%8D%EF%BC%8C%E6%98%AF%E6%A0%87%E5%87%86%E7%9A%84%E8%B4%A6%E5%8F%B7%E6%9E%9A%E4%B8%BE%E5%85%A5%E5%8F%A3%EF%BC%8C%E5%8F%AF%E4%BB%A5%E6%89%B9%E9%87%8F%E8%AF%95%E5%87%BA%E6%9C%89%E6%95%88%E7%94%A8%E6%88%B7%E5%90%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>「该用户名不存在，请先注册」</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E5%9B%9E%E5%87%BA%E3%80%8C%E5%8F%A3%E4%BB%A4%E9%94%99%E8%AF%AF%E3%80%8D%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E6%98%AF%E5%AD%98%E5%9C%A8%E7%9A%84%EF%BC%8C%E5%90%8C%E6%A0%B7%E6%B3%84%E9%9C%B2%E4%BA%86%E8%B4%A6%E5%8F%B7%E6%98%AF%E5%90%A6%E5%AD%98%E5%9C%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>「口令错误，请重试」</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%8A%B6%E6%80%81%E7%A0%81%E4%B8%8D%E5%90%8C%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%94%A8%E6%9C%BA%E5%99%A8%E5%8F%AF%E8%AF%BB%E7%9A%84%E6%96%B9%E5%BC%8F%E5%85%AC%E5%B8%83%E7%AD%94%E6%A1%88%EF%BC%8C%E6%AF%94%E6%96%87%E5%AD%97%E6%8F%90%E7%A4%BA%E8%BF%98%E5%AE%B9%E6%98%93%E8%A2%AB%E8%87%AA%E5%8A%A8%E5%8C%96%E5%88%A9%E7%94%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>「登录失败」但账号存在时 200、不存在时 404</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="41" data-explain="%E6%89%93%E5%8D%B0%2041%EF%BC%9A40%20%E4%B8%AA%20A%20%E5%8A%A0%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%E3%80%82%E8%BF%99%2040%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%8E%9F%E6%A0%B7%E8%BF%9B%E4%BA%86%E8%AF%B7%E6%B1%82%E4%BD%93%EF%BC%8C%E5%89%8D%E7%AB%AF%E9%82%A3%E4%B8%AA%20maxlength%20%E4%B8%80%E7%82%B9%E4%BD%9C%E7%94%A8%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%8F%AA%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E6%88%AA%E6%96%AD%E7%94%A8%E6%88%B7%E7%9A%84%E9%94%AE%E7%9B%98%E8%BE%93%E5%85%A5%E3%80%82%E7%BB%93%E8%AE%BA%E5%BE%88%E7%A1%AC%EF%BC%9A%E9%95%BF%E5%BA%A6%E4%B8%8A%E9%99%90%E5%BF%85%E9%A1%BB%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%87%AA%E5%B7%B1%E6%A3%80%E6%9F%A5%EF%BC%88%E6%AF%94%E5%A6%82%E8%B6%85%E8%BF%87%20128%20%E5%AD%97%E8%8A%82%E7%9B%B4%E6%8E%A5%20400%EF%BC%89%EF%BC%8C%E5%90%A6%E5%88%99%E8%B6%85%E9%95%BF%E8%BE%93%E5%85%A5%E4%BC%9A%E4%B8%80%E8%B7%AF%E6%89%93%E8%BF%9B%E5%AD%98%E5%82%A8%E3%80%81%E6%97%A5%E5%BF%97%E5%92%8C%E4%B8%8B%E6%B8%B8%E6%8E%A5%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">前端给这个口令框写了 maxlength=&quot;8&quot;，但下面用 curl 直接发 40 个字符的口令。grep 会数出多少个字符？</div>
+  <pre class="ex-code"><code>printf 'user=alice&amp;pass=%s\n' &quot;$(python3 -c 'print(&quot;A&quot;*40)')&quot; | grep -o 'A\{40\}' | wc -c</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>wc -c 数的是字节数，grep -o 打印的 40 个 A 后面还带一个换行。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E6%89%80%E6%9C%89%E9%98%B2%E6%8A%A4%E9%87%8C%E6%9C%80%E7%A8%B3%E7%9A%84%E4%B8%80%E6%9D%A1%E5%8E%9F%E5%88%99%EF%BC%9A%E6%8A%8A%E8%BE%B9%E7%95%8C%E7%94%BB%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E3%80%82%E7%94%BB%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9A%84%E4%BB%BB%E4%BD%95%E7%BA%BF%EF%BC%8C%E7%94%A8%E6%88%B7%E9%83%BD%E8%83%BD%E8%87%AA%E5%B7%B1%E6%90%AC%E8%B5%B0%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%82%A3%E6%AE%B5%E4%BB%A3%E7%A0%81%E8%BF%90%E8%A1%8C%E5%9C%A8%E4%BB%96%E7%9A%84%E6%9C%BA%E5%99%A8%E4%B8%8A%E3%80%81%E7%94%B1%E4%BB%96%E6%8E%A7%E5%88%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把「用户输入 → 请求 → 服务端 → 响应 → 页面」整条链路看一遍，可信边界在哪里？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%AF%B7%E6%B1%82%E9%87%8C%E7%9A%84%E4%B8%80%E5%88%87%E9%83%BD%E5%8F%AF%E4%BB%A5%E8%A2%AB%E6%9E%84%E9%80%A0%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%98%AF%E5%94%AF%E4%B8%80%E6%97%A0%E6%B3%95%E8%A2%AB%E7%94%A8%E6%88%B7%E5%85%B3%E6%8E%89%E3%80%81%E4%B9%9F%E5%94%AF%E4%B8%80%E6%8F%A1%E6%9C%89%E5%8F%AF%E4%BF%A1%E6%95%B0%E6%8D%AE%E7%9A%84%E4%B8%80%E7%8E%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>服务端：它收到的每个字段都要按陌生输入重新校验，并自己判定权限</span>
+      </button><button class="opt" data-ok="0" data-why="required%20%E5%8F%AA%E7%BA%A6%E6%9D%9F%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9A%84%E9%94%AE%E7%9B%98%E6%93%8D%E4%BD%9C%EF%BC%8Ccurl%20%E4%B8%80%E5%8F%A5%E9%83%BD%E4%B8%8D%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%AE%83%E6%8C%A1%E4%B8%8D%E4%BD%8F%E4%BB%BB%E4%BD%95%E6%9E%84%E9%80%A0%E5%87%BA%E6%9D%A5%E7%9A%84%E8%AF%B7%E6%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>浏览器的表单校验：控件上写了 required 就挡住了</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E4%BF%9D%E8%AF%81%E7%9A%84%E6%98%AF%E3%80%8C%E8%B7%AF%E4%B8%8A%E6%B2%A1%E4%BA%BA%E5%81%B7%E7%9C%8B%E5%92%8C%E7%AF%A1%E6%94%B9%E3%80%8D%EF%BC%8C%E4%B8%8D%E4%BF%9D%E8%AF%81%E3%80%8C%E5%86%85%E5%AE%B9%E6%98%AF%E5%AF%B9%E7%9A%84%E3%80%8D%E3%80%82%E8%AF%B7%E6%B1%82%E4%BD%93%E9%87%8C%E5%86%99%E4%BB%80%E4%B9%88%E9%83%BD%E5%8F%AF%E4%BB%A5%E6%98%AF%E5%90%88%E6%B3%95%E7%9A%84%20HTTPS%E3%80%82">
+        <span class="k">C</span>
+        <span>HTTPS：链路加密了，所以内容可信</span>
+      </button><button class="opt" data-ok="0" data-why="HttpOnly%20%E7%AE%A1%E7%9A%84%E6%98%AF%E8%84%9A%E6%9C%AC%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E5%88%B0%E8%BF%99%E5%9D%97%20Cookie%EF%BC%8C%E5%92%8C%E8%BE%93%E5%85%A5%E6%A0%A1%E9%AA%8C%E5%AE%8C%E5%85%A8%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>Cookie 的 HttpOnly：加了它就不可信输入进不来了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="3" data-explain="%E6%89%93%E5%8D%B0%203%EF%BC%9Auser%E3%80%81pass%E3%80%81remember%20%E4%B8%89%E4%B8%AA%E5%AD%97%E6%AE%B5%E3%80%82%E6%91%8A%E5%BC%80%E6%95%B0%E4%B8%80%E9%81%8D%E6%98%AF%E5%AE%A1%E6%9F%A5%E7%99%BB%E5%BD%95%E8%AF%B7%E6%B1%82%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%A1%B5%E9%9D%A2%E4%B8%8A%E7%9C%8B%E4%B8%8D%E8%A7%81%E7%9A%84%20hidden%20%E5%AD%97%E6%AE%B5%EF%BC%88%E6%AF%94%E5%A6%82%20redirect%E3%80%81role%E3%80%81price%EF%BC%89%E4%B9%9F%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E8%BF%99%E9%87%8C%E3%80%82%E5%87%A1%E6%98%AF%E5%9C%A8%E8%AF%B7%E6%B1%82%E4%BD%93%E9%87%8C%E5%87%BA%E7%8E%B0%E7%9A%84%E9%94%AE%EF%BC%8C%E9%83%BD%E8%A6%81%E5%81%87%E8%AE%BE%E7%94%A8%E6%88%B7%E8%83%BD%E6%94%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面把一次表单提交的内容按字段摊开数行数。会打印什么数字？</div>
+  <pre class="ex-code"><code>printf 'user=alice&amp;pass=Pa55w0rd&amp;remember=1\n' | tr '&amp;' '\n' | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个 &amp; 把这一串切成三段。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Access-Control-Allow-Origin%22%2C%22access-control-allow-origin%22%2C%22ACAO%22%5D" data-explain="%E5%AE%8C%E6%95%B4%E5%A4%B4%E5%90%8D%E6%98%AF%20Access-Control-Allow-Origin%E3%80%82%E5%AE%83%E5%90%8E%E9%9D%A2%E8%A6%81%E4%B9%88%E5%86%99%E4%B8%80%E4%B8%AA%E5%85%B7%E4%BD%93%E7%9A%84%E6%BA%90%EF%BC%8C%E8%A6%81%E4%B9%88%E5%86%99%20*%EF%BC%88%E4%BD%86%E4%B8%8D%E8%83%BD%E5%9C%A8%E5%B8%A6%E5%87%AD%E8%AF%81%E6%97%B6%E7%94%A8%20*%EF%BC%89%E3%80%82%E5%90%8D%E5%AD%97%E9%95%BF%EF%BC%8C%E6%89%80%E4%BB%A5%E7%A4%BE%E5%8C%BA%E5%B8%B8%E7%BC%A9%E5%86%99%E4%B8%BA%20ACAO%EF%BC%8C%E7%9C%8B%E5%88%B0%E8%BF%99%E4%B8%AA%E7%AE%80%E7%A7%B0%E5%88%AB%E4%BB%A5%E4%B8%BA%E6%98%AF%E5%88%AB%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务器允许跨源读取时，回的那个响应头叫什么？补全头名。</div>
+  <pre class="ex-code"><code>____: http://127.0.0.1:8012</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三段词用连字符连起来，意思分别是「访问」「控制」「允许」「源」，最后一个词是 Origin。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%A0%87%E5%87%86%E6%98%8E%E7%A1%AE%E8%A7%84%E5%AE%9A%EF%BC%9A%E5%BD%93%E8%AF%B7%E6%B1%82%E5%B8%A6%E5%87%AD%E8%AF%81%E6%97%B6%EF%BC%8CACAO%20%E4%B8%8D%E8%83%BD%E6%98%AF%20*%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%98%AF%E5%85%B7%E4%BD%93%E7%9A%84%E6%BA%90%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8A%8A%E6%95%B4%E4%B8%AA%E5%93%8D%E5%BA%94%E6%89%A3%E4%B8%8B%E3%80%82%E6%89%80%E4%BB%A5%E4%BF%AE%E6%B3%95%E4%B8%8D%E6%98%AF%E5%88%A0%E6%8E%89%E5%87%AD%E8%AF%81%E5%85%81%E8%AE%B8%EF%BC%8C%E8%80%8C%E6%98%AF%E6%8A%8A%E6%BA%90%E5%86%99%E5%85%B7%E4%BD%93%EF%BC%88%E4%B8%80%E8%88%AC%E6%9D%A5%E8%87%AA%E7%99%BD%E5%90%8D%E5%8D%95%E6%AF%94%E5%AF%B9%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%89%EF%BC%8C%E5%86%8D%E8%A1%A5%E4%B8%80%E4%B8%AA%20Vary%3A%20Origin%20%E9%98%B2%E6%AD%A2%E7%BC%93%E5%AD%98%E4%B8%B2%E5%91%B3%E3%80%82%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%82%A3%E8%BE%B9%E8%BF%98%E8%A6%81%E5%86%99%20credentials%3A%20'include'%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E6%88%90%E7%AB%8B%E6%89%8D%E9%80%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">跨源请求要带 Cookie，但服务器回的是通配符加允许凭证，浏览器直接拒绝。请修好这对配置。</div>
+  <pre class="ex-code"><code># 有问题: 通配符 + 允许凭证, 浏览器判为无效, 响应不给脚本
+printf 'Access-Control-Allow-Origin: *\n'
+printf 'Access-Control-Allow-Credentials: true\n'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 回具体源, 才配得上允许凭证
+o='http://127.0.0.1:8012'
+printf 'Access-Control-Allow-Origin: %s\n' &quot;$o&quot;
+printf 'Access-Control-Allow-Credentials: true\n'
+printf 'Vary: Origin\n'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%8C%E6%BA%90%E5%8F%AA%E7%9C%8B%20scheme%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B8%89%E9%A1%B9%E3%80%82%E6%89%80%E4%BB%A5%E3%80%8C%E6%8D%A2%E7%AB%AF%E5%8F%A3%E3%80%8D%E3%80%8C%E6%8D%A2%E5%8D%8F%E8%AE%AE%E3%80%8D%E3%80%8C%E6%8D%A2%E4%B8%BB%E6%9C%BA%E5%90%8D%E3%80%8D%E9%83%BD%E4%BC%9A%E5%8F%98%E6%88%90%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%BA%90%EF%BC%8C%E8%80%8C%E6%94%B9%E8%B7%AF%E5%BE%84%E3%80%81%E5%8A%A0%E5%8F%82%E6%95%B0%E4%B8%8D%E7%AE%97%E3%80%82%E8%BF%99%E9%81%93%E9%A2%98%E5%8F%8D%E8%BF%87%E6%9D%A5%E4%B9%9F%E6%88%90%E7%AB%8B%EF%BC%9A%E5%88%A4%E5%AE%9A%E5%90%8E%E4%B8%A4%E9%A1%B9%E6%97%B6%E4%B8%8D%E8%A6%81%E8%A2%AB%E9%95%BF%E8%B7%AF%E5%BE%84%E5%B8%A6%E8%B7%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个地址与 http://127.0.0.1:8012/login 不同源？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%EF%BC%88%E8%BF%99%E6%89%8D%E6%98%AF%E7%AD%94%E6%A1%88%EF%BC%89%EF%BC%9Ascheme%20%E7%94%B1%20http%20%E5%8F%98%E6%88%90%20https%EF%BC%8C%E4%B8%89%E9%A1%B9%E9%87%8C%E6%9C%89%E4%B8%80%E9%A1%B9%E4%B8%8D%E5%90%8C%E5%B0%B1%E4%B8%8D%E5%90%8C%E6%BA%90%E3%80%82">
+        <span class="k">A</span>
+        <span>https://127.0.0.1:8012/login</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%BA%90%E3%80%82%E8%B7%AF%E5%BE%84%E4%B8%8D%E5%90%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%BA%90%E7%9A%84%E5%88%A4%E5%AE%9A%EF%BC%8C%E4%B8%89%E9%A1%B9%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">B</span>
+        <span>http://127.0.0.1:8012/admin</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%BA%90%E3%80%82%E5%B0%91%E5%86%99%E8%B7%AF%E5%BE%84%E7%AD%89%E4%BA%8E%E8%AF%B7%E6%B1%82%E6%A0%B9%E8%B7%AF%E5%BE%84%EF%BC%8Cscheme%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E9%83%BD%E6%B2%A1%E5%8F%98%E3%80%82">
+        <span class="k">C</span>
+        <span>http://127.0.0.1:8012/</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%BA%90%E3%80%82%E6%9F%A5%E8%AF%A2%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8D%E5%8F%82%E4%B8%8E%E5%90%8C%E6%BA%90%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">http://127.0.0.1:8012/login?next=1</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E6%89%93%E5%8D%B0%202%EF%BC%9A%E5%89%8D%E4%B8%A4%E4%B8%AA%E6%8E%A7%E4%BB%B6%E6%9C%89%20name%EF%BC%8C%E4%BC%9A%E8%A2%AB%E6%8F%90%E4%BA%A4%EF%BC%9B%E7%AC%AC%E4%B8%89%E4%B8%AA%E5%8F%AA%E6%9C%89%20id%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E6%8F%90%E4%BA%A4%E5%AE%83%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E3%80%8C%E9%A1%B5%E9%9D%A2%E4%B8%8A%E7%9C%8B%E5%BE%97%E8%A7%81%E3%80%81%E8%AF%B7%E6%B1%82%E9%87%8C%E6%B2%A1%E6%9C%89%E3%80%8D%E7%9A%84%E5%85%B8%E5%9E%8B%E6%9D%A5%E6%BA%90%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%8E%92%E6%9F%A5%E3%80%8C%E5%90%8E%E7%AB%AF%E8%AF%B4%E5%AD%97%E6%AE%B5%E7%BC%BA%E5%A4%B1%E3%80%8D%E6%97%B6%E6%9C%80%E8%AF%A5%E5%85%88%E7%9C%8B%E7%9A%84%E4%B8%80%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段数出真正带 name 的控件有几个。会打印什么？</div>
+  <pre class="ex-code"><code>printf '&lt;input name=&quot;user&quot; required&gt;\n&lt;input name=&quot;pass&quot; type=&quot;password&quot;&gt;\n&lt;input id=&quot;extra&quot;&gt;\n' | grep -c 'name='</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三行只有 id，没有 name，提交时它根本不会被浏览器带走。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%81%87%E5%88%B0%E3%80%8CCORS%20%E5%B0%B1%E6%98%AF%E6%9D%83%E9%99%90%E3%80%8D%E8%BF%99%E4%B8%AA%E8%AF%AF%E8%A7%A3%EF%BC%8C%E7%94%A8%E4%B8%80%E4%B8%AA%E5%8A%A8%E4%BD%9C%E5%B0%B1%E8%83%BD%E9%AA%8C%EF%BC%9Acurl%20%E6%89%93%E4%B8%80%E4%B8%8B%E6%8E%A5%E5%8F%A3%EF%BC%8C%E8%83%BD%E6%8B%BF%E5%88%B0%E6%95%B0%E6%8D%AE%E5%B0%B1%E8%AF%B4%E6%98%8E%E6%8E%A7%E5%88%B6%E4%B8%8D%E5%9C%A8%20CORS%E3%80%82%E5%AE%89%E5%85%A8%E8%AF%84%E5%AE%A1%E9%87%8C%E8%A6%81%E9%97%AE%E7%9A%84%E6%98%AF%E3%80%8C%E8%B0%81%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%88%A4%E6%96%AD%E8%BF%99%E4%B8%AA%E8%AF%B7%E6%B1%82%E8%AF%A5%E4%B8%8D%E8%AF%A5%E8%A2%AB%E5%85%81%E8%AE%B8%E3%80%8D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E4%B8%8D%E4%BC%9A%E6%8B%A6%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人说「我们配了 CORS 白名单，所以接口不会被人恶意调用」。这话错在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E4%BF%9D%E6%8A%A4%E7%9A%84%E6%98%AF%E3%80%8C%E7%94%A8%E6%88%B7%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9A%84%E9%A1%B5%E9%9D%A2%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%8E%A5%E5%8F%A3%E6%9C%AC%E8%BA%AB%E3%80%8D%EF%BC%9B%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%8E%A7%E5%88%B6%E8%A6%81%E9%9D%A0%E9%89%B4%E6%9D%83%E4%B8%8E%E8%BE%93%E5%85%A5%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>CORS 只是浏览器对脚本读响应的限制，用 curl 或任何脚本直接调都不受约束</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%99%20*%20%E7%AD%89%E4%BA%8E%E5%AF%B9%E6%89%80%E6%9C%89%E4%BA%BA%E5%BC%80%E6%94%BE%EF%BC%8C%E6%81%B0%E6%81%B0%E6%98%AF%E6%9C%80%E6%9D%BE%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BF%AE%E6%B3%95%E3%80%82">
+        <span class="k">B</span>
+        <span>白名单必须写成 * 才有效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A2%84%E6%A3%80%E8%A6%86%E7%9B%96%E7%9A%84%E6%AD%A3%E6%98%AF%20POST%20%E5%8A%A0%E8%87%AA%E5%AE%9A%E4%B9%89%E5%A4%B4%E3%80%81PUT%E3%80%81DELETE%20%E8%BF%99%E4%BA%9B%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E5%8F%AA%E6%8C%A1%20GET%20%E7%9A%84%E8%AF%B4%E6%B3%95%E3%80%82">
+        <span class="k">C</span>
+        <span>CORS 只能挡 GET，挡不住 POST</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E5%9C%A8%E6%8A%8A%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A7%84%E5%88%99%E5%BD%93%E6%88%90%E4%BA%86%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%EF%BC%8C%E4%B8%A4%E8%80%85%E4%BD%9C%E7%94%A8%E8%8C%83%E5%9B%B4%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>没错，配了白名单接口就安全了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22GET%22%2C%22get%22%2C%22Get%22%5D" data-explain="%E9%BB%98%E8%AE%A4%E6%98%AF%20GET%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%89%80%E6%9C%89%E5%AD%97%E6%AE%B5%E4%BC%9A%E6%8B%BC%E5%88%B0%20URL%20%E4%B8%8A%EF%BC%8C%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%9C%B0%E5%9D%80%E6%A0%8F%E3%80%81%E5%8E%86%E5%8F%B2%E5%92%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%A5%E5%BF%97%E9%87%8C%E3%80%82%E5%90%AB%E5%8F%A3%E4%BB%A4%E7%9A%84%E8%A1%A8%E5%8D%95%E6%BC%8F%E5%86%99%20method%3D%22post%22%20%E6%98%AF%E5%BE%88%E5%B8%B8%E8%A7%81%E7%9A%84%E7%9C%9F%E5%AE%9E%E4%BA%8B%E6%95%85%EF%BC%9A%E5%8F%A3%E4%BB%A4%E8%BF%9B%E4%BA%86%E6%97%A5%E5%BF%97%EF%BC%8C%E7%AD%89%E4%BA%8E%E9%95%BF%E6%9C%9F%E7%95%99%E4%BA%86%E4%B8%80%E4%BB%BD%E6%98%8E%E6%96%87%E5%89%AF%E6%9C%AC%E3%80%82%E5%86%99%E8%A1%A8%E5%8D%95%E6%97%B6%20method%20%E5%92%8C%20action%20%E9%83%BD%E4%B8%8D%E8%A6%81%E7%9C%81%E7%95%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表单的 form 标签上不写 method 时，浏览器默认用哪个方法提交？</div>
+  <pre class="ex-code"><code>&lt;form action=&quot;/api/login&quot;&gt;   &lt;!-- 不写 method, 等价于 method=&quot;____&quot; --&gt;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>默认值是那个把参数拼到地址栏后面的方法。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%9C%89%E9%97%AE%E9%A2%98%E7%9A%84%E7%89%88%E6%9C%AC%E6%97%A0%E8%AE%BA%E8%BE%93%E5%85%A5%E5%A4%9A%E7%9F%AD%E9%83%BD%E7%85%A7%E5%8D%95%E5%85%A8%E6%94%B6%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E7%9B%B8%E4%BF%A1%E4%BA%86%E5%89%8D%E7%AB%AF%E3%80%82%E8%A1%A5%E4%B8%8A%E4%B9%8B%E5%90%8E%E5%90%8C%E6%A0%B7%E4%B8%A4%E4%B8%AA%E5%80%BC%E4%BC%9A%E6%89%93%E5%8D%B0%E3%80%8C%E6%8B%92%E7%BB%9D%3A%20invalid_input%E3%80%8D%E2%80%94%E2%80%94%E8%BF%99%E6%89%8D%E6%98%AF%E6%8A%8A%E8%BE%B9%E7%95%8C%E7%94%BB%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9A%84%E8%A1%A8%E7%8E%B0%E3%80%82%E6%B3%A8%E6%84%8F%E9%94%99%E8%AF%AF%E6%8F%90%E7%A4%BA%E5%8F%AA%E7%BB%99%E4%B8%80%E4%B8%AA%E7%AC%BC%E7%BB%9F%E7%9A%84%20invalid_input%EF%BC%8C%E4%B8%8D%E5%91%8A%E8%AF%89%E5%AF%B9%E6%96%B9%E5%88%B0%E5%BA%95%E5%93%AA%E4%B8%AA%E5%AD%97%E6%AE%B5%E9%94%99%E4%BA%86%EF%BC%8C%E9%A1%BA%E4%BE%BF%E5%B0%91%E6%B3%84%E9%9C%B2%E4%B8%80%E7%82%B9%E4%BF%A1%E6%81%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把前端校验当成了全部防线，服务端照收任何输入。请补上服务端校验。</div>
+  <pre class="ex-code"><code># 有问题: 前端已经拦过, 服务端就直接用了
+user=a
+pass=1
+echo &quot;服务端接受: user=$user pass=$pass&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 正确: 服务端自己再查一遍长度, 不合规就拒绝
+user=a
+pass=1
+if [ &quot;${#user}&quot; -lt 3 ] || [ &quot;${#pass}&quot; -lt 8 ]; then
+  echo &quot;拒绝: invalid_input&quot;
+else
+  echo &quot;服务端接受: user=$user&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E6%98%AF%E6%9C%AC%E6%A8%A1%E5%9D%97%E7%9A%84%E7%A1%AC%E8%BE%B9%E7%95%8C%EF%BC%9A%E6%89%80%E6%9C%89%E6%8A%80%E6%9C%AF%E7%BB%83%E4%B9%A0%E5%8F%AA%E5%9C%A8%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%EF%BC%88%E6%9C%AC%E6%9C%BA%20127.0.0.1%20%E7%9A%84%E4%B8%A4%E4%B8%AA%E7%AB%AF%E5%8F%A3%E5%B0%B1%E5%A4%9F%E7%94%A8%EF%BC%89%E3%80%81CTF%20%E5%B9%B3%E5%8F%B0%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E4%B8%8A%E8%BF%9B%E8%A1%8C%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E4%B8%8A%E7%9A%84%E4%BB%BB%E4%BD%95%E6%8E%A2%E6%B5%8B%E9%83%BD%E8%A6%81%E5%85%88%E6%9C%89%E8%AE%B8%E5%8F%AF%EF%BC%8C%E5%B9%B6%E4%B8%94%E5%86%99%E6%B8%85%E8%8C%83%E5%9B%B4%E4%B8%8E%E6%97%B6%E9%97%B4%E7%AA%97%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">课上所有「绕过校验 / 构造请求 / 观察跨源行为」的练习，允许在哪个范围里做？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8A%80%E6%9C%AF%E8%83%BD%E5%8A%9B%E4%B8%8D%E7%AD%89%E4%BA%8E%E8%AE%B8%E5%8F%AF%EF%BC%8C%E8%BE%B9%E7%95%8C%E8%A6%81%E5%9C%A8%E5%8A%A8%E6%89%8B%E5%89%8D%E5%B0%B1%E8%AF%B4%E6%B8%85%EF%BC%8C%E5%B9%B6%E4%B8%94%E7%95%99%E5%A5%BD%E6%8E%88%E6%9D%83%E8%AE%B0%E5%BD%95%E3%80%82">
+        <span class="k">A</span>
+        <span>只在自己的实验环境、CTF 靶场或明确拿到书面授权的目标上</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%AA%E7%BB%8F%E6%8E%88%E6%9D%83%E5%AF%B9%E4%BB%96%E4%BA%BA%E7%B3%BB%E7%BB%9F%E6%9E%84%E9%80%A0%E8%AF%B7%E6%B1%82%EF%BC%8C%E5%8D%B3%E4%BD%BF%E5%8F%AA%E5%8F%91%E4%B8%80%E4%B8%AA%E5%8C%85%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%BF%9D%E6%B3%95%EF%BC%8C%E4%B9%9F%E8%BF%9D%E5%8F%8D%E5%B9%B3%E5%8F%B0%E6%9D%A1%E6%AC%BE%EF%BC%9B%E3%80%8C%E4%B8%8D%E7%A0%B4%E5%9D%8F%E3%80%8D%E4%B8%8D%E6%9E%84%E6%88%90%E8%AE%B8%E5%8F%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>任何公开网站的登录页，只要不造成破坏就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B4%A6%E5%8F%B7%E5%BD%92%E4%BD%A0%EF%BC%8C%E7%B3%BB%E7%BB%9F%E4%B8%8D%E5%BD%92%E4%BD%A0%E3%80%82%E7%94%A8%E8%87%AA%E5%B7%B1%E8%B4%A6%E5%8F%B7%E5%8E%BB%E8%AF%95%E5%88%AB%E4%BA%BA%E7%9A%84%E7%B3%BB%E7%BB%9F%E6%BC%8F%E6%B4%9E%E5%90%8C%E6%A0%B7%E5%B1%9E%E4%BA%8E%E6%9C%AA%E6%8E%88%E6%9D%83%E6%B5%8B%E8%AF%95%E3%80%82">
+        <span class="k">C</span>
+        <span>只要用的是自己的账号，目标站随便试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%E3%80%82%E6%8E%88%E6%9D%83%E5%BF%85%E9%A1%BB%E5%9C%A8%E5%8A%A8%E6%89%8B%E4%B9%8B%E5%89%8D%EF%BC%8C%E4%BA%8B%E5%90%8E%E8%A1%A5%E4%B8%8D%E5%9B%9E%E6%9D%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>先在线上站试，成功了再补申请授权</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="False" data-explain="%E6%89%93%E5%8D%B0%20False%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%9C%B0%E5%9D%80%E5%85%B6%E5%AE%9E%E5%90%8C%E6%BA%90%E2%80%94%E2%80%94%E6%9C%AB%E5%B0%BE%E6%96%9C%E6%9D%A0%E5%8F%AA%E6%98%AF%E8%B7%AF%E5%BE%84%E5%86%99%E6%B3%95%E4%B8%8D%E5%90%8C%E3%80%82%E6%89%80%E4%BB%A5%E7%94%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E8%BE%83%E5%88%A4%E6%96%AD%E5%90%8C%E6%BA%90%E4%BC%9A%E8%AF%AF%E5%88%A4%EF%BC%9A%E6%9C%89%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%88%E6%96%9C%E6%9D%A0%E3%80%81%E8%B7%AF%E5%BE%84%E3%80%81%E5%A4%A7%E5%B0%8F%E5%86%99%E7%9A%84%E5%8D%8F%E8%AE%AE%E5%90%8D%EF%BC%89%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%BA%90%EF%BC%8C%E6%9C%89%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%88%E7%AB%AF%E5%8F%A3%E3%80%81%E5%8D%8F%E8%AE%AE%E3%80%81%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%89%E6%89%8D%E6%98%AF%E7%9C%9F%E4%B8%8D%E5%90%8C%E6%BA%90%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E5%85%88%E8%A7%A3%E6%9E%90%E6%88%90%20scheme%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B8%89%E4%B8%AA%E5%AD%97%E6%AE%B5%E5%86%8D%E9%80%90%E9%A1%B9%E6%AF%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人用字符串相等来判断两个地址是否同源。下面会打印什么？这样判断有什么问题？</div>
+  <pre class="ex-code"><code>python3 -c &quot;a='http://127.0.0.1:8012'; b='http://127.0.0.1:8012/'; print(a==b)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个末尾有斜杠，一个没有，字符串比较当然不等。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E3%80%8C%E5%89%8D%E7%AB%AF%E4%B8%8D%E5%8F%AF%E4%BF%A1%E3%80%8D%E6%9C%80%E7%BB%8F%E5%85%B8%E4%B9%9F%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E4%BE%8B%E5%AD%90%EF%BC%9A%E6%94%B9%E4%B8%80%E4%B8%AA%E9%9A%90%E8%97%8F%E5%AD%97%E6%AE%B5%E5%B0%B1%E8%83%BD%E7%99%BD%E6%8B%BF%E5%95%86%E5%93%81%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E6%8E%A5%E5%8F%97%E5%95%86%E5%93%81%E7%BC%96%E5%8F%B7%EF%BC%8C%E4%BB%B7%E6%A0%BC%E8%87%AA%E5%B7%B1%E6%9F%A5%E5%BA%93%E3%80%81%E8%87%AA%E5%B7%B1%E7%AE%97%E6%80%BB%E9%A2%9D%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%A0%E6%9D%A5%E7%9A%84%E4%B8%80%E5%88%87%E9%87%91%E9%A2%9D%E7%B1%BB%E5%AD%97%E6%AE%B5%E4%B8%80%E5%BE%8B%E4%B8%A2%E5%BC%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">商品页把价格放在 &lt;input type=&quot;hidden&quot; name=&quot;price&quot; value=&quot;99&quot;&gt;，提交时让服务端按这个值结算。问题在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%9A%90%E8%97%8F%E5%AD%97%E6%AE%B5%E5%8F%AA%E6%98%AF%E4%B8%8D%E6%98%BE%E7%A4%BA%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%B8%8D%E8%83%BD%E6%94%B9%EF%BC%9B%E5%87%A1%E6%98%AF%E9%87%91%E9%A2%9D%E3%80%81%E6%9D%83%E9%99%90%E8%BF%99%E7%B1%BB%E5%85%B3%E9%94%AE%E5%80%BC%E9%83%BD%E5%BF%85%E9%A1%BB%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BB%8E%E5%8F%AF%E4%BF%A1%E6%9D%A5%E6%BA%90%E9%87%8D%E6%96%B0%E8%AE%A1%E7%AE%97%E3%80%82">
+        <span class="k">A</span>
+        <span>价格来自客户端，用户可以改成 0.01 再提交，服务端必须自己从数据库查价</span>
+      </button><button class="opt" data-ok="0" data-why="hidden%20%E5%8F%AA%E6%98%AF%E4%B8%8D%E5%9C%A8%E9%A1%B5%E9%9D%A2%E4%B8%8A%E6%B8%B2%E6%9F%93%EF%BC%8C%E7%94%A8%E5%BC%80%E5%8F%91%E8%80%85%E5%B7%A5%E5%85%B7%E6%88%96%E7%9B%B4%E6%8E%A5%E6%9E%84%E9%80%A0%E8%AF%B7%E6%B1%82%E9%83%BD%E8%83%BD%E9%9A%8F%E4%BE%BF%E6%94%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>没问题，hidden 字段用户看不到也改不了</span>
+      </button><button class="opt" data-ok="0" data-why="hidden%20%E5%AD%97%E6%AE%B5%E7%85%A7%E5%B8%B8%E6%8F%90%E4%BA%A4%EF%BC%8C%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BC%9A%E8%A2%AB%E6%8F%90%E4%BA%A4%EF%BC%8C%E6%89%8D%E6%88%90%E4%BA%86%E7%AF%A1%E6%94%B9%E5%85%A5%E5%8F%A3%E3%80%82">
+        <span class="k">C</span>
+        <span>问题在于 hidden 字段不能被提交</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8D%A2%E4%B8%AA%E5%90%8D%E5%AD%97%E4%B8%8D%E6%94%B9%E5%8F%98%E3%80%8C%E5%80%BC%E7%94%B1%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8F%90%E4%BE%9B%E3%80%8D%E8%BF%99%E4%B8%AA%E4%BA%8B%E5%AE%9E%EF%BC%8C%E5%AE%89%E5%85%A8%E6%80%A7%E4%B8%80%E7%82%B9%E6%B2%A1%E5%A2%9E%E5%8A%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>只要把字段名改成 price_secure 就安全了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的实验环境里搭一个登录表单和一个真实校验的接口，用 curl 走一遍完整数据流，并对同一个接口做同源与跨源两种观察，最后能逐条解释「数据怎么走、哪一步被浏览器拦、前端校验为什么不算数」。</h2></div>
+  <p class="prose"><b>准备：</b>本机 Linux / macOS / WSL，需要 python3 与 curl。全程只访问 127.0.0.1：8012 端口放静态页面（页面源），8022 端口放接口（另一个源），两个端口不同，天然构成跨源场景。这是本机自建实验环境，所有请求都打自己，不涉及任何外部站点。工作目录用 /tmp/b03-lab，端口被占用时换成 18012 / 18022。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>在 /tmp/b03-lab 写 login.html：form 的 action 指向 http://127.0.0.1:8022/api/login、method 是 post；两个 input 都要有 id 和 name（user、pass），并加上 required 与 minlength/maxlength，为后面演示「前端校验不算数」留好对照</li><li>起两个服务：python3 -m http.server 8012 提供页面，api.py 提供 8022 上的接口。用 curl 取回 HTML，grep 出 action、method 和两个 name，确认表单结构与你写的一致</li><li>用 curl 以表单编码提交一次合规数据（user=alice&amp;pass=Pa55w0rd），再提交一次 user=a&amp;pass=1，记下两次的状态码和响应体：第一次 200，第二次 400 且 error 是 invalid_user 或 invalid_pass，说明判定发生在服务端</li><li>对同一个接口发三次 OPTIONS 预检，Origin 分别是 http://127.0.0.1:8012、http://127.0.0.1:8013、不带 Origin，用 grep -ci '^access-control-allow-origin' 记录每次命中的条数，然后写出浏览器在三种情况下分别会怎么处理</li><li>绕过前端校验：先提交 2 个字符的用户名，再提交 5000 字节的超长口令，两者都应被服务端拒绝；把这两次请求的响应贴进笔记，标注 required 与 maxlength 在 curl 面前完全没生效</li><li>写 dataflow.md：画出 DOM → 请求 → 服务端 → 响应 → DOM 这一圈，在每一步标注「前端能做 / 只有服务端能做」，并写明 8012 与 8022 为什么不同源（列出三项的比较结果）</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>第 1 步的 grep 输出里能同时看到 action=&quot;http://127.0.0.1:8022/api/login&quot;、method=&quot;post&quot;、name=&quot;user&quot;、name=&quot;pass&quot;，说明页面结构和数据流向都已落到 HTML 上</span></li><li><input type="checkbox"><span>合规提交返回 200 且响应体含 &quot;ok&quot;: true；user=a&amp;pass=1 返回 400 且 error 是 invalid_user；5000 字节口令返回 400 且 error 是 invalid_pass——三次判定都发生在 8022 这个服务端，而不是页面上</span></li><li><input type="checkbox"><span>Origin: http://127.0.0.1:8012 的 OPTIONS 响应里 grep 得到 Access-Control-Allow-Origin: http://127.0.0.1:8012；Origin: http://127.0.0.1:8013 与不带 Origin 的两次 grep -ci 都输出 0</span></li><li><input type="checkbox"><span>dataflow.md 写清了三件事：8012 与 8022 因为端口不同所以不同源（scheme 与主机相同、端口不同）；浏览器会拦的是跨源「读响应」，请求本身照样发出；required 与 maxlength 只是浏览器行为，curl 完全不执行，所以服务端必须自己查长度</span></li><li><input type="checkbox"><span>全程只出现 127.0.0.1 的地址，没有任何对外部站点的请求或探测</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p /tmp/b03-lab &amp;&amp; cd /tmp/b03-lab
+
+cat &gt; login.html &lt;&lt;'HTML'
+&lt;!doctype html&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;title&gt;登录&lt;/title&gt;
+&lt;form id=&quot;login&quot; action=&quot;http://127.0.0.1:8022/api/login&quot; method=&quot;post&quot;&gt;
+  &lt;input id=&quot;user&quot; class=&quot;field&quot; name=&quot;user&quot; required minlength=&quot;3&quot; maxlength=&quot;32&quot; placeholder=&quot;用户名&quot;&gt;
+  &lt;input id=&quot;pass&quot; class=&quot;field&quot; name=&quot;pass&quot; type=&quot;password&quot; required minlength=&quot;8&quot; placeholder=&quot;口令&quot;&gt;
+  &lt;button type=&quot;submit&quot;&gt;登录&lt;/button&gt;
+&lt;/form&gt;
+HTML
+
+cat &gt; api.py &lt;&lt;'PY'
+import http.server, json
+from urllib.parse import parse_qs
+
+ALLOW = {'http://127.0.0.1:8012'}
+
+class H(http.server.BaseHTTPRequestHandler):
+    def _cors(self):
+        o = self.headers.get('Origin', '')
+        if o in ALLOW:
+            self.send_header('Access-Control-Allow-Origin', o)
+            self.send_header('Access-Control-Allow-Credentials', 'true')
+            self.send_header('Access-Control-Allow-Methods', 'POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+            self.send_header('Vary', 'Origin')
+
+    def _say(self, code, obj):
+        b = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'application/json; charset=utf-8')
+        self.send_header('Content-Length', str(len(b)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._cors()
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
+    def do_POST(self):
+        n = int(self.headers.get('Content-Length', '0'))
+        d = parse_qs(self.rfile.read(n).decode('utf-8', 'replace'))
+        user = (d.get('user') or [''])[0]
+        pw = (d.get('pass') or [''])[0]
+        if len(user) &lt; 3 or len(user) &gt; 32:
+            self._say(400, {'error': 'invalid_user'})
+        elif len(pw) &lt; 8 or len(pw) &gt; 128:
+            self._say(400, {'error': 'invalid_pass'})
+        else:
+            self._say(200, {'ok': True, 'user': user, 'auth': 'server-side'})
+
+    def log_message(self, *a):
+        pass
+
+http.server.HTTPServer(('127.0.0.1', 8022), H).serve_forever()
+PY
+
+python3 -m http.server 8012 --bind 127.0.0.1 &gt;/dev/null 2&gt;&amp;1 &amp;
+P1=$!
+python3 api.py &gt;/dev/null 2&gt;&amp;1 &amp;
+P2=$!
+sleep 1
+
+# 1) 页面结构: 表单把数据发到哪里、发什么字段
+curl -s http://127.0.0.1:8012/login.html | grep -o 'action=&quot;[^&quot;]*&quot;\|method=&quot;[^&quot;]*&quot;\|name=&quot;[^&quot;]*&quot;'
+
+# 2) 数据流: 表单提交就是 name=value 用 &amp; 拼起来
+curl -s -w ' [%{http_code}]\n' -X POST --data 'user=alice&amp;pass=Pa55w0rd' http://127.0.0.1:8022/api/login
+
+# 3) 前端 required 挡不住 curl: 短字段原样发出, 由服务端拒绝
+curl -s -w ' [%{http_code}]\n' -X POST --data 'user=a&amp;pass=1' http://127.0.0.1:8022/api/login
+
+# 4) 超长口令: maxlength 也只在浏览器里生效
+curl -s -w ' [%{http_code}]\n' -X POST --data &quot;user=alice&amp;pass=$(python3 -c 'print(&quot;A&quot;*5000)')&quot; http://127.0.0.1:8022/api/login
+
+# 5) 同源? 8012 与 8022 端口不同, 不同源; 看接口对谁开口
+curl -s -i -X OPTIONS -H 'Origin: http://127.0.0.1:8012' http://127.0.0.1:8022/api/login | grep -i '^access-control-allow-origin'
+curl -s -i -X OPTIONS -H 'Origin: http://127.0.0.1:8013' http://127.0.0.1:8022/api/login | grep -ci '^access-control-allow-origin'
+curl -s -i -X OPTIONS http://127.0.0.1:8022/api/login | grep -ci '^access-control-allow-origin'
+
+kill $P1 $P2</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>服务起不来先看端口：ss -ltnp | grep -E '8022|8012' 查到占用就换端口（8012 与 api.py 里的 8022 两处要一起改）。curl 里收不到 CORS 头，先核对 Origin 是否一字不差（含 http:// 和端口），grep 时加 -i 忽略大小写。想让浏览器真的跑一遍，用浏览器打开 http://127.0.0.1:8012/login.html，按 F12 看 Network 里的请求与响应头，再和 curl 的结果对照。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>登录链路审查：把表单、请求、同源、CORS 与校验一次说清</h2></div>
+  <p class="brief">给自己搭的本地登录页做一次完整审查：写一份 review.md，把「DOM 取什么 → 请求怎么拼 → 为什么不带 CORS 头就读不到 → 前端校验为何不算数」串成一条链路；再写一个可复跑的 check_login.sh，输入页面地址与接口地址，自动输出五项检查结论。所有目标只限 127.0.0.1 上的自建实验服务。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>login.html 有 action、method=&quot;post&quot;，两个控件都带 id 与 name，并保留 required/minlength 作为「只是体验」的对照</li><li>check_login.sh 接受三个参数（页面 URL、接口 URL、HTML 文件路径），输出五项：页面源与接口源、是否同源、表单字段名、接口是否精确回 ACAO、短字段提交的服务端状态码</li><li>用真实请求证明前端校验可绕过：贴出 curl 命令、请求体、响应状态码与响应体的原始输出</li><li>review.md 必须包含一张五步链路图（DOM → 请求 → 同源判定 → 服务端校验 → 响应更新 DOM），并在每步标注「前端能做 / 只有服务端能做」</li><li>报告里写出两条明确结论：SOP 与 CORS 只限制浏览器里的读取、不构成鉴权；前端校验必须由服务端重做一遍</li><li>不得对任何非本机地址发起请求，报告里注明测试范围与环境</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先按 lab 起好 8012 页面与 8022 接口，把 login.html 与 api.py 落到 /tmp/b03-lab</li><li>写 check_login.sh 的前三项：用 urllib.parse 解析两个 URL 得到 scheme/主机/端口，比较是否同源；用 grep 从 HTML 里取 action、method、name</li><li>补上后两项：curl -X OPTIONS 带 Origin 看是否精确回 ACAO；curl -X POST 短字段看状态码，把 4xx 当作「服务端在校验」的证据</li><li>手工跑三类请求留证据：合规提交、短字段提交、超长口令提交，把命令与输出原样贴进 review.md</li><li>画链路图并写结论，最后把脚本在一份「故意做错」的配置上跑一遍（比如把 ACAO 改成 *），确认它能报出问题</li></ol></div>
+  </div>
+  
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env bash
+# check_login.sh &lt;page_url&gt; &lt;api_url&gt; &lt;html_file&gt;
+set -u
+PAGE=${1:-http://127.0.0.1:8012/login.html}
+API=${2:-http://127.0.0.1:8022/api/login}
+FILE=${3:-/tmp/b03-lab/login.html}
+
+origin() {
+  python3 -c 'import sys
+from urllib.parse import urlsplit as u
+p = u(sys.argv[1])
+port = p.port or (443 if p.scheme == &quot;https&quot; else 80)
+print(&quot;%s://%s:%d&quot; % (p.scheme, p.hostname, port))' &quot;$1&quot;
+}
+
+PORG=$(origin &quot;$PAGE&quot;)
+AORG=$(origin &quot;$API&quot;)
+echo &quot;[1] 页面源: $PORG&quot;
+echo &quot;    接口源: $AORG&quot;
+
+if [ &quot;$PORG&quot; = &quot;$AORG&quot; ]; then
+  echo &quot;[2] 同源: 是 (浏览器自动带 Cookie, 脚本可直接读响应)&quot;
+else
+  echo &quot;[2] 同源: 否 (跨源, 读响应需要 CORS 头)&quot;
+fi
+
+echo &quot;[3] 表单字段&quot;
+grep -o 'action=&quot;[^&quot;]*&quot;' &quot;$FILE&quot; || echo &quot;    缺失 action&quot;
+grep -o 'method=&quot;[^&quot;]*&quot;' &quot;$FILE&quot; || echo &quot;    缺失 method&quot;
+grep -o 'name=&quot;[^&quot;]*&quot;' &quot;$FILE&quot; || echo &quot;    缺失 name (控件不会被提交)&quot;
+
+echo &quot;[4] CORS 放行&quot;
+A=$(curl -s -i -X OPTIONS -H &quot;Origin: $PORG&quot; &quot;$API&quot; | grep -ci '^access-control-allow-origin')
+B=$(curl -s -i -X OPTIONS -H 'Origin: http://evil.example' &quot;$API&quot; | grep -ci '^access-control-allow-origin')
+echo &quot;    来自页面源的 ACAO 条数: $A (应为 1)&quot;
+echo &quot;    来自陌生源的 ACAO 条数: $B (应为 0)&quot;
+
+echo &quot;[5] 服务端是否自己校验&quot;
+CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST --data 'user=a&amp;pass=1' &quot;$API&quot;)
+echo &quot;    短字段提交状态码: $CODE (4xx 说明服务端在校验, 2xx 说明只有前端在挡)&quot;
+
+echo
+echo &quot;结论: 跨源读被 CORS 管, 发送不被管; 校验必须由服务端做, 前端只改善体验。&quot;
+echo &quot;测试范围: 仅 127.0.0.1 自建实验环境。&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>check_login.sh 在合规配置上跑到五项且结论正确：接口精确回 ACAO（1 / 0）、同源判定为否、短字段状态码是 400</span></li><li><input type="checkbox"><span>把 api.py 的 ACAO 改成 * 或去掉白名单后再跑，脚本能报出「陌生源也能拿到 ACAO 条数 1」，说明检查真的有效而不是碰巧通过</span></li><li><input type="checkbox"><span>review.md 的链路图五步齐全，并明确写出「SOP 只管读」「前端校验不算数」两条结论，每条都附上自己跑出的请求与响应证据</span></li><li><input type="checkbox"><span>报告里能用自己的话解释 8012 与 8022 为什么不同源，以及为什么用 curl 提交短字段不算「攻击前端」而只是验证服务端是否校验</span></li><li><input type="checkbox"><span>全文只出现 127.0.0.1 的地址，并注明这是本机实验环境、未对外部系统做任何探测</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 check_login.sh 扩展成支持 JSON 接口（Content-Type: application/json）的版本，注意那类请求会触发预检，脚本要顺带检查 Allow-Headers 是否含 Content-Type</li><li>给 api.py 加上「同源时不回 ACAO 也能用」的对照实验：页面与接口放同一个端口，观察脚本里第 4 项的结果怎么变，并解释为什么这时候本来就不需要 CORS</li><li>写一版带会话的登录：服务端生成随机会话编号、用 Set-Cookie 下发并带 HttpOnly、Secure、SameSite=Lax，然后在跨源场景下观察 Cookie 到底会不会被带上，把观察结果写进报告</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B02.html">← 第 2 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B04.html">第 4 课：信息收集与指纹识别 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSRF 与点击劫持 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能说清一次 CSRF 到底靠哪三个条件成立, 给自己的转账接口配齐 cookie 层 / 应用层 / 交互层三道防线, 再用 5 条 curl 探针在自建靶场上逐条验证它们真的拦得住。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B09" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 9 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>CSRF 与点击劫持</h1>
+    <p class="tagline">学完你能说清一次 CSRF 到底靠哪三个条件成立, 给自己的转账接口配齐 cookie 层 / 应用层 / 交互层三道防线, 再用 5 条 curl 探针在自建靶场上逐条验证它们真的拦得住。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：转账接口防 CSRF 方案: 三道防线与一轮探针复测</span>
+      <span class="pill">先完成第 8 课</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清 CSRF 成立的三条件, 并区分跨站与同站两种形态</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>为转账接口写出 SameSite / CSRF Token / 方法约束 / 二次确认 / 幂等键的组合方案</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 X-Frame-Options 与 CSP frame-ancestors 封住点击劫持, 并解释两条头冲突时浏览器按谁执行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>在自己起的靶场里用 curl 跑 5 条探针, 按期望码与实际码判定每条防线到底落没落实</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>CSRF 是怎么发生的: 浏览器替你带上了 Cookie</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>printf '%s\n' '&lt;form action=&quot;/transfer&quot; method=&quot;POST&quot;&gt;' \
+  '  &lt;input name=&quot;to&quot; value=&quot;attacker&quot;&gt;' \
+  '  &lt;input name=&quot;amount&quot; value=&quot;5000&quot;&gt;' \
+  '&lt;/form&gt;' &gt; auto_submit.html
+grep -o 'name=&quot;[a-z]*&quot; value=&quot;[a-z0-9]*&quot;' auto_submit.html
+echo &quot;字段数 $(grep -c 'input name' auto_submit.html)&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>name=&quot;to&quot; value=&quot;attacker&quot;
+name=&quot;amount&quot; value=&quot;5000&quot;
+字段数 2</code></div>
+  </div></div>
+  
+  <p class="prose">CSRF（cross-site request forgery，跨站请求伪造）说的事很朴素：只要你登录着某个站点，别的站点就能让你的浏览器替你发请求。攻击者在他的页面里藏一段自动提交的表单，你一打开，浏览器就带着你在转账站点的会话 cookie 把表单 POST 过去；服务端看到 cookie 是真的、会话还有效，就照办了。整个过程攻击者没偷到 cookie，也没登录你的账号。</p>
+    <p class="prose">这件事要成立，三个条件缺一不可。一是你已经在该站点登录，浏览器里有一枚有效的会话 cookie（cookie 就是服务端发给浏览器的一小段凭证，浏览器每次访问同一站点会自动带上，站点靠它认人；会话 session 是服务端那边与这串凭证对应的登录状态）。二是攻击者能让你的浏览器在不知情下发出目标请求，一个自动提交的 form 或一个 img 标签就够。三是服务端只凭 cookie 判断这是本人。</p>
+    <p class="prose">同源策略（same-origin policy）常被误解。它是浏览器的规则：A 站的脚本读不到 B 站响应里的内容。但它不阻止发出请求——img、form、iframe、script 都能跨站发起请求，只是你读不到返回。CSRF 恰恰利用这一点：请求一旦发出去，服务端就已经执行了，攻击者能不能读到响应根本不重要。</p>
+    <p class="prose">GET 同样能被伪造。把 &lt;img src=&quot;/transfer?to=attacker&amp;amount=9000&quot;&gt; 放进任意页面，浏览器就会替你 GET 一次。所以转账这类有副作用的接口必须只接受 POST，并让 GET 打到这个地址时返回 405（方法不被允许）。这是最低门槛，不是完整防护，但没有它后面全部白谈。</p>
+    <p class="prose">同站请求伪造是 CSRF 的兄弟问题。同源（same-origin）要求协议、主机、端口三者完全相同；同站（same-site）只看可注册域名（eTLD+1，比如 example.com），app.example.com 与 shop.example.com 同站但不同源。子域共享 cookie，所以某个子域被接管、或兄弟服务有 XSS 时，从那个子域发来的请求在浏览器眼里是同站请求，SameSite 不再管用。结论有两条：同站不等于可信，token 仍然必要；判断是否同站也不能用字符串包含，evil.example.com.attacker.net 里含有 example.com 这几个字符，可它属于 attacker.net。</p>
+    <p class="prose">边界先说清楚：本课所有复现动作只在自己的实验环境、CTF 靶场或明确授权的目标上做，靶场就是本课在你电脑上起的 127.0.0.1 服务。对别人的站点发伪造请求，哪怕只想试试，也属于未经允许的访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSRF 三条件: 已登录 + 浏览器被诱导发出请求 + 服务端只凭 cookie 认人</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同源策略只阻止读响应, 不阻止发请求, 而 CSRF 只要请求发出去就够</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>GET 形态放一个 img 就能伪造, 有副作用的接口必须只收 POST 并让 GET 返回 405</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同站不等于同源, 子域共享 cookie, 同站请求照样可能被用来伪造</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只在自建靶场 / CTF / 明确授权的目标上演练</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="GET%20%E5%BD%A2%E6%80%81%201%20%E4%B8%AA%20%2F%20POST%20%E5%BD%A2%E6%80%81%201%20%E4%B8%AA" data-explain="%E6%96%87%E4%BB%B6%E9%87%8C%E6%9C%89%E4%B8%80%E8%A1%8C%20img%20%E5%92%8C%E4%B8%80%E8%A1%8C%20form%2C%20%E4%B8%A4%E5%A4%84%20grep%20-c%20%E5%90%84%E5%BE%97%201%2C%20%E6%8B%BC%E5%87%BA%E6%9D%A5%E5%B0%B1%E6%98%AF%201%20%E4%B8%AA%20%2F%201%20%E4%B8%AA%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E6%B3%95%E4%B9%8B%E6%89%80%E4%BB%A5%E5%A4%9F%E7%94%A8%2C%20%E6%98%AF%E5%9B%A0%E4%B8%BA%E4%B8%80%E4%B8%AA%20img%20%E6%88%96%E4%B8%80%E4%B8%AA%20form%20%E6%A0%87%E7%AD%BE%E5%B0%B1%E8%B6%B3%E4%BB%A5%E5%8F%91%E8%B5%B7%E4%B8%80%E6%AC%A1%E4%BC%AA%E9%80%A0%E8%AF%B7%E6%B1%82%3A%20%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E9%9C%80%E8%A6%81%E7%94%A8%E6%88%B7%E7%82%B9%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%2C%20%E5%8A%A0%E8%BD%BD%E5%AE%8C%E5%B0%B1%E5%8F%91%E5%87%BA%E5%8E%BB%E4%BA%86%E3%80%82%E6%95%B0%E5%87%BA%E8%BF%99%E4%B8%A4%E4%B8%AA%201%2C%20%E4%B9%9F%E5%B0%B1%E6%95%B0%E5%87%BA%E4%BA%86%E5%90%8C%E4%B8%80%E4%B8%AA%E8%BD%AC%E8%B4%A6%E6%8E%A5%E5%8F%A3%E8%A2%AB%E4%BC%AA%E9%80%A0%E7%9A%84%E4%B8%A4%E6%9D%A1%E5%85%A5%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令统计一个攻击页面里的两种请求形态。它打印的两行输出是什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  '&lt;img src=&quot;/transfer?to=attacker&amp;amount=9000&quot;&gt;' \
+  '&lt;form action=&quot;/transfer&quot; method=&quot;POST&quot;&gt;' \
+  '  &lt;input name=&quot;to&quot; value=&quot;attacker&quot;&gt;' \
+  '  &lt;input name=&quot;amount&quot; value=&quot;9000&quot;&gt;' \
+  '&lt;/form&gt;' &gt; forms.html
+echo &quot;GET 形态 $(grep -c '&lt;img' forms.html) 个 / POST 形态 $(grep -c '&lt;form' forms.html) 个&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两处 $( ) 各自先算出一个数字再拼进同一行; grep -c 数的是含该字符串的行数.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E4%B8%89%E4%B8%AA%E6%9D%A1%E4%BB%B6%E5%BD%93%E6%A3%80%E6%9F%A5%E8%A1%A8%E7%94%A8%3A%20%E5%B0%91%E4%B8%80%E6%9D%A1%20CSRF%20%E5%B0%B1%E4%B8%8D%E6%88%90%E7%AB%8B%2C%20%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%2C%20%E4%BD%A0%E7%9A%84%E9%98%B2%E6%8A%A4%E5%8F%AA%E8%A6%81%E6%89%93%E6%96%AD%E5%85%B6%E4%B8%AD%E4%B8%80%E6%9D%A1%E5%B0%B1%E6%9C%89%E6%95%88%E3%80%82%E6%89%93%E6%96%AD%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%98%AF%20SameSite(%E8%AE%A9%20cookie%20%E4%B8%8D%E8%A2%AB%E8%B7%A8%E7%AB%99%E5%B8%A6%E4%B8%8A)%2C%20%E6%89%93%E6%96%AD%E7%AC%AC%E4%BA%8C%E6%9D%A1%E8%A6%81%E9%9D%A0%20token%20%E4%B8%8E%E6%9D%A5%E6%BA%90%E6%A0%A1%E9%AA%8C(%E8%AE%A9%E6%94%BB%E5%87%BB%E8%80%85%E9%80%A0%E4%B8%8D%E5%87%BA%E5%90%88%E6%B3%95%E8%AF%B7%E6%B1%82)%2C%20%E6%89%93%E6%96%AD%E7%AC%AC%E4%B8%89%E6%9D%A1%E5%B0%B1%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8D%E5%86%8D%E5%8F%AA%E5%87%AD%20cookie%20%E5%88%A4%E6%96%AD%2C%20%E8%80%8C%E8%A6%81%E9%A2%9D%E5%A4%96%E9%AA%8C%E4%B8%80%E4%B8%AA%E4%BA%BA%E6%88%96%E4%B8%80%E4%B8%AA%E6%9A%97%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种情况才可能构成一次成功的 CSRF?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%89%E4%B8%AA%E6%9D%A1%E4%BB%B6%E9%BD%90%E4%BA%86%3A%20%E6%9C%89%E6%9C%89%E6%95%88%E4%BC%9A%E8%AF%9D%E3%80%81%E8%AF%B7%E6%B1%82%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%91%E5%87%BA%E3%80%81%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E5%87%AD%20cookie%20%E6%8E%88%E6%9D%83%2C%20%E4%BA%8E%E6%98%AF%E9%92%B1%E5%B0%B1%E8%BD%AC%E8%B5%B0%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>你登录着转账站点, 攻击者页面自动提交表单, 服务端只看 cookie 认人</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E5%8F%A3%E4%BB%A4%E6%B3%84%E9%9C%B2%E6%88%96%E6%92%9E%E5%BA%93%2C%20%E5%B1%9E%E4%BA%8E%E8%AE%A4%E8%AF%81%E8%A2%AB%E6%94%BB%E7%A0%B4%3B%20CSRF%20%E5%85%A8%E7%A8%8B%E4%B8%8D%E9%9C%80%E8%A6%81%E5%8F%A3%E4%BB%A4%2C%20%E4%B9%9F%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AF%BB%E5%88%B0%E4%BD%A0%E4%BB%BB%E4%BD%95%E5%93%8D%E5%BA%94%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者拿到了你的明文口令, 然后登录你的账号</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8F%92%E4%BB%B6%E8%83%BD%E8%AF%BB%E9%A1%B5%E9%9D%A2%E5%B1%9E%E4%BA%8E%E6%9C%AC%E5%9C%B0%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%A2%AB%E6%8E%A7%E5%88%B6%2C%20%E6%98%AF%E5%8F%A6%E4%B8%80%E7%B1%BB%E9%97%AE%E9%A2%98%3B%20CSRF%20%E7%9A%84%E5%89%8D%E6%8F%90%E6%81%B0%E6%81%B0%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E8%AF%BB%E4%B8%8D%E5%88%B0%E7%9B%AE%E6%A0%87%E9%A1%B5%E9%9D%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>你的浏览器被装了恶意插件, 它读了你页面里的 token</span>
+      </button><button class="opt" data-ok="0" data-why="token%20%E9%9A%8F%E6%9C%BA%E4%B8%94%E7%BB%91%E4%BC%9A%E8%AF%9D%2C%20%E7%8C%9C%E4%B8%AD%E7%9A%84%E6%A6%82%E7%8E%87%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%3B%20%E7%9C%9F%E8%83%BD%E7%8C%9C%E4%B8%AD%E8%AF%B4%E6%98%8E%20token%20%E7%94%9F%E6%88%90%E6%9C%89%E4%B8%A5%E9%87%8D%E7%BC%BA%E9%99%B7%2C%20%E9%82%A3%E6%98%AF%E5%AE%9E%E7%8E%B0%E6%BC%8F%E6%B4%9E%E8%80%8C%E4%B8%8D%E6%98%AF%20CSRF%20%E7%9A%84%E5%B8%B8%E8%A7%84%E8%B7%AF%E5%BE%84%E3%80%82">
+        <span class="k">D</span>
+        <span>攻击者猜中了你的 CSRF token 并带上它</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22HttpOnly%22%5D" data-explain="HttpOnly%20%E6%98%AF%E7%BB%99%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E4%B8%80%E6%9D%A1%E7%A6%81%E4%BB%A4%3A%20%E8%BF%99%E6%9E%9A%20cookie%20%E5%8F%AA%E5%9C%A8%20HTTP%20%E8%AF%B7%E6%B1%82%E9%87%8C%E8%87%AA%E5%8A%A8%E6%90%BA%E5%B8%A6%2C%20%E9%A1%B5%E9%9D%A2%E9%87%8C%E7%9A%84%20document.cookie%20%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%AE%83%E3%80%82%E5%AE%83%E6%8C%A1%E7%9A%84%E4%B8%8D%E6%98%AF%20CSRF%2C%20%E8%80%8C%E6%98%AF%20XSS%20%E4%B9%8B%E5%90%8E%E9%A1%BA%E6%89%8B%E6%8A%8A%E4%BC%9A%E8%AF%9D%E5%81%B7%E8%B5%B0%E8%BF%99%E4%B8%80%E6%AD%A5%E2%80%94%E2%80%94%E9%A1%BA%E7%9D%80%E5%81%B7%E6%9D%A5%E7%9A%84%E4%BC%9A%E8%AF%9D%2C%20%E6%94%BB%E5%87%BB%E8%80%85%E5%B0%B1%E8%83%BD%E8%87%AA%E5%B7%B1%E5%8F%91%E8%AF%B7%E6%B1%82%E5%B9%B6%E8%87%AA%E5%B7%B1%E5%B8%A6%20token%20%E4%BA%86%2C%20%E6%89%80%E4%BB%A5%E5%AE%83%E6%98%AF%E9%98%B2%20CSRF%20%E9%93%BE%E6%9D%A1%E4%B8%8A%E7%9A%84%E5%BF%85%E8%A6%81%E9%85%8D%E8%A7%92%E3%80%82%E8%A1%A5%E5%85%A8%E5%90%8E%20grep%20-q%20%E6%89%BE%E5%88%B0%20HttpOnly%2C%20%E6%89%93%E5%8D%B0%E9%82%A3%E5%8F%A5%E6%8F%90%E7%A4%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这枚会话 cookie 的属性名, 让页面里的脚本读不到它, 从而降低 XSS 顺手偷走会话的风险。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'sid=alice; Path=/; ____; SameSite=Lax' &gt; cookie.txt
+grep -q 'HttpOnly' cookie.txt &amp;&amp; echo 'JS 读不到这个 cookie'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>属性名由 Http 加 Only 组成, 大小写敏感, 常见写法是两个词首字母大写.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%AD%90%E4%B8%B2%E5%8C%B9%E9%85%8D%E7%9A%84%E9%97%AE%E9%A2%98%E5%9C%A8%E4%BA%8E%E5%AE%83%E5%8F%AA%E9%97%AE%E8%BF%99%E5%87%A0%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%9C%A8%E4%B8%8D%E5%9C%A8%2C%20%E4%B8%8D%E9%97%AE%E5%9F%9F%E5%90%8D%E8%BE%B9%E7%95%8C%E5%9C%A8%E5%93%AA%E9%87%8C%E3%80%82evil.example.com.attacker.net%20%E7%A1%AE%E5%AE%9E%E5%90%AB%E6%9C%89%20example.com%2C%20%E5%8F%AF%E5%AE%83%E7%9A%84%E5%8F%AF%E6%B3%A8%E5%86%8C%E5%9F%9F%E5%90%8D%E6%98%AF%20attacker.net%2C%20%E5%B1%9E%E4%BA%8E%E5%BD%BB%E5%A4%B4%E5%BD%BB%E5%B0%BE%E7%9A%84%E5%A4%96%E9%83%A8%E7%AB%99%E7%82%B9%2C%20%E5%8D%B4%E8%A2%AB%E5%BD%93%E6%88%90%E8%87%AA%E5%B7%B1%E5%AE%B6%E7%9A%84%E7%AB%99%E6%94%BE%E8%A1%8C%E4%BA%86%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E5%8C%B9%E9%85%8D%E9%94%9A%E5%88%B0%E4%B8%A4%E7%AB%AF%3A%20%5E%20%E4%B8%8E%20%24%20%E5%A4%B9%E4%BD%8F%E6%95%B4%E4%B8%B2%2C%20%E4%B8%AD%E9%97%B4%E5%85%81%E8%AE%B8%E4%B8%80%E6%AE%B5%E5%AD%90%E5%9F%9F%2C%20%E6%96%9C%E6%9D%A0%E7%82%B9%E5%BF%85%E9%A1%BB%E8%BD%AC%E4%B9%89%E6%88%90%20%5C.%20%E5%90%A6%E5%88%99%E7%82%B9%E5%8F%B7%E4%BC%9A%E5%8C%B9%E9%85%8D%E4%BB%BB%E6%84%8F%E5%AD%97%E7%AC%A6%E3%80%82%E4%BF%AE%E5%A5%BD%E4%B9%8B%E5%90%8E%E5%90%8C%E4%B8%80%E8%A1%8C%E8%BE%93%E5%85%A5%E6%89%93%E5%8D%B0%E8%B7%A8%E7%AB%99%20%E9%9C%80%E8%A6%81%E4%BB%A4%E7%89%8C%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AE%B0%E4%BD%8F%3A%20%E5%B0%B1%E7%AE%97%E7%9C%9F%E5%88%A4%E6%88%90%E5%90%8C%E7%AB%99%2C%20%E4%B9%9F%E4%B8%8D%E8%AF%A5%E5%85%8D%E6%8E%89%20token%2C%20%E5%9B%A0%E4%B8%BA%E5%AD%90%E5%9F%9F%E6%9C%AC%E8%BA%AB%E5%8F%AF%E8%83%BD%E5%B0%B1%E6%98%AF%E8%A2%AB%E6%94%BB%E9%99%B7%E7%9A%84%E9%82%A3%E4%B8%80%E7%8E%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段判断把域名里只要含 example.com 就当作同站, 于是 evil.example.com.attacker.net 被放行。改好它, 让它只认 example.com 本身以及它的一级子域。</div>
+  <pre class="ex-code"><code>host=&quot;evil.example.com.attacker.net&quot;
+case &quot;$host&quot; in
+  *example.com*) echo &quot;同站 视作可信&quot; ;;
+  *) echo &quot;跨站 需要令牌&quot; ;;
+esac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>host=&quot;evil.example.com.attacker.net&quot;
+if [ &quot;$host&quot; = &quot;example.com&quot; ] || printf '%s\n' &quot;$host&quot; | grep -Eq '^[a-z0-9-]+\.example\.com$'; then
+  echo &quot;同站 视作可信&quot;
+else
+  echo &quot;跨站 需要令牌&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%B1%9E%E6%80%A7%204%20%E4%B8%AA" data-explain="%E4%B8%B2%E9%87%8C%E6%9C%89%E4%B8%89%E4%B8%AA%E5%88%86%E5%8F%B7%2C%20%E4%BA%8E%E6%98%AF%E5%88%87%E6%88%90%20sid%3Dalice%E3%80%81Path%3D%2F%E3%80%81HttpOnly%E3%80%81SameSite%3DLax%20%E5%9B%9B%E6%AE%B5%2C%20%E6%89%93%E5%8D%B0%204%E3%80%82%E4%B8%BA%E4%BB%80%E4%B9%88%E5%80%BC%E5%BE%97%E6%95%B0%E8%BF%99%E4%B8%AA%3A%20%E5%AE%A1%E8%AE%A1%E6%97%B6%E5%B8%B8%E5%B8%B8%E8%A6%81%E7%A1%AE%E8%AE%A4%E4%B8%80%E6%9E%9A%E4%BC%9A%E8%AF%9D%20cookie%20%E5%88%B0%E5%BA%95%E5%B8%A6%E4%BA%86%E5%87%A0%E6%9D%A1%E9%99%90%E5%88%B6%2C%20%E5%B0%91%E4%BA%86%20HttpOnly%20%E6%88%96%20SameSite%20%E5%B0%B1%E6%98%AF%E5%B0%91%E4%BA%86%E4%B8%80%E9%81%93%E9%97%B8%2C%20%E8%80%8C%E4%BA%BA%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%E7%9C%8B%E8%AF%B7%E6%B1%82%E5%A4%B4%E5%BE%88%E5%AE%B9%E6%98%93%E6%8A%8A%E8%BF%99%E5%87%A0%E6%AE%B5%E7%9C%8B%E6%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一枚 cookie 串里有几个分号, 就会切出比它多一段的属性。这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'sid=alice; Path=/; HttpOnly; SameSite=Lax' &gt; cookie.txt
+n=$(grep -o ';' cookie.txt | wc -l)
+echo &quot;属性 $((n + 1)) 个&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -o 把每个匹配单独放一行, wc -l 数行; 最后一段属性前面没有分号, 所以要补一.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E4%B8%A4%E4%B8%AA%E8%AF%8D%E5%90%84%E9%85%8D%E4%B8%80%E5%8F%A5%E4%BA%BA%E8%AF%9D%E5%B0%B1%E5%A4%9F%3A%20%E5%90%8C%E6%BA%90%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E9%97%A8%E7%89%8C%E5%8F%B7%2C%20%E5%90%8C%E7%AB%99%E6%98%AF%E5%90%8C%E4%B8%80%E6%A0%8B%E6%A5%BC%E3%80%82%E6%A5%BC%E9%87%8C%E7%9A%84%E5%85%B6%E4%BB%96%E5%95%86%E6%88%B7%E6%9B%B4%E5%AE%B9%E6%98%93%E8%A2%AB%E5%86%92%E5%85%85%E8%BF%9B%E6%9D%A5%2C%20%E6%89%80%E4%BB%A5%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%98%B2%E6%8A%A4%E4%B8%8D%E8%83%BD%E5%81%9C%E5%9C%A8%E6%A5%BC%E9%97%A8%E5%8F%A3%2C%20%E7%A5%A8%E6%8D%AE(token)%E5%BE%97%E9%AA%8C%E5%88%B0%E6%88%BF%E9%97%B4%E5%8F%B7%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%20SameSite%20%E5%8F%AA%E8%83%BD%E7%AE%97%E7%AC%AC%E4%B8%80%E9%81%93%E9%97%B8%3A%20%E5%AE%83%E6%8B%A6%E7%9A%84%E6%98%AF%E8%B7%A8%E6%A5%BC%E8%AF%B7%E6%B1%82%2C%20%E6%A5%BC%E5%86%85%E7%9A%84%E4%BC%AA%E9%80%A0%E5%AE%83%E7%9C%8B%E4%B8%8D%E8%A7%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于同源与同站, 下面哪个说法能解释同站请求伪造为什么存在?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%90%8C%E7%AB%99%E8%8C%83%E5%9B%B4%E6%AF%94%E5%90%8C%E6%BA%90%E5%A4%A7%E5%BE%97%E5%A4%9A%2C%20%E8%80%8C%20cookie%20%E6%98%AF%E6%8C%89%E5%9F%9F%E5%90%8D%E5%85%B1%E4%BA%AB%E7%9A%84%2C%20%E6%89%80%E4%BB%A5%E5%90%8C%E7%AB%99%E5%86%85%E9%83%A8%E5%B9%B6%E4%B8%8D%E5%A4%A9%E7%84%B6%E4%BA%92%E4%BF%A1%2C%20%E8%BF%99%E6%AD%A3%E6%98%AF%E5%90%8C%E7%AB%99%E8%AF%B7%E6%B1%82%E4%BC%AA%E9%80%A0%E7%9A%84%E7%AB%8B%E8%B6%B3%E7%82%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>同站按可注册域名算, app.example.com 与 shop.example.com 同站但不同源, 子域共享 cookie, 从被攻陷的子域发来的请求照样带 cookie</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%BA%90%E8%A6%81%E5%8D%8F%E8%AE%AE%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B8%89%E8%80%85%E5%85%A8%E5%90%8C%2C%20%E5%90%8C%E7%AB%99%E5%8F%AA%E7%9C%8B%E5%8F%AF%E6%B3%A8%E5%86%8C%E5%9F%9F%E5%90%8D%2C%20%E4%B8%A4%E8%80%85%E8%8C%83%E5%9B%B4%E5%B7%AE%E5%BE%97%E5%BE%88%E8%BF%9C%2C%20%E6%B7%B7%E4%B8%BA%E4%B8%80%E8%B0%88%E4%BC%9A%E6%8A%8A%E5%AD%90%E5%9F%9F%E9%A3%8E%E9%99%A9%E6%BC%8F%E6%8E%89%E3%80%82">
+        <span class="k">B</span>
+        <span>同源与同站是一回事, 只是叫法不同</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E4%BC%9A%E8%AF%9D%20cookie%20%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%B0%B1%E4%B8%8D%E8%AE%A4%E4%BA%BA%2C%20%E5%90%8C%E7%AB%99%E8%AF%B7%E6%B1%82%E4%B8%80%E6%A0%B7%E8%A6%81%E5%B8%A6%E5%87%AD%E8%AF%81%2C%20%E5%8C%BA%E5%88%AB%E5%8F%AA%E5%9C%A8%E4%BA%8E%E5%B8%A6%E5%BE%97%E6%88%90%E4%B8%8D%E5%B8%A6%E4%B8%8D%E6%88%90%E3%80%82">
+        <span class="k">C</span>
+        <span>同站请求不需要 cookie 也能成功</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AD%90%E5%9F%9F%E8%A2%AB%E6%8E%A5%E7%AE%A1%E6%88%96%E5%85%84%E5%BC%9F%E6%9C%8D%E5%8A%A1%E5%AD%98%E5%9C%A8%20XSS%20%E6%97%B6%2C%20%E5%90%8C%E7%AB%99%E8%AF%B7%E6%B1%82%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E9%80%A0%E5%87%BA%E6%9D%A5%E7%9A%84%2C%20%E6%9D%A5%E6%BA%90%E5%90%8C%E7%AB%99%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%9D%A5%E6%BA%90%E5%8F%AF%E4%BF%A1%E3%80%82">
+        <span class="k">D</span>
+        <span>只要是同站请求, 就一定是合法用户本人发的</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>SameSite: 给 Cookie 加一道浏览器侧的闸</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>printf '%s\n' \
+  'a|sid=1; Path=/; SameSite=Strict' \
+  'b|sid=1; Path=/; SameSite=Lax' \
+  'c|sid=1; Path=/' &gt; ck.tsv
+
+while IFS='|' read -r id hdr; do
+  mode=$(printf '%s\n' &quot;$hdr&quot; | sed -n 's/.*SameSite=\([A-Za-z]*\).*/\1/p')
+  [ -z &quot;$mode&quot; ] &amp;&amp; mode=Lax
+  case &quot;$mode&quot; in
+    Strict) echo &quot;$id Strict 跨站 POST 不带 cookie&quot; ;;
+    Lax) echo &quot;$id Lax 跨站 POST 不带 cookie / 顶级 GET 导航会带&quot; ;;
+    None) echo &quot;$id None 跨站也带 cookie / 必须配 Secure 和 CSRF Token&quot; ;;
+  esac
+done &lt; ck.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>a Strict 跨站 POST 不带 cookie
+b Lax 跨站 POST 不带 cookie / 顶级 GET 导航会带
+c Lax 跨站 POST 不带 cookie / 顶级 GET 导航会带</code></div>
+  </div></div>
+  
+  <p class="prose">SameSite 是一个 cookie 属性, 人话就是给这枚 cookie 加一句限制: 请求从别的站点发来的时候, 还带不带我。它有三个取值, 理解成三档松紧就行。</p>
+    <p class="prose">Strict 最严: 从别的站点点链接过来也不带 cookie, 于是用户从外部链接进站会发现自己“怎么又要登录一次”。安全性最高, 代价是体验。</p>
+    <p class="prose">Lax 是折中: 跨站的顶级 GET 导航(点链接、地址栏输入、从收藏夹打开)会带, 跨站的 POST、iframe、img 一律不带。今天多数浏览器把“压根没写 SameSite”的 cookie 也按 Lax 处理, 但这是浏览器的缺省策略, 不是你在配置里落实了防护——报告里别把依赖缺省值写成已加固。</p>
+    <p class="prose">None 是明确允许跨站携带, 必须同时加 Secure(只在 HTTPS 下发送), 因为第三方嵌入场景确实需要它。这也是 CSRF 风险最高的一档: 浏览器侧那道闸被你亲手打开了。</p>
+    <p class="prose">SameSite 挡不住什么要记牢: 同站子域发起的请求(见上一节)、用 GET 就能完成副作用的接口、以及不实现这个属性的老浏览器。所以它是第一道闸而不是唯一一道; 转账这种接口, Lax 之上还必须有 token。另外可以用 __Host- 前缀命名 cookie(要求 Secure、Path=/、且不带 Domain), 这样即便某个子域被人控制, 也无法用同名 cookie 覆盖父域的会话。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SameSite 是 cookie 属性, 三个取值: Strict / Lax / None, None 必须配 Secure</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>没写 SameSite 时现代浏览器按 Lax 处理, 但这属于浏览器缺省, 不算你落实的配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Lax 只放行跨站顶级 GET 导航, 跨站 POST / iframe / img 都不带 cookie</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SameSite 挡不住同站子域请求和用 GET 造成副作用的接口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>__Host- 前缀要求 Secure + Path=/ 且不带 Domain, 可以防止子域覆盖父域 cookie</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%8C%A1%E4%BD%8F%E8%B7%A8%E7%AB%99%20POST%20%E7%9A%84%20cookie%20%E6%9C%89%202%20%E6%9D%A1" data-explain="Strict%20%E4%B8%8E%20Lax%20%E9%83%BD%E6%8B%A6%E8%B7%A8%E7%AB%99%20POST%2C%20%E6%89%80%E4%BB%A5%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%B8%AD%2C%20None%20%E9%82%A3%E6%9D%A1%E8%A2%AB%E6%94%BE%E8%A1%8C%2C%20%E5%BE%97%E5%88%B0%202%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%20while%20%E4%BB%8E%E6%96%87%E4%BB%B6%E9%87%8D%E5%AE%9A%E5%90%91%E8%AF%BB%E5%85%A5%2C%20%E5%BE%AA%E7%8E%AF%E5%9C%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20shell%20%E9%87%8C%E8%B7%91%2C%20%E6%89%80%E4%BB%A5%20blocked%20%E7%B4%AF%E5%8A%A0%E5%90%8E%E8%B7%91%E5%AE%8C%E8%BF%98%E8%83%BD%E8%AF%BB%E5%88%B0%3B%20%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%20cat%20ck.tsv%20%7C%20while%20...%2C%20%E5%BE%AA%E7%8E%AF%E8%A2%AB%E5%A1%9E%E8%BF%9B%E5%AD%90%20shell%2C%20%E5%A4%96%E9%9D%A2%E8%AF%BB%E5%88%B0%E7%9A%84%E6%B0%B8%E8%BF%9C%E6%98%AF%200%20%E4%B8%AA%2C%20%E8%BF%99%E6%98%AF%E6%96%B0%E6%89%8B%E5%BE%88%E5%B8%B8%E8%A7%81%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三条 cookie 配置里, 有几条在跨站 POST 时不会把 cookie 带出去?</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  'a|sid=1; Path=/; SameSite=Strict' \
+  'b|sid=1; Path=/; SameSite=Lax' \
+  'c|sid=1; Path=/; SameSite=None; Secure' &gt; ck.tsv
+blocked=0
+while IFS='|' read -r id hdr; do
+  printf '%s\n' &quot;$hdr&quot; | grep -Eq 'SameSite=(Strict|Lax)' &amp;&amp; blocked=$((blocked + 1))
+done &lt; ck.tsv
+echo &quot;挡住跨站 POST 的 cookie 有 $blocked 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>循环体里只对能匹配到 Strict 或 Lax 的行加一; 计数变量要在循环外先清零.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="None%20%E7%9A%84%E8%AF%AD%E4%B9%89%E6%98%AF%E2%80%9C%E6%88%91%E5%85%81%E8%AE%B8%E8%B7%A8%E7%AB%99%E5%B8%A6%E4%B8%8A%E2%80%9D%2C%20%E6%89%80%E4%BB%A5%E5%AE%83%E5%A4%A9%E7%94%9F%E6%8A%8A%20CSRF%20%E7%9A%84%E7%AC%AC%E4%B8%80%E9%81%93%E9%97%B8%E4%BA%A4%E7%BB%99%E5%BA%94%E7%94%A8%E5%B1%82%E5%8E%BB%E6%8C%A1%E3%80%82%E5%88%A4%E6%96%AD%E4%B8%80%E5%8F%A5%E8%AF%9D%3A%20%E7%9C%8B%E5%88%B0%20None%2C%20%E5%B0%B1%E5%8E%BB%E7%A1%AE%E8%AE%A4%20token%20%E6%A0%A1%E9%AA%8C%E5%92%8C%E4%BA%8C%E6%AC%A1%E7%A1%AE%E8%AE%A4%E6%98%AF%E4%B8%8D%E6%98%AF%E7%9C%9F%E7%9A%84%E9%83%BD%E5%9C%A8%2C%20%E5%8F%AA%E7%9C%8B%20Secure%20%E6%98%AF%E4%B8%8D%E5%A4%9F%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">业务方要求 cookie 能用于第三方页面嵌入, 于是写了 SameSite=None。下面哪个判断是对的?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="None%20%E5%B0%B1%E6%98%AF%E6%98%8E%E7%A1%AE%E5%85%81%E8%AE%B8%E8%B7%A8%E7%AB%99%E6%90%BA%E5%B8%A6%2C%20%E5%B0%91%E4%BA%86%20Secure%20%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9B%B4%E6%8E%A5%E6%8B%92%E6%94%B6%E8%BF%99%E6%9E%9A%20cookie%2C%20%E8%80%8C%E5%B8%A6%E4%B8%8A%E5%AE%83%E6%97%B6%20CSRF%20%E7%9A%84%E5%85%A8%E9%83%A8%E5%8E%8B%E5%8A%9B%E5%B0%B1%E8%90%BD%E5%88%B0%E5%BA%94%E7%94%A8%E5%B1%82%E3%80%82">
+        <span class="k">A</span>
+        <span>必须同时加 Secure, 而且这一档等于把浏览器侧那道闸打开了, token 与二次确认必须齐备</span>
+      </button><button class="opt" data-ok="0" data-why="None%20%E4%B8%8D%E6%98%AF%E5%85%B3%E9%97%AD%2C%20%E6%98%AF%E6%98%8E%E7%A1%AE%E6%94%BE%E8%A1%8C%E8%B7%A8%E7%AB%99%E6%90%BA%E5%B8%A6%2C%20%E9%A3%8E%E9%99%A9%E6%AF%94%20Lax%20%E6%9B%B4%E9%AB%98%E3%80%82">
+        <span class="k">B</span>
+        <span>写了 None 等于关闭了 cookie, 所以不会有风险</span>
+      </button><button class="opt" data-ok="0" data-why="Secure%20%E5%8F%AA%E4%BF%9D%E8%AF%81%E8%BF%99%E6%9E%9A%20cookie%20%E8%B5%B0%20HTTPS%20%E4%BC%A0%E8%BE%93%2C%20%E4%B8%8E%E5%AE%83%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E5%B8%A6%E4%B8%8A%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%92%E4%B8%8D%E7%9B%B8%E5%B9%B2%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>只要加了 Secure 就安全了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E4%BC%9A%E5%BF%BD%E7%95%A5%20None%2C%20%E5%8F%AA%E6%98%AF%E4%BC%9A%E5%9B%A0%E4%B8%BA%E7%BC%BA%E5%B0%91%20Secure%20%E8%80%8C%E6%8B%92%E6%94%B6%E8%BF%99%E6%9E%9A%20cookie%2C%20%E9%82%A3%E4%BC%9A%E8%AE%A9%E7%99%BB%E5%BD%95%E7%9B%B4%E6%8E%A5%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">D</span>
+        <span>现代浏览器会忽略 None, 所以不用担心</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22SameSite%22%5D" data-explain="cookie%20%E7%9A%84%E6%AF%8F%E4%B8%AA%E5%B1%9E%E6%80%A7%E9%83%BD%E6%98%AF%20%E5%90%8D%E5%AD%97%3D%E5%80%BC%20%E7%9A%84%E5%BD%A2%E5%BC%8F%2C%20%E5%B1%9E%E6%80%A7%E5%90%8D%E5%86%99%E9%94%99%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E5%BD%93%E4%B8%8D%E8%AE%A4%E8%AF%86%2C%20%E6%95%B4%E6%9D%A1%E5%B1%9E%E6%80%A7%E8%A2%AB%E5%AE%89%E9%9D%99%E5%9C%B0%E4%B8%A2%E6%8E%89%2C%20%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%82%E6%89%80%E4%BB%A5%E8%A1%A5%E5%85%A8%E4%B9%8B%E5%90%8E%E8%A6%81%E7%94%A8%20grep%20%E5%86%8D%E9%AA%8C%E4%B8%80%E6%AC%A1%E6%95%B4%E4%B8%B2%2C%20%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E7%9C%8B%E5%88%B0%E9%A1%B5%E9%9D%A2%E8%83%BD%E7%99%BB%E5%BD%95%E5%B0%B1%E4%BB%A5%E4%B8%BA%E8%AE%BE%E4%B8%8A%E4%BA%86%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E5%A4%8D%E6%B5%8B%E5%BF%85%E9%A1%BB%E6%8A%93%E5%93%8D%E5%BA%94%E5%A4%B4%3A%20%E9%85%8D%E7%BD%AE%E5%86%99%E6%B2%A1%E5%86%99%E5%AF%B9%2C%20%E5%8F%AA%E6%9C%89%E5%A4%B4%E9%87%8C%E8%AF%B4%E4%BA%86%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这行里的属性名, 让这枚 cookie 在跨站 POST 时不被带出去。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'sid=alice; Path=/; ____=Lax' &gt; ck.txt
+grep -q 'SameSite=Lax' ck.txt &amp;&amp; echo '已设置'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>属性名是 SameSite, Lax 只是它的值; 属性名大小写敏感, 两个 S 都要大写.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E7%9A%84%E7%BB%93%E8%AE%BA%E5%92%8C%E4%BA%8B%E5%AE%9E%E5%8F%8D%E4%BA%86%3A%20None%20%E6%81%B0%E6%81%B0%E6%98%AF%E6%94%BE%E8%A1%8C%E8%B7%A8%E7%AB%99%E6%90%BA%E5%B8%A6%E7%9A%84%E9%82%A3%E4%B8%80%E6%A1%A3%2C%20%E5%8D%B4%E5%9C%A8%E6%8A%A5%E5%91%8A%E9%87%8C%E8%A2%AB%E6%A0%87%E6%88%90%E5%AE%89%E5%85%A8%2C%20%E8%BF%99%E7%A7%8D%E9%94%99%E8%AF%AF%E6%AF%94%E6%BC%8F%E6%8E%89%E6%9B%B4%E5%8D%B1%E9%99%A9%2C%20%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BC%9A%E8%AE%A9%E5%90%8E%E9%9D%A2%E7%9A%84%E4%BA%BA%E8%B7%B3%E8%BF%87%E5%A4%8D%E6%A0%B8%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E7%BB%99%E6%AF%8F%E4%B8%AA%E5%8F%96%E5%80%BC%E9%85%8D%E5%AE%83%E7%9C%9F%E5%AE%9E%E7%9A%84%E9%A3%8E%E9%99%A9%E7%BB%93%E8%AE%BA%2C%20%E5%B9%B6%E6%8A%8A%E2%80%9C%E6%B2%A1%E5%86%99%E2%80%9D%E5%8D%95%E7%8B%AC%E5%88%97%E4%B8%80%E6%94%AF%E2%80%94%E2%80%94%E7%BC%BA%E7%9C%81%E5%80%BC%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E8%A1%8C%E4%B8%BA%2C%20%E6%8D%A2%E6%B5%8F%E8%A7%88%E5%99%A8%E6%88%96%E6%8D%A2%E7%89%88%E6%9C%AC%E5%8F%AF%E8%83%BD%E5%8F%98%2C%20%E6%89%80%E4%BB%A5%E5%AE%83%E5%BF%85%E9%A1%BB%E8%A2%AB%E6%98%BE%E5%BC%8F%E8%AF%B4%E5%87%BA%E6%9D%A5%2C%20%E4%B8%8D%E8%83%BD%E6%B7%B7%E8%BF%9B%20Lax%20%E9%87%8C%E5%BD%93%E5%B7%B2%E8%90%BD%E5%AE%9E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段判断把 SameSite=None 当成安全选项。改好它, 让三种取值各自的结论都对。</div>
+  <pre class="ex-code"><code>mode=None
+case &quot;$mode&quot; in
+  None) echo &quot;$mode 跨站也带 cookie / 安全&quot; ;;
+  *) echo &quot;$mode 跨站不带 cookie&quot; ;;
+esac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>mode=None
+case &quot;$mode&quot; in
+  None) echo &quot;$mode 跨站也带 cookie / 必须再加 CSRF Token 并要求 Secure&quot; ;;
+  Strict|Lax) echo &quot;$mode 跨站不带 cookie / 能挡住大多数 CSRF&quot; ;;
+  *) echo &quot;$mode 没写 / 缺省按 Lax 处理&quot; ;;
+esac</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E4%B8%89%E6%9D%A1%E9%87%8C%E5%8F%AA%E6%9C%89%20Lax%20%E7%9A%84%E9%A1%B6%E7%BA%A7%20GET%20%E5%AF%BC%E8%88%AA%E4%BC%9A%E5%B8%A6%20cookie%2C%20%E6%89%80%E4%BB%A5%E8%BE%93%E5%87%BA%201%E3%80%82%E8%BF%99%E4%B8%AA%E5%B7%AE%E5%80%BC%E6%98%AF%E7%90%86%E8%A7%A3%20Lax%20%E7%9A%84%E5%85%B3%E9%94%AE%3A%20%E5%AE%83%E6%95%85%E6%84%8F%E6%94%BE%E8%A1%8C%E2%80%9C%E7%94%A8%E6%88%B7%E4%B8%BB%E5%8A%A8%E7%82%B9%E5%BC%80%E4%B8%80%E4%B8%AA%E9%93%BE%E6%8E%A5%E2%80%9D%E8%BF%99%E4%B8%80%E7%A7%8D%E8%B7%A8%E7%AB%99%E5%AF%BC%E8%88%AA%2C%20%E5%9B%A0%E4%B8%BA%E4%B8%8D%E6%94%BE%E8%A1%8C%E4%BC%9A%E8%AE%A9%E4%BB%8E%E6%90%9C%E7%B4%A2%E7%BB%93%E6%9E%9C%E3%80%81%E9%82%AE%E4%BB%B6%E9%93%BE%E6%8E%A5%E8%BF%9B%E7%AB%99%E7%9A%84%E7%94%A8%E6%88%B7%E7%BB%9F%E7%BB%9F%E5%A4%84%E4%BA%8E%E6%9C%AA%E7%99%BB%E5%BD%95%E7%8A%B6%E6%80%81%3B%20%E8%80%8C%20POST%20%E8%BF%99%E7%A7%8D%E9%9C%80%E8%A6%81%E9%A1%B5%E9%9D%A2%E8%87%AA%E5%B7%B1%E5%8F%91%E8%B5%B7%E7%9A%84%E8%AF%B7%E6%B1%82%E4%B8%80%E5%BE%8B%E6%8B%A6%E4%BD%8F%2C%20CSRF%20%E7%9A%84%E8%87%AA%E5%8A%A8%E6%8F%90%E4%BA%A4%E8%A1%A8%E5%8D%95%E6%AD%A3%E5%A5%BD%E8%90%BD%E5%9C%A8%E8%BF%99%E4%B8%80%E4%BE%A7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">表里三条记录描述 Lax 与 Strict 在不同场景下的行为, 这段命令统计“仍然会带上 cookie”的条数。它打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Lax|顶级 GET 导航|带' 'Lax|跨站 POST|不带' 'Strict|顶级 GET 导航|不带' &gt; lax.tsv
+awk -F'|' '$3==&quot;带&quot;' lax.tsv | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 只留下第三列正好等于“带”的行, 再数行数; 第三列的值是单字, 不是“带上”.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E5%8F%96%E8%88%8D%E7%9A%84%E5%AE%9E%E8%B4%A8%E6%98%AF%3A%20%E5%AE%89%E5%85%A8%E8%A6%81%E9%9D%A0%E7%BB%84%E5%90%88%2C%20%E4%B8%8D%E8%83%BD%E9%9D%A0%E5%8D%95%E7%82%B9%E6%8B%89%E5%88%B0%E6%9C%80%E7%B4%A7%E3%80%82Strict%20%E6%8A%8A%E4%BD%93%E9%AA%8C%E6%89%93%E5%9D%8F%E4%B9%8B%E5%90%8E%2C%20%E5%9B%A2%E9%98%9F%E5%BE%80%E5%BE%80%E4%BC%9A%E4%B8%BA%E4%BA%86%E7%95%99%E4%BD%8F%E7%94%A8%E6%88%B7%E5%8E%BB%E6%94%B9%E5%9B%9E%20Lax%20%E7%94%9A%E8%87%B3%20None%2C%20%E7%BB%93%E6%9E%9C%E9%98%B2%E6%8A%A4%E6%AF%94%E4%B8%80%E5%BC%80%E5%A7%8B%E5%B0%B1%E6%B2%A1%E8%AE%BE%E8%BF%98%E5%B7%AE%E3%80%82%E9%80%89%20Lax%20%E5%B9%B6%E9%85%8D%E4%B8%8A%20token%20%E6%A0%A1%E9%AA%8C%2C%20%E6%98%AF%E6%97%A2%E6%8C%A1%E4%BD%8F%E8%87%AA%E5%8A%A8%E6%8F%90%E4%BA%A4%E3%80%81%E5%8F%88%E4%B8%8D%E4%BC%A4%E7%94%A8%E6%88%B7%E4%BD%93%E9%AA%8C%E7%9A%84%E7%A8%B3%E5%AE%9A%E7%BB%84%E5%90%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">既然 Strict 更安全, 为什么很多站点的会话 cookie 还是选 Lax?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%BB%8E%E6%90%9C%E7%B4%A2%E7%BB%93%E6%9E%9C%E6%88%96%E9%82%AE%E4%BB%B6%E7%82%B9%E8%BF%9B%E7%AB%99%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%85%A5%E9%97%A8%E8%B7%AF%E5%BE%84%2C%20Strict%20%E4%BC%9A%E6%8A%8A%E8%BF%99%E4%BA%9B%E4%BA%BA%E5%85%A8%E9%83%A8%E5%BD%93%E6%88%90%E6%9C%AA%E7%99%BB%E5%BD%95%2C%20%E4%BD%93%E9%AA%8C%E4%BB%A3%E4%BB%B7%E5%A4%AA%E5%A4%A7%2C%20%E6%89%80%E4%BB%A5%E6%8B%BF%20token%20%E8%A1%A5%E4%B8%8A%E5%AE%89%E5%85%A8%E6%80%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>Strict 连从外站点普通链接进来都不带 cookie, 用户会莫名处于未登录状态, 常见折中是 Lax 加 token</span>
+      </button><button class="opt" data-ok="0" data-why="Strict%20%E5%8F%AA%E7%AE%A1%20cookie%20%E8%B7%A8%E7%AB%99%E6%90%BA%E5%B8%A6%2C%20%E4%B8%8E%E8%84%9A%E6%9C%AC%E8%83%BD%E4%B8%8D%E8%83%BD%E8%B7%91%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">B</span>
+        <span>Strict 会让页面里的 JavaScript 全部失效</span>
+      </button><button class="opt" data-ok="0" data-why="SameSite%20%E4%B8%8E%E4%BC%A0%E8%BE%93%E5%8D%8F%E8%AE%AE%E6%97%A0%E5%85%B3%2C%20%E9%82%A3%E6%98%AF%20Secure%20%E5%B1%9E%E6%80%A7%E7%AE%A1%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>Strict 只在 HTTPS 站点上生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%B7%AE%E5%88%AB%E4%BD%93%E7%8E%B0%E5%9C%A8%E6%89%80%E6%9C%89%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E6%90%BA%E5%B8%A6%20cookie%20%E7%9A%84%E6%97%B6%E6%9C%BA%E4%B8%8A%2C%20%E5%BD%B1%E5%93%8D%E9%9D%A2%E8%BF%9C%E4%B8%8D%E6%AD%A2%E7%99%BB%E5%BD%95%E3%80%82">
+        <span class="k">D</span>
+        <span>Strict 与 Lax 的差别只体现在登录接口上</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>CSRF Token 与来源校验: 让请求带上攻击者拿不到的东西</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>printf '%s\n' \
+  'r1|alice|t9f3c|t9f3c' \
+  'r2|alice|t9f3c|t9f2a' \
+  'r3|bob|a1c7e|' &gt; req.tsv
+
+while IFS='|' read -r id user sess sent; do
+  if [ -n &quot;$sent&quot; ] &amp;&amp; [ &quot;$sess&quot; = &quot;$sent&quot; ]; then
+    echo &quot;$id 放行&quot;
+  else
+    echo &quot;$id 拒绝&quot;
+  fi
+done &lt; req.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>r1 放行
+r2 拒绝
+r3 拒绝</code></div>
+  </div></div>
+  
+  <p class="prose">CSRF Token(也叫同步令牌)的人话版: 你打开转账表单时, 服务端往页面里塞一个随机串, 提交时必须原样带回来; 攻击者的页面读不到你的页面内容, 也猜不出这个串, 于是造不出合法请求。</p>
+    <p class="prose">合格的 token 有三条硬要求。第一是随机: 用 secrets 这类密码学随机源生成, 不要用时间戳、自增 ID、用户名做原料, 那些都能被推算。第二是绑会话: token 与当前登录会话关联, 别人拿到也没用; 绑会话还能顺带挡住攻击者用自己的 token 去诱导你提交。第三是服务端校验: 隐藏字段只是运输方式, 校验必须落在服务端, 前端不许自己比对。</p>
+    <p class="prose">放哪里也有讲究。表单用隐藏字段, AJAX/fetch 用自定义请求头 X-CSRF-Token 都可以; 不要拼进 URL, 因为 URL 会进访问日志, 也会通过 Referer 头泄露给第三方, 而日志往往是团队里很多人能看的地方。</p>
+    <p class="prose">双重提交(双重 cookie)是无状态版本: 把同一个随机值同时写进 cookie 和表单, 服务端只比对两者是否一致, 不必存会话。它省事, 弱点是任何能给你的域写 cookie 的子域都能伪造出一致的值, 所以适合当补充层, 不适合当唯一手段。</p>
+    <p class="prose">来源校验是另一条腿: 检查 Origin 头(现代浏览器对跨站请求一定带上它)或 Referer 头是否在完整来源白名单里。要点是完整来源相等, 而不是子串包含——http://127.0.0.1:8420 与 http://127.0.0.1:8420.evil.example 在子串判断下会一起放行。头缺失时按拒绝处理, 因为攻击者可以通过策略把这两个头抹掉。</p>
+    <p class="prose">最后一条最容易被漏: 所有非安全方法(POST/PUT/PATCH/DELETE)都要统一校验 token, 放在框架中间件里做一次, 别指望每个接口的作者都记得加。配合方法约束——有副作用的路径收到 GET 就直接 405——两层一起, 才是这道闸的完整形态。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>token 必须随机(secrets 生成) + 绑会话 + 服务端校验, 前端比对不算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>token 放隐藏字段或自定义请求头, 不要放 URL, 免得进日志和 Referer</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>双重提交无需服务端存储, 但子域能写 cookie 时会失效, 只适合当补充层</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Origin / Referer 校验要比较完整来源, 缺失就拒绝, 不能做子串包含</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>非安全方法统一在中间件里校验 token, 有副作用的路径收到 GET 返回 405</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%94%BE%E8%A1%8C%201%20%E6%9D%A1" data-explain="%E5%8F%AA%E6%9C%89%20r1%20%E4%B8%89%E5%88%97%E9%BD%90%E5%85%A8%E4%B8%94%E5%80%BC%E7%9B%B8%E7%AD%89%2C%20%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%20%E6%94%BE%E8%A1%8C%201%20%E6%9D%A1%E3%80%82%E5%86%99%E8%BF%99%E6%AE%B5%E5%88%A4%E6%96%AD%E6%97%B6%E4%B8%A4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E4%B8%8D%E8%83%BD%E7%9C%81%3A%20%E5%8F%AA%E6%AF%94%E7%9B%B8%E7%AD%89%E7%9A%84%E8%AF%9D%2C%20%E7%A9%BA%20token%20%E4%B8%8E%E7%A9%BA%E4%BC%9A%E8%AF%9D%E5%9C%A8%20%5B%20%22%24sess%22%20%3D%20%22%24sent%22%20%5D%20%E4%B8%8B%E4%BC%9A%E5%88%A4%E6%88%90%E7%9B%B8%E7%AD%89%2C%20%E7%AD%89%E4%BA%8E%E8%B0%81%E9%83%BD%E4%B8%8D%E5%B8%A6%20token%20%E4%B9%9F%E8%83%BD%E9%80%9A%E8%BF%87%3B%20%E5%8F%AA%E7%9C%8B%E9%9D%9E%E7%A9%BA%E7%9A%84%E8%AF%9D%2C%20%E9%9A%8F%E4%BE%BF%E5%A1%AB%E4%B8%80%E4%B8%AA%E5%80%BC%E5%B0%B1%E8%BF%87%E4%BA%86%E3%80%82%E7%A9%BA%E5%80%BC%E4%B8%8E%E7%9B%B8%E7%AD%89%E5%BF%85%E9%A1%BB%E4%B8%80%E8%B5%B7%E9%AA%8C%2C%20%E8%BF%99%E6%98%AF%E6%A0%A1%E9%AA%8C%E9%80%BB%E8%BE%91%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%BC%8F%E5%88%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三条请求里, 有几条会被放行? 这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'r1|t9f3c|t9f3c' 'r2|t9f3c|t9f2a' 'r3|a1c7e|' &gt; t.tsv
+ok=0
+while IFS='|' read -r id sess sent; do
+  [ -n &quot;$sent&quot; ] &amp;&amp; [ &quot;$sess&quot; = &quot;$sent&quot; ] &amp;&amp; ok=$((ok + 1))
+done &lt; t.tsv
+echo &quot;放行 $ok 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个条件必须同时成立: 请求里的 token 非空, 且与会话里的值完全相同.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E4%B8%AA%E6%95%8F%E6%84%9F%E5%80%BC%E6%94%BE%E5%93%AA%2C%20%E9%97%AE%E4%B8%80%E5%8F%A5%E2%80%9C%E8%BF%98%E6%9C%89%E8%B0%81%E4%BC%9A%E7%9C%8B%E5%88%B0%E5%AE%83%E2%80%9D%E5%B0%B1%E5%A4%9F%E4%BA%86%3A%20URL%20%E4%BC%9A%E8%A2%AB%E6%97%A5%E5%BF%97%E3%80%81%E4%BB%A3%E7%90%86%E3%80%81Referer%E3%80%81%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%86%E5%8F%B2%E5%90%84%E5%AD%98%E4%B8%80%E4%BB%BD%2C%20%E8%80%8C%E9%9A%90%E8%97%8F%E5%AD%97%E6%AE%B5%E4%B8%8E%E8%87%AA%E5%AE%9A%E4%B9%89%E8%AF%B7%E6%B1%82%E5%A4%B4%E5%8F%AA%E8%B5%B0%E8%BF%99%E4%B8%80%E6%AC%A1%E8%AF%B7%E6%B1%82%E4%BD%93%E6%88%96%E5%A4%B4%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E5%AE%A1%E8%AE%A1%E6%97%B6%E7%9A%84%E5%9B%BA%E5%AE%9A%E6%A3%80%E6%9F%A5%E7%82%B9%E4%B9%8B%E4%B8%80%E2%80%94%E2%80%94%E6%8A%93%E4%B8%80%E6%AC%A1%E8%AF%B7%E6%B1%82%2C%20%E7%9C%8B%20token%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%9C%B0%E5%9D%80%E6%A0%8F%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 CSRF token 拼在 URL 参数里会带来什么问题?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%97%A5%E5%BF%97%E5%BE%80%E5%BE%80%E5%A4%9A%E4%BA%BA%E5%8F%AF%E8%AF%BB%2C%20Referer%20%E4%BC%9A%E6%8A%8A%20URL%20%E5%B8%A6%E7%BB%99%E7%AC%AC%E4%B8%89%E6%96%B9%E9%A1%B5%E9%9D%A2%2C%20%E9%A2%84%E5%8F%96%E5%88%99%E5%8F%AF%E8%83%BD%E5%9C%A8%E4%BD%A0%E6%B2%A1%E6%89%93%E7%AE%97%E6%8F%90%E4%BA%A4%E6%97%B6%E5%B0%B1%E6%8A%8A%E8%AF%B7%E6%B1%82%E5%8F%91%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>token 会出现在访问日志和 Referer 头里, 可能被记录或泄露, 而且 GET 还可能被浏览器预取</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AF%BB%20query%20string%20%E6%98%AF%E5%9F%BA%E6%9C%AC%E8%83%BD%E5%8A%9B%2C%20%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E8%AF%BB%E4%B8%8D%E8%AF%BB%E5%BE%97%E5%88%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>URL 里的参数服务端读不到, 所以校验必然失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%BE%E5%9C%A8%E5%93%AA%E9%87%8C%E9%83%BD%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%AE%83%E6%98%AF%E4%B8%8D%E6%98%AF%E4%B8%80%E6%AC%A1%E6%80%A7%2C%20%E9%82%A3%E7%94%B1%E7%94%9F%E6%88%90%E4%B8%8E%E6%A0%A1%E9%AA%8C%E7%AD%96%E7%95%A5%E5%86%B3%E5%AE%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>放 URL 会让 token 变成一次性</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%8C%E9%87%8D%E6%8F%90%E4%BA%A4%E8%A6%81%E6%B1%82%E5%90%8C%E4%B8%80%E4%B8%AA%E5%80%BC%E5%90%8C%E6%97%B6%E5%87%BA%E7%8E%B0%E5%9C%A8%20cookie%20%E4%B8%8E%E8%AF%B7%E6%B1%82%E4%BD%93%E9%87%8C%2C%20%E4%B8%8E%20URL%20%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>放 URL 就等于实现了双重提交</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Origin%22%5D" data-explain="Origin%20%E5%A4%B4%E9%87%8C%E6%98%AF%E5%8F%91%E8%B5%B7%E6%96%B9%E7%9A%84%E5%AE%8C%E6%95%B4%E6%9D%A5%E6%BA%90(%E5%8D%8F%E8%AE%AE%20%2B%20%E4%B8%BB%E6%9C%BA%20%2B%20%E7%AB%AF%E5%8F%A3)%2C%20%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E8%AE%A9%E8%84%9A%E6%9C%AC%E6%94%B9%E5%AE%83%2C%20%E6%89%80%E4%BB%A5%E6%AF%94%20Referer%20%E6%9B%B4%E5%8F%AF%E9%9D%A0%3B%20Referer%20%E5%8F%AF%E4%BB%A5%E8%A2%AB%E7%AD%96%E7%95%A5%E8%A3%81%E6%8E%89%E6%95%B4%E6%9D%A1%2C%20Origin%20%E5%9C%A8%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E4%B8%8A%E5%88%99%E4%B8%80%E5%AE%9A%E4%BC%9A%E5%B8%A6%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%20%5E%20%E9%94%9A%E5%88%B0%E8%A1%8C%E9%A6%96%2C%20%E5%9B%A0%E4%B8%BA%E5%A4%B4%E5%90%8D%E5%BF%85%E9%A1%BB%E5%9C%A8%E8%A1%8C%E9%A6%96%E6%89%8D%E7%AE%97%E7%9C%9F%E5%A4%B4%2C%20%E5%90%A6%E5%88%99%E8%AF%B7%E6%B1%82%E4%BD%93%E9%87%8C%E5%87%BA%E7%8E%B0%E4%B8%80%E8%A1%8C%20Origin%3A%20%E4%B9%9F%E4%BC%9A%E8%A2%AB%E9%AA%97%E8%BF%87%E5%8E%BB%E3%80%82%E5%A4%B4%E7%BC%BA%E5%A4%B1%E6%97%B6%E6%8B%92%E7%BB%9D%2C%20%E6%98%AF%E7%BB%99%E9%82%A3%E4%BA%9B%E4%B8%8D%E5%B8%A6%E8%BF%99%E4%B8%AA%E5%A4%B4%E7%9A%84%E8%80%81%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%95%99%E7%9A%84%E9%BB%98%E8%AE%A4%E5%AE%89%E5%85%A8%E6%96%B9%E5%90%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这条检查: 非幂等请求如果没有来源头, 应当按拒绝处理。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'POST /transfer' &gt; req.txt
+grep -q '^____:' req.txt || echo '没有 Origin 就拒绝'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>现代浏览器对跨站请求一定会带这个头, 名字六个字母, 大写开头.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="Referer%20%E6%98%AF%E4%B8%80%E4%B8%AA%E5%AE%8C%E6%95%B4%20URL%2C%20%E8%80%8C%20Origin%20%E6%98%AF%E6%9D%A5%E6%BA%90%E9%83%A8%E5%88%86%2C%20%E4%B8%A4%E8%80%85%E8%A6%81%E6%8B%BF%E5%88%B0%E5%8F%AF%E6%AF%94%E8%BE%83%E7%9A%84%E5%BD%A2%E6%80%81%3A%20%E5%85%88%E7%94%A8%20sed%20%E6%8A%8A%E5%8D%8F%E8%AE%AE%E5%8A%A0%E4%B8%BB%E6%9C%BA(%E9%81%87%E5%88%B0%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%96%9C%E6%9D%A0%E4%B8%BA%E6%AD%A2)%E6%88%AA%E5%87%BA%E6%9D%A5%2C%20%E5%86%8D%E5%81%9A%E6%95%B4%E4%B8%B2%E7%9B%B8%E7%AD%89%E6%AF%94%E8%BE%83%E3%80%82%E5%8E%9F%E5%AD%90%E4%B8%B2%E5%8C%B9%E9%85%8D%E7%9A%84%E5%8D%B1%E9%99%A9%E5%9C%A8%E4%BA%8E%20attacker%20%E5%8F%AA%E8%A6%81%E8%83%BD%E8%AE%A9%E8%87%AA%E5%B7%B1%E7%9A%84%E5%9F%9F%E5%90%8D%E9%87%8C%E5%87%BA%E7%8E%B0%20127.0.0.1%3A8420%20%E8%BF%99%E5%87%A0%E4%B8%AA%E5%AD%97%E7%AC%A6%2C%20%E5%B0%B1%E7%BB%95%E8%BF%87%E4%BA%86%3B%20%E8%80%8C%E6%88%AA%E5%87%BA%E6%9D%A5%E6%AF%94%E8%BE%83%2C%20%E5%9F%9F%E5%90%8D%E8%BE%B9%E7%95%8C%E6%98%AF%E6%98%8E%E7%A1%AE%E7%9A%84%3A%20127.0.0.1%3A8420.evil.example%20%E4%B8%8E%20127.0.0.1%3A8420%20%E4%B8%8D%E7%9B%B8%E7%AD%89%E3%80%82%E4%BF%AE%E5%A5%BD%E5%90%8E%E5%90%8C%E4%B8%80%E8%A1%8C%E8%BE%93%E5%85%A5%E6%89%93%E5%8D%B0%20%E5%A4%96%E9%83%A8%E6%9D%A5%E6%BA%90%20%E6%8B%92%E7%BB%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段来源判断用子串匹配, 于是 http://127.0.0.1:8420.evil.example 被当成自己的站放行了。改好它, 只认完整的来源。</div>
+  <pre class="ex-code"><code>ref=&quot;http://127.0.0.1:8420.evil.example/x&quot;
+case &quot;$ref&quot; in
+  *127.0.0.1:8420*) echo &quot;自己的站点 放行&quot; ;;
+  *) echo &quot;外部来源 拒绝&quot; ;;
+esac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ref=&quot;http://127.0.0.1:8420.evil.example/x&quot;
+origin=$(printf '%s\n' &quot;$ref&quot; | sed -n 's#^\(https\?://[^/]*\).*#\1#p')
+if [ &quot;$origin&quot; = &quot;http://127.0.0.1:8420&quot; ]; then
+  echo &quot;自己的站点 放行&quot;
+else
+  echo &quot;外部来源 拒绝&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="abc123%20%E6%94%BE%E8%A1%8C%0Azzz999%20%E6%8B%92%E7%BB%9D" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E6%98%AF%20abc123%2C%20%E6%94%BE%E8%A1%8C%3B%20%E7%AC%AC%E4%BA%8C%E8%A1%8C%E8%A1%A8%E5%8D%95%E9%87%8C%E6%98%AF%20zzz999%2C%20%E6%8B%92%E7%BB%9D%E3%80%82%E5%8F%8C%E9%87%8D%E6%8F%90%E4%BA%A4%E7%9A%84%E5%85%A8%E9%83%A8%E9%80%BB%E8%BE%91%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%80%E5%8F%A5%E6%AF%94%E5%AF%B9%2C%20%E6%89%80%E4%BB%A5%E5%AE%83%E7%9A%84%E5%BC%BA%E5%BA%A6%E5%AE%8C%E5%85%A8%E5%8F%96%E5%86%B3%E4%BA%8E%E2%80%9C%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E4%B8%8D%E8%83%BD%E5%86%99%E4%BD%A0%E7%9A%84%20cookie%E2%80%9D%3A%20%E5%90%8C%E7%AB%99%E5%AD%90%E5%9F%9F%E8%83%BD%E5%86%99%2C%20%E4%BA%8E%E6%98%AF%E5%9C%A8%E9%82%A3%E7%A7%8D%E7%8E%AF%E5%A2%83%E4%B8%8B%E8%BF%99%E4%B8%80%E5%B1%82%E5%BD%A2%E5%90%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E5%AE%83%E5%8F%AA%E8%83%BD%E7%AE%97%E8%A1%A5%E5%85%85%2C%20token%20%E7%BB%91%E4%BC%9A%E8%AF%9D%E8%BF%99%E7%A7%8D%E6%9C%89%E7%8A%B6%E6%80%81%E7%9A%84%E6%A0%A1%E9%AA%8C%E6%89%8D%E6%8C%A1%E5%BE%97%E4%BD%8F%E8%B7%A8%E5%AD%90%E5%9F%9F%E4%BC%AA%E9%80%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">双重提交的实现里, cookie 与表单里的值逐行比对。这段命令打印的两行是什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'ck=abc123; fm=abc123' 'ck=abc123; fm=zzz999' &gt; ds.txt
+while IFS=';' read -r a b; do
+  ck=${a#ck=}
+  fm=${b# fm=}
+  [ &quot;$ck&quot; = &quot;$fm&quot; ] &amp;&amp; echo &quot;$fm 放行&quot; || echo &quot;$fm 拒绝&quot;
+done &lt; ds.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两处 ${var#前缀} 只是把标签剥掉; 第二段前面有一个空格, 所以前缀写成 fm= 带空格.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%20token%20%E7%9A%84%E6%9C%AC%E8%B4%A8%E6%98%AF%E2%80%9C%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E4%B8%8D%E5%88%B0%E3%80%81%E5%8F%88%E5%BF%85%E9%A1%BB%E5%B8%A6%E4%B8%8A%E2%80%9D%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82%E4%BB%BB%E4%BD%95%E8%83%BD%E8%A2%AB%E6%8E%A8%E7%AE%97(%E6%97%B6%E9%97%B4%E6%88%B3)%E3%80%81%E8%83%BD%E8%A2%AB%E6%9F%A5%E5%88%B0(%E7%94%A8%E6%88%B7%E5%90%8D)%E3%80%81%E6%88%96%E8%80%85%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%8F%82%E4%B8%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%88%A4%E6%96%AD(%E5%89%8D%E7%AB%AF%E7%94%9F%E6%88%90%E4%B8%8D%E6%A0%A1%E9%AA%8C)%E7%9A%84%E5%80%BC%2C%20%E9%83%BD%E4%B8%8D%E6%BB%A1%E8%B6%B3%E7%AC%AC%E4%B8%80%E6%9D%A1%E3%80%82%E7%BB%91%E4%BC%9A%E8%AF%9D%E8%BF%99%E4%B8%80%E6%AD%A5%E8%BF%98%E9%A1%BA%E5%B8%A6%E8%A7%A3%E5%86%B3%E4%BA%86%E6%94%BB%E5%87%BB%E8%80%85%E7%94%A8%E8%87%AA%E5%B7%B1%E7%9A%84%20token%20%E8%AF%B1%E5%AF%BC%E4%BD%A0%E6%8F%90%E4%BA%A4%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种 token 实现算过关?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E9%9A%8F%E6%9C%BA%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%E3%80%81%E7%BB%91%E4%BC%9A%E8%AF%9D%E3%80%81%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%A1%E9%AA%8C%E4%B8%89%E6%9D%A1%E9%83%BD%E6%BB%A1%E8%B6%B3%2C%20%E6%94%BB%E5%87%BB%E8%80%85%E6%97%A2%E7%8C%9C%E4%B8%8D%E5%87%BA%E4%B9%9F%E5%81%B7%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>服务端用 secrets 生成 32 字节随机串, 存进会话, 表单隐藏字段回传, 服务端比对后才执行</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%B6%E9%97%B4%E6%88%B3%E5%8F%AF%E9%A2%84%E6%B5%8B%2C%20%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E7%AE%97%E5%87%BA%E5%90%8C%E4%B8%80%E6%97%B6%E5%88%BB%E7%9A%84%E5%80%BC%2C%20%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%20token%E3%80%82">
+        <span class="k">B</span>
+        <span>用当前时间戳的 MD5 当 token, 每次请求现算</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%E6%88%B7%E5%90%8D%E6%98%AF%E5%85%AC%E5%BC%80%E4%BF%A1%E6%81%AF%2C%20%E6%94%BB%E5%87%BB%E8%80%85%E6%9C%AC%E6%9D%A5%E5%B0%B1%E7%9F%A5%E9%81%93%2C%20%E8%B5%B7%E4%B8%8D%E5%88%B0%E2%80%9C%E5%8F%AA%E6%9C%89%E6%9C%AC%E4%BA%BA%E8%83%BD%E7%BB%99%E5%87%BA%E2%80%9D%E7%9A%84%E4%BD%9C%E7%94%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>用用户名当 token, 校验时比对是否等于当前登录名</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8D%E6%A0%A1%E9%AA%8C%E5%B0%B1%E6%98%AF%E6%B2%A1%E6%9C%89%E6%A0%A1%E9%AA%8C%2C%20%E6%94%BB%E5%87%BB%E8%80%85%E7%9B%B4%E6%8E%A5%E4%B8%8D%E5%B8%A6%E8%BF%99%E4%B8%AA%E5%AD%97%E6%AE%B5%E7%85%A7%E6%A0%B7%E8%83%BD%E6%8F%90%E4%BA%A4%E3%80%82">
+        <span class="k">D</span>
+        <span>前端 JS 生成一个随机数放在隐藏字段里, 服务端不校验</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>二次确认: 高风险动作再问一次</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>printf '%s\n' 'alice|bob|3000' 'alice|eve|9000' &gt; tx.tsv
+awk -F'|' '{sum+=$3; if ($3&gt;5000) {n++; print $1&quot; -&gt; &quot;$2&quot; 金额 &quot;$3&quot; 需二次确认&quot;}} END {print &quot;合计 &quot;sum&quot; 元 / 需二次确认 &quot;n&quot; 笔&quot;}' tx.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>alice -&gt; eve 金额 9000 需二次确认
+合计 12000 元 / 需二次确认 1 笔</code></div>
+  </div></div>
+  
+  <p class="prose">二次确认(也叫再认证, re-authentication)的人话版: 一个动作真要生效之前, 再要一次只有本人才给得出的东西——再输一次登录密码、输入短信验证码、输交易密码, 或者跳到一个确认页、看清收款人和金额再点确认。</p>
+    <p class="prose">为什么转账非它不可? 前两道防线都在回答“这个请求是怎么来的”, 而二次确认回答的是“人到底在不在场”。如果会话真的被拿走了(比如某处 XSS 把 cookie 读走, 或者中间人截获), 攻击者可以自己发请求、自己带 token, 前两道全失效; 但他拿不到你的密码和短信码, 也没法替你点那个确认。</p>
+    <p class="prose">确认必须绑原交易, 否则等于没做。确认页展示的是收款人和金额, 服务端执行时就要核对“这次确认对应的就是这笔转账”, 不能拿一次确认去放行任意金额或任意收款人; 确认凭据要一次性、有时效, 用过即废, 过期不候。</p>
+    <p class="prose">触发条件写在哪里也要清楚: 单笔超过阈值、当日累计超过阈值都该触发, 但判断必须在服务端。前端用 JS 判断金额、超过了才弹框, 改一个请求就绕过去了, 那不是确认, 那是提示。</p>
+    <p class="prose">转账接口还必须有防重复提交。做法是幂等键(客户端为每笔转账生成一个唯一交易号), 服务端按交易号去重, 同一笔重复提交直接返回 409 且不再扣款。没有这一步, 网络重发、用户刷新、前端自动重试都会造成重复转账, 而这类事故在真实业务里比被攻击常见得多。</p>
+    <p class="prose">最后说清边界: 二次确认不替代 token, 也不替代 SameSite。它挡的是会话被盗后被静默利用, 挡不住点击劫持——攻击者可以让你的确认按钮恰好落在他的诱饵下面, 这正是下一节要讲的事。所以三种手段是叠加关系, 不是替代关系。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>二次确认要的是人在场: 密码 / 短信码 / 确认页, 会话被盗后仍能挡住静默利用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>确认必须绑原交易(金额 + 收款人), 一次性且有时效, 不能一确认放行任意动作</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>阈值与当日累计判断放在服务端, 前端 JS 判断改个请求就绕过</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转账要用幂等键防重复提交, 重复请求返回 409 而不是再扣一次</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>二次确认不替代 token 与 SameSite, 也挡不住点击劫持</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="alice%20%E5%BD%93%E6%97%A5%E7%B4%AF%E8%AE%A1%2011000%20%E5%B7%B2%E8%B6%85%208000" data-explain="%E7%B4%AF%E5%88%B0%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%AD%A3%E5%A5%BD%208000%2C%20%E6%9D%A1%E4%BB%B6%E7%94%A8%E7%9A%84%E6%98%AF%20%3E%20%E6%89%80%E4%BB%A5%E4%B8%8D%E8%A7%A6%E5%8F%91%3B%20%E7%AC%AC%E4%B8%89%E8%A1%8C%E5%88%B0%2011000%20%E6%89%8D%E8%A7%A6%E5%8F%91%E5%B9%B6%E7%AB%8B%E5%88%BB%20exit%E3%80%82%E8%BF%99%E9%87%8C%E5%88%BB%E6%84%8F%E7%94%A8%E4%B8%A5%E6%A0%BC%E5%A4%A7%E4%BA%8E%3A%20%E9%98%88%E5%80%BC%E5%86%99%208000%20%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E2%80%9C%E8%BE%BE%E5%88%B0%208000%20%E5%B0%B1%E7%A1%AE%E8%AE%A4%E2%80%9D%E8%BF%98%E6%98%AF%E2%80%9C%E8%B6%85%E8%BF%87%208000%20%E6%89%8D%E7%A1%AE%E8%AE%A4%E2%80%9D%2C%20%E5%BF%85%E9%A1%BB%E5%9C%A8%E9%9C%80%E6%B1%82%E9%87%8C%E5%AE%9A%E6%AD%BB%2C%20%E5%9B%A0%E4%B8%BA%E5%B7%AE%E4%B8%80%E4%B8%AA%E7%AD%89%E5%8F%B7%E5%B0%B1%E4%BC%9A%E5%9C%A8%E5%A4%84%E7%90%86%E7%AA%97%E5%8F%A3%E8%BE%B9%E7%BC%98%E6%97%B6%E7%BB%99%E5%87%BA%E4%B8%8D%E5%90%8C%E7%BB%93%E6%9E%9C%2C%20%E8%80%8C%E4%B8%A4%E8%BE%B9%E7%9A%84%E6%B5%8B%E8%AF%95%E9%83%BD%E5%8F%AF%E8%83%BD%E9%80%9A%E8%BF%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">当日累计超过 8000 元就触发二次确认。三笔 4000 / 4000 / 3000 依次进来, 这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'alice|4000' 'alice|4000' 'alice|3000' &gt; day.tsv
+awk -F'|' '{s+=$2; if (s&gt;8000) {print $1&quot; 当日累计 &quot;s&quot; 已超 8000&quot;; exit}}' day.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>s 是逐行累加的和; 第一笔 4000, 第二笔累到 8000 仍不大于 8000, 第三笔才超.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E4%B8%89%E9%81%93%E9%98%B2%E7%BA%BF%E7%9A%84%E7%9B%AE%E6%A0%87%E5%90%84%E8%AE%B0%E4%B8%80%E5%8F%A5%3A%20SameSite%20%E7%AE%A1%E8%AF%B7%E6%B1%82%E4%BB%8E%E5%93%AA%E6%9D%A5%2C%20token%20%E7%AE%A1%E8%AF%B7%E6%B1%82%E6%98%AF%E4%B8%8D%E6%98%AF%E8%BF%99%E4%B8%AA%E9%A1%B5%E9%9D%A2%E5%8F%91%E5%87%BA%E7%9A%84%2C%20%E4%BA%8C%E6%AC%A1%E7%A1%AE%E8%AE%A4%E7%AE%A1%E5%8F%91%E8%AF%B7%E6%B1%82%E7%9A%84%E4%BA%BA%E6%98%AF%E4%B8%8D%E6%98%AF%E6%9C%AC%E4%BA%BA%E3%80%82%E4%B8%89%E5%8F%A5%E8%AF%9D%E5%90%84%E6%8C%A1%E4%B8%80%E7%B1%BB%E6%83%85%E5%86%B5%2C%20%E6%89%80%E4%BB%A5%E6%98%AF%E5%8F%A0%E5%8A%A0%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9B%BF%E4%BB%A3%E3%80%82%E5%86%99%E6%96%B9%E6%A1%88%E6%97%B6%E5%A6%82%E6%9E%9C%E5%8F%91%E7%8E%B0%E6%9F%90%E6%9D%A1%E8%A2%AB%E5%BD%93%E6%88%90%E2%80%9C%E5%B7%B2%E7%BB%8F%E5%A4%9F%E4%BA%86%E2%80%9D%2C%20%E5%9F%BA%E6%9C%AC%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%AA%E5%9B%A2%E9%98%9F%E6%BC%8F%E6%8E%89%E4%BA%86%E5%8F%A6%E5%A4%96%E4%B8%A4%E7%B1%BB%E6%83%85%E5%86%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于二次确认, 下面哪个说法是对的?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%BC%9A%E8%AF%9D%E8%A2%AB%E7%9B%97%E6%97%B6%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E8%87%AA%E5%B7%B1%E5%B8%A6%20token%2C%20%E5%8D%B4%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%AF%86%E7%A0%81%E5%92%8C%E7%9F%AD%E4%BF%A1%E7%A0%81%2C%20%E6%89%80%E4%BB%A5%E8%BF%99%E9%81%93%E9%97%B8%E6%AD%A3%E5%A5%BD%E8%A1%A5%E4%B8%8A%E5%89%8D%E4%B8%A4%E9%81%93%E6%8C%A1%E4%B8%8D%E4%BD%8F%E7%9A%84%E9%82%A3%E9%83%A8%E5%88%86%E3%80%82">
+        <span class="k">A</span>
+        <span>它要的是人在场的证据, 能挡住会话被盗后的静默利用, 但替代不了 token 与方法约束</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E8%AF%B1%E5%AF%BC%E4%BD%A0%E6%9C%AC%E4%BA%BA%E5%8E%BB%E7%82%B9%E7%A1%AE%E8%AE%A4(%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81)%2C%20%E4%B8%80%E6%AC%A1%E7%A1%AE%E8%AE%A4%E4%B9%9F%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%8B%BF%E5%8E%BB%E6%94%BE%E8%A1%8C%E5%A4%9A%E7%AC%94%3B%20token%20%E6%8C%A1%E7%9A%84%E6%98%AF%E8%AF%B7%E6%B1%82%E6%9D%A5%E6%BA%90%2C%20%E4%B8%A4%E8%80%85%E7%9B%AE%E6%A0%87%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>有了二次确认就可以不做 CSRF token</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%89%8D%E7%AB%AF%E5%88%A4%E6%96%AD%E6%94%B9%E4%B8%AA%E8%AF%B7%E6%B1%82%E5%B0%B1%E7%BB%95%E8%BF%87%2C%20%E9%98%88%E5%80%BC%E4%B8%8E%E7%A1%AE%E8%AE%A4%E9%80%BB%E8%BE%91%E5%BF%85%E9%A1%BB%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%89%A7%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>二次确认放在前端用 JS 判断金额就够了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%A1%AE%E8%AE%A4%E5%87%AD%E6%8D%AE%E8%A6%81%E4%B8%80%E6%AC%A1%E6%80%A7%E5%92%8C%E6%9C%89%E6%97%B6%E6%95%88%2C%20%E8%83%BD%E9%87%8D%E5%A4%8D%E7%94%A8%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%BF%99%E9%81%93%E9%97%B8%E6%8B%86%E6%8E%89%E3%80%82">
+        <span class="k">D</span>
+        <span>同一次确认可以重复提交多次使用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22gt%22%5D" data-explain="test%20%E7%9A%84%E5%86%85%E5%BB%BA%E6%95%B4%E6%95%B0%E6%AF%94%E8%BE%83%E7%94%A8%20-gt(%E5%A4%A7%E4%BA%8E)%E3%80%81-lt(%E5%B0%8F%E4%BA%8E)%E3%80%81-ge(%E5%A4%A7%E4%BA%8E%E7%AD%89%E4%BA%8E)%E3%80%81-le(%E5%B0%8F%E4%BA%8E%E7%AD%89%E4%BA%8E)%2C%20%E5%86%99%E6%88%90%20%3E%20%E4%BC%9A%E8%A2%AB%20shell%20%E5%BD%93%E6%88%90%E9%87%8D%E5%AE%9A%E5%90%91%E7%AC%A6%E5%8F%B7%2C%20%E7%94%9A%E8%87%B3%E5%AE%89%E9%9D%99%E5%9C%B0%E5%88%9B%E5%BB%BA%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E3%80%82%E9%87%91%E9%A2%9D%E4%B8%80%E5%AE%9A%E8%A6%81%E6%8C%89%E6%95%B4%E6%95%B0%E6%AF%94%E8%BE%83%3A%20%E4%B9%9D%E5%8D%83%E5%92%8C%209000%20%E5%9C%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E8%BE%83%E4%B8%8B%E4%B8%8D%E7%9B%B8%E7%AD%89%2C%20%E8%80%8C%E9%87%91%E9%A2%9D%E4%B8%80%E6%97%A6%E6%8C%89%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%2C%20%E5%88%A4%E6%96%AD%E5%B0%B1%E4%BC%9A%E6%97%B6%E5%AF%B9%E6%97%B6%E9%94%99%2C%20%E8%BF%99%E7%A7%8D%E9%94%99%E5%9C%A8%E6%B5%8B%E8%AF%95%E9%87%8C%E5%B8%B8%E5%B8%B8%E7%A2%B0%E4%B8%8D%E5%88%B0%2C%20%E4%B8%8A%E7%BA%BF%E5%90%8E%E6%89%8D%E5%86%92%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全方括号里的比较关键字, 让金额超过阈值时走二次确认。</div>
+  <pre class="ex-code"><code>amount=9000
+LIMIT=5000
+if [ &quot;$amount&quot; -____ &quot;$LIMIT&quot; ]; then echo &quot;需二次确认&quot;; else echo &quot;直接放行&quot;; fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>方括号里比较整数用 -gt / -lt / -ge / -le, 这里要的是“大于”, 两个字母.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%E2%80%9C%E5%AD%98%E5%9C%A8%E4%B8%80%E6%9D%A1%E5%BE%85%E7%A1%AE%E8%AE%A4%E8%AE%B0%E5%BD%95%E2%80%9D%E5%BD%93%E6%88%90%E4%BA%86%E2%80%9C%E5%B7%B2%E7%BB%8F%E8%A2%AB%E7%A1%AE%E8%AE%A4%E2%80%9D%2C%20%E4%BA%8E%E6%98%AF%E6%9C%AA%E7%A1%AE%E8%AE%A4%E7%9A%84%E9%82%A3%E7%AC%94%E4%B9%9F%E7%85%A7%E8%BD%AC%2C%20%E4%BA%8C%E6%AC%A1%E7%A1%AE%E8%AE%A4%E5%BD%A2%E5%90%8C%E8%99%9A%E8%AE%BE%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E7%8A%B6%E6%80%81%E4%B8%8E%E9%99%90%E9%A2%9D%E9%83%BD%E7%BA%B3%E5%85%A5%E5%88%A4%E6%96%AD%2C%20%E5%B9%B6%E6%8A%8A%E6%8B%92%E7%BB%9D%E5%8E%9F%E5%9B%A0%E6%89%93%E5%87%BA%E6%9D%A5%2C%20%E8%BF%99%E6%A0%B7%E6%97%A5%E5%BF%97%E9%87%8C%E8%83%BD%E7%9C%8B%E5%87%BA%E6%98%AF%E7%8A%B6%E6%80%81%E4%B8%8D%E5%AF%B9%E8%BF%98%E6%98%AF%E8%B6%85%E9%99%90%E3%80%82%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E8%BF%98%E8%A6%81%E5%86%8D%E5%8A%A0%E4%B8%A4%E6%9D%A1%3A%20%E6%89%A7%E8%A1%8C%E5%89%8D%E9%87%8D%E6%96%B0%E6%A0%B8%E5%AF%B9%E6%94%B6%E6%AC%BE%E4%BA%BA%E4%B8%8E%E9%87%91%E9%A2%9D%E6%98%AF%E5%90%A6%E4%B8%8E%E7%A1%AE%E8%AE%A4%E6%97%B6%E4%B8%80%E8%87%B4(%E9%98%B2%E8%B7%B3%E5%8D%95)%2C%20%E4%BB%A5%E5%8F%8A%E7%BB%99%E8%BF%99%E6%AC%A1%E7%A1%AE%E8%AE%A4%E6%89%93%E4%B8%8A%E5%B7%B2%E6%B6%88%E8%B4%B9%E7%9A%84%E6%A0%87%E8%AE%B0%2C%20%E9%98%B2%E5%90%8C%E4%B8%80%E6%AC%A1%E7%A1%AE%E8%AE%A4%E8%A2%AB%E7%94%A8%E4%B8%A4%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码只看“有没有待确认记录”就执行转账, 确认状态根本不参与判断, 未确认的那笔也被转了出去。改好它, 只有已确认且在限额内的才执行。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'alice|eve|9000|已确认' 'alice|bob|9000|未确认' &gt; pending.tsv
+while IFS='|' read -r from to amt state; do
+  echo &quot;执行转账 $from -&gt; $to $amt 元&quot;
+done &lt; pending.tsv</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'alice|eve|9000|已确认' 'alice|bob|9000|未确认' &gt; pending.tsv
+while IFS='|' read -r from to amt state; do
+  if [ &quot;$state&quot; = &quot;已确认&quot; ] &amp;&amp; [ &quot;$amt&quot; -le 20000 ]; then
+    echo &quot;执行转账 $from -&gt; $to $amt 元&quot;
+  else
+    echo &quot;拒绝 $from -&gt; $to $amt 元 (状态 $state)&quot;
+  fi
+done &lt; pending.tsv</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%9C%80%E4%BA%8C%E6%AC%A1%E7%A1%AE%E8%AE%A4%202%20%E7%AC%94" data-explain="6000%20%E5%92%8C%209000%20%E4%B8%A4%E6%9D%A1%E5%91%BD%E4%B8%AD%2C%203000%20%E8%A2%AB%E6%9D%A1%E4%BB%B6%E6%BB%A4%E6%8E%89%2C%20%E8%BE%93%E5%87%BA%202%20%E7%AC%94%E3%80%82%E6%B3%A8%E6%84%8F%203000%20%E8%BF%99%E7%A7%8D%E5%B0%8F%E9%A2%9D%E4%B8%8D%E8%AF%A5%E8%A7%A6%E5%8F%91%2C%20%E4%BD%86%E7%9C%9F%E5%AE%9E%E6%96%B9%E6%A1%88%E9%87%8C%E8%BF%98%E8%A6%81%E7%9C%8B%E5%BD%93%E6%97%A5%E7%B4%AF%E8%AE%A1%E2%80%94%E2%80%94%E5%8D%95%E7%AC%94%E9%83%BD%E4%B8%8D%E8%BF%87%E9%98%88%E5%80%BC%E3%80%81%E4%B8%80%E5%A4%A9%E8%BD%AC%E5%BE%88%E5%A4%9A%E7%AC%94%E7%9A%84%E6%83%85%E5%BD%A2%2C%20%E5%8F%AA%E6%8C%89%E5%8D%95%E7%AC%94%E5%88%A4%E6%96%AD%E5%B0%B1%E6%BC%8F%E4%BA%86%2C%20%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%20demo%20%E9%87%8C%E8%A6%81%E5%90%8C%E6%97%B6%E7%AE%97%E5%90%88%E8%AE%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">阈值是 5000 元, 三笔金额分别是 3000 / 6000 / 9000。这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'alice|3000' 'alice|6000' 'alice|9000' &gt; tx.tsv
+awk -F'|' '$2&gt;5000 {n++} END {print &quot;需二次确认 &quot;n&quot; 笔&quot;}' tx.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 只对第二列大于 5000 的行跑 {n++}, END 块里统一打印一次.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E6%9C%89%E4%B8%AA%E5%9B%BA%E5%AE%9A%E9%97%AE%E6%B3%95%3A%20%E8%BF%99%E4%B8%AA%E4%BF%9D%E6%8A%A4%E6%98%AF%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%9A%84%E8%BF%98%E6%98%AF%E6%A6%82%E7%8E%87%E6%80%A7%E7%9A%84%3F%20%E5%B9%82%E7%AD%89%E9%94%AE%E6%98%AF%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%9A%84%2C%20%E4%B8%80%E6%AC%A1%E6%88%90%E5%8A%9F%E4%B9%8B%E5%90%8E%E7%9A%84%E6%AF%8F%E4%B8%80%E6%AC%A1%E9%87%8D%E5%A4%8D%E9%83%BD%E5%BF%85%E7%84%B6%E8%A2%AB%E6%8B%92%3B%20%E7%BD%AE%E7%81%B0%E3%80%81%E6%8F%90%E7%A4%BA%E3%80%81%E9%9A%8F%E6%9C%BA%E5%BB%B6%E8%BF%9F%E9%83%BD%E6%98%AF%E6%A6%82%E7%8E%87%E6%80%A7%E7%9A%84%2C%20%E5%8F%AA%E8%A6%81%E8%AF%B7%E6%B1%82%E7%9C%9F%E7%9A%84%E5%8F%91%E5%87%BA%E5%8E%BB%E4%B8%A4%E6%AC%A1%2C%20%E9%92%B1%E5%B0%B1%E4%BC%9A%E6%89%A3%E4%B8%A4%E6%AC%A1%E3%80%82%E8%BD%AC%E8%B4%A6%E5%B1%9E%E4%BA%8E%E9%94%99%E4%B8%80%E6%AC%A1%E5%B0%B1%E8%A6%81%E8%B5%94%E9%92%B1%E7%9A%84%E5%9C%BA%E6%99%AF%2C%20%E5%8F%AA%E8%83%BD%E7%94%A8%E7%A1%AE%E5%AE%9A%E6%80%A7%E6%96%B9%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">转账接口怎样防重复提交才是对的?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8E%BB%E9%87%8D%E6%98%AF%E7%A1%AE%E5%AE%9A%E6%80%A7%E8%A1%8C%E4%B8%BA%2C%20%E7%BD%91%E7%BB%9C%E9%87%8D%E5%8F%91%E3%80%81%E5%88%B7%E6%96%B0%E3%80%81%E8%87%AA%E5%8A%A8%E9%87%8D%E8%AF%95%E9%83%BD%E8%A2%AB%E5%90%8C%E4%B8%80%E6%9D%A1%E8%A7%84%E5%88%99%E6%8C%A1%E4%BD%8F%2C%20%E8%80%8C%E4%B8%94%E8%BF%94%E5%9B%9E%E7%A0%81%E8%83%BD%E8%AE%A9%E8%B0%83%E7%94%A8%E6%96%B9%E7%9F%A5%E9%81%93%E8%BF%99%E6%AC%A1%E6%B2%A1%E7%94%9F%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>客户端为每笔转账生成唯一交易号, 服务端按交易号去重, 重复请求返回 409 且不再扣款</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%91%E7%BB%9C%E9%87%8D%E5%8F%91%E3%80%81%E6%B5%8F%E8%A7%88%E5%99%A8%E5%88%B7%E6%96%B0%E3%80%81%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%87%AA%E5%8A%A8%E9%87%8D%E8%AF%95%E9%83%BD%E4%B8%8D%E7%BB%8F%E8%BF%87%E7%94%A8%E6%88%B7%E7%9A%84%E6%89%8B%E6%8C%87%2C%20%E9%9D%A0%E4%BA%BA%E4%B8%8D%E5%A6%82%E9%9D%A0%E6%9C%BA%E5%88%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>提示用户不要连续点两次提交按钮</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BD%AE%E7%81%B0%E5%8F%AA%E5%BD%B1%E5%93%8D%E5%BD%93%E5%89%8D%E8%BF%99%E4%B8%80%E6%AC%A1%E9%A1%B5%E9%9D%A2%2C%20%E6%8D%A2%E4%B8%AA%E9%A1%B5%E9%9D%A2%E6%88%96%E7%9B%B4%E6%8E%A5%E5%8F%91%E8%AF%B7%E6%B1%82%E7%85%A7%E6%A0%B7%E9%87%8D%E5%A4%8D%2C%20%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%AE%8C%E5%85%A8%E4%B8%8D%E8%AE%BE%E9%98%B2%E3%80%82">
+        <span class="k">C</span>
+        <span>前端提交后把按钮置灰</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%99%8D%E4%BD%8E%E6%A6%82%E7%8E%87%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%8E%BB%E9%87%8D%2C%20%E9%87%8D%E6%94%BE%E7%85%A7%E6%A0%B7%E4%BC%9A%E6%88%90%E5%8A%9F%2C%20%E8%80%8C%E4%B8%94%E6%8A%8A%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E6%8B%89%E9%95%BF%E8%BF%98%E4%BC%9A%E5%B8%A6%E6%9D%A5%E6%96%B0%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>让服务端在两次请求之间随机等待, 降低重复概率</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>点击劫持与 X-Frame-Options / CSP frame-ancestors</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>printf '%s\n' \
+  &quot;h1|X-Frame-Options: DENY&quot; \
+  &quot;h2|Content-Security-Policy: frame-ancestors 'none'&quot; \
+  &quot;h3|X-Frame-Options: ALLOW-FROM https://a.example&quot; &gt; hdrs.txt
+
+grep -Eo 'X-Frame-Options: (DENY|SAMEORIGIN|ALLOW-FROM.*)' hdrs.txt | sort -u
+echo &quot;可防点击劫持的头条数 $(grep -Ec 'X-Frame-Options: (DENY|SAMEORIGIN)$|frame-ancestors ' hdrs.txt)&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>X-Frame-Options: ALLOW-FROM https://a.example
+X-Frame-Options: DENY
+可防点击劫持的头条数 2</code></div>
+  </div></div>
+  
+  <p class="prose">点击劫持(clickjacking)的人话版: 攻击者页面用 iframe 把你的真站点透明地盖在自己的诱饵按钮上, 你看到的是“领取优惠券”, 点下去触发的却是真站点里那个“确认转账”。整个过程不需要知道密码, 借的就是你已登录的状态和那一次点击。</p>
+    <p class="prose">危害集中在“一次点击就生效”的动作上: 转账、授权应用、关注/点赞、修改邮箱或手机号。这些动作的共同点是原来只靠 cookie 会话就能完成, 而点击劫持恰好不需要伪造请求, 是真的有人在点。</p>
+    <p class="prose">X-Frame-Options 是老牌响应头, 三个取值: DENY(谁都不能嵌我)、SAMEORIGIN(只允许同源页面嵌)、ALLOW-FROM(只允许指定来源嵌)。注意 ALLOW-FROM 主流浏览器早已不支持, 写了等于没写, 这是老资料里最常见的过时建议。</p>
+    <p class="prose">现在的标准做法是内容安全策略里的一条指令: CSP frame-ancestors。'none' 表示不允许任何页面嵌入, 'self' 表示只允许同源, 也可以列具体来源做白名单。它比 X-Frame-Options 表达力强, 而且浏览器同时看到这两套头时以 CSP 为准。</p>
+    <p class="prose">落地就两条: 两条头都发(老浏览器只认 X-Frame-Options, 新浏览器以 CSP 为准), 并且在全局中间件里统一加, 别指望每个页面作者都记得。还有一条常见误解: 用 JS 判断 window.top !== window.self 再跳走的所谓 frame-busting 并不可靠, 攻击者用 sandbox 属性或禁用脚本就能绕过, 它只能当补充, 不能当防护。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>点击劫持借的是已登录状态加一次真点击, 不需要知道密码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>X-Frame-Options 三值是 DENY / SAMEORIGIN / ALLOW-FROM, 而 ALLOW-FROM 主流浏览器已不支持</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSP frame-ancestors 是现在的标准写法, 'none' / 'self' / 指定来源白名单</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>两条头并存时浏览器以 CSP frame-ancestors 为准, 所以两条都要发</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>JS frame-busting 可被 sandbox 或禁用脚本绕过, 只能当补充</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%9C%89%E6%95%88%203%20%E6%9D%A1" data-explain="DENY%E3%80%81SAMEORIGIN%E3%80%81frame-ancestors%20'self'%20%E4%B8%89%E6%9D%A1%E6%9C%89%E6%95%88%2C%20ALLOW-FROM%20%E9%82%A3%E6%9D%A1%E4%B8%8D%E7%AE%97%2C%20%E5%9B%A0%E4%B8%BA%E4%B8%BB%E6%B5%81%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B7%B2%E4%B8%8D%E5%86%8D%E6%94%AF%E6%8C%81%E5%AE%83%E3%80%82%E5%88%A4%E6%96%AD%E9%87%8C%E9%82%A3%E4%B8%AA%20%24%20%E5%BE%88%E8%A6%81%E7%B4%A7%3A%20%E5%AE%83%E7%A1%AE%E4%BF%9D%E5%8C%B9%E9%85%8D%E7%9A%84%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%20DENY%20%E8%80%8C%E4%B8%8D%E6%98%AF%20DENY%20%E5%90%8E%E9%9D%A2%E8%BF%98%E8%B7%9F%E7%9D%80%E5%88%AB%E7%9A%84%E4%B8%9C%E8%A5%BF%3B%20%E8%80%8C%20frame-ancestors%20%E4%B8%80%E6%94%AF%E6%95%85%E6%84%8F%E5%8F%AA%E8%AE%A4%E6%8C%87%E4%BB%A4%E5%90%8D%E5%8A%A0%E7%A9%BA%E6%A0%BC%2C%20%E5%9B%A0%E4%B8%BA%E5%8F%96%E5%80%BC%E5%90%88%E6%B3%95%E4%B8%8E%E5%90%A6%E8%BF%98%E8%A6%81%E5%8D%95%E7%8B%AC%E7%9C%8B%E3%80%82%E5%AE%A1%E8%AE%A1%E6%97%B6%E6%8A%8A%E2%80%9C%E5%86%99%E4%BA%86%E5%A4%B4%E2%80%9D%E5%92%8C%E2%80%9C%E5%86%99%E4%BA%86%E6%9C%89%E6%95%88%E7%9A%84%E5%A4%B4%E2%80%9D%E5%88%86%E5%BC%80%E6%95%B0%2C%20%E6%89%8D%E8%83%BD%E5%8F%91%E7%8E%B0%20ALLOW-FROM%20%E8%BF%99%E7%B1%BB%E5%81%87%E9%98%B2%E6%8A%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四行响应头里, 真正能挡住点击劫持的有几条? 这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  &quot;h1|X-Frame-Options: DENY&quot; \
+  &quot;h2|X-Frame-Options: SAMEORIGIN&quot; \
+  &quot;h3|X-Frame-Options: ALLOW-FROM https://a.example&quot; \
+  &quot;h4|Content-Security-Policy: frame-ancestors 'self'&quot; &gt; h.txt
+echo &quot;有效 $(grep -Ec 'X-Frame-Options: (DENY|SAMEORIGIN)$|frame-ancestors ' h.txt) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>注意两处关键: 第一支要求 DENY 或 SAMEORIGIN 出现在行尾, 第二支只看 frame-ancestors 后面有没有空格.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%AA%E8%A6%86%E7%9B%96%E5%85%B3%E7%B3%BB%E6%9C%89%E4%B8%AA%E5%AE%9E%E6%93%8D%E5%90%8E%E6%9E%9C%3A%20%E5%A6%82%E6%9E%9C%E4%BD%A0%E5%8F%AA%E6%83%B3%E6%94%BE%E5%BC%80%E7%BB%99%E6%9F%90%E4%B8%AA%E5%90%88%E4%BD%9C%E6%96%B9%2C%20%E5%85%89%E6%94%B9%20X-Frame-Options%20%E4%B8%8D%E4%BC%9A%E7%94%9F%E6%95%88%2C%20%E5%BF%85%E9%A1%BB%E6%94%B9%20frame-ancestors%3B%20%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%8F%AA%E6%94%B9%20CSP%20%E8%80%8C%E7%95%99%E7%9D%80%E6%97%A7%E7%9A%84%20DENY%2C%20%E5%9C%A8%E6%97%A7%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8A%E4%BB%8D%E7%84%B6%E4%BC%9A%E8%A2%AB%E6%8B%A6%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%A4%E6%9D%A1%E5%A4%B4%E8%A6%81%E4%B8%80%E8%B5%B7%E5%8A%A8%2C%20%E6%94%B9%E5%AE%8C%E6%8A%93%E4%B8%80%E6%AC%A1%E5%93%8D%E5%BA%94%E5%A4%B4%E7%A1%AE%E8%AE%A4%E4%B8%A4%E8%BE%B9%E4%B8%80%E8%87%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一份响应里同时有 X-Frame-Options: DENY 和 CSP frame-ancestors 'self', 浏览器按哪个执行?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A7%84%E8%8C%83%E9%87%8C%E4%B8%A4%E8%80%85%E5%86%B2%E7%AA%81%E6%97%B6%E4%BB%A5%20frame-ancestors%20%E4%B8%BA%E5%87%86%2C%20%E8%80%8C%E6%97%A7%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E8%AE%A4%20CSP%2C%20%E5%8F%AA%E4%BC%9A%E7%9C%8B%E5%88%B0%20X-Frame-Options%2C%20%E4%B8%A4%E6%9D%A1%E5%B9%B6%E5%AD%98%E6%AD%A3%E5%A5%BD%E4%B8%A4%E5%A4%B4%E8%A6%86%E7%9B%96%E3%80%82">
+        <span class="k">A</span>
+        <span>按 CSP 的 frame-ancestors 执行, 新标准优先; 两条都发是为了照顾只认旧头的旧浏览器</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B0%E6%97%A7%E5%86%B2%E7%AA%81%E6%97%B6%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BB%A5%20CSP%20%E4%B8%BA%E5%87%86%2C%20%E6%97%A7%E5%A4%B4%E5%8F%AA%E6%98%AF%E7%BB%99%E4%B8%8D%E8%AE%A4%20CSP%20%E7%9A%84%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%85%9C%E5%BA%95%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>按 X-Frame-Options 执行, 因为它更老更兼容</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E4%BC%9A%E7%99%BD%E5%B1%8F%2C%20%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E5%8F%96%E4%B8%80%E6%9D%A1%E6%89%A7%E8%A1%8C%2C%20%E9%A1%B5%E9%9D%A2%E7%85%A7%E5%B8%B8%E6%B8%B2%E6%9F%93%E3%80%82">
+        <span class="k">C</span>
+        <span>两条冲突时页面会白屏</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E6%98%AF%E5%B9%B6%E9%9B%86%E5%85%B3%E7%B3%BB%E8%80%8C%E6%98%AF%E8%A6%86%E7%9B%96%E5%85%B3%E7%B3%BB%2C%20%E5%86%B2%E7%AA%81%E6%97%B6%E4%BB%A5%20frame-ancestors%20%E4%B8%BA%E5%87%86%2C%20%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%94%B9%E7%AD%96%E7%95%A5%E6%97%B6%E4%B8%A4%E6%9D%A1%E5%BF%85%E9%A1%BB%E4%B8%80%E8%B5%B7%E6%94%B9%E3%80%82">
+        <span class="k">D</span>
+        <span>两条都生效, 取并集</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22frame-ancestors%22%5D" data-explain="frame-ancestors%20%E4%B8%8E%20frame-src%20%E5%B8%B8%E8%A2%AB%E5%BC%84%E5%8F%8D%3A%20%E5%89%8D%E8%80%85%E7%AE%A1%E5%88%AB%E4%BA%BA%E8%83%BD%E4%B8%8D%E8%83%BD%E5%B5%8C%E6%88%91(%E5%87%BA%E7%AB%99%E6%96%B9%E5%90%91%E7%94%B1%E4%BB%96%E6%96%B9%E5%86%B3%E5%AE%9A)%2C%20%E5%90%8E%E8%80%85%E7%AE%A1%E6%88%91%E8%83%BD%E4%B8%8D%E8%83%BD%E5%B5%8C%E5%88%AB%E4%BA%BA%E3%80%82%E9%98%B2%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81%E8%A6%81%E7%9A%84%E6%98%AF%E5%89%8D%E8%80%85%2C%20%E5%86%99%E9%94%99%E6%88%90%20frame-src%20%E4%BC%9A%E8%AE%A9%E9%A1%B5%E9%9D%A2%E7%85%A7%E6%97%A7%E8%A2%AB%E5%B5%8C%2C%20%E8%80%8C%E5%93%8D%E5%BA%94%E5%A4%B4%E7%9C%8B%E8%B5%B7%E6%9D%A5%E2%80%9C%E5%B7%B2%E7%BB%8F%E9%85%8D%E4%BA%86%20CSP%E2%80%9D%2C%20%E8%BF%99%E7%A7%8D%E5%81%87%E9%98%B2%E6%8A%A4%E6%9C%80%E9%9A%BE%E5%8F%91%E7%8E%B0%E3%80%82%E8%A1%A5%E5%85%A8%E5%90%8E%E6%95%B4%E4%B8%B2%E5%8C%B9%E9%85%8D%E6%88%90%E5%8A%9F%2C%20%E6%89%93%E5%8D%B0%E9%82%A3%E5%8F%A5%E6%8F%90%E7%A4%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这条 CSP 指令名, 让页面拒绝被任何其他页面嵌入。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;Content-Security-Policy: ____ 'none'&quot; &gt; hdr.txt
+grep -q &quot;frame-ancestors 'none'&quot; hdr.txt &amp;&amp; echo '拒绝被任何页面嵌入'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这条指令管的是“谁能把我放进 iframe”, 和管“我能嵌谁”的 frame-src 正好相反, 中间有连字符.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ALLOW-FROM%20%E6%98%AF%E5%8E%86%E5%8F%B2%E5%8C%85%E8%A2%B1%3A%20%E4%B8%BB%E6%B5%81%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E6%94%AF%E6%8C%81%E5%AE%83%2C%20%E4%BA%8E%E6%98%AF%E9%82%A3%E8%A1%8C%E5%A4%B4%E8%A2%AB%E6%95%B4%E6%9D%A1%E5%BF%BD%E7%95%A5%2C%20%E9%A1%B5%E9%9D%A2%E5%AE%9E%E9%99%85%E4%B8%8A%E5%8F%AF%E4%BB%A5%E8%A2%AB%E4%BB%BB%E6%84%8F%E7%AB%99%E7%82%B9%E5%B5%8C%E5%85%A5%2C%20%E8%80%8C%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%E5%9B%A0%E4%B8%BA%E6%89%BE%E5%88%B0%E4%BA%86%20ALLOW-FROM%20%E5%B0%B1%E6%89%93%E4%BA%86%E5%8B%BE%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8C%89%E7%8E%B0%E5%9C%A8%E7%9A%84%E6%A0%87%E5%87%86%E5%86%99%20CSP%20frame-ancestors(%E4%B8%8D%E9%9C%80%E8%A6%81%E5%B5%8C%E5%85%A5%E5%B0%B1%E7%94%A8%20'none')%2C%20%E5%90%8C%E6%97%B6%E4%BF%9D%E7%95%99%20X-Frame-Options%20%E7%BB%99%E6%97%A7%E5%AE%A2%E6%88%B7%E7%AB%AF%3B%20%E5%A6%82%E6%9E%9C%E7%A1%AE%E5%AE%9E%E8%A6%81%E7%BB%99%E5%90%88%E4%BD%9C%E6%96%B9%E5%BC%80%E6%B4%9E%2C%20%E5%B0%B1%E5%9C%A8%20frame-ancestors%20%E9%87%8C%E5%88%97%E5%85%B7%E4%BD%93%E6%9D%A5%E6%BA%90%2C%20%E5%B9%B6%E4%BF%9D%E7%95%99%20DENY%20%E4%B9%8B%E5%A4%96%E7%9A%84%E5%90%88%E7%90%86%E5%8F%96%E8%88%8D%E3%80%82%E5%AE%A1%E8%AE%A1%E8%84%9A%E6%9C%AC%E4%B9%9F%E8%A6%81%E6%94%B9%3A%20%E6%89%BE%E5%88%B0%20ALLOW-FROM%20%E5%BA%94%E5%BD%93%E6%8A%A5%E9%97%AE%E9%A2%98%2C%20%E8%80%8C%E4%B8%8D%E6%98%AF%E6%89%93%E5%8B%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段配置用 X-Frame-Options: ALLOW-FROM 限制嵌入来源, 并认为已经防护好了。改好它, 用现在浏览器真正认的写法。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'X-Frame-Options: ALLOW-FROM https://partner.example' &gt; hdr.txt
+grep -q 'ALLOW-FROM' hdr.txt &amp;&amp; echo &quot;已限制只允许 partner.example 嵌入&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' \
+  &quot;X-Frame-Options: DENY&quot; \
+  &quot;Content-Security-Policy: frame-ancestors 'none'&quot; &gt; hdr.txt
+grep -q 'ALLOW-FROM' hdr.txt &amp;&amp; echo &quot;还在用 ALLOW-FROM&quot; || echo &quot;旧头和新头都已设置&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%85%81%E8%AE%B8%E8%A2%AB%E5%B5%8C%E5%85%A5%E7%9A%84%E6%9D%A5%E6%BA%90%201%20%E6%9D%A1%E7%94%A8%20self%20%2F%201%20%E6%9D%A1%E6%8C%87%E5%90%8D%E6%9D%A5%E6%BA%90" data-explain="%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%98%AF%20'self'(%E5%8F%AA%E5%85%81%E8%AE%B8%E5%90%8C%E6%BA%90)%2C%20%E7%AC%AC%E4%B8%89%E6%9D%A1%E6%8C%87%E5%90%8D%E4%BA%86%20partner.example%2C%20%E5%90%84%201%20%E6%9D%A1%3B%20%E7%AC%AC%E4%B8%80%E6%9D%A1%20'none'%20%E4%B8%8E%E7%AC%AC%E5%9B%9B%E6%9D%A1%20frame-src%20%E9%83%BD%E4%B8%8D%E5%9C%A8%E8%BF%99%E4%B8%AA%E7%BB%9F%E8%AE%A1%E9%87%8C%2C%20%E5%9B%A0%E4%B8%BA%E5%89%8D%E8%80%85%E6%98%AF%E5%AE%8C%E5%85%A8%E7%A6%81%E6%AD%A2%E3%80%81%E5%90%8E%E8%80%85%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%E3%80%82%E6%95%B0%E5%AE%8C%E8%BF%99%E4%B8%AA%E5%B0%B1%E8%83%BD%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E8%BF%99%E4%BB%BD%E7%AD%96%E7%95%A5%E5%AE%9E%E9%99%85%E6%94%BE%E5%BC%80%E4%BA%86%E5%93%AA%E4%BA%9B%E6%9D%A5%E6%BA%90%2C%20%E8%80%8C%20'none'%20%E4%B9%8B%E5%A4%96%E6%AF%8F%E5%A4%9A%E4%B8%80%E4%B8%AA%E6%9D%A5%E6%BA%90%E9%83%BD%E6%98%AF%E4%B8%80%E4%BB%BD%E8%A6%81%E5%86%99%E8%BF%9B%E6%96%B9%E6%A1%88%E7%9A%84%E9%A3%8E%E9%99%A9%E8%AF%B4%E6%98%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四行 CSP 里, 允许被嵌入的来源各是什么情况? 这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  &quot;h1|frame-ancestors 'none'&quot; \
+  &quot;h2|frame-ancestors 'self'&quot; \
+  &quot;h3|frame-ancestors https://partner.example&quot; \
+  &quot;h4|frame-src 'self'&quot; &gt; csp.txt
+echo &quot;允许被嵌入的来源 1 条用 self / $(grep -c 'frame-ancestors https' csp.txt) 条指名来源&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是含该字符串的行数; frame-src 那行不匹配, 因为它没有 frame-ancestors 前缀.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%84%E7%BD%AE%E9%A1%BA%E5%BA%8F%E7%9A%84%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E6%98%AF%E2%80%9C%E6%96%B0%E5%A2%9E%E6%88%90%E6%9C%AC%E4%B8%8E%E5%85%B3%E9%97%AD%E9%80%9F%E5%BA%A6%E2%80%9D%3A%20%E5%93%8D%E5%BA%94%E5%A4%B4%E6%98%AF%E5%85%A8%E7%AB%99%E7%BB%9F%E4%B8%80%E5%8A%A0%E3%80%81%E6%94%B9%E5%8A%A8%E5%B0%8F%E3%80%81%E8%A7%81%E6%95%88%E7%AB%8B%E5%88%BB%2C%20%E6%89%80%E4%BB%A5%E5%85%88%E5%81%9A%3B%20JS%20%E5%85%9C%E5%BA%95%E5%8F%AF%E4%BB%A5%E5%81%9A%E4%BD%86%E6%8E%92%E5%9C%A8%E5%90%8E%E9%9D%A2%2C%20%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%98%AF%E5%8F%AF%E7%BB%95%E8%BF%87%E7%9A%84%E3%80%82%E5%81%9A%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E6%8A%93%E5%A4%B4%E5%A4%8D%E6%B5%8B%2C%20%E5%9B%A0%E4%B8%BA%E8%BF%99%E7%B1%BB%E9%85%8D%E7%BD%AE%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%A4%B1%E8%B4%A5%E4%B8%8D%E6%98%AF%E6%B2%A1%E6%83%B3%E5%88%B0%2C%20%E8%80%8C%E6%98%AF%E5%8A%A0%E4%BA%86%E6%B2%A1%E7%94%9F%E6%95%88(%E8%A2%AB%E6%A1%86%E6%9E%B6%E8%A6%86%E7%9B%96%E3%80%81%E8%A2%AB%20nginx%20%E7%9A%84%20add_header%20%E9%80%BB%E8%BE%91%E5%90%83%E6%8E%89%E3%80%81%E6%88%96%E8%80%85%E5%86%99%E6%88%90%E4%BA%86%20ALLOW-FROM)%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">发现转账页能被任意站点 iframe 嵌入, 最该先做什么?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%94%B9%E4%B8%80%E6%AC%A1%E5%A4%B4%E5%B0%B1%E8%A6%86%E7%9B%96%E5%85%A8%E7%AB%99%2C%20%E7%AB%8B%E5%88%BB%E6%8A%8A%E5%8F%AF%E5%88%A9%E7%94%A8%E7%AA%97%E5%8F%A3%E5%85%B3%E6%8E%89%2C%20%E8%80%8C%E4%B8%94%E6%8A%93%E5%A4%B4%E5%A4%8D%E6%B5%8B%E8%83%BD%E8%AF%81%E6%98%8E%E5%AE%83%E7%9C%9F%E7%9A%84%E7%94%9F%E6%95%88%E4%BA%86%E8%80%8C%E4%B8%8D%E6%98%AF%E5%86%99%E5%9C%A8%E6%96%87%E6%A1%A3%E9%87%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>在全局响应头里同时加 X-Frame-Options: DENY 与 CSP frame-ancestors 'none', 再抓一次头复测确认</span>
+      </button><button class="opt" data-ok="0" data-why="frame-busting%20%E8%83%BD%E8%A2%AB%20sandbox%20%E6%88%96%E7%A6%81%E7%94%A8%E8%84%9A%E6%9C%AC%E7%BB%95%E8%BF%87%2C%20%E5%8F%AA%E8%83%BD%E5%BD%93%E8%A1%A5%E5%85%85%2C%20%E6%8B%BF%E5%AE%83%E5%BD%93%E4%B8%BB%E9%98%B2%E6%8A%A4%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%85%B3%E7%AA%97%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">在页面里加一段 JS 判断 window.top !== window.self 就跳走</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%97%8F%E8%B5%B7%E6%9D%A5%E4%B8%8D%E6%94%B9%E5%8F%98%E9%A1%B5%E9%9D%A2%E8%83%BD%E8%A2%AB%E5%B5%8C%E5%85%A5%E7%9A%84%E4%BA%8B%E5%AE%9E%2C%20%E6%94%BB%E5%87%BB%E8%80%85%E6%8D%A2%E4%B8%80%E4%B8%AA%E8%AF%B1%E9%A5%B5%E5%85%83%E7%B4%A0%E7%85%A7%E6%A0%B7%E8%83%BD%E9%AA%97%E5%88%B0%E7%82%B9%E5%87%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>先把转账按钮隐藏起来</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81%E6%AD%A3%E6%8C%87%E7%9D%80%E8%BD%AC%E8%B4%A6%E5%8A%A8%E4%BD%9C%2C%20%E6%AF%8F%E6%8B%96%E4%B8%80%E5%A4%A9%E5%B0%B1%E5%A4%9A%E4%B8%80%E5%A4%A9%E5%8F%AF%E5%88%A9%E7%94%A8%E7%AA%97%E5%8F%A3%2C%20%E8%80%8C%E8%BF%99%E6%9D%A1%E4%BF%AE%E5%A4%8D%E7%9A%84%E6%88%90%E6%9C%AC%E5%8F%AA%E6%98%AF%E5%87%A0%E8%A1%8C%E5%A4%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>等下次大版本再统一改响应头</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%BC%BA%202%20%E9%A1%B9" data-explain="D3%20%E4%B8%8E%20D5%20%E6%98%AF%E7%BC%BA%E7%9A%84%E4%B8%A4%E6%9D%A1%2C%20%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%202%E3%80%82%E7%94%A8%20grep%20-c%20.%20%E8%80%8C%E4%B8%8D%E6%98%AF%20wc%20-l%20%E6%9C%89%E4%B8%AA%E5%AE%9E%E9%99%85%E5%A5%BD%E5%A4%84%3A%20%E8%BF%87%E6%BB%A4%E5%90%8E%E5%A6%82%E6%9E%9C%E4%B8%80%E8%A1%8C%E4%B8%8D%E5%89%A9%2C%20wc%20-l%20%E8%BE%93%E5%87%BA%200%20%E4%BD%86%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%200%2C%20%E8%80%8C%E6%9F%90%E4%BA%9B%E5%86%99%E6%B3%95%E4%B8%8B%E4%BC%9A%E5%BE%97%E5%88%B0%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%8B%BC%E8%BF%9B%E5%8F%A5%E5%AD%90%3B%20grep%20-c%20.%20%E4%B8%80%E5%AE%9A%E7%BB%99%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%E3%80%82%E8%BF%99%E7%B1%BB%E6%B1%87%E6%80%BB%E8%A1%8C%E6%94%BE%E5%9C%A8%E6%8A%A5%E5%91%8A%E6%91%98%E8%A6%81%E9%87%8C%2C%20%E8%AE%A9%E4%BA%BA%E4%B8%8D%E5%BF%85%E7%BF%BB%E6%98%8E%E7%BB%86%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E8%BF%98%E5%89%A9%E5%87%A0%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">审计表五条防线里有两条标着缺。这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  'D1|SameSite=Lax|已加' \
+  'D2|CSRF Token|已加' \
+  'D3|X-Frame-Options|缺' \
+  'D4|二次确认|已加' \
+  'D5|frame-ancestors|缺' &gt; audit.tsv
+echo &quot;缺 $(awk -F'|' '$3==&quot;缺&quot;' audit.tsv | grep -c .) 项&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 挑出第三列是“缺”的行, grep -c . 数非空行; 一条都没有时它也输出 0 而不是报错.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E5%BA%8F%E7%9A%84%E4%BE%9D%E6%8D%AE%E4%B8%8D%E6%98%AF%E5%90%AC%E8%B5%B7%E6%9D%A5%E5%A4%9A%E5%90%93%E4%BA%BA%2C%20%E8%80%8C%E6%98%AF%E2%80%9C%E5%85%B3%E6%8E%89%E8%BF%99%E4%B8%AA%E4%B9%8B%E5%90%8E%2C%20%E8%BF%98%E6%9C%89%E6%B2%A1%E6%9C%89%E6%9B%B4%E7%9F%AD%E7%9A%84%E8%B7%AF%E5%BE%84%E8%83%BD%E6%8A%8A%E9%92%B1%E8%BD%AC%E8%B5%B0%E2%80%9D%E3%80%82token%20%E4%B8%8E%E6%96%B9%E6%B3%95%E7%BA%A6%E6%9D%9F%E4%B8%80%E4%B8%8A%2C%20%E8%B7%A8%E7%AB%99%E8%87%AA%E5%8A%A8%E6%8F%90%E4%BA%A4%E8%BF%99%E6%9D%A1%E6%9C%80%E7%9F%AD%E8%B7%AF%E5%BE%84%E5%B0%B1%E6%96%AD%E4%BA%86%3B%20SameSite%20%E6%98%AF%E7%BA%B5%E6%B7%B1%2C%20%E4%BA%8C%E6%AC%A1%E7%A1%AE%E8%AE%A4%E4%B8%8E%E5%B9%82%E7%AD%89%E9%94%AE%E8%B4%9F%E8%B4%A3%E4%BC%9A%E8%AF%9D%E8%A2%AB%E7%9B%97%E4%B8%8E%E9%87%8D%E5%A4%8D%E6%8F%90%E4%BA%A4%2C%20%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81%E5%A4%B4%E8%B4%9F%E8%B4%A3%E6%9C%80%E5%90%8E%E9%82%A3%E7%B1%BB%E9%9C%80%E8%A6%81%E4%BA%BA%E7%82%B9%E7%9A%84%E6%83%85%E5%86%B5%E3%80%82%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E8%83%BD%E5%8D%95%E7%8B%AC%E6%8A%93%E5%8C%85%E6%88%96%E6%8A%93%E5%A4%B4%E5%A4%8D%E6%B5%8B%2C%20%E8%BF%99%E6%98%AF%E9%A1%BA%E5%BA%8F%E5%90%88%E7%90%86%E7%9A%84%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%A0%87%E5%BF%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给一个已经有登录态的转账接口配防 CSRF 方案, 下面哪个顺序最合理?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%88%E8%A1%A5%E5%BA%94%E7%94%A8%E5%B1%82%E7%9A%84%E7%A1%AE%E5%AE%9A%E6%80%A7%E9%98%B2%E6%8A%A4(%E5%AE%83%E4%B8%8D%E4%BE%9D%E8%B5%96%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A1%8C%E4%B8%BA)%2C%20%E5%86%8D%E5%8A%A0%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BE%A7%E7%BA%B5%E6%B7%B1%2C%20%E6%9C%80%E5%90%8E%E8%A1%A5%E4%BA%A4%E4%BA%92%E5%B1%82%E4%B8%8E%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81%2C%20%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E8%83%BD%E7%8B%AC%E7%AB%8B%E5%A4%8D%E6%B5%8B%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">先把有副作用的接口限定为 POST 并在统一中间件里校验 token, 再给会话 cookie 加 SameSite=Lax 与 HttpOnly, 然后对超阈值转账加二次确认和幂等键, 最后补点击劫持响应头</span>
+      </button><button class="opt" data-ok="0" data-why="WAF%20%E6%98%AF%E6%A6%82%E7%8E%87%E6%80%A7%E6%8B%A6%E6%88%AA%2C%20%E8%A7%84%E5%88%99%E5%8F%AF%E4%BB%A5%E8%A2%AB%E7%BB%95%2C%20%E6%8B%BF%E5%AE%83%E5%BD%93%E4%B8%BB%E9%98%B2%E6%8A%A4%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%A1%AE%E5%AE%9A%E6%80%A7%E4%BA%A4%E7%BB%99%E4%BA%86%E7%8C%9C%E6%B5%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>先买一套 WAF, 其它照旧</span>
+      </button><button class="opt" data-ok="0" data-why="SameSite%20%E6%8C%A1%E4%B8%8D%E4%BD%8F%E5%90%8C%E7%AB%99%E5%AD%90%E5%9F%9F%E8%AF%B7%E6%B1%82%2C%20%E4%B9%9F%E4%B8%8D%E7%AE%A1%20GET%20%E5%89%AF%E4%BD%9C%E7%94%A8%E5%92%8C%E8%80%81%E6%B5%8F%E8%A7%88%E5%99%A8%2C%20%E5%8D%95%E9%9D%A0%E5%AE%83%E5%B0%B1%E6%98%AF%E6%8A%8A%E4%B8%89%E4%B8%AA%E6%9D%A1%E4%BB%B6%E9%87%8C%E7%9A%84%E4%B8%80%E4%B8%AA%E5%BD%93%E6%88%90%E5%85%A8%E9%83%A8%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">只加 SameSite=Lax 就够了, 浏览器已经拦住跨站 POST</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81%E8%A6%81%E4%BA%BA%E7%9C%9F%E7%9A%84%E7%82%B9%2C%20%E5%88%A9%E7%94%A8%E9%9D%A2%E6%AF%94%E2%80%9C%E4%B8%80%E6%AC%A1%20POST%20%E5%B0%B1%E8%BD%AC%E8%B4%A6%E2%80%9D%E7%9A%84%20CSRF%20%E7%AA%84%3B%20%E5%85%88%E4%BF%AE%E6%9C%80%E7%9B%B4%E6%8E%A5%E8%83%BD%E9%80%A0%E6%88%90%E6%8D%9F%E5%A4%B1%E7%9A%84%E8%B7%AF%E5%BE%84%E6%89%8D%E6%98%AF%E5%90%88%E7%90%86%E9%A1%BA%E5%BA%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>先做点击劫持响应头, 因为它听起来最严重</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="SameSite%3DLax" data-explain="%E6%95%B4%E8%A1%8C%E5%BE%88%E9%95%BF%2C%20%E4%BD%86%E7%9C%9F%E6%AD%A3%E8%A6%81%E7%9C%8B%E7%9A%84%E6%98%AF%E8%BF%99%E4%B8%80%E4%B8%AA%E7%89%87%E6%AE%B5%2C%20%E6%89%80%E4%BB%A5%E7%94%A8%20grep%20-o%20%E6%8A%8A%E5%AE%83%E5%8D%95%E7%8B%AC%E5%88%87%E5%87%BA%E6%9D%A5%2C%20%E8%BE%93%E5%87%BA%20SameSite%3DLax%E3%80%82%E5%AE%A1%E8%AE%A1%E8%84%9A%E6%9C%AC%E9%87%8C%E8%BF%99%E7%A7%8D%E2%80%9C%E4%BB%8E%E5%A4%B4%E9%87%8C%E5%8F%96%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AE%B5%E2%80%9D%E7%9A%84%E5%86%99%E6%B3%95%E5%BE%88%E5%B8%B8%E7%94%A8%2C%20%E9%85%8D%E4%B8%8A%20grep%20-c%20%E5%B0%B1%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%95%B0%E2%80%9C%E6%9C%89%E5%87%A0%E6%9D%A1%E5%93%8D%E5%BA%94%E5%B8%A6%E4%BA%86%20Lax%E2%80%9D%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%E5%8F%96%E5%80%BC%E5%A4%A7%E5%B0%8F%E5%86%99%E6%95%8F%E6%84%9F%3A%20%E5%86%99%E6%88%90%E5%B0%8F%E5%86%99%E7%9A%84%20lax%20%E5%9C%A8%E5%B1%9E%E6%80%A7%E8%A7%A3%E6%9E%90%E9%87%8C%E4%B8%8D%E8%A2%AB%E6%8E%A5%E5%8F%97%2C%20%E8%BF%99%E6%97%B6%20grep%20%E5%8F%96%E4%B8%8D%E5%88%B0%2C%20%E5%8F%8D%E8%80%8C%E8%83%BD%E5%B8%AE%E4%BD%A0%E5%8F%91%E7%8E%B0%E5%86%99%E9%94%99%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从一条 Set-Cookie 头里把 SameSite 的取值取出来。这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Set-Cookie: sid=alice; Path=/; HttpOnly; SameSite=Lax' &gt; hdr.txt
+grep -o 'SameSite=[A-Za-z]*' hdr.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -o 只打印匹配到的片段, 不打印整行; 字符类 [A-Za-z]* 覆盖 Lax 三个字母.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%8A%8A%E6%A0%A1%E9%AA%8C%E6%94%BE%E9%94%99%E4%BA%86%E5%88%86%E6%94%AF%3A%20%E6%A0%A1%E9%AA%8C%E5%86%99%E5%9C%A8%E6%B8%B2%E6%9F%93%E8%A1%A8%E5%8D%95%E9%82%A3%E4%B8%80%E4%BE%A7%2C%20%E7%9C%9F%E6%AD%A3%E6%89%A7%E8%A1%8C%E5%8A%A8%E4%BD%9C%E7%9A%84%E9%82%A3%E4%B8%80%E4%BE%A7%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E9%AA%8C%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E5%88%A4%E6%96%AD%E6%8C%82%E5%9C%A8%E6%96%B9%E6%B3%95%E4%B8%8A%2C%20%E5%85%88%E7%9C%8B%E8%BF%99%E6%98%AF%E4%B8%8D%E6%98%AF%E4%B8%80%E4%B8%AA%E4%BC%9A%E6%94%B9%E5%8F%98%E7%8A%B6%E6%80%81%E7%9A%84%E6%96%B9%E6%B3%95%2C%20%E5%86%8D%E7%9C%8B%20token%20%E6%98%AF%E5%90%A6%E9%9D%9E%E7%A9%BA%2C%20%E7%BC%BA%E4%BA%86%E5%B0%B1%E7%9B%B4%E6%8E%A5%20403%20%E4%B8%94%E4%B8%8D%E6%89%A7%E8%A1%8C%E3%80%82%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E9%87%8C%E8%BF%99%E4%B8%AA%E5%88%A4%E6%96%AD%E8%A6%81%E5%81%9A%E5%9C%A8%E4%B8%AD%E9%97%B4%E4%BB%B6%2C%20%E8%A6%86%E7%9B%96%E6%89%80%E6%9C%89%E9%9D%9E%E5%AE%89%E5%85%A8%E6%96%B9%E6%B3%95%2C%20%E8%80%8C%E4%B8%8D%E6%98%AF%E9%9D%A0%E6%AF%8F%E4%B8%AA%E6%8E%A5%E5%8F%A3%E8%87%AA%E5%B7%B1%E8%AE%B0%E5%BE%97%E5%86%99%E2%80%94%E2%80%94%E6%BC%8F%E4%B8%80%E4%B8%AA%E6%8E%A5%E5%8F%A3%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%BC%8F%E4%BA%86%E4%B8%80%E6%9D%A1%E8%BD%AC%E8%B4%A6%E8%B7%AF%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码只在渲染表单时补发 token, POST 进来直接执行转账, 等于 token 完全没起作用。改好它, 让非 GET 请求必须先验 token。</div>
+  <pre class="ex-code"><code>method=POST
+token=&quot;&quot;
+if [ &quot;$method&quot; = &quot;GET&quot; ]; then
+  [ -z &quot;$token&quot; ] &amp;&amp; echo &quot;渲染表单时补发 token&quot;
+else
+  echo &quot;执行转账&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>method=POST
+token=&quot;&quot;
+if [ &quot;$method&quot; = &quot;POST&quot; ]; then
+  if [ -n &quot;$token&quot; ]; then echo &quot;执行转账&quot;; else echo &quot;拒绝 403 缺少 token&quot;; fi
+else
+  [ -z &quot;$token&quot; ] &amp;&amp; echo &quot;渲染表单时补发 token&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%80%9A%E8%BF%87%203%20%E6%9D%A1%20%2F%20%E5%85%B1%204%20%E6%9D%A1" data-explain="P1%E3%80%81P2%E3%80%81P4%20%E4%B8%A4%E5%88%97%E7%9B%B8%E7%AD%89%2C%20P3%20%E5%AE%9E%E6%B5%8B%E6%98%AF%20200%20%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9C%9F%E6%9C%9B%E7%9A%84%20405%2C%20%E6%89%80%E4%BB%A5%E9%80%9A%E8%BF%87%203%20%E6%9D%A1%20%2F%20%E5%85%B1%204%20%E6%9D%A1%E3%80%82P3%20%E8%BF%99%E6%9D%A1%E6%81%B0%E5%A5%BD%E6%98%AF%E6%9C%80%E5%80%BC%E5%BE%97%E7%95%99%E6%84%8F%E7%9A%84%3A%20%E8%AF%B4%E6%98%8E%20GET%20%E6%89%93%E8%BD%AC%E8%B4%A6%E6%8E%A5%E5%8F%A3%E6%B2%A1%E6%9C%89%E8%A2%AB%E6%8B%A6%E4%BD%8F%2C%20%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%AF%B4%E2%80%9C%E6%96%B9%E6%B3%95%E7%BA%A6%E6%9D%9F%E2%80%9D%E8%BF%99%E9%81%93%E9%98%B2%E7%BA%BF%E5%85%B6%E5%AE%9E%E6%B2%A1%E7%94%9F%E6%95%88%2C%20%E8%80%8C%E5%85%B6%E5%AE%83%E4%B8%89%E6%9D%A1%E7%9C%8B%E8%B5%B7%E6%9D%A5%E9%83%BD%E6%AD%A3%E5%B8%B8%E3%80%82%E6%8A%A5%E5%91%8A%E9%87%8C%E5%BF%85%E9%A1%BB%E6%8A%8A%20P3%20%E5%8D%95%E5%88%97%E5%87%BA%E6%9D%A5%E5%86%99%E6%B8%85%E6%9C%9F%E6%9C%9B%E4%B8%8E%E5%AE%9E%E9%99%85%2C%20%E4%B8%8D%E8%83%BD%E5%8F%AA%E6%B1%87%E6%8A%A5%E4%B8%80%E4%B8%AA%203%2F4%20%E7%9A%84%E5%8F%8A%E6%A0%BC%E7%8E%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">复测表四条里三条的期望码与实测码一致。这段命令打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  'P1|跨站 POST 无 token|403|403' \
+  'P2|跨站 POST 有 token|200|200' \
+  'P3|跨站 GET 打转账接口|405|200' \
+  'P4|同站子域 POST 无 token|403|403' &gt; retest.tsv
+ok=0
+while IFS='|' read -r id item want got; do
+  [ &quot;$want&quot; = &quot;$got&quot; ] &amp;&amp; ok=$((ok + 1))
+done &lt; retest.tsv
+echo &quot;通过 $ok 条 / 共 $(grep -c . retest.tsv) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>逐行比较第三列与第四列; 只有 P3 的 405 与 200 不一致.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%A6%82%E5%BF%B5%E6%9E%81%E6%98%93%E6%B7%B7%2C%20%E7%94%A8%E4%B8%80%E5%8F%A5%E8%AF%9D%E5%88%86%E5%BC%80%3A%20XSS%20%E6%98%AF%E2%80%9C%E4%BD%A0%E7%9A%84%E9%A1%B5%E9%9D%A2%E8%A2%AB%E7%81%8C%E4%BA%86%E5%88%AB%E4%BA%BA%E7%9A%84%E4%BB%A3%E7%A0%81%E2%80%9D%2C%20CSRF%20%E6%98%AF%E2%80%9C%E5%88%AB%E4%BA%BA%E7%9A%84%E9%A1%B5%E9%9D%A2%E6%9B%BF%E4%BD%A0%E5%8F%91%E4%BA%86%E8%AF%B7%E6%B1%82%E2%80%9D%E3%80%82%E5%88%86%E6%B8%85%E4%B9%8B%E5%90%8E%E4%BD%A0%E5%B0%B1%E8%83%BD%E7%90%86%E8%A7%A3%E4%B8%BA%E4%BB%80%E4%B9%88%E5%90%8C%E4%B8%80%E4%BB%BD%E6%96%B9%E6%A1%88%E9%87%8C%E8%A6%81%E5%90%8C%E6%97%B6%E5%86%99%E8%BD%AC%E4%B9%89%2FCSP(%E9%98%B2%20XSS)%E5%92%8C%20token%2FSameSite(%E9%98%B2%20CSRF)%2C%20%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%87%E6%9C%9B%E5%85%B6%E4%B8%AD%E4%B8%80%E6%9D%A1%E6%8A%8A%E5%8F%A6%E4%B8%80%E8%BE%B9%E4%B9%9F%E8%A6%86%E7%9B%96%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">CSRF 与 XSS 的区别, 下面哪个说法最准确?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%80%E4%B8%AA%E5%80%9F%E7%9A%84%E6%98%AF%E4%BD%A0%E7%AB%99%E7%82%B9%E9%87%8C%E7%9A%84%E6%89%A7%E8%A1%8C%E6%9D%83%2C%20%E4%B8%80%E4%B8%AA%E5%80%9F%E7%9A%84%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%B8%A6%E5%87%AD%E8%AF%81%E7%9A%84%E8%A1%8C%E4%B8%BA%2C%20%E5%9B%A0%E6%AD%A4%E7%BC%93%E8%A7%A3%E6%89%8B%E6%AE%B5%E4%B9%9F%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C(%E5%89%8D%E8%80%85%E8%A6%81%E8%BD%AC%E4%B9%89%E4%B8%8E%20CSP%2C%20%E5%90%8E%E8%80%85%E8%A6%81%20token%20%E4%B8%8E%20SameSite)%E3%80%82">
+        <span class="k">A</span>
+        <span>XSS 是攻击者的脚本在你站点页面里执行, 能读页面和 cookie; CSRF 是攻击者的页面让你的浏览器替他发请求, 他读不到你的响应</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B3%A8%E5%85%A5%E6%98%AF%20XSS%20%E7%9A%84%E6%88%90%E5%9B%A0%E4%B9%8B%E4%B8%80%2C%20%E4%BD%86%20CSRF%20%E4%B8%8D%E9%9C%80%E8%A6%81%E6%B3%A8%E5%85%A5%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%2C%20%E5%AE%83%E5%8F%AA%E9%9C%80%E8%A6%81%E4%B8%80%E4%B8%AA%E8%83%BD%E5%8F%91%E5%87%BA%E8%AF%B7%E6%B1%82%E7%9A%84%E9%A1%B5%E9%9D%A2%E3%80%82">
+        <span class="k">B</span>
+        <span>两者是一回事, 都属于注入类问题</span>
+      </button><button class="opt" data-ok="0" data-why="CSRF%20%E5%AE%8C%E5%85%A8%E4%B8%8D%E9%9C%80%E8%A6%81%E5%81%B7%20cookie%2C%20%E5%AE%83%E9%9D%A0%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E6%90%BA%E5%B8%A6%3B%20%E7%9C%9F%E5%81%B7%E5%88%B0%E4%BA%86%20cookie%20%E4%B9%8B%E5%90%8E%E8%A6%81%E7%BB%95%E8%BF%87%E7%9A%84%E6%98%AF%20token%2C%20%E9%82%A3%E6%98%AF%E5%8F%A6%E4%B8%80%E7%A7%8D%E6%83%85%E5%86%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>CSRF 必须先偷到 cookie 才能成功</span>
+      </button><button class="opt" data-ok="0" data-why="XSS%20%E8%83%BD%E8%AF%BB%E9%A1%B5%E9%9D%A2%E3%80%81%E6%8B%BF%E4%BC%9A%E8%AF%9D%E3%80%81%E4%BB%A3%E6%9B%BF%E7%94%A8%E6%88%B7%E5%8F%91%E8%AF%B7%E6%B1%82%2C%20%E5%8D%B1%E5%AE%B3%E9%80%9A%E5%B8%B8%E6%AF%94%20CSRF%20%E6%9B%B4%E7%9B%B4%E6%8E%A5%2C%20%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%8B%BF%E5%88%B0%E4%BA%86%E5%9C%A8%E4%BD%A0%E7%AB%99%E7%82%B9%E9%87%8C%E7%9A%84%E6%89%A7%E8%A1%8C%E6%9D%83%E3%80%82">
+        <span class="k">D</span>
+        <span>XSS 只会改页面文字, 不会造成实际危害</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%222%22%5D" data-explain="cut%20-d'%7C'%20-f2%20%E5%8F%96%E7%AB%96%E7%BA%BF%E5%88%87%E5%BC%80%E7%9A%84%E7%AC%AC%E4%BA%8C%E6%AE%B5%2C%20%E8%BE%93%E5%87%BA%20X-Frame-Options%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E6%8A%8A%E6%9F%90%E4%B8%80%E5%88%97%E5%8D%95%E7%8B%AC%E6%8B%BF%E5%87%BA%E6%9D%A5%E2%80%9D%E7%9A%84%E5%86%99%E6%B3%95%E5%9C%A8%E5%AE%A1%E8%AE%A1%E8%84%9A%E6%9C%AC%E9%87%8C%E5%88%B0%E5%A4%84%E9%83%BD%E6%98%AF%2C%20%E6%AF%94%E5%A6%82%E6%8A%8A%E8%BF%98%E7%BC%BA%E7%9A%84%E9%98%B2%E7%BA%BF%E5%90%8D%E6%8B%BC%E8%BF%9B%E6%8A%A5%E5%91%8A%E6%A0%87%E9%A2%98%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%20cut%20%E4%B8%8D%E6%94%AF%E6%8C%81%E5%A4%9A%E5%AD%97%E7%AC%A6%E5%88%86%E9%9A%94%E7%AC%A6%E4%B9%9F%E4%B8%8D%E6%94%AF%E6%8C%81%E5%BC%95%E5%8F%B7%E5%8C%85%E8%A3%B9%E7%9A%84%E5%AD%97%E6%AE%B5%2C%20%E8%A1%A8%E9%87%8C%E6%9C%89%E5%B8%A6%E7%AB%96%E7%BA%BF%E7%9A%84%E5%80%BC%E6%97%B6%E5%AE%83%E4%BC%9A%E5%88%87%E9%94%99%2C%20%E6%89%80%E4%BB%A5%E8%A1%A8%E7%BB%93%E6%9E%84%E7%9A%84%E7%BA%A6%E5%AE%9A%E8%A6%81%E6%8F%90%E5%89%8D%E5%AE%9A%E6%AD%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 cut 的字段号, 只输出还缺的那条防线名称。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'D1|SameSite|已加' 'D2|CSRF Token|已加' 'D3|X-Frame-Options|缺' &gt; d.tsv
+grep '缺' d.tsv | cut -d'|' -f____</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>表里第二列是防线名称, cut 的 -f 按分隔符切段后从 1 开始编号.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%88%A4%E6%96%AD%E5%8F%AA%E9%97%AE%E2%80%9C%E8%BF%99%E4%B8%AA%E5%A4%B4%E5%9C%A8%E4%B8%8D%E5%9C%A8%E2%80%9D%2C%20%E4%B8%8D%E9%97%AE%E2%80%9C%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E6%95%88%E2%80%9D%2C%20%E4%BA%8E%E6%98%AF%20ALLOW-FROM%E3%80%81%E7%BC%BA%E5%80%BC%E3%80%81%E6%8B%BC%E5%86%99%E9%94%99%E8%AF%AF%E5%85%A8%E9%83%BD%E4%BC%9A%E8%A2%AB%E5%88%A4%E6%88%90%E5%B7%B2%E9%98%B2%E6%8A%A4%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E5%88%A4%E6%8D%AE%E5%86%99%E6%88%90%E5%85%B7%E4%BD%93%E5%80%BC%E4%B8%8E%E4%B8%A4%E6%9D%A1%E5%A4%B4%3A%20%E6%97%A7%E5%A4%B4%E8%AE%A4%20DENY(%E6%88%96%20SAMEORIGIN)%2C%20%E6%96%B0%E5%A4%B4%E8%AE%A4%20frame-ancestors%2C%20%E5%90%84%E8%87%AA%E8%BE%93%E5%87%BA%201%20%E6%88%96%200%2C%20%E7%94%B1%E4%BA%BA%E7%9C%8B%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E5%86%B3%E5%AE%9A%E8%A6%81%E4%B8%8D%E8%A6%81%E5%8A%A8%E6%89%8B%E3%80%82%E5%AE%A1%E8%AE%A1%E8%84%9A%E6%9C%AC%E6%9C%80%E5%AE%B9%E6%98%93%E7%8A%AF%E7%9A%84%E9%94%99%E5%B0%B1%E6%98%AF%E2%80%9C%E5%AD%98%E5%9C%A8%E5%8D%B3%E9%80%9A%E8%BF%87%E2%80%9D%2C%20%E5%88%A4%E6%8D%AE%E5%BF%85%E9%A1%BB%E8%90%BD%E5%88%B0%E5%80%BC%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段审计只要找到 X-Frame-Options 就判定点击劫持已防护, 而 ALLOW-FROM 这种写法现代浏览器根本不认。改好它, 两条都要查。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'X-Frame-Options: DENY' &gt; hdr.txt
+grep -q 'X-Frame-Options' hdr.txt &amp;&amp; echo &quot;点击劫持已防护&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' \
+  &quot;X-Frame-Options: DENY&quot; \
+  &quot;Content-Security-Policy: frame-ancestors 'none'&quot; &gt; hdr.txt
+xfo=$(grep -c 'X-Frame-Options: DENY' hdr.txt)
+csp=$(grep -c &quot;frame-ancestors 'none'&quot; hdr.txt)
+echo &quot;XFO $xfo / CSP $csp&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="token%7C25%0ASameSite%7C20%0Aframe%7C15" data-explain="%E4%B8%89%E8%A1%8C%E5%88%86%E5%88%AB%E7%AE%97%E5%87%BA%2025%E3%80%8120%E3%80%8115%2C%20%E9%99%8D%E5%BA%8F%E6%8E%92%E5%87%BA%E6%9D%A5%E5%B0%B1%E6%98%AF%20token%E3%80%81SameSite%E3%80%81frame%E3%80%82%E8%BF%99%E9%87%8C%E6%8A%8A%E4%B9%98%E6%B3%95%E4%BA%A4%E7%BB%99%20awk%E3%80%81%E6%8E%92%E5%BA%8F%E4%BA%A4%E7%BB%99%20sort%2C%20%E6%98%AF%20shell%20%E9%87%8C%E5%81%9A%E5%B0%8F%E7%BB%9F%E8%AE%A1%E7%9A%84%E5%9B%BA%E5%AE%9A%E6%90%AD%E9%85%8D%3A%20awk%20%E8%B4%9F%E8%B4%A3%E7%AE%97%E5%AD%97%E6%AE%B5%2C%20sort%20%E8%B4%9F%E8%B4%A3%E6%8E%92%2C%20%E4%B8%A4%E8%80%85%E9%83%BD%E4%B8%8D%E8%A6%81%E8%87%AA%E5%B7%B1%E5%AE%9E%E7%8E%B0%E5%AF%B9%E6%96%B9%E7%9A%84%E6%B4%BB%E3%80%82%E5%88%86%E6%95%B0%E4%B8%80%E6%97%A6%E8%83%BD%E7%94%B1%E6%95%B0%E6%8D%AE%E7%AE%97%E5%87%BA%E6%9D%A5%2C%20%E6%8D%A2%E4%B8%80%E5%A5%97%E8%AF%84%E5%88%86%E5%8F%A3%E5%BE%84%E5%8F%AA%E9%9C%80%E8%A6%81%E6%94%B9%E8%A1%A8%E6%A0%BC%2C%20%E4%B8%8D%E7%94%A8%E6%94%B9%E8%84%9A%E6%9C%AC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三条防线各有风险分, 这段命令按分数从高到低输出。它打印什么?</div>
+  <pre class="ex-code"><code>printf '%s\n' 'A|token|5|5' 'B|SameSite|4|5' 'C|frame|3|5' &gt; score.tsv
+awk -F'|' '{print $2&quot;|&quot;$3*$4}' score.tsv | sort -t'|' -k2,2nr</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 先算出乘法放进第二列, sort 才有可排序的数字; -k2,2nr 表示按第二列, 数字, 降序.</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%8D%E6%B5%8B%E6%8A%A5%E5%91%8A%E7%9A%84%E4%BB%B7%E5%80%BC%E5%85%A8%E5%9C%A8%E2%80%9C%E6%9C%9F%E6%9C%9B%E4%B8%8E%E5%AE%9E%E9%99%85%E2%80%9D%E8%BF%99%E4%B8%80%E5%AF%B9%E6%95%B0%E5%AD%97%E4%B8%8A%3A%20%E6%9C%89%E8%BF%99%E4%B8%80%E5%AF%B9%2C%20%E7%BB%93%E8%AE%BA%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%88%AB%E4%BA%BA%E5%A4%8D%E6%A0%B8%3B%20%E6%B2%A1%E6%9C%89%2C%20%E5%AE%83%E5%B0%B1%E5%8F%AA%E6%98%AF%E4%BD%9C%E8%80%85%E7%9A%84%E4%B8%80%E5%8F%A5%E4%B8%BB%E8%A7%82%E5%88%A4%E6%96%AD%E3%80%82%E5%86%99%E7%BC%BA%E5%8F%A3%E6%97%B6%E6%8A%8A%E5%9C%BA%E6%99%AF%E4%B9%9F%E5%B8%A6%E4%B8%8A(%E8%BF%99%E9%87%8C%E6%98%AF%20GET%20%E6%89%93%E8%BD%AC%E8%B4%A6%E6%8E%A5%E5%8F%A3)%2C%20%E5%BC%80%E5%8F%91%E7%9C%8B%E4%B8%80%E7%9C%BC%E5%B0%B1%E7%9F%A5%E9%81%93%E8%A6%81%E5%8A%A8%E7%9A%84%E6%98%AF%E6%96%B9%E6%B3%95%E6%A0%A1%E9%AA%8C%2C%20%E8%80%8C%E4%B8%8D%E6%98%AF%E7%8C%9C%E2%80%9C%E5%88%B0%E5%BA%95%E5%93%AA%E9%87%8C%E5%BE%85%E4%BC%98%E5%8C%96%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">探针 P3 期望 405 实际 200, 报告里这条该怎么写?</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%8A%8A%E5%9C%BA%E6%99%AF%E3%80%81%E6%9C%9F%E6%9C%9B%E3%80%81%E5%AE%9E%E9%99%85%E4%B8%89%E6%A0%B7%E9%83%BD%E6%91%86%E5%87%BA%E6%9D%A5%2C%20%E8%AF%BB%E7%9A%84%E4%BA%BA%E8%83%BD%E8%87%AA%E5%B7%B1%E5%A4%8D%E7%8E%B0%E5%B9%B6%E5%88%A4%E6%96%AD%2C%20%E7%BB%93%E8%AE%BA%E4%B9%9F%E7%9B%B4%E6%8E%A5%E5%AF%B9%E5%BA%94%E5%88%B0%E5%85%B7%E4%BD%93%E5%93%AA%E9%81%93%E9%98%B2%E7%BA%BF%E6%B2%A1%E8%90%BD%E5%AE%9E%E3%80%82">
+        <span class="k">A</span>
+        <span>单列这条: 场景是什么、期望码是多少、实际码是多少, 结论写成 GET 未被拦住, 方法约束这道防线未落实</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E7%A7%8D%E6%8E%AA%E8%BE%9E%E6%8A%8A%E8%83%BD%E5%AE%9E%E9%99%85%E8%BD%AC%E8%B4%A6%E7%9A%84%E7%BC%BA%E5%8F%A3%E6%B7%A1%E5%8C%96%E6%88%90%E6%8E%AA%E8%BE%9E%E9%97%AE%E9%A2%98%2C%20%E5%BC%80%E5%8F%91%E7%9C%8B%E4%B8%8D%E5%87%BA%E8%A6%81%E6%94%B9%E4%BB%80%E4%B9%88%2C%20%E4%B8%8B%E4%B8%80%E8%BD%AE%E5%A4%8D%E6%B5%8B%E8%BF%98%E4%BC%9A%E6%98%AF%20200%E3%80%82">
+        <span class="k">B</span>
+        <span>写成“整体防护基本到位, 个别细节待优化”</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9A%90%E5%8E%BB%E5%B7%B2%E7%9F%A5%E7%BC%BA%E5%8F%A3%E7%AD%89%E4%BA%8E%E6%8A%8A%E9%A3%8E%E9%99%A9%E7%95%99%E7%BB%99%E7%94%A8%E6%88%B7%2C%20%E8%80%8C%E8%BF%99%E4%BB%BD%E6%8A%A5%E5%91%8A%E7%9A%84%E7%94%A8%E9%80%94%E6%81%B0%E6%81%B0%E6%98%AF%E8%AE%A9%E4%BA%BA%E7%9F%A5%E9%81%93%E8%BF%98%E5%B7%AE%E4%BB%80%E4%B9%88%E3%80%82">
+        <span class="k">C</span>
+        <span>不写这一条, 免得客户担心</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%BA%E4%BA%86%E8%AE%A9%E7%BB%93%E6%9E%9C%E5%A5%BD%E7%9C%8B%E5%8E%BB%E6%94%B9%E6%9C%9F%E6%9C%9B%E5%80%BC%2C%20%E6%98%AF%E6%8A%8A%E5%BA%A6%E9%87%8F%E6%A0%87%E5%87%86%E6%94%B9%E6%88%90%E8%AE%A8%E5%A5%BD%E8%87%AA%E5%B7%B1%2C%20%E8%BF%99%E6%A0%B7%E6%95%B4%E4%BB%BD%E5%A4%8D%E6%B5%8B%E5%B0%B1%E5%A4%B1%E5%8E%BB%E6%84%8F%E4%B9%89%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>改探针的期望码为 200, 让四条全部通过</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己电脑上起一个只监听 127.0.0.1 的转账接口, 用 curl 分别演一遍没有会话、有会话没令牌、有会话有令牌、用 GET 打接口四种情况, 再从响应头核对 SameSite 与点击劫持防护是否真的到位。</h2></div>
+  <p class="prose"><b>准备：</b>准备一台装了 python3 与 curl 的环境(Linux / macOS / WSL 都行), 新建目录 ~/b09_lab。目标只用 127.0.0.1:8420, 也就是你自己起的服务, 不对外暴露, 也不要把端口改成 0.0.0.0。如果 8420 已被占用, 把脚本里的端口和下面所有命令一起改掉, 只改一处会连不上。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 ~/b09_lab, 把参考命令里那段 python 服务存成 lab_srv.py, 它只监听 127.0.0.1:8420</li><li>启动服务, 先 GET / 并把响应头存成 page.hdr, 用 grep 确认 Set-Cookie / X-Frame-Options / Content-Security-Policy 三条都在</li><li>跑 P1: 不带 cookie 的跨站 POST, 返回码应为 401, 因为服务端连会话都没有</li><li>跑 P2: 带 sid=alice 但不带 csrf 字段, 返回码应为 403, 说明 token 校验把人拦住了</li><li>跑 P3: 带 sid=alice 且 csrf=t9f3c-lab, 返回码应为 200, 并把余额从 10000 扣到 9900</li><li>跑 P4: 用 GET 打 /transfer, 返回码应为 405, 说明有副作用的接口不接受 GET</li><li>从 page.html 里把隐藏字段 name=&quot;csrf&quot; 的值抓出来, 判断它是不是随机串, 而不是用户名、时间戳或自增号</li><li>把 csrf 改成一个错的值再跑一次 P3, 返回码应回到 403, 证明校验在服务端而不在页面上走过场</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>启动时打印 lab on http://127.0.0.1:8420, 并且 ss -ltnp | grep 8420 显示的是 127.0.0.1:8420 而不是 0.0.0.0:8420</span></li><li><input type="checkbox"><span>四条探针的返回码依次是 401 / 403 / 200 / 405, 与任务里写的期望完全一致</span></li><li><input type="checkbox"><span>page.hdr 里同时出现 Set-Cookie(含 HttpOnly 与 SameSite=Lax)、X-Frame-Options: DENY、Content-Security-Policy: frame-ancestors 'none'</span></li><li><input type="checkbox"><span>P3 成功之后再 GET /, 页面里的 balance 从 10000 变成 9900, 而只跑过 P1 与 P2 的余额没变, 证明转账真的执行了/被拦住了</span></li><li><input type="checkbox"><span>把 csrf 改成任意一个错值再发一次 P3, 返回码变成 403, 说明校验落在服务端</span></li><li><input type="checkbox"><span>把服务里的 SameSite=Lax 删掉重启, page.hdr 里不再有 SameSite, 你能说清为什么这时不能写“已加 SameSite 防护”</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/b09_lab &amp;&amp; cd ~/b09_lab || exit 1
+
+cat &gt; lab_srv.py &lt;&lt;'PY'
+# 只监听 127.0.0.1 的转账靶场, 两道防线: 会话 cookie + CSRF token
+import hmac, http.server, urllib.parse
+
+TOKEN = &quot;t9f3c-lab&quot;
+SID = &quot;alice&quot;
+BALANCE = {&quot;alice&quot;: 10000}
+PAGE = &quot;&quot;&quot;&lt;!doctype html&gt;&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;form method=&quot;post&quot; action=&quot;/transfer&quot;&gt;
+  &lt;input type=&quot;hidden&quot; name=&quot;csrf&quot; value=&quot;{token}&quot;&gt;
+  &lt;input name=&quot;to&quot; value=&quot;bob&quot;&gt;
+  &lt;input name=&quot;amount&quot; value=&quot;100&quot;&gt;
+  &lt;button&gt;submit&lt;/button&gt;
+&lt;/form&gt;
+&lt;p&gt;balance {balance}&lt;/p&gt;&quot;&quot;&quot;
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        print(&quot;REQ %s %s&quot; % (self.command, self.path), flush=True)
+
+    def _reply(self, code, text):
+        body = text.encode(&quot;utf-8&quot;)
+        self.send_response(code)
+        self.send_header(&quot;Content-Type&quot;, &quot;text/html; charset=utf-8&quot;)
+        self.send_header(&quot;Content-Length&quot;, str(len(body)))
+        self.send_header(&quot;Set-Cookie&quot;, &quot;sid=%s; Path=/; HttpOnly; SameSite=Lax&quot; % SID)
+        self.send_header(&quot;X-Frame-Options&quot;, &quot;DENY&quot;)
+        self.send_header(&quot;Content-Security-Policy&quot;, &quot;frame-ancestors 'none'&quot;)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = self.path.split(&quot;?&quot;)[0]
+        if path == &quot;/transfer&quot;:
+            self._reply(405, &quot;transfer 只接受 POST&quot;)
+        elif path == &quot;/&quot;:
+            self._reply(200, PAGE.format(token=TOKEN, balance=BALANCE[&quot;alice&quot;]))
+        else:
+            self._reply(404, &quot;not found&quot;)
+
+    def do_POST(self):
+        if self.path.split(&quot;?&quot;)[0] != &quot;/transfer&quot;:
+            self._reply(404, &quot;not found&quot;)
+            return
+        n = int(self.headers.get(&quot;Content-Length&quot;) or 0)
+        form = urllib.parse.parse_qs(self.rfile.read(n).decode(&quot;utf-8&quot;))
+        if &quot;sid=&quot; + SID not in (self.headers.get(&quot;Cookie&quot;) or &quot;&quot;):
+            self._reply(401, &quot;no session&quot;)
+            return
+        sent = (form.get(&quot;csrf&quot;) or [&quot;&quot;])[0]
+        if not hmac.compare_digest(sent, TOKEN):
+            self._reply(403, &quot;csrf token missing or wrong&quot;)
+            return
+        try:
+            amount = int((form.get(&quot;amount&quot;) or [&quot;0&quot;])[0])
+        except ValueError:
+            amount = 0
+        if amount &lt;= 0 or amount &gt; BALANCE[&quot;alice&quot;]:
+            self._reply(400, &quot;bad amount&quot;)
+            return
+        BALANCE[&quot;alice&quot;] -= amount
+        self._reply(200, &quot;ok %d -&gt; %s, balance %d&quot; % (amount, (form.get(&quot;to&quot;) or [&quot;&quot;])[0], BALANCE[&quot;alice&quot;]))
+
+
+if __name__ == &quot;__main__&quot;:
+    print(&quot;lab on http://127.0.0.1:8420&quot;, flush=True)
+    http.server.HTTPServer((&quot;127.0.0.1&quot;, 8420), H).serve_forever()
+PY
+
+python3 lab_srv.py &gt; srv.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+
+curl -s -D page.hdr -o page.html http://127.0.0.1:8420/
+grep -Ei 'set-cookie|x-frame-options|content-security-policy' page.hdr
+
+printf 'P1 不带 cookie 的跨站 POST '
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -d 'to=attacker&amp;amount=9000' http://127.0.0.1:8420/transfer
+printf 'P2 带 cookie 但没 token '
+curl -s -o /dev/null -w '%{http_code}\n' -b 'sid=alice' -X POST -d 'to=attacker&amp;amount=9000' http://127.0.0.1:8420/transfer
+printf 'P3 带 cookie 和正确 token '
+curl -s -o /dev/null -w '%{http_code}\n' -b 'sid=alice' -X POST -d 'to=bob&amp;amount=100&amp;csrf=t9f3c-lab' http://127.0.0.1:8420/transfer
+printf 'P4 用 GET 打转账接口 '
+curl -s -o /dev/null -w '%{http_code}\n' -b 'sid=alice' 'http://127.0.0.1:8420/transfer?to=bob&amp;amount=100'
+grep -o 'name=&quot;csrf&quot; value=&quot;[a-z0-9-]*&quot;' page.html
+
+kill &quot;$SRV&quot;</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>先确认端口没被占用: ss -ltnp | grep 8420 没有输出再启动.curl 不像浏览器那样自动带 cookie, 所以每条探针都要显式 -b 'sid=alice'——这正好用来模拟“浏览器替攻击者带上 cookie”这一步, 少了它 P2 就会变成 401, 你会误以为 token 校验生效了. 如果 P3 也是 403, 多半是 -d 里的 csrf 值与 TOKEN 不一致; 如果返回 000, 是服务没起来或者端口不对.</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>转账接口防 CSRF 方案: 三道防线与一轮探针复测</h2></div>
+  <p class="brief">为自己在本机起的转账靶场写一份可执行方案: cookie 层加 SameSite 与 HttpOnly, 应用层用 CSRF Token 加方法约束, 交互层加二次确认与幂等键, 再补点击劫持响应头; 然后用 5 条探针把每道防线复测一遍, 把没通过的那条如实写进残留风险。全程只对 127.0.0.1:8420 上自己起的服务操作。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>建 b09_project 目录, 写 boundary.txt 三行: 目标只写 127.0.0.1:8420, 允许与禁止动作各一行</li><li>把实验里 curl -D 抓到的三条响应头原样存进 headers.txt, 不要凭印象改写</li><li>写 probe.tsv 四列: 编号|场景|期望码|实际码, 五条, 实际码照抄实验输出, 不许照着期望改</li><li>写 defense.tsv 三列: 编号|防线|判据结果, 每条用 grep -c 或 awk 从 headers.txt / probe.tsv 算出来, 1 表示已落实, 0 表示缺口</li><li>生成 csrf_report.md 四节: 威胁模型 / 防线核对 / 探针复测 / 结论与残留风险</li><li>结论里写清防线通过条数与探针通过条数, 并单独点出探针里没通过的那条</li><li>脚本一次跑完不报错, 最后两行分别打印防线 PASS 与探针 PASS 的条数</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只建目录、写 boundary.txt 和 headers.txt, 用 cat 看一眼三行头是不是原样抄的, 特别是单引号里的 'none' 有没有丢</li><li>写 probe.tsv 时先把五条场景写全, 实际码留空跑一次, 再拿实验输出填, 刻意让 P5 的期望 409 与实际 200 对不上, 这才是真实记录</li><li>defense.tsv 用 { ... } &gt; defense.tsv 一次写完, 每条判据都从文件里算, 不许在脚本里写死 1</li><li>报告先写第三、四节(有数据), 再回头写第一、二节(讲道理), 这样威胁模型里写的每条风险都能对应到某条探针</li><li>最后故意把 probe.tsv 里 P5 的实际码改成 409 再跑一遍, 确认防线从 6/7 变成 7/7, 证明数字是算出来的不是抄的</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=b09_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) TODO 边界声明: 写 boundary.txt 三行, 目标只写 127.0.0.1:8420, 另两行写允许与禁止动作
+
+# 2) TODO 响应头证据: 把实验里 curl -D page.hdr 抓到的三行头写进 headers.txt
+
+# 3) TODO 探针记录: 写 probe.tsv 四列 编号|场景|期望码|实际码 共五条
+#    期望码按方案设计写, 实际码照抄实验里 curl 的输出, P5 大概率对不上, 别改期望去凑
+
+# 4) TODO 防线核对: 逐条用 grep -c / awk 从 headers.txt 与 probe.tsv 算出 1 或 0, 存进 defense.tsv
+
+# 5) TODO 报告: 生成 csrf_report.md 四节, 结论写清条数与残留风险
+
+echo &quot;骨架就绪, 待补 5 处 TODO&quot;</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=b09_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+printf '%s\n' \
+  '目标: 本机 127.0.0.1:8420 上自己起的转账靶场' \
+  '允许: 只对本机回环地址发请求, 只动自己造的测试账号' \
+  '禁止: 对任何非本机地址发请求, 不使用真实资金账号' &gt; boundary.txt
+
+printf '%s\n' \
+  'Set-Cookie: sid=alice; Path=/; HttpOnly; SameSite=Lax' \
+  'X-Frame-Options: DENY' \
+  &quot;Content-Security-Policy: frame-ancestors 'none'&quot; &gt; headers.txt
+
+printf '%s\n' \
+  'P1|跨站 POST 不带 cookie|401|401' \
+  'P2|有 cookie 但无 token|403|403' \
+  'P3|有 cookie 且 token 正确|200|200' \
+  'P4|用 GET 打转账接口|405|405' \
+  'P5|同一 token 重复提交|409|200' &gt; probe.tsv
+
+{
+  printf 'D1|Cookie 带 SameSite=Lax|%s\n' &quot;$(grep -c 'SameSite=Lax' headers.txt)&quot;
+  printf 'D2|Cookie 带 HttpOnly|%s\n' &quot;$(grep -c 'HttpOnly' headers.txt)&quot;
+  printf 'D3|跨站缺 token 被拒 403|%s\n' &quot;$(awk -F'|' '$1==&quot;P2&quot; &amp;&amp; $4==&quot;403&quot;' probe.tsv | grep -c .)&quot;
+  printf 'D4|GET 打转账接口被拒 405|%s\n' &quot;$(awk -F'|' '$1==&quot;P4&quot; &amp;&amp; $4==&quot;405&quot;' probe.tsv | grep -c .)&quot;
+  printf 'D5|X-Frame-Options DENY|%s\n' &quot;$(grep -c 'X-Frame-Options: DENY' headers.txt)&quot;
+  printf 'D6|CSP frame-ancestors none|%s\n' &quot;$(grep -c &quot;frame-ancestors 'none'&quot; headers.txt)&quot;
+  printf 'D7|重复提交被拒 409|%s\n' &quot;$(awk -F'|' '$1==&quot;P5&quot; &amp;&amp; $4==&quot;409&quot;' probe.tsv | grep -c .)&quot;
+} &gt; defense.tsv
+
+pass=$(grep -c '|1$' defense.tsv)
+total=$(grep -c . defense.tsv)
+probe_pass=$(awk -F'|' '$3==$4' probe.tsv | grep -c .)
+probe_total=$(grep -c . probe.tsv)
+
+{
+  printf '%s\n' '# 转账接口防 CSRF 方案'
+  printf '\n%s\n' '## 一 威胁模型'
+  printf '%s\n' '攻击者在第三方页面自动提交表单, 浏览器照样带上 alice 的 sid, 服务端只认 cookie 就会执行转账.'
+  printf '%s\n' '同站子域被攻陷时 SameSite 挡不住, 所以 cookie 层不能当唯一防线.'
+  printf '\n%s\n' '## 二 防线核对'
+  while IFS='|' read -r id item ok; do
+    if [ &quot;$ok&quot; = &quot;1&quot; ]; then st=已落实; else st=缺口; fi
+    printf '%s %s -&gt; %s\n' &quot;$id&quot; &quot;$item&quot; &quot;$st&quot;
+  done &lt; defense.tsv
+  printf '\n%s\n' '## 三 探针复测'
+  while IFS='|' read -r id scene want got; do
+    if [ &quot;$want&quot; = &quot;$got&quot; ]; then st=PASS; else st=FAIL; fi
+    printf '%s %s 期望 %s 实际 %s %s\n' &quot;$id&quot; &quot;$scene&quot; &quot;$want&quot; &quot;$got&quot; &quot;$st&quot;
+  done &lt; probe.tsv
+  printf '\n%s\n' '## 四 结论与残留风险'
+  printf '防线 %s / %s 条已落实, 探针 %s / %s 条通过.\n' &quot;$pass&quot; &quot;$total&quot; &quot;$probe_pass&quot; &quot;$probe_total&quot;
+  printf '%s\n' '残留风险: 转账令牌不是一次性的, 同一 token 能重复提交, 需要给每笔转账加幂等键并二次确认.'
+} &gt; csrf_report.md
+
+echo &quot;防线 PASS $pass / $total&quot;
+echo &quot;探针 PASS $probe_pass / $probe_total&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完不报错, 最后两行依次是 防线 PASS 6 / 7 与 探针 PASS 4 / 5</span></li><li><input type="checkbox"><span>defense.tsv 七行里 D7 的判据是 0, 其余六行都是 1, 且每个数字都由 grep -c 或 awk 从两个证据文件算出来</span></li><li><input type="checkbox"><span>csrf_report.md 四节齐全, 第三节把 P1 到 P5 逐条列出场景、期望码、实际码与 PASS/FAIL</span></li><li><input type="checkbox"><span>结论那行写出 防线 6 / 7 条已落实, 探针 4 / 5 条通过, 并在残留风险里点明重复提交这条缺口</span></li><li><input type="checkbox"><span>把 probe.tsv 里 P5 的实际码改成 409 再跑一次, 两行变成 防线 7 / 7 与 探针 5 / 5, 证明数字不是写死的</span></li><li><input type="checkbox"><span>boundary.txt 三行齐全, 目标行里只有 127.0.0.1:8420, 没有任何外部域名</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 lab_srv.py 加一次性 token: 每次 POST 校验通过后换发新 token, 同一 token 第二次提交返回 409, 再把 P5 跑一遍, 让防线变成 7 / 7</li><li>给审计脚本加一个 live 模式: 靶场在跑时直接用 curl 现场取头与探针, 拿不到再退回 headers.txt 与 probe.tsv, 并在输出里标明这次用的是哪种模式</li><li>把核对做成矩阵: 每条防线乘每个页面(表单页 / 转账成功页 / 错误页), 缺一条就打印缺口位置, 让报告能直接指到哪个 URL</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B08.html">← 第 8 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B10.html">第 10 课：SSRF 与 XXE →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

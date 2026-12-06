@@ -1,0 +1,1630 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据库安全与备份 · SQL · 璃月实验室</title>
+<meta name="description" content="学完你能把一条拼字符串的查询改成参数化、给报表连接开只读权限、把密码改成加盐哈希、做一次真的能装回去的备份演练，并让每一行改动都留下可校验的审计记录。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="S14" data-module="sql" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html" selected>3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/sql/index.html">SQL</a><span>/</span><span>第 14 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">41</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ce82ff">SQL 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>数据库安全与备份</h1>
+    <p class="tagline">学完你能把一条拼字符串的查询改成参数化、给报表连接开只读权限、把密码改成加盐哈希、做一次真的能装回去的备份演练，并让每一行改动都留下可校验的审计记录。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">41 道练习</span>
+      <span class="pill green">项目：给记账库做一次安全加固</span>
+      <span class="pill">先完成第 13 课（索引与查询优化），并且会在自己的实验机上跑 python3、会 cd/ls/chmod 这些基本命令</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清 SQL 注入的成因（数据被当成命令），把每一处拼接改成 ? 参数化，结构位改用白名单</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给应用分配最小权限：只读连接 + authorizer 白名单 + 文件权限，并能验证越权写入会被拒绝</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>密码只存加盐哈希、展示只给脱敏值；用 backup API 做备份并跑通恢复演练，用触发器和哈希链写出可校验的审计日志</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>注入的成因：为什么拼字符串会把数据变成命令</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, role TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="num">1</span>, <span class="str">&quot;alice&quot;</span>, <span class="str">&quot;admin&quot;</span>),
+    (<span class="num">2</span>, <span class="str">&quot;bob&quot;</span>, <span class="str">&quot;user&quot;</span>),
+    (<span class="num">3</span>, <span class="str">&quot;carol&quot;</span>, <span class="str">&quot;user&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+
+<span class="cmt"># 危险写法：把用户输入直接拼进 SQL 文本</span>
+kw = <span class="str">&quot;bob' OR '1'='1&quot;</span>
+sql_bad = <span class="str">&quot;SELECT name, role FROM users WHERE name = '&quot;</span> + kw + <span class="str">&quot;'&quot;</span>
+<span class="kw">print</span>(<span class="str">&quot;拼出来的 SQL：&quot;</span>)
+<span class="kw">print</span>(sql_bad)
+cur.<span class="kw">execute</span>(sql_bad)
+rows = cur.<span class="kw">fetchall</span>()
+<span class="kw">print</span>(<span class="str">&quot;拼接写法返回行数：&quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(rows)))
+<span class="kw">for</span> r <span class="kw">in</span> rows:
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + r[<span class="num">0</span>] + <span class="str">&quot; / &quot;</span> + r[<span class="num">1</span>])
+
+<span class="cmt"># 正确写法：SQL 文本固定，值走占位符</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name, role FROM users WHERE name = ?&quot;</span>, (kw,))
+<span class="kw">print</span>(<span class="str">&quot;参数化返回行数：&quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(cur.<span class="kw">fetchall</span>())))
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>拼出来的 SQL：
+SELECT name, role FROM users WHERE name = 'bob' OR '1'='1'
+拼接写法返回行数：3
+  alice / admin
+  bob / user
+  carol / user
+参数化返回行数：0</code></div>
+  </div></div>
+  
+  <p class="prose">先记住一句话：数据库只看到一条文本，它没法知道哪几个字是程序写的、哪几个字是用户输入的。SQL 注入（SQL injection）就是利用这一点 —— 攻击者把一小段 SQL 语法塞进输入框，让原本只能放“值”的位置变成了“命令”。</p>
+    <p class="prose">举个最常见的搜人功能。程序要拼出 SELECT name FROM users WHERE name = 'bob'，写法是 &quot;SELECT ... = '&quot; + kw + &quot;'&quot;。一切正常时 kw 就是 bob，拼出来的句子没毛病。但如果 kw 是 bob' OR '1'='1，拼出来的是 WHERE name = 'bob' OR '1'='1' —— 后面的 OR '1'='1' 永远成立，于是整张用户表被查了出来。注意这不是数据库的 bug：数据库很忠实地执行了你交给它的那条句子，只是那条句子已经不是你本来想写的那条了。</p>
+    <p class="prose">关键在于那个单引号。SQL 用引号把“值”括起来，引号就是数据区的边界。用户输入里出现单引号，边界就被提前关掉了，后面的字符重新回到“命令区”。输入 alice' -- 更直接：拼出来的 WHERE name = 'alice' --' 里，-- 是 SQL 的注释符号，它把剩下那个引号连同后面所有条件一起注释掉，于是查 alice 的那条语句干净利落地执行成功 —— 这就是“用别人账号登录”的经典入口。</p>
+    <p class="prose">怎么修？不是教你把单引号替换掉，而是根本别拼字符串。参数化查询（parameterized query，就是 ? 占位符那种写法）会把 SQL 文本和值分两条路交给数据库：文本先被解析成执行计划，值随后才被填进占位符，此时数据库已经“认定”了那是数据，就算里面写着 OR '1'='1' 也只当作一串普通字符去比较。Python 的 sqlite3 用 ? 或 :name 占位，把值放进 execute 的第二个参数里，一个元组对应一个问号。</p>
+    <p class="prose">最后一条要提前说清：把所有查询改成参数化，并不能解决全部问题。表名、列名、ORDER BY 后面的字段名不能参数化（它们是结构，不是值），这些地方只能走白名单校验 —— 拿用户输入去拼表名，注入照样成立。所以本课的顺序是：先参数化（堵住绝大多数入口），再最小权限（就算漏了一个，损失有限），最后备份和审计（出事了能恢复、能追查）。练习里的所有注入都在你自己 :memory: 建的库上跑，仅限自己的实验环境、CTF 靶场或明确授权的目标。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>注入的成因只有一个：数据被当成代码执行，因为 SQL 文本和数据共用同一根字符串</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>单引号是数据区边界，输入 alice' -- 能把后面的条件注释掉；bob' OR '1'='1 能让条件恒真</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>参数化查询（? 占位符）把 SQL 文本固定、值单独传，数据库只按值比较，不解析里面的符号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>表名、列名、排序字段不能参数化，只能用白名单（只允许出现在你写死的那几个名字里）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>拼接字符串查数据 = 把攻击面直接开在输入框上；参数化是默认写法，没有例外</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="alice%0Abob%0Acarol" data-explain="%E6%8B%BC%E5%87%BA%E6%9D%A5%E7%9A%84%E6%95%B4%E5%8F%A5%E6%98%AF%20SELECT%20name%20FROM%20users%20WHERE%20name%20%3D%20'zzz'%20OR%20'1'%3D'1'%E3%80%82zzz%20%E8%BF%99%E4%B8%AA%E7%94%A8%E6%88%B7%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%B7%A6%E8%BE%B9%E4%B8%BA%E5%81%87%EF%BC%9B%E4%BD%86%20OR%20'1'%3D'1'%20%E6%B0%B8%E8%BF%9C%E4%B8%BA%E7%9C%9F%EF%BC%8C%E6%95%B4%E8%A1%8C%E6%9D%A1%E4%BB%B6%E6%81%92%E7%9C%9F%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%89%E8%A1%8C%E5%85%A8%E9%83%A8%E8%BF%94%E5%9B%9E%EF%BC%8C%E6%8C%89%E6%8F%92%E5%85%A5%E9%A1%BA%E5%BA%8F%E6%89%93%E5%8D%B0%20alice%E3%80%81bob%E3%80%81carol%E3%80%82%E6%B3%A8%E6%84%8F%E6%95%B0%E6%8D%AE%E5%BA%93%E6%B2%A1%E6%9C%89%E2%80%9C%E8%A2%AB%E9%AA%97%E2%80%9D%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E8%80%81%E5%AE%9E%E6%89%A7%E8%A1%8C%E4%BA%86%E4%B8%80%E6%9D%A1%E6%8A%8A%E6%81%92%E7%9C%9F%E6%9D%A1%E4%BB%B6%E4%B9%9F%E5%8C%85%E8%BF%9B%E5%8E%BB%E7%9A%84%E5%8F%A5%E5%AD%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">搜索框收到 zzz' OR '1'='1，代码把输入拼进 SQL 后执行。屏幕会打印出哪些名字？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;alice&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;bob&quot;</span>), (<span class="num">3</span>, <span class="str">&quot;carol&quot;</span>)])
+conn.<span class="kw">commit</span>()
+kw = <span class="str">&quot;zzz' OR '1'='1&quot;</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM users WHERE name = '&quot;</span> + kw + <span class="str">&quot;'&quot;</span>)
+<span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(r[<span class="num">0</span>])
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>拼出来的条件是 WHERE name = 'zzz' OR '1'='1'，OR 右边恒成立。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E6%98%AF%E2%80%9C%E6%95%B0%E6%8D%AE%E6%9C%89%E6%B2%A1%E6%9C%89%E6%9C%BA%E4%BC%9A%E5%8F%98%E6%88%90%E5%91%BD%E4%BB%A4%E2%80%9D%E3%80%82%E5%8F%82%E6%95%B0%E5%8C%96%E6%8A%8A%E6%96%87%E6%9C%AC%E5%92%8C%E5%80%BC%E5%88%86%E6%88%90%E4%B8%A4%E6%9D%A1%E8%B7%AF%E8%B5%B0%EF%BC%8C%E5%80%BC%E5%9C%A8%E8%A7%A3%E6%9E%90%E5%AE%8C%E4%B9%8B%E5%90%8E%E6%89%8D%E5%A1%AB%E5%85%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E9%87%8C%E9%9D%A2%E5%86%99%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%BD%93%E8%AF%AD%E6%B3%95%EF%BC%9B%E8%BD%AC%E4%B9%89%E3%80%81%E9%BB%91%E5%90%8D%E5%8D%95%E3%80%81%E9%99%90%E9%95%BF%E9%83%BD%E8%BF%98%E6%98%AF%E5%9C%A8%E5%90%8C%E4%B8%80%E6%A0%B9%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8A%E5%81%9A%E6%96%87%E7%AB%A0%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%BF%AE%E8%A1%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%9A%94%E7%A6%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种改法能从根上防住注入？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E5%94%AF%E4%B8%80%E4%BB%8E%E6%9C%BA%E5%88%B6%E4%B8%8A%E6%9C%89%E6%95%88%E7%9A%84%E5%81%9A%E6%B3%95%EF%BC%9A%E6%96%87%E6%9C%AC%E5%85%88%E8%A2%AB%E8%A7%A3%E6%9E%90%E6%88%90%E6%89%A7%E8%A1%8C%E8%AE%A1%E5%88%92%EF%BC%8C%E5%80%BC%E5%90%8E%E5%A1%AB%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E6%B0%B8%E8%BF%9C%E5%8F%AA%E4%BC%9A%E6%8A%8A%E8%BE%93%E5%85%A5%E5%BD%93%E6%95%B0%E6%8D%AE%E6%AF%94%E8%BE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>把 SQL 文本写死，值全部用 ? 占位符，通过 execute 的第二个参数传进去</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%8B%E5%8A%A8%E8%BD%AC%E4%B9%89%E8%A6%81%E8%A6%86%E7%9B%96%E6%AF%8F%E4%B8%80%E5%A4%84%E6%9F%A5%E8%AF%A2%E3%80%81%E6%AF%8F%E4%B8%80%E7%A7%8D%E6%95%B0%E6%8D%AE%E5%BA%93%E6%96%B9%E8%A8%80%EF%BC%8C%E5%8F%8D%E6%96%9C%E6%9D%A0%E3%80%81%E7%BC%96%E7%A0%81%E3%80%81%E6%95%B0%E5%AD%97%E5%9E%8B%E5%AD%97%E6%AE%B5%E9%83%BD%E8%83%BD%E7%BB%95%E8%BF%87%EF%BC%9B%E5%8F%AA%E8%A6%81%E6%9C%89%E4%B8%80%E5%A4%84%E5%BF%98%E4%BA%86%E5%86%99%E5%B0%B1%E5%85%A8%E7%BA%BF%E5%A4%B1%E5%AE%88%E3%80%82">
+        <span class="k">B</span>
+        <span>在输入里把所有单引号替换成两个单引号</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%91%E5%90%8D%E5%8D%95%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%AE%8C%E5%A4%87%EF%BC%9A%E5%A4%A7%E5%B0%8F%E5%86%99%E3%80%81%E6%B3%A8%E9%87%8A%E6%8B%86%E5%88%86%E3%80%81%E7%BC%96%E7%A0%81%E5%8F%98%E5%BD%A2%E9%83%BD%E7%BB%95%E5%BE%97%E8%BF%87%EF%BC%8C%E8%80%8C%E4%B8%94%E7%94%A8%E6%88%B7%E7%9A%84%E6%AD%A3%E6%96%87%E9%87%8C%E7%9C%9F%E7%9A%84%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E8%BF%99%E4%BA%9B%E8%AF%8D%EF%BC%8C%E8%AF%AF%E4%BC%A4%E6%AD%A3%E5%B8%B8%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>用正则把 OR、--、UNION 这些关键字过滤掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%8F%E5%85%B8%E6%B3%A8%E5%85%A5%20bob'%20OR%20'1'%3D'1%20%E5%8F%AA%E6%9C%89%2014%20%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E9%99%90%E9%95%BF%E6%A0%B9%E6%9C%AC%E6%8C%A1%E4%B8%8D%E4%BD%8F%EF%BC%8C%E5%AE%83%E5%8F%AA%E4%BC%9A%E8%AE%A9%E6%AD%A3%E5%B8%B8%E7%9A%84%E9%95%BF%E6%96%87%E6%9C%AC%E4%B9%9F%E5%AD%98%E4%B8%8D%E8%BF%9B%E5%8E%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>给输入长度加个上限，短输入就没有风险</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3F%22%2C%22%EF%BC%9F%22%5D" data-explain="%E5%A1%AB%20%3F%20%E5%B0%B1%E6%98%AF%20qmark%20%E5%8F%82%E6%95%B0%E9%A3%8E%E6%A0%BC%EF%BC%9ASQL%20%E9%87%8C%E5%8F%AA%E7%95%99%E4%B8%80%E4%B8%AA%E9%97%AE%E5%8F%B7%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%80%BC%E6%94%BE%E5%9C%A8%E5%85%83%E7%BB%84%20(name%2C)%20%E9%87%8C%E4%BC%A0%E8%BF%9B%E5%8E%BB%E3%80%82%E6%B3%A8%E6%84%8F%E9%82%A3%E4%B8%AA%E9%80%97%E5%8F%B7%E4%B8%8D%E8%83%BD%E5%B0%91%EF%BC%8C(name)%20%E5%8F%AA%E6%98%AF%E5%8A%A0%E4%BA%86%E6%8B%AC%E5%8F%B7%E7%9A%84%E5%8F%98%E9%87%8F%EF%BC%8C(name%2C)%20%E6%89%8D%E6%98%AF%E5%8D%95%E5%85%83%E7%B4%A0%E5%85%83%E7%BB%84%E3%80%82%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%86%99%E6%88%90%E5%91%BD%E5%90%8D%E5%8D%A0%E4%BD%8D%E7%AC%A6%20%3Aname%EF%BC%8C%E5%86%8D%E6%8A%8A%E5%80%BC%E8%A3%85%E8%BF%9B%E5%AD%97%E5%85%B8%20%7B'name'%3A%20name%7D%EF%BC%8C%E4%B8%A4%E7%A7%8D%E9%83%BD%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全占位符，让下面的查询变成参数化写法（Python 的 sqlite3 用哪个符号）。</div>
+  <pre class="ex-code"><code>cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id, name FROM users WHERE name = ____&quot;</span>, (name,))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字符，问号；sqlite3 是 qmark 风格，每多一个值就要多一个它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%20name%20%E7%9B%B4%E6%8E%A5%E5%A1%9E%E8%BF%9B%20SQL%20%E6%96%87%E6%9C%AC%EF%BC%8C%E8%BE%93%E5%85%A5%E9%87%8C%E7%9A%84%E5%8D%95%E5%BC%95%E5%8F%B7%E4%BC%9A%E5%85%B3%E6%8E%89%E6%95%B0%E6%8D%AE%E5%8C%BA%EF%BC%8C%E5%90%8E%E5%8D%8A%E6%AE%B5%E5%B0%B1%E5%8F%98%E6%88%90%E4%BA%86%E5%91%BD%E4%BB%A4%EF%BC%88%E5%AE%9E%E6%B5%8B%E5%96%82%20alice'%20OR%20'1'%3D'1%20%E4%BC%9A%E8%BF%94%E5%9B%9E%E5%85%A8%E9%83%A8%E4%B8%A4%E8%A1%8C%EF%BC%89%E3%80%82%E6%94%B9%E6%B3%95%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%AD%A5%EF%BC%9ASQL%20%E6%96%87%E6%9C%AC%E9%87%8C%E6%8A%8A%E5%80%BC%E7%9A%84%E4%BD%8D%E7%BD%AE%E6%8D%A2%E6%88%90%20%3F%EF%BC%8C%E5%86%8D%E6%8A%8A%20name%20%E6%94%BE%E8%BF%9B%E5%85%83%E7%BB%84%E5%BD%93%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8F%82%E6%95%B0%E3%80%82%E8%BF%99%E6%A0%B7%E8%BE%93%E5%85%A5%E9%87%8C%E7%9A%84%E4%BB%BB%E4%BD%95%E7%AC%A6%E5%8F%B7%E9%83%BD%E5%8F%AA%E6%98%AF%E2%80%9C%E5%90%8D%E5%AD%97%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E2%80%9D%EF%BC%8C%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%B0%B1%E6%98%AF%E6%9F%A5%E4%B8%8D%E5%88%B0%EF%BC%8C%E8%BF%94%E5%9B%9E%E7%A9%BA%E5%88%97%E8%A1%A8%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%8F%98%E6%88%90%20OR%20%E6%9D%A1%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个查人函数直接拼字符串，输入 alice' OR '1'='1 会把整张表返回。改成参数化写法，并且保留原来的函数签名。</div>
+  <pre class="ex-code"><code><span class="kw">def</span> find_user(cur, name):
+    sql = <span class="str">&quot;SELECT id, name FROM users WHERE name = '&quot;</span> + name + <span class="str">&quot;'&quot;</span>
+    <span class="kw">return</span> cur.<span class="kw">execute</span>(sql).<span class="kw">fetchall</span>()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">def</span> find_user(cur, name):
+    sql = <span class="str">&quot;SELECT id, name FROM users WHERE name = ?&quot;</span>
+    <span class="kw">return</span> cur.<span class="kw">execute</span>(sql, (name,)).<span class="kw">fetchall</span>()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%91%BD%E4%B8%AD%EF%BC%9A0" data-explain="%E5%8F%82%E6%95%B0%E5%8C%96%E5%90%8E%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E6%8B%BF%E6%95%B4%E4%B8%B2%20bob'%20OR%20'1'%3D'1%EF%BC%88%E5%8C%85%E5%90%AB%E9%82%A3%E4%B8%AA%E5%8D%95%E5%BC%95%E5%8F%B7%EF%BC%89%E5%8E%BB%E5%92%8C%20name%20%E5%88%97%E5%81%9A%E7%9B%B8%E7%AD%89%E6%AF%94%E8%BE%83%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%93%AA%E4%B8%AA%E7%94%A8%E6%88%B7%E5%8F%AB%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%8C%E6%89%80%E4%BB%A5%E5%91%BD%E4%B8%AD%200%20%E8%A1%8C%E3%80%82%E5%AF%B9%E6%AF%94%E4%B8%8A%E4%B8%80%E9%A2%98%E6%8B%BC%E6%8E%A5%E5%86%99%E6%B3%95%E5%91%BD%E4%B8%AD%E5%85%A8%E9%83%A8%E8%A1%8C%EF%BC%9A%E5%90%8C%E6%A0%B7%E7%9A%84%E8%BE%93%E5%85%A5%E3%80%81%E5%90%8C%E6%A0%B7%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%94%AF%E4%B8%80%E7%9A%84%E5%B7%AE%E5%88%AB%E6%98%AF%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E5%BD%93%E6%88%90%E4%BB%A3%E7%A0%81%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E5%8F%82%E6%95%B0%E5%8C%96%E8%A6%81%E5%86%99%E6%AD%BB%E6%88%90%E4%B9%A0%E6%83%AF%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E7%9C%8B%E6%83%85%E5%86%B5%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个恶意输入，这次走参数化传值。打印出来的命中数是多少？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;alice&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;bob&quot;</span>)])
+conn.<span class="kw">commit</span>()
+kw = <span class="str">&quot;bob' OR '1'='1&quot;</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users WHERE name = ?&quot;</span>, (kw,))
+<span class="kw">print</span>(<span class="str">&quot;命中：&quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>占位符里的内容被当成一个完整的字符串值，不是语法。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8F%82%E6%95%B0%E5%8C%96%E5%8F%AA%E4%BF%9D%E6%8A%A4%E2%80%9C%E5%80%BC%E2%80%9D%EF%BC%8C%E6%A0%87%E8%AF%86%E7%AC%A6%EF%BC%88%E8%A1%A8%E3%80%81%E5%88%97%E3%80%81%E6%8E%92%E5%BA%8F%E5%AD%97%E6%AE%B5%EF%BC%89%E6%B0%B8%E8%BF%9C%E8%B5%B0%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%82%E5%86%99%E6%B3%95%E6%98%AF%20if%20col%20not%20in%20('name'%2C%20'amount'%2C%20'created_at')%3A%20raise%20ValueError%EF%BC%8C%E5%86%8D%E6%8B%BC%E8%BF%9B%20SQL%E3%80%82%E8%BF%99%E9%81%93%E9%A2%98%E4%B9%9F%E6%98%AF%E5%AF%B9%E4%B8%8A%E4%B8%80%E9%A2%98%E8%AF%B4%E6%B3%95%E7%9A%84%E8%A1%A5%E5%85%85%EF%BC%9A%E5%8F%82%E6%95%B0%E5%8C%96%E4%B8%8D%E6%98%AF%E4%B8%87%E8%83%BD%E7%9A%84%EF%BC%8C%E5%87%A1%E6%98%AF%E6%8B%BC%E6%8E%A5%E7%9A%84%E5%9C%B0%E6%96%B9%E9%83%BD%E8%A6%81%E9%97%AE%E4%B8%80%E5%8F%A5%E2%80%9C%E8%BF%99%E6%AE%B5%E6%98%AF%E4%B8%8D%E6%98%AF%E7%94%A8%E6%88%B7%E5%8F%AF%E6%8E%A7%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">报表页要让用户选“按哪个字段排序”，字段名也得从请求里拿。怎么办？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A1%A8%E5%90%8D%E5%88%97%E5%90%8D%E5%B1%9E%E4%BA%8E%E8%AF%AD%E5%8F%A5%E7%BB%93%E6%9E%84%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%9B%E7%99%BD%E5%90%8D%E5%8D%95%E6%8A%8A%E5%8F%AF%E9%80%89%E9%A1%B9%E6%94%B6%E7%AA%84%E6%88%90%E6%9C%89%E9%99%90%E7%9A%84%E5%87%A0%E4%B8%AA%E5%B8%B8%E9%87%8F%EF%BC%8C%E6%B3%A8%E5%85%A5%E6%B2%A1%E6%9C%89%E8%90%BD%E7%82%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>用白名单：请求里的字段名必须等于你代码里写死的几个之一（name、amount、created_at），否则直接拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%A0%E4%BD%8D%E7%AC%A6%E5%8F%AA%E8%83%BD%E6%9B%BF%E6%8D%A2%E5%80%BC%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%9B%BF%E6%8D%A2%E6%A0%87%E8%AF%86%E7%AC%A6%EF%BC%9B%E5%86%99%20ORDER%20BY%20%3F%20%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%E4%BD%86%E6%8E%92%E5%BA%8F%E4%B8%8D%E7%94%9F%E6%95%88%EF%BC%8C%E5%AD%97%E6%AE%B5%E5%90%8D%E7%85%A7%E6%A0%B7%E5%BE%97%E6%8B%BC%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E9%98%B2%E4%BD%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>把字段名也写成 ? 占位符，交给数据库处理</span>
+      </button><button class="opt" data-ok="0" data-why="repr%20%E5%8F%AA%E6%98%AF%E5%8A%A0%E4%BA%86%E5%BC%95%E5%8F%B7%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E5%86%85%E5%AE%B9%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%E9%97%AD%E5%90%88%E4%B8%8E%E6%B3%A8%E9%87%8A%EF%BC%8C%E6%9C%AC%E8%B4%A8%E4%B8%8A%E8%BF%98%E6%98%AF%E6%8B%BC%E6%8E%A5%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">用 repr() 包一下字段名再拼进去</span>
+      </button><button class="opt" data-ok="0" data-why="ORDER%20BY%20%E5%90%8E%E9%9D%A2%E5%A1%9E%20(SELECT%20...)%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E5%AD%90%E6%9F%A5%E8%AF%A2%E5%8D%81%E5%87%A0%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%B0%B1%E5%A4%9F%EF%BC%8C%E9%99%90%E9%95%BF%E6%8C%A1%E4%B8%8D%E4%BD%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>限定字段名长度不超过 20 个字符</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="alice%20%E7%9A%84%E5%AF%86%E7%A0%81%E6%98%AF%20s3cret" data-explain="%E6%8B%BC%E5%87%BA%E6%9D%A5%E7%9A%84%E5%8F%A5%E5%AD%90%E6%98%AF%20SELECT%20name%2C%20pwd%20FROM%20users%20WHERE%20name%20%3D%20'alice'%20--'%EF%BC%8C--%20%E4%B9%8B%E5%90%8E%EF%BC%88%E5%8C%85%E6%8B%AC%E9%82%A3%E4%B8%AA%E5%A4%9A%E4%BD%99%E7%9A%84%E5%BC%95%E5%8F%B7%EF%BC%89%E9%83%BD%E8%A2%AB%E5%BD%93%E6%88%90%E6%B3%A8%E9%87%8A%E4%B8%A2%E6%8E%89%EF%BC%8C%E8%AF%AD%E5%8F%A5%E5%8F%98%E6%88%90%E4%BA%86%E5%90%88%E6%B3%95%E7%9A%84%E2%80%9C%E6%9F%A5%20alice%E2%80%9D%E3%80%82%E4%BA%8E%E6%98%AF%E4%B8%8D%E4%BB%85%20condition%20%E6%88%90%E7%AB%8B%EF%BC%8C%E9%A1%BA%E5%B8%A6%E6%8A%8A%20pwd%20%E5%88%97%E4%B8%80%E8%B5%B7%E6%89%93%E5%8D%B0%E4%BA%86%E5%87%BA%E6%9D%A5%20%E2%80%94%E2%80%94%20%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E8%B6%8A%E6%9D%83%E8%AF%BB%E5%88%B0%E5%88%AB%E4%BA%BA%E7%9A%84%E5%AF%86%E7%A0%81%E5%88%97%E2%80%9D%E3%80%82%E5%93%AA%E6%80%95%E5%AF%86%E7%A0%81%E5%AD%98%E6%88%90%E4%BA%86%E5%93%88%E5%B8%8C%EF%BC%8C%E8%AF%BB%E5%88%B0%E5%93%88%E5%B8%8C%E4%B9%9F%E7%AD%89%E4%BA%8E%E7%BB%99%E4%BA%86%E7%A6%BB%E7%BA%BF%E7%88%86%E7%A0%B4%E7%9A%84%E6%9D%90%E6%96%99%EF%BC%8C%E6%89%80%E4%BB%A5%E6%95%8F%E6%84%9F%E5%88%97%E8%BF%98%E5%BE%97%E5%88%86%E8%A1%A8%E3%80%81%E8%84%B1%E6%95%8F%E3%80%81%E9%99%90%E5%88%B6%E6%9D%83%E9%99%90%EF%BC%88%E5%90%8E%E9%9D%A2%E4%B8%89%E8%8A%82%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">输入是 alice' --，拼接后执行。打印出来的那句话是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, pwd TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;alice&quot;</span>, <span class="str">&quot;s3cret&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;bob&quot;</span>, <span class="str">&quot;hunter2&quot;</span>)])
+conn.<span class="kw">commit</span>()
+kw = <span class="str">&quot;alice' --&quot;</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name, pwd FROM users WHERE name = '&quot;</span> + kw + <span class="str">&quot;'&quot;</span>)
+<span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(r[<span class="num">0</span>] + <span class="str">&quot; 的密码是 &quot;</span> + r[<span class="num">1</span>])
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-- 在 SQL 里是注释，会把这一行后面剩下的内容全部忽略。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>最小权限：应用账号只该有它真正需要的权限</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, tempfile, os
+
+d = tempfile.mkdtemp()
+path = os.path.join(d, <span class="str">&quot;app.db&quot;</span>)
+
+w = <span class="kw">sqlite3</span>.connect(path)
+w.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+w.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (name) VALUES ('alice')&quot;</span>)
+w.<span class="kw">commit</span>()
+w.close()
+
+<span class="cmt"># 报表页面只需要读：用只读方式打开同一个库文件</span>
+ro = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:&quot;</span> + path + <span class="str">&quot;?mode=ro&quot;</span>, uri=<span class="kw">True</span>)
+<span class="kw">try</span>:
+    ro.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (name) VALUES ('mallory')&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;只读连接写入被拒绝：&quot;</span> + <span class="kw">str</span>(e))
+<span class="kw">print</span>(<span class="str">&quot;只读连接仍能读，行数：&quot;</span>, ro.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>).fetchone()[<span class="num">0</span>])
+
+<span class="cmt"># 再加一道门：authorizer 只放行读操作</span>
+<span class="kw">def</span> only_read(action, arg1, arg2, dbname, source):
+    <span class="kw">if</span> action <span class="kw">in</span> (<span class="kw">sqlite3</span>.SQLITE_SELECT, <span class="kw">sqlite3</span>.SQLITE_READ, <span class="kw">sqlite3</span>.SQLITE_FUNCTION):
+        <span class="kw">return</span> <span class="kw">sqlite3</span>.SQLITE_OK
+    <span class="kw">return</span> <span class="kw">sqlite3</span>.SQLITE_DENY
+
+ro.set_authorizer(only_read)
+<span class="kw">try</span>:
+    ro.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM users&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.DatabaseError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;authorizer 拦下删除：&quot;</span> + <span class="kw">str</span>(e))
+<span class="kw">print</span>(<span class="str">&quot;删除尝试之后行数：&quot;</span>, ro.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>).fetchone()[<span class="num">0</span>])
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>只读连接写入被拒绝：attempt to write a readonly database
+只读连接仍能读，行数： 1
+authorizer 拦下删除：not authorized
+删除尝试之后行数： 1</code></div>
+  </div></div>
+  
+  <p class="prose">权限（privilege）就是“这个账号能对哪些数据做哪几件事”。最小权限（least privilege）是个很朴素的原则：一个程序要用到哪几件事，就只给它这几件事，多一件都不给。听起来像是洁癖，实际是最后一道防线 —— 注入一旦漏了一个，攻击者能造成的破坏完全由这个连接手里的权限决定。</p>
+    <p class="prose">MySQL 里这件事很直白：应用连接用 GRANT SELECT, INSERT ON shop.orders TO 'app'@'10.0.0.5' 这样的语句精确授权，报表用另一个只有 SELECT 的账号，DBA 账号根本不给应用。SQLite 没有 GRANT，权限映射在别的地方：库就是一个文件，能不能写先看文件系统权限（chmod 600 shop.db，别人连读都读不到），再看连接是以什么模式打开的。</p>
+    <p class="prose">最省事的一招是只读连接：sqlite3.connect(&quot;file:shop.db?mode=ro&quot;, uri=True)。加了 mode=ro，这条连接在引擎层面就拒绝一切写入，任何 INSERT、UPDATE、DELETE、CREATE 都会报 attempt to write a readonly database。报表页、搜索页、导出脚本全都用这种连接，就算有人把注入塞进去了，他能做的也只有“读”，删表和改数据这一步天然做不到。注意 uri=True 不能漏，少了它 mode=ro 只是一个普通文件名的一部分。</p>
+    <p class="prose">第二招是 authorizer（授权回调）。set_authorizer 让你挂一个函数，数据库每准备执行一个动作都会先问它一次：这次是 SELECT、READ、INSERT 还是 DELETE？回调返回 SQLITE_OK 放行，返回 SQLITE_DENY 就直接报 not authorized。它比“只读模式”更细：可以精确到“允许 SELECT，但禁止 DELETE 和 DROP TABLE”。缺点是回调写得不好会把正常查询也拦掉，所以本课的 demo 里放了三种必须放行的动作（SELECT / READ / FUNCTION），跑通再往上加。</p>
+    <p class="prose">第三招是别把管理员账号交给应用，也别把凭据写死在代码里。应用连库的账号、密码走环境变量或配置文件（并且这个文件权限收 600），代码只读不写；出错时给用户的提示不要回显 SQL 语句、表名和堆栈 —— 那些信息对攻击者是免费的导航图。另外还有一条容易被忽略的：给应用单独建一个库文件，别和别的系统共用一个，出事时才切得干净。</p>
+    <p class="prose">最后提醒一句边界：这一节的实验都在你自己建的库上做（:memory: 或临时目录里的文件），仅限自己的实验环境、CTF 靶场或明确授权的目标。不要拿它去试别人的站，也不要对不属于你的数据库改权限。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>最小权限：程序用不到的权限一律不给，注入漏了以后损失也有限</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SQLite 没有 GRANT，权限靠文件权限（chmod 600）+ 连接模式 + authorizer 三层叠</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>mode=ro 只读连接必须配 uri=True，写入会报 attempt to write a readonly database</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>PRAGMA query_only = 1 也能临时禁写，但可以用 query_only = 0 关掉，属辅助手段不是硬边界</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>authorizer 回调返回 SQLITE_DENY 会报 not authorized 并中止语句；应用账号别用管理员身份，凭据走环境变量</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E8%AF%BB%E5%88%B0%EF%BC%9A%201%0A%E5%BC%82%E5%B8%B8%E7%B1%BB%E5%9E%8B%EF%BC%9AOperationalError" data-explain="%E5%8F%AA%E8%AF%BB%E8%BF%9E%E6%8E%A5%E8%AF%BB%E5%BE%97%E5%A5%BD%E5%A5%BD%E7%9A%84%EF%BC%8CCOUNT(*)%20%E8%BF%94%E5%9B%9E%201%EF%BC%9BDELETE%20%E8%A2%AB%E5%BC%95%E6%93%8E%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%8A%9B%20sqlite3.OperationalError%EF%BC%8C%E8%A2%AB%20except%20%E6%8E%A5%E4%BD%8F%E5%90%8E%E6%89%93%E5%8D%B0%E5%BC%82%E5%B8%B8%E7%B1%BB%E5%90%8D%E3%80%82%E6%B3%A8%E6%84%8F%E6%8D%95%E8%8E%B7%E7%9A%84%E6%98%AF%20OperationalError%EF%BC%88sqlite3%20%E9%87%8C%E6%93%8D%E4%BD%9C%E5%B1%82%E9%9D%A2%E5%A4%B1%E8%B4%A5%E7%94%A8%E5%AE%83%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%20DatabaseError%20%E7%9A%84%E5%85%A8%E9%83%A8%EF%BC%9B%E5%86%99%E6%88%90%20except%20sqlite3.Error%20%E4%B9%9F%E8%83%BD%E6%8E%A5%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%8C%83%E5%9B%B4%E6%9B%B4%E5%AE%BD%E3%80%82%E9%99%A4%E4%BA%86%E7%B1%BB%E5%90%8D%EF%BC%8C%E5%BC%82%E5%B8%B8%E6%B6%88%E6%81%AF%E6%98%AF%20attempt%20to%20write%20a%20readonly%20database%20%E2%80%94%E2%80%94%20%E7%94%9F%E4%BA%A7%E6%97%A5%E5%BF%97%E9%87%8C%E7%9C%8B%E5%88%B0%E8%BF%99%E5%8F%A5%EF%BC%8C%E7%AC%AC%E4%B8%80%E5%8F%8D%E5%BA%94%E5%BA%94%E8%AF%A5%E6%98%AF%E2%80%9C%E8%BF%99%E6%9D%A1%E8%BF%9E%E6%8E%A5%E5%BC%80%E6%88%90%E5%8F%AA%E8%AF%BB%E7%9A%84%E4%BA%86%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用只读模式打开一个已有 1 行的库，先读再试着删。两行打印各是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, tempfile, os
+d = tempfile.mkdtemp()
+p = os.path.join(d, <span class="str">&quot;a.db&quot;</span>)
+c = <span class="kw">sqlite3</span>.connect(p)
+c.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+c.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (1)&quot;</span>)
+c.<span class="kw">commit</span>()
+c.close()
+
+ro = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:&quot;</span> + p + <span class="str">&quot;?mode=ro&quot;</span>, uri=<span class="kw">True</span>)
+<span class="kw">print</span>(<span class="str">&quot;读到：&quot;</span>, ro.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">try</span>:
+    ro.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM t&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError:
+    <span class="kw">print</span>(<span class="str">&quot;异常类型：OperationalError&quot;</span>)
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>mode=ro 的连接只允许读；删表数据属于写操作，会抛 OperationalError。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E4%B8%8D%E6%98%AF%E5%B0%91%E7%BB%99%E7%82%B9%E6%9D%83%E9%99%90%E6%84%8F%E6%80%9D%E4%B8%80%E4%B8%8B%EF%BC%8C%E8%80%8C%E6%98%AF%E6%8C%89%E4%BB%BB%E5%8A%A1%E5%88%87%E5%88%86%EF%BC%9A%E6%9F%A5%E8%AF%A2%E7%94%A8%E5%8F%AA%E8%AF%BB%E8%BF%9E%E6%8E%A5%EF%BC%8C%E5%86%99%E5%85%A5%E7%94%A8%E5%8F%AA%E5%86%99%E5%BF%85%E8%A6%81%E8%A1%A8%E7%9A%84%E8%B4%A6%E5%8F%B7%EF%BC%8C%E8%BF%90%E7%BB%B4%E7%94%A8%E5%8D%95%E7%8B%AC%E7%9A%84%E7%AE%A1%E7%90%86%E8%B4%A6%E5%8F%B7%E3%80%82%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E6%9F%90%E4%B8%80%E6%9D%A1%E6%9F%A5%E8%AF%A2%E6%BC%8F%E4%BA%86%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E4%B9%9F%E5%8F%AA%E8%83%BD%E6%8B%BF%E5%88%B0%E9%82%A3%E6%9D%A1%E8%BF%9E%E6%8E%A5%E6%9C%AC%E6%9D%A5%E5%B0%B1%E8%83%BD%E6%8B%BF%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于“最小权限”，下面哪个说法最准确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E7%9A%84%E5%AE%9A%E4%B9%89%EF%BC%9A%E6%9D%83%E9%99%90%E6%8C%89%E2%80%9C%E8%BF%99%E6%AC%A1%E4%BB%BB%E5%8A%A1%E9%9C%80%E8%A6%81%E4%BB%80%E4%B9%88%E2%80%9D%E6%9D%A5%E5%88%86%E9%85%8D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E2%80%9C%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E8%83%BD%E6%9C%89%E4%BB%80%E4%B9%88%E2%80%9D%E6%9D%A5%E5%88%86%E9%85%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>按用途拆连接：报表只读、写入只写它需要的表，用不到的权限一律不给</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%82%E6%95%B0%E5%8C%96%E5%8F%AA%E8%A6%86%E7%9B%96%E5%80%BC%EF%BC%8C%E8%A1%A8%E5%90%8D%E6%8B%BC%E6%8E%A5%E3%80%81%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%93%E3%80%81%E5%88%AB%E7%9A%84%E5%85%A5%E5%8F%A3%E9%83%BD%E5%8F%AF%E8%83%BD%E6%BC%8F%EF%BC%9B%E6%9D%83%E9%99%90%E6%98%AF%E6%BC%8F%E4%BA%86%E4%B9%8B%E5%90%8E%E7%9A%84%E5%85%9C%E5%BA%95%E3%80%82">
+        <span class="k">B</span>
+        <span>只要用参数化查询就不会被注入，权限给多大都无所谓</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%97%A6%E6%B3%A8%E5%85%A5%E6%88%90%E5%8A%9F%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E5%88%B0%E7%9A%84%E5%B0%B1%E6%98%AF%E6%95%B4%E5%BA%93%E5%88%A0%E6%94%B9%E6%9D%83%EF%BC%9B%E6%8E%92%E6%9F%A5%E6%96%B9%E4%BE%BF%E6%8D%A2%E4%B8%8D%E6%9D%A5%E8%BF%99%E4%B8%AA%E4%BB%A3%E4%BB%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>给应用 root/管理员权限最省事，出问题也好排查</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E5%AE%89%E5%85%A8%E8%BE%B9%E7%95%8C%E6%94%BE%E5%9C%A8%E2%80%9C%E4%BB%A3%E7%A0%81%E8%87%AA%E8%A7%89%E2%80%9D%E4%B8%8A%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E5%A4%84%E5%A4%B1%E8%AF%AF%E9%83%BD%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%8F%98%E6%88%90%E4%BA%8B%E6%95%85%EF%BC%8C%E8%80%8C%E4%B8%94%E5%87%BA%E4%BA%8B%E4%B9%8B%E5%90%8E%E6%97%A0%E6%B3%95%E4%BB%8E%E6%9D%83%E9%99%90%E5%B1%82%E9%9D%A2%E8%BF%BD%E6%BA%AF%E3%80%82">
+        <span class="k">D</span>
+        <span>所有服务共用一个高权限账号，靠代码自觉不去写不该写的表</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22ro%22%2C%22RO%22%5D" data-explain="mode%3Dro%20%E6%98%AF%E5%8F%AA%E8%AF%BB%EF%BC%8Cmode%3Drw%20%E6%98%AF%E5%8F%AF%E8%AF%BB%E5%8F%AF%E5%86%99%EF%BC%88%E6%96%87%E4%BB%B6%E5%BF%85%E9%A1%BB%E5%B7%B2%E5%AD%98%E5%9C%A8%EF%BC%89%EF%BC%8Cmode%3Drwc%20%E6%98%AF%E8%AF%BB%E5%86%99%E5%B9%B6%E5%9C%A8%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%97%B6%E5%88%9B%E5%BB%BA%E3%80%82%E5%A1%AB%20ro%20%E4%B9%8B%E5%90%8E%E4%BB%BB%E4%BD%95%E5%86%99%E6%93%8D%E4%BD%9C%E9%83%BD%E4%BC%9A%E6%8A%A5%20attempt%20to%20write%20a%20readonly%20database%E3%80%82%E4%B8%A4%E4%B8%AA%E5%9D%91%EF%BC%9A%E4%B8%80%E6%98%AF%20uri%3DTrue%20%E5%BF%85%E9%A1%BB%E5%86%99%EF%BC%8C%E5%90%A6%E5%88%99%E6%95%B4%E4%B8%B2%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E6%96%87%E4%BB%B6%E5%90%8D%EF%BC%9B%E4%BA%8C%E6%98%AF%E8%B7%AF%E5%BE%84%E9%87%8C%E5%B8%A6%20%3F%20%E6%88%96%E7%A9%BA%E6%A0%BC%E6%97%B6%E4%B8%8D%E8%A6%81%E8%87%AA%E5%B7%B1%E6%8B%BC%EF%BC%8C%E5%AE%81%E5%8F%AF%E5%85%88%E6%A0%A1%E9%AA%8C%E8%B7%AF%E5%BE%84%E5%86%8D%E4%BC%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 URI 参数，让这条连接只能读不能写。</div>
+  <pre class="ex-code"><code>ro = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:shop.db?mode=____&quot;</span>, uri=<span class="kw">True</span>)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>read only 的缩写，两个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E9%87%8C%E6%8A%A5%E8%A1%A8%E5%92%8C%E5%86%99%E5%85%A5%E5%85%B1%E7%94%A8%E4%B8%80%E4%B8%AA%E5%8F%AF%E5%86%99%E8%BF%9E%E6%8E%A5%EF%BC%8C%E6%8A%A5%E8%A1%A8%E8%BF%99%E6%9D%A1%E8%B7%AF%E4%B8%8A%E7%9A%84%E4%BB%BB%E4%BD%95%E6%B3%A8%E5%85%A5%E9%83%BD%E8%83%BD%E7%9B%B4%E6%8E%A5%20DELETE%20%E6%88%96%20DROP%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E8%AE%A9%E6%8A%A5%E8%A1%A8%E8%87%AA%E5%B7%B1%E5%BC%80%E4%B8%80%E6%9D%A1%20mode%3Dro%20%E8%BF%9E%E6%8E%A5%EF%BC%8C%E7%94%A8%E5%AE%8C%E5%9C%A8%20finally%20%E9%87%8C%E5%85%B3%E6%8E%89%20%E2%80%94%E2%80%94%20%E7%94%A8%20finally%20%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%8D%B3%E4%BD%BF%E6%9F%A5%E8%AF%A2%E6%8A%9B%E5%BC%82%E5%B8%B8%E4%B9%9F%E8%A6%81%E6%8A%8A%E8%BF%9E%E6%8E%A5%E8%BF%98%E5%9B%9E%E5%8E%BB%EF%BC%8C%E5%90%A6%E5%88%99%E8%BF%9E%E6%8E%A5%E8%B6%8A%E6%94%92%E8%B6%8A%E5%A4%9A%E3%80%82%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E9%87%8C%E8%BF%98%E4%BC%9A%E6%8A%8A%E5%8F%AA%E8%AF%BB%E8%BF%9E%E6%8E%A5%E6%94%BE%E8%BF%9B%E8%BF%9E%E6%8E%A5%E6%B1%A0%E5%8D%95%E7%8B%AC%E7%AE%A1%E7%90%86%EF%BC%8C%E5%8E%9F%E5%88%99%E4%B8%80%E6%A0%B7%EF%BC%9A%E8%AF%BB%E8%B7%AF%E5%BE%84%E4%B8%8D%E6%8B%BF%E5%86%99%E6%9D%83%E9%99%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">报表函数直接复用了应用的全权限写连接，注入一旦成功就能删表。改成报表专用只读连接（写连接保留给写入流程）。</div>
+  <pre class="ex-code"><code>conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+<span class="kw">def</span> report():
+    <span class="kw">return</span> cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).<span class="kw">fetchall</span>()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+<span class="kw">def</span> report():
+    ro = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:shop.db?mode=ro&quot;</span>, uri=<span class="kw">True</span>)
+    <span class="kw">try</span>:
+        <span class="kw">return</span> ro.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).<span class="kw">fetchall</span>()
+    <span class="kw">finally</span>:
+        ro.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%89%E5%85%A8%E5%88%A4%E6%96%AD%E7%9A%84%E7%AC%AC%E4%B8%80%E5%8E%9F%E5%88%99%E6%98%AF%E5%8F%AF%E8%A7%82%E6%B5%8B%EF%BC%9A%E8%B6%8A%E6%9D%83%E5%BF%85%E9%A1%BB%E7%95%99%E4%B8%8B%E6%98%8E%E7%A1%AE%E7%9A%84%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E9%9D%99%E9%BB%98%E5%8F%98%E6%88%90%E7%A9%BA%E5%80%BC%E3%80%82demo2%20%E9%87%8C%E7%94%A8%20DENY%EF%BC%8C%E5%88%A0%E9%99%A4%E8%AF%AD%E5%8F%A5%E7%9B%B4%E6%8E%A5%E6%8A%A5%20not%20authorized%EF%BC%8C%E6%97%A5%E5%BF%97%E9%87%8C%E4%B8%80%E7%9B%AE%E4%BA%86%E7%84%B6%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%8D%A2%E6%88%90%20IGNORE%EF%BC%8C%E5%88%A0%E9%99%A4%E2%80%9C%E6%B2%A1%E5%88%A0%E6%88%90%E2%80%9D%E4%BD%86%E4%B9%9F%E6%B2%A1%E6%8A%A5%E9%94%99%EF%BC%8C%E7%9B%91%E6%8E%A7%E4%B8%8A%E7%9C%8B%E4%B8%8D%E5%87%BA%E6%9C%89%E4%BA%BA%E5%9C%A8%E5%8A%A8%E6%89%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">authorizer 里返回 SQLITE_DENY 和返回 SQLITE_IGNORE，差别在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%81%9A%E6%9D%83%E9%99%90%E6%A3%80%E6%9F%A5%E5%BA%94%E8%AF%A5%E8%AE%A9%E8%B6%8A%E6%9D%83%E6%98%BE%E5%BC%8F%E5%A4%B1%E8%B4%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E9%80%89%20DENY%EF%BC%9BIGNORE%20%E6%9B%B4%E5%83%8F%E2%80%9C%E5%BF%BD%E7%95%A5%E2%80%9D%EF%BC%8C%E4%BC%9A%E8%AE%A9%E8%B6%8A%E6%9D%83%E6%82%84%E6%82%84%E5%8F%91%E7%94%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>DENY 让整条语句直接失败并报 not authorized；IGNORE 只是把这一步悄悄跳过（读到的列变 NULL、写操作不生效）</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E7%AD%89%E4%BB%B7%EF%BC%9AIGNORE%20%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%8A%8A%E8%AF%A5%E5%8A%A8%E4%BD%9C%E6%8C%89%E2%80%9C%E6%97%A0%E6%95%B0%E6%8D%AE%2F%E4%B8%8D%E6%89%A7%E8%A1%8C%E2%80%9D%E5%A4%84%E7%90%86%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%BD%E7%95%A5%E6%8E%89%E3%80%82">
+        <span class="k">B</span>
+        <span>两者完全等价，都让语句报错</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E6%98%AF%E6%89%80%E6%9C%89%E5%8A%A8%E4%BD%9C%E9%80%9A%E7%94%A8%E7%9A%84%E8%BF%94%E5%9B%9E%E5%80%BC%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%9C%A8%E5%A4%B1%E8%B4%A5%E6%96%B9%E5%BC%8F%EF%BC%88%E6%8A%A5%E9%94%99%20vs%20%E9%9D%99%E9%BB%98%EF%BC%89%EF%BC%8C%E4%B8%8D%E5%9C%A8%E8%AF%BB%E5%86%99%E5%88%86%E5%B7%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>DENY 只作用于读，IGNORE 只作用于写</span>
+      </button><button class="opt" data-ok="0" data-why="authorizer%20%E6%98%AF%E8%BF%9E%E6%8E%A5%E7%BA%A7%E5%9B%9E%E8%B0%83%EF%BC%8C%E8%AE%BE%E7%BD%AE%E5%90%8E%E7%AB%8B%E5%8D%B3%E5%AF%B9%E5%90%8E%E7%BB%AD%E8%AF%AD%E5%8F%A5%E7%94%9F%E6%95%88%EF%BC%8C%E8%B7%9F%E9%87%8D%E5%90%AF%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>DENY 需要重启数据库才生效，IGNORE 立即生效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%88%A0%E9%99%A4%E5%A4%B1%E8%B4%A5%EF%BC%9Aattempt%20to%20write%20a%20readonly%20database%0A%E5%85%B3%E6%8E%89%E4%B9%8B%E5%90%8E%E8%BF%98%E5%89%A9%EF%BC%9A%200" data-explain="%E7%AC%AC%E4%B8%80%E6%AC%A1%E5%88%A0%E9%99%A4%E8%A2%AB%E6%8B%A6%EF%BC%8C%E6%8A%A5%20attempt%20to%20write%20a%20readonly%20database%EF%BC%88%E5%92%8C%20mode%3Dro%20%E6%98%AF%E5%90%8C%E4%B8%80%E5%8F%A5%E6%8F%90%E7%A4%BA%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%BA%95%E5%B1%82%E9%83%BD%E6%98%AF%E2%80%9C%E8%BF%9E%E6%8E%A5%E4%B8%8D%E5%8F%AF%E5%86%99%E2%80%9D%EF%BC%89%EF%BC%9BPRAGMA%20query_only%20%3D%200%20%E4%B9%8B%E5%90%8E%E5%BC%80%E5%85%B3%E8%A2%AB%E5%85%B3%E6%8E%89%EF%BC%8CDELETE%20%E7%94%9F%E6%95%88%EF%BC%8C%E8%A1%A8%E8%A2%AB%E6%B8%85%E7%A9%BA%EF%BC%8C%E6%9C%80%E5%90%8E%E6%89%93%E5%8D%B0%E8%BF%98%E5%89%A9%200%20%E8%A1%8C%E3%80%82%E8%BF%99%E4%B8%AA%E5%BC%80%E5%85%B3%E5%8F%AA%E9%80%82%E5%90%88%E5%81%9A%E4%B8%B4%E6%97%B6%E4%BF%9D%E6%8A%A4%EF%BC%88%E6%AF%94%E5%A6%82%E6%89%B9%E5%A4%84%E7%90%86%E8%84%9A%E6%9C%AC%E8%B7%91%E5%AE%8C%E9%A1%BA%E6%89%8B%E5%85%B3%E5%86%99%EF%BC%89%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%90%8C%E4%B8%80%E6%AE%B5%E4%BB%A3%E7%A0%81%E8%87%AA%E5%B7%B1%E5%85%B3%E6%8E%89%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E5%B7%B2%E7%BB%8F%E6%8B%BF%E5%88%B0%E6%89%A7%E8%A1%8C%E6%9D%83%E7%9A%84%E4%BA%BA%20%E2%80%94%E2%80%94%20%E7%9C%9F%E6%AD%A3%E7%9A%84%E8%BE%B9%E7%95%8C%E8%BF%98%E6%98%AF%E6%96%87%E4%BB%B6%E6%9D%83%E9%99%90%E5%92%8C%E5%8F%AA%E8%AF%BB%E8%BF%9E%E6%8E%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先开 query_only，删一次；再关掉 query_only，再删一次。打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, tempfile, os
+d = tempfile.mkdtemp()
+p = os.path.join(d, <span class="str">&quot;b.db&quot;</span>)
+c = <span class="kw">sqlite3</span>.connect(p)
+c.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+c.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (1)&quot;</span>)
+c.<span class="kw">commit</span>()
+
+c.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA query_only = 1&quot;</span>)
+<span class="kw">try</span>:
+    c.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM t&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;删除失败：&quot;</span> + <span class="kw">str</span>(e))
+c.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA query_only = 0&quot;</span>)
+c.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM t&quot;</span>)
+c.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;关掉之后还剩：&quot;</span>, c.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>query_only 是连接级开关，关掉之后写权限就回来了。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>敏感字段：密码只存哈希，展示只给脱敏值</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> hashlib, hmac
+
+<span class="cmt"># 演示用固定盐，方便每次跑出一样的结果；真实系统必须用 os.urandom(16) 随机盐</span>
+salt1 = bytes.fromhex(<span class="str">&quot;00112233445566778899aabbccddeeff&quot;</span>)
+salt2 = bytes.fromhex(<span class="str">&quot;ffeeddccbbaa99887766554433221100&quot;</span>)
+
+<span class="kw">def</span> hash_pwd(pwd, salt, rounds=<span class="num">200000</span>):
+    <span class="kw">return</span> hashlib.pbkdf2_hmac(<span class="str">&quot;sha256&quot;</span>, pwd.encode(), salt, rounds)
+
+h1 = hash_pwd(<span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>, salt1)
+h2 = hash_pwd(<span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>, salt2)
+<span class="kw">print</span>(<span class="str">&quot;盐长度：&quot;</span>, <span class="kw">len</span>(salt1), <span class="str">&quot;字节&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;哈希长度：&quot;</span>, <span class="kw">len</span>(h1), <span class="str">&quot;字节&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;盐1 的哈希前 16 位：&quot;</span>, h1.hex()[:<span class="num">16</span>])
+<span class="kw">print</span>(<span class="str">&quot;盐2 的哈希前 16 位：&quot;</span>, h2.hex()[:<span class="num">16</span>])
+<span class="kw">print</span>(<span class="str">&quot;同一个密码两个哈希相等吗：&quot;</span>, h1 == h2)
+
+<span class="kw">def</span> verify(pwd, salt, expected):
+    <span class="kw">return</span> hmac.compare_digest(hash_pwd(pwd, salt), expected)
+
+<span class="kw">print</span>(<span class="str">&quot;输入正确密码：&quot;</span>, verify(<span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>, salt1, h1))
+<span class="kw">print</span>(<span class="str">&quot;输入错误密码：&quot;</span>, verify(<span class="str">&quot;tr0ub4dor&amp;3&quot;</span>, salt1, h1))
+
+<span class="kw">def</span> mask_phone(phone):
+    <span class="kw">return</span> phone[:<span class="num">3</span>] + <span class="str">&quot;****&quot;</span> + phone[-<span class="num">4</span>:]
+
+<span class="kw">print</span>(<span class="str">&quot;存库的手机号：13812345678&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;界面上显示的：&quot;</span>, mask_phone(<span class="str">&quot;13812345678&quot;</span>))
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>盐长度： 16 字节
+哈希长度： 32 字节
+盐1 的哈希前 16 位： 9458b502c37a0dfa
+盐2 的哈希前 16 位： 5f9a2ca59e9efdc4
+同一个密码两个哈希相等吗： False
+输入正确密码： True
+输入错误密码： False
+存库的手机号：13812345678
+界面上显示的： 138****5678</code></div>
+  </div></div>
+  
+  <p class="prose">把库拖走的人最先看的就是 users 表。如果 pwd 列里躺着 Tr0ub4dor&amp;3，那后面所有的注入防护、权限设计都白做了 —— 密码是用户在其他网站也复用的东西，泄露一次影响面远超你这一个系统。所以第一原则很短：密码永远不以明文入库，也不要加密后入库。</p>
+    <p class="prose">为什么不加密？因为加密是可逆的，只要密钥在系统里，拿到密钥的人就能还原。密码的正确存法是哈希（hash）：一种单向函数，同样的输入永远得到同样的输出，但从输出反推不出输入。Python 标准库就有现成的 hashlib.pbkdf2_hmac('sha256', pwd, salt, rounds)，它把密码加上盐、反复算 rounds 次，得到一个 32 字节的结果。迭代次数（rounds）越大，暴力尝试越慢，本课用 200000，生产环境按机器性能往上调。</p>
+    <p class="prose">盐（salt）是每个用户一份的随机字节（os.urandom(16)），和哈希一起存库。它的作用不是保密，而是让“同密码不同人”算出不同的哈希 —— 不加盐的话，两个都用 123456 的用户哈希完全一样，攻击者拿一张彩虹表（预先算好的常见密码哈希表）一撞就是一大片。demo3 里同一个密码配两个不同的盐，哈希完全不同，这就是盐的价值。</p>
+    <p class="prose">校验密码时有个细节必须做对：用 hmac.compare_digest(算出来的, 库里存的) 而不是 ==。== 是逐字节比较、发现不同就立刻返回，比较耗时会泄露“前几位对了几个”的信息（叫时序攻击，timing attack）；compare_digest 无论内容如何都跑一样长的时间。代价只是一行代码，没有理由不用。</p>
+    <p class="prose">另一类字段不一样：手机号、身份证、银行卡这些系统有时必须拿回原值（发短信、对账）。这类要用可逆加密（对称加密，如 AES-GCM，用 cryptography 库的 Fernet），密钥放在 KMS 或环境变量里，绝不能和数据库放在一起 —— 库被拖走但密钥不在，数据才真正安全。而展示给用户、写进日志的时候，一律用脱敏（masking）：手机号 13812345678 显示成 138****5678，卡号只留前四后四。记住三条线：密码只哈希、必须回读的字段才加密、任何地方展示都用脱敏。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>密码只存加盐哈希（pbkdf2_hmac / scrypt / argon2），不存明文也不存可逆加密结果</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>盐用 os.urandom(16) 每人一份随机值，和哈希一起存；作用是不让同密码得到同哈希</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>校验用 hmac.compare_digest，避免 == 的时序泄露；迭代次数越多越抗暴力</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>必须回读原值的字段（手机号、身份证）用对称加密，密钥放 KMS/环境变量，不与库同处</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>展示与日志一律脱敏：手机号 138****5678，卡号只留前四后四</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="32%0AFalse%0ATrue" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%2032%20%E6%98%AF%E5%93%88%E5%B8%8C%E7%9A%84%E5%AD%97%E8%8A%82%E9%95%BF%E5%BA%A6%EF%BC%88SHA256%20%E8%BE%93%E5%87%BA%2032%20%E5%AD%97%E8%8A%82%EF%BC%8C%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E6%98%AF%2064%20%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%89%E3%80%82%E7%AC%AC%E4%BA%8C%E8%A1%8C%20False%EF%BC%9A%E5%90%8C%E6%A0%B7%E7%9A%84%E5%AF%86%E7%A0%81%E3%80%81%E6%8D%A2%E4%BA%86%E7%9B%90%EF%BC%8C%E5%93%88%E5%B8%8C%E5%AE%8C%E5%85%A8%E4%B8%8D%E4%B8%80%E6%A0%B7%20%E2%80%94%E2%80%94%20%E8%BF%99%E6%AD%A3%E6%98%AF%E7%9B%90%E7%9A%84%E4%BD%9C%E7%94%A8%E3%80%82%E7%AC%AC%E4%B8%89%E8%A1%8C%20True%20%E6%98%AF%E6%8B%BF%20h1%20%E8%87%AA%E5%B7%B1%E5%92%8C%E8%87%AA%E5%B7%B1%E6%AF%94%EF%BC%8C%E6%B0%B8%E8%BF%9C%E7%9B%B8%E7%AD%89%EF%BC%8C%E7%94%A8%E6%9D%A5%E8%AF%B4%E6%98%8E%E2%80%9C%E5%93%88%E5%B8%8C%E6%98%AF%E7%A1%AE%E5%AE%9A%E6%80%A7%E7%9A%84%E2%80%9D%EF%BC%9A%E5%8F%AA%E8%A6%81%E5%AF%86%E7%A0%81%E5%92%8C%E7%9B%90%E5%9B%BA%E5%AE%9A%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%B0%B1%E5%9B%BA%E5%AE%9A%EF%BC%8C%E6%89%80%E4%BB%A5%E7%99%BB%E5%BD%95%E6%97%B6%E8%83%BD%E9%87%8D%E7%AE%97%E4%B8%80%E9%81%8D%E6%9D%A5%E6%AF%94%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个密码配两个不同的盐，各算一次 PBKDF2。三行分别打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> hashlib
+salt1 = bytes.fromhex(<span class="str">&quot;00112233445566778899aabbccddeeff&quot;</span>)
+salt2 = bytes.fromhex(<span class="str">&quot;ffeeddccbbaa99887766554433221100&quot;</span>)
+h1 = hashlib.pbkdf2_hmac(<span class="str">&quot;sha256&quot;</span>, b<span class="str">&quot;Passw0rd!&quot;</span>, salt1, <span class="num">100000</span>)
+h2 = hashlib.pbkdf2_hmac(<span class="str">&quot;sha256&quot;</span>, b<span class="str">&quot;Passw0rd!&quot;</span>, salt2, <span class="num">100000</span>)
+<span class="kw">print</span>(<span class="kw">len</span>(h1))
+<span class="kw">print</span>(h1 == h2)
+<span class="kw">print</span>(h1.hex() == h1.hex())
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>PBKDF2-SHA256 输出 32 字节；盐不同，结果就不同。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%AD%98%E5%82%A8%E6%96%B9%E5%BC%8F%E7%9A%84%E6%A0%87%E5%87%86%E6%98%AF%E2%80%9C%E5%B0%B1%E7%AE%97%E5%BA%93%E8%A2%AB%E4%BA%BA%E6%8B%BF%E8%B5%B0%EF%BC%8C%E4%BB%96%E4%B9%9F%E6%8B%BF%E4%B8%8D%E5%9B%9E%E5%AF%86%E7%A0%81%E2%80%9D%E3%80%82%E8%BF%99%E8%A6%81%E6%B1%82%E5%8D%95%E5%90%91%EF%BC%88%E5%93%88%E5%B8%8C%EF%BC%89%E3%80%81%E6%8A%97%E9%A2%84%E8%AE%A1%E7%AE%97%EF%BC%88%E7%9B%90%EF%BC%89%E3%80%81%E6%8A%97%E6%9A%B4%E5%8A%9B%EF%BC%88%E8%BF%AD%E4%BB%A3%E6%AC%A1%E6%95%B0%E8%B6%B3%E5%A4%9F%EF%BC%89%E3%80%82%E4%B8%89%E8%80%85%E7%BC%BA%E4%B8%80%EF%BC%8C%E6%AF%94%E5%A6%82%E5%8F%AA%E6%9C%89%E5%93%88%E5%B8%8C%E6%B2%A1%E6%9C%89%E7%9B%90%EF%BC%8C%E5%B0%B1%E9%80%80%E5%8C%96%E6%88%90%E5%BD%A9%E8%99%B9%E8%A1%A8%E4%B8%80%E6%92%9E%E4%B8%80%E5%A4%A7%E7%89%87%EF%BC%9B%E5%8F%AA%E6%9C%89%E7%9B%90%E6%B2%A1%E6%9C%89%E8%BF%AD%E4%BB%A3%EF%BC%8C%E5%BF%AB%E9%80%9F%E5%93%88%E5%B8%8C%E7%85%A7%E6%A0%B7%E8%A2%AB%20GPU%20%E7%88%86%E7%A0%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户的登录密码该往库里存什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8D%95%E5%90%91%E3%80%81%E5%8A%A0%E7%9B%90%E3%80%81%E6%85%A2%E5%93%88%E5%B8%8C%EF%BC%8C%E4%B8%89%E6%9D%A1%E9%83%BD%E5%8D%A0%EF%BC%9A%E6%8B%BF%E5%88%B0%E5%BA%93%E4%B9%9F%E7%AE%97%E4%B8%8D%E5%9B%9E%E5%AF%86%E7%A0%81%EF%BC%8C%E5%90%8C%E5%AF%86%E7%A0%81%E4%B8%8D%E5%90%8C%E5%93%88%E5%B8%8C%EF%BC%8C%E6%9A%B4%E5%8A%9B%E5%B0%9D%E8%AF%95%E5%BE%88%E8%B4%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>每人一份随机盐 + PBKDF2/scrypt/argon2 算出的哈希，两列一起存</span>
+      </button><button class="opt" data-ok="0" data-why="MD5%20%E6%97%A9%E5%B0%B1%E5%8F%AF%E6%9A%B4%E5%8A%9B%E5%8F%8D%E6%9F%A5%EF%BC%88%E5%B8%B8%E8%A7%81%E5%AF%86%E7%A0%81%E7%A7%92%E5%87%BA%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E7%9B%90%EF%BC%8C%E6%92%9E%E5%BA%93%E6%97%B6%E4%B8%80%E5%BC%A0%E5%BD%A9%E8%99%B9%E8%A1%A8%E9%80%9A%E5%90%83%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">md5(密码)</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E5%8F%AF%E9%80%86%EF%BC%8C%E5%AF%86%E9%92%A5%E5%B0%B1%E5%9C%A8%E4%BB%A3%E7%A0%81%E9%87%8C%EF%BC%8C%E6%8B%BF%E5%88%B0%E5%BA%93%E5%92%8C%E4%BB%A3%E7%A0%81%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E5%85%A8%E9%83%A8%E6%98%8E%E6%96%87%E5%AF%86%E7%A0%81%E3%80%82">
+        <span class="k">C</span>
+        <span>AES 加密后的密文，密钥写在代码里</span>
+      </button><button class="opt" data-ok="0" data-why="DBA%20%E8%83%BD%E7%9C%8B%E5%88%B0%E5%B0%B1%E6%84%8F%E5%91%B3%E7%9D%80%E5%A4%87%E4%BB%BD%E3%80%81%E6%97%A5%E5%BF%97%E3%80%81%E5%AF%BC%E5%87%BA%E3%80%81%E6%8B%96%E5%BA%93%E7%9A%84%E6%AF%8F%E4%B8%AA%E4%BA%BA%E9%83%BD%E8%83%BD%E7%9C%8B%E5%88%B0%EF%BC%9B%E4%B8%80%E6%AC%A1%E6%B3%84%E9%9C%B2%E7%AD%89%E4%BA%8E%E5%85%A8%E7%BD%91%E8%B4%A6%E5%8F%B7%E6%B3%84%E9%9C%B2%E3%80%82">
+        <span class="k">D</span>
+        <span>明文，反正只有 DBA 能看到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22compare_digest%22%2C%22hmac.compare_digest%22%5D" data-explain="compare_digest%20%E5%86%85%E9%83%A8%E6%97%A0%E8%AE%BA%E4%B8%A4%E4%B8%AA%E8%BE%93%E5%85%A5%E6%98%AF%E5%90%A6%E7%9B%B8%E7%AD%89%E3%80%81%E7%AC%AC%E5%87%A0%E4%B8%AA%E5%AD%97%E8%8A%82%E5%BC%80%E5%A7%8B%E4%B8%8D%E5%90%8C%EF%BC%8C%E8%80%97%E6%97%B6%E9%83%BD%E5%9F%BA%E6%9C%AC%E4%B8%80%E8%87%B4%EF%BC%8C%E5%9B%A0%E6%AD%A4%E6%94%BB%E5%87%BB%E8%80%85%E6%97%A0%E6%B3%95%E9%80%9A%E8%BF%87%E6%B5%8B%E9%87%8F%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E4%B8%80%E7%82%B9%E7%82%B9%E7%8C%9C%E5%87%BA%E6%AD%A3%E7%A1%AE%E5%80%BC%E7%9A%84%E7%89%87%E6%AE%B5%E3%80%82%E7%94%A8%20%3D%3D%20%E6%97%B6%E5%B0%B1%E5%AD%98%E5%9C%A8%E8%BF%99%E7%A7%8D%E6%B3%84%E9%9C%B2%EF%BC%9A%E5%AD%97%E8%8A%82%E6%AF%94%E8%BE%83%E5%8F%91%E7%8E%B0%E4%B8%8D%E5%90%8C%E7%AB%8B%E5%88%BB%E8%BF%94%E5%9B%9E%EF%BC%8C%E5%BF%AB%E4%B8%80%E7%82%B9%E5%B0%B1%E6%84%8F%E5%91%B3%E7%9D%80%E2%80%9C%E6%9B%B4%E6%97%A9%E4%B8%8D%E5%8C%B9%E9%85%8D%E2%80%9D%E3%80%82%E8%BF%99%E4%B8%80%E8%A1%8C%E6%94%B9%E5%8A%A8%E6%88%90%E6%9C%AC%E5%87%A0%E4%B9%8E%E4%B8%BA%E9%9B%B6%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%AF%A5%E9%BB%98%E8%AE%A4%E5%86%99%E8%BF%9B%E6%A8%A1%E6%9D%BF%E7%9A%84%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全函数名，让密码比较是常量时间的（不因为前几位不同而提前返回）。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> hmac
+
+<span class="kw">def</span> check(pwd, salt, stored):
+    <span class="kw">return</span> hmac.____(hash_pwd(pwd, salt), stored)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>hmac 模块里专门做“安全比较”的那个函数，名字是 compare + digest。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%E5%AF%86%E7%A0%81%E5%8E%9F%E6%A0%B7%E8%90%BD%E5%BA%93%EF%BC%8C%E5%8F%82%E6%95%B0%E5%8C%96%E5%8F%AA%E6%8C%A1%E4%BD%8F%E4%BA%86%E6%B3%A8%E5%85%A5%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E2%80%9C%E5%BA%93%E8%A2%AB%E6%8B%B7%E8%B5%B0%E2%80%9D%E3%80%82%E6%94%B9%E6%B3%95%E4%B8%89%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%A1%A8%E7%BB%93%E6%9E%84%E4%BB%8E%E4%B8%80%E5%88%97%20pwd%20%E5%8F%98%E6%88%90%20pwd_salt%20%2B%20pwd_hash%20%E4%B8%A4%E5%88%97%EF%BC%9B%E6%AF%8F%E6%AC%A1%E6%B3%A8%E5%86%8C%E7%94%A8%20os.urandom(16)%20%E7%94%9F%E6%88%90%E6%96%B0%E7%9B%90%EF%BC%9B%E7%94%A8%20pbkdf2_hmac%20%E7%AE%97%20200000%20%E8%BD%AE%E5%BE%97%E5%88%B0%E5%93%88%E5%B8%8C%E5%86%8D%E5%AD%98%E3%80%82%E7%99%BB%E5%BD%95%E6%97%B6%E6%8C%89%E7%94%A8%E6%88%B7%E5%8F%96%E5%87%BA%E7%9B%90%E5%92%8C%E5%93%88%E5%B8%8C%EF%BC%8C%E9%87%8D%E7%AE%97%E4%B8%80%E9%81%8D%E7%94%A8%20hmac.compare_digest%20%E6%AF%94%E8%BE%83%E3%80%82%E6%B3%A8%E6%84%8F%E7%9B%90%E5%92%8C%E5%93%88%E5%B8%8C%E9%83%BD%E8%A6%81%E5%AD%98%EF%BC%8C%E5%8F%AA%E5%AD%98%E5%93%88%E5%B8%8C%E4%BC%9A%E8%AE%A9%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AF%86%E7%A0%81%E5%BE%97%E5%88%B0%E7%9B%B8%E5%90%8C%E5%80%BC%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%8A%A0%E7%9B%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">注册函数把密码原样写进库，任何能读 users 表的人（包括拖库的人）都能直接看到密码。改好它：加随机盐、存哈希。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+
+<span class="kw">def</span> register(name, pwd):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (name, pwd) VALUES (?, ?)&quot;</span>, (name, pwd))
+    conn.<span class="kw">commit</span>()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, os, hashlib
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, pwd_salt BLOB, pwd_hash BLOB)&quot;</span>)
+
+<span class="kw">def</span> register(name, pwd):
+    salt = os.urandom(<span class="num">16</span>)
+    h = hashlib.pbkdf2_hmac(<span class="str">&quot;sha256&quot;</span>, pwd.encode(), salt, <span class="num">200000</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (name, pwd_salt, pwd_hash) VALUES (?, ?, ?)&quot;</span>, (name, salt, h))
+    conn.<span class="kw">commit</span>()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="138****5678%0A6222***********0123" data-explain="%E6%89%8B%E6%9C%BA%E5%8F%B7%2011%20%E4%BD%8D%EF%BC%8C%E5%89%8D%203%20%E4%BD%8D%20138%E3%80%81%E5%90%8E%204%20%E4%BD%8D%205678%EF%BC%8C%E4%B8%AD%E9%97%B4%E5%9B%BA%E5%AE%9A%204%20%E4%B8%AA%E6%98%9F%E3%80%82%E5%8D%A1%E5%8F%B7%2019%20%E4%BD%8D%EF%BC%8C%E5%89%8D%204%20%E4%BD%8D%206222%E3%80%81%E5%90%8E%204%20%E4%BD%8D%200123%EF%BC%8C%E4%B8%AD%E9%97%B4%E6%98%AF%2019-8%3D11%20%E4%B8%AA%E6%98%9F%20%E2%80%94%E2%80%94%20%E6%98%9F%E7%9A%84%E6%95%B0%E9%87%8F%E8%A6%81%E6%8C%89%E9%95%BF%E5%BA%A6%E7%AE%97%EF%BC%8C%E5%86%99%E6%AD%BB%E6%95%B0%E9%87%8F%E4%BC%9A%E5%9C%A8%E4%B8%8D%E5%90%8C%E9%95%BF%E5%BA%A6%E7%9A%84%E5%8D%A1%E5%8F%B7%E4%B8%8A%E9%94%99%E4%BD%8D%EF%BC%8C%E9%9C%B2%E5%87%BA%E4%B8%8D%E8%AF%A5%E9%9C%B2%E7%9A%84%E6%95%B0%E5%AD%97%E3%80%82%E8%84%B1%E6%95%8F%E7%9A%84%E5%BA%95%E7%BA%BF%E6%98%AF%EF%BC%9A%E7%95%99%E5%9C%A8%E7%95%8C%E9%9D%A2%E4%B8%8A%E7%9A%84%E4%BD%8D%E6%95%B0%E8%B6%B3%E5%A4%9F%E8%AE%A9%E4%BA%BA%E8%AE%A4%E5%87%BA%E2%80%9C%E6%98%AF%E6%88%91%E7%9A%84%E5%8F%B7%E2%80%9D%EF%BC%8C%E4%BD%86%E4%B8%8D%E8%B6%B3%E4%BB%A5%E8%BF%98%E5%8E%9F%E5%AE%8C%E6%95%B4%E5%8F%B7%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两个脱敏函数各打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">def</span> mask_phone(phone):
+    <span class="kw">return</span> phone[:<span class="num">3</span>] + <span class="str">&quot;****&quot;</span> + phone[-<span class="num">4</span>:]
+
+<span class="kw">def</span> mask_card(card):
+    <span class="kw">return</span> card[:<span class="num">4</span>] + <span class="str">&quot;*&quot;</span> * (<span class="kw">len</span>(card) - <span class="num">8</span>) + card[-<span class="num">4</span>:]
+
+<span class="kw">print</span>(mask_phone(<span class="str">&quot;13812345678&quot;</span>))
+<span class="kw">print</span>(mask_card(<span class="str">&quot;6222021234567890123&quot;</span>))
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>手机号留前 3 后 4；卡号留前 4 后 4，中间用 * 补到原长度。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%93%88%E5%B8%8C%E8%BF%98%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%B8%8D%E7%9C%8B%E5%AD%97%E6%AE%B5%E2%80%9C%E6%95%8F%E4%B8%8D%E6%95%8F%E6%84%9F%E2%80%9D%EF%BC%8C%E7%9C%8B%E2%80%9C%E4%BB%A5%E5%90%8E%E8%A6%81%E4%B8%8D%E8%A6%81%E8%AF%BB%E5%9B%9E%E5%8E%9F%E5%80%BC%E2%80%9D%E3%80%82%E5%AF%86%E7%A0%81%E6%B0%B8%E8%BF%9C%E5%8F%AA%E5%81%9A%E6%A0%A1%E9%AA%8C%E3%80%81%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AF%BB%E5%9B%9E%EF%BC%8C%E6%89%80%E4%BB%A5%E5%93%88%E5%B8%8C%EF%BC%9B%E6%89%8B%E6%9C%BA%E5%8F%B7%E8%A6%81%E6%98%BE%E7%A4%BA%E5%90%8E%E5%9B%9B%E4%BD%8D%E3%80%81%E8%A6%81%E5%8F%91%E9%AA%8C%E8%AF%81%E7%A0%81%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8A%A0%E5%AF%86%EF%BC%88%E5%AF%86%E9%92%A5%E5%8D%95%E7%8B%AC%E5%AD%98%EF%BC%89%E3%80%82%E4%B8%A4%E5%BC%A0%E8%A1%A8%E9%83%BD%E4%B8%8D%E8%AF%A5%E5%9C%A8%E6%97%A5%E5%BF%97%E6%88%96%E7%95%8C%E9%9D%A2%E9%87%8C%E5%87%BA%E7%8E%B0%E5%8E%9F%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同样是敏感字段，什么时候该用“哈希”，什么时候该用“可逆加密”？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%9A%E7%B3%BB%E7%BB%9F%E4%BB%A5%E5%90%8E%E9%9C%80%E4%B8%8D%E9%9C%80%E8%A6%81%E6%8B%BF%E5%88%B0%E5%8E%9F%E5%A7%8B%E5%80%BC%E3%80%82%E4%B8%8D%E9%9C%80%E8%A6%81%E5%B0%B1%E5%93%88%E5%B8%8C%EF%BC%8C%E9%9C%80%E8%A6%81%E6%89%8D%E5%8A%A0%E5%AF%86%E3%80%82">
+        <span class="k">A</span>
+        <span>密码用哈希（永远不需要读回原值）；手机号这类要给用户回显、要发短信的字段用可逆加密</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%86%E7%A0%81%E5%8A%A0%E5%AF%86%E5%90%8E%E4%BB%8D%E7%84%B6%E5%8F%AF%E9%80%86%EF%BC%8C%E4%B8%80%E6%97%A6%E5%AF%86%E9%92%A5%E6%B3%84%E9%9C%B2%E5%B0%B1%E6%98%AF%E5%85%A8%E9%87%8F%E5%AF%86%E7%A0%81%E6%B3%84%E9%9C%B2%EF%BC%9B%E5%AF%86%E7%A0%81%E6%9C%AC%E6%9D%A5%E4%B8%8D%E9%9C%80%E8%A6%81%E5%9B%9E%E8%AF%BB%EF%BC%8C%E6%B2%A1%E5%BF%85%E8%A6%81%E6%89%BF%E6%8B%85%E8%BF%99%E4%B8%AA%E9%A3%8E%E9%99%A9%E3%80%82">
+        <span class="k">B</span>
+        <span>所有敏感字段统一用 AES 加密，密码也加密</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%93%88%E5%B8%8C%E4%B9%8B%E5%90%8E%E5%B0%B1%E6%B2%A1%E6%B3%95%E5%8F%91%E7%9F%AD%E4%BF%A1%E3%80%81%E6%B2%A1%E6%B3%95%E6%98%BE%E7%A4%BA%E5%90%8E%E5%9B%9B%E4%BD%8D%EF%BC%8C%E4%B8%9A%E5%8A%A1%E4%BC%9A%E7%9B%B4%E6%8E%A5%E7%98%AB%E6%8E%89%EF%BC%9B%E8%80%8C%E4%B8%94%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%8F%96%E5%80%BC%E8%8C%83%E5%9B%B4%E5%B0%8F%EF%BC%8C%E5%93%88%E5%B8%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E6%9E%9A%E4%B8%BE%E5%8F%8D%E6%8E%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>所有敏感字段统一用哈希，手机号也哈希</span>
+      </button><button class="opt" data-ok="0" data-why="base64%20%E5%8F%AA%E6%98%AF%E7%BC%96%E7%A0%81%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%B8%80%E8%A1%8C%E4%BB%A3%E7%A0%81%E5%B0%B1%E8%83%BD%E8%A7%A3%E5%9B%9E%E6%9D%A5%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%81%9A%E4%BB%BB%E4%BD%95%E4%BF%9D%E6%8A%A4%E3%80%82">
+        <span class="k">D</span>
+        <span>用 base64 编码就够了，看的人不知道是什么</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8A%A0%E5%AF%86%E7%9A%84%E5%AE%89%E5%85%A8%E6%80%A7%E6%9C%80%E7%BB%88%E8%90%BD%E5%9C%A8%E5%AF%86%E9%92%A5%E7%AE%A1%E7%90%86%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%AE%97%E6%B3%95%E4%B8%8A%E3%80%82%E5%8E%9F%E5%88%99%E6%98%AF%E2%80%9C%E5%AF%86%E9%92%A5%E4%B8%8E%E6%95%B0%E6%8D%AE%E4%B8%8D%E5%90%8C%E5%A4%84%E3%80%81%E8%AE%BF%E9%97%AE%E9%9C%80%E8%A6%81%E5%8D%95%E7%8B%AC%E6%8E%88%E6%9D%83%E3%80%81%E5%8F%AF%E4%BB%A5%E8%BD%AE%E6%8D%A2%E2%80%9D%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E5%B8%B8%E8%A7%81%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E5%BA%94%E7%94%A8%E5%90%AF%E5%8A%A8%E6%97%B6%E4%BB%8E%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%E6%88%96%E5%AF%86%E9%92%A5%E6%9C%8D%E5%8A%A1%E5%8F%96%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%86%85%E5%AD%98%E9%87%8C%E7%94%A8%EF%BC%8C%E4%B8%8D%E8%90%BD%E7%9B%98%E3%80%81%E4%B8%8D%E6%89%93%E6%97%A5%E5%BF%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">生产环境的对称加密密钥，放在哪里比较合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%BA%93%E8%A2%AB%E6%8B%96%E8%B5%B0%E4%BD%86%E5%AF%86%E9%92%A5%E4%B8%8D%E5%9C%A8%EF%BC%8C%E5%8A%A0%E5%AF%86%E6%95%B0%E6%8D%AE%E4%BB%8D%E7%84%B6%E5%AE%89%E5%85%A8%EF%BC%9B%E5%88%86%E7%A6%BB%E5%AD%98%E5%82%A8%E6%98%AF%E8%BF%99%E4%BB%B6%E4%BA%8B%E7%9A%84%E5%85%B3%E9%94%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>放在 KMS 或环境变量里，与数据库分离，访问需要单独授权</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E7%AD%89%E4%BA%8E%E6%8A%8A%E9%92%A5%E5%8C%99%E5%92%8C%E9%94%81%E4%B8%80%E8%B5%B7%E4%BA%A4%E5%87%BA%E5%8E%BB%EF%BC%8C%E6%8B%96%E5%BA%93%E7%9A%84%E4%BA%BA%E9%A1%BA%E6%89%8B%E5%B0%B1%E8%A7%A3%E5%BC%80%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>和加密数据放在同一张表的另一列里</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%BA%90%E7%A0%81%E4%BC%9A%E8%BF%9B%20git%E3%80%81%E8%BF%9B%E9%95%9C%E5%83%8F%E3%80%81%E8%BF%9B%E5%A4%87%E4%BB%BD%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E7%8E%AF%E8%8A%82%E6%B3%84%E9%9C%B2%E9%83%BD%E7%AD%89%E4%BA%8E%E5%AF%86%E9%92%A5%E6%B3%84%E9%9C%B2%EF%BC%8C%E8%80%8C%E4%B8%94%E6%8D%A2%E5%AF%86%E9%92%A5%E8%A6%81%E6%94%B9%E4%BB%A3%E7%A0%81%E9%87%8D%E5%8F%91%E7%89%88%E3%80%82">
+        <span class="k">C</span>
+        <span>硬编码在 Python 源码里，方便部署</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%B7%B7%E6%B7%86%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E5%8F%8D%E7%9D%80%E8%A7%A3%E4%B8%80%E9%81%8D%E5%B0%B1%E8%BF%98%E5%8E%9F%E4%BA%86%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E4%BB%BB%E4%BD%95%E6%9C%89%E6%84%8F%E7%9A%84%E8%AF%BB%E5%8F%96%E3%80%82">
+        <span class="k">D</span>
+        <span>不用密钥，直接用 base64 + 反转字符串</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>备份策略与恢复演练：没恢复过的备份不算备份</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, os, tempfile
+
+d = tempfile.mkdtemp()
+src = os.path.join(d, <span class="str">&quot;app.db&quot;</span>)
+bak = os.path.join(d, <span class="str">&quot;backup.db&quot;</span>)
+
+conn = <span class="kw">sqlite3</span>.connect(src)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE orders (id INTEGER PRIMARY KEY, item TEXT, amount REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO orders (item, amount) VALUES (?, ?)&quot;</span>,
+                [(<span class="str">&quot;键盘&quot;</span>, <span class="num">199.0</span>), (<span class="str">&quot;鼠标&quot;</span>, <span class="num">89.0</span>), (<span class="str">&quot;显示器&quot;</span>, <span class="num">899.0</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="cmt"># 在线一致性备份：backup 把源库当前快照写进目标库</span>
+dst = <span class="kw">sqlite3</span>.connect(bak)
+conn.backup(dst)
+dst.close()
+
+<span class="cmt"># 模拟事故：误删全部订单</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM orders&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;事故后源库行数：&quot;</span>, cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>])
+
+<span class="cmt"># 恢复演练：先证明备份可用，再数行、抽查内容</span>
+rb = <span class="kw">sqlite3</span>.connect(bak)
+<span class="kw">print</span>(<span class="str">&quot;完整性检查：&quot;</span>, rb.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA integrity_check&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">print</span>(<span class="str">&quot;备份里的行数：&quot;</span>, rb.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">for</span> row <span class="kw">in</span> rb.<span class="kw">execute</span>(<span class="str">&quot;SELECT id, item, amount FROM orders ORDER BY id&quot;</span>):
+    <span class="kw">print</span>(<span class="str">&quot;  恢复出：&quot;</span>, row[<span class="num">1</span>], row[<span class="num">2</span>])
+<span class="kw">print</span>(<span class="str">&quot;金额合计：&quot;</span>, rb.<span class="kw">execute</span>(<span class="str">&quot;SELECT SUM(amount) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>])
+rb.close()
+conn.close()
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>事故后源库行数： 0
+完整性检查： ok
+备份里的行数： 3
+  恢复出： 键盘 199.0
+  恢复出： 鼠标 89.0
+  恢复出： 显示器 899.0
+金额合计： 1187.0</code></div>
+  </div></div>
+  
+  <p class="prose">备份这件事最容易自我欺骗：脚本一跑、文件一生成，就以为有备份了。真正的判断标准只有一个 —— 出事的时候能不能把它装回去、数据对不对。所以本节的顺序是“先想清楚要能恢复什么，再决定怎么备”，最后一定要真的演练一遍。</p>
+    <p class="prose">先定两个数。RPO（recovery point objective，能容忍丢多少数据）决定备份频率：能丢一小时就每小时备一次，能丢一天就每天一次。RTO（recovery time objective，能容忍停多久）决定恢复方式：从本地备份装回来是分钟级，从异地拉回来可能几小时。这两个数字不写清楚，备份策略就是拍脑袋，出事了才发现“我们每小时备一次”和业务说的“不能丢 10 分钟”对不上。</p>
+    <p class="prose">再说怎么备。SQLite 的库是一个文件，很多人直接 cp shop.db backup.db —— 这在 WAL 模式（write-ahead log，写前日志，把改动先写进 -wal 文件再合并回主库）下是错的：主库里可能缺最近的提交，而 -wal 文件又没被复制，拷出来的是一份“既不是昨天也不是现在”的残缺快照。正确做法是用在线备份 API：conn.backup(dst)，它会在加锁的前提下把源库的一致性快照写进目标库，跑的时候业务可以继续读写。命令行等价物是 sqlite3 shop.db &quot;.backup 'shop-backup.db'&quot;，或者 VACUUM INTO 'shop-backup.db'。</p>
+    <p class="prose">备份完了必须验，而且要在“没出事”的时候验。三步：PRAGMA integrity_check 必须返回 ok（检查页结构有没有坏）；数行数、算 SUM 之类的聚合跟源库对一下；最后真做一次恢复演练 —— 把备份装进一个新文件，从新文件读回数据，跟预期一致才算通过。演练还要记录耗时和步骤，否则真出事那天你才发现恢复手册里写的路径早就变了。</p>
+    <p class="prose">最后是策略层面的常识：保留多份不同时间的备份（比如最近 7 天每天一份），别把备份和源库放在同一块盘、同一台机器上，最好异地一份；备份文件本身也要收紧权限（chmod 600），它包含全部数据，泄露就等于拖库；备份脚本要能在无人值守下跑，失败要报警 —— 静默失败的备份是最危险的，因为你以为有。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先定 RPO（能丢多少数据）和 RTO（能停多久），再决定备份频率与恢复方式</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>别用 cp 复制正在使用的库：WAL 模式下主库和 -wal 不同步，拷出来是残缺快照</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 conn.backup(dst) / sqlite3 .backup / VACUUM INTO 得到在线一致性备份</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>备份后三步验证：integrity_check 为 ok、行数与聚合对得上、真做一次恢复演练</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>备份要多份、异地、权限 600；脚本要能无人值守跑并上报失败</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%BA%90%E5%BA%93%EF%BC%9A%201%0A%E5%A4%87%E4%BB%BD%E5%BA%93%EF%BC%9A%203%0A%E5%A4%87%E4%BB%BD%E9%87%8C%E6%9C%80%E5%A4%A7%20x%EF%BC%9A%203" data-explain="%E6%BA%90%E5%BA%93%E5%88%A0%E6%8E%89%202%20%E5%92%8C%203%20%E4%B9%8B%E5%90%8E%E5%8F%AA%E5%89%A9%201%20%E8%A1%8C%EF%BC%9B%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E9%87%8C%E4%BB%8D%E7%84%B6%E6%98%AF%E5%A4%87%E4%BB%BD%E9%82%A3%E4%B8%80%E5%88%BB%E7%9A%84%E4%B8%89%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E5%A4%87%E4%BB%BD%E5%BA%93%E6%89%93%E5%8D%B0%203%E3%80%81%E6%9C%80%E5%A4%A7%20x%20%E6%98%AF%203%E3%80%82%E8%BF%99%E9%A2%98%E6%83%B3%E8%AF%B4%E6%98%8E%E7%9A%84%E6%98%AF%E5%BF%AB%E7%85%A7%E8%AF%AD%E4%B9%89%EF%BC%9A%E5%A4%87%E4%BB%BD%E4%B8%8D%E6%98%AF%E2%80%9C%E6%BA%90%E5%BA%93%E7%9A%84%E5%BF%AB%E6%8D%B7%E6%96%B9%E5%BC%8F%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E4%B8%80%E4%BB%BD%E7%8B%AC%E7%AB%8B%E7%9A%84%E3%80%81%E5%86%BB%E7%BB%93%E5%9C%A8%E6%9F%90%E6%97%B6%E5%88%BB%E7%9A%84%E5%89%AF%E6%9C%AC%E3%80%82%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%AE%83%E7%8B%AC%E7%AB%8B%EF%BC%8C%E6%81%A2%E5%A4%8D%E6%89%8D%E6%9C%89%E6%95%88%20%E2%80%94%E2%80%94%20demo4%20%E9%87%8C%E8%AF%AF%E5%88%A0%E5%85%A8%E9%83%A8%E8%AE%A2%E5%8D%95%E5%90%8E%EF%BC%8C%E5%A4%87%E4%BB%BD%E9%87%8C%E7%9A%84%E4%B8%89%E8%A1%8C%E4%B8%80%E6%9D%A1%E4%B8%8D%E5%B0%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先备份，再从源库删掉 x &gt;= 2 的行。三行打印各是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, os, tempfile
+d = tempfile.mkdtemp()
+src = os.path.join(d, <span class="str">&quot;s.db&quot;</span>)
+bak = os.path.join(d, <span class="str">&quot;b.db&quot;</span>)
+
+c = <span class="kw">sqlite3</span>.connect(src)
+c.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+c.executemany(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, [(<span class="num">1</span>,), (<span class="num">2</span>,), (<span class="num">3</span>,)])
+c.<span class="kw">commit</span>()
+
+b = <span class="kw">sqlite3</span>.connect(bak)
+c.backup(b)
+b.close()
+
+c.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM t WHERE x &gt;= 2&quot;</span>)
+c.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;源库：&quot;</span>, c.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+b2 = <span class="kw">sqlite3</span>.connect(bak)
+<span class="kw">print</span>(<span class="str">&quot;备份库：&quot;</span>, b2.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">print</span>(<span class="str">&quot;备份里最大 x：&quot;</span>, b2.<span class="kw">execute</span>(<span class="str">&quot;SELECT MAX(x) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>备份是快照，之后源库怎么改都不影响它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%87%E4%BB%BD%E7%9A%84%E5%90%88%E6%A0%BC%E7%BA%BF%E6%98%AF%E2%80%9C%E4%B8%80%E8%87%B4%E6%80%A7%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E6%96%87%E4%BB%B6%E5%AD%98%E5%9C%A8%E2%80%9D%E3%80%82cp%20%E5%9C%A8%E5%B9%B6%E5%8F%91%E5%86%99%E3%80%81WAL%20%E6%A8%A1%E5%BC%8F%E4%B8%8B%E9%83%BD%E5%8F%AF%E8%83%BD%E4%BA%A7%E5%87%BA%E4%B8%8D%E4%B8%80%E8%87%B4%E7%9A%84%E5%89%AF%E6%9C%AC%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E5%8A%9E%E6%B3%95%E5%BD%93%E5%9C%BA%E7%9F%A5%E9%81%93%E5%AE%83%E5%9D%8F%E6%B2%A1%E5%9D%8F%E3%80%82%E7%94%A8%20backup%20API%EF%BC%88%E6%88%96%20VACUUM%20INTO%EF%BC%89%E8%83%BD%E6%8B%BF%E5%88%B0%E4%BA%8B%E5%8A%A1%E4%B8%80%E8%87%B4%E7%9A%84%E5%BF%AB%E7%85%A7%EF%BC%8C%E7%84%B6%E5%90%8E%E5%86%8D%E6%8B%BF%20integrity_check%20%E9%AA%8C%E8%AF%81%EF%BC%8C%E8%BF%99%E4%B8%A4%E6%AD%A5%E4%B8%80%E8%B5%B7%E6%89%8D%E5%8F%AB%E6%9C%89%E5%A4%87%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事用 cp shop.db shop-backup.db 做每日备份，库正被应用使用。问题在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%A4%8D%E5%88%B6%E6%96%87%E4%BB%B6%E4%B8%8D%E6%98%AF%E5%8E%9F%E5%AD%90%E6%93%8D%E4%BD%9C%EF%BC%8C%E4%B8%94%E5%BF%BD%E7%95%A5%E4%BA%86%20-wal%2F-shm%20%E9%85%8D%E5%A5%97%E6%96%87%E4%BB%B6%EF%BC%8C%E6%8B%B7%E5%87%BA%E6%9D%A5%E7%9A%84%E5%BA%93%E5%8F%AF%E8%83%BD%E7%BC%BA%E6%95%B0%E6%8D%AE%E7%94%9A%E8%87%B3%E6%8D%9F%E5%9D%8F%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">WAL 模式下最近的提交可能还在 -wal 文件里，主库单独拷出来不一致；应该用 conn.backup() 或 VACUUM INTO</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%95%E6%96%87%E4%BB%B6%E5%8F%AA%E5%9C%A8%E6%B2%A1%E6%9C%89%E5%B9%B6%E5%8F%91%E5%86%99%E3%80%81%E6%B2%A1%E6%9C%89%20WAL%20%E7%9A%84%E5%89%8D%E6%8F%90%E4%B8%8B%E6%88%90%E7%AB%8B%EF%BC%9B%E5%BA%94%E7%94%A8%E6%AD%A3%E5%9C%A8%E5%86%99%E7%9A%84%E6%97%B6%E5%80%99%20cp%20%E4%BC%9A%E6%8B%BF%E5%88%B0%E5%8D%8A%E6%96%B0%E5%8D%8A%E6%97%A7%E7%9A%84%E9%A1%B5%E3%80%82">
+        <span class="k">B</span>
+        <span>没问题，SQLite 是单文件数据库，cp 就是最标准的备份方式</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%91%BD%E5%90%8D%E8%B7%9F%E4%B8%80%E8%87%B4%E6%80%A7%E6%97%A0%E5%85%B3%EF%BC%8C%E6%94%B9%E5%90%8D%E5%AD%97%E4%B8%8D%E4%BC%9A%E8%AE%A9%E6%AE%8B%E7%BC%BA%E5%BF%AB%E7%85%A7%E5%8F%98%E5%AE%8C%E6%95%B4%E3%80%82">
+        <span class="k">C</span>
+        <span>问题只是备份文件名字不够规范，改个名字就好</span>
+      </button><button class="opt" data-ok="0" data-why="mv%20%E4%BC%9A%E8%AE%A9%E6%BA%90%E5%BA%93%E7%9B%B4%E6%8E%A5%E6%B6%88%E5%A4%B1%EF%BC%8C%E5%BA%94%E7%94%A8%E7%AB%8B%E5%88%BB%E6%8A%A5%E9%94%99%EF%BC%8C%E8%BF%99%E6%98%AF%E4%BA%8B%E6%95%85%E4%B8%8D%E6%98%AF%E5%A4%87%E4%BB%BD%E3%80%82">
+        <span class="k">D</span>
+        <span>问题在于 cp 太慢，应该用 mv 移走源库</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22backup%22%5D" data-explain="s.backup(d)%20%E4%BC%9A%E6%8A%8A%E6%BA%90%E8%BF%9E%E6%8E%A5%20s%20%E7%9A%84%E4%B8%80%E8%87%B4%E6%80%A7%E5%BF%AB%E7%85%A7%E5%86%99%E8%BF%9B%E7%9B%AE%E6%A0%87%E8%BF%9E%E6%8E%A5%20d%EF%BC%8C%E6%9C%9F%E9%97%B4%E6%BA%90%E5%BA%93%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%85%B6%E4%BB%96%E8%BF%9E%E6%8E%A5%E6%AD%A3%E5%B8%B8%E8%AF%BB%E5%86%99%E3%80%82%E5%AE%83%E6%8C%89%E9%A1%B5%E5%88%86%E6%89%B9%E5%A4%8D%E5%88%B6%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E6%AC%A1%E6%80%A7%E6%8B%B7%E8%B4%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BA%93%E5%BE%88%E5%A4%A7%E6%97%B6%E4%B9%9F%E4%B8%8D%E4%BC%9A%E9%95%BF%E6%97%B6%E9%97%B4%E9%94%81%E4%BD%8F%E3%80%82%E6%B3%A8%E6%84%8F%E6%96%B9%E5%90%91%EF%BC%9A%E6%98%AF%E2%80%9C%E6%BA%90.backup(%E7%9B%AE%E6%A0%87)%E2%80%9D%EF%BC%8C%E5%86%99%E5%8F%8D%E4%BA%86%E4%BC%9A%E6%8A%8A%E5%A4%87%E4%BB%BD%E8%A6%86%E7%9B%96%E6%88%90%E7%A9%BA%E5%BA%93%E3%80%82%E5%A4%87%E4%BB%BD%E5%AE%8C%E4%BB%8D%E8%A6%81%20integrity_check%20%E5%92%8C%E8%A1%8C%E6%95%B0%E6%AF%94%E5%AF%B9%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%AA%E7%9C%8B%E2%80%9C%E6%B2%A1%E6%8A%A5%E9%94%99%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把源库在线备份到目标连接 d，补全方法名。</div>
+  <pre class="ex-code"><code>s = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+d = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+s.____(d)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Python 的 sqlite3  Connection 对象上就有一个同名方法，七个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E7%94%A8%20shutil.copy%20%E5%A4%8D%E5%88%B6%E6%AD%A3%E5%9C%A8%E4%BD%BF%E7%94%A8%E7%9A%84%E5%BA%93%EF%BC%8CWAL%20%E6%A8%A1%E5%BC%8F%E4%B8%8B%E5%8F%AF%E8%83%BD%E6%8B%BF%E5%88%B0%E6%AE%8B%E7%BC%BA%E5%BF%AB%E7%85%A7%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E5%8F%AA%E6%89%93%E5%8D%B0%E2%80%9C%E5%AE%8C%E6%88%90%E2%80%9D%E5%B0%B1%E7%BB%93%E6%9D%9F%E4%BA%86%20%E2%80%94%E2%80%94%20%E5%8D%8A%E5%B9%B4%E9%87%8C%E5%93%AA%E6%80%95%E6%AF%8F%E6%AC%A1%E9%83%BD%E5%9D%8F%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%BA%BA%E7%9F%A5%E9%81%93%E3%80%82%E6%94%B9%E6%B3%95%E5%88%86%E5%9B%9B%E6%AE%B5%EF%BC%9A%E7%94%A8%20backup%20API%20%E5%81%9A%E4%B8%80%E8%87%B4%E6%80%A7%E5%A4%87%E4%BB%BD%EF%BC%9B%E5%AF%B9%E5%A4%87%E4%BB%BD%E8%B7%91%20integrity_check%EF%BC%9B%E6%8A%8A%E8%A1%8C%E6%95%B0%E5%92%8C%E6%BA%90%E5%BA%93%E5%AF%B9%E4%B8%80%E9%81%8D%EF%BC%9B%E5%86%8D%E5%A4%8D%E5%88%B6%E8%BF%9B%E4%B8%80%E4%B8%AA%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E7%9C%9F%E8%AF%BB%E4%B8%80%E6%AC%A1%EF%BC%88%E6%81%A2%E5%A4%8D%E6%BC%94%E7%BB%83%EF%BC%89%EF%BC%8C%E6%9C%80%E5%90%8E%E7%94%A8%20assert%20%E8%AE%A9%E5%A4%B1%E8%B4%A5%E5%8F%98%E6%88%90%E6%98%BE%E5%BC%8F%E6%8A%A5%E9%94%99%EF%BC%88%E9%9D%9E%E9%9B%B6%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%89%EF%BC%8C%E8%BF%99%E6%A0%B7%E5%AE%9A%E6%97%B6%E4%BB%BB%E5%8A%A1%E6%89%8D%E8%83%BD%E6%8A%A5%E8%AD%A6%E3%80%82%E6%BC%94%E7%BB%83%E6%96%87%E4%BB%B6%E7%94%A8%E5%AE%8C%E5%88%A0%E6%8E%89%EF%BC%8C%E9%81%BF%E5%85%8D%E5%8D%A0%E7%9B%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个备份脚本“成功”跑了半年，从来没验证过。改成：先做一致性备份，再验证完整性、行数，并真做一次恢复演练。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> shutil, <span class="kw">sqlite3</span>
+
+<span class="kw">def</span> daily_backup():
+    shutil.copy(<span class="str">&quot;shop.db&quot;</span>, <span class="str">&quot;shop-backup.db&quot;</span>)
+    <span class="kw">print</span>(<span class="str">&quot;备份完成&quot;</span>)</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> os, <span class="kw">sqlite3</span>
+
+<span class="kw">def</span> daily_backup():
+    src = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+    dst = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+    src.backup(dst)
+    dst.close()
+    n_src = src.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>]
+    src.close()
+
+    b = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+    ok = b.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA integrity_check&quot;</span>).fetchone()[<span class="num">0</span>]
+    n_bak = b.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>]
+    b.close()
+
+    drill = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup-drill.db&quot;</span>)
+    b2 = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+    b2.backup(drill)
+    b2.close()
+    n_drill = drill.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>]
+    drill.close()
+    os.remove(<span class="str">&quot;shop-backup-drill.db&quot;</span>)
+
+    <span class="kw">assert</span> ok == <span class="str">&quot;ok&quot;</span>, <span class="str">&quot;备份完整性检查失败&quot;</span>
+    <span class="kw">assert</span> n_bak == n_src, <span class="str">&quot;备份行数与源库不一致&quot;</span>
+    <span class="kw">assert</span> n_drill == n_bak, <span class="str">&quot;恢复演练行数不一致&quot;</span>
+    <span class="kw">print</span>(<span class="str">&quot;备份 + 校验 + 演练全部通过：&quot;</span> + <span class="kw">str</span>(n_src) + <span class="str">&quot; 行&quot;</span>)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%86%B3%E5%AE%9A%E7%AD%96%E7%95%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%9B%B8%E5%8F%8D%E3%80%82%E5%AE%9A%E4%BA%86%20RPO%201%20%E5%B0%8F%E6%97%B6%EF%BC%8C%E5%A4%87%E4%BB%BD%E9%97%B4%E9%9A%94%E5%B0%B1%E4%B8%8D%E8%83%BD%E8%B6%85%E8%BF%87%201%20%E5%B0%8F%E6%97%B6%EF%BC%88%E8%BF%98%E8%A6%81%E7%95%99%E5%87%BA%E5%A4%87%E4%BB%BD%E8%87%AA%E8%BA%AB%E7%9A%84%E8%80%97%E6%97%B6%E4%BD%99%E9%87%8F%EF%BC%89%EF%BC%9B%E5%AE%9A%E4%BA%86%20RTO%2030%20%E5%88%86%E9%92%9F%EF%BC%8C%E6%81%A2%E5%A4%8D%E6%AD%A5%E9%AA%A4%E6%80%BB%E5%85%B1%E4%B8%8D%E8%83%BD%E8%B6%85%E8%BF%87%2030%20%E5%88%86%E9%92%9F%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E6%8F%90%E5%89%8D%E6%BC%94%E7%BB%83%E3%80%81%E6%8A%8A%E5%91%BD%E4%BB%A4%E5%86%99%E6%88%90%E8%84%9A%E6%9C%AC%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%B4%E5%9C%BA%E7%BF%BB%E6%96%87%E6%A1%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">业务说“最多能接受丢 1 小时数据，故障后 30 分钟内要能用”。这对应什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="RPO%20%E7%AE%A1%E8%83%BD%E4%B8%A2%E5%A4%9A%E5%B0%91%EF%BC%88%E5%86%B3%E5%AE%9A%E5%A4%87%E4%BB%BD%E9%97%B4%E9%9A%94%EF%BC%89%EF%BC%8CRTO%20%E7%AE%A1%E6%81%A2%E5%A4%8D%E8%A6%81%E5%A4%9A%E4%B9%85%EF%BC%88%E5%86%B3%E5%AE%9A%E6%81%A2%E5%A4%8D%E6%89%8B%E6%AE%B5%E4%B8%8E%E6%BC%94%E7%BB%83%EF%BC%89%E3%80%82">
+        <span class="k">A</span>
+        <span>RPO 1 小时、RTO 30 分钟，所以至少每小时备份一次，且恢复流程要能在半小时内跑完</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%BB%A1%E8%B6%B3%20RPO%20%E4%B8%8D%E6%BB%A1%E8%B6%B3%20RTO%EF%BC%9A%E5%A4%87%E4%BB%BD%E5%86%8D%E5%8B%A4%EF%BC%8C%E6%81%A2%E5%A4%8D%E8%A6%81%E5%9B%9B%E5%B0%8F%E6%97%B6%EF%BC%8C%E4%B8%9A%E5%8A%A1%E8%BF%98%E6%98%AF%E5%81%9C%E5%9B%9B%E5%B0%8F%E6%97%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>备份频率每小时一次就够了，恢复要多久不重要</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AF%8F%E5%A4%A9%E4%B8%80%E6%AC%A1%E6%84%8F%E5%91%B3%E7%9D%80%E6%9C%80%E5%9D%8F%E6%83%85%E5%86%B5%E4%B8%A2%2024%20%E5%B0%8F%E6%97%B6%E6%95%B0%E6%8D%AE%EF%BC%8C%E7%9B%B4%E6%8E%A5%E8%BF%9D%E5%8F%8D%201%20%E5%B0%8F%E6%97%B6%E7%9A%84%20RPO%E3%80%82">
+        <span class="k">C</span>
+        <span>只要每天备份一次，反正出事了再慢慢恢复</span>
+      </button><button class="opt" data-ok="0" data-why="RPO%20%E6%98%AF%E6%95%B0%E6%8D%AE%E7%BB%B4%E5%BA%A6%E7%9A%84%E5%AE%B9%E5%BF%8D%E5%BA%A6%EF%BC%88%E4%B8%A2%E5%A4%9A%E5%B0%91%EF%BC%89%EF%BC%8CRTO%20%E6%98%AF%E6%97%B6%E9%97%B4%E7%BB%B4%E5%BA%A6%E7%9A%84%E5%AE%B9%E5%BF%8D%E5%BA%A6%EF%BC%88%E5%81%9C%E5%A4%9A%E4%B9%85%EF%BC%89%EF%BC%8C%E4%B8%A4%E4%B8%AA%E6%8C%87%E6%A0%87%E5%BF%85%E9%A1%BB%E5%88%86%E5%BC%80%E5%AE%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>RPO 和 RTO 是同一个指标，都是指恢复到哪个时间点</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E6%89%93%E5%BC%80%E5%A4%B1%E8%B4%A5%EF%BC%9A%20database%20disk%20image%20is%20malformed" data-explain="%E8%BF%9E%E6%8E%A5%E9%82%A3%E4%B8%80%E6%AD%A5%E5%BE%80%E5%BE%80%E2%80%9C%E6%88%90%E5%8A%9F%E2%80%9D%EF%BC%88sqlite3.connect%20%E4%B8%8D%E4%BC%9A%E7%AB%8B%E5%88%BB%E8%AF%BB%E6%96%87%E4%BB%B6%EF%BC%89%EF%BC%8C%E4%B8%80%E6%89%A7%E8%A1%8C%E6%9F%A5%E8%AF%A2%E6%89%8D%E6%8A%9B%20sqlite3.DatabaseError%3A%20database%20disk%20image%20is%20malformed%E3%80%82%E8%BF%99%E9%A2%98%E7%9A%84%E7%8E%B0%E5%AE%9E%E6%84%8F%E4%B9%89%E6%98%AF%EF%BC%9A%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E5%9D%8F%E6%8E%89%E6%97%B6%EF%BC%8C%E7%B3%BB%E7%BB%9F%E4%B8%8D%E4%BC%9A%E4%B8%BB%E5%8A%A8%E6%8F%90%E9%86%92%E4%BD%A0%EF%BC%8C%E5%8F%AA%E6%9C%89%E7%9C%9F%E7%9A%84%E5%8E%BB%E8%AF%BB%E4%B8%80%E6%AC%A1%E6%89%8D%E4%BC%9A%E6%9A%B4%E9%9C%B2%E3%80%82%E6%89%80%E4%BB%A5%E5%A4%87%E4%BB%BD%E9%AA%8C%E8%AF%81%E5%BF%85%E9%A1%BB%E6%98%AF%E2%80%9C%E6%89%93%E5%BC%80%20%2B%20integrity_check%20%2B%20%E6%9F%A5%E8%AF%A2%E8%A1%8C%E6%95%B0%E2%80%9D%E4%B8%89%E4%BB%B6%E5%A5%97%EF%BC%8C%E6%9C%80%E5%A5%BD%E5%86%8D%E5%8A%A0%E4%B8%80%E6%AC%A1%E6%81%A2%E5%A4%8D%E6%BC%94%E7%BB%83%EF%BC%9B%E5%8F%AA%E7%9C%8B%E6%96%87%E4%BB%B6%E5%A4%A7%E5%B0%8F%E3%80%81%E5%8F%AA%E7%9C%8B%E8%84%9A%E6%9C%AC%E6%9C%89%E6%B2%A1%E6%9C%89%E6%8A%A5%E9%94%99%EF%BC%8C%E9%83%BD%E5%8F%91%E7%8E%B0%E4%B8%8D%E4%BA%86%E8%BF%99%E7%A7%8D%E6%AE%8B%E7%BC%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人把备份拷到 U 盘时中断了，文件只剩前 200 字节。程序仍然去连它并查询，屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, os, tempfile
+d = tempfile.mkdtemp()
+p = os.path.join(d, <span class="str">&quot;bad.db&quot;</span>)
+c = <span class="kw">sqlite3</span>.connect(p)
+c.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+c.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (1)&quot;</span>)
+c.<span class="kw">commit</span>()
+c.close()
+
+<span class="kw">with</span> <span class="kw">open</span>(p, <span class="str">&quot;r+b&quot;</span>) <span class="kw">as</span> f:      <span class="cmt"># 模拟拷贝中断：把备份文件截短</span>
+    f.truncate(<span class="num">200</span>)
+
+<span class="kw">try</span>:
+    b = <span class="kw">sqlite3</span>.connect(p)
+    <span class="kw">print</span>(<span class="str">&quot;读到：&quot;</span>, b.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">except</span> <span class="kw">sqlite3</span>.DatabaseError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;打开失败：&quot;</span>, <span class="kw">str</span>(e))
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>SQLite 打开时会读文件头；文件被截短后结构不完整，查询时才报错。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%87%E4%BB%BD%E7%9A%84%E6%95%8C%E4%BA%BA%E4%B8%8D%E6%98%AF%E2%80%9C%E6%B2%A1%E5%81%9A%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E4%BB%A5%E4%B8%BA%E5%81%9A%E4%BA%86%E2%80%9D%E3%80%82%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E6%9C%89%E4%B8%A4%E6%9D%A1%EF%BC%9A%E6%BA%90%E6%95%B0%E6%8D%AE%E5%87%BA%E9%97%AE%E9%A2%98%E6%97%B6%E5%A4%87%E4%BB%BD%E4%B8%8D%E5%8F%97%E7%89%B5%E8%BF%9E%EF%BC%88%E5%BC%82%E5%9C%B0%E3%80%81%E7%8B%AC%E7%AB%8B%E4%BB%8B%E8%B4%A8%E3%80%81%E7%8B%AC%E7%AB%8B%E5%87%AD%E6%8D%AE%EF%BC%89%EF%BC%8C%E4%BB%A5%E5%8F%8A%E4%BD%A0%E4%BA%B2%E6%89%8B%E6%81%A2%E5%A4%8D%E6%88%90%E5%8A%9F%E8%BF%87%E8%87%B3%E5%B0%91%E4%B8%80%E6%AC%A1%E3%80%82%E6%BC%94%E7%BB%83%E8%BF%98%E8%A6%81%E8%AE%B0%E8%80%97%E6%97%B6%EF%BC%8C%E5%9B%A0%E4%B8%BA%20RTO%20%E5%8F%AA%E8%83%BD%E9%9D%A0%E5%AE%9E%E6%B5%8B%E8%AF%81%E6%98%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪条最接近可靠的备份习惯？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%A4%9A%E4%BB%BD%E9%98%B2%E5%8D%95%E7%82%B9%E5%9D%8F%E3%80%81%E5%BC%82%E5%9C%B0%E9%98%B2%E6%9C%BA%E5%99%A8%E7%BA%A7%E6%95%85%E9%9A%9C%E3%80%81%E5%AE%9A%E6%9C%9F%E6%BC%94%E7%BB%83%E4%BF%9D%E8%AF%81%E7%9C%9F%E8%83%BD%E7%94%A8%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%83%BD%E8%A6%86%E7%9B%96%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>每天一份、保留最近 7 份，其中一份放另一台机器；每月做一次恢复演练并记录耗时</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E7%9B%98%E5%A4%A7%E9%87%8F%E5%89%AF%E6%9C%AC%E6%8C%A1%E4%B8%8D%E4%BD%8F%E7%9B%98%E5%9D%8F%E6%88%96%E8%A2%AB%E5%88%A0%EF%BC%9B%E6%95%B0%E9%87%8F%E5%A4%9A%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%8F%AF%E6%81%A2%E5%A4%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>每个小时备份到同一块盘的同一个目录，越多越好</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%A8%E9%87%8F%E5%8F%AA%E5%8F%8D%E6%98%A0%E9%82%A3%E4%B8%80%E5%A4%A9%E7%9A%84%E7%8A%B6%E6%80%81%EF%BC%9B%E8%AF%AF%E5%88%A0%E3%80%81%E6%8D%9F%E5%9D%8F%E3%80%81%E9%80%BB%E8%BE%91%E9%94%99%E8%AF%AF%E9%83%BD%E4%BC%9A%E8%AE%A9%E8%BF%99%E4%BB%BD%E5%94%AF%E4%B8%80%E5%89%AF%E6%9C%AC%E4%B8%80%E8%B5%B7%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span>只备份一次全量，之后靠应用自身不删数据</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%AD%A5%E4%BC%9A%E6%8A%8A%E5%88%A0%E9%99%A4%E5%92%8C%E6%8D%9F%E5%9D%8F%E4%B9%9F%E4%B8%80%E8%B5%B7%E5%90%8C%E6%AD%A5%E8%BF%87%E5%8E%BB%EF%BC%9B%E5%90%8C%E6%AD%A5%E4%B8%8D%E6%98%AF%E7%89%88%E6%9C%AC%E5%8C%96%E5%A4%87%E4%BB%BD%EF%BC%8C%E8%AF%AF%E6%93%8D%E4%BD%9C%E4%BC%9A%E7%AB%8B%E5%88%BB%E4%BC%A0%E6%92%AD%E3%80%82">
+        <span class="k">D</span>
+        <span>备份到云盘同步目录就够了，同步就是备份</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>审计日志：谁在什么时候改了哪一行</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.py</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, hashlib
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, balance REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    row_id INTEGER,
+    old_value REAL,
+    new_value REAL,
+    actor TEXT NOT NULL,
+    at TEXT NOT NULL)&quot;</span><span class="str">&quot;&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TRIGGER trg_users_update AFTER UPDATE ON users
+BEGIN
+    INSERT INTO audit_log (action, row_id, old_value, new_value, actor, at)
+    VALUES ('UPDATE', OLD.id, OLD.balance, NEW.balance, 'app:report', datetime('now'));
+END&quot;</span><span class="str">&quot;&quot;</span>)
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (1, 'alice', 100.0)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (2, 'bob', 50.0)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE users SET balance = balance - 30 WHERE id = 1&quot;</span>)
+conn.<span class="kw">commit</span>()
+
+<span class="kw">print</span>(<span class="str">&quot;审计表行数：&quot;</span>, cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM audit_log&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT action, row_id, old_value, new_value FROM audit_log&quot;</span>):
+    <span class="kw">print</span>(<span class="str">&quot;记录：&quot;</span>, row[<span class="num">0</span>], <span class="str">&quot;第&quot;</span>, row[<span class="num">1</span>], <span class="str">&quot;行&quot;</span>, row[<span class="num">2</span>], <span class="str">&quot;-&gt;&quot;</span>, row[<span class="num">3</span>])
+
+<span class="cmt"># 审计日志自身的防篡改：把每条记录的哈希串成链</span>
+records = [<span class="str">&quot;1|UPDATE|100.0|70.0&quot;</span>, <span class="str">&quot;2|DELETE|50.0|0.0&quot;</span>]
+prev = <span class="str">&quot;0&quot;</span> * <span class="num">64</span>
+<span class="kw">for</span> r <span class="kw">in</span> records:
+    prev = hashlib.sha256((prev + r).encode()).hexdigest()
+    <span class="kw">print</span>(r, <span class="str">&quot;-&gt;&quot;</span>, prev[:<span class="num">12</span>])
+<span class="kw">print</span>(<span class="str">&quot;链尾指纹：&quot;</span>, prev[:<span class="num">12</span>])
+</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>审计表行数： 1
+记录： UPDATE 第 1 行 100.0 -&gt; 70.0
+1|UPDATE|100.0|70.0 -&gt; ffb4533dc447
+2|DELETE|50.0|0.0 -&gt; 56f4b53cc1b7
+链尾指纹： 56f4b53cc1b7</code></div>
+  </div></div>
+  
+  <p class="prose">审计日志（audit log）回答的是事后问题：这条订单的金额是谁改的？这个账号是什么时候被删的？没有它，出事之后你只能看到“现在是这样”，说不清“怎么变成这样的”。它和普通业务日志的区别在于：只追加、不修改、保留一段时间、能追溯到具体的人和行。</p>
+    <p class="prose">最省事的记录方式是数据库触发器（trigger）：一段绑在表上的 SQL，在 INSERT/UPDATE/DELETE 发生时自动执行。写 CREATE TRIGGER trg AFTER UPDATE ON orders BEGIN INSERT INTO audit_log ... END，更新 orders 的时候数据库自己就把旧值 OLD.amount、新值 NEW.amount 记进审计表。好处是不依赖应用代码 —— 换个客户端、走命令行改数据，照样留痕；坏处是它只知道“触发器说的那个身份”（本课的 demo 里写死 app:report），拿不到真实操作者是哪个登录用户。</p>
+    <p class="prose">所以真实系统常常两层都做：触发器兜底记“数据发生了什么变化”，应用层再补“是谁、从哪个入口、因为什么业务动作”。应用层写审计时最容易犯的错是把敏感信息抄进去 —— 日志里记 login with pwd Tr0ub4dor&amp;3，等于把密码明文散落到日志文件、日志平台、备份里，比存库里还糟。审计该记的是 user_id、动作、目标行的主键、结果，敏感字段先脱敏。</p>
+    <p class="prose">第二个问题是“谁能改审计日志”。如果应用账号能 UPDATE audit_log，那攻击者改完数据顺手把自己的记录改掉，审计就废了。两条实践：一是把审计表设为只允许 INSERT（应用账号不给 UPDATE/DELETE 权限）；二是哈希链（hash chain）—— 每条记录存一个 prev_hash，本条的 row_hash = sha256(prev_hash + 本条内容)，这样任何一条被改动，后面整条链都对不上，校验时立刻发现。本课 demo 的最后几行就是最小版的链。</p>
+    <p class="prose">还有运维层面的三件事：保留期（多久删一次老日志，合规要求不同，一般至少几个月）、访问控制（谁能查审计，通常比业务数据更严）、以及异地留存（本机日志跟着本机一起没了就白记）。最后提醒：审计日志不能替代备份 —— 它记录“发生了什么”，不能把数据变回来；两者是互补关系，不是二选一。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>审计日志要只追加：记录谁、在什么时候、对哪一行、做了什么、结果如何</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>触发器能在数据库层自动留痕，不依赖应用代码，但拿不到真实操作者身份，需要应用层补</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>应用层写审计时只记 user_id、动作、主键，密码和完整手机号一律不写或先脱敏</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给审计表只开 INSERT 权限；再用哈希链（row_hash = sha256(prev_hash + 内容)）让篡改可被发现</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>审计日志要定保留期、收紧查询权限、异地留存；它记录变化，不能替代备份</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="('UPDATE'%2C%201%2C%20100.0%2C%20999.0)%0A('UPDATE'%2C%202%2C%2050.0%2C%20999.0)" data-explain="%E4%B8%A4%E8%A1%8C%E7%94%A8%E6%88%B7%E9%83%BD%E8%A2%AB%E6%94%B9%E6%88%90%E4%BA%86%20999.0%EF%BC%8C%E8%A7%A6%E5%8F%91%E5%99%A8%E9%80%90%E8%A1%8C%E5%90%84%E8%AE%B0%E4%B8%80%E6%9D%A1%EF%BC%9A%E7%AC%AC%201%20%E8%A1%8C%20100.0%E2%86%92999.0%EF%BC%8C%E7%AC%AC%202%20%E8%A1%8C%2050.0%E2%86%92999.0%E3%80%82%E8%BF%99%E9%87%8C%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%95%99%E5%AD%A6%E7%82%B9%EF%BC%9A%E4%B8%80%E6%98%AF%E8%A7%A6%E5%8F%91%E5%99%A8%E6%98%AF%E8%A1%8C%E7%BA%A7%E7%9A%84%EF%BC%8C%E6%94%B9%E5%87%A0%E8%A1%8C%E5%B0%B1%E8%AE%B0%E5%87%A0%E6%9D%A1%EF%BC%8C%E8%BF%99%E6%AD%A3%E5%A5%BD%E8%AE%A9%E5%AE%A1%E8%AE%A1%E8%83%BD%E7%B2%BE%E7%A1%AE%E5%88%B0%E8%A1%8C%EF%BC%9B%E4%BA%8C%E6%98%AF%E9%82%A3%E6%9D%A1%20UPDATE%20%E5%BF%98%E4%BA%86%20WHERE%EF%BC%8C%E4%B8%80%E6%AC%A1%E4%BA%8B%E6%95%85%E6%80%A7%E5%85%A8%E8%A1%A8%E8%A6%86%E5%86%99%E8%A2%AB%E5%AE%8C%E6%95%B4%E8%AE%B0%E5%BD%95%E4%B8%8B%E6%9D%A5%20%E2%80%94%E2%80%94%20%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%E6%9C%80%E6%9C%89%E4%BB%B7%E5%80%BC%E7%9A%84%E6%97%B6%E5%88%BB%EF%BC%88%E4%BA%8B%E5%90%8E%E8%83%BD%E7%9F%A5%E9%81%93%E5%8E%9F%E6%9D%A5%E6%98%AF%E5%A4%9A%E5%B0%91%EF%BC%8C%E4%BB%8E%E8%80%8C%E6%8C%89%E8%AE%B0%E5%BD%95%E5%9B%9E%E6%BB%9A%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">触发器只写了 AFTER UPDATE。执行一次不带 WHERE 的 UPDATE 之后，审计表打印出几行、内容是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, balance REAL)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT, row_id INTEGER,
+    old_value REAL, new_value REAL)&quot;</span><span class="str">&quot;&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TRIGGER trg_u AFTER UPDATE ON users
+BEGIN
+    INSERT INTO audit_log (action, row_id, old_value, new_value)
+    VALUES ('UPDATE', OLD.id, OLD.balance, NEW.balance);
+END&quot;</span><span class="str">&quot;&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (1, 100.0)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users VALUES (2, 50.0)&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE users SET balance = 999.0&quot;</span>)
+conn.<span class="kw">commit</span>()
+<span class="kw">for</span> row <span class="kw">in</span> cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT action, row_id, old_value, new_value FROM audit_log ORDER BY id&quot;</span>):
+    <span class="kw">print</span>(row)
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>UPDATE 不带 WHERE 会命中所有行；触发器对每一行各触发一次。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%B3%E9%94%AE%E5%8C%BA%E5%88%AB%E5%9C%A8%E2%80%9C%E5%8F%AF%E4%BF%A1%E5%BA%A6%E2%80%9D%E5%92%8C%E2%80%9C%E4%BF%A1%E6%81%AF%E9%87%8F%E2%80%9D%EF%BC%9A%E8%A7%A6%E5%8F%91%E5%99%A8%E6%9B%B4%E5%8F%AF%E4%BF%A1%EF%BC%88%E4%B8%8D%E4%BE%9D%E8%B5%96%E5%BA%94%E7%94%A8%EF%BC%89%EF%BC%8C%E4%BD%86%E4%BF%A1%E6%81%AF%E5%B0%91%EF%BC%88%E6%8B%BF%E4%B8%8D%E5%88%B0%E7%9C%9F%E5%AE%9E%E7%94%A8%E6%88%B7%EF%BC%89%EF%BC%9B%E5%BA%94%E7%94%A8%E5%B1%82%E4%BF%A1%E6%81%AF%E4%B8%B0%E5%AF%8C%E4%BD%86%E5%8F%AF%E8%A2%AB%E7%BB%95%E8%BF%87%E3%80%82%E6%89%80%E4%BB%A5%E7%94%9F%E4%BA%A7%E4%B8%8A%E5%B8%B8%E8%A7%81%E7%BB%84%E5%90%88%E6%98%AF%E8%A7%A6%E5%8F%91%E5%99%A8%E8%AE%B0%E5%8F%98%E6%9B%B4%20%2B%20%E5%BA%94%E7%94%A8%E5%B1%82%E8%AE%B0%E5%BD%95%E8%AF%B7%E6%B1%82%E8%BA%AB%E4%BB%BD%E4%B8%8E%E4%B8%9A%E5%8A%A1%E5%8E%9F%E5%9B%A0%EF%BC%8C%E4%B8%A4%E8%BE%B9%E7%94%A8%E5%90%8C%E4%B8%80%E4%B8%AA%20row_id%20%E4%B8%B2%E8%B5%B7%E6%9D%A5%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">触发器审计和应用层审计，该怎么选？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A7%A6%E5%8F%91%E5%99%A8%E4%B8%8D%E4%BC%9A%E6%BC%8F%EF%BC%88%E4%BB%BB%E4%BD%95%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%94%B9%E6%95%B0%E6%8D%AE%E9%83%BD%E7%95%99%E7%97%95%EF%BC%89%EF%BC%8C%E5%BA%94%E7%94%A8%E5%B1%82%E6%9C%89%E8%BA%AB%E4%BB%BD%E4%BF%A1%E6%81%AF%EF%BC%8C%E4%B8%A4%E8%80%85%E4%BA%92%E8%A1%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>两层都做：触发器兜底记录数据变化，应用层补充操作者身份和业务上下文</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A7%A6%E5%8F%91%E5%99%A8%E9%87%8C%E7%9A%84%E2%80%9C%E8%B0%81%E2%80%9D%E9%80%9A%E5%B8%B8%E6%98%AF%E5%86%99%E6%AD%BB%E7%9A%84%E5%B8%B8%E9%87%8F%EF%BC%8C%E8%BF%BD%E4%B8%8D%E5%88%B0%E5%85%B7%E4%BD%93%E7%99%BB%E5%BD%95%E7%94%A8%E6%88%B7%EF%BC%8C%E4%BA%8B%E5%90%8E%E6%97%A0%E6%B3%95%E5%AE%9A%E8%B4%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>只做触发器就够了，反正数据变化都记下来了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%95%E8%BF%87%E5%BA%94%E7%94%A8%E7%9A%84%E6%94%B9%E5%8A%A8%EF%BC%88%E8%BF%90%E7%BB%B4%E5%91%BD%E4%BB%A4%E8%A1%8C%E3%80%81%E5%88%AB%E7%9A%84%E6%9C%8D%E5%8A%A1%E3%80%81%E5%AF%BC%E5%85%A5%E8%84%9A%E6%9C%AC%EF%BC%89%E4%B8%8D%E4%BC%9A%E7%95%99%E7%97%95%EF%BC%8C%E8%80%8C%E4%B8%94%E5%BA%94%E7%94%A8%E4%BB%A3%E7%A0%81%E5%8F%AF%E4%BB%A5%E6%94%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>只做应用层就够了，应用是我们自己写的</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%99%E5%85%A5%E5%BC%80%E9%94%80%E7%A1%AE%E5%AE%9E%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%BD%86%E6%AF%94%E8%B5%B7%E2%80%9C%E5%87%BA%E4%BA%8B%E8%AF%B4%E4%B8%8D%E6%B8%85%E2%80%9D%EF%BC%8C%E9%80%9A%E5%B8%B8%E5%80%BC%E5%BE%97%EF%BC%9B%E5%8F%AF%E4%BB%A5%E5%BC%82%E6%AD%A5%E8%90%BD%E7%9B%98%E3%80%81%E6%8C%89%E8%A1%A8%E6%8C%91%E9%80%89%E5%85%B3%E9%94%AE%E8%A1%A8%E6%9D%A5%E6%8A%98%E4%B8%AD%E3%80%82">
+        <span class="k">D</span>
+        <span>审计日志会拖慢数据库，生产环境不该开</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22UPDATE%22%2C%22update%22%5D" data-explain="AFTER%20UPDATE%20%E8%A1%A8%E7%A4%BA%E5%9C%A8%E4%BF%AE%E6%94%B9%E5%AE%8C%E6%88%90%E4%B9%8B%E5%90%8E%E6%89%A7%E8%A1%8C%EF%BC%88BEFORE%20%E5%88%99%E6%98%AF%E4%BF%AE%E6%94%B9%E5%89%8D%EF%BC%8C%E8%83%BD%E6%8B%BF%E5%88%B0%E5%80%BC%E4%BD%86%E9%82%A3%E6%97%B6%20NEW%20%E8%BF%98%E6%B2%A1%E7%94%9F%E6%95%88%EF%BC%89%E3%80%82%E8%A7%A6%E5%8F%91%E5%99%A8%E9%87%8C%20OLD%20%E6%8C%87%E4%BF%AE%E6%94%B9%E5%89%8D%E7%9A%84%E6%95%B4%E8%A1%8C%E3%80%81NEW%20%E6%8C%87%E4%BF%AE%E6%94%B9%E5%90%8E%E7%9A%84%E6%95%B4%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%20OLD.balance%20%E6%98%AF%E6%97%A7%E5%80%BC%E3%80%81NEW.balance%20%E6%98%AF%E6%96%B0%E5%80%BC%20%E2%80%94%E2%80%94%20demo5%20%E7%9A%84%E5%AE%A1%E8%AE%A1%E8%AE%B0%E5%BD%95%E5%B0%B1%E6%98%AF%E9%9D%A0%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%8F%98%E9%87%8F%E7%BB%99%E5%87%BA%E2%80%9C%E4%BB%8E%E5%A4%9A%E5%B0%91%E6%94%B9%E5%88%B0%E5%A4%9A%E5%B0%91%E2%80%9D%E3%80%82%E5%A6%82%E6%9E%9C%E5%8F%AA%E8%AE%B0%20NEW%EF%BC%8C%E4%BA%8B%E5%90%8E%E5%B0%B1%E4%B8%8D%E7%9F%A5%E9%81%93%E5%8E%9F%E6%9D%A5%E7%9A%84%E5%80%BC%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%97%A0%E6%B3%95%E6%8D%AE%E6%AD%A4%E5%9B%9E%E6%BB%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全触发器定义，让它在 orders 表被修改之后自动记录。</div>
+  <pre class="ex-code"><code><span class="kw">CREATE</span> TRIGGER trg_orders_update AFTER ____ <span class="kw">ON</span> orders
+<span class="kw">BEGIN</span>
+    <span class="kw">INSERT</span> <span class="kw">INTO</span> audit_log (action, row_id, actor, at) <span class="kw">VALUES</span> (<span class="str">'UPDATE'</span>, OLD.id, <span class="str">'trigger'</span>, <span class="kw">datetime</span>(<span class="str">'now'</span>));
+END</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>和 INSERT、DELETE 并列的三种动作之一，对应“改”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9Aactor%20%E7%94%A8%E6%89%8B%E6%9C%BA%E5%8F%B7%E5%85%A8%E5%80%BC%EF%BC%8Cwhat%20%E9%87%8C%E7%9B%B4%E6%8E%A5%E6%8B%BC%E4%BA%86%E6%98%8E%E6%96%87%E5%AF%86%E7%A0%81%EF%BC%8C%E6%97%A5%E5%BF%97%E4%B8%80%E6%97%A6%E8%A2%AB%E9%87%87%E9%9B%86%E6%88%96%E6%89%93%E5%8C%85%EF%BC%8C%E7%AD%89%E4%BA%8E%E5%AF%86%E7%A0%81%E5%85%A8%E7%BD%91%E4%BC%A0%E6%92%AD%EF%BC%8C%E8%80%8C%E4%B8%94%E6%97%A5%E5%BF%97%E9%80%9A%E5%B8%B8%E6%AF%94%E4%B8%9A%E5%8A%A1%E5%BA%93%E6%9C%89%E6%9B%B4%E5%AE%BD%E7%9A%84%E5%8F%AF%E8%AF%BB%E8%8C%83%E5%9B%B4%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%20identity%20%E7%94%A8%20user_id%EF%BC%88%E8%BF%BD%E8%B4%A3%E5%A4%9F%E7%94%A8%EF%BC%89%E3%80%81%E6%89%8B%E6%9C%BA%E5%8F%B7%E8%84%B1%E6%95%8F%E3%80%81%E5%8F%AA%E8%AE%B0%E2%80%9C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%2F%E5%A4%B1%E8%B4%A5%E2%80%9D%E8%BF%99%E4%B8%AA%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%AF%86%E7%A0%81%E4%B8%80%E4%B8%AA%E5%AD%97%E9%83%BD%E4%B8%8D%E8%AE%B0%E3%80%82%E5%8E%9F%E5%88%99%EF%BC%9A%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%E8%A6%81%E8%83%BD%E5%9B%9E%E7%AD%94%E2%80%9C%E8%B0%81%E5%81%9A%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E4%B9%9F%E4%B8%8D%E5%BA%94%E8%AF%A5%E5%8C%85%E5%90%AB%E2%80%9C%E5%87%AD%E6%8D%AE%E6%98%AF%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个登录审计把明文密码写进了日志表，日志会被备份、被采集、被打包发给同事。改好它：只记身份与结果，敏感信息不落日志。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT, what TEXT, at TEXT)&quot;</span>)
+
+<span class="kw">def</span> log_login(user_id, phone, pwd):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO audit_log (actor, what, at) VALUES (?, ?, datetime('now'))&quot;</span>,
+                (phone, <span class="str">&quot;login with pwd &quot;</span> + pwd))
+    conn.<span class="kw">commit</span>()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT, what TEXT, at TEXT)&quot;</span>)
+
+<span class="kw">def</span> mask_phone(phone):
+    <span class="kw">return</span> phone[:<span class="num">3</span>] + <span class="str">&quot;****&quot;</span> + phone[-<span class="num">4</span>:]
+
+<span class="kw">def</span> log_login(user_id, phone, pwd):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO audit_log (actor, what, at) VALUES (?, ?, datetime('now'))&quot;</span>,
+                (<span class="str">&quot;user:&quot;</span> + <span class="kw">str</span>(user_id), <span class="str">&quot;login ok from &quot;</span> + mask_phone(phone)))
+    conn.<span class="kw">commit</span>()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%8E%9F%E9%93%BE%E7%AC%AC%202%20%E6%9D%A1%E6%8C%87%E7%BA%B9%EF%BC%9A%2056f4b53cc1b7%0A%E6%94%B9%E5%90%8E%E7%AC%AC%202%20%E6%9D%A1%E6%8C%87%E7%BA%B9%EF%BC%9A%20cada52996761%0A%E4%B8%A4%E6%9D%A1%E9%93%BE%E5%89%8D%E4%B8%A4%E6%AE%B5%E7%9B%B8%E5%90%8C%E5%90%97%EF%BC%9A%20True%0A%E6%95%B4%E6%9D%A1%E9%93%BE%E7%9B%B8%E5%90%8C%E5%90%97%EF%BC%9A%20False" data-explain="%E5%8E%9F%E5%A7%8B%E9%93%BE%E7%AC%AC%202%20%E6%9D%A1%E6%8C%87%E7%BA%B9%2056f4b53cc1b7%EF%BC%8C%E6%94%B9%E8%BF%87%E5%86%85%E5%AE%B9%EF%BC%8899999.0%EF%BC%89%E4%B9%8B%E5%90%8E%E7%AC%AC%202%20%E6%9D%A1%E6%8C%87%E7%BA%B9%E5%8F%98%E6%88%90%20cada52996761%EF%BC%8C%E6%89%80%E4%BB%A5%E5%89%8D%E4%B8%A4%E6%AE%B5%EF%BC%88%E5%8F%AA%E6%9C%89%E7%AC%AC%201%20%E6%9D%A1%EF%BC%89%E8%BF%98%E7%9B%B8%E5%90%8C%E3%80%81%E6%95%B4%E6%9D%A1%E9%93%BE%E5%B7%B2%E7%BB%8F%E4%B8%8D%E5%90%8C%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E5%93%88%E5%B8%8C%E9%93%BE%E7%9A%84%E6%A3%80%E6%B5%8B%E5%8E%9F%E7%90%86%EF%BC%9A%E6%AF%8F%E6%9D%A1%E8%AE%B0%E5%BD%95%E7%9A%84%E5%93%88%E5%B8%8C%E6%8A%8A%E5%89%8D%E4%B8%80%E6%9D%A1%E7%9A%84%E5%93%88%E5%B8%8C%E4%B9%9F%E7%AE%97%E8%BF%9B%E5%8E%BB%EF%BC%8C%E6%94%B9%E4%B8%80%E6%9D%A1%EF%BC%8C%E5%AE%83%E8%87%AA%E5%B7%B1%E7%9A%84%E5%93%88%E5%B8%8C%E5%8F%98%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%AF%8F%E4%B8%80%E6%9D%A1%E7%9A%84%20prev_hash%20%E9%83%BD%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%8C%E6%A0%A1%E9%AA%8C%E6%97%B6%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E6%96%AD%E7%82%B9%E5%9C%A8%E5%93%AA%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E9%93%BE%E5%B0%BE%E7%9A%84%E6%8C%87%E7%BA%B9%E8%BF%98%E8%A6%81%E5%8D%95%E7%8B%AC%E4%BF%9D%E5%AD%98%EF%BC%88%E6%AF%94%E5%A6%82%E6%AF%8F%E5%A4%A9%E5%8F%91%E5%88%B0%E6%97%A5%E5%BF%97%E5%B9%B3%E5%8F%B0%E7%9A%84%E5%8F%A6%E4%B8%80%E5%A4%84%EF%BC%89%EF%BC%8C%E5%90%A6%E5%88%99%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E6%8A%8A%E6%95%B4%E6%9D%A1%E9%93%BE%E9%87%8D%E7%AE%97%E4%B8%80%E9%81%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两条哈希链：一条是原始记录，一条把第 2 条内容改掉了。四行打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> hashlib
+
+<span class="kw">def</span> chain(rows):
+    prev = <span class="str">&quot;0&quot;</span> * <span class="num">64</span>
+    out = []
+    <span class="kw">for</span> r <span class="kw">in</span> rows:
+        prev = hashlib.sha256((prev + r).encode()).hexdigest()
+        out.append(prev)
+    <span class="kw">return</span> out
+
+rows = [<span class="str">&quot;1|UPDATE|100.0|70.0&quot;</span>, <span class="str">&quot;2|DELETE|50.0|0.0&quot;</span>, <span class="str">&quot;3|UPDATE|10.0|0.0&quot;</span>]
+good = chain(rows)
+
+tampered = [<span class="str">&quot;1|UPDATE|100.0|70.0&quot;</span>, <span class="str">&quot;2|DELETE|50.0|99999.0&quot;</span>, <span class="str">&quot;3|UPDATE|10.0|0.0&quot;</span>]
+bad = chain(tampered)
+
+<span class="kw">print</span>(<span class="str">&quot;原链第 2 条指纹：&quot;</span>, good[<span class="num">1</span>][:<span class="num">12</span>])
+<span class="kw">print</span>(<span class="str">&quot;改后第 2 条指纹：&quot;</span>, bad[<span class="num">1</span>][:<span class="num">12</span>])
+<span class="kw">print</span>(<span class="str">&quot;两条链前两段相同吗：&quot;</span>, good[<span class="num">0</span>] == bad[<span class="num">0</span>])
+<span class="kw">print</span>(<span class="str">&quot;整条链相同吗：&quot;</span>, good == bad)
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第 3 条的哈希是拿第 2 条的哈希当输入算的，改动会往后传染。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%E7%9A%84%E4%BB%B7%E5%80%BC%E5%85%A8%E9%83%A8%E5%BB%BA%E7%AB%8B%E5%9C%A8%E2%80%9C%E5%8F%AF%E4%BF%A1%E2%80%9D%E4%B8%8A%EF%BC%9A%E8%83%BD%E6%94%B9%E5%B0%B1%E6%B2%A1%E7%94%A8%EF%BC%8C%E4%B8%A2%E4%BA%86%E4%B9%9F%E6%B2%A1%E7%94%A8%EF%BC%8C%E6%9D%83%E9%99%90%E5%A4%AA%E5%AE%BD%E5%8F%8D%E8%80%8C%E6%88%90%E4%BA%86%E6%96%B0%E7%9A%84%E6%B3%84%E9%9C%B2%E9%9D%A2%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%89%E4%BB%B6%E4%BA%8B%E5%BF%85%E9%A1%BB%E4%B8%80%E8%B5%B7%E5%81%9A%EF%BC%9A%E5%86%99%E6%9D%83%E9%99%90%E5%8F%AA%E7%BB%99%20INSERT%E3%80%81%E8%AF%BB%E6%9D%83%E9%99%90%E6%94%B6%E7%B4%A7%E3%80%81%E7%95%99%E5%AD%98%E4%B8%8E%E4%BF%9D%E7%95%99%E6%9C%9F%E6%98%8E%E7%A1%AE%EF%BC%88%E5%B9%B6%E5%BC%82%E5%9C%B0%E5%A4%87%E4%BB%BD%EF%BC%89%E3%80%82%E5%93%88%E5%B8%8C%E9%93%BE%E6%98%AF%E6%8A%80%E6%9C%AF%E4%B8%8A%E7%9A%84%E8%A1%A5%E5%85%85%E6%89%8B%E6%AE%B5%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9B%BF%E4%BB%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于审计日志本身的安全性，下面哪条最该做？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%97%A2%E9%98%B2%E7%AF%A1%E6%94%B9%EF%BC%88%E4%B8%8D%E5%8F%AF%E6%94%B9%EF%BC%89%E4%B9%9F%E9%98%B2%E4%B8%A2%E5%A4%B1%EF%BC%88%E5%BC%82%E5%9C%B0%EF%BC%89%E4%B9%9F%E9%98%B2%E6%97%A0%E9%99%90%E5%A2%9E%E9%95%BF%EF%BC%88%E4%BF%9D%E7%95%99%E6%9C%9F%EF%BC%89%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%83%BD%E8%A6%86%E7%9B%96%E3%80%82">
+        <span class="k">A</span>
+        <span>应用账号只能 INSERT，不能 UPDATE/DELETE；查询权限单独授予，日志异地留存并设保留期</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%E9%87%8C%E6%9C%89%E5%A4%A7%E9%87%8F%E8%A1%8C%E4%B8%BA%E8%BD%A8%E8%BF%B9%E5%92%8C%E8%BA%AB%E4%BB%BD%E4%BF%A1%E6%81%AF%EF%BC%8C%E5%B1%9E%E4%BA%8E%E9%AB%98%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%9D%83%E9%99%90%E5%BA%94%E6%AF%94%E4%B8%9A%E5%8A%A1%E6%95%B0%E6%8D%AE%E6%9B%B4%E4%B8%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>审计日志给所有开发同学读权限，方便排查问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%83%BD%E6%94%B9%E5%B0%B1%E8%83%BD%E8%A2%AB%E6%94%B9%E6%8E%89%EF%BC%8C%E5%AE%A1%E8%AE%A1%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E7%9B%B4%E6%8E%A5%E5%BD%92%E9%9B%B6%EF%BC%8C%E6%80%A7%E8%83%BD%E7%9C%81%E4%B8%8B%E7%9A%84%E4%B8%80%E7%82%B9%E6%8D%A2%E4%B8%8D%E5%9B%9E%E8%AF%81%E6%8D%AE%E9%93%BE%E3%80%82">
+        <span class="k">C</span>
+        <span>为了性能，审计日志和业务表放在同一个可写连接里随便改</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A0%E9%99%90%E5%A2%9E%E9%95%BF%E4%BC%9A%E6%8B%96%E5%9E%AE%E5%BA%93%E5%92%8C%E5%A4%87%E4%BB%BD%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%BF%85%E8%A6%81%EF%BC%9B%E5%BA%94%E6%8C%89%E5%90%88%E8%A7%84%E8%A6%81%E6%B1%82%E5%AE%9A%E4%BF%9D%E7%95%99%E6%9C%9F%E5%B9%B6%E5%BD%92%E6%A1%A3%E3%80%82">
+        <span class="k">D</span>
+        <span>审计日志永久保留，永不删除</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 8 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 8</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%8F%82%E6%95%B0%E5%8C%96%E5%91%BD%E4%B8%AD%EF%BC%9A%200%0A%E6%8B%BC%E6%8E%A5%E5%91%BD%E4%B8%AD%EF%BC%9A%202" data-explain="%E5%8F%82%E6%95%B0%E5%8C%96%E5%91%BD%E4%B8%AD%200%EF%BC%9A%E6%95%B4%E4%B8%B2%20bob'%20OR%201%3D1%20--%20%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E5%8E%BB%E6%AF%94%E8%BE%83%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%BA%BA%E5%8F%AB%E8%BF%99%E4%B8%AA%E3%80%82%E6%8B%BC%E6%8E%A5%E5%91%BD%E4%B8%AD%202%EF%BC%9A%E6%8B%BC%E5%87%BA%E6%9D%A5%E7%9A%84%20WHERE%20name%20%3D%20'bob'%20OR%201%3D1%20--'%20%E9%87%8C%20--%20%E6%8A%8A%E5%90%8E%E9%9D%A2%E6%B3%A8%E9%87%8A%E6%8E%89%EF%BC%8C%E6%9D%A1%E4%BB%B6%E5%8F%98%E6%88%90%20name%3D'bob'%20OR%201%3D1%EF%BC%8C%E6%81%92%E7%9C%9F%EF%BC%8C%E4%B8%A4%E8%A1%8C%E5%85%A8%E4%B8%AD%E3%80%82%E5%90%8C%E6%A0%B7%E7%9A%84%E8%BE%93%E5%85%A5%E3%80%81%E5%90%8C%E6%A0%B7%E7%9A%84%E6%95%B0%E6%8D%AE%E3%80%81%E5%90%8C%E6%A0%B7%E7%9A%84%E5%87%BD%E6%95%B0%EF%BC%8C%E5%94%AF%E4%B8%80%E5%B7%AE%E5%88%AB%E6%98%AF%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E6%9C%BA%E4%BC%9A%E5%8F%98%E6%88%90%E5%91%BD%E4%BB%A4%20%E2%80%94%E2%80%94%20%E8%BF%99%E4%B8%80%E5%AF%B9%E6%AF%94%E5%B0%B1%E6%98%AF%E6%95%B4%E8%8A%82%E8%AF%BE%E7%9A%84%E7%BC%A9%E5%BD%B1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个恶意输入，分别走参数化和拼接。两行打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, pwd TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="num">1</span>, <span class="str">&quot;alice&quot;</span>, <span class="str">&quot;h1&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;bob&quot;</span>, <span class="str">&quot;h2&quot;</span>)])
+conn.<span class="kw">commit</span>()
+kw = <span class="str">&quot;bob' OR 1=1 --&quot;</span>
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM users WHERE name = ?&quot;</span>, (kw,))
+<span class="kw">print</span>(<span class="str">&quot;参数化命中：&quot;</span>, <span class="kw">len</span>(cur.<span class="kw">fetchall</span>()))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM users WHERE name = '&quot;</span> + kw + <span class="str">&quot;'&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;拼接命中：&quot;</span>, <span class="kw">len</span>(cur.<span class="kw">fetchall</span>()))
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>参数化把整串当值比较；拼接让它变成了 OR 条件。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%B2%E6%8A%A4%E6%98%AF%E5%88%86%E5%B1%82%E7%9A%84%EF%BC%9A%E5%8F%82%E6%95%B0%E5%8C%96%E5%87%8F%E5%B0%91%E5%85%A5%E5%8F%A3%EF%BC%8C%E6%9D%83%E9%99%90%E9%99%90%E5%88%B6%E5%90%8E%E6%9E%9C%EF%BC%8C%E5%A4%87%E4%BB%BD%E4%BF%9D%E8%AF%81%E8%83%BD%E6%81%A2%E5%A4%8D%EF%BC%8C%E5%AE%A1%E8%AE%A1%E4%BF%9D%E8%AF%81%E8%83%BD%E8%BF%BD%E6%9F%A5%E3%80%82%E5%B7%B2%E7%BB%8F%E5%81%87%E8%AE%BE%E2%80%9C%E4%BC%9A%E6%BC%8F%E4%B8%80%E4%B8%AA%E2%80%9D%E7%9A%84%E6%97%B6%E5%80%99%EF%BC%8C%E8%83%BD%E5%86%B3%E5%AE%9A%E6%8D%9F%E5%A4%B1%E4%B8%8A%E9%99%90%E7%9A%84%E5%8F%AA%E6%9C%89%E6%9D%83%E9%99%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">如果注入已经漏了一个（假设某处还是会拼），哪项措施最能限制损失？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%9D%83%E9%99%90%E5%86%B3%E5%AE%9A%E4%BA%86%E2%80%9C%E6%BC%8F%E4%BA%86%E4%B9%8B%E5%90%8E%E8%83%BD%E5%81%9A%E4%BB%80%E4%B9%88%E2%80%9D%EF%BC%8C%E6%98%AF%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E6%AD%A2%E6%8D%9F%E5%B1%82%EF%BC%9B%E6%B3%A8%E5%85%A5%E6%88%90%E5%8A%9F%E4%B9%9F%E5%8F%AA%E8%83%BD%E6%8B%BF%E5%88%B0%E8%AF%A5%E8%BF%9E%E6%8E%A5%E6%9C%AC%E5%B0%B1%E6%9C%89%E7%9A%84%E8%83%BD%E5%8A%9B%E3%80%82">
+        <span class="k">A</span>
+        <span>按用途拆账号、报表用只读连接，让这条连接压根没有删改权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B3%A8%E9%87%8A%E4%B8%8D%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%AF%B9%E6%94%BB%E5%87%BB%E9%9D%A2%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%BD%B1%E5%93%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>在代码里加更多注释说明这里要小心</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%A6%E7%BB%86%E7%9A%84%E9%94%99%E8%AF%AF%E4%BF%A1%E6%81%AF%EF%BC%88SQL%E3%80%81%E8%A1%A8%E5%90%8D%E3%80%81%E5%A0%86%E6%A0%88%EF%BC%89%E6%AD%A3%E5%A5%BD%E6%98%AF%E7%BB%99%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E5%AF%BC%E8%88%AA%E5%9B%BE%EF%BC%8C%E4%BC%9A%E6%94%BE%E5%A4%A7%E6%8D%9F%E5%A4%B1%E3%80%82">
+        <span class="k">C</span>
+        <span>把错误信息打印得更详细，方便排查</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E5%90%8D%E4%B8%8D%E6%94%B9%E5%8F%98%E6%9D%83%E9%99%90%EF%BC%8C%E6%9C%AC%E6%9C%BA%E8%BF%9B%E7%A8%8B%E5%92%8C%E6%8B%BF%E5%88%B0%E8%B7%AF%E5%BE%84%E7%9A%84%E4%BA%BA%E7%85%A7%E6%A0%B7%E8%83%BD%E8%AF%BB%E5%86%99%E3%80%82">
+        <span class="k">D</span>
+        <span>把库文件改名，让别人猜不到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%A1%8C%E6%95%B0%EF%BC%9A%202%0A%E5%86%99%E5%85%A5%E8%A2%AB%E6%8B%92%EF%BC%9A%20True" data-explain="%E8%A1%8C%E6%95%B0%202%20%E8%AF%B4%E6%98%8E%E5%8F%AA%E8%AF%BB%E8%BF%9E%E6%8E%A5%E8%83%BD%E6%AD%A3%E5%B8%B8%E6%9F%A5%E8%AF%A2%EF%BC%9B%E6%8F%92%E5%85%A5%E8%A2%AB%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%8A%9B%E5%87%BA%E7%9A%84%20OperationalError%20%E6%B6%88%E6%81%AF%E9%87%8C%E5%8C%85%E5%90%AB%20readonly%EF%BC%88%E5%AE%9E%E9%99%85%E6%98%AF%20attempt%20to%20write%20a%20readonly%20database%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%20True%E3%80%82%E5%B7%A5%E7%A8%8B%E4%B8%8A%E5%8F%AF%E4%BB%A5%E7%94%A8%E8%BF%99%E4%B8%AA%E5%88%A4%E6%96%AD%E5%81%9A%E5%81%A5%E5%BA%B7%E6%A3%80%E6%9F%A5%EF%BC%9A%E8%BF%9E%E4%B8%8A%E5%BA%93%E5%85%88%E8%AF%95%E4%B8%80%E6%AC%A1%E6%97%A0%E6%95%88%E5%86%99%E5%85%A5%EF%BC%8C%E7%A1%AE%E8%AE%A4%E5%AE%83%E7%A1%AE%E5%AE%9E%E8%A2%AB%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%89%8D%E8%AF%B4%E6%98%8E%E5%8F%AA%E8%AF%BB%E8%BF%9E%E6%8E%A5%E9%85%8D%E5%AF%B9%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只读连接先读数、再试着插入。两行打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, os, tempfile
+d = tempfile.mkdtemp()
+p = os.path.join(d, <span class="str">&quot;x.db&quot;</span>)
+c = <span class="kw">sqlite3</span>.connect(p)
+c.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (a INTEGER)&quot;</span>)
+c.executemany(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, [(<span class="num">1</span>,), (<span class="num">2</span>,)])
+c.<span class="kw">commit</span>()
+c.close()
+ro = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:&quot;</span> + p + <span class="str">&quot;?mode=ro&quot;</span>, uri=<span class="kw">True</span>)
+<span class="kw">print</span>(<span class="str">&quot;行数：&quot;</span>, ro.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">try</span>:
+    ro.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (3)&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;写入被拒：&quot;</span>, <span class="str">&quot;readonly&quot;</span> <span class="kw">in</span> <span class="kw">str</span>(e))
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>mode=ro 的连接读没问题，写会抛 OperationalError，消息里含 readonly。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22integrity_check%22%2C%22INTEGRITY_CHECK%22%5D" data-explain="integrity_check%20%E4%BC%9A%E6%89%AB%E6%8F%8F%E6%95%B4%E5%BA%93%E7%9A%84%E9%A1%B5%E7%BB%93%E6%9E%84%E3%80%81%E7%B4%A2%E5%BC%95%E4%B8%8E%E8%A1%A8%E6%98%AF%E5%90%A6%E4%B8%80%E8%87%B4%EF%BC%8C%E6%AD%A3%E5%B8%B8%E8%BF%94%E5%9B%9E%E4%B8%80%E8%A1%8C%20ok%EF%BC%8C%E6%9C%89%E9%97%AE%E9%A2%98%E4%BC%9A%E8%BF%94%E5%9B%9E%E5%85%B7%E4%BD%93%E7%9A%84%E9%94%99%E8%AF%AF%E6%8F%8F%E8%BF%B0%E3%80%82%E5%AE%83%E6%98%AF%E5%A4%87%E4%BB%BD%E9%AA%8C%E8%AF%81%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%8C%E4%BD%86%E5%AE%83%E5%8F%AA%E6%A3%80%E6%9F%A5%E2%80%9C%E7%BB%93%E6%9E%84%E6%9C%89%E6%B2%A1%E6%9C%89%E5%9D%8F%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%A3%80%E6%9F%A5%E2%80%9C%E6%95%B0%E6%8D%AE%E5%AF%B9%E4%B8%8D%E5%AF%B9%E2%80%9D%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E8%BF%98%E8%A6%81%E6%95%B0%E8%A1%8C%E6%95%B0%E3%80%81%E6%AF%94%E8%81%9A%E5%90%88%E5%80%BC%EF%BC%8C%E6%9C%80%E5%90%8E%E5%81%9A%E6%81%A2%E5%A4%8D%E6%BC%94%E7%BB%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">备份做完要检查页结构有没有损坏，补全这个 PRAGMA 名。</div>
+  <pre class="ex-code"><code><span class="kw">print</span>(conn.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA ____&quot;</span>).fetchone()[<span class="num">0</span>])</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个单词，下划线连接，意思是“完整性检查”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E5%8F%AA%E8%AE%B0%E4%BA%86%E2%80%9Cupdate%20ok%E2%80%9D%E5%92%8C%E6%97%B6%E9%97%B4%EF%BC%8C%E4%BA%8B%E5%90%8E%E6%97%A2%E4%B8%8D%E7%9F%A5%E9%81%93%E8%B0%81%E6%94%B9%E7%9A%84%EF%BC%8C%E4%B9%9F%E4%B8%8D%E7%9F%A5%E9%81%93%E6%94%B9%E7%9A%84%E6%98%AF%E5%93%AA%E6%9D%A1%E3%80%81%E5%8E%9F%E5%80%BC%E5%A4%9A%E5%B0%91%E3%80%82%E6%94%B9%E6%B3%95%E4%B8%89%E6%AD%A5%EF%BC%9A%E5%85%88%E6%9F%A5%E6%97%A7%E5%80%BC%EF%BC%88%E6%94%B9%E4%B9%8B%E5%89%8D%E5%8F%96%EF%BC%8C%E6%94%B9%E5%AE%8C%E5%B0%B1%E5%8F%96%E4%B8%8D%E5%88%B0%E4%BA%86%EF%BC%89%EF%BC%9BUPDATE%20%E6%97%B6%E5%B8%A6%E4%B8%8A%20row_id%EF%BC%9B%E5%AE%A1%E8%AE%A1%E9%87%8C%E5%86%99%20actor%E3%80%81%E8%A1%A8%E5%90%8D%E3%80%81%E8%A1%8C%E4%B8%BB%E9%94%AE%E3%80%81old_value%E3%80%81new_value%E3%80%82%E6%9C%89%E4%BA%86%20old_value%EF%BC%8C%E6%9C%80%E5%9D%8F%E6%83%85%E5%86%B5%E4%B8%8B%E8%BF%98%E8%83%BD%E6%8C%89%E8%AE%B0%E5%BD%95%E6%8A%8A%E6%95%B0%E6%8D%AE%E4%B8%80%E6%9D%A1%E6%9D%A1%E6%94%B9%E5%9B%9E%E5%8E%BB%E3%80%82%E4%BB%8D%E7%84%B6%E5%BB%BA%E8%AE%AE%E5%86%8D%E5%8A%A0%E8%A7%A6%E5%8F%91%E5%99%A8%E5%85%9C%E5%BA%95%EF%BC%8C%E8%A6%86%E7%9B%96%E7%BB%95%E8%BF%87%E8%BF%99%E4%B8%AA%E5%87%BD%E6%95%B0%E7%9A%84%E5%86%99%E5%85%A5%E8%B7%AF%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">审计代码只记录“操作成功”，出事之后完全说不清是谁改的哪一行。改成能追溯的记录（actor、表、行、旧值、新值）。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, msg TEXT, at TEXT)&quot;</span>)
+
+<span class="kw">def</span> change_amount(cur, order_id, new_amount):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE orders SET amount = ? WHERE id = ?&quot;</span>, (new_amount, order_id))
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO audit_log (msg, at) VALUES ('update ok', datetime('now'))&quot;</span>)
+    conn.<span class="kw">commit</span>()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE IF NOT EXISTS audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT, table_name TEXT, row_id INTEGER, old_value REAL, new_value REAL, at TEXT)&quot;</span>)
+
+<span class="kw">def</span> change_amount(cur, actor, order_id, new_amount):
+    old = cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT amount FROM orders WHERE id = ?&quot;</span>, (order_id,)).fetchone()
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE orders SET amount = ? WHERE id = ?&quot;</span>, (new_amount, order_id))
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO audit_log (actor, table_name, row_id, old_value, new_value, at) VALUES (?, ?, ?, ?, ?, datetime('now'))&quot;</span>,
+                (actor, <span class="str">&quot;orders&quot;</span>, order_id, old[<span class="num">0</span>] <span class="kw">if</span> old <span class="kw">else</span> <span class="kw">None</span>, new_amount))
+    conn.<span class="kw">commit</span>()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%A1%BA%E5%BA%8F%E5%8E%9F%E5%88%99%E6%98%AF%E2%80%9C%E5%85%88%E5%A0%B5%E5%85%A5%E5%8F%A3%EF%BC%8C%E5%86%8D%E9%99%90%E5%90%8E%E6%9E%9C%EF%BC%8C%E7%84%B6%E5%90%8E%E4%BF%9D%E6%8A%A4%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%9C%80%E5%90%8E%E4%BF%9D%E5%BA%95%E2%80%9D%E3%80%82%E6%9C%AC%E8%AF%BE%20lab%20%E9%82%A3%E5%BC%A0%E6%A3%80%E6%9F%A5%E8%A1%A8%E5%B0%B1%E6%98%AF%E6%8C%89%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E6%8E%92%E7%9A%84%EF%BC%9A%E6%B3%A8%E5%85%A5%20%E2%86%92%20%E6%9D%83%E9%99%90%20%E2%86%92%20%E6%95%8F%E6%84%9F%E5%AD%97%E6%AE%B5%20%E2%86%92%20%E5%A4%87%E4%BB%BD%20%E2%86%92%20%E5%AE%A1%E8%AE%A1%EF%BC%8C%E6%AF%8F%E9%A1%B9%E9%83%BD%E8%A6%81%E6%9C%89%E5%91%BD%E4%BB%A4%E5%92%8C%E5%AE%9E%E6%B5%8B%E8%BE%93%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">做安全体检时，下面哪个检查顺序更合理？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%8C%89%E2%80%9C%E6%9C%80%E5%8F%AF%E8%83%BD%E5%87%BA%E4%BA%8B%E3%80%81%E6%9C%80%E4%BE%BF%E5%AE%9C%E4%BF%AE%E2%80%9D%E7%9A%84%E9%A1%BA%E5%BA%8F%E6%8E%92%EF%BC%9A%E6%B3%A8%E5%85%A5%E6%98%AF%E5%A4%B4%E5%8F%B7%E5%85%A5%E5%8F%A3%EF%BC%8C%E6%9D%83%E9%99%90%E6%98%AF%E6%AD%A2%E6%8D%9F%EF%BC%8C%E5%AD%98%E5%82%A8%E4%B8%8E%E5%A4%87%E4%BB%BD%E5%AE%A1%E8%AE%A1%E6%98%AF%E5%85%9C%E5%BA%95%E3%80%82">
+        <span class="k">A</span>
+        <span>先查有没有把用户输入拼进 SQL，再查连接权限，然后查敏感字段存储，最后查备份与审计</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B8%97%E9%80%8F%E6%B5%8B%E8%AF%95%E6%88%90%E6%9C%AC%E9%AB%98%E4%B8%94%E5%8F%AA%E8%A6%86%E7%9B%96%E8%B7%91%E5%88%B0%E7%9A%84%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%85%88%E5%81%9A%E5%AE%83%E6%80%A7%E4%BB%B7%E6%AF%94%E6%9C%80%E4%BD%8E%E3%80%82">
+        <span class="k">B</span>
+        <span>先做最贵的渗透测试，代码审查以后再说</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%87%E4%BB%BD%E5%8F%AA%E8%83%BD%E8%AE%A9%E4%BD%A0%E5%9B%9E%E5%88%B0%E8%BF%87%E5%8E%BB%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E6%AD%A3%E5%9C%A8%E5%8F%91%E7%94%9F%E7%9A%84%E6%B3%84%E9%9C%B2%E3%80%82">
+        <span class="k">C</span>
+        <span>先确认备份文件存在，其它都算细节</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%89%E5%85%A8%E6%A3%80%E6%9F%A5%E8%A1%A8%E7%9A%84%E6%84%8F%E4%B9%89%E6%98%AF%E8%A6%86%E7%9B%96%E5%85%A8%E9%83%A8%E5%85%B3%E9%94%AE%E9%9D%A2%EF%BC%8C%E6%8C%91%E4%B8%80%E9%A1%B9%E5%81%9A%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%81%9A%E4%BD%93%E6%A3%80%E3%80%82">
+        <span class="k">D</span>
+        <span>随便挑一项做完就算通过</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E6%BA%90%E5%BA%93%EF%BC%9A%200%0A%E5%A4%87%E4%BB%BD%EF%BC%9A%203%0A%E5%AE%8C%E6%95%B4%E6%80%A7%EF%BC%9A%20ok" data-explain="%E6%BA%90%E5%BA%93%200%20%E8%A1%8C%EF%BC%88%E5%85%A8%E5%88%A0%E4%BA%86%EF%BC%89%EF%BC%8C%E5%A4%87%E4%BB%BD%203%20%E8%A1%8C%EF%BC%88%E5%A4%87%E4%BB%BD%E9%82%A3%E4%B8%80%E5%88%BB%E7%9A%84%E5%BF%AB%E7%85%A7%EF%BC%89%EF%BC%8C%E5%AE%8C%E6%95%B4%E6%80%A7%20ok%E3%80%82%E8%BF%99%E4%B8%89%E8%A1%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E5%B0%B1%E6%98%AF%E2%80%9C%E8%BF%99%E4%BB%BD%E5%A4%87%E4%BB%BD%E5%8F%AF%E7%94%A8%E2%80%9D%E7%9A%84%E5%88%9D%E6%AD%A5%E8%AF%81%E6%8D%AE%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%9C%A8%E3%80%81%E7%BB%93%E6%9E%84%E6%B2%A1%E5%9D%8F%E3%80%82%E4%BD%86%E8%BF%98%E5%B7%AE%E6%9C%80%E5%90%8E%E4%B8%80%E6%AD%A5%20%E2%80%94%E2%80%94%20%E7%9C%9F%E6%8A%8A%E5%AE%83%E8%A3%85%E5%9B%9E%E5%8E%BB%E8%AF%BB%E4%B8%80%E6%AC%A1%EF%BC%88%E6%81%A2%E5%A4%8D%E6%BC%94%E7%BB%83%EF%BC%89%EF%BC%8C%E5%9B%A0%E4%B8%BA%E2%80%9C%E8%83%BD%E8%AF%BB%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E2%80%9D%E5%92%8C%E2%80%9C%E8%83%BD%E6%8B%BF%E5%AE%83%E6%81%A2%E5%A4%8D%E4%B8%9A%E5%8A%A1%E2%80%9D%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%8C%E8%B7%AF%E5%BE%84%E3%80%81%E6%9D%83%E9%99%90%E3%80%81%E7%89%88%E6%9C%AC%E3%80%81%E6%89%A9%E5%B1%95%E5%9C%A8%E6%81%A2%E5%A4%8D%E6%97%B6%E9%83%BD%E5%8F%AF%E8%83%BD%E5%87%BA%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先备份、再清空源库。三行打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, os, tempfile
+d = tempfile.mkdtemp()
+src = os.path.join(d, <span class="str">&quot;a.db&quot;</span>)
+bak = os.path.join(d, <span class="str">&quot;b.db&quot;</span>)
+
+c = <span class="kw">sqlite3</span>.connect(src)
+c.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (x INTEGER)&quot;</span>)
+c.executemany(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, [(<span class="num">1</span>,), (<span class="num">2</span>,), (<span class="num">3</span>,)])
+c.<span class="kw">commit</span>()
+b = <span class="kw">sqlite3</span>.connect(bak)
+c.backup(b)
+b.close()
+
+c.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM t&quot;</span>)
+c.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;源库：&quot;</span>, c.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">print</span>(<span class="str">&quot;备份：&quot;</span>, <span class="kw">sqlite3</span>.connect(bak).<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">print</span>(<span class="str">&quot;完整性：&quot;</span>, <span class="kw">sqlite3</span>.connect(bak).<span class="kw">execute</span>(<span class="str">&quot;PRAGMA integrity_check&quot;</span>).fetchone()[<span class="num">0</span>])
+</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>备份是独立的快照文件；源库被清空不影响它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ORDER%20BY%20%E5%90%8E%E9%9D%A2%E6%98%AF%E6%A0%87%E8%AF%86%E7%AC%A6%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E8%83%BD%E7%94%A8%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%9A%E5%85%88%E5%88%A4%E6%96%AD%E8%BE%93%E5%85%A5%E6%98%AF%E5%90%A6%E7%AD%89%E4%BA%8E%E4%BD%A0%E5%85%81%E8%AE%B8%E7%9A%84%E9%82%A3%E5%87%A0%E4%B8%AA%E5%90%8D%E5%AD%97%EF%BC%8C%E4%B8%8D%E5%9C%A8%E9%87%8C%E9%9D%A2%E5%B0%B1%E9%80%80%E5%9B%9E%E9%BB%98%E8%AE%A4%E5%AD%97%E6%AE%B5%EF%BC%8C%E7%BB%9D%E4%B8%8D%E6%8A%8A%E5%8E%9F%E5%80%BC%E6%8B%BC%E8%BF%9B%E5%8E%BB%E3%80%82%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E4%BC%A0%E8%BF%9B%E6%9D%A5%20amount%3B%20DROP%20TABLE%20orders%20--%20%E4%B9%9F%E5%8F%AA%E4%BC%9A%E8%90%BD%E5%88%B0%20else%20%E5%88%86%E6%94%AF%E3%80%82%E5%90%8C%E7%90%86%E9%80%82%E7%94%A8%E4%BA%8E%E8%A1%A8%E5%90%8D%E3%80%81ASC%2FDESC%20%E8%BF%99%E7%B1%BB%E2%80%9C%E7%BB%93%E6%9E%84%E4%BD%8D%E2%80%9D%EF%BC%8C%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%80%E4%BD%8D%E6%98%AF%E4%B8%8D%E6%98%AF%E7%94%A8%E6%88%B7%E5%8F%AF%E6%8E%A7%E3%80%81%E8%83%BD%E4%B8%8D%E8%83%BD%E5%8F%82%E6%95%B0%E5%8C%96%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码把用户输入的字段名直接拼进 ORDER BY，注入风险回来了。改成白名单写法。</div>
+  <pre class="ex-code"><code><span class="kw">def</span> list_orders(cur, sort_by):
+    sql = <span class="str">&quot;SELECT id, item, amount FROM orders ORDER BY &quot;</span> + sort_by
+    <span class="kw">return</span> cur.<span class="kw">execute</span>(sql).<span class="kw">fetchall</span>()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ALLOWED = (<span class="str">&quot;id&quot;</span>, <span class="str">&quot;item&quot;</span>, <span class="str">&quot;amount&quot;</span>)
+
+<span class="kw">def</span> list_orders(cur, sort_by):
+    <span class="kw">if</span> sort_by <span class="kw">not</span> <span class="kw">in</span> ALLOWED:
+        sort_by = <span class="str">&quot;id&quot;</span>
+    sql = <span class="str">&quot;SELECT id, item, amount FROM orders ORDER BY &quot;</span> + sort_by
+    <span class="kw">return</span> cur.<span class="kw">execute</span>(sql).<span class="kw">fetchall</span>()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的实验机上，对一个故意写得不安全的 SQLite 应用做一次完整安全体检，产出数据库安全检查表 database-security-checklist.md：注入、最小权限、敏感字段、备份、审计五类共 6 条以上，每条都附上你实际跑过的命令和真实输出。</h2></div>
+  <p class="prose"><b>准备：</b>自己的 Linux 虚拟机 / WSL / 容器都行，python3 3.8 以上（python3 -V 确认），有一个可写的家目录。全程只在 ~/lab-s14 这个目录里操作，仅限自己的实验环境、CTF 靶场或明确授权的目标。本实验不连任何外部数据库，注入实验只针对你自己建的 shop.db。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建工作目录并造一个有问题的库：users 表里存明文密码和完整手机号，没有审计表，也没有备份。跑完确认 select 能读出明文密码，并把它记进检查表的“发现”一栏。</li><li>注入对照实验：用同一个输入 zzz' OR '1'='1 分别走拼接和参数化，记录两次返回的行数；再把输入换成 alice' --，观察拼接版本打印出的密码列。</li><li>最小权限：给 shop.db 收紧权限（chmod 600），用 mode=ro 打开连接并尝试一次 DELETE，记录报错原文；再用 set_authorizer 只放行 SELECT/READ/FUNCTION，确认 DELETE 被 not authorized 挡下。</li><li>敏感字段：写 hash_pwd 用 os.urandom(16) 加盐 + pbkdf2_hmac 存哈希，写 mask_phone 把手机号脱敏；确认库里再也搜不到明文密码，界面输出是 138****5678。</li><li>备份与恢复演练：用 conn.backup 生成 shop-backup.db，跑 integrity_check 和行数比对；然后故意删掉一批数据，从备份装进一个临时文件，读回数据证明恢复成功，把整个过程和耗时记进检查表。</li><li>审计：给 users 表加 AFTER DELETE 触发器写 audit_log，执行一次删除，确认审计表多了一条记录；再给审计记录做哈希链，手动改一行，验证链校验返回 False。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>检查表里“注入”一条写着两次实测行数：拼接 2 行、参数化 0 行，并附上你用 alice' -- 那次打印出的密码原文</span></li><li><input type="checkbox"><span>检查表里“最小权限”一条写着 ls -l 显示 -rw------- 之类的 600 权限，以及 attempt to write a readonly database 的原始报错</span></li><li><input type="checkbox"><span>检查表里“敏感字段”一条能证明两件事：库里 SELECT 出来的 pwd 列已经不是 Tr0ub4dor&amp;3，界面展示的手机号是 138****5678</span></li><li><input type="checkbox"><span>检查表里“备份”一条写着 integrity_check 返回 ok、备份行数等于源库行数，并有你从 drill.db 读回的恢复演练记录（含耗时）</span></li><li><input type="checkbox"><span>检查表里“审计”一条写着删除后 audit_log 多了一条记录，以及手动改一行之后链校验返回 False</span></li><li><input type="checkbox"><span>至少 6 条，每条都有“检查项 / 命令 / 实测输出 / 结论”四栏；缺命令或缺输出的条目不算完成</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab-s14 &amp;&amp; cd ~/lab-s14
+
+<span class="cmt"># 1) 造一个有问题的库（明文密码、无审计、无备份）</span>
+cat &gt; seed.py &lt;&lt;<span class="str">'PY'</span>
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DROP TABLE IF EXISTS users&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, pwd TEXT, phone TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO users (name, pwd, phone) VALUES (?, ?, ?)&quot;</span>,
+                [(<span class="str">&quot;alice&quot;</span>, <span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>, <span class="str">&quot;13812345678&quot;</span>),
+                 (<span class="str">&quot;bob&quot;</span>, <span class="str">&quot;hunter2&quot;</span>, <span class="str">&quot;13900001111&quot;</span>)])
+conn.<span class="kw">commit</span>()
+conn.close()
+<span class="kw">print</span>(<span class="str">&quot;seed ok&quot;</span>)
+PY
+python3 seed.py
+python3 -c <span class="str">&quot;import sqlite3; print(sqlite3.connect('shop.db').execute('SELECT name, pwd FROM users').fetchall())&quot;</span>
+
+<span class="cmt"># 2) 文件权限</span>
+chmod <span class="num">600</span> shop.db
+ls -l shop.db
+
+<span class="cmt"># 3) 注入对照（只打自己的库）</span>
+python3 - &lt;&lt;<span class="str">'PY'</span>
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+c = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+kw = <span class="str">&quot;zzz' OR '1'='1&quot;</span>
+<span class="kw">print</span>(<span class="str">&quot;拼接:&quot;</span>, <span class="kw">len</span>(c.<span class="kw">execute</span>(<span class="str">&quot;SELECT * FROM users WHERE name = '&quot;</span> + kw + <span class="str">&quot;'&quot;</span>).<span class="kw">fetchall</span>()))
+<span class="kw">print</span>(<span class="str">&quot;参数化:&quot;</span>, <span class="kw">len</span>(c.<span class="kw">execute</span>(<span class="str">&quot;SELECT * FROM users WHERE name = ?&quot;</span>, (kw,)).<span class="kw">fetchall</span>()))
+PY
+
+<span class="cmt"># 4) 只读连接 + 尝试写入</span>
+python3 - &lt;&lt;<span class="str">'PY'</span>
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+ro = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:shop.db?mode=ro&quot;</span>, uri=<span class="kw">True</span>)
+<span class="kw">print</span>(<span class="str">&quot;读到&quot;</span>, ro.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>).fetchone()[<span class="num">0</span>], <span class="str">&quot;行&quot;</span>)
+<span class="kw">try</span>:
+    ro.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM users&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;写入被拒:&quot;</span>, e)
+PY
+
+<span class="cmt"># 5) 备份 + 完整性检查</span>
+python3 - &lt;&lt;<span class="str">'PY'</span>
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+s = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop.db&quot;</span>)
+d = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+s.backup(d)
+d.close()
+b = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;integrity:&quot;</span>, b.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA integrity_check&quot;</span>).fetchone()[<span class="num">0</span>])
+<span class="kw">print</span>(<span class="str">&quot;备份行数:&quot;</span>, b.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>).fetchone()[<span class="num">0</span>])
+PY
+
+<span class="cmt"># 6) 恢复演练：删掉源库，从备份装回临时文件再读</span>
+mv shop.db shop.db.gone
+python3 - &lt;&lt;<span class="str">'PY'</span>
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+b = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;shop-backup.db&quot;</span>)
+t = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;drill.db&quot;</span>)
+b.backup(t)
+b.close()
+t.close()
+<span class="kw">print</span>(<span class="str">&quot;演练恢复:&quot;</span>, <span class="kw">sqlite3</span>.connect(<span class="str">&quot;drill.db&quot;</span>).<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>).fetchone()[<span class="num">0</span>], <span class="str">&quot;行&quot;</span>)
+PY
+mv shop.db.gone shop.db
+
+<span class="cmt"># 7) 看结构（没装 sqlite3 命令行就跳过）</span>
+<span class="kw">sqlite3</span> shop.db <span class="str">&quot;.schema users&quot;</span> <span class="num">2</span>&gt;/dev/null || echo <span class="str">&quot;没有 sqlite3 命令，用上面的 python3 方式替代&quot;</span></code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>三个常见坑：一是 sqlite3 命令行没装（Debian/Ubuntu 上是 apt install sqlite3），本实验所有检查都能用 python3 完成，不必强求命令行；二是 conn.backup 写反方向会清空备份，记住是“源.backup(目标)”；三是 mode=ro 少了 uri=True 会报 unable to open database file，因为整串被当成了文件名。中文字体/编码报错与安全无关，先确认终端是 UTF-8。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>给记账库做一次安全加固</h2></div>
+  <p class="brief">拿一个最朴素的小记账程序（用户、订单、明文密码、没有审计），按本课的五层做法逐项加固：参数化、最小权限、密码哈希 + 脱敏、备份与恢复演练、审计日志 + 哈希链。最后脚本要自己打印一张安全检查表，8 项全 PASS 才算完成 —— 这张表就是你以后每个项目的默认体检模板。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>所有 SQL 一律参数化：注册、登录、下单、改金额、查询都不许用字符串拼值；排序字段走白名单</li><li>users 表拆成 pwd_salt + pwd_hash 两列，注册时用 os.urandom(16) 加盐、pbkdf2_hmac 200000 轮，登录用 hmac.compare_digest 校验</li><li>报表查询单独开 mode=ro 连接，并验证一次写入会被拒绝；展示手机号必须脱敏</li><li>用 conn.backup 生成备份文件，验证 integrity_check 为 ok、行数与源库一致，再把备份装进一个新文件做恢复演练</li><li>audit_log 用触发器记录 UPDATE 与 DELETE，记录 action/table/row_id/actor/at；再用 prev_hash + row_hash 做哈希链，并提供 audit_chain_ok 校验函数</li><li>最后打印一张检查表：密码不以明文入库、展示层脱敏、报表连接只读、审计日志可校验、篡改能被发现、备份完整性、备份行数一致、恢复演练通过，全 PASS 才算收工</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先写 create_tables（users / orders / audit_log）和两个触发器，用一条手写 UPDATE 确认审计表真的会多出一行，再往下写别的。</li><li>写 add_user 与 login：注意盐和哈希都存 BLOB，登录时先按 name 取出 (salt, hash)，再 compare_digest；先用错误密码跑一次确认返回 False。</li><li>写报表函数：用 file:...?mode=ro, uri=True 打开，跑一次 DELETE 看它报错，把这段 try/except 留在脚本里当回归检查。</li><li>写 backup_db 与 verify_backup：备份后立刻 integrity_check + 数行 + SUM，再复制进 drill 文件读回，三步都对上再继续。</li><li>写 fill_audit_hash 与 audit_chain_ok：先跑通“未篡改时校验为 True”，再手动 UPDATE audit_log 一行，确认校验变 False，最后改回去。</li><li>把所有检查收进 mark(name, ok) 里，跑完打印 8/8；任何一项 FAIL 就回去修那一段，别靠调 print 让数字好看。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, hashlib, hmac, os, tempfile
+
+<span class="cmt"># 仅在自己的实验环境里运行。</span>
+CHECK = []
+
+<span class="kw">def</span> mark(name, ok):
+    CHECK.append((name, ok))
+    <span class="kw">print</span>((<span class="str">&quot;PASS &quot;</span> <span class="kw">if</span> ok <span class="kw">else</span> <span class="str">&quot;FAIL &quot;</span>) + name)
+
+<span class="kw">def</span> hash_pwd(pwd, salt, rounds=<span class="num">200000</span>):
+    <span class="cmt"># 用 pbkdf2_hmac 算哈希</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> verify(pwd, salt, expected):
+    <span class="cmt"># 用 hmac.compare_digest 比较，别用 ==</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> mask_phone(phone):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> create_tables(cur):
+    <span class="cmt"># users(id, name, pwd_salt, pwd_hash, phone)</span>
+    <span class="cmt"># orders(id, user_id, item, amount)</span>
+    <span class="cmt"># audit_log(id, action, table_name, row_id, actor, at, prev_hash, row_hash)</span>
+    <span class="cmt"># 两个触发器：orders 的 AFTER UPDATE、users 的 AFTER DELETE</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> add_user(cur, name, pwd, phone):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> login(cur, name, pwd):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> fill_audit_hash(cur):
+    <span class="cmt"># 依次给 audit_log 补 prev_hash 与 row_hash，返回链尾</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> audit_chain_ok(cur):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> backup_db(conn, bak_path):
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> verify_backup(bak_path):
+    <span class="cmt"># 返回 (integrity, 行数, 金额合计)</span>
+    <span class="kw">pass</span>
+
+<span class="kw">def</span> main():
+    <span class="cmt"># 建库、灌 3 个用户 4 条订单、跑各项检查、打印 8/8</span>
+    <span class="kw">pass</span>
+
+main()</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>, hashlib, hmac, os, tempfile
+
+CHECK = []
+
+<span class="kw">def</span> mark(name, ok):
+    CHECK.append((name, ok))
+    <span class="kw">print</span>((<span class="str">&quot;PASS &quot;</span> <span class="kw">if</span> ok <span class="kw">else</span> <span class="str">&quot;FAIL &quot;</span>) + name)
+
+<span class="kw">def</span> hash_pwd(pwd, salt, rounds=<span class="num">200000</span>):
+    <span class="kw">return</span> hashlib.pbkdf2_hmac(<span class="str">&quot;sha256&quot;</span>, pwd.encode(), salt, rounds)
+
+<span class="kw">def</span> verify(pwd, salt, expected):
+    <span class="kw">return</span> hmac.compare_digest(hash_pwd(pwd, salt), expected)
+
+<span class="kw">def</span> mask_phone(phone):
+    <span class="kw">return</span> phone[:<span class="num">3</span>] + <span class="str">&quot;****&quot;</span> + phone[-<span class="num">4</span>:]
+
+<span class="kw">def</span> create_tables(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY, name TEXT NOT NULL,
+        pwd_salt BLOB NOT NULL, pwd_hash BLOB NOT NULL, phone TEXT NOT NULL)&quot;</span><span class="str">&quot;&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY, user_id INTEGER, item TEXT, amount REAL)&quot;</span><span class="str">&quot;&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TABLE IF NOT EXISTS audit_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, action TEXT NOT NULL,
+        table_name TEXT NOT NULL, row_id INTEGER,
+        actor TEXT NOT NULL, at TEXT NOT NULL, prev_hash TEXT, row_hash TEXT)&quot;</span><span class="str">&quot;&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TRIGGER IF NOT EXISTS trg_orders_update AFTER UPDATE ON orders
+    BEGIN
+        INSERT INTO audit_log (action, table_name, row_id, actor, at)
+        VALUES ('UPDATE', 'orders', OLD.id, 'trigger', datetime('now'));
+    END&quot;</span><span class="str">&quot;&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;&quot;</span><span class="str">&quot;CREATE TRIGGER IF NOT EXISTS trg_users_delete AFTER DELETE ON users
+    BEGIN
+        INSERT INTO audit_log (action, table_name, row_id, actor, at)
+        VALUES ('DELETE', 'users', OLD.id, 'trigger', datetime('now'));
+    END&quot;</span><span class="str">&quot;&quot;</span>)
+
+<span class="kw">def</span> add_user(cur, name, pwd, phone):
+    salt = os.urandom(<span class="num">16</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (name, pwd_salt, pwd_hash, phone) VALUES (?, ?, ?, ?)&quot;</span>,
+                (name, salt, hash_pwd(pwd, salt), phone))
+
+<span class="kw">def</span> login(cur, name, pwd):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT pwd_salt, pwd_hash FROM users WHERE name = ?&quot;</span>, (name,))
+    row = cur.fetchone()
+    <span class="kw">if</span> row <span class="kw">is</span> <span class="kw">None</span>:
+        <span class="kw">return</span> <span class="kw">False</span>
+    <span class="kw">return</span> verify(pwd, row[<span class="num">0</span>], row[<span class="num">1</span>])
+
+<span class="kw">def</span> fill_audit_hash(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id, action, table_name, row_id, actor FROM audit_log ORDER BY id&quot;</span>)
+    prev = <span class="str">&quot;0&quot;</span> * <span class="num">64</span>
+    <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+        payload = <span class="str">&quot;|&quot;</span>.join(<span class="kw">str</span>(x) <span class="kw">for</span> x <span class="kw">in</span> r)
+        h = hashlib.sha256((prev + payload).encode()).hexdigest()
+        cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE audit_log SET prev_hash = ?, row_hash = ? WHERE id = ?&quot;</span>, (prev, h, r[<span class="num">0</span>]))
+        prev = h
+    <span class="kw">return</span> prev
+
+<span class="kw">def</span> audit_chain_ok(cur):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id, action, table_name, row_id, actor, prev_hash, row_hash FROM audit_log ORDER BY id&quot;</span>)
+    prev = <span class="str">&quot;0&quot;</span> * <span class="num">64</span>
+    <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+        payload = <span class="str">&quot;|&quot;</span>.join(<span class="kw">str</span>(x) <span class="kw">for</span> x <span class="kw">in</span> r[:<span class="num">5</span>])
+        <span class="kw">if</span> r[<span class="num">5</span>] != prev:
+            <span class="kw">return</span> <span class="kw">False</span>
+        <span class="kw">if</span> hashlib.sha256((prev + payload).encode()).hexdigest() != r[<span class="num">6</span>]:
+            <span class="kw">return</span> <span class="kw">False</span>
+        prev = r[<span class="num">6</span>]
+    <span class="kw">return</span> <span class="kw">True</span>
+
+<span class="kw">def</span> backup_db(conn, bak_path):
+    dst = <span class="kw">sqlite3</span>.connect(bak_path)
+    conn.backup(dst)
+    dst.close()
+
+<span class="kw">def</span> verify_backup(bak_path):
+    b = <span class="kw">sqlite3</span>.connect(bak_path)
+    integrity = b.<span class="kw">execute</span>(<span class="str">&quot;PRAGMA integrity_check&quot;</span>).fetchone()[<span class="num">0</span>]
+    n = b.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>]
+    total = b.<span class="kw">execute</span>(<span class="str">&quot;SELECT SUM(amount) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>]
+    b.close()
+    <span class="kw">return</span> integrity, n, total
+
+<span class="kw">def</span> main():
+    d = tempfile.mkdtemp()
+    src = os.path.join(d, <span class="str">&quot;shop.db&quot;</span>)
+    bak = os.path.join(d, <span class="str">&quot;shop-backup.db&quot;</span>)
+
+    conn = <span class="kw">sqlite3</span>.connect(src)
+    cur = conn.<span class="kw">cursor</span>()
+    create_tables(cur)
+    add_user(cur, <span class="str">&quot;alice&quot;</span>, <span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>, <span class="str">&quot;13812345678&quot;</span>)
+    add_user(cur, <span class="str">&quot;bob&quot;</span>, <span class="str">&quot;hunter2!Pass&quot;</span>, <span class="str">&quot;13900001111&quot;</span>)
+    add_user(cur, <span class="str">&quot;carol&quot;</span>, <span class="str">&quot;P@ssw0rd-2024&quot;</span>, <span class="str">&quot;13711112222&quot;</span>)
+    cur.executemany(<span class="str">&quot;INSERT INTO orders (user_id, item, amount) VALUES (?, ?, ?)&quot;</span>,
+                    [(<span class="num">1</span>, <span class="str">&quot;键盘&quot;</span>, <span class="num">199.0</span>), (<span class="num">1</span>, <span class="str">&quot;鼠标&quot;</span>, <span class="num">89.0</span>), (<span class="num">2</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">899.0</span>), (<span class="num">3</span>, <span class="str">&quot;耳机&quot;</span>, <span class="num">999.0</span>)])
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;建库完成：users &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>).fetchone()[<span class="num">0</span>]) +
+          <span class="str">&quot; 行，orders &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+
+    <span class="kw">print</span>(<span class="str">&quot;登录 alice（正确密码）：&quot;</span>, login(cur, <span class="str">&quot;alice&quot;</span>, <span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>))
+    <span class="kw">print</span>(<span class="str">&quot;登录 alice（错误密码）：&quot;</span>, login(cur, <span class="str">&quot;alice&quot;</span>, <span class="str">&quot;tr0ub4dor&amp;3&quot;</span>))
+
+    leak = <span class="kw">False</span>
+    <span class="kw">for</span> name, pwd <span class="kw">in</span> [(<span class="str">&quot;alice&quot;</span>, <span class="str">&quot;Tr0ub4dor&amp;3&quot;</span>), (<span class="str">&quot;bob&quot;</span>, <span class="str">&quot;hunter2!Pass&quot;</span>)]:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT pwd_hash FROM users WHERE name = ?&quot;</span>, (name,))
+        <span class="kw">if</span> pwd.encode() <span class="kw">in</span> cur.fetchone()[<span class="num">0</span>]:
+            leak = <span class="kw">True</span>
+    <span class="kw">print</span>(<span class="str">&quot;库里能直接搜到明文密码吗：&quot;</span>, leak)
+    mark(<span class="str">&quot;密码不以明文入库&quot;</span>, leak <span class="kw">is</span> <span class="kw">False</span>)
+
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT phone FROM users WHERE name = 'alice'&quot;</span>)
+    phone = cur.fetchone()[<span class="num">0</span>]
+    <span class="kw">print</span>(<span class="str">&quot;展示用手机号：&quot;</span>, mask_phone(phone))
+    mark(<span class="str">&quot;展示层脱敏&quot;</span>, <span class="str">&quot;*&quot;</span> <span class="kw">in</span> mask_phone(phone) <span class="kw">and</span> phone[<span class="num">3</span>:<span class="num">7</span>] <span class="kw">not</span> <span class="kw">in</span> mask_phone(phone))
+
+    report = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;file:&quot;</span> + src + <span class="str">&quot;?mode=ro&quot;</span>, uri=<span class="kw">True</span>)
+    <span class="kw">print</span>(<span class="str">&quot;只读报表连接行数：&quot;</span>, report.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>])
+    <span class="kw">try</span>:
+        report.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM orders&quot;</span>)
+        <span class="kw">print</span>(<span class="str">&quot;试图用报表连接写入：居然成功了&quot;</span>)
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError:
+        <span class="kw">print</span>(<span class="str">&quot;试图用报表连接写入：被拒绝&quot;</span>)
+        mark(<span class="str">&quot;报表连接只读&quot;</span>, <span class="kw">True</span>)
+    report.close()
+
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE orders SET amount = amount - 50 WHERE id = 1&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM users WHERE name = 'carol'&quot;</span>)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;审计记录：&quot;</span>, cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM audit_log&quot;</span>).fetchone()[<span class="num">0</span>], <span class="str">&quot;条&quot;</span>)
+    tail = fill_audit_hash(cur)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;链尾指纹前 12 位：&quot;</span>, tail[:<span class="num">12</span>])
+    <span class="kw">print</span>(<span class="str">&quot;链校验：&quot;</span>, audit_chain_ok(cur))
+    mark(<span class="str">&quot;审计日志可校验&quot;</span>, audit_chain_ok(cur))
+
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE audit_log SET actor = 'x' WHERE id = 1&quot;</span>)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;改一条审计记录后链校验：&quot;</span>, audit_chain_ok(cur))
+    mark(<span class="str">&quot;篡改能被发现&quot;</span>, audit_chain_ok(cur) <span class="kw">is</span> <span class="kw">False</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE audit_log SET actor = 'trigger' WHERE id = 1&quot;</span>)
+    conn.<span class="kw">commit</span>()
+
+    backup_db(conn, bak)
+    integrity, n, total = verify_backup(bak)
+    <span class="kw">print</span>(<span class="str">&quot;备份文件存在：&quot;</span>, os.path.exists(bak))
+    <span class="kw">print</span>(<span class="str">&quot;integrity_check：&quot;</span>, integrity)
+    <span class="kw">print</span>(<span class="str">&quot;备份 orders 行数：&quot;</span>, n, <span class="str">&quot;金额合计：&quot;</span>, total)
+    mark(<span class="str">&quot;备份完整性&quot;</span>, integrity == <span class="str">&quot;ok&quot;</span>)
+    mark(<span class="str">&quot;备份行数与源库一致&quot;</span>, n == cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>])
+
+    drill = os.path.join(d, <span class="str">&quot;drill.db&quot;</span>)
+    b = <span class="kw">sqlite3</span>.connect(bak)
+    t = <span class="kw">sqlite3</span>.connect(drill)
+    b.backup(t)
+    b.close()
+    t.close()
+    d2 = <span class="kw">sqlite3</span>.connect(drill)
+    <span class="kw">print</span>(<span class="str">&quot;演练恢复行数：&quot;</span>, d2.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>],
+          <span class="str">&quot;金额合计：&quot;</span>, d2.<span class="kw">execute</span>(<span class="str">&quot;SELECT SUM(amount) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>])
+    mark(<span class="str">&quot;恢复演练通过&quot;</span>, d2.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM orders&quot;</span>).fetchone()[<span class="num">0</span>] == n)
+    d2.close()
+
+    conn.close()
+    ok = <span class="kw">sum</span>(<span class="num">1</span> <span class="kw">for</span> _, v <span class="kw">in</span> CHECK <span class="kw">if</span> v)
+    <span class="kw">print</span>(<span class="str">&quot;安全检查表：&quot;</span> + <span class="kw">str</span>(ok) + <span class="str">&quot;/&quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(CHECK)) + <span class="str">&quot; 项通过&quot;</span>)
+
+main()</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完不报错，最后一行打印“安全检查表：8/8 项通过”，中间没有一条 FAIL</span></li><li><input type="checkbox"><span>前四行打印：建库完成 users 3 行 orders 4 行 / 登录 alice 正确密码 True / 错误密码 False / 库里能直接搜到明文密码 False</span></li><li><input type="checkbox"><span>展示用手机号打印 138****5678；只读报表连接读到 4 行，接着“试图用报表连接写入：被拒绝”</span></li><li><input type="checkbox"><span>审计记录 2 条（一条 orders 的 UPDATE、一条 users 的 DELETE）；链校验 True；改一条审计记录后链校验变成 False，之后能改回去</span></li><li><input type="checkbox"><span>备份 integrity_check 为 ok、orders 行数 4、金额合计 2136.0；演练恢复同样是 4 行 2136.0</span></li><li><input type="checkbox"><span>把 login 里的 hmac.compare_digest 临时换成 ==，确认脚本仍然全 PASS —— 这说明“比较结果对”和“比较方式安全”是两件事，机器检查不出后者；看完必须把代码改回 compare_digest</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 audit_log 加一层“每天封一次账”：把当天最后一条记录的 row_hash 写到另一个 daily_seal 表里，校验时先核对封账值，这样连“整条链重算”也能被发现</li><li>把备份改成按日期命名并在脚本里保留最近 7 份（旧的先删再备），再故意跑 10 次，检查目录里确实只剩 7 个文件</li><li>加一个最小权限的“报表用户”概念：把报表查询抽到一个只用 mode=ro 连接的模块里，并用 set_authorizer 只放行 SELECT/READ/FUNCTION，跑一遍现有测试确认没有查询被误拦</li><li>给手机号做真正的可逆加密（安装 cryptography，用 Fernet），密钥从环境变量读；再写一段代码证明没有密钥时解不出来</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 41 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/sql/index.html">← SQL目录</a>
+      <a class="btn btn-secondary" href="S13.html">← 第 13 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="../../roadmap.html">本模块学完，回路线图 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

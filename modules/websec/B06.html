@@ -1,0 +1,1311 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>访问控制与越权 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能给每个接口写清「谁能调、这条数据算不算他的」，并用两个账号把水平越权、垂直越权和对象级校验缺失一对一地复现出来，再验证堵上。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B06" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 6 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">45</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>访问控制与越权</h1>
+    <p class="tagline">学完你能给每个接口写清「谁能调、这条数据算不算他的」，并用两个账号把水平越权、垂直越权和对象级校验缺失一对一地复现出来，再验证堵上。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">45 道练习</span>
+      <span class="pill green">项目：5 个 API 的对象级授权矩阵与越权点清单</span>
+      <span class="pill">需要会在终端里敲命令并看懂输出（printf、cat、awk、grep、cut、sort、uniq、wc），知道 curl 的 -s、-H、-w 各自管什么（本模块前面讲过 HTTP 请求与响应）。awk 的写法正文里会给完整可跑的例子，不用提前背。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用一句人话区分认证与授权，看到 401、403、404 就知道是哪一关没过</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用两个账号复现水平越权与垂直越权，并指出缺的是对象级校验还是功能级校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给 5 个接口各写出「角色要求 + 对象归属条件 + 可返回字段」，把归属条件写进查询而不是写在返回之后</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用最小权限的四个维度（操作、对象、时间、来源）审一份授权表，挑出过度授权与过期未回收的项</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>认证管你是谁，授权管你能动什么</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b06-01-three-gates.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/req.tsv &lt;&lt;'EOF'
+anon	101	read
+alice	101	read
+bob	101	read
+bob	/api/admin/users	read
+root	/api/admin/users	read
+EOF
+cat &gt; /tmp/authz-lab/rules.tsv &lt;&lt;'EOF'
+101	alice	note
+102	bob	note
+/api/admin/users	root	admin
+EOF
+awk -F'\t' 'NR==FNR { own[$1]=$2; kind[$1]=$3; next }
+{ user=$1; path=$2
+  if (user==&quot;anon&quot;) code=401
+  else if (!(path in own)) code=404
+  else if (kind[path]==&quot;admin&quot;) code=(user==&quot;root&quot; ? 200 : 403)
+  else code=(own[path]==user ? 200 : 404)
+  printf &quot;%-6s %-18s %s\n&quot;, user, path, code }' /tmp/authz-lab/rules.tsv /tmp/authz-lab/req.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>anon   101                401
+alice  101                200
+bob    101                404
+bob    /api/admin/users   403
+root   /api/admin/users   200</code></div>
+  </div></div>
+  
+  <p class="prose">打开一个笔记网站，登录之后你能看到自己的笔记、看不到别人的。这件事看起来很自然，其实是两段完全不同的逻辑拼起来的结果：先确认「你是你」，再判断「你能动哪些东西」。任何一段写漏，页面看起来都还正常，洞已经有了。</p>
+    <p class="prose">认证（Authentication）人话：证明「你是你」。密码、短信验证码、指纹、扫码登录、接口里的 token，全都只干这一件事。它的产物是一个可信身份，服务端从会话里读出来，比如「这次请求来自用户 alice」。</p>
+    <p class="prose">授权（Authorization）人话：在你被认出来之后，判断「你能不能动这个功能、能不能碰这条数据」。它要回答两个层次的问题：功能级——这个身份能不能调用这个接口；对象级——这条具体的数据是不是归他。本课后面四节就是围绕这两个层次展开的。</p>
+    <p class="prose">于是一个接口正常要过三道关，顺序不能乱。第一关，有没有有效身份？没有就返回 401。第二关，这个身份能不能用这个功能？不能就返回 403（Forbidden，已认证但被禁止）。第三关，这条数据是不是他的？不是就当它不存在，返回 404。</p>
+    <p class="prose">401 和 403 的人话区别：401 是「我不知道你是谁」，403 是「我知道你是谁，但你不能」。混用会有实际后果：把 403 写成 401，前端会以为要去重新登录，用户被反复踢到登录页；把 401 写成 403，前端以为身份有效只是没权限，于是既不跳转也不提示。所以状态码本身也是安全语义的一部分。</p>
+    <p class="prose">最常见的漏洞恰恰是第一关之后什么都没做：登录校验通过就放行，从头到尾没问第二关第三关。这样写出来的页面体验完全正常——他自己只会看到自己的链接、自己的按钮；但接口本身对任何登录用户敞开，只要把地址里的编号换掉。第 2 节专门打这个洞。</p>
+    <p class="prose">看下面的示例：同一批请求，四种结果。每条状态码是怎么算出来的，一行行对着看。</p>
+    <p class="prose">再把状态码攒起来看分布，这是第一眼体检：一个接口如果 200 占绝大多数、403 从来没出现过，那它的授权逻辑很可能压根没写。这个习惯在排查真实系统时非常值钱，因为它比读代码快。</p>
+    <p class="prose">安全边界：本节和后面几节要发的请求，只能对着自己的实验环境、自己的账号，或者 CTF 与明确授权的靶场。拿别人的系统试一个「只改了一个数字」的请求，同样是未授权访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>认证回答「你是谁」，授权回答「你能动什么」；做了一件不等于做了另一件</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三道关顺序固定：没有身份 401、身份无权 403、对象不是他的 404</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>401 是不知道你是谁，403 是知道你是谁但不许，状态码本身就是语义</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>「登录了就放行」是最常见的漏洞形态：页面正常不等于接口安全</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>状态码分布是第一眼体检：从来没出现过 403 的接口，通常没有授权逻辑</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>所有测试只对自己的服务、自己的账号、CTF 或明确授权的靶场做</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="anon%20101%20401%0Aalice%20101%20200%0Abob%20101%20200%0Abob%20%2Fapi%2Fadmin%2Fusers%20403%0Aroot%20%2Fapi%2Fadmin%2Fusers%20200" data-explain="%E5%89%8D%E4%B8%89%E8%A1%8C%E9%87%8C%EF%BC%8Canon%20%E5%9B%A0%E4%B8%BA%E6%B2%A1%E6%9C%89%E8%BA%AB%E4%BB%BD%E8%A2%AB%20401%20%E6%8C%A1%E6%8E%89%EF%BC%9Balice%20%E5%92%8C%20bob%20%E9%83%BD%E8%A2%AB%E6%94%BE%E8%A1%8C%E4%BA%86%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%BF%99%E6%AE%B5%E9%80%BB%E8%BE%91%E5%8F%AA%E5%81%9A%E4%BA%86%E7%AC%AC%E4%B8%80%E5%85%B3%E8%AE%A4%E8%AF%81%E3%80%82bob%20%E6%8B%BF%E5%88%B0%20200%20%E8%BF%99%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%8B%E4%B8%80%E8%8A%82%E8%A6%81%E8%AE%B2%E7%9A%84%E8%B6%8A%E6%9D%83%EF%BC%9A%E6%8E%A5%E5%8F%A3%E8%AE%A4%E4%BA%86%E4%BB%96%E8%BF%99%E4%B8%AA%E4%BA%BA%EF%BC%8C%E5%8D%B4%E6%B2%A1%E9%97%AE%E8%BF%99%E6%9D%A1%E7%AC%94%E8%AE%B0%E6%98%AF%E4%B8%8D%E6%98%AF%E4%BB%96%E7%9A%84%E3%80%82%E5%90%8E%E4%B8%A4%E8%A1%8C%E5%B1%95%E7%A4%BA%E4%BA%86%E5%8A%9F%E8%83%BD%E7%BA%A7%E5%88%A4%E6%96%AD%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%EF%BC%9A%2Fapi%2Fadmin%2Fusers%20%E5%8F%AA%E7%BB%99%20root%EF%BC%8Cbob%20%E6%8B%BF%20403%E3%80%82%E6%8A%8A%E3%80%8Cbob%20101%20200%E3%80%8D%E8%BF%99%E4%B8%80%E8%A1%8C%E8%AE%B0%E4%BD%8F%E2%80%94%E2%80%94%E4%B8%80%E4%B8%AA%E5%81%A5%E5%BA%B7%E7%9A%84%E6%8E%A5%E5%8F%A3%E5%9C%A8%E8%BF%99%E9%87%8C%E5%BA%94%E8%AF%A5%E6%98%AF%20404%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一张请求表，第三行是 bob 去读 alice 的 101。屏幕上会打印哪五行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/req.tsv &lt;&lt;'EOF'
+anon	101
+alice	101
+bob	101
+bob	/api/admin/users
+root	/api/admin/users
+EOF
+awk -F'\t' '{ if ($1==&quot;anon&quot;) c=401
+  else if ($2==&quot;/api/admin/users&quot;) c=($1==&quot;root&quot; ? 200 : 403)
+  else c=200
+  printf &quot;%s %s %s\n&quot;, $1, $2, c }' /tmp/authz-lab/req.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三行进入的是最后那个 else 分支，它只判断「不是匿名」，没有任何一条判断在意这条记录属于谁。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="200%20%E7%9A%84%E8%A1%8C%E6%95%B0%203%0A%E9%9D%9E%20200%20%E7%9A%84%E8%A1%8C%E6%95%B0%202" data-explain="%E4%BA%94%E8%A1%8C%E9%87%8C%20200%20%E5%87%BA%E7%8E%B0%E4%B8%89%E6%AC%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%E6%98%AF%203%EF%BC%9B%E5%8F%96%E5%8F%8D%E4%B9%8B%E5%90%8E%E5%89%A9%E4%B8%8B%20401%E3%80%81403%20%E4%B8%A4%E4%B8%AA%EF%BC%8C%E7%AC%AC%E4%BA%8C%E4%B8%AA%E6%95%B0%E5%AD%97%E6%98%AF%202%E3%80%82%E8%BF%99%E4%B8%AA%E4%BD%93%E6%A3%80%E6%89%8B%E6%B3%95%E5%9C%A8%E6%8E%92%E6%9F%A5%E8%B6%8A%E6%9D%83%E6%97%B6%E5%BE%88%E7%9B%B4%E6%8E%A5%EF%BC%9A%E6%8A%8A%E6%9F%90%E4%B8%AA%E6%8E%A5%E5%8F%A3%E4%B8%80%E5%A4%A9%E7%9A%84%E8%AE%BF%E9%97%AE%E6%97%A5%E5%BF%97%E6%8C%89%E7%8A%B6%E6%80%81%E7%A0%81%E7%BB%9F%E8%AE%A1%EF%BC%8C%E5%A6%82%E6%9E%9C%20403%20%E4%B8%80%E7%9B%B4%E6%98%AF%200%E3%80%81200%20%E4%B8%80%E7%9B%B4%E6%98%AF%E6%BB%A1%E7%9A%84%EF%BC%8C%E9%82%A3%E5%AE%83%E5%BE%88%E5%8F%AF%E8%83%BD%E5%8F%AA%E8%A6%81%E7%99%BB%E5%BD%95%E5%B0%B1%E6%94%BE%E8%A1%8C%E3%80%82%E5%8F%AA%E7%9C%8B%E4%B8%80%E6%AC%A1%E6%95%B0%E5%AD%97%E6%B2%A1%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%8C%E7%9C%8B%E8%B6%8B%E5%8A%BF%E6%89%8D%E6%9C%89%E2%80%94%E2%80%94403%20%E7%AA%81%E7%84%B6%E5%8F%98%E5%A4%9A%EF%BC%8C%E9%80%9A%E5%B8%B8%E8%AF%B4%E6%98%8E%E6%9C%89%E4%BA%BA%E5%9C%A8%E6%89%B9%E9%87%8F%E6%8E%A2%E6%B5%8B%E5%88%AB%E4%BA%BA%E7%9A%84%E5%AF%B9%E8%B1%A1%E7%BC%96%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">codes.txt 里有五行状态码，两条 grep 各打印一行。屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+printf '%s\n' 401 200 200 403 200 &gt; /tmp/authz-lab/codes.txt
+printf '200 的行数 %s\n' &quot;$(grep -c '^200$' /tmp/authz-lab/codes.txt)&quot;
+printf '非 200 的行数 %s\n' &quot;$(grep -vc '^200$' /tmp/authz-lab/codes.txt)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-c 数匹配到的行数，-v 把匹配结果取反；两个选项可以一起用。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%8B%86%E6%88%90%E4%B8%89%E9%81%93%E5%85%B3%E5%B0%B1%E5%BE%88%E6%B8%85%E6%A5%9A%EF%BC%9A%E6%9C%89%E8%BA%AB%E4%BB%BD%EF%BC%88%E8%BF%87%E4%BA%86%EF%BC%89%E3%80%81%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E5%85%81%E8%AE%B8%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E8%B0%83%E7%94%A8%EF%BC%88%E8%BF%87%E4%BA%86%EF%BC%89%E3%80%81%E8%BF%99%E6%9D%A1%E6%95%B0%E6%8D%AE%E5%B1%9E%E4%BA%8E%E4%BB%96%EF%BC%88%E6%B2%A1%E5%88%A4%EF%BC%89%E3%80%82%E4%BF%AE%E5%A4%8D%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%BC%BA%E7%99%BB%E5%BD%95%E3%80%81%E4%B9%9F%E4%B8%8D%E6%98%AF%E6%8D%A2%20ID%EF%BC%8C%E8%80%8C%E6%98%AF%E5%9C%A8%E8%BF%94%E5%9B%9E%E8%AE%A2%E5%8D%95%E4%B9%8B%E5%89%8D%E5%8A%A0%E4%B8%80%E6%AC%A1%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%EF%BC%8C%E6%9C%80%E5%A5%BD%E7%9B%B4%E6%8E%A5%E6%8A%8A%20owner%20%E6%9D%A1%E4%BB%B6%E5%86%99%E8%BF%9B%E6%9F%A5%E8%AF%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">某网站里，普通用户登录后把自己订单地址里的 1001 改成 1002，页面正常显示了别人的订单和收货地址。下面哪个判断是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%99%BB%E5%BD%95%E6%B2%A1%E6%9C%89%E8%A2%AB%E7%BB%95%E8%BF%87%EF%BC%9A%E4%BB%96%E7%94%A8%E7%9A%84%E6%98%AF%E8%87%AA%E5%B7%B1%E7%9A%84%E5%90%88%E6%B3%95%E8%B4%A6%E5%8F%B7%EF%BC%8C%E4%BC%9A%E8%AF%9D%E4%B9%9F%E6%98%AF%E7%9C%9F%E7%9A%84%E3%80%82%E8%AE%A4%E8%AF%81%E8%BF%99%E4%B8%80%E5%85%B3%E6%98%AF%E8%BF%87%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>认证环节出了漏洞，攻击者绕过了登录</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BA%AB%E4%BB%BD%E6%98%AF%E7%9C%9F%E7%9A%84%E3%80%81%E5%8A%9F%E8%83%BD%E4%B9%9F%E5%85%81%E8%AE%B8%E8%B0%83%E7%94%A8%EF%BC%8C%E5%94%AF%E4%B8%80%E7%BC%BA%E7%9A%84%E6%98%AF%E3%80%8C%E8%BF%99%E6%9D%A1%E8%AE%A2%E5%8D%95%E6%98%AF%E4%B8%8D%E6%98%AF%E4%BB%96%E7%9A%84%E3%80%8D%E8%BF%99%E4%B8%80%E5%8F%A5%E5%88%A4%E6%96%AD%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%8E%88%E6%9D%83%EF%BC%8C%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%E4%B8%A4%E4%BA%BA%E5%B1%82%E7%BA%A7%E7%9B%B8%E5%90%8C%EF%BC%8C%E5%8F%AB%E6%B0%B4%E5%B9%B3%E8%B6%8A%E6%9D%83%E3%80%82">
+        <span class="k">B</span>
+        <span>授权环节出了问题，具体是缺少对象级校验，属于水平越权</span>
+      </button><button class="opt" data-ok="0" data-why="HTTPS%20%E4%BF%9D%E6%8A%A4%E7%9A%84%E6%98%AF%E9%93%BE%E8%B7%AF%E4%B8%8A%E5%88%AB%E4%BA%BA%E7%9C%8B%E4%B8%8D%E7%9C%8B%E5%BE%97%E8%A7%81%E3%80%81%E6%94%B9%E4%B8%8D%E6%94%B9%E5%BE%97%E5%8A%A8%EF%BC%8C%E4%B8%8E%E3%80%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%AF%A5%E4%B8%8D%E8%AF%A5%E6%8A%8A%E8%BF%99%E6%9D%A1%E6%95%B0%E6%8D%AE%E7%BB%99%E8%BF%99%E4%B8%AA%E7%94%A8%E6%88%B7%E3%80%8D%E5%AE%8C%E5%85%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>这是传输层没加密导致的，上了 HTTPS 就好</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8D%A2%20ID%20%E5%8F%AA%E6%8F%90%E9%AB%98%E5%8F%AF%E7%8C%9C%E6%80%A7%E9%97%A8%E6%A7%9B%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%8F%98%E3%80%8C%E4%B8%8D%E6%A0%A1%E9%AA%8C%E5%BD%92%E5%B1%9E%E3%80%8D%E8%BF%99%E4%B8%AA%E4%BA%8B%E5%AE%9E%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E8%87%AA%E5%B7%B1%E7%9A%84%E8%AE%A2%E5%8D%95%E5%93%8D%E5%BA%94%E9%87%8C%E3%80%81%E5%88%86%E4%BA%AB%E9%93%BE%E6%8E%A5%E9%87%8C%E3%80%81%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E9%87%8C%E9%83%BD%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%88%AB%E4%BA%BA%E7%9A%84%20ID%EF%BC%8C%E7%85%A7%E6%A0%B7%E8%83%BD%E7%94%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>原因是订单号太短容易被猜到，换成随机长 ID 就修好了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E6%9D%A1%E5%88%86%E5%B7%A5%EF%BC%9A401%20%E5%B1%9E%E4%BA%8E%E3%80%8C%E8%AE%A4%E8%AF%81%E5%B1%82%E3%80%8D%E7%9A%84%E6%8B%92%E7%BB%9D%EF%BC%8C403%20%E5%B1%9E%E4%BA%8E%E3%80%8C%E6%8E%88%E6%9D%83%E5%B1%82%E3%80%8D%E7%9A%84%E6%8B%92%E7%BB%9D%E3%80%82%E6%B7%B7%E7%94%A8%E7%9A%84%E4%BB%A3%E4%BB%B7%E4%B8%8D%E5%8F%AA%E6%98%AF%E4%BD%93%E9%AA%8C%EF%BC%8C%E8%BF%98%E5%8C%85%E6%8B%AC%E6%8E%92%E6%9F%A5%E5%9B%B0%E9%9A%BE%E2%80%94%E2%80%94%E4%BD%A0%E7%BF%BB%E6%97%A5%E5%BF%97%E6%97%B6%E7%9C%8B%E5%88%B0%E4%B8%80%E7%89%87%20403%EF%BC%8C%E4%BC%9A%E4%BB%A5%E4%B8%BA%E6%9C%89%E4%BA%BA%E5%9C%A8%E8%B6%8A%E6%9D%83%EF%BC%8C%E5%AE%9E%E9%99%85%E6%98%AF%E4%B8%80%E7%BE%A4%E6%B2%A1%E7%99%BB%E5%BD%95%E7%9A%84%E7%94%A8%E6%88%B7%E5%9C%A8%E7%82%B9%E9%A1%B5%E9%9D%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个接口在「请求里没有携带任何凭证」时返回 403（而不是 401），会带来什么实际问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%89%8D%E7%AB%AF%E9%80%9A%E5%B8%B8%E6%8C%89%20401%20%E5%86%B3%E5%AE%9A%E8%B7%B3%E7%99%BB%E5%BD%95%E9%A1%B5%E3%80%81%E6%8C%89%20403%20%E6%98%BE%E7%A4%BA%E6%97%A0%E6%9D%83%E9%99%90%E6%8F%90%E7%A4%BA%EF%BC%8C%E4%B8%A4%E8%80%85%E6%B7%B7%E7%94%A8%E4%BC%9A%E8%AE%A9%E6%9C%AA%E7%99%BB%E5%BD%95%E7%94%A8%E6%88%B7%E7%9C%8B%E5%88%B0%E3%80%8C%E4%BD%A0%E6%B2%A1%E6%9C%89%E6%9D%83%E9%99%90%E3%80%8D%E8%BF%99%E7%A7%8D%E6%97%A0%E6%B3%95%E8%87%AA%E6%95%91%E7%9A%84%E6%8F%90%E7%A4%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>前端无法区分「该去登录」和「权限不足」，用户卡在无权限提示上，不知道该干什么</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%8A%B6%E6%80%81%E7%A0%81%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E7%AD%89%E7%BA%A7%EF%BC%8C%E5%AE%83%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E4%BC%A0%E8%BE%BE%E8%AF%AD%E4%B9%89%E3%80%82%E7%94%A8%E9%94%99%E8%AF%AD%E4%B9%89%E5%8F%AA%E4%BC%9A%E8%AE%A9%E4%BA%BA%E5%92%8C%E7%A8%8B%E5%BA%8F%E9%83%BD%E8%AF%AF%E5%88%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>返回码的数字越小越安全，403 比 401 更安全，所以没影响</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E6%98%AF%E5%90%A6%E6%90%BA%E5%B8%A6%20cookie%20%E7%94%B1%E5%9F%9F%E5%90%8D%E3%80%81%E8%B7%AF%E5%BE%84%E3%80%81SameSite%20%E7%AD%89%E5%B1%9E%E6%80%A7%E5%86%B3%E5%AE%9A%EF%BC%8C%E4%B8%8E%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%BF%94%E5%9B%9E%E5%93%AA%E4%B8%AA%E7%8A%B6%E6%80%81%E7%A0%81%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>会让浏览器不再自动携带 cookie</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%89%88%E6%9C%AC%E4%BF%A1%E6%81%AF%E9%80%9A%E5%B8%B8%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%93%8D%E5%BA%94%E5%A4%B4%20Server%20%E5%AD%97%E6%AE%B5%E9%87%8C%EF%BC%8C%E4%B8%8E%E7%94%A8%20401%20%E8%BF%98%E6%98%AF%20403%20%E6%97%A0%E5%85%B3%EF%BC%9B%E7%9C%9F%E8%A6%81%E9%9A%90%E8%97%8F%E7%89%88%E6%9C%AC%E5%BE%97%E6%94%B9%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>会把服务器的版本信息泄露给攻击者</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22401%22%5D" data-explain="401%20%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E3%80%8C%E4%BD%A0%E8%BF%98%E6%B2%A1%E6%9C%89%E8%AF%81%E6%98%8E%E8%87%AA%E5%B7%B1%E6%98%AF%E8%B0%81%E3%80%8D%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%94%B6%E5%88%B0%E5%AE%83%E5%BA%94%E8%AF%A5%E5%8E%BB%E7%99%BB%E5%BD%95%E6%88%96%E6%8D%A2%E4%B8%80%E4%B8%AA%E6%96%B0%20token%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%E5%88%A4%E6%96%AD%E7%94%A8%E7%9A%84%E6%98%AF%20shell%20%E7%9A%84%20-z%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E3%80%8C%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%95%BF%E5%BA%A6%E4%B8%BA%200%E3%80%8D%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E6%8B%BF%E4%B8%8D%E5%88%B0%E8%BA%AB%E4%BB%BD%E3%80%82%E6%B3%A8%E6%84%8F%20401%20%E4%B8%8D%E6%98%AF%E3%80%8C%E5%AF%86%E7%A0%81%E9%94%99%E3%80%8D%E7%9A%84%E4%B8%93%E7%94%A8%E7%A0%81%EF%BC%8C%E5%87%A1%E6%98%AF%E3%80%8C%E8%BA%AB%E4%BB%BD%E4%B8%8D%E5%8F%AF%E7%94%A8%E3%80%8D%E9%83%BD%E5%8F%AF%E4%BB%A5%E7%94%A8%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">请求里没有有效身份凭据时，应该返回哪个状态码？把空格补齐（只填三个数字）。</div>
+  <pre class="ex-code"><code># 没有有效身份凭据 应当拒绝并引导去认证
+user=''
+if [ -z &quot;$user&quot; ]; then
+  echo ____
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个数字，HTTP 里表示「未认证」的那个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22uniq%22%5D" data-explain="uniq%20-c%20%E5%8F%AA%E5%90%88%E5%B9%B6%E7%9B%B8%E9%82%BB%E7%9A%84%E9%87%8D%E5%A4%8D%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E5%89%8D%E9%9D%A2%E5%BF%85%E9%A1%BB%E5%85%88%20sort%EF%BC%8C%E5%90%A6%E5%88%99%E5%90%8C%E6%A0%B7%E7%9A%84%E7%8A%B6%E6%80%81%E7%A0%81%E8%A2%AB%E5%88%AB%E7%9A%84%E8%A1%8C%E9%9A%94%E5%BC%80%E5%B0%B1%E5%90%84%E7%AE%97%E4%B8%80%E6%AC%A1%E3%80%82%E8%BE%93%E5%87%BA%E6%98%AF%202%20200%E3%80%811%20401%E3%80%811%20403%E3%80%811%20404%EF%BC%88%E6%AF%8F%E8%A1%8C%E5%89%8D%E9%9D%A2%E6%9C%89%E5%AF%B9%E9%BD%90%E7%94%A8%E7%9A%84%E7%A9%BA%E6%A0%BC%EF%BC%89%E3%80%82%E8%BF%99%E5%A5%97%E7%BB%84%E5%90%88%E6%98%AF%E5%AE%89%E5%85%A8%E6%8E%92%E6%9F%A5%E9%87%8C%E7%9A%84%E5%B8%B8%E7%94%A8%E4%BD%93%E6%A3%80%EF%BC%9Asort%20%E4%B9%8B%E5%90%8E%E8%AE%A1%E6%95%B0%EF%BC%8C%E8%B0%81%E5%A4%9A%E8%B0%81%E5%B0%91%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%BE%97%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把状态码排序后按值计数，输出「次数 状态码」一行一条。补上那条命令：</div>
+  <pre class="ex-code"><code>printf '%s\n' 401 200 404 200 403 | sort | ____ -c</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>统计相邻重复行数量的命令，四个字母，常和 sort 成对出现。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%9D%8F%E5%9C%A8%20%7C%7C%EF%BC%9A%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%9D%A1%E4%BB%B6%E3%80%8Cuser%20%E9%9D%9E%E7%A9%BA%E3%80%8D%E4%B8%BA%E7%9C%9F%E6%97%B6%EF%BC%8C%E6%95%B4%E4%B8%AA%E6%88%96%E8%A1%A8%E8%BE%BE%E5%BC%8F%E7%AB%8B%E5%88%BB%E4%B8%BA%E7%9C%9F%EF%BC%8C%E7%AC%AC%E4%BA%8C%E4%B8%AA%E6%9D%A1%E4%BB%B6%E6%A0%B9%E6%9C%AC%E6%B2%A1%E8%A2%AB%E8%AE%A1%E7%AE%97%EF%BC%8C%E4%BA%8E%E6%98%AF%20bob%20%E6%8B%BF%E5%88%B0%E4%BA%86%E6%9C%AC%E8%AF%A5%E5%B1%9E%E4%BA%8E%20alice%20%E7%9A%84%20200%E3%80%82%E6%94%B9%E6%88%90%20%26%26%20%E4%B9%8B%E5%90%8E%E4%B8%A4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E9%83%BD%E8%A6%81%E6%88%90%E7%AB%8B%EF%BC%8Cbob%20%E5%BE%97%E5%88%B0%20403%E3%80%82%E8%BF%99%E7%B1%BB%20bug%20%E6%9E%81%E5%85%B6%E9%9A%90%E8%94%BD%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%BD%A0%E8%87%AA%E5%B7%B1%E6%89%8B%E5%8A%A8%E6%B5%8B%E8%AF%95%E6%97%B6%E6%B0%B8%E8%BF%9C%E7%94%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E8%B4%A6%E5%8F%B7%EF%BC%8C%E8%B5%B0%E7%9A%84%E4%B8%80%E7%9B%B4%E6%98%AF%E9%A2%84%E6%9C%9F%E5%88%86%E6%94%AF%E3%80%82%E5%86%99%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E6%8B%BF%E3%80%8C%E5%88%AB%E4%BA%BA%E7%9A%84%E5%AF%B9%E8%B1%A1%E3%80%8D%E5%8F%8D%E5%90%91%E6%B5%8B%E4%B8%80%E6%AC%A1%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%8A%82%E7%BB%83%E4%B9%A0%E5%8F%8D%E5%A4%8D%E5%BC%BA%E8%B0%83%E4%B8%A4%E4%B8%AA%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段本意是「必须是登录用户，并且这条数据属于他」才放行，实际效果却是任何登录用户都放行。修好它。</div>
+  <pre class="ex-code"><code>user='bob'; owner='alice'
+if [ ! -z &quot;$user&quot; ] || [ &quot;$owner&quot; = &quot;$user&quot; ]; then
+  echo '放行 200'
+else
+  echo '拒绝 403'
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>user='bob'; owner='alice'
+if [ ! -z &quot;$user&quot; ] &amp;&amp; [ &quot;$owner&quot; = &quot;$user&quot; ]; then
+  echo '放行 200'
+else
+  echo '拒绝 403'
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>水平越权 IDOR：换一个编号就看到别人的数据</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b06-02-idor-two-queries.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	季度预算草案
+102	bob	周末行程
+103	alice	面试记录
+EOF
+echo '--- 只按 id 查 不看归属'
+awk -F'\t' '$1==&quot;101&quot; { printf &quot;id=%s owner=%s title=%s\n&quot;, $1, $2, $3 }' /tmp/authz-lab/notes.tsv
+echo '--- 按 id 与当前用户一起查'
+awk -F'\t' '$1==&quot;101&quot; &amp;&amp; $2==&quot;bob&quot; { printf &quot;id=%s owner=%s title=%s\n&quot;, $1, $2, $3 }' /tmp/authz-lab/notes.tsv
+printf '第二种命中 %s 条\n' &quot;$(awk -F'\t' '$1==&quot;101&quot; &amp;&amp; $2==&quot;bob&quot;' /tmp/authz-lab/notes.tsv | wc -l | tr -d ' ')&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>--- 只按 id 查 不看归属
+id=101 owner=alice title=季度预算草案
+--- 按 id 与当前用户一起查
+第二种命中 0 条</code></div>
+  </div></div>
+  
+  <p class="prose">水平越权的意思：你和受害者是同一层级的用户，权限等级一样，但你把请求里的编号换成他的，就动到了他的数据。人话：门票是真的、等级也够，只是这张票不是这一场的。</p>
+    <p class="prose">这个现象有个专门名字：IDOR（Insecure Direct Object Reference，不安全的直接对象引用）。名字很长，含义很短——接口把你传进来的编号直接拿去做查询条件，查出来的东西直接给你，中间没问过「这条是你的吗」。</p>
+    <p class="prose">为什么这么常见？因为最省事的写法恰好就是有洞的写法：SELECT * FROM notes WHERE id = ?，id 从 URL 里取。它能正确工作、能通过功能测试、页面看起来毫无问题，唯独少了一个条件。</p>
+    <p class="prose">三种常见但不够的补救。一是把 id 藏在前端不显示——接口地址就在浏览器里，改请求根本不看你的页面。二是把自增数字换成 UUID——这只让编号难猜，不改变「不校验归属」这个事实；而且别人的 UUID 会从分享链接、导出文件、邮件通知、图片地址里漏出来。三是加个 Referer 检查——Referer 可以缺失，也可以被伪造。</p>
+    <p class="prose">判断标准只有一句话：服务端有没有把「当前登录用户」和「目标对象」绑在同一次校验里。绑了，这条数据对他来说就不存在；没绑，任何编号都是一张门票。</p>
+    <p class="prose">危害按操作逐级放大。读：内容泄露（笔记、账单、病历、聊天记录）。改：内容被篡改，还可能连带触发下游流程，比如改了收货地址、改了绑定邮箱。删：不可逆。还有一类更隐蔽——泄露的不是正文而是「设置」，比如分享链接、API key、绑定的手机号；它给出去的是继续访问的凭据，等于把钥匙递了出去。</p>
+    <p class="prose">自己怎么排查？准备两个账号，A 建一条数据，B 用 B 的身份请求 A 的编号，然后看两件事：状态码是不是 200，响应体里是不是真的带回了 A 的内容。只看状态码不够，因为有些接口返回 200 但内容是空的。</p>
+    <p class="prose">安全边界：这个对照实验必须用你自己注册的两个账号、对着你自己的实验环境做。在别人的站点上「只把 id 加一」，不管有没有看到数据，都已经构成未授权访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>水平越权：同级别用户之间串数据，缺的是对象级校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>IDOR 的成因是把 URL 里的编号直接当查询条件，且不问归属</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>隐藏前端字段、换 UUID、查 Referer 都不解决授权，只提高难度</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判据一句话：服务端有没有把当前用户与目标对象绑在同一次校验里</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>危害按读、改、删逐级放大；读「设置类」对象泄露的往往是访问凭据</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>排查要两个账号对照，并且看响应体，不能只看状态码</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="leak%20101%20alice%0Aleak%20103%20alice%0Aleak%20104%20carol%0Aleak%20105%20alice" data-explain="%E5%9B%9B%E6%9D%A1%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E8%AF%B4%E6%98%8E%E4%B8%80%E4%B8%AA%20for%20%E5%BE%AA%E7%8E%AF%E5%B0%B1%E8%83%BD%E6%8A%8A%E6%95%B4%E4%B8%AA%E5%BA%93%E6%89%AB%E4%B8%80%E9%81%8D%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%20IDOR%20%E5%B8%B8%E8%A2%AB%E8%87%AA%E5%8A%A8%E5%8C%96%E5%B7%A5%E5%85%B7%E6%89%B9%E9%87%8F%E5%88%A9%E7%94%A8%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%8C%E4%BA%BA%E5%B7%A5%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E4%B8%80%E6%9D%A1%E6%9D%A1%E8%AF%95%E3%80%82%E6%B3%A8%E6%84%8F%20102%20%E6%B2%A1%E6%9C%89%E6%89%93%E5%8D%B0%EF%BC%9A%E5%88%A4%E6%96%AD%E6%9D%A1%E4%BB%B6%E6%9C%AC%E8%BA%AB%E5%86%99%E5%AF%B9%E4%BA%86%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%AE%83%E5%8F%AA%E5%9C%A8%E3%80%8C%E6%BC%94%E7%BB%83%E8%84%9A%E6%9C%AC%E3%80%8D%E9%87%8C%E5%86%99%E5%AF%B9%EF%BC%8C%E7%9C%9F%E5%AE%9E%E6%8E%A5%E5%8F%A3%E9%87%8C%E6%BC%8F%E6%8E%89%E7%9A%84%E5%BE%80%E5%BE%80%E5%B0%B1%E6%98%AF%E8%BF%99%E5%8D%8A%E4%B8%AA%E6%9D%A1%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">notes.tsv 里五条笔记，用 bob 的身份逐个去请求。屏幕上会打印哪四行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice
+102	bob
+103	alice
+104	carol
+105	alice
+EOF
+for id in 101 102 103 104 105; do
+  owner=$(awk -F'\t' -v i=&quot;$id&quot; '$1==i {print $2}' /tmp/authz-lab/notes.tsv)
+  if [ -n &quot;$owner&quot; ] &amp;&amp; [ &quot;$owner&quot; != &quot;bob&quot; ]; then
+    printf 'leak %s %s\n' &quot;$id&quot; &quot;$owner&quot;
+  fi
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>条件里有两件事：这条笔记有属主，并且属主不是 bob。102 是 bob 自己的，会被跳过。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="101%20%E5%B1%9E%20alice%E3%80%81104%20%E5%B1%9E%20dave%EF%BC%8C%E9%83%BD%E6%BB%A1%E8%B6%B3%E3%80%8C%E5%88%AB%E4%BA%BA%E7%9A%84%E7%A7%81%E6%9C%89%E3%80%8D%EF%BC%9B102%20%E6%98%AF%E8%87%AA%E5%B7%B1%E7%9A%84%EF%BC%9B103%20%E6%98%AF%20public%EF%BC%8C%E6%8C%89%E8%AE%BE%E8%AE%A1%E4%B8%8D%E8%AE%BE%E9%99%90%E3%80%82%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E5%9C%A8%E7%9C%9F%E5%AE%9E%E6%8E%92%E6%9F%A5%E9%87%8C%E6%9C%89%E4%B8%AA%E5%AE%9E%E7%94%A8%E7%94%A8%E9%80%94%EF%BC%9A%E6%8A%8A%E3%80%8C%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E5%AE%9E%E9%99%85%E8%83%BD%E8%AF%BB%E5%88%B0%E7%9A%84%E5%AF%B9%E8%B1%A1%E9%9B%86%E5%90%88%E3%80%8D%E4%B8%8E%E3%80%8C%E6%8C%89%E8%AE%BE%E8%AE%A1%E5%BA%94%E5%BD%93%E8%83%BD%E8%AF%BB%E5%88%B0%E7%9A%84%E9%9B%86%E5%90%88%E3%80%8D%E5%81%9A%E5%B7%AE%E9%9B%86%EF%BC%8C%E5%B7%AE%E9%9B%86%E7%9A%84%E5%A4%A7%E5%B0%8F%E5%B0%B1%E6%98%AF%E8%B6%8A%E6%9D%83%E9%9D%A2%E7%9A%84%E5%A4%A7%E5%B0%8F%EF%BC%8C%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E6%AF%94%E4%B8%80%E5%8F%A5%E3%80%8C%E5%AD%98%E5%9C%A8%E8%B6%8A%E6%9D%83%E3%80%8D%E6%9C%89%E5%8A%9B%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 bob 的身份数一数「别人的私有笔记」有多少条。屏幕上会打印什么数字？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	private
+102	bob	private
+103	carol	public
+104	dave	private
+EOF
+me=bob
+awk -F'\t' -v u=&quot;$me&quot; '$3==&quot;private&quot; &amp;&amp; $2!=u' /tmp/authz-lab/notes.tsv | wc -l | tr -d ' '</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个条件同时成立才算：可见性是 private，并且属主不是自己；public 那条按设计人人可读，不计入。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E7%BC%96%E5%8F%B7%E5%BD%A2%E5%BC%8F%E3%80%81%E5%89%8D%E7%AB%AF%E6%98%BE%E7%A4%BA%E3%80%81%E4%BC%A0%E8%BE%93%E5%8A%A0%E5%AF%86%E8%BF%99%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%83%BD%E6%8E%92%E9%99%A4%E6%8E%89%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E5%B0%B1%E6%98%AF%E9%82%A3%E5%8F%A5%E5%94%AF%E4%B8%80%E8%A6%81%E7%B4%A7%E7%9A%84%E5%88%A4%E6%96%AD%EF%BC%9A%E6%9F%A5%E8%BF%99%E6%9D%A1%E6%95%B0%E6%8D%AE%E6%97%B6%EF%BC%8C%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E6%98%AF%E8%B0%81%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8F%82%E4%B8%8E%E8%BF%9B%E5%8E%BB%E3%80%82%E5%8F%82%E4%B8%8E%E4%BA%86%EF%BC%8C%E5%88%AB%E4%BA%BA%E7%9A%84%E7%BC%96%E5%8F%B7%E5%AF%B9%E4%BB%96%E6%9D%A5%E8%AF%B4%E5%B0%B1%E6%98%AF%E3%80%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%EF%BC%9B%E6%B2%A1%E5%8F%82%E4%B8%8E%EF%BC%8C%E4%BB%BB%E4%BD%95%E7%BC%96%E5%8F%B7%E9%83%BD%E8%83%BD%E6%8D%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一条最准确地说明了一个接口是否存在 IDOR？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%BC%96%E5%8F%B7%E5%BD%A2%E5%BC%8F%E5%8F%AA%E6%98%AF%E8%AE%A9%E8%B6%8A%E6%9D%83%E6%9B%B4%E5%A5%BD%E7%8C%9C%E3%80%81%E6%9B%B4%E5%AE%B9%E6%98%93%E8%A2%AB%E6%89%B9%E9%87%8F%E5%B0%9D%E8%AF%95%E3%80%82%E7%94%A8%20UUID%20%E7%9A%84%E6%8E%A5%E5%8F%A3%E5%90%8C%E6%A0%B7%E5%8F%AF%E8%83%BD%E8%B6%8A%E6%9D%83%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E7%BC%96%E5%8F%B7%E6%9C%AC%E8%BA%AB%E3%80%82">
+        <span class="k">A</span>
+        <span>接口地址里用的是自增的数字编号</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E4%B8%80%E6%9D%A1%E6%97%A2%E6%98%AF%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E4%B9%9F%E6%98%AF%E4%BF%AE%E5%A4%8D%E6%96%B9%E6%B3%95%EF%BC%8C%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%B0%B1%E8%BF%94%E5%9B%9E%20404%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AE%B0%E5%BE%97%E5%86%8D%E8%A1%A5%E4%B8%80%E6%AC%A1%20if%E3%80%82">
+        <span class="k">B</span>
+        <span>服务端在查这条数据时，有没有把当前登录用户的身份作为查询条件的一部分</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%BE%E4%B8%8D%E6%98%BE%E7%A4%BA%E5%8F%AA%E5%BD%B1%E5%93%8D%E9%9A%BE%E5%BA%A6%E3%80%82%E6%8E%A5%E5%8F%A3%E6%B0%B8%E8%BF%9C%E5%8F%AF%E4%BB%A5%E8%A2%AB%E7%9B%B4%E6%8E%A5%E6%9E%84%E9%80%A0%EF%BC%8C%E5%89%8D%E7%AB%AF%E8%97%8F%E8%B5%B7%E6%9D%A5%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%AF%B9%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8D%E7%AE%97%E9%9A%9C%E7%A2%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>页面上有没有把编号明文显示给用户</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%A0%E8%BE%93%E5%8A%A0%E5%AF%86%E4%BF%9D%E8%AF%81%E9%93%BE%E8%B7%AF%E4%B8%8A%E6%B2%A1%E4%BA%BA%E5%81%B7%E7%9C%8B%E5%92%8C%E7%AF%A1%E6%94%B9%EF%BC%8C%E5%AE%83%E4%B8%8D%E5%86%B3%E5%AE%9A%E3%80%8C%E8%BF%99%E6%9D%A1%E6%95%B0%E6%8D%AE%E8%AF%A5%E4%B8%8D%E8%AF%A5%E7%BB%99%E8%BF%99%E4%B8%AA%E7%94%A8%E6%88%B7%E3%80%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>有没有开启 HTTPS</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%89%E6%AD%A5%E5%90%84%E6%9C%89%E5%90%84%E7%9A%84%E4%BD%9C%E7%94%A8%EF%BC%9A%E8%BA%AB%E4%BB%BD%E6%9D%A5%E6%BA%90%E6%8D%A2%E6%88%90%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E8%AF%9D%EF%BC%8C%E5%A0%B5%E4%BD%8F%E3%80%8C%E7%94%A8%E6%88%B7%E8%87%AA%E5%B7%B1%E8%AF%B4%E8%87%AA%E5%B7%B1%E6%98%AF%E8%B0%81%E3%80%8D%EF%BC%9B%E5%BD%92%E5%B1%9E%E8%BF%9B%E6%9F%A5%E8%AF%A2%EF%BC%8C%E5%A0%B5%E4%BD%8F%E3%80%8C%E6%9F%A5%E5%87%BA%E6%9D%A5%E4%BA%86%E4%BD%86%E5%BF%98%E4%BA%86%E5%88%A4%E6%96%AD%E3%80%8D%EF%BC%9B%E6%9F%A5%E4%B8%8D%E5%88%B0%E8%BF%94%E5%9B%9E%20404%EF%BC%8C%E5%A0%B5%E4%BD%8F%E3%80%8C%E6%8B%BF%E7%8A%B6%E6%80%81%E7%A0%81%E6%9E%9A%E4%B8%BE%E7%B3%BB%E7%BB%9F%E8%A7%84%E6%A8%A1%E3%80%8D%E3%80%82%E4%B8%89%E4%BB%B6%E4%BA%8B%E5%90%88%E8%B5%B7%E6%9D%A5%E6%89%8D%E5%8F%AB%E4%BF%AE%E5%A5%BD%EF%BC%8C%E5%8F%AA%E5%81%9A%E5%85%B6%E4%B8%AD%E4%B8%80%E4%BB%B6%E9%83%BD%E8%BF%98%E8%83%BD%E8%A2%AB%E7%BB%95%E6%88%96%E8%80%85%E8%BF%98%E8%83%BD%E6%B3%84%E9%9C%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 GET /api/notes/{id} 修 IDOR，下面哪个改法是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%94%BB%E5%87%BB%E8%80%85%E6%A0%B9%E6%9C%AC%E4%B8%8D%E7%BB%8F%E8%BF%87%E4%BD%A0%E7%9A%84%E5%89%8D%E7%AB%AF%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8B%BC%E5%9C%B0%E5%9D%80%E5%B0%B1%E8%A1%8C%E3%80%82%E5%89%8D%E7%AB%AF%E5%81%9A%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%8E%A5%E5%8F%A3%E8%A2%AB%E7%9B%B4%E6%8E%A5%E8%B0%83%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>前端不再显示笔记 id，改成只能从列表点进去</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%8F%90%E9%AB%98%E7%8C%9C%E4%B8%AD%E9%9A%BE%E5%BA%A6%E3%80%82UUID%20%E4%BC%9A%E4%BB%8E%E5%88%86%E4%BA%AB%E9%93%BE%E6%8E%A5%E3%80%81%E5%AF%BC%E5%87%BA%E6%96%87%E4%BB%B6%E3%80%81%E9%80%9A%E7%9F%A5%E9%82%AE%E4%BB%B6%E3%80%81%E6%97%A5%E5%BF%97%E9%87%8C%E6%B3%84%E9%9C%B2%EF%BC%8C%E6%8B%BF%E5%88%B0%E4%B9%8B%E5%90%8E%E7%85%A7%E6%A0%B7%E8%B6%8A%E6%9D%83%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BB%8D%E4%B8%8D%E9%97%AE%E5%BD%92%E5%B1%9E%E3%80%82">
+        <span class="k">B</span>
+        <span>把数字 id 换成 32 位随机 UUID，别人猜不到就不会越权</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E6%9D%A5%E8%87%AA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E8%AF%9D%EF%BC%88%E4%B8%8D%E5%8F%AF%E4%BC%AA%E9%80%A0%EF%BC%89%EF%BC%8C%E5%BD%92%E5%B1%9E%E6%9D%A1%E4%BB%B6%E5%86%99%E8%BF%9B%E6%9F%A5%E8%AF%A2%EF%BC%88%E4%B8%8D%E7%BB%99%E3%80%8C%E6%9F%A5%E5%87%BA%E6%9D%A5%E5%BF%98%E4%BA%86%E5%88%A4%E3%80%8D%E7%95%99%E6%9C%BA%E4%BC%9A%EF%BC%89%EF%BC%8C%E6%9F%A5%E4%B8%8D%E5%88%B0%E6%8C%89%E4%B8%8D%E5%AD%98%E5%9C%A8%E5%A4%84%E7%90%86%EF%BC%88%E4%B8%8D%E6%B3%84%E9%9C%B2%E5%AD%98%E5%9C%A8%E6%80%A7%EF%BC%89%E3%80%82">
+        <span class="k">C</span>
+        <span>服务端从会话取当前用户，把归属作为查询条件，查不到就返回 404</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E5%AD%97%E6%AE%B5%E5%8F%AA%E6%98%AF%E5%B0%91%E7%BB%99%E4%B8%80%E7%82%B9%E4%BF%A1%E6%81%AF%EF%BC%8C%E5%88%AB%E4%BA%BA%E7%9A%84%E7%AC%94%E8%AE%B0%E5%86%85%E5%AE%B9%E7%85%A7%E6%A0%B7%E8%A2%AB%E5%AE%8C%E6%95%B4%E8%BF%94%E5%9B%9E%EF%BC%8C%E6%B3%84%E9%9C%B2%E4%B8%80%E7%82%B9%E4%B9%9F%E6%B2%A1%E5%87%8F%E5%B0%91%E3%80%82">
+        <span class="k">D</span>
+        <span>在响应里把 owner 字段删掉，别人看不到属主就算安全</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%26%26%22%5D" data-explain="%E5%86%99%E6%88%90%20%26%26%20%E4%B9%8B%E5%90%8E%EF%BC%8Cbob%20%E8%AF%B7%E6%B1%82%20101%20%E5%BE%97%E5%88%B0%E7%9A%84%E6%98%AF%E7%A9%BA%E7%BB%93%E6%9E%9C%EF%BC%8C%E9%9A%8F%E5%90%8E%E6%8C%89%E3%80%8C%E7%A9%BA%E5%8D%B3%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%E8%BF%94%E5%9B%9E%20404%E3%80%82%E5%AE%83%E5%92%8C%E3%80%8C%E5%85%88%E6%9F%A5%E5%87%BA%E6%9D%A5%E3%80%81%E5%86%8D%E5%9C%A8%E5%BA%94%E7%94%A8%E4%BB%A3%E7%A0%81%E9%87%8C%E6%AF%94%E8%BE%83%E5%B1%9E%E4%B8%BB%E3%80%8D%E7%9A%84%E5%85%B3%E9%94%AE%E5%B7%AE%E5%88%AB%E6%98%AF%EF%BC%9A%E4%B8%8D%E8%AF%A5%E7%BB%99%E7%9A%84%E6%95%B0%E6%8D%AE%E4%BB%8E%E6%9D%A5%E6%B2%A1%E6%9C%89%E7%A6%BB%E5%BC%80%E6%95%B0%E6%8D%AE%E5%BA%93%EF%BC%8C%E5%90%8E%E7%BB%AD%E7%9A%84%E5%BA%8F%E5%88%97%E5%8C%96%E3%80%81%E7%BC%93%E5%AD%98%E3%80%81%E6%97%A5%E5%BF%97%E9%83%BD%E4%B8%8D%E4%BC%9A%E9%A1%BA%E5%B8%A6%E6%8A%8A%E5%AE%83%E5%B8%A6%E5%87%BA%E5%8E%BB%E3%80%82%E7%9C%9F%E5%AE%9E%20SQL%20%E9%87%8C%E5%B0%B1%E6%98%AF%20WHERE%20id%20%3D%20%3F%20AND%20owner_id%20%3D%20%3F%EF%BC%8C%E4%B8%8D%E8%A6%81%E5%85%88%20SELECT%20*%20%E5%86%8D%E5%9C%A8%E5%BA%94%E7%94%A8%E5%B1%82%E7%AD%9B%E2%80%94%E2%80%94%E9%82%A3%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%88%A4%E6%96%AD%E6%8C%AA%E5%88%B0%E4%BA%86%E6%9C%80%E5%AE%B9%E6%98%93%E5%BF%98%E3%80%81%E6%9C%80%E5%AE%B9%E6%98%93%E6%BC%8F%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 awk 里给查询补上归属条件，让「不是自己的记录」根本查不出来。补上连接两个条件的运算符：</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	季度预算草案
+102	bob	周末行程
+EOF
+id=101; me=bob
+awk -F'\t' -v i=&quot;$id&quot; -v u=&quot;$me&quot; '$1==i ____ $2==u { print $2, $3 }' /tmp/authz-lab/notes.tsv</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个条件必须同时成立；bash、awk、C 系语言里都写这两个符号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-o%20%2Fdev%2Fnull%22%5D" data-explain="-s%20%E5%85%B3%E6%8E%89%E8%BF%9B%E5%BA%A6%E6%9D%A1%EF%BC%8C-o%20%2Fdev%2Fnull%20%E6%8A%8A%E5%93%8D%E5%BA%94%E4%BD%93%E4%B8%A2%E6%8E%89%EF%BC%8C-w%20'%25%7Bhttp_code%7D'%20%E5%8F%AA%E6%89%93%E5%8D%B0%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%82%E8%BF%99%E6%A0%B7%E4%B8%80%E8%A1%8C%E5%B0%B1%E8%83%BD%E5%BE%97%E5%88%B0%20200%20%E6%88%96%20404%EF%BC%8C%E5%BE%88%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E5%BE%AA%E7%8E%AF%E6%89%B9%E9%87%8F%E5%AF%B9%E7%85%A7%E3%80%82%E4%BD%86%E8%A6%81%E8%AE%B0%E4%BD%8F%E4%B8%8A%E4%B8%80%E8%8A%82%E5%8F%8D%E5%A4%8D%E5%BC%BA%E8%B0%83%E7%9A%84%EF%BC%9A%E7%8A%B6%E6%80%81%E7%A0%81%E5%8F%AA%E6%98%AF%E7%AC%AC%E4%B8%80%E4%B8%AA%E4%BF%A1%E5%8F%B7%EF%BC%8C%E5%88%A4%E6%96%AD%E3%80%8C%E7%9C%9F%E7%9A%84%E8%B6%8A%E6%9D%83%E4%BA%86%E3%80%8D%E8%BF%98%E5%BE%97%E7%9C%8B%E5%93%8D%E5%BA%94%E4%BD%93%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%88%AB%E4%BA%BA%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%A6%81%E7%9C%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想拿到状态码、不要响应体。补上让 curl 丢弃响应体的那部分参数：</div>
+  <pre class="ex-code"><code>curl -s ____ -w '%{http_code}\n' -H 'Authorization: Bearer bob' http://127.0.0.1:8000/api/notes/101</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把响应体写进一个「黑洞」文件；-o 和它的值之间有一个空格。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%9D%8F%E5%86%99%E6%B3%95%E6%8A%8A%20id%20%E7%9B%B4%E6%8E%A5%E5%BD%93%E6%9F%A5%E8%AF%A2%E6%9D%A1%E4%BB%B6%EF%BC%8C%E5%91%BD%E4%B8%AD%E8%B0%81%E5%B0%B1%E8%BF%94%E5%9B%9E%E8%B0%81%EF%BC%8C%E4%BA%8E%E6%98%AF%20bob%20%E6%8B%BF%E5%88%B0%E4%BA%86%20alice%20%E7%9A%84%E5%AD%A3%E5%BA%A6%E9%A2%84%E7%AE%97%E8%8D%89%E6%A1%88%E3%80%82%E6%94%B9%E6%B3%95%E6%8A%8A%20me%20%E4%B9%9F%E4%BD%9C%E4%B8%BA%E6%9F%A5%E8%AF%A2%E6%9D%A1%E4%BB%B6%E4%BC%A0%E8%BF%9B%E5%8E%BB%EF%BC%8C%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%B0%B1%E8%B5%B0%20404%20%E5%88%86%E6%94%AF%E3%80%82%E6%B3%A8%E6%84%8F%E5%8F%98%E9%87%8F%20id%20%E4%BB%8D%E7%84%B6%E6%9D%A5%E8%87%AA%E8%AF%B7%E6%B1%82%EF%BC%8C%E8%BF%99%E6%B2%A1%E9%97%AE%E9%A2%98%E2%80%94%E2%80%94%E5%AE%83%E5%8F%AA%E5%9B%9E%E7%AD%94%E3%80%8C%E8%A6%81%E5%93%AA%E4%B8%80%E6%9D%A1%E3%80%8D%EF%BC%8C%E4%B8%8D%E5%9B%9E%E7%AD%94%E3%80%8C%E8%B0%81%E6%9C%89%E6%9D%83%E9%99%90%E3%80%8D%EF%BC%9B%E5%9B%9E%E7%AD%94%E5%90%8E%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%E7%9A%84%E5%BF%85%E9%A1%BB%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E8%AF%9D%E9%87%8C%E7%9A%84%E8%BA%AB%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段「按 id 查出来就返回」是典型的 IDOR。改成查询里就带上归属条件、查不到按不存在处理。</div>
+  <pre class="ex-code"><code>id=101; me=bob
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	季度预算草案
+102	bob	周末行程
+EOF
+note=$(awk -F'\t' -v i=&quot;$id&quot; '$1==i {print $2&quot;\t&quot;$3}' /tmp/authz-lab/notes.tsv)
+printf '%s\n' &quot;$note&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>id=101; me=bob
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	季度预算草案
+102	bob	周末行程
+EOF
+note=$(awk -F'\t' -v i=&quot;$id&quot; -v u=&quot;$me&quot; '$1==i &amp;&amp; $2==u {print $2&quot;\t&quot;$3}' /tmp/authz-lab/notes.tsv)
+if [ -z &quot;$note&quot; ]; then
+  printf '404\n'
+else
+  printf '%s\n' &quot;$note&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>垂直越权：低权限账号摸到高权限接口</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b06-03-claim-vs-server.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/roles.tsv &lt;&lt;'EOF'
+user	read_note
+user	update_own_note
+admin	read_note
+admin	update_own_note
+admin	list_users
+admin	delete_user
+EOF
+while read -r who claim action; do
+  if awk -F'\t' -v r=&quot;$claim&quot; -v a=&quot;$action&quot; '$1==r &amp;&amp; $2==a {f=1} END{exit !f}' /tmp/authz-lab/roles.tsv; then
+    printf '%s 自称 %-5s 调 %-13s 放行 200\n' &quot;$who&quot; &quot;$claim&quot; &quot;$action&quot;
+  else
+    printf '%s 自称 %-5s 调 %-13s 拒绝 403\n' &quot;$who&quot; &quot;$claim&quot; &quot;$action&quot;
+  fi
+done &lt;&lt;'EOF'
+bob	user	list_users
+bob	admin	list_users
+root	admin	list_users
+EOF</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>bob 自称 user  调 list_users    拒绝 403
+bob 自称 admin 调 list_users    放行 200
+root 自称 admin 调 list_users    放行 200</code></div>
+  </div></div>
+  
+  <p class="prose">垂直越权的意思：你的账号只有普通用户权限，却调到了只有管理员才能用的功能。人话：普通员工刷开了一间写着「经理专用」的门。</p>
+    <p class="prose">它和水平越权的区别在方向：水平是同一级横向串数据，垂直是上下级越层。机理也不同——水平缺的是对象级校验，垂直缺的是功能级校验。但危害是同一量级：垂直越权往往一步就到「能看全部账号、能改任何人的资料」。</p>
+    <p class="prose">三种常见入口。第一种最直接：后台接口只在前端隐藏了菜单入口，接口本身没做角色判断，普通用户直接请求 /api/admin/users 就能拿到全部账号。第二种是角色信息被客户端掌握：角色写在请求参数里（?role=admin）、藏在可改的 cookie 明文里、或者放进前端隐藏字段，攻击者改一下就变成管理员。第三种是参数可覆盖（批量赋值）：更新资料时把整个请求体直接塞进数据库，攻击者顺手加一个 role=admin。</p>
+    <p class="prose">核心规则一句话：角色只能由服务端自己认定，来源必须是服务端的会话或数据库，绝不能来自请求参数、请求头、客户端可改的 cookie。</p>
+    <p class="prose">第二句话：功能级授权要写成白名单，不要写成黑名单。做法是把「角色 → 允许的动作」列成一张表，默认拒绝，只放行表里有的组合。反过来写「除了这几个危险接口都放行」，你总有漏列的那一个。</p>
+    <p class="prose">第三件事：把接口按前缀归类。「/api/admin/ 下的一切都需要 admin」这一条就能盖住一大片，比逐个接口写判断可靠得多，将来新增 /api/admin/keys 也自动被保护。但它只是粗筛，具体接口里仍然要按第 4 节做对象级校验——管理员也有「不该看的那一条」。</p>
+    <p class="prose">看示例：同一句授权判断，角色取自哪里，结果完全不同。中间那行是问题的全部。</p>
+    <p class="prose">安全边界：越权测试要用自己建的两个账号（一个普通、一个管理员）对着自己的实验环境做。在真实系统上试「把 role 改成 admin」，是未授权访问，而且很容易被当成入侵行为处理。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>垂直越权是低权限身份用到了高权限功能，缺的是功能级校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>角色来源必须可信：服务端会话或数据库，不能来自参数、请求头、可改 cookie</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>功能级授权写成「角色→动作」白名单并默认拒绝，比黑名单可靠</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>/api/admin/ 这类前缀能一次盖住一片，但不替代对象级校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>水平缺对象级、垂直缺功能级；一个系统两处都得写</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>越权测试只用自己建的两个账号，对自己搭的服务做</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="user%3Alist_users%20-%3E%20deny%20403%0Auser%3Aread_note%20-%3E%20allow%0Aadmin%3Alist_users%20-%3E%20allow" data-explain="%E7%99%BD%E5%90%8D%E5%8D%95%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%E3%80%8C%E6%98%8E%E7%A1%AE%E5%88%97%E5%87%BA%E5%85%81%E8%AE%B8%E7%9A%84%E7%BB%84%E5%90%88%EF%BC%8C%E5%85%B6%E4%BD%99%E4%B8%80%E5%BE%8B%E8%90%BD%E5%88%B0%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%E3%80%8D%E3%80%82%E7%AC%AC%E4%B8%80%E8%A1%8C%E7%9A%84%E5%85%B3%E9%94%AE%E5%9C%A8%E4%BA%8E%20user%3Alist_users%20%E6%97%A2%E4%B8%8D%E5%9C%A8%20user%20%E7%9A%84%E5%85%81%E8%AE%B8%E5%88%97%E8%A1%A8%E9%87%8C%EF%BC%8C%E4%B9%9F%E4%B8%8D%E5%8C%B9%E9%85%8D%20admin%3A%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%8E%89%E8%BF%9B%20*)%20%E8%A2%AB%E6%8B%92%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%86%99%E9%BB%91%E5%90%8D%E5%8D%95%EF%BC%88%E5%8F%AA%E7%A6%81%E6%AD%A2%20user%3Adelete_user%EF%BC%89%E7%9C%8B%E7%9D%80%E6%9B%B4%E7%9C%81%E4%BA%8B%EF%BC%8C%E4%BD%86%20list_users%20%E8%BF%99%E7%A7%8D%E3%80%8C%E6%B2%A1%E4%BA%BA%E6%83%B3%E5%88%B0%E7%9A%84%E7%BB%84%E5%90%88%E3%80%8D%E5%B0%B1%E7%9B%B4%E6%8E%A5%E6%BC%8F%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 case 做「角色:动作」白名单，三个组合依次走一遍。屏幕上会打印哪三行？</div>
+  <pre class="ex-code"><code>for rc in 'user:list_users' 'user:read_note' 'admin:list_users'; do
+  role=${rc%%:*}
+  action=${rc#*:}
+  case &quot;$role:$action&quot; in
+    user:read_note|user:update_own_note) printf '%s -&gt; allow\n' &quot;$rc&quot; ;;
+    admin:*) printf '%s -&gt; allow\n' &quot;$rc&quot; ;;
+    *) printf '%s -&gt; deny 403\n' &quot;$rc&quot; ;;
+  esac
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>admin:* 匹配所有以 admin: 开头的组合；没被任何分支命中的落到 *)。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="role%3Duser%26page%3D2%20-%3E%20user%0Axrole%3Dadmin%20-%3E%20admin" data-explain="%E7%AC%AC%E4%BA%8C%E4%B8%AA%E8%BE%93%E5%85%A5%20xrole%3Dadmin%20%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%20role%20%E5%8F%82%E6%95%B0%EF%BC%8C%E4%BD%86%E6%A8%A1%E5%BC%8F%E5%BC%80%E5%A4%B4%E7%9A%84%20.*%20%E6%8A%8A%E9%82%A3%E4%B8%AA%20x%20%E4%B8%80%E8%B5%B7%E5%90%83%E6%8E%89%E4%BA%86%EF%BC%8C%E4%BA%8E%E6%98%AF%E7%85%A7%E6%A0%B7%E6%8A%BD%E5%88%B0%20admin%E3%80%82%E5%A6%82%E6%9E%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9C%9F%E6%8B%BF%E8%BF%99%E4%B8%AA%E5%80%BC%E5%88%A4%E6%96%AD%E8%A7%92%E8%89%B2%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E5%8F%91%E4%B8%80%E4%B8%AA%20%3Fxrole%3Dadmin%20%E5%B0%B1%E5%AE%8C%E6%88%90%E4%BA%86%E5%9E%82%E7%9B%B4%E8%B6%8A%E6%9D%83%E3%80%82%E4%BF%AE%E6%B3%95%E6%9C%89%E4%B8%A4%E7%A7%8D%EF%BC%9A%E6%8A%8A%E5%8F%82%E6%95%B0%E8%BE%B9%E7%95%8C%E5%86%99%E8%BF%9B%E6%A8%A1%E5%BC%8F%EF%BC%88%E4%BE%8B%E5%A6%82%20%5B%5C%3F%26%5Drole%3D%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E6%9B%B4%E5%BD%BB%E5%BA%95%E2%80%94%E2%80%94%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%A6%81%E4%BB%8E%E6%9F%A5%E8%AF%A2%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%8F%96%E8%A7%92%E8%89%B2%EF%BC%8C%E8%A7%92%E8%89%B2%E5%8F%AA%E8%83%BD%E6%9D%A5%E8%87%AA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E8%AF%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">从查询字符串里抽 role，输入是两种写法。屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>qs='role=user&amp;page=2'
+printf '%s -&gt; ' &quot;$qs&quot;
+printf '%s\n' &quot;$qs&quot; | sed -n 's/.*role=\([a-z]*\).*/\1/p'
+qs='xrole=admin'
+printf '%s -&gt; ' &quot;$qs&quot;
+printf '%s\n' &quot;$qs&quot; | sed -n 's/.*role=\([a-z]*\).*/\1/p'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>看模式里 role= 前面有没有参数边界；注意 .* 是贪婪匹配，会把前面多余的字一起吃掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%86%E8%BE%A8%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E5%8F%AA%E9%9C%80%E8%A6%81%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E4%BB%96%E8%B6%8A%E8%BF%87%E5%8E%BB%E7%9A%84%E6%98%AF%E3%80%8C%E5%B1%82%E7%BA%A7%E3%80%8D%E8%BF%98%E6%98%AF%E3%80%8C%E5%BD%92%E5%B1%9E%E3%80%8D%EF%BC%9F%E8%B6%8A%E8%BF%87%E5%B1%82%E7%BA%A7%20%E2%80%94%E2%80%94%20%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E7%94%A8%E7%AE%A1%E7%90%86%E5%91%98%E5%8A%9F%E8%83%BD%EF%BC%8C%E6%98%AF%E5%9E%82%E7%9B%B4%EF%BC%9B%E8%B6%8A%E8%BF%87%E5%BD%92%E5%B1%9E%20%E2%80%94%E2%80%94%20%E5%90%8C%E7%BA%A7%E7%94%A8%E6%88%B7%E7%A2%B0%E5%88%AB%E4%BA%BA%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%98%AF%E6%B0%B4%E5%B9%B3%E3%80%82%E4%B8%A4%E8%80%85%E4%BF%AE%E5%A4%8D%E4%BD%8D%E7%BD%AE%E4%B9%9F%E4%B8%8D%E5%90%8C%EF%BC%9A%E5%9E%82%E7%9B%B4%E4%BF%AE%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%A0%A1%E9%AA%8C%EF%BC%88%E8%A7%92%E8%89%B2%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%89%EF%BC%8C%E6%B0%B4%E5%B9%B3%E4%BF%AE%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%EF%BC%88%E5%BD%92%E5%B1%9E%E6%9D%A1%E4%BB%B6%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一种情况属于垂直越权？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%90%8C%E4%B8%80%E5%B1%82%E7%BA%A7%E7%9A%84%E4%B8%A4%E4%B8%AA%E7%94%A8%E6%88%B7%E4%BA%92%E4%B8%B2%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%B0%B4%E5%B9%B3%E8%B6%8A%E6%9D%83%EF%BC%88IDOR%EF%BC%89%EF%BC%8C%E7%BC%BA%E7%9A%84%E6%98%AF%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>普通用户把地址里的 orders/1001 改成 1002，看到了别人的订单</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E4%BB%96%E8%B7%A8%E8%BF%87%E4%BA%86%E8%87%AA%E5%B7%B1%E7%9A%84%E8%A7%92%E8%89%B2%E5%B1%82%E7%BA%A7%EF%BC%8C%E7%94%A8%E5%88%B0%E4%BA%86%E5%8F%AA%E6%9C%89%E7%AE%A1%E7%90%86%E5%91%98%E6%89%8D%E8%83%BD%E7%94%A8%E7%9A%84%E5%8A%9F%E8%83%BD%EF%BC%8C%E7%BC%BA%E7%9A%84%E6%98%AF%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>普通用户直接请求 /api/admin/users，拿到了全部账号列表</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%9A%84%E6%9C%AA%E8%AE%A4%E8%AF%81%E5%A4%84%E7%90%86%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E7%AC%AC%E4%B8%80%E5%85%B3%E8%AE%A4%E8%AF%81%E5%9C%A8%E8%B5%B7%E4%BD%9C%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%B6%8A%E6%9D%83%E3%80%82">
+        <span class="k">C</span>
+        <span>未登录用户访问 /dashboard 被重定向到登录页</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%9D%83%E9%99%90%E8%8C%83%E5%9B%B4%E5%86%85%E7%9A%84%E6%AD%A3%E5%B8%B8%E6%93%8D%E4%BD%9C%E3%80%82%E6%98%AF%E5%90%A6%E8%B6%8A%E6%9D%83%E5%8F%AA%E7%9C%8B%E4%B8%A4%E7%82%B9%EF%BC%9A%E8%BA%AB%E4%BB%BD%E5%B1%82%E7%BA%A7%E5%A4%9F%E4%B8%8D%E5%A4%9F%E3%80%81%E6%95%B0%E6%8D%AE%E5%BD%92%E5%B1%9E%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E7%AE%A1%E7%90%86%E5%91%98%E6%94%B9%E8%87%AA%E5%B7%B1%E7%9A%84%E5%A4%B4%E5%83%8F%E4%B8%A4%E9%A1%B9%E9%83%BD%E7%AC%A6%E5%90%88%E3%80%82">
+        <span class="k">D</span>
+        <span>管理员修改了自己的头像</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E5%8F%A3%E8%AF%80%EF%BC%9A%E5%87%A1%E6%98%AF%E3%80%8C%E6%88%91%E6%98%AF%E8%B0%81%E3%80%8D%E7%9A%84%E4%BF%A1%E6%81%AF%EF%BC%8C%E9%83%BD%E5%BF%85%E9%A1%BB%E6%9D%A5%E8%87%AA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%83%BD%E9%AA%8C%E8%AF%81%E7%9A%84%E6%9D%A5%E6%BA%90%E3%80%82%E4%BC%9A%E8%AF%9D%20id%20%E5%8F%AF%E4%BB%A5%E6%98%AF%20cookie%EF%BC%88%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8B%BF%E5%AE%83%E5%8E%BB%E6%9F%A5%E8%87%AA%E5%B7%B1%E7%9A%84%E4%BC%9A%E8%AF%9D%E8%A1%A8%EF%BC%8C%E6%9F%A5%E5%87%BA%E6%9D%A5%E6%98%AF%E4%BB%80%E4%B9%88%E8%A7%92%E8%89%B2%E5%B0%B1%E6%98%AF%E4%BB%80%E4%B9%88%E8%A7%92%E8%89%B2%EF%BC%89%EF%BC%8C%E4%BD%86%E8%A7%92%E8%89%B2%E6%9C%AC%E8%BA%AB%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%AD%98%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%8F%AF%E6%94%B9%E7%9A%84%E4%BD%8D%E7%BD%AE%E3%80%82%E5%90%8C%E7%90%86%EF%BC%8C%E8%AF%B7%E6%B1%82%E5%8F%82%E6%95%B0%E9%87%8C%E7%9A%84%20user_id%E3%80%81%E5%89%8D%E7%AB%AF%E9%9A%90%E8%97%8F%E5%AD%97%E6%AE%B5%E9%87%8C%E7%9A%84%20is_admin%E3%80%81%E6%9C%AA%E6%A0%A1%E9%AA%8C%E7%AD%BE%E5%90%8D%E7%9A%84%20token%20%E5%A3%B0%E6%98%8E%EF%BC%8C%E5%85%A8%E9%83%BD%E4%B8%8D%E7%AE%97%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个系统把当前角色放在 cookie 里：role=user，服务端直接读这个值判断权限。问题在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%B8%B8%E8%A7%81%E8%AF%AF%E8%A7%A3%E3%80%82cookie%20%E5%AD%98%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%8C%E7%94%A8%E6%88%B7%E8%87%AA%E5%B7%B1%E9%9A%8F%E6%97%B6%E8%83%BD%E6%94%B9%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BC%80%E5%8F%91%E8%80%85%E5%B7%A5%E5%85%B7%E9%87%8C%E5%B0%B1%E8%83%BD%E6%94%B9%EF%BC%8C%E4%B9%9F%E5%8F%AF%E4%BB%A5%E7%94%A8%20curl%20%E7%9B%B4%E6%8E%A5%E5%8F%91%E3%80%82">
+        <span class="k">A</span>
+        <span>没问题，cookie 是服务端下发的，客户端改不了</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%88%A4%E6%96%AD%E6%9D%83%E9%99%90%E7%9A%84%E4%BE%9D%E6%8D%AE%E4%B8%80%E6%97%A6%E8%83%BD%E8%A2%AB%E5%88%A4%E6%96%AD%E5%AF%B9%E8%B1%A1%E8%87%AA%E5%B7%B1%E4%BF%AE%E6%94%B9%EF%BC%8C%E6%95%B4%E5%A5%97%E6%8E%88%E6%9D%83%E5%B0%B1%E5%A4%B1%E6%95%88%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">角色来自客户端可改的数据，攻击者改成 role=admin 就完成垂直越权；角色必须从服务端会话或数据库取</span>
+      </button><button class="opt" data-ok="0" data-why="HttpOnly%20%E6%8C%A1%E7%9A%84%E6%98%AF%E9%A1%B5%E9%9D%A2%E8%84%9A%E6%9C%AC%E8%AF%BB%E5%8F%96%EF%BC%8C%E4%B8%8E%E3%80%8C%E7%94%A8%E6%88%B7%E8%87%AA%E5%B7%B1%E6%94%B9%20cookie%E3%80%8D%E6%98%AF%E4%B8%A4%E5%9B%9E%E4%BA%8B%EF%BC%8C%E5%8A%A0%E4%BA%86%E5%AE%83%E8%BF%99%E4%B8%AA%E6%B4%9E%E4%BB%8D%E7%84%B6%E5%9C%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>问题只在 cookie 没加 HttpOnly</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%87%AA%E5%8A%A8%E6%90%BA%E5%B8%A6%E6%98%AF%20cookie%20%E7%9A%84%E8%AE%BE%E8%AE%A1%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%BF%99%E9%87%8C%E7%9A%84%E6%BC%8F%E6%B4%9E%E5%8E%9F%E5%9B%A0%E3%80%82%E9%97%AE%E9%A2%98%E5%9C%A8%E4%BA%8E%E3%80%8C%E5%80%BC%E5%8F%AF%E6%94%B9%E8%80%8C%E4%B8%94%E8%A2%AB%E4%BF%A1%E4%BB%BB%E3%80%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>问题在于 cookie 会被浏览器自动带上</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22admin%22%5D" data-explain="%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E7%9A%84%E5%A5%BD%E5%A4%84%E6%98%AF%E4%B8%80%E6%AC%A1%E7%9B%96%E4%BD%8F%E4%B8%80%E7%89%87%EF%BC%9A%E4%BB%A5%E5%90%8E%E6%96%B0%E5%A2%9E%20%2Fapi%2Fadmin%2Faudit%E3%80%81%2Fapi%2Fadmin%2Fkeys%20%E4%B9%9F%E8%87%AA%E5%8A%A8%E8%A2%AB%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E4%BF%9D%E6%8A%A4%E3%80%82%E8%BE%93%E5%87%BA%E6%98%AF%20%E8%B7%AF%E5%BE%84%20%2Fapi%2Fadmin%2Fusers%20%E9%9C%80%E8%A6%81%E8%A7%92%E8%89%B2%20admin%E3%80%82%E8%A6%81%E8%AE%B0%E4%BD%8F%E5%AE%83%E5%8F%AA%E6%98%AF%E7%AC%AC%E4%B8%80%E5%85%B3%E2%80%94%E2%80%94%E7%AE%A1%E7%90%86%E5%91%98%E8%AE%BF%E9%97%AE%E6%9F%90%E6%9D%A1%E4%B8%8D%E5%B1%9E%E4%BA%8E%E4%BB%96%E7%9A%84%E8%B5%84%E6%BA%90%E6%97%B6%EF%BC%8C%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%E7%85%A7%E6%A0%B7%E8%A6%81%E5%88%A4%EF%BC%8C%E8%BF%99%E4%B8%A4%E5%B1%82%E4%B8%8D%E4%BA%92%E7%9B%B8%E6%9B%BF%E4%BB%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按路径前缀做功能级授权：/api/admin/ 下的接口需要管理员角色。补上 need 的值：</div>
+  <pre class="ex-code"><code>path='/api/admin/users'
+case &quot;$path&quot; in
+  /api/admin/*) need=____ ;;
+  *) need=user ;;
+esac
+printf '路径 %s 需要角色 %s\n' &quot;$path&quot; &quot;$need&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>管理员角色的名字，五个字母，与正文里的一致。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22*%22%5D" data-explain="%E6%B2%A1%E6%9C%89%E9%BB%98%E8%AE%A4%E5%88%86%E6%94%AF%E7%9A%84%20case%20%E4%BC%9A%E8%AE%A9%E6%89%80%E6%9C%89%E6%9C%AA%E5%91%BD%E4%B8%AD%E7%9A%84%E7%BB%84%E5%90%88%E9%9D%99%E9%BB%98%E9%80%9A%E8%BF%87%EF%BC%88%E4%BB%80%E4%B9%88%E4%B9%9F%E4%B8%8D%E5%81%9A%EF%BC%8C%E8%A1%8C%E4%B8%BA%E5%8F%96%E5%86%B3%E4%BA%8E%E5%90%8E%E9%9D%A2%E8%BF%98%E5%86%99%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%89%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%8D%B1%E9%99%A9%E7%9A%84%E4%B8%80%E7%A7%8D%E3%80%82%E5%86%99%E4%B8%8A%20*)%20%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%EF%BC%8C%E8%BE%93%E5%87%BA%20deny%20403%E3%80%82%E4%B9%A0%E6%83%AF%E4%B8%8A%E8%BF%98%E8%A6%81%E6%8A%8A%E6%8B%92%E7%BB%9D%E7%9A%84%E7%90%86%E7%94%B1%E8%AE%B0%E8%BF%9B%E6%97%A5%E5%BF%97%EF%BC%8C%E5%90%A6%E5%88%99%E4%BA%8B%E5%90%8E%E4%BD%A0%E5%8F%AA%E7%9F%A5%E9%81%93%E3%80%8C%E6%9C%89%E4%BA%BA%E8%A2%AB%E6%8B%92%E4%BA%86%E3%80%8D%EF%BC%8C%E4%B8%8D%E7%9F%A5%E9%81%93%E6%98%AF%E8%A7%84%E5%88%99%E4%B8%8D%E5%85%A8%E8%BF%98%E6%98%AF%E6%9C%89%E4%BA%BA%E5%9C%A8%E6%8E%A2%E6%B5%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">case 表达式要有一个默认分支，把所有没列出的组合拒掉，这就是「默认拒绝」。补上这个通配模式：</div>
+  <pre class="ex-code"><code>role='user'; action='delete_user'
+case &quot;$role:$action&quot; in
+  user:read_note|user:update_own_note) echo 'allow' ;;
+  admin:*) echo 'allow' ;;
+  ____) echo 'deny 403' ;;
+esac</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字符，表示「其他所有情况」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%9D%8F%E5%86%99%E6%B3%95%E6%8A%8A%E3%80%8C%E6%88%91%E6%98%AF%E8%B0%81%E3%80%8D%E4%BA%A4%E7%BB%99%E4%BA%86%E8%AF%B7%E6%B1%82%E6%96%B9%EF%BC%8C%E7%AD%89%E4%BA%8E%E8%AE%A9%E5%80%99%E9%80%89%E4%BA%BA%E8%87%AA%E5%B7%B1%E5%A1%AB%E8%80%83%E8%AF%95%E6%88%90%E7%BB%A9%EF%BC%9Abob%20%E5%8F%91%E4%B8%80%E4%B8%AA%20role%3Dadmin%20%E5%B0%B1%E9%80%9A%E8%BF%87%E4%BA%86%E3%80%82%E6%94%B9%E6%B3%95%E4%BB%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%BB%B4%E6%8A%A4%E7%9A%84%E8%A7%92%E8%89%B2%E8%A1%A8%E9%87%8C%E6%8C%89%E5%BD%93%E5%89%8D%E8%B4%A6%E5%8F%B7%E6%9F%A5%EF%BC%8C%E8%AF%B7%E6%B1%82%E9%87%8C%E7%9A%84%20role%20%E5%8F%82%E6%95%B0%E4%B8%80%E5%BE%8B%E5%BF%BD%E7%95%A5%EF%BC%8C%E8%BE%93%E5%87%BA%20%E6%8B%92%E7%BB%9D%20403%E3%80%82%E5%8F%A6%E5%A4%96%E5%8E%9F%E6%9D%A5%E9%82%A3%E6%AE%B5%E6%B2%A1%E6%9C%89%20else%20%E5%88%86%E6%94%AF%EF%BC%8C%E6%9C%AA%E9%80%9A%E8%BF%87%E6%97%B6%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E8%B0%83%E7%94%A8%E6%96%B9%E6%8B%BF%E4%B8%8D%E5%88%B0%E6%98%8E%E7%A1%AE%E7%BB%93%E8%AE%BA%E2%80%94%E2%80%94%E8%A1%A5%E4%B8%8A%E6%98%8E%E7%A1%AE%E6%8B%92%E7%BB%9D%E5%90%8C%E6%A0%B7%E9%87%8D%E8%A6%81%E3%80%82%E6%94%B9%E5%AE%8C%E7%94%A8%20bob%20%E7%9A%84%E8%BA%AB%E4%BB%BD%E8%AF%B7%E6%B1%82%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%9C%8B%E5%88%B0%20403%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段从查询字符串里取角色，攻击者加上 ?role=admin 就通过了。改成角色只从服务端数据里取。</div>
+  <pre class="ex-code"><code>me=bob
+cat &gt; /tmp/authz-lab/db_role.txt &lt;&lt;'EOF'
+bob	user
+root	admin
+EOF
+role=$(printf '%s' 'role=admin' | sed -n 's/.*role=\([a-z]*\).*/\1/p')
+if [ &quot;$role&quot; = &quot;admin&quot; ]; then
+  echo '放行 200'
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>me=bob
+cat &gt; /tmp/authz-lab/db_role.txt &lt;&lt;'EOF'
+bob	user
+root	admin
+EOF
+role=$(awk -F'\t' -v u=&quot;$me&quot; '$1==u {print $2}' /tmp/authz-lab/db_role.txt)
+if [ &quot;$role&quot; = &quot;admin&quot; ]; then
+  echo '放行 200'
+else
+  echo '拒绝 403'
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>对象级授权：每一个对象都要单独判一次</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b06-04-filter-before-serialize.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice
+102	bob
+103	alice
+104	bob
+EOF
+me=bob
+printf '过滤前 %s 条\n' &quot;$(wc -l &lt; /tmp/authz-lab/notes.tsv | tr -d ' ')&quot;
+awk -F'\t' -v u=&quot;$me&quot; '$2==u' /tmp/authz-lab/notes.tsv &gt; /tmp/authz-lab/mine.tsv
+printf '过滤后 %s 条\n' &quot;$(wc -l &lt; /tmp/authz-lab/mine.tsv | tr -d ' ')&quot;
+cat /tmp/authz-lab/mine.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>过滤前 4 条
+过滤后 2 条
+102	bob
+104	bob</code></div>
+  </div></div>
+  
+  <p class="prose">功能级授权管的是「能不能进这个门」，对象级授权管的是「进来之后能碰哪些抽屉」。说白一点：能调用 GET /api/notes/{id} 这个接口，和能不能读 id=101 这一条，是两个判断。</p>
+    <p class="prose">对象级校验的位置很讲究：必须在「已经把对象查出来」之后、「把对象交给序列化、模板或响应」之前。放在返回之后、或者指望前端去隐藏，都等于没做。</p>
+    <p class="prose">写法上有一条硬规矩：把归属条件写进查询本身，WHERE id = ? AND owner_id = ?，查不到就按不存在处理。它的价值不只是少写一行 if——它保证「不该给的数据从未离开数据库」，后续的序列化、缓存、日志都不会顺带把它带出去。</p>
+    <p class="prose">批量和列表接口最容易漏，因为它们天生不针对某一条。三个具体坑：一，先分页再过滤，响应里就带着别人的记录（或者过滤后页数忽多忽少）；二，前端拿到全量再隐藏，数据已经过网了；三，导出与搜索接口「顺手」返回全表，而它们通常不在登录后的主流程里，没人测。</p>
+    <p class="prose">嵌套资源要跟着父对象走。/api/notes/101/share 里的 101 是父对象，必须先确认 101 是不是你的，再看分享记录。只校验分享记录自己的 id，等于绕过父对象这道门。</p>
+    <p class="prose">对象不是他的，返回什么？建议 404 而不是 403。原因是不泄露「这个对象存在」这件事：403 相当于告诉对方「编号对、东西在、只是不给你」，攻击者据此就能枚举出系统里有多少条数据、哪些编号有效。403 留给功能级拒绝（普通用户调管理员接口，这个信息本来就不算秘密），404 留给对象级拒绝。这是一条权衡，不是硬性规定，团队内统一即可。</p>
+    <p class="prose">还有一个容易忽略的层次是字段级：对象是你的，但对象里某些字段不是你能看的（别人的手机号、内部备注、成本价）。修法是在序列化时按角色裁剪字段，别指望前端不显示。</p>
+    <p class="prose">安全边界：验证对象级授权时，用两个自己注册的账号互查，并且只对着自己的实验环境。拿着别人的真实编号去请求，即使只改一位数字，也已经是未授权访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>功能级授权管接口能不能调，对象级授权管这一条数据能不能碰，两个都要判</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对象级校验放在「查出来之后、返回之前」，靠前端隐藏等于没做</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>归属条件写进查询（WHERE id=? AND owner_id=?），查不到按不存在处理</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>批量、列表、导出、搜索是最容易漏对象级授权的四类接口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>嵌套资源先校验父对象，再校验子记录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对象级拒绝建议返回 404 以隐藏存在性，403 留给功能级拒绝</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>字段级也要管：对象是你的，不代表所有字段都能给你</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%8F%AA%E6%8C%89%E9%A1%B5%E5%8F%96%20%E5%93%8D%E5%BA%94%E9%87%8C%202%20%E6%9D%A1%0A%E5%85%B6%E4%B8%AD%E5%88%AB%E4%BA%BA%E7%9A%84%201%20%E6%9D%A1%0A%E5%85%88%E8%BF%87%E6%BB%A4%E5%86%8D%E5%8F%96%E9%A1%B5%20%E5%93%8D%E5%BA%94%E9%87%8C%202%20%E6%9D%A1" data-explain="%E7%AC%AC%E4%B8%80%E7%A7%8D%E6%8A%8A%E4%B8%A4%E6%9D%A1%E8%AE%B0%E5%BD%95%E5%BA%8F%E5%88%97%E5%8C%96%E8%BF%9B%E4%BA%86%E5%93%8D%E5%BA%94%EF%BC%8C%E5%85%B6%E4%B8%AD%20101%20%E6%98%AF%20alice%20%E7%9A%84%E2%80%94%E2%80%94%E5%89%8D%E5%90%8E%E7%AB%AF%E5%88%86%E5%B7%A5%E5%86%8D%E6%B8%85%E6%A5%9A%E4%B9%9F%E6%B2%A1%E7%94%A8%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%B7%B2%E7%BB%8F%E8%BF%87%E7%BD%91%E4%BA%86%E3%80%82%E7%AC%AC%E4%BA%8C%E7%A7%8D%E5%93%8D%E5%BA%94%E9%87%8C%E4%B8%A4%E6%9D%A1%E9%83%BD%E6%98%AF%E8%87%AA%E5%B7%B1%E7%9A%84%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%A4%E6%AC%A1%E3%80%8C%E5%93%8D%E5%BA%94%E9%87%8C%E3%80%8D%E9%83%BD%E6%98%AF%202%20%E6%9D%A1%EF%BC%8C%E5%8F%AA%E7%9C%8B%E6%9D%A1%E6%95%B0%E6%A0%B9%E6%9C%AC%E5%8F%91%E7%8E%B0%E4%B8%8D%E4%BA%86%E9%97%AE%E9%A2%98%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%9C%8B%E5%86%85%E5%AE%B9%EF%BC%9A%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E9%AA%8C%E6%94%B6%E6%97%A2%E7%9C%8B%E7%8A%B6%E6%80%81%E7%A0%81%E5%8F%88%E8%A6%81%E7%9C%8B%E5%93%8D%E5%BA%94%E4%BD%93%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E7%9A%84%E7%89%88%E6%9C%AC%E8%BF%98%E5%A4%9A%E4%B8%80%E5%B1%82%E5%9D%91%E2%80%94%E2%80%94SQL%20%E9%87%8C%20LIMIT%20%E5%86%99%E5%9C%A8%20WHERE%20%E4%B9%8B%E5%A4%96%EF%BC%8C%E8%BF%87%E6%BB%A4%E6%9D%A1%E4%BB%B6%E5%B0%B1%E7%99%BD%E5%86%99%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">bob 请求列表接口第 1 页（每页 2 条）。两种实现分别在响应里放了几条、其中几条是别人的？屏幕上会打印哪三行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice
+102	bob
+103	alice
+104	bob
+EOF
+printf '只按页取 响应里 %s 条\n' &quot;$(awk 'NR&lt;=2' /tmp/authz-lab/notes.tsv | wc -l | tr -d ' ')&quot;
+printf '其中别人的 %s 条\n' &quot;$(awk -F'\t' 'NR&lt;=2 &amp;&amp; $2!=&quot;bob&quot;' /tmp/authz-lab/notes.tsv | wc -l | tr -d ' ')&quot;
+printf '先过滤再取页 响应里 %s 条\n' &quot;$(awk -F'\t' '$2==&quot;bob&quot;' /tmp/authz-lab/notes.tsv | head -n 2 | wc -l | tr -d ' ')&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一种实现先切出前两条，再看属主；第二种先在数据里筛出 bob 的，再切页。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%88%B6%E5%AF%B9%E8%B1%A1%E5%B1%9E%E4%B8%BB%20alice%0A%E8%BF%94%E5%9B%9E%20share%3Dlink7f3a" data-explain="%E4%B8%A4%E8%A1%8C%E6%94%BE%E5%9C%A8%E4%B8%80%E8%B5%B7%E6%89%8D%E7%9C%8B%E5%BE%97%E5%87%BA%E9%97%AE%E9%A2%98%EF%BC%9A%E5%B1%9E%E4%B8%BB%E6%98%AF%20alice%EF%BC%8C%E8%80%8C%20share%20token%20link7f3a%20%E8%A2%AB%E8%BF%94%E5%9B%9E%E7%BB%99%E4%BA%86%20bob%E3%80%82%E8%BF%99%E4%B8%AA%20token%20%E5%BE%80%E5%BE%80%E5%B0%B1%E6%98%AF%E3%80%8C%E7%9F%A5%E9%81%93%E9%93%BE%E6%8E%A5%E5%8D%B3%E5%8F%AF%E8%AE%BF%E9%97%AE%E3%80%8D%E7%9A%84%E5%87%AD%E6%8D%AE%EF%BC%8C%E6%B3%84%E9%9C%B2%E5%AE%83%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%AE%BF%E9%97%AE%E6%9D%83%E6%89%A9%E6%95%A3%E5%87%BA%E5%8E%BB%EF%BC%8C%E8%80%8C%E4%B8%94%E6%89%A9%E6%95%A3%E5%90%8E%E6%97%A0%E6%B3%95%E9%80%9A%E8%BF%87%E6%94%B9%E5%AF%86%E7%A0%81%E5%9B%9E%E6%94%B6%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E5%85%88%E5%88%A4%20101%20%E6%98%AF%E4%B8%8D%E6%98%AF%20bob%20%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%B0%B1%E7%9B%B4%E6%8E%A5%20404%EF%BC%8C%E8%BF%9E%E6%9F%A5%E8%AF%A2%E9%83%BD%E5%88%AB%E6%89%A7%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">父对象是 alice 的笔记 101，bob 来请求它的分享设置。屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/share.tsv &lt;&lt;'EOF'
+101	alice	link7f3a
+102	bob	link2c9d
+EOF
+me=bob
+printf '父对象属主 %s\n' &quot;$(awk -F'\t' '$1==&quot;101&quot; {print $2}' /tmp/authz-lab/share.tsv)&quot;
+awk -F'\t' '$1==&quot;101&quot; { printf &quot;返回 share=%s\n&quot;, $3 }' /tmp/authz-lab/share.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行只是把父对象的属主查出来打印，第二行才是接口实际返回给请求者的内容。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%A4%E5%B1%82%E6%A0%A1%E9%AA%8C%E7%9A%84%E5%88%86%E5%B7%A5%E8%A6%81%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%9A%E5%8A%9F%E8%83%BD%E7%BA%A7%20%3D%20%E8%BF%99%E4%B8%AA%E8%BA%AB%E4%BB%BD%E8%83%BD%E4%B8%8D%E8%83%BD%E7%94%A8%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%EF%BC%88%E8%A7%92%E8%89%B2%E5%88%A4%E6%96%AD%EF%BC%89%EF%BC%9B%E5%AF%B9%E8%B1%A1%E7%BA%A7%20%3D%20%E8%BF%99%E6%9D%A1%E6%95%B0%E6%8D%AE%E7%AE%97%E4%B8%8D%E7%AE%97%E4%BB%96%E7%9A%84%EF%BC%88%E5%BD%92%E5%B1%9E%E5%88%A4%E6%96%AD%EF%BC%89%E3%80%82%E5%BE%88%E5%A4%9A%E5%9B%A2%E9%98%9F%E7%9A%84%E5%8A%9F%E8%83%BD%E7%BA%A7%E5%86%99%E5%BE%97%E5%BE%88%E5%A5%BD%EF%BC%8C%E5%AF%B9%E8%B1%A1%E7%BA%A7%E4%B8%80%E6%9D%A1%E6%B2%A1%E6%9C%89%EF%BC%8C%E4%BA%8E%E6%98%AF%E7%9C%8B%E8%B5%B7%E6%9D%A5%E3%80%8C%E6%9D%83%E9%99%90%E4%BD%93%E7%B3%BB%E5%BE%88%E5%AE%8C%E6%95%B4%E3%80%8D%EF%BC%8C%E4%B8%80%E6%B5%8B%E5%B0%B1%E4%B8%B2%E6%95%B0%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">接口 GET /api/notes/{id} 已经做了「必须是登录用户」的校验。为什么这还不够？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%A1%B5%E9%9D%A2%E6%98%BE%E7%A4%BA%E7%94%B1%E5%89%8D%E7%AB%AF%E5%86%B3%E5%AE%9A%EF%BC%8C%E6%8E%A5%E5%8F%A3%E5%8F%AF%E4%BB%A5%E8%A2%AB%E7%9B%B4%E6%8E%A5%E8%AF%B7%E6%B1%82%E3%80%82%E5%89%8D%E7%AB%AF%E6%98%BE%E7%A4%BA%E4%BB%80%E4%B9%88%EF%BC%8C%E4%B8%8E%E6%8E%A5%E5%8F%A3%E8%AF%A5%E7%BB%99%E4%BB%80%E4%B9%88%EF%BC%8C%E6%98%AF%E4%B8%A4%E4%BB%B6%E7%8B%AC%E7%AB%8B%E7%9A%84%E4%BA%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>够了，登录用户只能看到自己的数据，页面本来就是这样显示的</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%A0%A1%E9%AA%8C%E5%9B%9E%E7%AD%94%E3%80%8C%E8%BF%99%E4%B8%AA%E8%BA%AB%E4%BB%BD%E8%83%BD%E4%B8%8D%E8%83%BD%E7%94%A8%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E3%80%8D%EF%BC%8C%E5%AE%83%E5%A4%A9%E7%84%B6%E4%B8%8D%E7%9F%A5%E9%81%93%E3%80%8C%E8%BF%99%E4%B8%80%E6%9D%A1%E3%80%8D%E5%B1%9E%E4%BA%8E%E8%B0%81%E3%80%82">
+        <span class="k">B</span>
+        <span>「登录用户」只是一个层级判断，它不区分这条数据属于谁；还要对象级校验把当前用户和目标对象绑在一起</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%AA%8C%E8%AF%81%E7%A0%81%E9%98%B2%E7%9A%84%E6%98%AF%E8%87%AA%E5%8A%A8%E5%8C%96%E5%92%8C%E6%89%B9%E9%87%8F%E5%B0%9D%E8%AF%95%EF%BC%8C%E5%AE%83%E4%B8%8D%E6%94%B9%E5%8F%98%E3%80%8C%E8%B0%81%E8%83%BD%E8%AF%BB%E5%93%AA%E4%B8%80%E6%9D%A1%E3%80%8D%E8%BF%99%E4%B8%AA%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">C</span>
+        <span>不够是因为缺少验证码</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%A0%E8%BE%93%E5%B1%82%E5%8A%A0%E5%AF%86%E4%BF%9D%E8%AF%81%E9%93%BE%E8%B7%AF%E4%B8%8A%E5%AE%89%E5%85%A8%EF%BC%8C%E4%B8%8E%E6%8E%88%E6%9D%83%E5%88%A4%E6%96%AD%E6%97%A0%E5%85%B3%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E8%87%AA%E5%B7%B1%E5%8F%91%E8%AF%B7%E6%B1%82%E6%97%B6%E8%B5%B0%E7%9A%84%E5%B0%B1%E6%98%AF%E5%90%88%E6%B3%95%20HTTPS%E3%80%82">
+        <span class="k">D</span>
+        <span>不够是因为没有开启 HTTPS</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%BC%8F%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%8E%88%E6%9D%83%E7%9A%84%E5%9B%9B%E4%B8%AA%E9%AB%98%E5%8F%91%E4%BD%8D%E7%BD%AE%E6%98%AF%EF%BC%9A%E6%89%B9%E9%87%8F%E5%88%97%E8%A1%A8%E3%80%81%E5%AF%BC%E5%87%BA%E3%80%81%E6%90%9C%E7%B4%A2%E3%80%81%E5%B5%8C%E5%A5%97%E5%AD%90%E8%B5%84%E6%BA%90%E3%80%82%E5%85%B1%E5%90%8C%E7%82%B9%E6%98%AF%E3%80%8C%E4%B8%80%E6%AC%A1%E5%A4%84%E7%90%86%E5%BE%88%E5%A4%9A%E6%9D%A1%E3%80%8D%E6%88%96%E3%80%8C%E8%97%8F%E5%9C%A8%E4%B8%BB%E5%B9%B2%E4%B9%8B%E5%A4%96%E3%80%8D%EF%BC%8C%E4%BD%9C%E8%80%85%E7%9A%84%E6%B3%A8%E6%84%8F%E5%8A%9B%E9%83%BD%E5%9C%A8%E3%80%8C%E6%80%8E%E4%B9%88%E6%8A%8A%E6%95%B0%E6%8D%AE%E5%8F%96%E5%85%A8%E3%80%8D%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E8%BF%99%E4%BA%9B%E6%95%B0%E6%8D%AE%E5%88%86%E5%88%AB%E5%B1%9E%E4%BA%8E%E8%B0%81%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E8%AF%84%E5%AE%A1%E6%97%B6%E8%A6%81%E4%B8%93%E9%97%A8%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E8%BF%94%E5%9B%9E%E7%9A%84%E6%AF%8F%E4%B8%80%E6%9D%A1%EF%BC%8C%E6%98%AF%E5%87%AD%E4%BB%80%E4%B9%88%E5%88%A4%E5%AE%9A%E5%AE%83%E5%8F%AF%E4%BB%A5%E7%BB%99%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个接口最容易被漏掉对象级授权？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%9C%80%E6%98%BE%E7%9C%BC%E7%9A%84%E4%B8%80%E4%B8%AA%EF%BC%8C%E9%80%9A%E5%B8%B8%E4%B9%9F%E6%98%AF%E6%B5%8B%E8%AF%95%E5%92%8C%E4%BB%A3%E7%A0%81%E8%AF%84%E5%AE%A1%E7%9A%84%E9%87%8D%E7%82%B9%EF%BC%8C%E5%8F%8D%E8%80%8C%E5%B8%B8%E5%B8%B8%E8%A2%AB%E8%A6%86%E7%9B%96%E5%88%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>单条详情接口 GET /api/notes/{id}</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%AE%83%E5%A4%A9%E7%94%9F%E4%B8%8D%E9%92%88%E5%AF%B9%E6%9F%90%E4%B8%80%E6%9D%A1%EF%BC%8C%E4%BD%9C%E8%80%85%E5%BE%88%E5%AE%B9%E6%98%93%E5%B0%B1%E5%86%99%E6%88%90%E3%80%8C%E6%8A%8A%E8%A1%A8%E5%85%A8%E6%9F%A5%E5%87%BA%E6%9D%A5%E5%AF%BC%E5%87%BA%E3%80%8D%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E5%BE%80%E5%BE%80%E4%B8%8D%E5%9C%A8%E7%99%BB%E5%BD%95%E5%90%8E%E7%9A%84%E4%B8%BB%E6%B5%81%E7%A8%8B%E9%87%8C%EF%BC%8C%E6%B2%A1%E4%BA%BA%E6%B5%8B%E3%80%81%E6%B2%A1%E4%BA%BA%E7%9C%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>批量导出接口 GET /api/notes/export.csv，一次返回全部记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%80%E6%AD%A5%E8%BF%98%E6%B2%A1%E6%9C%89%E5%AF%B9%E8%B1%A1%E6%A6%82%E5%BF%B5%EF%BC%8C%E5%AE%83%E5%B1%9E%E4%BA%8E%E8%AE%A4%E8%AF%81%E7%8E%AF%E8%8A%82%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%8E%88%E6%9D%83%E7%9A%84%E4%BD%8D%E7%BD%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>登录接口 POST /api/login</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E9%80%9A%E5%B8%B8%E5%8F%AA%E5%9B%9E%E4%B8%80%E4%B8%AA%20ok%EF%BC%8C%E4%B8%8D%E5%90%AB%E4%B8%9A%E5%8A%A1%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%AF%B9%E8%B1%A1%E5%8F%AF%E8%B6%8A%E3%80%82">
+        <span class="k">D</span>
+        <span>健康检查接口 GET /healthz</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22404%22%5D" data-explain="403%20%E4%BC%9A%E5%91%8A%E8%AF%89%E6%94%BB%E5%87%BB%E8%80%85%E3%80%8C%E7%BC%96%E5%8F%B7%E6%9C%89%E6%95%88%E3%80%81%E4%B8%9C%E8%A5%BF%E5%AD%98%E5%9C%A8%E3%80%81%E5%8F%AA%E6%98%AF%E4%B8%8D%E7%BB%99%E4%BD%A0%E3%80%8D%EF%BC%8C%E4%BB%96%E6%8D%AE%E6%AD%A4%E5%B0%B1%E8%83%BD%E6%9E%9A%E4%B8%BE%E7%B3%BB%E7%BB%9F%E8%A7%84%E6%A8%A1%E3%80%81%E5%88%A4%E6%96%AD%E5%93%AA%E4%BA%9B%E7%BC%96%E5%8F%B7%E6%98%AF%E7%9C%9F%E7%9A%84%EF%BC%9B404%20%E8%AE%A9%E3%80%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%E5%92%8C%E3%80%8C%E4%B8%8D%E6%98%AF%E4%BB%96%E7%9A%84%E3%80%8D%E5%8F%98%E5%BE%97%E6%97%A0%E6%B3%95%E5%8C%BA%E5%88%86%E3%80%82%E8%BE%93%E5%87%BA%20404%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E5%B1%9E%E4%BA%8E%E5%AF%B9%E8%B1%A1%E7%BA%A7%E5%A4%84%E7%90%86%EF%BC%8C%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%8B%92%E7%BB%9D%EF%BC%88%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E8%B0%83%E7%AE%A1%E7%90%86%E5%91%98%E6%8E%A5%E5%8F%A3%EF%BC%89%E4%BB%8D%E7%84%B6%E7%94%A8%20403%E2%80%94%E2%80%94%E9%82%A3%E7%A7%8D%E6%83%85%E5%86%B5%E4%B8%8B%E3%80%8C%E8%BF%99%E4%B8%AA%E5%8A%9F%E8%83%BD%E5%AD%98%E5%9C%A8%E3%80%8D%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E6%98%AF%E7%A7%98%E5%AF%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对象不是当前用户的，按「不存在」处理以隐藏存在性。补上状态码：</div>
+  <pre class="ex-code"><code># 别人的对象不能泄露「它存在」 要按不存在处理
+me=bob
+owner=alice
+if [ &quot;$owner&quot; != &quot;$me&quot; ]; then
+  echo ____
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个数字，「找不到」的那个码。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22owner_id%22%2C%22user_id%22%5D" data-explain="%E4%B8%A4%E4%B8%AA%E6%9F%A5%E8%AF%A2%E5%8F%AA%E5%B7%AE%E4%B8%80%E4%B8%AA%E6%9D%A1%E4%BB%B6%EF%BC%8C%E5%AE%89%E5%85%A8%E6%80%A7%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%E3%80%827%20%E6%98%AF%E5%BD%93%E5%89%8D%E7%99%BB%E5%BD%95%E7%94%A8%E6%88%B7%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E8%AF%9D%E9%87%8C%E7%9A%84%E8%B4%A6%E5%8F%B7%20id%EF%BC%8C%E7%BB%9D%E4%B8%8D%E8%83%BD%E6%9D%A5%E8%87%AA%E8%AF%B7%E6%B1%82%E5%8F%82%E6%95%B0%E3%80%82%E8%BF%99%E7%B1%BB%E6%94%B9%E6%B3%95%E5%9C%A8%E4%BB%A3%E7%A0%81%E8%AF%84%E5%AE%A1%E9%87%8C%E6%9C%80%E5%A5%BD%E8%AE%A4%EF%BC%9A%E5%87%A1%E6%98%AF%E4%BB%8E%20URL%20%E5%8F%96%20id%20%E7%9A%84%E6%9F%A5%E8%AF%A2%EF%BC%8C%E9%83%BD%E8%A6%81%E4%B9%88%E5%B8%A6%E5%BD%92%E5%B1%9E%E6%9D%A1%E4%BB%B6%EF%BC%8C%E8%A6%81%E4%B9%88%E5%90%8E%E9%9D%A2%E7%B4%A7%E8%B7%9F%E4%B8%80%E6%AC%A1%E6%98%8E%E7%A1%AE%E7%9A%84%E5%AF%B9%E8%B1%A1%E7%BA%A7%E5%88%A4%E6%96%AD%E2%80%94%E2%80%94%E4%B8%A4%E8%80%85%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E5%B0%B1%E6%98%AF%20IDOR%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">单条查询必须带上归属条件，不能只按主键。补上表示「这条数据属于谁」的列名：</div>
+  <pre class="ex-code"><code>-- 只按主键查 会返回别人的记录
+SELECT id, title FROM notes WHERE id = 101;
+-- 带上归属条件 查不到就当作不存在
+SELECT id, title FROM notes WHERE id = 101 AND ____ = 7;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这一列记的是这条数据归属谁，通常叫 owner_id 或 user_id。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%9D%8F%E5%86%99%E6%B3%95%E6%8A%8A%E6%95%B4%E5%BC%A0%E8%A1%A8%E5%BA%8F%E5%88%97%E5%8C%96%E5%87%BA%E5%8E%BB%EF%BC%8C%E5%89%8D%E7%AB%AF%E3%80%8C%E5%8F%AA%E6%98%BE%E7%A4%BA%E8%87%AA%E5%B7%B1%E7%9A%84%E3%80%8D%E5%B9%B6%E4%B8%8D%E8%83%BD%E9%98%BB%E6%AD%A2%E6%95%B0%E6%8D%AE%E8%BF%87%E7%BD%91%E3%80%82%E6%94%B9%E6%B3%95%E6%8A%8A%E5%BD%92%E5%B1%9E%E6%9D%A1%E4%BB%B6%E5%8A%A0%E5%88%B0%E5%8F%96%E6%95%B0%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%88%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E6%98%AF%20SQL%20%E7%9A%84%20WHERE%EF%BC%8C%E8%BF%99%E9%87%8C%E6%98%AF%20awk%20%E7%9A%84%E6%A8%A1%E5%BC%8F%EF%BC%89%EF%BC%8C%E8%BF%87%E6%BB%A4%E5%8F%91%E7%94%9F%E5%9C%A8%E5%BA%8F%E5%88%97%E5%8C%96%E4%B9%8B%E5%89%8D%E3%80%82%E6%B3%A8%E6%84%8F%E5%88%86%E9%A1%B5%E4%B9%9F%E8%A6%81%E6%8E%92%E5%9C%A8%E8%BF%99%E4%B8%80%E5%B1%82%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%90%A6%E5%88%99%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%E6%9C%AC%E8%8A%82%E7%AC%AC%E4%B8%80%E4%B8%AA%E7%BB%83%E4%B9%A0%E9%87%8C%E3%80%8C%E5%85%88%E5%88%87%E9%A1%B5%E5%86%8D%E8%BF%87%E6%BB%A4%E3%80%8D%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这是批量列表接口：把所有记录都打进响应。改成只输出属于当前用户的记录。</div>
+  <pre class="ex-code"><code>me=bob
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	季度预算草案
+102	bob	周末行程
+EOF
+awk -F'\t' '{ printf &quot;{\&quot;id\&quot;:%s,\&quot;title\&quot;:\&quot;%s\&quot;}\n&quot;, $1, $3 }' /tmp/authz-lab/notes.tsv</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>me=bob
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice	季度预算草案
+102	bob	周末行程
+EOF
+awk -F'\t' -v u=&quot;$me&quot; '$2==u { printf &quot;{\&quot;id\&quot;:%s,\&quot;title\&quot;:\&quot;%s\&quot;}\n&quot;, $1, $3 }' /tmp/authz-lab/notes.tsv</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>最小权限：只给够用的那一份，还要能收回来</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b06-05-grant-audit.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/grants.tsv &lt;&lt;'EOF'
+svc-report	report_db	SELECT	2026-06-30
+svc-backup	report_db	SELECT	2025-01-31
+svc-deploy	prod_db	ALL	-
+EOF
+now='2025-06-30'
+awk -F'\t' -v now=&quot;$now&quot; '
+$3==&quot;ALL&quot; { printf &quot;过度授权 %s on %s\n&quot;, $1, $2 }
+$4!=&quot;-&quot; &amp;&amp; $4 &lt; now { printf &quot;已过期   %s 到期 %s\n&quot;, $1, $4 }
+$4==&quot;-&quot; { printf &quot;永久授权 %s 缺到期日\n&quot;, $1 }
+' /tmp/authz-lab/grants.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>已过期   svc-backup 到期 2025-01-31
+过度授权 svc-deploy on prod_db
+永久授权 svc-deploy 缺到期日</code></div>
+  </div></div>
+  
+  <p class="prose">最小权限（Least Privilege）人话：干这件事需要多少权限就给多少，多一个都不给；需要多久就给多久，到点收回。它是前面几节的兜底——校验总会漏一处，但只要那个账号本身碰不到别人的数据，漏一处也不会变成全库泄露。</p>
+    <p class="prose">具体拆成四个维度去缩小：操作（能只读就别给写，能改就别给删）、对象（只能碰这个库这张表这几行，不是整库）、时间（临时授权带上到期日）、来源（只允许从哪个网段、哪个服务、哪个角色进来）。四个维度任意一个放大，风险都跟着放大。</p>
+    <p class="prose">第二件配套的事叫默认拒绝：新建的账号、新建的接口、新建的令牌，默认什么都没有，用一次加一条。反过来「默认全给、出事再收」的系统，三个月后一定攒了一堆没人记得的授权。</p>
+    <p class="prose">权限腐化（privilege creep）是这个过程的反面：人换岗、项目结束、服务下线，授权没人收，账号手里的权限越攒越多。所以授权表必须有到期时间和复核周期——示例里就是把「过期」和「永久」两类都挑出来。</p>
+    <p class="prose">服务账号最容易出事。Web 应用连数据库用 root、定时任务用 DBA 账号、CI 用个人的长期密钥——这些都不是「权限大小」的问题，而是「一份凭据能做的事远超它被需要做的事」。正确做法是给应用单独建账号，只对业务库开 SELECT、INSERT、UPDATE、DELETE，不给 GRANT、不给 DROP、不给跨库。</p>
+    <p class="prose">审计是最后一道。所有授权变更与越权拒绝都要留日志：谁在什么时候给谁授了什么、哪次请求被 403 或 404 拒了。日志的价值在第 4 节的排查方法里——「这个用户读到了不该读的对象」这件事，只有日志能事后证明。</p>
+    <p class="prose">把最小权限落到接口设计上，就得到一张很实用的清单：每个接口写清「需要的角色」+「对象归属条件」+「可返回哪些字段」。本课的实验就是把这张清单写成一张可执行的对照表。</p>
+    <p class="prose">安全边界：本节涉及账号与授权操作的所有命令，只在你自己搭的数据库、自己的实验环境或明确授权的靶场里执行。给生产账号做权限回收必须先走变更流程与审批。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>最小权限：操作、对象、时间、来源四个维度一起缩小，多一个都不给</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认拒绝：新账号新接口默认什么都没有，用一次加一条</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>权限腐化用到期时间与定期复核治，永久授权必须单独标记出来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>服务账号绝不用超出业务需要的权限，应用账号不给 GRANT、DROP、跨库</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>授权变更与越权拒绝都要留审计日志，否则事后无法证明发生了什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每个接口写清「需要的角色 + 对象归属条件 + 可返回字段」三件事</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E8%BF%87%E6%9C%9F%201%20%E6%9D%A1%0Asvc-deploy" data-explain="%E6%97%A5%E6%9C%9F%E7%94%A8%20ISO%20%E6%A0%BC%E5%BC%8F%EF%BC%88%E5%B9%B4-%E6%9C%88-%E6%97%A5%EF%BC%89%E6%97%B6%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%A4%A7%E5%B0%8F%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%AF%94%E8%BE%83%EF%BC%9A2025-01-31%20%E5%B0%8F%E4%BA%8E%202025-06-30%EF%BC%8C%E7%AE%97%E8%BF%87%E6%9C%9F%EF%BC%8C%E5%8F%A6%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%BF%98%E6%B2%A1%E5%88%B0%E6%9C%9F%E3%80%82svc-deploy%20%E7%9A%84%E6%9D%83%E9%99%90%E6%98%AF%20ALL%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%BF%87%E5%BA%A6%E6%8E%88%E6%9D%83%EF%BC%8C%E5%BA%94%E8%AF%A5%E9%99%8D%E5%88%B0%E5%AE%83%E5%AE%9E%E9%99%85%E9%9C%80%E8%A6%81%E7%9A%84%E9%82%A3%E5%87%A0%E9%A1%B9%E3%80%82%E8%BF%99%E7%A7%8D%E4%B8%A4%E8%A1%8C%E4%BD%93%E6%A3%80%E5%9C%A8%E6%8E%A5%E6%89%8B%E4%B8%80%E4%B8%AA%E8%80%81%E7%B3%BB%E7%BB%9F%E6%97%B6%E5%BE%88%E5%A5%BD%E7%94%A8%EF%BC%9A%E5%85%88%E7%9C%8B%E8%B0%81%E8%AF%A5%E6%94%B6%E5%9B%9E%EF%BC%8C%E5%86%8D%E7%9C%8B%E8%B0%81%E7%BB%99%E5%A4%9A%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">grants.txt 三行授权，now 固定成 2025-06-30。屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/grants.txt &lt;&lt;'EOF'
+svc-report	SELECT	2026-01-31
+svc-backup	SELECT	2025-01-31
+svc-deploy	ALL	2026-03-31
+EOF
+now='2025-06-30'
+printf '过期 %s 条\n' &quot;$(awk -F'\t' -v now=&quot;$now&quot; '$3 &lt; now' /tmp/authz-lab/grants.txt | wc -l | tr -d ' ')&quot;
+awk -F'\t' '$2==&quot;ALL&quot; { print $1 }' /tmp/authz-lab/grants.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行数到期日早于 now 的条数；第二行打印权限为 ALL 的账号名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%20%20%20%20%20%202%20svc-report%0A%20%20%20%20%20%201%20svc-backup" data-explain="uniq%20-c%20%E7%9A%84%E8%BE%93%E5%87%BA%E5%89%8D%E9%9D%A2%E6%9C%89%E5%AF%B9%E9%BD%90%E7%94%A8%E7%9A%84%E7%A9%BA%E6%A0%BC%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%A4%E8%A1%8C%E9%83%BD%E4%BB%A5%E7%A9%BA%E6%A0%BC%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%8A%84%E9%A2%84%E6%9C%9F%E8%BE%93%E5%87%BA%E6%97%B6%E5%88%AB%E6%8A%8A%E7%A9%BA%E6%A0%BC%E5%88%A0%E6%8E%89%E3%80%82%E8%BF%99%E4%B8%AA%E8%A7%86%E5%9B%BE%E5%9B%9E%E7%AD%94%E3%80%8C%E8%B0%81%E7%9A%84%E6%9D%83%E9%99%90%E6%9C%80%E5%A4%9A%E3%80%8D%EF%BC%9Asvc-report%20%E4%B8%A4%E6%9D%A1%E9%83%BD%E6%98%AF%E5%86%99%E6%93%8D%E4%BD%9C%EF%BC%8C%E5%AF%B9%E4%B8%80%E4%B8%AA%E5%8F%AA%E8%AF%BB%E6%8A%A5%E8%A1%A8%E6%9C%8D%E5%8A%A1%E6%9D%A5%E8%AF%B4%E5%B7%B2%E7%BB%8F%E5%81%8F%E5%A4%9A%EF%BC%9B%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E5%87%BA%E7%8E%B0%E5%87%A0%E5%8D%81%E6%9D%A1%E6%8E%88%E6%9D%83%E7%9A%84%E8%B4%A6%E5%8F%B7%EF%BC%8C%E9%80%9A%E5%B8%B8%E5%B0%B1%E6%98%AF%E4%B8%8B%E4%B8%80%E4%B8%AA%E8%AF%A5%E5%A4%8D%E6%A0%B8%E7%9A%84%E5%AF%B9%E8%B1%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">按账号统计手里攒了几条权限，再从多到少排。屏幕上会打印哪两行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/grants.tsv &lt;&lt;'EOF'
+svc-report	report_db	SELECT
+svc-report	report_db	INSERT
+svc-backup	report_db	SELECT
+EOF
+cut -f1 /tmp/authz-lab/grants.tsv | sort | uniq -c | sort -rn</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>cut 取第一列，sort 排序，uniq -c 数相邻重复，最后 sort -rn 按次数从大到小。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E4%B8%8D%E6%98%AF%E3%80%8C%E6%8A%8A%E6%9D%83%E9%99%90%E8%B0%83%E5%B0%8F%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E3%80%8C%E8%AE%A9%E6%AF%8F%E4%B8%80%E4%BB%BD%E5%87%AD%E6%8D%AE%E5%8F%AA%E8%A6%86%E7%9B%96%E5%AE%83%E7%9A%84%E8%81%8C%E8%B4%A3%E8%8C%83%E5%9B%B4%E3%80%8D%E3%80%82%E5%88%A4%E6%96%AD%E4%B8%80%E4%BB%BD%E6%8E%88%E6%9D%83%E6%98%AF%E5%90%A6%E5%90%88%E8%A7%84%EF%BC%8C%E5%B0%B1%E9%97%AE%E5%9B%9B%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E9%9C%80%E8%A6%81%E5%93%AA%E4%BA%9B%E6%93%8D%E4%BD%9C%E3%80%81%E4%BD%9C%E7%94%A8%E5%9C%A8%E5%93%AA%E4%B8%AA%E8%8C%83%E5%9B%B4%E3%80%81%E6%9C%89%E6%95%88%E5%88%B0%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E3%80%81%E5%87%BA%E9%97%AE%E9%A2%98%E8%83%BD%E4%B8%8D%E8%83%BD%E7%AB%8B%E5%88%BB%E6%94%B6%E5%9B%9E%E3%80%82%E5%9B%9B%E4%B8%AA%E9%97%AE%E9%A2%98%E9%87%8C%E6%9C%89%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E7%AD%94%E4%B8%8D%E4%B8%8A%E6%9D%A5%EF%BC%8C%E8%BF%99%E4%BB%BD%E6%8E%88%E6%9D%83%E5%B0%B1%E8%BF%98%E6%B2%A1%E8%AE%BE%E8%AE%A1%E5%AE%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个说法最贴近最小权限原则？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E7%BB%99%E7%B3%BB%E7%BB%9F%E5%B0%B1%E8%B7%91%E4%B8%8D%E8%B5%B7%E6%9D%A5%E3%80%82%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E8%AF%B4%E7%9A%84%E6%98%AF%E3%80%8C%E5%A4%9F%E7%94%A8%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E8%B6%8A%E5%B0%91%E8%B6%8A%E5%A5%BD%E3%80%8D%E2%80%94%E2%80%94%E5%AE%83%E8%A6%81%E7%9A%84%E6%98%AF%E5%88%9A%E5%A5%BD%E8%A6%86%E7%9B%96%E9%9C%80%E8%A6%81%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%98%AB%E7%97%AA%E5%8A%9F%E8%83%BD%E3%80%82">
+        <span class="k">A</span>
+        <span>权限给得越少越好，最好什么权限都不给</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E4%B8%80%E5%8F%A5%E5%90%8C%E6%97%B6%E8%A6%86%E7%9B%96%E4%BA%86%E5%9B%9B%E4%B8%AA%E7%BB%B4%E5%BA%A6%EF%BC%9A%E6%93%8D%E4%BD%9C%EF%BC%88%E5%BF%85%E9%9C%80%EF%BC%89%E3%80%81%E5%AF%B9%E8%B1%A1%EF%BC%88%E9%99%90%E5%AE%9A%E8%8C%83%E5%9B%B4%EF%BC%89%E3%80%81%E6%97%B6%E9%97%B4%EF%BC%88%E6%9C%9F%E9%99%90%EF%BC%89%E3%80%81%E5%8F%AF%E5%9B%9E%E6%94%B6%EF%BC%88%E7%BB%93%E6%9D%9F%E5%8D%B3%E6%94%B6%EF%BC%89%E3%80%82">
+        <span class="k">B</span>
+        <span>只授予完成当前任务必需的权限，并限定对象与期限，任务结束就收回</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%94%B6%E7%AA%84%E4%BD%BF%E7%94%A8%E4%BA%BA%E7%BE%A4%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E9%9C%80%E6%8E%88%E6%9D%83%E3%80%82%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E4%BB%8D%E7%84%B6%E9%9C%80%E8%A6%81%E8%87%AA%E5%B7%B1%E9%82%A3%E4%B8%80%E9%83%A8%E5%88%86%E6%9D%83%E9%99%90%EF%BC%8C%E6%8A%8A%E6%89%80%E6%9C%89%E4%BA%BA%E5%BD%93%E7%AE%A1%E7%90%86%E5%91%98%E6%89%8D%E6%98%AF%E6%9B%B4%E5%A4%A7%E7%9A%84%E9%A3%8E%E9%99%A9%E3%80%82">
+        <span class="k">C</span>
+        <span>只给管理员用，其他人一律不允许操作</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%AD%A3%E5%A5%BD%E6%98%AF%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E7%9A%84%E5%8F%8D%E9%9D%A2%EF%BC%9A%E5%8D%95%E7%82%B9%E5%87%AD%E6%8D%AE%E4%B8%80%E6%97%A6%E6%B3%84%E9%9C%B2%E5%B0%B1%E6%98%AF%E5%85%A8%E9%87%8F%E6%8D%9F%E5%A4%B1%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%AE%A1%E8%AE%A1%E8%BE%B9%E7%95%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>把所有权限集中在一个超级账号里统一管理</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E7%9A%84%E5%85%B3%E9%94%AE%E6%98%AF%E5%88%86%E6%B8%85%E4%B8%A4%E5%B1%82%EF%BC%9A%E5%BA%94%E7%94%A8%E5%B1%82%E6%A3%80%E6%9F%A5%E6%98%AF%E3%80%8C%E6%88%91%E4%BB%AC%E6%89%93%E7%AE%97%E6%80%8E%E4%B9%88%E5%81%9A%E3%80%8D%EF%BC%8C%E5%87%AD%E6%8D%AE%E6%9D%83%E9%99%90%E6%98%AF%E3%80%8C%E5%8D%B3%E4%BD%BF%E6%89%93%E7%AE%97%E9%94%99%E4%BA%86%EF%BC%8C%E6%9C%80%E5%A4%9A%E8%83%BD%E5%9D%8F%E5%88%B0%E5%93%AA%E3%80%8D%E3%80%82%E5%AE%89%E5%85%A8%E8%AE%BE%E8%AE%A1%E9%87%8C%E4%B8%A4%E5%B1%82%E9%83%BD%E8%A6%81%E6%9C%89%EF%BC%8C%E4%BD%86%E5%BD%93%E5%87%AD%E6%8D%AE%E8%83%BD%E7%BB%99%E5%88%B0%20root%20%E6%97%B6%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E5%B1%82%E5%BA%94%E7%94%A8%E4%BB%A3%E7%A0%81%E7%9A%84%E5%A4%B1%E8%AF%AF%E9%83%BD%E4%BC%9A%E5%8F%98%E6%88%90%E4%B8%8D%E5%8F%AF%E9%80%86%E4%BA%8B%E6%95%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个只读报表服务，现在用数据库的 root 账号连库。最该先改的是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%A4%8D%E6%9D%82%E5%BA%A6%E5%8F%AA%E6%8F%90%E9%AB%98%E7%8C%9C%E8%A7%A3%E6%88%90%E6%9C%AC%E3%80%82%E8%B4%A6%E5%8F%B7%E6%9C%AC%E8%BA%AB%E6%9D%83%E9%99%90%E4%BB%8D%E7%84%B6%E8%BF%87%E5%A4%A7%EF%BC%8C%E4%B8%80%E6%AC%A1%E6%B3%A8%E5%85%A5%E3%80%81%E4%B8%80%E6%AC%A1%E9%85%8D%E7%BD%AE%E6%B3%84%E9%9C%B2%E5%B0%B1%E7%9B%B4%E8%BE%BE%E5%88%A0%E5%BA%93%E3%80%82">
+        <span class="k">A</span>
+        <span>把 root 密码改得更复杂</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E5%9B%9B%E4%B8%AA%E7%BB%B4%E5%BA%A6%E4%B8%80%E8%B5%B7%E7%BC%A9%E5%B0%8F%EF%BC%9A%E6%93%8D%E4%BD%9C%E5%8F%AA%E7%95%99%20SELECT%E3%80%81%E5%AF%B9%E8%B1%A1%E5%8F%AA%E5%88%B0%E6%8A%A5%E8%A1%A8%E5%BA%93%E3%80%81%E6%9D%A5%E6%BA%90%E9%99%90%E5%AE%9A%E7%BD%91%E6%AE%B5%E3%80%81%E6%97%B6%E9%97%B4%E5%B8%A6%E5%88%B0%E6%9C%9F%E5%A4%8D%E6%A0%B8%E3%80%82">
+        <span class="k">B</span>
+        <span>给它单独建账号，只对报表库授予 SELECT，并限定来源与有效期</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E4%BF%9D%E6%8A%A4%E9%93%BE%E8%B7%AF%EF%BC%8C%E4%B8%8D%E5%87%8F%E5%B0%91%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E8%83%BD%E5%81%9A%E7%9A%84%E4%BA%8B%E3%80%82%E5%AE%83%E5%92%8C%E6%8E%88%E6%9D%83%E6%98%AF%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>把连接改成走加密隧道</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BA%94%E7%94%A8%E5%B1%82%E6%A3%80%E6%9F%A5%E6%98%AF%E5%A5%BD%E4%B9%A0%E6%83%AF%EF%BC%8C%E4%BD%86%E5%87%AD%E6%8D%AE%E6%9D%83%E9%99%90%E8%BF%87%E5%A4%A7%E8%BF%99%E4%BB%B6%E4%BA%8B%E6%B2%A1%E5%8F%98%EF%BC%9B%E5%BA%94%E7%94%A8%E8%A2%AB%E7%BB%95%E8%BF%87%E3%80%81%E4%BB%A3%E7%A0%81%E5%86%99%E9%94%99%E3%80%81%E9%85%8D%E7%BD%AE%E8%A2%AB%E8%AF%BB%E8%B5%B0%E6%97%B6%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%85%9C%E5%BA%95%E3%80%82">
+        <span class="k">D</span>
+        <span>在应用里加一层「只允许调用查询接口」的检查</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22REVOKE%22%5D" data-explain="GRANT%20%E7%BB%99%E6%9D%83%E9%99%90%EF%BC%8CREVOKE%20%E6%94%B6%E6%9D%83%E9%99%90%E3%80%82%E5%9B%9E%E6%94%B6%E6%AF%94%E6%8E%88%E4%BA%88%E6%9B%B4%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%98%E6%8E%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8E%88%E6%9D%83%E6%B8%85%E5%8D%95%E5%BF%85%E9%A1%BB%E5%B8%A6%E5%88%B0%E6%9C%9F%E6%97%A5%E3%80%82%E6%89%A7%E8%A1%8C%E5%90%8E%E4%B8%80%E5%AE%9A%E8%A6%81%E7%94%A8%20SHOW%20GRANTS%20FOR%20'svc_report'%40'10.0.0.%25'%3B%20%E5%9B%9E%E8%AF%BB%E7%A1%AE%E8%AE%A4%E2%80%94%E2%80%94%E3%80%8C%E4%BB%A5%E4%B8%BA%E6%94%B6%E5%9B%9E%E5%8E%BB%E4%BA%86%E3%80%8D%E6%98%AF%E8%BF%99%E7%B1%BB%E6%93%8D%E4%BD%9C%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%A4%B1%E8%B4%A5%EF%BC%8C%E5%86%99%E8%BF%9B%E8%84%9A%E6%9C%AC%E3%80%81%E5%9B%9E%E8%AF%BB%E7%A1%AE%E8%AE%A4%EF%BC%8C%E4%B8%A4%E4%BB%B6%E4%BA%8B%E9%83%BD%E4%B8%8D%E8%83%BD%E7%9C%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把前面多授出去的写权限收回来。补上 SQL 关键字：</div>
+  <pre class="ex-code"><code>-- 回收多给的写权限 只保留 SELECT
+____ INSERT, UPDATE, DELETE ON report_db.* FROM 'svc_report'@'10.0.0.%';</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>GRANT 的反义词，六个字母，SQL 里收回权限用它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22SELECT%22%5D" data-explain="%E5%8F%AA%E7%BB%99%20SELECT%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%AF%AF%E5%88%A0%E3%80%81%E6%89%B9%E9%87%8F%20UPDATE%20%E8%BF%99%E7%B1%BB%E4%BA%8B%E6%95%85%E4%BB%8E%E3%80%8C%E5%8F%AF%E8%83%BD%E5%8F%91%E7%94%9F%E3%80%8D%E5%8F%98%E6%88%90%E3%80%8C%E4%B8%8D%E5%8F%AF%E8%83%BD%E5%8F%91%E7%94%9F%E3%80%8D%E3%80%82%E9%85%8D%E4%B8%8A%E6%9D%A5%E6%BA%90%E9%99%90%E5%AE%9A%EF%BC%88'10.0.0.%25'%EF%BC%89%E5%92%8C%E5%88%B0%E6%9C%9F%E5%A4%8D%E6%A0%B8%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%80%E4%BB%BD%E8%83%BD%E6%8E%A5%E5%8F%97%E7%9A%84%E6%9C%80%E5%B0%8F%E6%8E%88%E6%9D%83%E3%80%82%E6%B3%A8%E6%84%8F%20GRANT%20ALL%20ON%20report_db.*%20%E4%B9%9F%E5%B8%B8%E8%A2%AB%E9%A1%BA%E6%89%8B%E5%86%99%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%AE%83%E5%8C%85%E5%90%AB%20DROP%20%E4%B8%8E%20CREATE%E2%80%94%E2%80%94%E5%AF%B9%E4%B8%80%E4%B8%AA%E5%8F%AA%E8%AF%BB%E6%8A%A5%E8%A1%A8%E6%9C%8D%E5%8A%A1%E6%9D%A5%E8%AF%B4%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E8%BF%87%E5%BA%A6%E6%8E%88%E6%9D%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给报表账号只授只读权限，不要给写。补上权限名：</div>
+  <pre class="ex-code"><code>-- 只读账号 只给查询 不给写
+GRANT ____ ON report_db.* TO 'svc_report'@'10.0.0.%';
+-- 回读确认到底授了什么
+SHOW GRANTS FOR 'svc_report'@'10.0.0.%';</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只读的 SQL 关键字，六个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="root%20%E8%BF%9E%E5%BA%93%E6%84%8F%E5%91%B3%E7%9D%80%E4%BB%BB%E4%BD%95%E4%B8%80%E5%A4%84%20SQL%20%E6%B3%A8%E5%85%A5%E3%80%81%E4%BB%BB%E4%BD%95%E4%B8%80%E6%AC%A1%E9%85%8D%E7%BD%AE%E6%B3%84%E9%9C%B2%E9%83%BD%E8%83%BD%E7%9B%B4%E8%BE%BE%E3%80%8C%E5%88%A0%E5%BA%93%20%2B%20%E5%8A%A0%E8%B4%A6%E5%8F%B7%E3%80%8D%EF%BC%9B%E8%80%8C%E5%BA%94%E7%94%A8%E7%9C%9F%E6%AD%A3%E9%9C%80%E8%A6%81%E7%9A%84%E5%8F%AA%E6%98%AF%E4%B8%9A%E5%8A%A1%E5%BA%93%E9%82%A3%E5%9B%9B%E4%B8%AA%20DML%20%E6%9D%83%E9%99%90%E3%80%82%E6%94%B9%E6%B3%95%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E8%B4%A6%E5%8F%B7%E6%8D%A2%E6%88%90%E4%B8%93%E7%94%A8%E7%9A%84%20app_rw%EF%BC%8C%E6%8E%88%E6%9D%83%E5%8F%AA%E5%88%B0%20app_db%20%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%8C%E4%B8%8D%E7%BB%99%20GRANT%E3%80%81%E4%B8%8D%E7%BB%99%20DROP%E3%80%82%E7%9C%9F%E5%AE%9E%E8%90%BD%E5%9C%B0%E8%BF%98%E8%A6%81%E5%8A%A0%E6%9D%A5%E6%BA%90%E9%99%90%E5%88%B6%E3%80%81%E5%8F%A3%E4%BB%A4%E8%BD%AE%E6%8D%A2%EF%BC%8C%E4%BB%A5%E5%8F%8A%E6%8A%8A%E8%BF%99%E4%BB%BD%E6%8E%88%E6%9D%83%E5%86%99%E8%BF%9B%E9%83%A8%E7%BD%B2%E8%84%9A%E6%9C%AC%EF%BC%8C%E9%81%BF%E5%85%8D%E4%B8%8B%E6%AC%A1%E4%B8%8A%E7%BA%BF%E5%8F%88%E8%A2%AB%E4%BA%BA%E6%89%8B%E5%8A%A8%E6%94%B9%E5%9B%9E%20root%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">应用连库用了超级账号。改成最小权限的专用账号，并补上它应该拿到的授权。</div>
+  <pre class="ex-code"><code>dsn='mysql://root:secret@127.0.0.1:3306/app_db'
+printf '应用连库用 %s\n' &quot;$dsn&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>dsn='mysql://app_rw:secret@127.0.0.1:3306/app_db'
+printf '应用连库用 %s\n' &quot;$dsn&quot;
+printf '%s\n' &quot;GRANT SELECT, INSERT, UPDATE, DELETE ON app_db.* TO 'app_rw'@'10.0.0.%';&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%8F%AF%E7%96%91%20alice%20-%3E%20note%20102%20%E5%B1%9E%E4%B8%BB%20bob%0A%E5%8F%AF%E7%96%91%20bob%20-%3E%20note%20101%20%E5%B1%9E%E4%B8%BB%20alice%0A%E5%8F%AF%E7%96%91%20bob%20-%3E%20note%20103%20%E5%B1%9E%E4%B8%BB%20carol" data-explain="%E4%B8%89%E6%9D%A1%20200%20%E5%85%A8%E9%83%BD%E4%B8%8D%E5%8C%B9%E9%85%8D%E5%B1%9E%E4%B8%BB%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E4%BB%8E%E6%9C%AA%E5%81%9A%E8%BF%87%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%E3%80%82%E7%AC%AC%E5%9B%9B%E8%A1%8C%E6%98%AF%20403%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%8B%92%E7%BB%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AF%B9%E8%B1%A1%E7%BA%A7%E9%97%AE%E9%A2%98%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E6%89%93%E5%8D%B0%E3%80%82%E8%BF%99%E7%A7%8D%E3%80%8C%E6%8B%BF%E8%AE%BF%E9%97%AE%E6%97%A5%E5%BF%97%E5%92%8C%E5%B1%9E%E4%B8%BB%E8%A1%A8%E5%AF%B9%E4%B8%80%E9%81%8D%E3%80%8D%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E4%BA%8B%E5%90%8E%E5%8F%91%E7%8E%B0%E8%B6%8A%E6%9D%83%E6%9C%80%E6%9C%89%E6%95%88%E7%9A%84%E6%89%8B%E6%AE%B5%EF%BC%9A%E4%B8%8D%E9%9C%80%E8%A6%81%E5%A4%8D%E7%8E%B0%EF%BC%8C%E5%8F%AA%E8%A6%81%E6%97%A5%E5%BF%97%E8%BF%98%E5%9C%A8%EF%BC%8C%E5%B0%B1%E8%83%BD%E6%8A%8A%E5%93%AA%E4%BA%9B%E5%AF%B9%E8%B1%A1%E8%A2%AB%E8%B0%81%E8%AF%BB%E8%BF%87%E5%85%A8%E9%83%A8%E8%BF%98%E5%8E%9F%E5%87%BA%E6%9D%A5%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E7%AC%AC%205%20%E8%8A%82%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BC%BA%E8%B0%83%E5%AE%A1%E8%AE%A1%E6%97%A5%E5%BF%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">访问日志里四条记录，属主来自 notes.tsv。屏幕上会打印哪三行？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/authz-lab
+cat &gt; /tmp/authz-lab/notes.tsv &lt;&lt;'EOF'
+101	alice
+102	bob
+103	carol
+EOF
+cat &gt; /tmp/authz-lab/alerts.tsv &lt;&lt;'EOF'
+alice	GET	/api/notes/102	200
+bob	GET	/api/notes/101	200
+bob	GET	/api/notes/103	200
+bob	GET	/api/admin/users	403
+EOF
+awk -F'\t' 'NR==FNR { own[$1]=$2; next }
+$4==200 { id=$3; sub(/^.*\//, &quot;&quot;, id)
+  if (own[id] != $1) printf &quot;可疑 %s -&gt; note %s 属主 %s\n&quot;, $1, id, own[id] }' /tmp/authz-lab/notes.tsv /tmp/authz-lab/alerts.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只对状态码 200 的记录做判断；sub 那一步是把路径结尾的编号取出来当 key。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="401%3A1%20403%3A1" data-explain="n%20%E5%8F%AA%E6%95%B0%20401%E3%80%81m%20%E5%8F%AA%E6%95%B0%20403%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BE%93%E5%87%BA%20401%3A1%20403%3A1%E3%80%82%E7%9C%9F%E5%AE%9E%E4%BD%93%E6%A3%80%E9%87%8C%E7%9C%8B%E7%9A%84%E6%98%AF%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E7%9A%84%E8%B6%8B%E5%8A%BF%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8D%95%E6%AC%A1%E5%80%BC%EF%BC%9A401%20%E7%AA%81%E7%84%B6%E5%8F%98%E5%A4%9A%EF%BC%8C%E9%80%9A%E5%B8%B8%E6%98%AF%E6%9C%89%E4%BA%BA%E5%9C%A8%E6%92%9E%E5%87%AD%E6%8D%AE%E6%88%96%E4%BB%A4%E7%89%8C%E8%BF%87%E6%9C%9F%EF%BC%9B403%20%E7%AA%81%E7%84%B6%E5%8F%98%E5%A4%9A%EF%BC%8C%E9%80%9A%E5%B8%B8%E6%98%AF%E6%9C%89%E4%BA%BA%E5%9C%A8%E6%89%B9%E9%87%8F%E6%8E%A2%E6%B5%8B%E9%AB%98%E6%9D%83%E9%99%90%E6%8E%A5%E5%8F%A3%E5%92%8C%E5%88%AB%E4%BA%BA%E7%9A%84%E5%AF%B9%E8%B1%A1%E3%80%82%E6%8A%8A%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%AF%94%E4%BE%8B%E5%81%9A%E8%BF%9B%E7%9B%91%E6%8E%A7%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E8%B6%8A%E6%9D%83%E6%8E%A2%E6%B5%8B%E8%A3%85%E4%BA%86%E4%B8%AA%E6%8A%A5%E8%AD%A6%E5%99%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把四个状态码交给 awk 数一数，屏幕上会打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 401 403 404 200 | awk '{ if ($1==401) n++; else if ($1==403) m++ } END { print &quot;401:&quot; n, &quot;403:&quot; m }'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>if / else if 只对 401 和 403 两档计数，404 与 200 不进任何分支。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%96%B9%E5%90%91%E5%8F%AA%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E8%B6%8A%E8%BF%87%E7%9A%84%E6%98%AF%E5%B1%82%E7%BA%A7%E8%BF%98%E6%98%AF%E5%BD%92%E5%B1%9E%EF%BC%9F%E5%B1%82%E7%BA%A7%EF%BC%88%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E7%94%A8%E7%AE%A1%E7%90%86%E5%91%98%E5%8A%9F%E8%83%BD%EF%BC%89%E6%98%AF%E5%9E%82%E7%9B%B4%EF%BC%8C%E5%BD%92%E5%B1%9E%EF%BC%88%E5%90%8C%E7%BA%A7%E7%94%A8%E6%88%B7%E7%A2%B0%E5%88%AB%E4%BA%BA%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%89%E6%98%AF%E6%B0%B4%E5%B9%B3%E3%80%82%E4%B8%A4%E8%80%85%E4%BF%AE%E5%A4%8D%E4%BD%8D%E7%BD%AE%E4%B8%8D%E5%90%8C%EF%BC%9A%E5%9E%82%E7%9B%B4%E5%B1%9E%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%A0%A1%E9%AA%8C%EF%BC%8C%E6%B0%B4%E5%B9%B3%E5%B1%9E%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%E3%80%82%E4%B8%80%E4%B8%AA%E7%B3%BB%E7%BB%9F%E5%BE%80%E5%BE%80%E4%B8%A4%E7%A7%8D%E9%83%BD%E6%9C%89%EF%BC%8C%E5%88%86%E5%88%AB%E4%BF%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个只有 user 角色的账号读到了别人的笔记正文。这属于哪一类问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%BB%96%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E7%94%A8%E5%88%B0%E7%AE%A1%E7%90%86%E5%91%98%E5%8A%9F%E8%83%BD%EF%BC%8C%E5%B1%82%E7%BA%A7%E6%B2%A1%E5%8F%98%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E6%98%AF%E5%9E%82%E7%9B%B4%E6%96%B9%E5%90%91%E3%80%82">
+        <span class="k">A</span>
+        <span>垂直越权，因为他绕过了管理员校验</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BA%AB%E4%BB%BD%E5%B1%82%E7%BA%A7%E6%B2%A1%E6%9C%89%E5%8F%98%E5%8C%96%EF%BC%8C%E8%B6%8A%E8%BF%87%E5%8E%BB%E7%9A%84%E6%98%AF%E3%80%8C%E5%BD%92%E5%B1%9E%E3%80%8D%E8%BF%99%E4%B8%80%E5%B1%82%EF%BC%8C%E4%BF%AE%E6%B3%95%E6%98%AF%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>水平越权，同级别用户之间串了数据，缺的是对象级校验</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BB%96%E6%98%AF%E7%94%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E8%B4%A6%E5%8F%B7%E6%AD%A3%E5%B8%B8%E7%99%BB%E5%BD%95%E7%9A%84%EF%BC%8C%E8%BA%AB%E4%BB%BD%E6%98%AF%E7%9C%9F%E7%9A%84%EF%BC%8C%E8%AE%A4%E8%AF%81%E8%BF%99%E4%B8%80%E5%85%B3%E6%B2%A1%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>认证绕过，因为他没登录就进来了</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E9%87%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E5%80%9F%E4%BB%BB%E4%BD%95%E4%BA%BA%E7%9A%84%E6%89%8B%E5%8F%91%E8%AF%B7%E6%B1%82%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%87%AA%E5%B7%B1%E6%9E%84%E9%80%A0%E8%AF%B7%E6%B1%82%E5%B0%B1%E8%83%BD%E6%8B%BF%E5%88%B0%E6%95%B0%E6%8D%AE%EF%BC%8C%E4%B8%8E%20CSRF%20%E7%9A%84%E6%9C%BA%E7%90%86%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>CSRF，因为浏览器自动带上了 cookie</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E4%B8%AA%E6%8E%88%E6%9D%83%E6%96%B9%E6%A1%88%E5%A5%BD%E4%B8%8D%E5%A5%BD%EF%BC%8C%E5%B0%B1%E9%97%AE%E5%AE%83%E6%98%AF%E4%B8%8D%E6%98%AF%E3%80%8C%E5%BF%85%E7%BB%8F%E4%B9%8B%E8%B7%AF%20%2B%20%E7%9F%A5%E9%81%93%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%20%2B%20%E7%9F%A5%E9%81%93%E7%9B%AE%E6%A0%87%E5%AF%B9%E8%B1%A1%E3%80%8D%E3%80%82%E5%89%8D%E7%AB%AF%E4%B8%8D%E7%9F%A5%E9%81%93%E6%94%BB%E5%87%BB%E8%80%85%E5%AD%98%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E7%BD%91%E5%85%B3%E4%B8%8D%E7%9F%A5%E9%81%93%E6%95%B0%E6%8D%AE%E5%BD%92%E5%B1%9E%EF%BC%8C%E8%A7%86%E5%9B%BE%E4%B8%8D%E7%9F%A5%E9%81%93%E8%AF%B7%E6%B1%82%E4%B8%8A%E4%B8%8B%E6%96%87%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%8E%A5%E5%8F%A3%E5%86%85%E9%83%A8%E5%90%8C%E6%97%B6%E4%B9%9F%E6%98%AF%E5%94%AF%E4%B8%80%E5%85%A5%E5%8F%A3%E7%9A%84%E9%82%A3%E4%B8%80%E5%B1%82%EF%BC%8C%E4%B8%89%E6%A0%B7%E9%83%BD%E9%BD%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一段授权逻辑，写在下面哪个位置最可靠？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%89%8D%E7%AB%AF%E5%80%BC%E5%BE%97%E5%81%9A%EF%BC%8C%E4%BD%86%E6%94%BB%E5%87%BB%E8%80%85%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%B5%B0%E4%BD%A0%E7%9A%84%E5%89%8D%E7%AB%AF%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%9E%84%E9%80%A0%E8%AF%B7%E6%B1%82%EF%BC%9B%E5%89%8D%E7%AB%AF%E9%82%A3%E5%B1%82%E5%8F%AA%E8%83%BD%E7%AE%97%E4%BD%93%E9%AA%8C%E4%BC%98%E5%8C%96%E3%80%82">
+        <span class="k">A</span>
+        <span>前端路由守卫里，跳转之前拦掉</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%8E%A5%E5%8F%A3%E5%86%85%E9%83%A8%E6%98%AF%E5%94%AF%E4%B8%80%E5%BF%85%E7%BB%8F%E4%B9%8B%E8%B7%AF%EF%BC%9B%E5%86%99%E8%BF%9B%E6%9F%A5%E8%AF%A2%E8%BF%98%E8%83%BD%E4%BF%9D%E8%AF%81%E4%B8%8D%E8%AF%A5%E7%BB%99%E7%9A%84%E6%95%B0%E6%8D%AE%E5%8E%8B%E6%A0%B9%E6%B2%A1%E8%A2%AB%E5%8F%96%E5%87%BA%E6%9D%A5%EF%BC%8C%E8%BF%9E%E5%BF%98%E4%BA%86%E5%88%A4%E6%96%AD%E7%9A%84%E6%9C%BA%E4%BC%9A%E9%83%BD%E4%B8%8D%E7%95%99%E3%80%82">
+        <span class="k">B</span>
+        <span>每个接口内部、取到对象之后返回之前，并且归属条件同时写进查询</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%89%8D%E7%BC%80%E5%8F%AA%E8%83%BD%E5%81%9A%E7%B2%97%E7%B2%92%E5%BA%A6%E7%9A%84%E5%8A%9F%E8%83%BD%E7%BA%A7%E5%88%A4%E6%96%AD%EF%BC%8C%E5%AE%83%E4%B8%8D%E7%9F%A5%E9%81%93%E8%BF%99%E6%9D%A1%E6%95%B0%E6%8D%AE%E5%B1%9E%E4%BA%8E%E8%B0%81%EF%BC%8C%E5%81%9A%E4%B8%8D%E4%BA%86%E5%AF%B9%E8%B1%A1%E7%BA%A7%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>网关上统一按 URL 前缀判断，前缀对就放行</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A7%86%E5%9B%BE%E8%83%BD%E5%B8%AE%E4%B8%8A%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E4%BD%86%E8%A7%86%E5%9B%BE%E9%80%9A%E5%B8%B8%E6%8C%89%E8%A1%A8%E6%88%96%E5%9B%BA%E5%AE%9A%E8%A1%8C%E8%8C%83%E5%9B%B4%E9%9D%99%E6%80%81%E5%AE%9A%E4%B9%89%EF%BC%8C%E8%A1%A8%E8%BE%BE%E4%B8%8D%E4%BA%86%E3%80%8C%E5%BD%93%E5%89%8D%E8%BF%99%E6%AC%A1%E8%AF%B7%E6%B1%82%E7%9A%84%E7%94%A8%E6%88%B7%E6%98%AF%E8%B0%81%E3%80%8D%E8%BF%99%E7%A7%8D%E8%AF%B7%E6%B1%82%E7%BA%A7%E6%9D%A1%E4%BB%B6%E3%80%82">
+        <span class="k">D</span>
+        <span>数据库视图里限制</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E4%B8%80%E6%9D%A1%E6%9D%83%E8%A1%A1%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%93%81%E5%BE%8B%EF%BC%9A404%20%E4%BF%9D%E6%8A%A4%E5%AD%98%E5%9C%A8%E6%80%A7%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E6%8E%92%E6%9F%A5%E6%97%B6%E6%97%A5%E5%BF%97%E9%87%8C%E5%88%86%E4%B8%8D%E6%B8%85%E3%80%8C%E5%AF%B9%E8%B1%A1%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%8D%E5%92%8C%E3%80%8C%E4%B8%8D%E6%98%AF%E4%BB%96%E7%9A%84%E3%80%8D%EF%BC%88%E5%8F%AF%E4%BB%A5%E5%9C%A8%E5%BA%94%E7%94%A8%E6%97%A5%E5%BF%97%E9%87%8C%E8%AE%B0%E6%B8%85%EF%BC%8C%E4%BD%86%E5%88%AB%E8%BF%94%E5%9B%9E%E7%BB%99%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%89%EF%BC%9B403%20%E4%BF%A1%E6%81%AF%E6%9B%B4%E6%98%8E%E7%A1%AE%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E6%B3%84%E9%9C%B2%E5%AD%98%E5%9C%A8%E6%80%A7%E3%80%82%E5%9B%A2%E9%98%9F%E9%87%8C%E7%BB%9F%E4%B8%80%E7%BA%A6%E5%AE%9A%E5%8D%B3%E5%8F%AF%EF%BC%8C%E4%BD%86%E5%AF%B9%E8%B1%A1%E7%BA%A7%E9%BB%98%E8%AE%A4%20404%20%E6%9B%B4%E5%B8%B8%E8%A7%81%E3%80%82%E6%B3%A8%E6%84%8F%E5%8A%9F%E8%83%BD%E7%BA%A7%E6%8B%92%E7%BB%9D%EF%BC%88%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%E8%B0%83%E7%AE%A1%E7%90%86%E5%91%98%E6%8E%A5%E5%8F%A3%EF%BC%89%E4%BB%8D%E7%94%A8%20403%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%8A%9F%E8%83%BD%E5%AD%98%E5%9C%A8%E4%B8%8D%E6%98%AF%E7%A7%98%E5%AF%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么对象级的拒绝通常建议返回 404 而不是 403？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%80%A7%E8%83%BD%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%80%89%E6%8B%A9%20404%20%E7%9A%84%E7%90%86%E7%94%B1%EF%BC%9B%E4%B8%A4%E8%80%85%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9A%84%E5%B7%A5%E4%BD%9C%E9%87%8F%E7%94%B1%E4%BD%A0%E7%9A%84%E5%AE%9E%E7%8E%B0%E5%86%B3%E5%AE%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>404 更快，403 需要额外查权限表</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%9A%90%E8%97%8F%E5%AD%98%E5%9C%A8%E6%80%A7%E8%83%BD%E6%98%8E%E6%98%BE%E6%8F%90%E9%AB%98%E6%9E%9A%E4%B8%BE%E6%88%90%E6%9C%AC%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8D%E5%86%8D%E7%9F%A5%E9%81%93%E5%93%AA%E4%BA%9B%E7%BC%96%E5%8F%B7%E6%98%AF%E6%9C%89%E6%95%88%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>403 相当于承认「这个编号存在，只是不给你」，攻击者可以据此枚举；404 让「不存在」和「不是他的」无法区分</span>
+      </button><button class="opt" data-ok="0" data-why="403%20%E6%98%AF%E6%A0%87%E5%87%86%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%98%BE%E7%A4%BA%E5%BE%97%E5%BE%88%E6%AD%A3%E5%B8%B8%EF%BC%8C%E4%B8%8D%E5%AD%98%E5%9C%A8%E4%B8%8D%E6%94%AF%E6%8C%81%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>浏览器不支持 403 状态码</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%8A%B6%E6%80%81%E7%A0%81%E4%B8%8E%20CSRF%20%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%9BCSRF%20%E6%98%AF%E5%80%9F%E7%94%A8%E6%88%B7%E8%BA%AB%E4%BB%BD%E5%8F%91%E8%AF%B7%E6%B1%82%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>返回 403 会引入 CSRF 风险</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-H%22%2C%22--header%22%5D" data-explain="-H%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E3%80%8C%E5%90%8D%3A%20%E5%80%BC%E3%80%8D%EF%BC%8C%E5%86%92%E5%8F%B7%E5%90%8E%E9%9D%A2%E8%A6%81%E6%9C%89%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%EF%BC%9B%E5%80%BC%E9%87%8C%E6%9C%89%E7%A9%BA%E6%A0%BC%E5%B0%B1%E5%BF%85%E9%A1%BB%E6%95%B4%E4%BD%93%E5%8A%A0%E5%BC%95%E5%8F%B7%E3%80%82lab%20%E9%87%8C%E5%B0%B1%E6%98%AF%E7%94%A8%E8%BF%99%E4%B8%80%E8%A1%8C%E6%8B%BF%E5%88%B0%20403%EF%BC%8C%E8%AF%81%E6%98%8E%E5%9E%82%E7%9B%B4%E8%B6%8A%E6%9D%83%E8%A2%AB%E6%8C%A1%E4%BD%8F%E4%BA%86%E3%80%82%E5%8F%A6%E5%A4%96%E6%B3%A8%E6%84%8F%E5%8F%98%E9%87%8F%E5%90%8D%E7%94%A8%E5%B0%8F%E5%86%99%20code%EF%BC%8C%E5%88%AB%E5%86%99%E6%88%90%E5%A4%A7%E5%86%99%E7%9A%84%20CODE%E2%80%94%E2%80%94%E5%A4%A7%E5%86%99%E9%80%9A%E5%B8%B8%E7%95%99%E7%BB%99%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%EF%BC%8C%E5%AE%B9%E6%98%93%E5%92%8C%E5%A4%96%E9%83%A8%E6%B3%A8%E5%85%A5%E7%9A%84%E5%80%BC%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">带上身份去请求一个管理员接口，只看状态码。补上设置请求头的选项：</div>
+  <pre class="ex-code"><code>code=$(curl -s -o /dev/null -w '%{http_code}' ____ 'Authorization: Bearer bob' http://127.0.0.1:8000/api/admin/users)
+printf 'bob 调管理员接口 -&gt; %s\n' &quot;$code&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>curl 里加请求头的短选项，一个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22403%22%5D" data-explain="403%20%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E3%80%8C%E6%88%91%E7%9F%A5%E9%81%93%E4%BD%A0%E6%98%AF%E8%B0%81%EF%BC%8C%E4%BD%86%E4%BD%A0%E4%B8%8D%E8%83%BD%E5%81%9A%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%8D%E3%80%82%E5%AE%83%E5%92%8C%E4%B8%8A%E4%B8%80%E9%A2%98%E7%9A%84%E5%AF%B9%E8%B1%A1%E7%BA%A7%20404%20%E5%88%86%E5%B7%A5%E6%B8%85%E6%A5%9A%EF%BC%9A%E5%8A%9F%E8%83%BD%E7%BA%A7%E7%94%A8%20403%EF%BC%88%E5%8A%9F%E8%83%BD%E5%AD%98%E5%9C%A8%E4%B8%8D%E6%98%AF%E7%A7%98%E5%AF%86%EF%BC%8C%E8%AF%B4%E6%B8%85%E6%A5%9A%E5%8F%8D%E8%80%8C%E6%96%B9%E4%BE%BF%E7%94%A8%E6%88%B7%E7%94%B3%E8%AF%B7%E6%9D%83%E9%99%90%EF%BC%89%EF%BC%8C%E5%AF%B9%E8%B1%A1%E7%BA%A7%E7%94%A8%20404%EF%BC%88%E5%AF%B9%E8%B1%A1%E7%9A%84%E5%AD%98%E4%B8%8D%E5%AD%98%E5%9C%A8%E4%B8%8D%E8%AF%A5%E6%88%90%E4%B8%BA%E6%83%85%E6%8A%A5%EF%BC%89%E3%80%82%E6%8A%8A%E8%BF%99%E4%B8%A4%E4%B8%AA%E7%A0%81%E7%94%A8%E5%AF%B9%EF%BC%8C%E6%97%A5%E5%BF%97%E5%92%8C%E6%8E%92%E6%9F%A5%E9%83%BD%E4%BC%9A%E8%BD%BB%E6%9D%BE%E5%BE%88%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">普通用户调用只有管理员能用的接口，属于功能级拒绝。补上这个状态码：</div>
+  <pre class="ex-code"><code># 角色不够 属于功能级拒绝
+role=user
+if [ &quot;$role&quot; != &quot;admin&quot; ]; then
+  echo ____
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个数字，「已认证但被禁止」的那个码。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%25%7Bhttp_code%7D%22%5D" data-explain="-w%20%E5%90%8E%E9%9D%A2%E6%98%AF%E4%B8%80%E6%AE%B5%E6%A0%BC%E5%BC%8F%E4%B8%B2%EF%BC%8C%25%7Bhttp_code%7D%20%E4%BC%9A%E8%A2%AB%E6%9B%BF%E6%8D%A2%E6%88%90%E4%B8%89%E4%BD%8D%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%82%E5%80%BC%E9%87%8C%E6%9C%89%20%25%20%E5%92%8C%E8%8A%B1%E6%8B%AC%E5%8F%B7%EF%BC%8C%E5%BF%85%E9%A1%BB%E7%94%A8%E5%8D%95%E5%BC%95%E5%8F%B7%E5%8C%85%E4%BD%8F%EF%BC%8C%E5%90%A6%E5%88%99%20shell%20%E4%BC%9A%E5%B0%9D%E8%AF%95%E5%B1%95%E5%BC%80%E3%80%82%E8%A6%81%E5%90%8C%E6%97%B6%E7%9C%8B%E8%80%97%E6%97%B6%E5%8F%AF%E4%BB%A5%E5%86%99%20'%25%7Bhttp_code%7D%20%25%7Btime_total%7D'%E3%80%82%E5%86%99%E8%87%AA%E5%8A%A8%E5%8C%96%E7%94%A8%E4%BE%8B%E6%97%B6%E8%BF%99%E6%98%AF%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E4%B8%80%E8%A1%8C%EF%BC%9A%E7%8A%B6%E6%80%81%E7%A0%81%E8%BF%9B%E5%8F%98%E9%87%8F%EF%BC%8C%E5%86%8D%E5%92%8C%E6%9C%9F%E6%9C%9B%E5%80%BC%E6%AF%94%E8%BE%83%EF%BC%8C%E6%88%90%E5%8A%9F%E5%A4%B1%E8%B4%A5%E4%B8%80%E7%9B%AE%E4%BA%86%E7%84%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只想打印状态码，不要把三位数字写成固定文本。补上 -w 里那个变量：</div>
+  <pre class="ex-code"><code>status=$(curl -s -o /dev/null -w '____' -H 'Authorization: Bearer bob' http://127.0.0.1:8000/api/notes/101)
+printf '状态码 %s\n' &quot;$status&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>curl 的 -w 里表示响应状态码的变量，用花括号包起来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%9D%8F%E5%86%99%E6%B3%95%E5%8F%AA%E6%A3%80%E6%9F%A5%E3%80%8C%E6%9F%A5%E5%88%B0%E4%BA%86%E5%B1%9E%E4%B8%BB%E3%80%8D%EF%BC%8C%E8%80%8C%E6%9F%A5%E5%88%B0%E7%9A%84%E6%98%AF%E8%B0%81%E9%83%BD%E6%97%A0%E6%89%80%E8%B0%93%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%20IDOR%20%E7%9A%84%E6%9C%80%E5%B0%8F%E5%A4%8D%E7%8E%B0%E7%89%88%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8B%BF%E5%B1%9E%E4%B8%BB%E5%92%8C%E5%BD%93%E5%89%8D%E7%94%A8%E6%88%B7%E6%AF%94%E4%B8%80%E6%AC%A1%EF%BC%8C%E4%B8%8D%E5%90%8C%E5%B0%B1%E8%B5%B0%20404%20%E5%88%86%E6%94%AF%E3%80%82%E5%86%8D%E5%BC%BA%E8%B0%83%E4%B8%80%E9%81%8D%EF%BC%9Ame%20%E5%BF%85%E9%A1%BB%E6%9D%A5%E8%87%AA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E8%AF%9D%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%98%AF%E8%AF%B7%E6%B1%82%E5%8F%82%E6%95%B0%EF%BC%9B%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E6%9B%B4%E6%8E%A8%E8%8D%90%E6%8A%8A%E5%BD%92%E5%B1%9E%E6%9D%A1%E4%BB%B6%E7%9B%B4%E6%8E%A5%E5%86%99%E8%BF%9B%E6%9F%A5%E8%AF%A2%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9F%A5%E5%87%BA%E6%9D%A5%E5%86%8D%E6%AF%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段只要查到了属主就直接返回整条记录。改成「不是我的就按不存在处理」。</div>
+  <pre class="ex-code"><code>note_id=101; me=bob
+owner=$(printf '%s\n' alice | head -n 1)
+if [ -n &quot;$owner&quot; ]; then
+  echo '200 返回整条记录'
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>note_id=101; me=bob
+owner=$(printf '%s\n' alice | head -n 1)
+if [ &quot;$owner&quot; = &quot;$me&quot; ]; then
+  echo '200 返回整条记录'
+else
+  echo '404 按不存在处理'
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E7%AC%AC%E4%B8%89%E6%96%B9%E5%8F%AA%E8%AF%BB%E9%9B%86%E6%88%90%E6%8B%BF%20write%20%E5%92%8C%20admin%20%E4%BB%80%E4%B9%88%E4%B9%9F%E5%81%9A%E4%B8%8D%E4%BA%86%EF%BC%8C%E4%BD%86%E4%B8%80%E6%97%A6%E5%AE%83%E7%9A%84%E5%AD%98%E5%82%A8%E8%A2%AB%E8%AF%BB%E8%B5%B0%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%B0%B1%E5%87%AD%E7%A9%BA%E6%8B%BF%E5%88%B0%E5%86%99%E4%B8%8E%E6%8F%90%E6%9D%83%E8%83%BD%E5%8A%9B%E3%80%82%E6%94%B9%E6%88%90%E5%8F%AA%E7%BB%99%20read%EF%BC%8C%E5%B9%B6%E5%8A%A0%E4%B8%8A%E7%9F%AD%E6%9C%89%E6%95%88%E6%9C%9F%E4%B8%8E%E6%9D%A5%E6%BA%90%E9%99%90%E5%88%B6%EF%BC%8C%E6%89%8D%E6%98%AF%E5%9B%9B%E4%B8%AA%E7%BB%B4%E5%BA%A6%E4%B8%80%E8%B5%B7%E7%BC%A9%E3%80%82%E8%BF%99%E6%AE%B5%E7%9A%84%E9%AA%8C%E6%94%B6%E5%BE%88%E5%AE%9E%E5%9C%A8%EF%BC%9A%E6%8A%8A%E4%BB%A4%E7%89%8C%E5%8F%91%E7%BB%99%E5%AF%B9%E6%96%B9%E4%B9%8B%E5%89%8D%EF%BC%8C%E5%85%88%E6%8B%BF%E5%AE%83%E8%AF%95%E4%B8%80%E6%AC%A1%E5%86%99%E6%93%8D%E4%BD%9C%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%A4%B1%E8%B4%A5%E2%80%94%E2%80%94%E4%B8%8D%E8%83%BD%E5%8F%AA%E7%9C%8B%E9%85%8D%E7%BD%AE%E9%87%8C%E5%86%99%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给第三方集成发的令牌用了全权限。改成最小权限的只读令牌。</div>
+  <pre class="ex-code"><code>token_scope='read write admin'
+printf 'token scope=%s\n' &quot;$token_scope&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>token_scope='read'
+printf 'token scope=%s\n' &quot;$token_scope&quot;
+printf '%s\n' &quot;只读令牌只用于 GET 接口 过期时间 2 小时&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>给一个笔记应用的 5 个接口写出对象级授权规则，用真实请求把越权点复现出来，再把校验加上去验证它确实堵住了。</h2></div>
+  <p class="prose"><b>准备：</b>在 /tmp/authz-lab 下用 Python 标准库起一个只监听 127.0.0.1:8000 的 mock 服务（不装任何依赖），准备 alice、bob、carol 三个普通账号和一个管理员 root，以及三条笔记：101 属 alice、102 属 bob、103 属 carol。身份靠请求头 Authorization: Bearer 账号名 传递，这样省掉登录流程，把注意力全放在授权上。这套东西就是你的实验环境：所有请求只打这个本机服务，不要改成任何别人的域名或 IP。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>先只做认证：任何不带 Authorization 头的请求必须返回 401。</li><li>给 GET、PUT、DELETE /api/notes/{id} 三个接口写对象级规则：这条笔记必须属于当前用户，否则 404。</li><li>给 GET /api/notes/{id}/share 写对象级规则：先判父对象 {id} 的归属，不是自己的就 404，连分享记录都别查。</li><li>给 GET /api/admin/users 写功能级规则：只有 admin 角色能调，否则 403。</li><li>用 alice、bob、root 三个身份跑一遍矩阵并记录状态码：bob 读 101 必须 404，bob 读自己的 102 必须 200，bob 读 103 必须 404，bob 调管理员接口必须 403，root 调管理员接口必须 200。</li><li>把对象级校验那一段注释掉（改成「登录即返回」）再跑同一批请求，屏幕上出现 bob 拿到 101 的 200——把这一条输出留下来，它就是复现出来的越权点。</li><li>把校验加回去重跑，确认全部回到预期状态码，并把「哪一条是水平越权、哪一条是垂直越权」写进结论。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>六行矩阵打印出来，bob 请求 101 是 404（不是 200，也不是 403），说明对象级校验确实挡在最前面。</span></li><li><input type="checkbox"><span>bob 请求自己的 102 是 200——别把所有请求都拒掉，那样功能就坏了，这一点必须一起确认。</span></li><li><input type="checkbox"><span>bob 请求 /api/admin/users 是 403，root 请求同一个接口是 200，说明功能级校验在对象级之前生效。</span></li><li><input type="checkbox"><span>最后一行 anon 是 401，说明认证这一关也在。</span></li><li><input type="checkbox"><span>把 _authz 里 notes 那段的归属判断去掉重跑，屏幕上出现 bob 拿到 101 的 200；这一行就是复现出来的水平越权点，能复现就算实验成功。</span></li><li><input type="checkbox"><span>把判断加回去重跑，同一行回到 404，并且服务日志里没有出现把 101 的内容返回给 bob 的记录。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p /tmp/authz-lab &amp;&amp; cd /tmp/authz-lab
+
+cat &gt; mockapi.py &lt;&lt;'PY'
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+USERS = {&quot;alice&quot;: &quot;user&quot;, &quot;bob&quot;: &quot;user&quot;, &quot;carol&quot;: &quot;user&quot;, &quot;root&quot;: &quot;admin&quot;}
+NOTES = {&quot;101&quot;: &quot;alice&quot;, &quot;102&quot;: &quot;bob&quot;, &quot;103&quot;: &quot;carol&quot;}
+
+
+class H(BaseHTTPRequestHandler):
+    def _who(self):
+        auth = self.headers.get(&quot;Authorization&quot;, &quot;&quot;)
+        if not auth.startswith(&quot;Bearer &quot;):
+            return None
+        return auth[7:].strip() or None
+
+    def _send(self, code, body):
+        self.send_response(code)
+        self.send_header(&quot;Content-Type&quot;, &quot;application/json&quot;)
+        self.end_headers()
+        self.wfile.write(json.dumps(body, ensure_ascii=False).encode(&quot;utf-8&quot;))
+
+    def _authz(self, path):
+        who = self._who()
+        if who not in USERS:
+            return 401, &quot;no session&quot;
+        if path.startswith(&quot;/api/admin/&quot;):
+            return (200, &quot;ok&quot;) if USERS[who] == &quot;admin&quot; else (403, &quot;forbidden&quot;)
+        parts = path.split(&quot;/&quot;)
+        if len(parts) &gt;= 4 and parts[1] == &quot;api&quot; and parts[2] == &quot;notes&quot;:
+            owner = NOTES.get(parts[3])
+            if owner is None:
+                return 404, &quot;not found&quot;
+            return (200, owner) if owner == who else (404, &quot;not found&quot;)
+        return 404, &quot;not found&quot;
+
+    def do_GET(self):
+        code, msg = self._authz(self.path)
+        self._send(code, {&quot;path&quot;: self.path, &quot;code&quot;: code, &quot;msg&quot;: msg})
+
+    do_PUT = do_GET
+    do_DELETE = do_GET
+
+    def log_message(self, *args):
+        pass
+
+
+HTTPServer((&quot;127.0.0.1&quot;, 8000), H).serve_forever()
+PY
+
+python mockapi.py &amp;
+srv=$!
+sleep 2
+
+for spec in 'alice /api/notes/101' 'bob /api/notes/101' 'bob /api/notes/102' 'bob /api/notes/103' 'bob /api/admin/users' 'root /api/admin/users'; do
+  who=${spec%% *}
+  path=${spec#* }
+  printf '%-6s %-20s %s\n' &quot;$who&quot; &quot;$path&quot; &quot;$(curl -s -o /dev/null -w '%{http_code}' -H &quot;Authorization: Bearer $who&quot; &quot;http://127.0.0.1:8000$path&quot;)&quot;
+done
+
+printf '%-6s %-20s %s\n' 'anon' '/api/notes/101' &quot;$(curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8000/api/notes/101')&quot;
+
+kill $srv</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果 bob 读 101 得到 403 而不是 404，说明拦截发生在功能级、根本没走到对象级判断；如果得到 200，说明对象级校验没写或者写在了返回之后。另外 python 的命令名在 Windows 上可能是 python 也可能是 python3，起不来就换一个；端口被占就先 kill 掉上一轮的进程再起。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>5 个 API 的对象级授权矩阵与越权点清单</h2></div>
+  <p class="brief">给一个笔记应用写出 5 个接口的授权规则表（角色要求 + 对象归属条件 + 可返回字段），再把规则跑成一张可执行的对照表：每条用例给出期望状态码与实际状态码，全绿才算通过。完成后你手上会有一份能直接贴进设计文档的授权矩阵，以及三个已经被复现过的越权点。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>notes.tsv 里三条笔记分属 alice、bob、carol；roles.tsv 里三个普通用户加一个 admin。</li><li>写一个 check 逻辑：先判有没有身份（401），再判 /api/admin/ 前缀要不要 admin（403），最后判对象归属（不是自己的 404）。</li><li>覆盖 5 个接口：GET、PUT、DELETE /api/notes/{id} 与 GET /api/notes/{id}/share，加上 GET /api/admin/users。</li><li>cases.tsv 至少 10 条用例，每条写清身份、方法、路径、期望状态码，三种结果（200、404、403）都要有。</li><li>逐条比对期望与实际，打印 通过 或 失败，最后汇总失败条数，并据此决定退出码。</li><li>把三处越权点写进结论：哪一条是水平越权、哪一条是垂直越权、哪一条泄露的是访问凭据。</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先建数据文件：notes.tsv 两列（id、属主），roles.tsv 两列（账号、角色），cases.tsv 四列（身份、方法、路径、期望码）。</li><li>写判定主体：从 roles.tsv 查角色，按路径分三种情况算状态码，注意先判 /api/admin/ 前缀，再判 /api/notes/ 分支。</li><li>从 /api/notes/{id} 这样的路径里取编号用 cut -d/ -f4，取到之后去 notes.tsv 查属主，查不到就按 404。</li><li>列出 10 条用例，把三个接口 × 自己/别人的组合都覆盖到，再补管理员接口的两条。</li><li>跑起来先看有没有失败；有失败时打印期望与实际对照，先确认是规则错了还是用例写错了，别急着改用例迁就代码。</li><li>写结论：三处越权点各对应哪几行用例，修好前后哪几条用例的结果发生了变化。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>mkdir -p /tmp/authz-proj &amp;&amp; cd /tmp/authz-proj
+cat &gt; notes.tsv &lt;&lt;'EOF'
+101	alice
+102	bob
+103	carol
+EOF
+cat &gt; roles.tsv &lt;&lt;'EOF'
+alice	user
+bob	user
+carol	user
+root	admin
+EOF
+cat &gt; cases.tsv &lt;&lt;'EOF'
+alice	GET	/api/notes/101	200
+bob	GET	/api/notes/101	404
+bob	DELETE	/api/notes/101	404
+bob	GET	/api/admin/users	403
+root	GET	/api/admin/users	200
+EOF
+printf '用例 %s 条 待实现 check 与逐条比对\n' &quot;$(wc -l &lt; cases.tsv | tr -d ' ')&quot;</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>mkdir -p /tmp/authz-proj &amp;&amp; cd /tmp/authz-proj
+cat &gt; notes.tsv &lt;&lt;'EOF'
+101	alice
+102	bob
+103	carol
+EOF
+cat &gt; roles.tsv &lt;&lt;'EOF'
+alice	user
+bob	user
+carol	user
+root	admin
+EOF
+cat &gt; cases.tsv &lt;&lt;'EOF'
+alice	GET	/api/notes/101	200
+bob	GET	/api/notes/101	404
+alice	PUT	/api/notes/101	200
+bob	PUT	/api/notes/101	404
+alice	DELETE	/api/notes/101	200
+bob	DELETE	/api/notes/101	404
+alice	GET	/api/notes/101/share	200
+bob	GET	/api/notes/101/share	404
+bob	GET	/api/admin/users	403
+root	GET	/api/admin/users	200
+EOF
+fail=0
+while read -r who method path want; do
+  role=$(awk -F'\t' -v u=&quot;$who&quot; '$1==u {print $2}' roles.tsv)
+  case &quot;$path&quot; in
+    /api/admin/*)
+      if [ &quot;$role&quot; = &quot;admin&quot; ]; then got=200; else got=403; fi ;;
+    /api/notes/*)
+      id=$(printf '%s' &quot;$path&quot; | cut -d/ -f4)
+      owner=$(awk -F'\t' -v i=&quot;$id&quot; '$1==i {print $2}' notes.tsv)
+      if [ -z &quot;$owner&quot; ]; then got=404
+      elif [ &quot;$owner&quot; = &quot;$who&quot; ]; then got=200
+      else got=404
+      fi ;;
+    *) got=404 ;;
+  esac
+  if [ &quot;$got&quot; = &quot;$want&quot; ]; then
+    printf '%-6s %-6s %-22s 期望 %s 实际 %s 通过\n' &quot;$who&quot; &quot;$method&quot; &quot;$path&quot; &quot;$want&quot; &quot;$got&quot;
+  else
+    printf '%-6s %-6s %-22s 期望 %s 实际 %s 失败\n' &quot;$who&quot; &quot;$method&quot; &quot;$path&quot; &quot;$want&quot; &quot;$got&quot;
+    fail=$((fail+1))
+  fi
+done &lt; cases.tsv
+printf '共 %s 条用例 失败 %s 条\n' &quot;$(wc -l &lt; cases.tsv | tr -d ' ')&quot; &quot;$fail&quot;
+if [ &quot;$fail&quot; -eq 0 ]; then echo '授权矩阵全部通过'; else exit 1; fi</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>运行脚本，屏幕上一行一条用例、全部显示 通过，最后打印 共 10 条用例 失败 0 条，并以返回码 0 结束。</span></li><li><input type="checkbox"><span>把 cases.tsv 里 bob 读 101 的期望从 404 改成 200 再重跑，必须出现 失败 1 条 并以非 0 返回码结束——这证明对照表真的在判，而不是永远打印通过。</span></li><li><input type="checkbox"><span>结论里三处越权点都写清了：水平（bob 读、改、删 alice 的 101）、垂直（bob 调 /api/admin/users）、凭据扩散（bob 能读到 101 的 share token）。</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给批量列表接口 GET /api/notes 加用例：响应里只能出现自己的记录，并且分页必须发生在过滤之后（对照第 4 节练习里那两个条数）。</li><li>把 404 做成可配置项，跑两个版本：对象级一律 403 与一律 404，各写一句取舍，说明你们团队选哪个、为什么。</li><li>给 share token 加一条「分享到期即 404」的用例，把权限的时间维度也纳入矩阵。</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 45 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B05.html">← 第 5 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B07.html">第 7 课：SQL 注入原理与防御 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安全配置与信息泄露 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能在部署前把自己的服务按四类问题过一遍：默认口令与调试开关、错误页堆栈、目录遍历、安全响应头，最后交出一张每项都带命令、期望值和状态的部署前检查表。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B14" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 14 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">42</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>安全配置与信息泄露</h1>
+    <p class="tagline">学完你能在部署前把自己的服务按四类问题过一遍：默认口令与调试开关、错误页堆栈、目录遍历、安全响应头，最后交出一张每项都带命令、期望值和状态的部署前检查表。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">42 道练习</span>
+      <span class="pill green">项目：部署前安全配置检查表与一键复测脚本</span>
+      <span class="pill">先完成第 13 课</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清默认口令和调试开关为什么排在检查表最前面，并知道在自己靶场上怎么确认它们还开着</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 curl 抓回响应头和错误页，再从里面看出堆栈、文件路径、中间件版本这三类泄露</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>解释 os.path.join 为什么会丢掉基目录，并用 realpath 加倍 commonpath 的方法判断一次路径请求是否越界</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>写出六件套安全响应头的核对脚本，匹配时锚定行首和冒号，避免把正文里的同名文字当成已配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把四类检查合成一张部署前检查表，每项都有可执行命令、明确期望值和一个状态，并算出合格率</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>默认口令与调试开关：部署前先把厂商配的那把钥匙换掉</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code># probe.tsv 来自本地靶场的探测记录: 第一列路径, 第二列响应码
+# 生成方式(仅限自己的靶场):
+#   for p in /admin /console; do printf '%s|%s\n' &quot;$p&quot; &quot;$(curl -s -o /dev/null -w '%{http_code}' &quot;http://127.0.0.1:8080$p&quot;)&quot;; done &gt; probe.tsv
+printf '%s\n' \
+  '/admin|200' \
+  '/admin/login|200' \
+  '/debug|404' \
+  '/console|200' \
+  '/actuator/env|200' &gt; probe.tsv
+
+echo &quot;== 直接可访问的路径 ==&quot;
+awk -F'|' '$2==200 {print &quot;暴露: &quot; $1}' probe.tsv
+echo &quot;总探测 $(grep -c . probe.tsv) 条，命中 $(awk -F'|' '$2==200' probe.tsv | grep -c .) 条&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 直接可访问的路径 ==
+暴露: /admin
+暴露: /admin/login
+暴露: /console
+暴露: /actuator/env
+总探测 5 条，命中 4 条</code></div>
+  </div></div>
+  
+  <p class="prose">默认口令（default credentials）指软件、设备或框架出厂时自带的那组初始账号和口令，常见的如 admin/admin、root/root、test/test、admin/123456。打个比方：厂商为了让用户第一次能进门，预先配了一把钥匙，而钥匙的尺寸就印在公开的说明书和源码里，所以它从来不是秘密，只是还没被换掉。</p>
+    <p class="prose">为什么它该排在检查表第一条？因为它不需要任何技术：不用猜、不用绕、不用构造输入，扫描器拿一张公开的默认口令表逐条试就行。设备管理后台、数据库、监控面板、框架自带的登录页都是重灾区，而且默认账号往往是最高权限。一旦这一条命中，后面所有检查项都不用再测了，因为对方已经进去了。</p>
+    <p class="prose">调试开关（debug switch）是框架给开发者排查问题用的开关。打开之后它会输出详细报错、把配置变量打到页面上、甚至开放一个交互式调试控制台。人话就是：医生用的听诊器，本来只在你复查时用；把它挂到公网门口，等于谁路过都能拿起来听。举例来说，Django 的 DEBUG=True 会把异常页连着设置项一起显示；Flask 用的 Werkzeug 调试器会开放 /console，能在服务器上执行任意 Python 代码，那已经不是泄露信息，而是直接交出了执行权。</p>
+    <p class="prose">检查怎么做（只在你自己起的服务上）：一是探测常见入口路径看响应码，200 说明直接暴露，401 和 403 说明有鉴权挡着，404 说明压根没有这个入口；二是看启动日志里有没有 Debug mode 这类字样；三是回到代码里查配置默认值。第三条最容易被漏，因为默认值是框架写好的，你不主动改，它就一直开着，而且开发机上一切正常，看不出任何异常。</p>
+    <p class="prose">处置口径很干脆：口令在首次启动时强制修改，或者安装时随机生成，绝不把初始口令硬编码进仓库；调试开关默认关闭，只在开发机上用环境变量单独打开；生产进程用非 root 的低权限账号跑，这样即使被打穿，损失也少一层。</p>
+    <p class="prose">边界提醒：本课所有探测和口令尝试，只在你自己的实验环境、CTF 靶场或写明授权的靶场上做。对别人的站点去试默认口令，不管有没有试成功，性质上都是未经允许的访问尝试，这条线不能越。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认口令是出厂自带、说明书里就能查到的初始账号口令，它从来不是秘密</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>默认口令常带最高权限，命中一次等于全盘失守，所以排在检查表第一条</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>调试开关打开等于把详细报错、配置变量和调试控制台交给访客，调试控制台能执行代码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>探测入口只看响应码：200 是暴露，401 和 403 是有鉴权，404 是没有这个入口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>部署口径：口令首次启动强制改、调试默认关、生产进程用低权限账号跑</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E4%B8%89%E6%9D%A1%E9%87%8C%E5%8F%AA%E6%9C%89%20%2Fconsole%20%E7%9A%84%E5%93%8D%E5%BA%94%E7%A0%81%E6%98%AF%20200%EF%BC%8C%E5%8F%A6%E5%A4%96%E4%B8%A4%E6%9D%A1%E5%88%86%E5%88%AB%E6%98%AF%20401%20%E5%92%8C%20403%EF%BC%8C%E9%83%BD%E8%AF%B4%E6%98%8E%E5%85%A5%E5%8F%A3%E5%AD%98%E5%9C%A8%E4%BD%86%E6%9C%89%E9%89%B4%E6%9D%83%E6%8C%A1%E7%9D%80%EF%BC%8C%E4%B8%8D%E7%AE%97%E7%9B%B4%E6%8E%A5%E6%9A%B4%E9%9C%B2%E3%80%82%E6%89%80%E4%BB%A5%E8%BF%9B%E5%88%B0%20grep%20-c%20.%20%E7%9A%84%E5%8F%AA%E6%9C%89%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%201%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E7%94%A8%20grep%20-c%20.%20%E8%80%8C%E4%B8%8D%E6%98%AF%20wc%20-l%EF%BC%9A%E4%B8%80%E6%9D%A1%E9%83%BD%E6%B2%A1%E5%91%BD%E4%B8%AD%E6%97%B6%20grep%20-c%20.%20%E7%85%A7%E6%A0%B7%E6%89%93%E5%8D%B0%200%EF%BC%8C%E8%84%9A%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E7%A9%BA%E8%BE%93%E5%85%A5%E5%87%BA%E6%84%8F%E5%A4%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三条探测记录里只有一条是 200。这段命令最后打印的数字是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' '/admin|401' '/console|200' '/actuator/env|403' &gt; p.tsv
+awk -F'|' '$2==200' p.tsv | grep -c .</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 只留下第二列正好是 200 的行，grep -c . 数送进来的非空行数；输入来自管道，所以只打印数字。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E4%BC%98%E5%85%88%E7%BA%A7%E6%9C%89%E4%B8%AA%E7%AE%80%E5%8D%95%E9%97%AE%E6%B3%95%EF%BC%9A%E8%BF%99%E4%B8%80%E5%A4%84%E8%A2%AB%E5%88%AB%E4%BA%BA%E7%A2%B0%E5%88%B0%EF%BC%8C%E4%BB%96%E8%83%BD%E5%81%9A%E5%88%B0%E4%BB%80%E4%B9%88%EF%BC%9F%E8%83%BD%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%E5%92%8C%E8%83%BD%E7%99%BB%E5%BD%95%E5%90%8E%E5%8F%B0%EF%BC%8C%E5%B1%9E%E4%BA%8E%E2%80%9C%E7%9B%B4%E6%8E%A5%E5%8A%A8%E6%89%8B%E2%80%9D%EF%BC%9B%E8%83%BD%E8%AF%BB%E9%85%8D%E7%BD%AE%E5%92%8C%E8%83%BD%E7%9C%8B%E7%89%88%E6%9C%AC%E5%8F%B7%EF%BC%8C%E5%B1%9E%E4%BA%8E%E2%80%9C%E6%8B%BF%E5%88%B0%E7%BA%BF%E7%B4%A2%E2%80%9D%E3%80%82%E7%BA%BF%E7%B4%A2%E6%98%AF%E7%94%A8%E6%9D%A5%E6%89%BE%E4%B8%8B%E4%B8%80%E4%B8%AA%E6%B4%9E%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E6%B0%B8%E8%BF%9C%E6%8E%92%E5%9C%A8%E5%8A%A8%E6%89%8B%E4%B9%8B%E5%90%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">探测发现 /console 返回 200，/admin 返回 401，/actuator/env 返回 200。先把哪一处当最高危处理？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%B0%83%E8%AF%95%E6%8E%A7%E5%88%B6%E5%8F%B0%E6%98%AF%E8%B0%83%E8%AF%95%E5%99%A8%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E9%80%9A%E5%B8%B8%E4%B8%8D%E5%B8%A6%E9%89%B4%E6%9D%83%E3%80%81%E7%9B%B4%E6%8E%A5%E6%89%A7%E8%A1%8C%E4%BB%BB%E6%84%8F%E8%AF%AD%E5%8F%A5%EF%BC%9B%E5%91%BD%E4%B8%AD%E7%9A%84%E5%90%8E%E6%9E%9C%E6%AF%94%E8%AF%BB%E5%88%B0%E9%85%8D%E7%BD%AE%E4%B8%A5%E9%87%8D%E4%B8%80%E4%B8%AA%E9%87%8F%E7%BA%A7%EF%BC%8C%E8%A6%81%E5%85%88%E5%85%B3%E6%8E%89%E3%80%82">
+        <span class="k">A</span>
+        <span>/console，因为框架的调试控制台能在服务器上执行代码，等于把执行权交出去了</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E8%BF%94%E5%9B%9E%E7%9A%84%E6%98%AF%20401%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%89%E9%89%B4%E6%9D%83%E6%8C%A1%E5%9C%A8%E5%89%8D%E9%9D%A2%E3%80%82%E8%99%BD%E7%84%B6%E4%B9%9F%E8%A6%81%E7%A1%AE%E8%AE%A4%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E6%94%B9%E6%B2%A1%E6%94%B9%EF%BC%8C%E4%BD%86%E5%AE%83%E4%B8%8D%E5%83%8F%E8%B0%83%E8%AF%95%E6%8E%A7%E5%88%B6%E5%8F%B0%E9%82%A3%E6%A0%B7%E7%8E%B0%E6%88%90%E5%8F%AF%E7%94%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>/admin，因为后台是最高权限入口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%85%8D%E7%BD%AE%E6%B3%84%E9%9C%B2%E7%A1%AE%E5%AE%9E%E4%B8%A5%E9%87%8D%EF%BC%8C%E5%8F%AF%E8%83%BD%E5%B8%A6%E5%87%BA%E5%AF%86%E9%92%A5%E5%92%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%BD%86%E5%AE%83%E7%BB%99%E7%9A%84%E6%98%AF%E4%BF%A1%E6%81%AF%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%89%A7%E8%A1%8C%E6%9D%83%EF%BC%8C%E6%8E%92%E5%9C%A8%E6%89%A7%E8%A1%8C%E6%9D%83%E4%B9%8B%E5%90%8E%E3%80%82">
+        <span class="k">C</span>
+        <span>/actuator/env，因为能读到环境变量里的配置</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%89%E5%A4%84%E9%83%BD%E8%A6%81%E6%94%B9%EF%BC%8C%E5%8F%AF%E8%B5%84%E6%BA%90%E6%9C%89%E9%99%90%E6%97%B6%E8%A6%81%E6%9C%89%E9%A1%BA%E5%BA%8F%E3%80%82%E5%85%88%E6%8C%89%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%8B%BF%E5%88%B0%E6%89%A7%E8%A1%8C%E6%9D%83%E6%88%96%E8%BF%9B%E5%90%8E%E5%8F%B0%E2%80%9D%E6%8E%92%E5%BA%8F%EF%BC%8C%E6%89%8D%E4%B8%8D%E4%BC%9A%E6%8A%8A%E6%9C%80%E6%80%A5%E7%9A%84%E7%95%99%E5%88%B0%E6%9C%80%E5%90%8E%E3%80%82">
+        <span class="k">D</span>
+        <span>三处一起改，不用分先后</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22200%22%5D" data-explain="-F'%7C'%20%E6%8A%8A%E6%AF%8F%E8%A1%8C%E6%8C%89%E7%AB%96%E7%BA%BF%E5%88%87%E6%88%90%E5%AD%97%E6%AE%B5%EF%BC%8C%242%20%E6%98%AF%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%AD%97%E6%AE%B5%E4%B9%9F%E5%B0%B1%E6%98%AF%E5%93%8D%E5%BA%94%E7%A0%81%E3%80%82awk%20%E9%87%8C%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E8%BE%83%E8%A6%81%E5%8A%A0%E5%8F%8C%E5%BC%95%E5%8F%B7%EF%BC%8C%E9%87%8C%E9%9D%A2%E5%BF%85%E9%A1%BB%E5%92%8C%E6%95%B0%E6%8D%AE%E5%AE%8C%E5%85%A8%E4%B8%80%E8%87%B4%EF%BC%8C%E5%86%99%E6%88%90%20%220200%22%20%E6%88%96%20%22200%20%22%20%E9%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%E3%80%82%E8%BF%99%E4%B8%AA%E5%86%99%E6%B3%95%E6%98%AF%E6%9C%AC%E8%AF%BE%E5%90%8E%E9%9D%A2%E6%89%80%E6%9C%89%E6%8C%89%E7%8A%B6%E6%80%81%E7%AD%9B%E9%80%89%E7%9A%84%E5%9F%BA%E7%A1%80%EF%BC%8C%E5%A5%97%E7%94%A8%E7%9A%84%E6%97%B6%E5%80%99%E5%8F%AA%E8%A6%81%E6%8D%A2%E5%88%97%E5%8F%B7%E5%92%8C%E5%8F%96%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这段命令里缺的三个字符，让 awk 只挑出响应码为 200 的那一行。</div>
+  <pre class="ex-code"><code>printf '%s\n' '/admin|401' '/console|200' &gt; p.tsv
+awk -F'|' '$2==&quot;____&quot;' p.tsv</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>比较的是第二列，也就是响应码，取值就写在上面的数据里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E9%85%8D%E7%BD%AE%E6%9C%89%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%8C%E8%80%8C%E4%B8%94%E5%BC%80%E5%8F%91%E6%9C%BA%E4%B8%8A%E5%85%A8%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%87%BA%E5%BC%82%E5%B8%B8%EF%BC%9ADEBUG%3DTrue%20%E4%BC%9A%E6%8A%8A%E5%BC%82%E5%B8%B8%E9%A1%B5%E8%BF%9E%E9%85%8D%E7%BD%AE%E4%B8%80%E8%B5%B7%E6%89%93%E7%BB%99%E8%AE%BF%E5%AE%A2%EF%BC%9B%E5%AF%86%E9%92%A5%E6%98%AF%E5%86%99%E6%AD%BB%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E4%B8%80%E6%97%A6%E4%BB%93%E5%BA%93%E8%A2%AB%E5%88%AB%E4%BA%BA%E7%9C%8B%E5%88%B0%EF%BC%8C%E6%89%80%E6%9C%89%E7%94%A8%E5%AE%83%E7%AD%BE%E5%8F%91%E7%9A%84%E4%BC%9A%E8%AF%9D%E9%83%BD%E8%83%BD%E4%BC%AA%E9%80%A0%EF%BC%9B%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%20admin123%20%E6%98%AF%E6%89%AB%E6%8F%8F%E5%99%A8%E5%8F%A3%E4%BB%A4%E8%A1%A8%E9%87%8C%E7%9A%84%E7%AC%AC%E4%B8%80%E6%9D%A1%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E4%B8%89%E6%A0%B7%E9%83%BD%E5%8F%98%E6%88%90%E2%80%9C%E9%83%A8%E7%BD%B2%E6%97%B6%E6%B3%A8%E5%85%A5%E2%80%9D%EF%BC%9A%E8%B0%83%E8%AF%95%E5%85%B3%E6%8E%89%E3%80%81%E5%AF%86%E9%92%A5%E4%BB%8E%E7%8E%AF%E5%A2%83%E5%8F%98%E9%87%8F%E8%AF%BB%E4%B8%94%E7%BC%BA%E5%A4%B1%E5%B0%B1%E6%8B%92%E7%BB%9D%E5%90%AF%E5%8A%A8%E3%80%81%E5%8F%A3%E4%BB%A4%E9%9A%8F%E6%9C%BA%E7%94%9F%E6%88%90%E5%B9%B6%E5%BC%BA%E5%88%B6%E9%A6%96%E6%94%B9%E3%80%82%E6%9C%80%E5%90%8E%E9%82%A3%E5%8F%A5%E8%AE%A1%E6%95%B0%E6%98%AF%E7%BB%99%E6%A3%80%E6%9F%A5%E8%A1%A8%E7%94%A8%E7%9A%84%EF%BC%8C%E5%AE%83%E5%BF%85%E9%A1%BB%E5%9C%A8%E6%94%B9%E5%AE%8C%E5%90%8E%E6%89%93%E5%8D%B0%200%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份配置是从开发机直接拷到线上的：调试开关开着，默认口令也写死在文件里。改好它，让这份配置能进生产。</div>
+  <pre class="ex-code"><code>cat &gt; app.cfg &lt;&lt;'EOF'
+DEBUG = True
+SECRET_KEY = dev-secret-key
+ADMIN_USER = admin
+ADMIN_PASS = admin123
+EOF
+grep -n . app.cfg</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cat &gt; app.cfg &lt;&lt;'EOF'
+# 调试开关默认关闭, 只有开发机用环境变量临时打开
+DEBUG = False
+# 密钥从环境变量读, 缺失就拒绝启动, 不写进仓库
+SECRET_KEY = 从 APP_SECRET_KEY 环境变量读取, 为空则启动失败
+# 不写初始口令, 首次登录必须修改
+ADMIN_USER = admin
+ADMIN_PASS = 由安装脚本随机生成, 首次登录强制改
+EOF
+grep -n . app.cfg
+echo &quot;检查: 还有 $(grep -c 'DEBUG = True' app.cfg) 处调试开关未关&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%201%20%E6%AC%A1" data-explain="%E4%B8%89%E7%BB%84%E9%87%8C%20admin%2Fadmin%20%E8%BF%94%E5%9B%9E%20200%EF%BC%8C%E5%85%B6%E4%BD%99%E4%B8%A4%E7%BB%84%E6%98%AF%20401%EF%BC%8C%E6%89%80%E4%BB%A5%20%24(%20)%20%E7%AE%97%E5%87%BA%E7%9A%84%E6%95%B0%E6%98%AF%201%EF%BC%8C%E6%8B%BC%E8%BF%9B%20%25s%20%E5%BE%97%E5%88%B0%E2%80%9C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%201%20%E6%AC%A1%E2%80%9D%E3%80%82%E8%BF%99%E8%A1%8C%E8%BE%93%E5%87%BA%E5%BB%BA%E8%AE%AE%E7%9B%B4%E6%8E%A5%E5%86%99%E8%BF%9B%E6%BC%94%E7%BB%83%E8%AE%B0%E5%BD%95%E7%9A%84%E6%91%98%E8%A6%81%EF%BC%9A%E5%AE%83%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AF%B4%E6%B8%85%E4%BA%86%E2%80%9C%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E5%8F%AF%E7%99%BB%E5%BD%95%E2%80%9D%E8%BF%99%E6%9D%A1%E7%BB%93%E8%AE%BA%E7%9A%84%E5%AE%9E%E6%B5%8B%E7%BB%93%E6%9E%9C%EF%BC%8C%E6%AF%94%E5%86%99%E2%80%9C%E8%AF%95%E4%BA%86%E4%B8%80%E4%B8%8B%EF%BC%8C%E5%A5%BD%E5%83%8F%E8%83%BD%E8%BF%9B%E2%80%9D%E6%9C%89%E8%AF%B4%E6%9C%8D%E5%8A%9B%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在自建靶场上试了三组默认口令，只有一组能登录。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'admin/admin|200' 'admin/password|401' 'root/root|401' &gt; login.tsv
+printf '登录成功 %s 次\n' &quot;$(awk -F'|' '$2==200' login.tsv | grep -c .)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>printf 里 %s 会被后面的 $( ) 结果替换，awk 挑第二列等于 200 的行，grep -c . 数行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22http_code%22%5D" data-explain="-w%20%E5%90%8E%E9%9D%A2%E7%9A%84%E6%A0%BC%E5%BC%8F%E4%B8%B2%E9%87%8C%EF%BC%8C%25%7Bhttp_code%7D%20%E6%98%AF%20curl%20%E5%86%85%E7%BD%AE%E7%9A%84%E5%8F%98%E9%87%8F%EF%BC%8C%E8%A1%A8%E7%A4%BA%E8%BF%99%E6%AC%A1%E5%93%8D%E5%BA%94%E7%9A%84%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%9B-o%20%2Fdev%2Fnull%20%E6%8A%8A%E5%93%8D%E5%BA%94%E4%BD%93%E4%B8%A2%E6%8E%89%EF%BC%8C-s%20%E5%85%B3%E6%8E%89%E8%BF%9B%E5%BA%A6%E6%9D%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%8F%AA%E5%89%A9%E4%B8%8B%E8%BF%99%E4%B8%AA%E4%B8%89%E4%BD%8D%E6%95%B0%E5%AD%97%E3%80%82%E8%BF%99%E6%98%AF%E6%A3%80%E6%9F%A5%E8%A1%A8%E9%87%8C%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E6%8E%A2%E6%B5%8B%E5%86%99%E6%B3%95%EF%BC%9A%E6%8B%BF%E5%88%B0%E7%A0%81%E5%B0%B1%E8%83%BD%E5%88%A4%E6%96%AD%E5%85%A5%E5%8F%A3%E6%98%AF%E6%9A%B4%E9%9C%B2%E3%80%81%E6%9C%89%E9%89%B4%E6%9D%83%E8%BF%98%E6%98%AF%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%90%8C%E6%97%B6%E4%B8%8D%E6%8A%8A%E6%95%B4%E4%B8%AA%E9%A1%B5%E9%9D%A2%E5%86%99%E8%BF%9B%E7%BB%88%E7%AB%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 curl 里取响应码的那个变量名，让命令只打印一个三位数字。</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{____}' http://127.0.0.1:8080/admin</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>名字由两段英文拼成，前面是 HTTP，后面是“码”。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>错误页与堆栈泄露：把详细报错留在服务器，只把编号交给用户</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code># 先把一次 500 的响应体存下来(仅限自己的靶场):
+#   curl -s 'http://127.0.0.1:8080/item?id=abc' &gt; err.html
+printf '%s\n' \
+  '&lt;!doctype html&gt;&lt;title&gt;500&lt;/title&gt;' \
+  'Traceback (most recent call last):' \
+  '  File &quot;/srv/app/views.py&quot;, line 42, in detail' \
+  'sqlite3.OperationalError: no such column: secret' &gt; err.html
+
+if grep -q -e 'Traceback' -e 'File &quot;' err.html; then
+  echo &quot;不合格: 错误页含堆栈, 泄露了文件路径和框架细节&quot;
+else
+  echo &quot;合格: 错误页只有一句通用提示&quot;
+fi
+echo &quot;泄露特征行数 $(grep -c -e 'Traceback' -e 'File &quot;' err.html)&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>不合格: 错误页含堆栈, 泄露了文件路径和框架细节
+泄露特征行数 2</code></div>
+  </div></div>
+  
+  <p class="prose">错误页（error page）是服务出问题时返回给浏览器的那个页面。开发模式下的错误页会把异常类型、出错文件的绝对路径、行号、甚至数据库语句和当时的变量值一起打出来，这一串东西俗称堆栈（stack trace，记录程序调用一路怎么走到出错那一行的清单）。</p>
+    <p class="prose">它到底泄露了什么，值得单独列一节：绝对路径告诉别人你的项目装在哪，配合上传或写入类的洞就能精准落点；框架名和版本告诉对方该试哪些已知问题；SQL 片段暴露表名和字段名，等于把数据库结构送出去；配置回显有时会带出密钥。单看一条都不致命，拼起来就是一份免费的地图。</p>
+    <p class="prose">生产环境的正确做法是：对外只给一句通用提示加一个错误编号，比如“服务暂时不可用，编号 4f2a1c”；真正的原因、堆栈、请求参数全部写进服务端日志，并把这个编号一起记下。这样用户拿不到你的内部结构，而你自己排查的时候只要在日志里搜编号，一点不费劲。所以错误页的设计目标不是“把错藏起来”，而是“把细节挪到只有你能看见的地方”。</p>
+    <p class="prose">检查方法：在自建靶场上主动触发错误，再抓响应体查几个特征串。触发方式有不存在的资源、类型不对的参数、超长输入。要查的特征串包括 Traceback、File 加一个双引号、at com.、SQLSTATE。同时回到代码里看 DEBUG 的默认值，以及错误处理器是不是把异常对象直接转成字符串回给了用户。</p>
+    <p class="prose">响应头里的版本号也算同一类泄露：Server: nginx/1.18.0 和 X-Powered-By: Express 会把中间件和版本直接报出来。nginx 用 server_tokens off 关掉，Apache 用 ServerSignature Off 关掉。但要清楚：只藏版本号不等于修好，堆栈照旧会把路径和框架泄露出去，这两处要一起改。</p>
+    <p class="prose">边界提醒：触发错误的动作只对你自己的服务做。对别人的站点故意制造异常请求，即使只是想让对方报个错，也属于未经授权的测试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>开发模式错误页会输出堆栈、绝对路径、行号、SQL 片段，等于一份内部结构地图</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>生产环境对外只给通用提示加错误编号，细节写服务端日志，用编号回查</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>主动触发错误并搜索 Traceback、File 加引号、SQLSTATE 等特征串，是最直接的检查办法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Server 与 X-Powered-By 会报出中间件和版本，用 server_tokens off 与 ServerSignature Off 关掉</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只藏版本号不算修好，堆栈本身还在泄露路径和框架信息，两处要一起改</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E4%B8%89%E8%A1%8C%E9%87%8C%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%B8%89%E8%A1%8C%E5%90%AB%20File%20%E5%8A%A0%E5%8F%8C%E5%BC%95%E5%8F%B7%EF%BC%8C%E7%AC%AC%E4%B8%80%E3%80%81%E4%BA%8C%E8%A1%8C%E9%83%BD%E4%B8%8D%E5%90%AB%E4%BB%BB%E4%BD%95%E7%89%B9%E5%BE%81%E4%B8%B2%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BE%93%E5%87%BA%201%E3%80%82%E7%94%A8%E4%B8%A4%E4%B8%AA%20-e%20%E6%8B%BC%E2%80%9C%E6%88%96%E2%80%9D%E5%85%B3%E7%B3%BB%E6%AF%94%E5%86%99%E6%88%90%20grep%20-cE%20'Traceback%7CFile%20%22'%20%E6%9B%B4%E5%AE%B9%E6%98%93%E8%AF%BB%EF%BC%8C%E4%B9%9F%E4%B8%8D%E7%94%A8%E6%93%8D%E5%BF%83%E7%AE%A1%E9%81%93%E7%AC%A6%E5%9C%A8%E5%9F%BA%E7%A1%80%E6%AD%A3%E5%88%99%E9%87%8C%E7%9A%84%E8%BD%AC%E4%B9%89%E9%97%AE%E9%A2%98%E3%80%82%E5%AE%9E%E9%99%85%E6%A3%80%E6%9F%A5%E6%97%B6%E5%8F%AF%E4%BB%A5%E6%8A%8A%E8%BF%99%E8%A1%8C%E6%95%B0%E5%BD%93%E4%BF%A1%E5%8F%B7%EF%BC%9A%E5%A4%A7%E4%BA%8E%200%20%E5%B0%B1%E8%AF%B4%E6%98%8E%E9%94%99%E8%AF%AF%E9%A1%B5%E6%8A%8A%E5%86%85%E9%83%A8%E7%BB%86%E8%8A%82%E5%90%90%E5%87%BA%E6%9D%A5%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令数出几行？</div>
+  <pre class="ex-code"><code>printf '%s\n' '404 页面' 'Error 500' 'File &quot;/srv/app.py&quot;' &gt; e.txt
+grep -c -e 'Traceback' -e 'File &quot;' e.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是命中行数，不是命中次数；两个 -e 是“或”的关系，同一行同时命中两个模式也只算一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%AA%E5%88%86%E5%B7%A5%EF%BC%9A%E7%BB%86%E8%8A%82%E5%B1%9E%E4%BA%8E%E6%97%A5%E5%BF%97%EF%BC%8C%E7%BC%96%E5%8F%B7%E5%B1%9E%E4%BA%8E%E7%94%A8%E6%88%B7%EF%BC%8C%E7%8A%B6%E6%80%81%E7%A0%81%E5%B1%9E%E4%BA%8E%E6%9C%BA%E5%99%A8%E3%80%82%E4%B8%89%E8%80%85%E5%90%84%E5%B0%B1%E5%90%84%E4%BD%8D%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%97%A2%E4%B8%8D%E6%B3%84%E9%9C%B2%E5%86%85%E9%83%A8%E4%BF%A1%E6%81%AF%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%AE%A9%E9%97%AE%E9%A2%98%E5%8F%98%E6%88%90%E4%B8%80%E5%9B%A2%E6%9F%A5%E4%B8%8D%E5%87%BA%E6%9D%A5%E7%9A%84%E9%9B%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">生产环境里，一次未预料的 500 应该给用户返回什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%94%A8%E6%88%B7%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%86%85%E9%83%A8%E7%BB%93%E6%9E%84%EF%BC%8C%E8%BF%90%E7%BB%B4%E6%8C%89%E7%BC%96%E5%8F%B7%E4%B8%80%E6%90%9C%E5%B0%B1%E8%83%BD%E5%AE%9A%E4%BD%8D%EF%BC%8C%E4%B8%A4%E8%BE%B9%E9%83%BD%E4%B8%8D%E5%90%83%E4%BA%8F%EF%BC%9B%E8%BF%99%E4%B9%9F%E6%98%AF%E9%94%99%E8%AF%AF%E5%A4%84%E7%90%86%E5%92%8C%E6%97%A5%E5%BF%97%E7%B3%BB%E7%BB%9F%E6%9C%80%E5%9F%BA%E6%9C%AC%E7%9A%84%E5%88%86%E5%B7%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>一句通用提示加一个错误编号，详细的堆栈和参数写进服务端日志，用编号能回查</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%E6%88%B7%E7%9C%9F%E6%AD%A3%E9%9C%80%E8%A6%81%E5%8F%8D%E9%A6%88%E7%9A%84%E6%98%AF%E7%BC%96%E5%8F%B7%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%A0%86%E6%A0%88%E3%80%82%E6%8A%8A%E5%A0%86%E6%A0%88%E7%BB%99%E5%87%BA%E5%8E%BB%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%B7%AF%E5%BE%84%E3%80%81%E6%A1%86%E6%9E%B6%E7%89%88%E6%9C%AC%E3%80%81SQL%20%E7%BB%93%E6%9E%84%E4%B8%80%E8%B5%B7%E5%85%AC%E5%BC%80%EF%BC%8C%E6%94%B6%E7%9B%8A%E8%BF%9C%E5%B0%8F%E4%BA%8E%E4%BB%A3%E4%BB%B7%E3%80%82">
+        <span class="k">B</span>
+        <span>把异常信息完整显示出来，方便用户反馈问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%A9%BA%E7%99%BD%E9%A1%B5%E8%AE%A9%E7%94%A8%E6%88%B7%E4%B8%8D%E7%9F%A5%E9%81%93%E8%AF%A5%E8%81%94%E7%B3%BB%E8%B0%81%EF%BC%8C%E4%B9%9F%E8%AE%A9%E8%BF%90%E7%BB%B4%E5%A4%B1%E5%8E%BB%E5%94%AF%E4%B8%80%E7%9A%84%E5%AE%9A%E4%BD%8D%E7%BA%BF%E7%B4%A2%EF%BC%9B%E7%BC%96%E5%8F%B7%E7%9A%84%E4%BD%9C%E7%94%A8%E6%AD%A3%E6%98%AF%E5%9C%A8%E4%B8%8D%E6%B3%84%E9%9C%B2%E7%BB%86%E8%8A%82%E7%9A%84%E5%89%8D%E6%8F%90%E4%B8%8B%E4%BF%9D%E4%BD%8F%E5%8F%AF%E6%8E%92%E6%9F%A5%E6%80%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>返回一个空白的 500 页面，什么都不写</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%20200%20%E6%8E%A9%E7%9B%96%E5%A4%B1%E8%B4%A5%E4%BC%9A%E9%AA%97%E8%BF%87%E7%9B%91%E6%8E%A7%E5%92%8C%E9%87%8D%E8%AF%95%E9%80%BB%E8%BE%91%EF%BC%8C%E9%97%AE%E9%A2%98%E4%BC%9A%E4%B8%80%E7%9B%B4%E5%AD%98%E5%9C%A8%E5%8D%B4%E6%B0%B8%E8%BF%9C%E4%B8%8D%E6%8A%A5%E8%AD%A6%EF%BC%9B%E7%8A%B6%E6%80%81%E7%A0%81%E8%A6%81%E8%AF%B4%E7%9C%9F%E8%AF%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>返回 200 状态码加一句“请稍后重试”，把错误藏起来</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Traceback%22%5D" data-explain="%E5%A1%AB%E4%B8%8A%E4%B9%8B%E5%90%8E%E8%BE%93%E5%87%BA%201%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%96%87%E4%BB%B6%E9%87%8C%E6%9C%89%E4%B8%80%E8%A1%8C%E5%90%AB%E5%A0%86%E6%A0%88%E3%80%82%E7%94%A8%E5%8D%95%E4%B8%AA%E7%89%B9%E5%BE%81%E8%AF%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E6%95%B4%E5%8F%A5%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E4%B8%8D%E5%90%8C%E6%A1%86%E6%9E%B6%E7%9A%84%E6%95%B4%E5%8F%A5%E5%86%99%E6%B3%95%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E7%89%B9%E5%BE%81%E8%AF%8D%E6%89%8D%E6%98%AF%E7%A8%B3%E5%AE%9A%E7%9A%84%E5%88%A4%E5%88%AB%E4%BE%9D%E6%8D%AE%E3%80%82%E6%A3%80%E6%9F%A5%E8%A1%A8%E9%87%8C%E5%8F%AF%E4%BB%A5%E4%B8%80%E6%AC%A1%E6%8C%82%E5%87%A0%E4%B8%AA%E7%89%B9%E5%BE%81%E8%AF%8D%EF%BC%8C%E4%BB%BB%E4%B8%80%E5%91%BD%E4%B8%AD%E5%B0%B1%E5%88%A4%E4%B8%8D%E5%90%88%E6%A0%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 grep 里的模式，让命令数出含堆栈的行。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'ok' 'Traceback (most recent call last):' &gt; e.txt
+grep -c '____' e.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Python 报错的第一行就是这个单词，8 个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%20ValueError%20%E7%9A%84%E5%8E%9F%E6%96%87%EF%BC%88%E8%BF%99%E9%87%8C%E6%98%AF%20invalid%20literal%20for%20int()%20with%20base%2010%3A%20'abc'%EF%BC%89%E7%9B%B4%E6%8E%A5%E4%BA%A4%E7%BB%99%E7%94%A8%E6%88%B7%EF%BC%8C%E7%9C%9F%E8%B7%91%E5%9C%A8%E6%95%B0%E6%8D%AE%E5%BA%93%E6%88%96%E6%96%87%E4%BB%B6%E6%93%8D%E4%BD%9C%E4%B8%8A%E6%97%B6%EF%BC%8C%E5%8E%9F%E6%96%87%E4%BC%9A%E5%B8%A6%E5%87%BA%E8%A1%A8%E5%90%8D%E3%80%81%E5%AD%97%E6%AE%B5%E5%90%8D%E5%92%8C%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E3%80%82%E6%94%B9%E6%B3%95%E4%B8%A4%E6%AD%A5%EF%BC%9A%E5%85%88%E7%94%A8%20uuid%20%E7%94%9F%E6%88%90%E4%B8%80%E4%B8%AA%E7%9F%AD%E7%BC%96%E5%8F%B7%EF%BC%8C%E6%8A%8A%E5%BC%82%E5%B8%B8%E5%AE%8C%E6%95%B4%E5%86%99%E8%BF%9B%E6%97%A5%E5%BF%97%E5%B9%B6%E5%B8%A6%E4%B8%8A%E7%BC%96%E5%8F%B7%EF%BC%8C%E5%9B%9E%E7%BB%99%E7%94%A8%E6%88%B7%E7%9A%84%E5%8F%AA%E6%9C%89%E7%BC%96%E5%8F%B7%E5%92%8C%E4%B8%80%E5%8F%A5%E9%80%9A%E7%94%A8%E6%8F%90%E7%A4%BA%E3%80%82%E6%B3%A8%E6%84%8F%20logging.exception%20%E5%8F%AA%E8%83%BD%E5%9C%A8%20except%20%E5%9D%97%E9%87%8C%E7%94%A8%EF%BC%8C%E5%AE%83%E4%BC%9A%E8%87%AA%E5%8A%A8%E6%8A%8A%E5%A0%86%E6%A0%88%E4%B8%80%E8%B5%B7%E8%AE%B0%E4%B8%8B%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BD%A0%E5%8E%BB%E6%8B%BC%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个错误处理器把异常原文直接回给了用户。改好它：对外只给通用提示加编号，细节写进日志。</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+try:
+    int(&quot;abc&quot;)
+except ValueError as e:
+    print(&quot;HTTP 500 &quot; + str(e))
+PY</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import logging, uuid
+
+logging.basicConfig(filename=&quot;app.log&quot;, level=logging.ERROR)
+
+try:
+    int(&quot;abc&quot;)
+except ValueError:
+    err_id = uuid.uuid4().hex[:8]
+    logging.exception(&quot;err_id=%s&quot;, err_id)
+    print(&quot;HTTP 500 服务暂时不可用，错误编号 %s&quot; % err_id)
+PY</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E4%B8%AA%E4%BF%AE%E5%A4%8D%E6%98%AF%E5%90%A6%E5%AE%8C%E6%95%B4%EF%BC%8C%E5%8F%AF%E4%BB%A5%E9%97%AE%E4%B8%80%E5%8F%A5%EF%BC%9A%E8%BF%98%E6%9C%89%E5%88%AB%E7%9A%84%E8%B7%AF%E5%BE%84%E8%83%BD%E6%8B%BF%E5%88%B0%E5%90%8C%E6%A0%B7%E7%9A%84%E4%BF%A1%E6%81%AF%E5%90%97%EF%BC%9F%E7%89%88%E6%9C%AC%E5%8F%B7%E8%B5%B0%E5%93%8D%E5%BA%94%E5%A4%B4%EF%BC%8C%E5%A0%86%E6%A0%88%E8%B5%B0%E9%94%99%E8%AF%AF%E9%A1%B5%EF%BC%8C%E4%B8%A4%E6%9D%A1%E8%B7%AF%E4%BA%92%E4%B8%8D%E7%9B%B8%E5%B9%B2%EF%BC%8C%E5%BE%97%E5%90%84%E5%A0%B5%E5%90%84%E7%9A%84%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E4%BF%AE%E4%BA%86%E8%A1%A8%E9%9D%A2%E9%82%A3%E4%B8%80%E5%A4%84%E5%B0%B1%E5%AE%A3%E5%B8%83%E5%AE%8C%E6%88%90%E2%80%9D%E7%9A%84%E6%80%9D%E7%BB%B4%EF%BC%8C%E6%98%AF%E5%AE%89%E5%85%A8%E9%85%8D%E7%BD%AE%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%81%87%E5%AE%8C%E5%B7%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人说“我把 Server 头里的版本号藏掉了，错误页泄露这条就算修完了”。这个说法哪里不对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%89%88%E6%9C%AC%E5%8F%B7%E5%8F%AA%E6%98%AF%E6%B3%84%E9%9C%B2%E9%9D%A2%E9%87%8C%E5%BE%88%E6%B5%85%E7%9A%84%E4%B8%80%E5%B1%82%EF%BC%9B%E5%A0%86%E6%A0%88%E7%BB%99%E5%87%BA%E7%9A%84%E4%BF%A1%E6%81%AF%E6%9B%B4%E5%85%B7%E4%BD%93%E3%80%81%E6%9B%B4%E5%8F%AF%E6%93%8D%E4%BD%9C%EF%BC%8C%E4%B8%8D%E5%85%B3%E8%B0%83%E8%AF%95%E5%BC%80%E5%85%B3%E5%B0%B1%E6%B2%A1%E6%9C%89%E7%9C%9F%E6%AD%A3%E4%BF%AE%E6%8E%89%E3%80%82">
+        <span class="k">A</span>
+        <span>藏版本号只挡住响应头这一处，堆栈本身还在泄露绝对路径、框架名和 SQL 片段，两件事要分别改</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A0%86%E6%A0%88%E9%87%8C%E7%9A%84%E8%B7%AF%E5%BE%84%E5%92%8C%E6%96%87%E4%BB%B6%E5%90%8D%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%87%AA%E5%B7%B1%E5%90%90%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E7%8C%9C%EF%BC%9B%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E6%AF%94%E7%89%88%E6%9C%AC%E5%8F%B7%E6%9B%B4%E5%8D%B1%E9%99%A9%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>藏版本号确实就够，因为其他信息别人猜不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9A%90%E8%97%8F%E7%89%88%E6%9C%AC%E5%8F%B7%E4%B8%8D%E5%BD%B1%E5%93%8D%E4%BD%A0%E8%87%AA%E5%B7%B1%E6%8E%92%E6%9F%A5%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%A5%E5%BF%97%E5%92%8C%E6%9C%AC%E6%9C%BA%E5%91%BD%E4%BB%A4%E9%9A%8F%E6%97%B6%E8%83%BD%E7%9C%8B%E5%88%B0%E7%89%88%E6%9C%AC%EF%BC%9B%E5%AF%B9%E5%A4%96%E6%8A%A5%E7%89%88%E6%9C%AC%E5%8F%AA%E6%98%AF%E7%99%BD%E9%80%81%E7%BA%BF%E7%B4%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>版本号本来就不该藏，藏了没法排查问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9C%8B%E5%88%B0%E7%9A%84%E4%BA%BA%E4%B8%8D%E5%A4%9A%EF%BC%8C%E4%BD%86%E8%83%BD%E7%94%A8%E9%94%99%E8%AF%AF%E9%A1%B5%E8%A7%A6%E5%8F%91%E7%9A%84%E4%BA%BA%E6%81%B0%E6%81%B0%E6%98%AF%E4%BC%9A%E5%88%A9%E7%94%A8%E5%AE%83%E7%9A%84%E4%BA%BA%EF%BC%9B%E5%8F%AA%E5%AF%B9%E8%AE%BF%E5%AE%A2%E9%87%8F%E5%81%9A%E5%88%A4%E6%96%AD%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%94%A8%E6%B5%81%E9%87%8F%E5%A4%A7%E5%B0%8F%E8%AF%84%E4%BC%B0%E9%A3%8E%E9%99%A9%E3%80%82">
+        <span class="k">D</span>
+        <span>两件事都无所谓，因为错误页用户很少看到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E4%B8%A4%E8%A1%8C%E9%83%BD%E4%BB%A5%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%A4%B4%E5%90%8D%E5%BC%80%E5%A4%B4%E5%B9%B6%E7%B4%A7%E8%B7%9F%E5%86%92%E5%8F%B7%EF%BC%8C%E6%89%80%E4%BB%A5%E9%83%BD%E5%91%BD%E4%B8%AD%EF%BC%8C%E8%BE%93%E5%87%BA%202%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%20%5E%20%E5%BE%88%E5%85%B3%E9%94%AE%EF%BC%9A%E4%B8%8D%E5%8A%A0%E8%A1%8C%E9%A6%96%E9%94%9A%E7%82%B9%EF%BC%8C%E9%A1%B5%E9%9D%A2%E6%AD%A3%E6%96%87%E9%87%8C%E6%8F%90%E5%88%B0%20Server%20%E7%9A%84%E6%99%AE%E9%80%9A%E6%96%87%E5%AD%97%E4%B9%9F%E4%BC%9A%E8%A2%AB%E7%AE%97%E8%BF%9B%E6%9D%A5%EF%BC%8C%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%E5%B0%B1%E4%BC%9A%E8%AF%AF%E6%8A%A5%E2%80%9C%E7%89%88%E6%9C%AC%E5%A4%B4%E8%BF%98%E5%9C%A8%E2%80%9D%E3%80%82%E5%93%8D%E5%BA%94%E5%A4%B4%E6%A3%80%E6%9F%A5%E7%9A%84%E5%8F%AF%E9%9D%A0%E5%86%99%E6%B3%95%E6%B0%B8%E8%BF%9C%E6%98%AF%E2%80%9C%E8%A1%8C%E9%A6%96%E5%8A%A0%E5%A4%B4%E5%90%8D%E5%8A%A0%E5%86%92%E5%8F%B7%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令打印的数字是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Server: nginx/1.18.0' 'X-Powered-By: Express' &gt; h.txt
+grep -c -E '^(Server|X-Powered-By):' h.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-E 打开扩展正则，圆括号里用竖线表示“或”，^ 表示行首。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>目录遍历：输入里的一句 ../ 为什么能读到隔壁目录的文件</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>mkdir -p /tmp/b14/files &amp;&amp; cd /tmp/b14/files || exit 1
+printf 'report\n' &gt; report.txt
+
+# 四个请求: 一个正常, 三个越界
+for req in report.txt ../secret.txt /etc/passwd notes/../../secret.txt; do
+  printf '%s\n' &quot;$req&quot; | python3 -c '
+import os, sys
+base = os.path.realpath(&quot;/tmp/b14/files&quot;)
+name = sys.stdin.readline().strip()
+target = os.path.realpath(os.path.join(base, name))
+if os.path.commonpath([base, target]) == base:
+    print(&quot;允许 &quot; + name)
+else:
+    print(&quot;拒绝 &quot; + name)
+'
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>允许 report.txt
+拒绝 ../secret.txt
+拒绝 /etc/passwd
+拒绝 notes/../../secret.txt</code></div>
+  </div></div>
+  
+  <p class="prose">目录遍历（path traversal，也叫路径穿越）指把用户输入拼进文件路径，而输入里带 ../ 就能退到预期目录之外，读到别的文件。人话版本：你本来只该从自己抽屉里取东西，但输入里写了“往上两层再往右”，结果取到了隔壁房间的文件。</p>
+    <p class="prose">典型写法是 open(os.path.join(&quot;/srv/files&quot;, name))，看起来像是被限制在 /srv/files 里，其实不是。Python 的 os.path.join 有个坑：第二段如果以 / 开头，它会认为你要一个绝对路径，直接把前面的基目录整个丢掉。join(&quot;/srv/files&quot;, &quot;/etc/passwd&quot;) 的结果就是 /etc/passwd。也就是说，拼接本身不提供任何保护，它只是把两段字符串连起来。</p>
+    <p class="prose">正确防御是三件事叠加。先归一化：把 ../ 和符号链接都展开成真实路径，Python 里是 os.path.realpath。再判断结果是否仍在基目录内：os.path.commonpath([base, target]) == base。最后能白名单就白名单：只允许已知的那几个文件名，连猜的机会都不给。</p>
+    <p class="prose">为什么不能只用字符串前缀判断？因为 /srv/files_secret 是以 /srv/files 开头的，但它明明在目录外。用 target.startswith(base) 会把这种请求放过去；要写也必须写成 startswith(base + os.sep)，把分隔符一起比进去。而 commonpath 是按路径分段比较的，天然没有这个歧义，所以更推荐。</p>
+    <p class="prose">目录列表（directory listing，nginx 里叫 autoindex）是另一条相关的泄露：服务器把某个目录下的文件名全列在页面上，备份文件、配置文件、甚至 .git 目录都可能被看见。nginx 用 autoindex off，Apache 用 Options -Indexes 关掉；而 python3 -m http.server 是默认开着的，它只适合临时传文件，别拿去当生产服务。</p>
+    <p class="prose">检查方法：在自建靶场上对文件下载参数请求 ../ 序列，看能不能读到预期外的文件。有个细节容易踩：curl 默认会先把路径里的 /../ 归一化再发出去，所以原样发送要加 --path-as-is，否则你以为在测遍历，实际发出去的是一个规规矩矩的路径。</p>
+    <p class="prose">边界提醒：路径遍历的探测只在你自己的实验环境里做，或者在你明确获得书面授权的靶场上做。对别人的站点拼接 ../ 去试着读文件，哪怕返回的是 404，也已经构成了未经允许的访问尝试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>目录遍历是把用户输入拼进文件路径，../ 让请求退到预期目录之外</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>os.path.join 遇到以 / 开头的第二段会丢掉基目录，拼接本身不提供保护</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>防御三步：realpath 归一化、commonpath 判断仍在基目录内、能白名单就白名单</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>字符串前缀判断会放过 /srv/files_secret 这类目录，要连分隔符一起比或用 commonpath</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>目录列表 autoindex 会泄露文件名和目录结构，用 autoindex off 与 Options -Indexes 关掉</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>curl 默认会归一化路径，测试原样请求要加 --path-as-is</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%2Fetc%2Fpasswd" data-explain="%E8%BE%93%E5%87%BA%20%2Fetc%2Fpasswd%EF%BC%8C%E5%9F%BA%E7%9B%AE%E5%BD%95%20%2Fsrv%2Ffiles%20%E5%AE%8C%E5%85%A8%E6%B6%88%E5%A4%B1%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E7%9B%AE%E5%BD%95%E9%81%8D%E5%8E%86%E9%87%8C%E9%82%A3%E6%9D%A1%E2%80%9C%E4%B8%8D%E9%9C%80%E8%A6%81%20..%2F%20%E4%B9%9F%E8%83%BD%E8%B6%8A%E7%95%8C%E2%80%9D%E7%9A%84%E8%B7%AF%EF%BC%9A%E5%8F%AA%E8%A6%81%E8%BE%93%E5%85%A5%E4%BB%A5%20%2F%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%8B%BC%E6%8E%A5%E5%B0%B1%E7%AD%89%E4%BA%8E%E8%AE%A9%E4%BD%8D%E3%80%82%E6%89%80%E4%BB%A5%E5%88%A4%E8%B6%8A%E7%95%8C%E4%B8%8D%E8%83%BD%E5%8F%AA%E7%9C%8B%E8%BE%93%E5%85%A5%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20..%2F%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%AF%B9%E6%8B%BC%E6%8E%A5%E7%BB%93%E6%9E%9C%E5%81%9A%E5%BD%92%E4%B8%80%E5%8C%96%E5%86%8D%E6%AF%94%E8%BE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码打印什么？</div>
+  <pre class="ex-code"><code>python3 -c &quot;import os; print(os.path.join('/srv/files', '/etc/passwd'))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>join 看到第二段以斜杠开头时，会认为你要的是绝对路径，前面的基目录被丢掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E5%B1%82%E4%B8%80%E8%B5%B7%E7%94%A8%E6%89%8D%E7%A8%B3%EF%BC%9A%E5%BD%92%E4%B8%80%E5%8C%96%E8%A7%A3%E5%86%B3%E2%80%9C%E8%B7%AF%E5%BE%84%E5%86%99%E6%B3%95%E8%8A%B1%E2%80%9D%EF%BC%8Ccommonpath%20%E8%A7%A3%E5%86%B3%E2%80%9C%E6%AF%94%E8%BE%83%E6%96%B9%E5%BC%8F%E9%94%99%E2%80%9D%EF%BC%8C%E7%99%BD%E5%90%8D%E5%8D%95%E8%A7%A3%E5%86%B3%E2%80%9C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%AF%A5%E5%87%BA%E7%8E%B0%E8%BF%99%E7%A7%8D%E8%BE%93%E5%85%A5%E2%80%9D%E3%80%82%E5%8F%AA%E5%89%A9%E4%B8%80%E5%B1%82%E6%97%B6%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E5%A4%84%E6%BC%8F%E5%86%99%E9%83%BD%E4%BC%9A%E9%87%8D%E6%96%B0%E6%89%93%E5%BC%80%E7%BC%BA%E5%8F%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要防住目录遍历，下面哪种做法最靠得住？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%BD%92%E4%B8%80%E5%8C%96%E6%8A%8A%20..%2F%20%E5%92%8C%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%E9%83%BD%E6%91%8A%E5%B9%B3%EF%BC%8Ccommonpath%20%E6%8C%89%E8%B7%AF%E5%BE%84%E5%88%86%E6%AE%B5%E6%AF%94%E8%BE%83%EF%BC%8C%E7%99%BD%E5%90%8D%E5%8D%95%E5%88%99%E8%AE%A9%E9%9D%9E%E6%B3%95%E5%90%8D%E5%AD%97%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E6%9C%BA%E4%BC%9A%E8%A2%AB%E6%8B%BC%E8%BF%9B%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>把输入拼进来之后先 realpath 归一化，再用 commonpath 判断结果是否仍在基目录内，能白名单就白名单</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%91%E5%90%8D%E5%8D%95%E6%8C%A1%E4%B8%8D%E4%BD%8F%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%20%2Fetc%2Fpasswd%EF%BC%88%E5%AE%83%E9%87%8C%E9%9D%A2%E6%B2%A1%E6%9C%89%20..%2F%EF%BC%89%EF%BC%8C%E4%B9%9F%E6%8C%A1%E4%B8%8D%E4%BD%8F%E6%8D%A2%E7%BC%96%E7%A0%81%E5%92%8C%E5%A4%9A%E6%AC%A1%E7%BC%96%E7%A0%81%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E6%BC%8F%E4%B8%80%E4%B8%AA%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%8C%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>检查输入里有没有 ../ 和 ..\，有就拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%2Fsrv%2Ffiles_secret%20%E4%BB%A5%20%2Fsrv%2Ffiles%20%E5%BC%80%E5%A4%B4%E5%8D%B4%E5%9C%A8%E7%9B%AE%E5%BD%95%E5%A4%96%EF%BC%8C%E5%89%8D%E7%BC%80%E5%88%A4%E6%96%AD%E5%8F%AA%E6%AF%94%E5%AD%97%E7%AC%A6%E4%B8%8D%E6%AF%94%E8%B7%AF%E5%BE%84%E5%88%86%E6%AE%B5%EF%BC%8C%E4%BC%9A%E6%94%BE%E8%BF%87%E7%9C%9F%E5%AE%9E%E5%AD%98%E5%9C%A8%E7%9A%84%E8%B6%8A%E7%95%8C%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">用 target.startswith(base) 判断前缀</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%97%8F%E6%8A%A5%E9%94%99%E5%8F%AA%E6%98%AF%E4%B8%8D%E7%BB%99%E6%8F%90%E7%A4%BA%EF%BC%8C%E6%96%87%E4%BB%B6%E8%AF%A5%E8%A2%AB%E8%AF%BB%E8%B5%B0%E8%BF%98%E6%98%AF%E8%A2%AB%E8%AF%BB%E8%B5%B0%EF%BC%9B%E8%BF%99%E5%B1%9E%E4%BA%8E%E6%8E%A9%E7%9B%96%E7%97%87%E7%8A%B6%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BF%AE%E5%A4%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>把错误信息藏起来，别人就不知道遍历成功了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22commonpath%22%5D" data-explain="%E5%A1%AB%20commonpath%20%E5%90%8E%E5%85%88%E6%89%93%E5%8D%B0%E5%BD%92%E4%B8%80%E5%8C%96%E7%BB%93%E6%9E%9C%20%2Fetc%2Fpasswd%EF%BC%8C%E5%86%8D%E6%89%93%E5%8D%B0%E2%80%9C%E8%B6%8A%E7%95%8C%E2%80%9D%E3%80%82%E6%B3%A8%E6%84%8F%20os.path%20%E5%89%8D%E9%9D%A2%E5%B7%B2%E7%BB%8F%E5%86%99%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E7%A9%BA%E9%87%8C%E5%8F%AA%E5%A1%AB%E5%87%BD%E6%95%B0%E5%90%8D%E3%80%82commonpath%20%E5%92%8C%20commonprefix%20%E7%9A%84%E5%8C%BA%E5%88%AB%E6%AD%A3%E5%9C%A8%E8%BF%99%E9%87%8C%EF%BC%9A%E5%90%8E%E8%80%85%E6%8C%89%E5%AD%97%E7%AC%A6%E6%AF%94%EF%BC%8C%E6%8A%8A%20%2Fsrv%2Ffiles%20%E5%92%8C%20%2Fsrv%2Ffiles_secret%20%E5%BD%93%E6%88%90%E6%9C%89%E5%85%AC%E5%85%B1%E5%89%8D%E7%BC%80%EF%BC%9B%E5%89%8D%E8%80%85%E6%8C%89%E7%9B%AE%E5%BD%95%E5%88%86%E6%AE%B5%E6%AF%94%EF%BC%8C%E8%AE%A4%E5%BE%97%E5%87%BA%E5%AE%83%E4%BB%AC%E6%98%AF%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%9A%84%E7%9B%AE%E5%BD%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全判断越界用的函数名，让这段代码打印“越界”。</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import os
+base = os.path.realpath(&quot;/srv/files&quot;)
+target = os.path.realpath(os.path.join(base, &quot;../../etc/passwd&quot;))
+print(target)
+print(&quot;越界&quot; if os.path.____([base, target]) != base else &quot;范围内&quot;)
+PY</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>10 个字母，返回两个路径共同的目录前缀，按路径分段算而不是按字符算。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="..%2Ffiles_secret%2Fx.txt%20%E5%BD%92%E4%B8%80%E5%8C%96%E4%B9%8B%E5%90%8E%E6%98%AF%20%2Fsrv%2Ffiles_secret%2Fx.txt%EF%BC%8C%E5%AE%83%E7%A1%AE%E5%AE%9E%E4%BB%A5%20%2Fsrv%2Ffiles%20%E8%BF%99%E4%B8%B2%E5%AD%97%E7%AC%A6%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%94%BE%E8%A1%8C%E4%BA%86%EF%BC%8C%E8%80%8C%E9%82%A3%E4%B8%AA%E7%9B%AE%E5%BD%95%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%9C%A8%E5%85%81%E8%AE%B8%E8%8C%83%E5%9B%B4%E5%86%85%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E6%AF%94%E8%BE%83%E6%8D%A2%E6%88%90%20commonpath%20%E6%8C%89%E5%88%86%E6%AE%B5%E5%88%A4%E7%AD%89%EF%BC%9B%E5%A6%82%E6%9E%9C%E4%B8%80%E5%AE%9A%E8%A6%81%E7%94%A8%E5%89%8D%E7%BC%80%EF%BC%8C%E4%B9%9F%E5%BF%85%E9%A1%BB%E5%86%99%20startswith(base%20%2B%20os.sep)%EF%BC%8C%E6%8A%8A%E6%96%9C%E6%9D%A0%E4%B8%80%E8%B5%B7%E6%AF%94%E8%BF%9B%E5%8E%BB%E3%80%82base%20%E6%9C%AC%E8%BA%AB%E4%B9%9F%E8%A6%81%E5%85%88%20realpath%EF%BC%8C%E5%90%A6%E5%88%99%E5%9F%BA%E7%9B%AE%E5%BD%95%E9%87%8C%E5%B8%A6%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%E6%97%B6%E5%90%8C%E6%A0%B7%E4%BC%9A%E7%AE%97%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码用字符串前缀判断越界，把目录外的文件放进来了。改好它。</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import os
+base = &quot;/srv/files&quot;
+for name in [&quot;report.txt&quot;, &quot;../files_secret/x.txt&quot;]:
+    target = os.path.realpath(os.path.join(base, name))
+    if target.startswith(base):
+        print(&quot;允许读取&quot;, target)
+    else:
+        print(&quot;拒绝&quot;, name)
+PY</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import os
+base = os.path.realpath(&quot;/srv/files&quot;)
+for name in [&quot;report.txt&quot;, &quot;../files_secret/x.txt&quot;]:
+    target = os.path.realpath(os.path.join(base, name))
+    if os.path.commonpath([base, target]) != base:
+        print(&quot;拒绝&quot;, name)
+        continue
+    print(&quot;允许读取&quot;, target)
+PY</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--path-as-is%22%2C%22path-as-is%22%5D" data-explain="%E5%8A%A0%E4%B8%8A%20--path-as-is%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%AF%B7%E6%B1%82%E8%A1%8C%E9%87%8C%E5%B8%A6%E7%9A%84%E6%89%8D%E6%98%AF%E5%8E%9F%E5%A7%8B%E7%9A%84%20%2Ffiles%2F..%2F..%2Fetc%2Fpasswd%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%81%9A%E9%81%8D%E5%8E%86%E5%88%A4%E6%96%AD%E6%97%B6%E6%89%8D%E6%9C%89%E4%B8%9C%E8%A5%BF%E5%8F%AF%E5%88%A4%E3%80%82%E4%B8%8D%E5%8A%A0%E8%BF%99%E4%B8%AA%E9%80%89%E9%A1%B9%E6%9C%80%E5%AE%B9%E6%98%93%E9%80%A0%E6%88%90%E8%AF%AF%E5%88%A4%EF%BC%9A%E4%BD%A0%E4%BB%A5%E4%B8%BA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8B%A6%E4%BD%8F%E4%BA%86%E9%81%8D%E5%8E%86%EF%BC%8C%E5%85%B6%E5%AE%9E%E6%98%AF%20curl%20%E8%87%AA%E5%B7%B1%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%B0%B1%E6%8A%8A%20..%2F%20%E6%B6%88%E5%8C%96%E6%8E%89%E4%BA%86%E3%80%82%E8%A6%81%E9%AA%8C%E8%AF%81%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E6%8A%93%E4%B8%80%E4%B8%8B%E5%93%8D%E5%BA%94%E6%88%96%E8%80%85%E7%94%A8%20-v%20%E7%9C%8B%E8%AF%B7%E6%B1%82%E8%A1%8C%E3%80%82%20%E6%9C%AC%E6%9C%BA%208080%20%E7%AB%AF%E5%8F%A3%E6%B2%A1%E6%9C%89%E6%9C%8D%E5%8A%A1%E5%9C%A8%E7%9B%91%E5%90%AC%E6%97%B6%EF%BC%8C%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%BC%9A%E8%BF%9E%E6%8E%A5%E5%A4%B1%E8%B4%A5%E3%80%81%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E8%BE%93%E5%87%BA%EF%BC%8C%E8%BF%99%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%9A%84%E2%80%94%E2%80%94%E5%AE%83%E8%A6%81%E7%A1%AE%E8%AE%A4%E7%9A%84%E6%98%AF%E9%80%89%E9%A1%B9%E5%86%99%E6%B3%95%EF%BC%8C%E7%AD%89%E9%9D%B6%E5%9C%BA%E8%B5%B7%E6%9D%A5%E5%86%8D%E8%B7%91%E4%B8%80%E6%AC%A1%E6%89%8D%E7%AE%97%E7%9C%9F%E6%AD%A3%E6%B5%8B%E5%88%B0%E9%81%8D%E5%8E%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 curl 的选项，让它把路径原样发出去，不对 ../ 做归一化。</div>
+  <pre class="ex-code"><code># 不加这个选项, curl 会先把 /files/../../etc/passwd 归一化成 /etc/passwd 再发出去
+curl -s ____ 'http://127.0.0.1:8080/files/../../etc/passwd'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个连字符选项，直译是“路径保持原样”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E4%B8%A4%E6%9D%A1%E5%88%86%E6%B8%85%EF%BC%9A%E7%9B%AE%E5%BD%95%E5%88%97%E8%A1%A8%E6%98%AF%E2%80%9C%E5%90%8C%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%E5%90%8D%E5%AD%97%E8%A2%AB%E5%85%AC%E5%BC%80%E2%80%9D%EF%BC%8C%E7%9B%AE%E5%BD%95%E9%81%8D%E5%8E%86%E6%98%AF%E2%80%9C%E8%B7%A8%E8%B6%8A%E7%9B%AE%E5%BD%95%E8%BE%B9%E7%95%8C%E2%80%9D%E3%80%82%E5%89%8D%E8%80%85%E9%9D%A0%E5%85%B3%20autoindex%EF%BC%88nginx%20%E7%9A%84%20autoindex%20off%E3%80%81Apache%20%E7%9A%84%20Options%20-Indexes%EF%BC%89%EF%BC%8C%E5%90%8E%E8%80%85%E9%9D%A0%E4%BB%A3%E7%A0%81%E9%87%8C%E7%9A%84%E5%BD%92%E4%B8%80%E5%8C%96%E5%8A%A0%E8%BE%B9%E7%95%8C%E5%88%A4%E6%96%AD%EF%BC%8C%E4%B8%A4%E8%80%85%E8%A6%81%E5%88%86%E5%88%AB%E5%A4%84%E7%90%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">靶场的根目录返回了一个文件列表页，把这当成什么问题处理？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%88%97%E8%A1%A8%E6%8A%8A%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E3%80%81%E9%85%8D%E7%BD%AE%E3%80%81.git%20%E7%9B%AE%E5%BD%95%E7%9A%84%E5%90%8D%E5%AD%97%E7%9B%B4%E6%8E%A5%E6%91%86%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%8D%AE%E6%AD%A4%E5%8E%BB%E5%8F%96%E5%85%B7%E4%BD%93%E6%96%87%E4%BB%B6%EF%BC%9B%E5%85%B3%E6%8E%89%20autoindex%20%E6%88%90%E6%9C%AC%E6%9E%81%E4%BD%8E%E3%80%82">
+        <span class="k">A</span>
+        <span>目录列表泄露问题，说明 autoindex 开着，要关掉，因为文件名本身就是线索</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%97%E7%9B%AE%E5%BD%95%E5%8F%AA%E7%BB%99%E5%87%BA%E5%90%8C%E4%B8%80%E7%9B%AE%E5%BD%95%E4%B8%8B%E7%9A%84%E5%90%8D%E5%AD%97%EF%BC%8C%E4%B8%8D%E8%B7%A8%E8%B6%8A%E7%9B%AE%E5%BD%95%E8%BE%B9%E7%95%8C%EF%BC%9B%E5%AE%83%E5%92%8C%E9%81%8D%E5%8E%86%E6%98%AF%E4%B8%A4%E6%9D%A1%E4%B8%8D%E5%90%8C%E7%9A%84%E8%B7%AF%EF%BC%8C%E5%8F%AA%E6%98%AF%E7%BB%8F%E5%B8%B8%E4%B8%80%E8%B5%B7%E5%87%BA%E7%8E%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>目录遍历问题，因为能列出目录就等于能读任意文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%B9%E4%B8%B4%E6%97%B6%E4%BC%A0%E6%96%87%E4%BB%B6%E5%BE%88%E6%9C%89%E7%94%A8%EF%BC%8C%E4%BD%86%E5%AF%B9%E7%BA%BF%E4%B8%8A%E4%B8%9A%E5%8A%A1%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%BF%85%E8%A6%81%EF%BC%9B%E6%8A%8A%E4%B8%8D%E5%BF%85%E8%A6%81%E7%9A%84%E4%BF%A1%E6%81%AF%E6%91%86%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%B0%B1%E6%98%AF%E7%99%BD%E9%80%81%E7%BA%BF%E7%B4%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>不算问题，目录列表是服务器的正常功能</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8D%A2%E4%B8%AA%E9%A6%96%E9%A1%B5%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%AD%90%E7%9B%AE%E5%BD%95%E7%9A%84%20autoindex%EF%BC%8C%E9%97%AE%E9%A2%98%E4%BC%9A%E5%8E%9F%E6%A0%B7%E7%95%99%E5%9C%A8%E5%90%84%E4%B8%AA%E5%AD%90%E7%9B%AE%E5%BD%95%E4%B8%8A%EF%BC%8C%E5%BE%97%E4%BB%8E%E6%9C%8D%E5%8A%A1%E9%85%8D%E7%BD%AE%E5%B1%82%E9%9D%A2%E7%BB%9F%E4%B8%80%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>改了根目录的首页就行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>安全响应头：六行配置挡掉一整类浏览器层面的攻击</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># headers.txt 由 curl -sI http://127.0.0.1:8080/ &gt; headers.txt 抓回
+printf '%s\n' \
+  'HTTP/1.1 200 OK' \
+  'Server: nginx/1.18.0' \
+  'X-Powered-By: Express' \
+  'Content-Type: text/html; charset=utf-8' \
+  'X-Frame-Options: SAMEORIGIN' &gt; headers.txt
+
+check() { grep -qi &quot;^$1:&quot; headers.txt &amp;&amp; echo &quot;有  $1&quot; || echo &quot;缺  $1&quot;; }
+for h in Content-Security-Policy Strict-Transport-Security X-Content-Type-Options Referrer-Policy; do
+  check &quot;$h&quot;
+done
+grep -Eqi '^(Server|X-Powered-By):' headers.txt &amp;&amp; echo &quot;泄露: Server 或 X-Powered-By 头还在&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>缺  Content-Security-Policy
+缺  Strict-Transport-Security
+缺  X-Content-Type-Options
+缺  Referrer-Policy
+泄露: Server 或 X-Powered-By 头还在</code></div>
+  </div></div>
+  
+  <p class="prose">安全响应头（security response header）是服务器在响应里附带的一行行 key: value，用来告诉浏览器“这类内容该怎么对待”。加它不改变你的业务逻辑，但能挡掉一整类发生在浏览器里的问题，是投入产出比最高的一类加固。</p>
+    <p class="prose">常用的六件套，逐个说人话。Content-Security-Policy（内容安全策略）规定页面能加载哪些来源的脚本，是防 XSS 的最后一道，最小写法是 default-src 'self'。X-Content-Type-Options: nosniff 禁止浏览器自己猜内容类型，防止把上传的文本当脚本执行。X-Frame-Options: DENY 不许别的站点把你套进 iframe，防点击劫持；现在更细的做法是在 CSP 里写 frame-ancestors。Strict-Transport-Security（HSTS）告诉浏览器以后只用 HTTPS 访问这个域，参数 max-age 后面跟秒数。Referrer-Policy 控制跳转时带不带来源地址。Permissions-Policy 关掉不需要的摄像头、麦克风、定位等能力。</p>
+    <p class="prose">HSTS 有两个前提必须说清。一是只有通过 HTTPS 拿到的响应里的这个头才生效，走 HTTP 拿到的会被浏览器忽略。二是浏览器记住之后，在 max-age 期间即使你请求 http:// 也会自动换成 https://，这段时间里就算证书出问题也进不去。所以上线前要先确认 HTTPS 是稳定的，否则这个头会把自己锁在门外。</p>
+    <p class="prose">检查方法：curl -sI 只取响应头，然后逐个核对。要点是匹配必须锚定行首和冒号，写成 ^Header: 这种形式，否则页面正文里出现的同名文字会让检查脚本误报“已经有”。这一条在实践中出错最多：脚本打了绿勾，头其实没有。</p>
+    <p class="prose">反过来还要清掉不该出现的头。Server 与 X-Powered-By 报版本，属于信息泄露，要关掉或改写。Set-Cookie 上应该带 Secure、HttpOnly、SameSite 三个属性，否则会话 Cookie 可能被明文发出去或被脚本读走。另外把优先级说清：缺安全头是“少了一道保险”，它不像默认口令和调试开关那样能直接被人拿走控制权，所以在检查表里排在后面。</p>
+    <p class="prose">边界提醒：抓取响应头只对你自己的服务做。对别人站点的批量头部探测，哪怕是只读的 GET，也需要事先获得授权。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>安全响应头是服务器告诉浏览器如何对待内容的指令，不改变业务逻辑，只影响浏览器行为</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>六件套：CSP、X-Content-Type-Options: nosniff、X-Frame-Options、HSTS、Referrer-Policy、Permissions-Policy</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HSTS 只在 HTTPS 响应里生效，浏览器记住后在 max-age 期间强制走 HTTPS，单位是秒</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>检查脚本必须锚定行首加冒号匹配，否则正文里的同名文字会造成误报</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>缺头是少一道保险，优先级低于默认口令与调试开关；Server 和 X-Powered-By 属于要清掉的信息泄露</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%9C%89%20X-Frame-Options%0A%E6%9C%89%20X-Content-Type-Options%0A%E7%BC%BA%20Content-Security-Policy" data-explain="%E5%BE%AA%E7%8E%AF%E9%A1%BA%E5%BA%8F%E5%B0%B1%E6%98%AF%E6%89%93%E5%8D%B0%E9%A1%BA%E5%BA%8F%EF%BC%9A%E5%89%8D%E4%B8%A4%E4%B8%AA%E5%A4%B4%E9%83%BD%E5%9C%A8%E6%96%87%E4%BB%B6%E9%87%8C%E4%B8%94%E8%A1%8C%E9%A6%96%E5%8C%B9%E9%85%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%E2%80%9C%E6%9C%89%E2%80%9D%EF%BC%8C%E7%AC%AC%E4%B8%89%E4%B8%AA%20grep%20%E6%89%BE%E4%B8%8D%E5%88%B0%E8%BF%94%E5%9B%9E%E9%9D%9E%E9%9B%B6%EF%BC%8C%E8%B5%B0%20%7C%7C%20%E9%82%A3%E4%B8%80%E6%94%AF%E6%89%93%E5%8D%B0%E2%80%9C%E7%BC%BA%E2%80%9D%E3%80%82%E8%BF%99%E9%87%8C%20%26%26%20%E4%B8%8E%20%7C%7C%20%E7%9A%84%E7%BB%84%E5%90%88%E6%98%AF%20shell%20%E9%87%8C%E6%9C%80%E5%B8%B8%E7%94%A8%E7%9A%84%E5%88%86%E6%94%AF%E5%86%99%E6%B3%95%EF%BC%8C%E6%B3%A8%E6%84%8F%E5%AE%83%E4%BE%9D%E8%B5%96%E5%91%BD%E4%BB%A4%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%BE%93%E5%87%BA%E7%9A%84%E5%86%85%E5%AE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令依次打印哪三行？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'X-Frame-Options: DENY' 'X-Content-Type-Options: nosniff' 'Server: nginx' &gt; h.txt
+for x in X-Frame-Options X-Content-Type-Options Content-Security-Policy; do
+  grep -qi &quot;^$x:&quot; h.txt &amp;&amp; echo &quot;有 $x&quot; || echo &quot;缺 $x&quot;
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>循环按顺序检查三个头，前两个在文件里，第三个不在；^$x: 表示行首加头名加冒号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%20HSTS%20%E7%90%86%E8%A7%A3%E6%88%90%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%AE%B0%E4%BD%8F%E7%9A%84%E4%B8%80%E5%8F%A5%E6%89%BF%E8%AF%BA%E2%80%9D%EF%BC%9A%E4%BD%A0%E8%BF%99%E6%AC%A1%E6%98%AF%E9%80%9A%E8%BF%87%20HTTPS%20%E5%90%AC%E5%88%B0%E7%9A%84%EF%BC%8C%E5%AE%83%E5%B0%B1%E8%AE%B0%E5%9C%A8%E6%9C%AC%E5%9C%B0%EF%BC%8C%E4%B9%8B%E5%90%8E%E4%B8%80%E6%AE%B5%E6%97%B6%E9%97%B4%E5%86%85%E7%9B%B8%E5%85%B3%E8%AF%B7%E6%B1%82%E4%B8%8D%E5%86%8D%E8%B5%B0%E6%98%8E%E6%96%87%E3%80%82%E6%89%BF%E8%AF%BA%E6%9C%89%E6%9C%9F%E9%99%90%EF%BC%88max-age%EF%BC%8C%E5%8D%95%E4%BD%8D%E7%A7%92%EF%BC%89%EF%BC%8C%E6%9C%9F%E9%99%90%E8%BF%87%E4%BA%86%E8%A6%81%E9%87%8D%E6%96%B0%E5%90%AC%E4%B8%80%E9%81%8D%E3%80%82%E4%B9%9F%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%98%AF%E8%A2%AB%E8%AE%B0%E4%BD%8F%E7%9A%84%EF%BC%8C%E8%B0%83%E8%AF%95%E9%98%B6%E6%AE%B5%E8%AE%BE%E5%A4%AA%E9%95%BF%E7%9A%84%20max-age%20%E4%BC%9A%E5%BE%88%E9%BA%BB%E7%83%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">Strict-Transport-Security 到底做了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AE%83%E9%98%B2%E7%9A%84%E6%98%AF%E2%80%9C%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%AF%B7%E6%B1%82%E8%A2%AB%E9%99%8D%E7%BA%A7%E5%88%B0%20HTTP%E2%80%9D%EF%BC%8C%E4%BD%9C%E7%94%A8%E6%97%B6%E9%97%B4%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E8%AE%B0%E4%BD%8F%E4%B9%8B%E5%90%8E%E7%9A%84%20max-age%20%E7%A7%92%E6%95%B0%EF%BC%8C%E4%B8%94%E5%8F%AA%E5%9C%A8%20HTTPS%20%E5%93%8D%E5%BA%94%E9%87%8C%E6%89%8D%E8%A2%AB%E6%8E%A5%E5%8F%97%E3%80%82">
+        <span class="k">A</span>
+        <span>它是 HTTPS 响应里的指令，浏览器记住后在 max-age 期间把这域的请求强制换成 HTTPS</span>
+      </button><button class="opt" data-ok="0" data-why="301%20%E8%B7%B3%E8%BD%AC%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%85%8D%E7%BD%AE%E7%9A%84%E4%BA%8B%EF%BC%8C%E8%B7%9F%E8%BF%99%E4%B8%AA%E5%A4%B4%E6%97%A0%E5%85%B3%EF%BC%9B%E8%BF%99%E4%B8%AA%E5%A4%B4%E9%92%88%E5%AF%B9%E7%9A%84%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%A1%8C%E7%9A%84%20curl%20%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%90%AC%E5%AE%83%E3%80%82">
+        <span class="k">B</span>
+        <span>它让服务器自动把 HTTP 请求 301 跳到 HTTPS，对任何客户端都生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E5%BF%BD%E7%95%A5%E9%80%9A%E8%BF%87%E6%98%8E%E6%96%87%20HTTP%20%E6%94%B6%E5%88%B0%E7%9A%84%E8%BF%99%E4%B8%AA%E5%A4%B4%EF%BC%8C%E5%90%A6%E5%88%99%E4%B8%80%E6%9D%A1%E4%B8%AD%E9%97%B4%E4%BA%BA%E6%B3%A8%E5%85%A5%E5%B0%B1%E8%83%BD%E6%8A%8A%E7%94%A8%E6%88%B7%E9%94%81%E5%88%B0%E5%81%87%E7%AB%99%E7%82%B9%E7%9A%84%20HTTPS%20%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>它在 HTTP 响应里写也能生效，浏览器一样会记住</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E6%98%AF%20TLS%20%E5%B9%B2%E7%9A%84%E6%B4%BB%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%A4%B4%E4%B8%8D%E5%8A%A0%E5%AF%86%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%EF%BC%8C%E5%AE%83%E5%8F%AA%E5%A3%B0%E6%98%8E%E2%80%9C%E4%BB%A5%E5%90%8E%E5%88%AB%E7%94%A8%E6%98%8E%E6%96%87%E6%9D%A5%E6%89%BE%E6%88%91%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>它给页面加密内容，防止脚本被篡改</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22nosniff%22%5D" data-explain="%E8%BF%99%E4%B8%AA%E5%A4%B4%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E5%90%88%E6%B3%95%E5%8F%96%E5%80%BC%20nosniff%EF%BC%8C%E5%A1%AB%E5%88%AB%E7%9A%84%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%86%99%E3%80%82%E5%AE%83%E9%98%B2%E7%9A%84%E6%98%AF%E5%86%85%E5%AE%B9%E7%B1%BB%E5%9E%8B%E5%97%85%E6%8E%A2%EF%BC%9A%E6%B5%8F%E8%A7%88%E5%99%A8%E6%9C%89%E6%97%B6%E5%80%99%E4%BC%9A%E6%97%A0%E8%A7%86%20Content-Type%20%E8%87%AA%E5%B7%B1%E7%8C%9C%EF%BC%8C%E6%8A%8A%E4%B8%80%E6%AE%B5%E7%9C%8B%E7%9D%80%E5%83%8F%20HTML%20%E7%9A%84%E6%96%87%E6%9C%AC%E5%BD%93%E9%A1%B5%E9%9D%A2%E6%B8%B2%E6%9F%93%E3%80%82%E5%8A%A0%E4%B8%8A%20nosniff%20%E4%B9%8B%E5%90%8E%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BF%85%E9%A1%BB%E6%8C%89%E5%A3%B0%E6%98%8E%E7%9A%84%E7%B1%BB%E5%9E%8B%E5%A4%84%E7%90%86%EF%BC%8C%E4%B8%8A%E4%BC%A0%E7%9B%AE%E5%BD%95%E9%87%8C%E9%82%A3%E7%A7%8D%E4%BC%AA%E8%A3%85%E6%88%90%E5%9B%BE%E7%89%87%E7%9A%84%E8%84%9A%E6%9C%AC%E5%B0%B1%E6%89%A7%E8%A1%8C%E4%B8%8D%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这个头的取值，它的作用是禁止浏览器猜内容类型。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Content-Type: text/html' 'X-Content-Type-Options: ____' &gt; h.txt
+grep -i '^X-Content-Type-Options:' h.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>7 个字母，意思是“不要嗅探”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E5%9C%A8%E5%85%A8%E6%96%87%E4%BB%B6%E9%87%8C%E6%89%BE%E8%BF%99%E4%B8%B2%E5%AD%97%E6%AF%8D%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%91%BD%E4%B8%AD%E4%BA%86%E9%A1%B5%E9%9D%A2%E6%AD%A3%E6%96%87%E9%87%8C%E7%9A%84%20meta%20%E6%A0%87%E7%AD%BE%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%AF%AF%E6%8A%A5%E5%B7%B2%E9%85%8D%E7%BD%AE%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E9%94%9A%E5%AE%9A%E8%A1%8C%E9%A6%96%E5%B9%B6%E8%A1%A5%E4%B8%8A%E5%86%92%E5%8F%B7%EF%BC%8C%E5%8F%AA%E8%AE%A4%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%93%8D%E5%BA%94%E5%A4%B4%E8%A1%8C%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AF%B4%E6%B8%85%E5%8F%A6%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9Ameta%20%E6%A0%87%E7%AD%BE%E9%87%8C%E7%9A%84%E5%90%8C%E5%90%8D%E5%A3%B0%E6%98%8E%E5%AF%B9%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E6%98%AF%E5%93%8D%E5%BA%94%E5%A4%B4%EF%BC%8CX-Frame-Options%20%E9%80%9A%E8%BF%87%20meta%20%E8%AE%BE%E6%98%AF%E6%97%A0%E6%95%88%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%9C%89%20CSP%20%E6%94%AF%E6%8C%81%20meta%20%E5%86%99%E6%B3%95%E3%80%82%E6%89%80%E4%BB%A5%E8%BF%99%E4%B8%AA%E8%AF%AF%E6%8A%A5%E8%83%8C%E5%90%8E%E8%BF%98%E8%97%8F%E7%9D%80%E4%B8%80%E6%9D%A1%E2%80%9C%E9%85%8D%E4%BA%86%E4%BD%86%E6%B2%A1%E7%94%A8%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个检查脚本给 X-Frame-Options 打了绿勾，可响应头里其实没有它。找出原因并改好。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Content-Type: text/html' '&lt;meta http-equiv=&quot;X-Frame-Options&quot; content=&quot;DENY&quot;&gt;' &gt; h.txt
+grep -qi 'x-frame-options' h.txt &amp;&amp; echo &quot;X-Frame-Options 已配置&quot; || echo &quot;X-Frame-Options 缺失&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'Content-Type: text/html' '&lt;meta http-equiv=&quot;X-Frame-Options&quot; content=&quot;DENY&quot;&gt;' &gt; h.txt
+grep -Eqi '^X-Frame-Options:' h.txt &amp;&amp; echo &quot;X-Frame-Options 已配置&quot; || echo &quot;X-Frame-Options 缺失&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%BC%BA%201%20%E4%B8%AA%E5%A4%B4" data-explain="%E5%9B%9B%E9%A1%B9%E9%87%8C%E5%8F%AA%E6%9C%89%20Content-Security-Policy%20%E4%B8%8D%E5%9C%A8%E6%96%87%E4%BB%B6%E4%B8%AD%EF%BC%8Cgrep%20%E8%BF%94%E5%9B%9E%E9%9D%9E%E9%9B%B6%EF%BC%8C%E8%B5%B0%20%7C%7C%20%E9%82%A3%E4%B8%80%E6%94%AF%E6%8A%8A%20miss%20%E5%8A%A0%E5%88%B0%201%EF%BC%8C%E6%9C%80%E5%90%8E%E6%89%93%E5%8D%B0%E2%80%9C%E7%BC%BA%201%20%E4%B8%AA%E5%A4%B4%E2%80%9D%E3%80%82%E8%BF%99%E7%A7%8D%E5%85%88%E7%B4%AF%E5%8A%A0%E5%86%8D%E8%BE%93%E5%87%BA%E7%9A%84%E5%86%99%E6%B3%95%E6%AF%94%E4%B8%80%E8%B7%AF%20echo%20%E6%9B%B4%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E6%A3%80%E6%9F%A5%E8%A1%A8%EF%BC%9A%E6%95%B0%E5%AD%97%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E8%BF%9B%E6%B1%87%E6%80%BB%EF%BC%8C%E4%B9%9F%E6%96%B9%E4%BE%BF%E7%AE%97%E5%90%88%E6%A0%BC%E7%8E%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件里有三个头，检查清单里列了四个。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'X-Frame-Options: DENY' 'X-Content-Type-Options: nosniff' 'Referrer-Policy: no-referrer' &gt; h.txt
+miss=0
+for x in X-Frame-Options X-Content-Type-Options Content-Security-Policy Referrer-Policy; do
+  grep -qi &quot;^$x:&quot; h.txt || miss=$((miss+1))
+done
+echo &quot;缺 $miss 个头&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>miss 一开始是 0，每有一项没匹配上就加一；$(( )) 里做整数加法。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E4%B8%AA%E5%A4%B4%E4%B8%8D%E5%86%B2%E7%AA%81%EF%BC%8C%E5%90%8C%E6%97%B6%E5%8A%A0%E4%B8%8A%E6%9B%B4%E7%A8%B3%EF%BC%9A%E8%80%81%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E8%AE%A4%20X-Frame-Options%EF%BC%8C%E6%96%B0%E6%B5%8F%E8%A7%88%E5%99%A8%E8%AE%A4%20frame-ancestors%E3%80%82%E6%A3%80%E6%9F%A5%E8%A1%A8%E9%87%8C%E5%8F%AF%E4%BB%A5%E5%88%86%E4%B8%A4%E8%A1%8C%EF%BC%8C%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%90%88%E6%88%90%E4%B8%80%E6%9D%A1%E2%80%9C%E7%82%B9%E5%87%BB%E5%8A%AB%E6%8C%81%E9%98%B2%E6%8A%A4%E2%80%9D%EF%BC%8C%E4%BD%86%E6%8A%A5%E5%91%8A%E9%87%8C%E8%A6%81%E5%86%99%E6%B8%85%E9%85%8D%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%AA%E3%80%81%E5%8F%96%E4%BB%80%E4%B9%88%E5%80%BC%EF%BC%8C%E5%90%A6%E5%88%99%E5%A4%8D%E6%B5%8B%E6%97%B6%E6%B2%A1%E6%B3%95%E5%88%A4%E5%AE%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 X-Frame-Options 与 CSP 的 frame-ancestors，下面哪种说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="DENY%20%E5%92%8C%20SAMEORIGIN%20%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%A1%A3%EF%BC%8Cframe-ancestors%20%E8%83%BD%E5%86%99%E5%85%B7%E4%BD%93%E6%9D%A5%E6%BA%90%E5%88%97%E8%A1%A8%EF%BC%8C%E8%BF%98%E8%83%BD%E5%B8%A6%E7%AB%AF%E5%8F%A3%E5%92%8C%E8%B7%AF%E5%BE%84%EF%BC%8C%E6%89%80%E4%BB%A5%E6%96%B0%E9%A1%B9%E7%9B%AE%E6%8E%A8%E8%8D%90%E5%AE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>X-Frame-Options 是旧办法，DENY 表示谁都不能套；CSP 的 frame-ancestors 更细，能指定允许哪些来源嵌套</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A1%BA%E5%BA%8F%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9AX-Frame-Options%20%E5%87%BA%E7%8E%B0%E5%BE%97%E6%9B%B4%E6%97%A9%EF%BC%8Cframe-ancestors%20%E6%89%8D%E6%98%AF%E5%90%8E%E6%9D%A5%E6%9B%B4%E7%BB%86%E7%9A%84%E9%82%A3%E4%B8%80%E6%A1%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>CSP 的 frame-ancestors 是旧办法，已经被 X-Frame-Options 取代</span>
+      </button><button class="opt" data-ok="0" data-why="DENY%20%E5%92%8C%20SAMEORIGIN%20%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%A1%A3%E7%B2%92%E5%BA%A6%EF%BC%8C%E9%81%87%E5%88%B0%E2%80%9C%E5%8F%AA%E5%85%81%E8%AE%B8%E6%9F%90%E4%B8%AA%E5%90%88%E4%BD%9C%E7%AB%99%E5%B5%8C%E5%A5%97%E2%80%9D%E8%BF%99%E7%A7%8D%E9%9C%80%E6%B1%82%E5%B0%B1%E8%A1%A8%E8%BE%BE%E4%B8%8D%E4%BA%86%EF%BC%8C%E7%B2%92%E5%BA%A6%E5%B7%AE%E5%88%AB%E6%98%AF%E5%AE%9E%E6%89%93%E5%AE%9E%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>两个头的意思完全一样，随便配一个就行，效果不会有差别</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%9C%89%E5%8F%96%20DENY%20%E6%89%8D%E6%98%AF%E5%85%A8%E6%8B%92%EF%BC%8C%E5%8F%96%20SAMEORIGIN%20%E6%97%B6%E5%90%8C%E6%BA%90%E9%A1%B5%E9%9D%A2%E4%BB%8D%E7%84%B6%E5%8F%AF%E4%BB%A5%E5%B5%8C%E5%A5%97%EF%BC%8C%E9%85%8D%E7%BD%AE%E5%80%BC%E4%B8%8D%E5%90%8C%E6%95%88%E6%9E%9C%E5%B7%AE%E5%BE%88%E5%A4%9A%E3%80%82">
+        <span class="k">D</span>
+        <span>只要配了 X-Frame-Options，页面就绝对不会被嵌入任何站点</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>部署前检查表：每条命令、每个期望值、每个状态都要能被人复核</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code># 三列: 编号|检查项|结果(PASS 或 FAIL)
+printf '%s\n' \
+  'C01|默认口令未被修改|FAIL' \
+  'C02|调试开关已关闭|PASS' \
+  'C03|错误页不含堆栈|FAIL' \
+  'C04|目录遍历被拦截|PASS' \
+  'C05|安全响应头齐全|FAIL' &gt; findings.tsv
+
+awk -F'|' '{n++; if ($3==&quot;FAIL&quot;) f++}
+  END {printf &quot;共 %d 项，不合格 %d 项，合格率 %d%%\n&quot;, n, f, (n-f)*100/n}' findings.tsv
+echo &quot;== 还要修的 ==&quot;
+awk -F'|' '$3==&quot;FAIL&quot; {print $1&quot; &quot; $2}' findings.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>共 5 项，不合格 3 项，合格率 40%
+== 还要修的 ==
+C01 默认口令未被修改
+C03 错误页不含堆栈
+C05 安全响应头齐全</code></div>
+  </div></div>
+  
+  <p class="prose">前面四节各管一类问题，部署前要把它们合成一张检查表（checklist）。一张能用的检查表，每条至少三样东西：一条可执行的命令、一个明确的期望结果、一个当前状态。少任何一样，这张表最后都会变成一堆说不清做没做的笔记。</p>
+    <p class="prose">为什么命令必须写进表里？因为复测要用同一条命令。没有命令的检查项，第二次只能靠回忆，而两个人回忆出来的东西不一样，结论就没法比。同一个命令加同一个期望值，等于把判定标准固定在纸上，谁跑都一样。</p>
+    <p class="prose">状态只用五个固定的词：待查、合格、不合格、已修、已复测。这五个词要互不包含，否则统计会出错：如果有一项写“待查中”，按“待查”去数它就会被一起算进去，数字凭空变大。每次做完一项就改一次状态，别攒到最后统一回忆。</p>
+    <p class="prose">哪些能自动、哪些必须人工，得分清。响应头、目录列表、版本号、路径越界这类有确定输出的，脚本跑完就能判。默认口令是否已改、调试开关是否符合业务、错误页文案是否合规，需要人去看代码和配置，脚本只能给出线索。把人工项混进自动统计里，合格率就不可信。</p>
+    <p class="prose">收尾有两个坑。一是把结论写死，脚本里 echo &quot;全部通过&quot;，表里明明有 FAIL 也照样打印通过，而且不报错。二是脚本开头写了 set -e，中间用 grep -c 统计，一项都没命中时它会打印 0 却返回退出码 1，整个脚本就在半路静默中断，剩下几条根本没检查。稳妥的写法是用 awk 计数，或者给 grep 加 || true。</p>
+    <p class="prose">合格率怎么算：合格项除以总项，用 %.0f 做四舍五入。别和 %d 混用，%d 是直接砍掉小数，同一个数会算出 66 和 67 两个结果，同一份报告里只能挑一种写法。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一条能用的检查项要有三样：可执行命令、明确期望结果、当前状态</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>命令必须写进表里，复测要用同一条，否则结论没法比</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>状态用五个互不包含的固定词：待查、合格、不合格、已修、已复测</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>响应头、目录列表、路径越界可自动化；默认口令与调试开关的合规性必须人工看</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>别把结论写死；set -e 遇到 grep -c 没命中会中断脚本，用 awk 计数更稳</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>合格率用 %.0f 四舍五入，同一份报告里不要和 %d 混用</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2%2F4" data-explain="awk%20%E9%80%90%E8%A1%8C%E8%AF%BB%EF%BC%8C%E6%AF%8F%E8%AF%BB%E4%B8%80%E8%A1%8C%E7%BB%99%20n%20%E5%8A%A0%E4%B8%80%EF%BC%8C%E8%AF%BB%E5%88%B0%20FAIL%20%E5%86%8D%E7%BB%99%20f%20%E5%8A%A0%E4%B8%80%EF%BC%9BEND%20%E5%9D%97%E5%9C%A8%E8%AF%BB%E5%AE%8C%E6%89%80%E6%9C%89%E8%A1%8C%E5%90%8E%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%AD%A4%E6%97%B6%20n%3D4%E3%80%81f%3D2%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%202%2F4%E3%80%82%E8%BF%99%E4%B8%AA%E2%80%9C%E5%88%86%E6%AF%8D%E5%88%86%E5%AD%90%E2%80%9D%E6%A0%BC%E5%BC%8F%E6%AF%94%E2%80%9C%E4%B8%8D%E5%90%88%E6%A0%BC%202%20%E9%A1%B9%E2%80%9D%E4%BF%A1%E6%81%AF%E9%87%8F%E6%9B%B4%E5%A4%A7%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%BD%A0%E4%B8%80%E7%9C%BC%E8%83%BD%E7%9C%8B%E5%87%BA%E8%BF%99%E6%98%AF%E5%9C%A8%204%20%E9%A1%B9%E9%87%8C%E4%B8%8D%E5%90%88%E6%A0%BC%202%20%E9%A1%B9%EF%BC%8C%E8%BF%98%E6%98%AF%20400%20%E9%A1%B9%E9%87%8C%E4%B8%8D%E5%90%88%E6%A0%BC%202%20%E9%A1%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四行记录里两行 FAIL。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'C01|PASS' 'C02|FAIL' 'C03|FAIL' 'C04|PASS' &gt; f.tsv
+awk -F'|' '{n++; if ($2==&quot;FAIL&quot;) f++} END {printf &quot;%d/%d&quot;, f, n}' f.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>n 是总行数，f 是 FAIL 行数，printf 按参数顺序填两个 %d。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%A3%80%E6%9F%A5%E8%A1%A8%E7%9A%84%E4%BB%B7%E5%80%BC%E4%B8%8D%E5%9C%A8%E2%80%9C%E8%AE%B0%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%EF%BC%8C%E8%80%8C%E5%9C%A8%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E5%88%AB%E4%BA%BA%E9%87%8D%E8%B7%91%E4%B8%80%E9%81%8D%E5%BE%97%E5%88%B0%E5%90%8C%E6%A0%B7%E7%BB%93%E8%AE%BA%E2%80%9D%E3%80%82%E5%91%BD%E4%BB%A4%E5%8A%A0%E6%9C%9F%E6%9C%9B%E5%80%BC%E5%B0%B1%E6%98%AF%E8%BF%99%E4%BB%BD%E5%8F%AF%E9%87%8D%E5%A4%8D%E6%80%A7%E7%9A%84%E6%9C%80%E5%B0%8F%E8%BD%BD%E4%BD%93%EF%BC%9B%E7%BC%BA%E4%BA%86%E5%AE%83%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E7%9A%84%E6%AF%8F%E4%B8%AA%E2%80%9C%E5%B7%B2%E7%A1%AE%E8%AE%A4%E2%80%9D%E9%83%BD%E5%8F%AA%E6%98%AF%E4%B8%80%E5%8F%A5%E8%BD%AC%E8%BF%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">检查表里为什么每项都要写清命令和期望值，而不只写一句“确认已关闭”？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8F%AA%E5%86%99%E2%80%9C%E7%A1%AE%E8%AE%A4%E5%B7%B2%E5%85%B3%E9%97%AD%E2%80%9D%E6%B2%A1%E6%B3%95%E5%A4%8D%E6%A0%B8%EF%BC%8C%E8%B0%81%E6%9D%A5%E9%83%BD%E8%83%BD%E8%AF%B4%E8%87%AA%E5%B7%B1%E6%98%AF%E7%A1%AE%E8%AE%A4%E8%BF%87%E7%9A%84%EF%BC%9B%E5%91%BD%E4%BB%A4%E5%8A%A0%E6%9C%9F%E6%9C%9B%E5%80%BC%E6%8A%8A%E5%88%A4%E6%96%AD%E4%BB%8E%E4%BA%BA%E7%9A%84%E5%8D%B0%E8%B1%A1%E5%8F%98%E6%88%90%E5%8F%AF%E9%87%8D%E5%A4%8D%E7%9A%84%E5%8A%A8%E4%BD%9C%E3%80%82">
+        <span class="k">A</span>
+        <span>因为复测要跑同一条命令、看同一个期望值，判定标准固定下来，换人换时间都能得出同样结论</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A1%A8%E6%A0%BC%E5%A5%BD%E7%9C%8B%E5%AF%B9%E5%AE%89%E5%85%A8%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%B8%AE%E5%8A%A9%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%91%BD%E4%BB%A4%E5%8F%AA%E6%98%AF%E8%A3%85%E9%A5%B0%E3%80%81%E6%B2%A1%E4%BA%BA%E8%B7%91%EF%BC%8C%E5%AE%83%E5%8F%8D%E8%80%8C%E6%98%AF%E8%B4%9F%E6%8B%85%E3%80%82">
+        <span class="k">B</span>
+        <span>为了显得表格更专业，方便给领导汇报</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%91%BD%E4%BB%A4%E5%8F%AA%E8%B4%9F%E8%B4%A3%E5%8F%96%E5%9B%9E%E4%BA%8B%E5%AE%9E%EF%BC%8C%E5%88%A4%E6%98%AF%E5%90%A6%E7%AC%A6%E5%90%88%E4%B8%9A%E5%8A%A1%E8%A6%81%E6%B1%82%E8%BF%98%E5%BE%97%E4%BA%BA%E6%9D%A5%E5%81%9A%EF%BC%8C%E6%AF%94%E5%A6%82%E8%B0%83%E8%AF%95%E5%BC%80%E5%85%B3%E8%AF%A5%E4%B8%8D%E8%AF%A5%E5%85%B3%E8%A6%81%E7%9C%8B%E7%8E%AF%E5%A2%83%E3%80%82">
+        <span class="k">C</span>
+        <span>因为写上命令就不用再人工判断了</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%9D%A1%E6%A3%80%E6%9F%A5%E9%A1%B9%E5%AF%B9%E5%BA%94%E4%B8%80%E6%9D%A1%E5%88%A4%E5%AE%9A%E7%94%A8%E7%9A%84%E5%91%BD%E4%BB%A4%EF%BC%8C%E5%A4%AA%E9%95%BF%E5%B0%B1%E6%B2%A1%E6%B3%95%E5%9C%A8%E5%A4%8D%E6%B5%8B%E6%97%B6%E9%80%90%E6%9D%A1%E5%AF%B9%E7%85%A7%EF%BC%8C%E4%B9%9F%E5%AE%B9%E6%98%93%E8%97%8F%E8%BF%9B%E5%88%AB%E7%9A%84%E5%8A%A8%E4%BD%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>命令越长越详细越好，最好把整段脚本贴进去</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22FAIL%22%5D" data-explain="%E5%A1%AB%20FAIL%20%E4%B9%8B%E5%90%8E%E5%8F%AA%E6%89%93%E5%8D%B0%20C01%E3%80%82%E7%94%A8%E5%A4%A7%E5%86%99%E5%9B%BA%E5%AE%9A%E5%8F%96%E5%80%BC%E6%9C%89%E4%B8%AA%E5%AE%9E%E9%99%85%E5%A5%BD%E5%A4%84%EF%BC%9A%E5%AE%83%E5%92%8C%20PASS%20%E4%B8%8D%E4%BC%9A%E4%BA%92%E7%9B%B8%E5%8C%85%E5%90%AB%EF%BC%8Cgrep%20%E4%B9%9F%E5%A5%BD%E3%80%81%3D%3D%20%E6%AF%94%E8%BE%83%E4%B9%9F%E5%A5%BD%E9%83%BD%E4%B8%8D%E4%BC%9A%E4%B8%B2%E3%80%82%E5%A6%82%E6%9E%9C%E7%8A%B6%E6%80%81%E5%86%99%E6%88%90%E2%80%9C%E4%B8%8D%E5%90%88%E6%A0%BC%E2%80%9D%E5%92%8C%E2%80%9C%E5%90%88%E6%A0%BC%E2%80%9D%EF%BC%8C%E9%82%A3%E4%B9%88%E6%8C%89%E2%80%9C%E5%90%88%E6%A0%BC%E2%80%9D%E5%8E%BB%E6%95%B0%E5%B0%B1%E4%BC%9A%E6%8A%8A%E2%80%9C%E4%B8%8D%E5%90%88%E6%A0%BC%E2%80%9D%E4%B9%9F%E7%AE%97%E8%BF%9B%E5%8E%BB%EF%BC%8C%E8%BF%99%E6%98%AF%E4%B8%AD%E6%96%87%E5%85%B3%E9%94%AE%E8%AF%8D%E7%BB%9F%E8%AE%A1%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%B7%AE%E9%94%99%E3%80%82%20%E6%B3%A8%E6%84%8F%E8%BF%99%E9%A1%B9%E7%9A%84%E6%95%B0%E6%8D%AE%E6%98%AF%E4%B8%89%E5%88%97%EF%BC%88%E7%BC%96%E5%8F%B7%E3%80%81%E6%A3%80%E6%9F%A5%E9%A1%B9%E3%80%81%E7%BB%93%E6%9E%9C%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%87%E6%BB%A4%E7%9A%84%E6%98%AF%E7%AC%AC%E4%B8%89%E5%88%97%20%243%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%A1%A8%E5%8F%AA%E6%9C%89%E4%B8%A4%E5%88%97%EF%BC%8C%E5%90%8C%E6%A0%B7%E7%9A%84%E6%9D%A1%E4%BB%B6%E5%B0%B1%E6%B0%B8%E8%BF%9C%E4%B8%8D%E6%88%90%E7%AB%8B%EF%BC%8C%E8%BE%93%E5%87%BA%E4%BC%9A%E6%98%AF%E7%A9%BA%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 awk 里的取值，让它只打印不合格的编号。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'C01|默认口令未被修改|FAIL' 'C02|调试开关已关闭|PASS' &gt; findings.tsv
+awk -F'|' '$3==&quot;____&quot; {print $1}' findings.tsv</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>和上一节的 200 一样，比的是字符串，取值只有四个字母，写在上面的数据里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="awk%20%E7%9A%84%20END%20%E9%87%8C%20exit%20bad%20%E7%94%A8%E7%9A%84%E6%98%AF%20UNIX%20%E6%83%AF%E4%BE%8B%EF%BC%9A0%20%E8%A1%A8%E7%A4%BA%E6%B2%A1%E6%9C%89%E5%8F%91%E7%8E%B0%E9%97%AE%E9%A2%98%EF%BC%8C1%20%E8%A1%A8%E7%A4%BA%E5%8F%91%E7%8E%B0%E4%BA%86%E3%80%82%E8%80%8C%20if%20%E5%9C%A8%E9%80%80%E5%87%BA%E7%A0%81%E4%B8%BA%200%20%E6%97%B6%E8%B5%B0%20then%20%E5%88%86%E6%94%AF%EF%BC%8C%E6%89%80%E4%BB%A5%E2%80%9C%E5%85%A8%E9%83%A8%E9%80%9A%E8%BF%87%E2%80%9D%E5%BF%85%E9%A1%BB%E6%94%BE%E5%9C%A8%20then%20%E9%87%8C%E3%80%82%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%8A%8A%E4%B8%A4%E6%94%AF%E5%86%99%E5%8F%8D%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%9C%80%E9%9C%80%E8%A6%81%E8%A2%AB%E7%9C%8B%E8%A7%81%E7%9A%84%E4%B8%8D%E5%90%88%E6%A0%BC%E9%A1%B9%E8%A2%AB%E4%BC%AA%E8%A3%85%E6%88%90%E9%80%9A%E8%BF%87%E3%80%82%E9%A1%BA%E6%89%8B%E6%8A%8A%E4%B8%8D%E5%90%88%E6%A0%BC%E7%BC%96%E5%8F%B7%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E5%B0%B1%E5%A4%9A%E4%BA%86%E4%B8%80%E6%9D%A1%E5%8F%AF%E6%A0%B8%E5%AF%B9%E7%9A%84%E8%AF%81%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个脚本的判断反了：有不合格项时反而打印“全部通过”。改好它。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'C01|FAIL' 'C02|PASS' &gt; f.tsv
+if awk -F'|' '$2==&quot;FAIL&quot; {bad=1} END {exit bad}' f.tsv; then
+  echo &quot;有不合格项&quot;
+else
+  echo &quot;全部通过&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'C01|FAIL' 'C02|PASS' &gt; f.tsv
+if awk -F'|' '$2==&quot;FAIL&quot; {bad=1} END {exit bad}' f.tsv; then
+  echo &quot;全部通过&quot;
+else
+  echo &quot;有不合格项&quot;
+  awk -F'|' '$2==&quot;FAIL&quot; {print &quot;  &quot; $1}' f.tsv
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="67" data-explain="2*100%2F3%20%E7%AD%89%E4%BA%8E%2066.666%E2%80%A6%EF%BC%8C%25.0f%20%E6%8C%89%E5%9B%9B%E8%88%8D%E4%BA%94%E5%85%A5%E7%BB%99%E5%87%BA%2067%E3%80%82%E5%A6%82%E6%9E%9C%E5%86%99%E7%9A%84%E6%98%AF%20%25d%EF%BC%8Cawk%20%E4%BC%9A%E8%BD%AC%E6%88%90%E6%95%B4%E6%95%B0%E6%97%B6%E6%88%AA%E6%96%AD%EF%BC%8C%E5%BE%97%E5%88%B0%2066%E3%80%82%E5%B7%AE%E5%88%AB%E5%8F%AA%E6%9C%89%E4%B8%80%E5%88%86%EF%BC%8C%E4%BD%86%E5%90%8C%E4%B8%80%E4%BB%BD%E6%8A%A5%E5%91%8A%E9%87%8C%E4%B8%A4%E4%B8%AA%E6%8C%87%E6%A0%87%E4%B8%80%E4%B8%AA%E7%94%A8%20%25d%20%E4%B8%80%E4%B8%AA%E7%94%A8%20%25.0f%EF%BC%8C%E8%AF%BB%E8%80%85%E4%BC%9A%E4%BB%A5%E4%B8%BA%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%AA%E7%AE%97%E9%94%99%E4%BA%86%E3%80%82%E5%AE%9A%E4%B8%8B%E6%9D%A5%E7%94%A8%E5%93%AA%E7%A7%8D%EF%BC%8C%E5%B0%B1%E5%85%A8%E7%AF%87%E7%BB%9F%E4%B8%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令打印什么？</div>
+  <pre class="ex-code"><code>awk 'BEGIN {printf &quot;%.0f\n&quot;, 2*100/3}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>%.0f 保留 0 位小数，会四舍五入；换成 %d 就变成另一个数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E4%B8%AA%E7%9C%9F%E5%AE%9E%E4%BC%9A%E5%92%AC%E4%BA%BA%E7%9A%84%E5%9D%91%EF%BC%9A%E8%84%9A%E6%9C%AC%E8%B7%91%E5%88%B0%E4%B8%AD%E9%97%B4%E8%8E%AB%E5%90%8D%E5%81%9C%E4%BA%86%EF%BC%8C%E4%B8%80%E6%9D%A1%E9%94%99%E8%AF%AF%E4%BF%A1%E6%81%AF%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%8C%E6%A3%80%E6%9F%A5%E8%A1%A8%E5%8F%AA%E5%81%9A%E4%BA%86%E4%B8%80%E5%8D%8A%E5%8D%B4%E6%B2%A1%E4%BA%BA%E5%8F%91%E7%8E%B0%E3%80%82%E7%A8%B3%E5%A6%A5%E5%81%9A%E6%B3%95%E6%98%AF%E7%94%A8%20awk%20%E8%AE%A1%E6%95%B0%EF%BC%88awk%20%E8%AF%BB%E5%87%BA%200%20%E6%9D%A1%E4%B9%9F%E8%BF%94%E5%9B%9E%200%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E5%86%99%20grep%20-c%20...%20%7C%7C%20true%20%E6%8A%8A%E9%80%80%E5%87%BA%E7%A0%81%E5%90%83%E6%8E%89%E3%80%82%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E5%8F%AA%E8%A6%81%E7%94%A8%E5%88%B0%20grep%20%E5%81%9A%E8%AE%A1%E6%95%B0%EF%BC%8C%E5%B0%B1%E9%A1%BA%E6%89%8B%E6%83%B3%E4%B8%80%E4%B8%8B%E2%80%9C%E6%B2%A1%E5%8C%B9%E9%85%8D%E6%97%B6%E4%BC%9A%E6%80%8E%E6%A0%B7%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">检查脚本开头写了 set -e，中间有一行 grep -c 'FAIL' findings.tsv 结果一项都没命中。会发生什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="grep%20%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E8%A1%A8%E8%BE%BE%E2%80%9C%E6%9C%89%E6%B2%A1%E6%9C%89%E6%89%BE%E5%88%B0%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%91%BD%E4%BB%A4%E6%9C%89%E6%B2%A1%E6%9C%89%E5%87%BA%E9%94%99%E2%80%9D%EF%BC%8C0%20%E6%9D%A1%E5%91%BD%E4%B8%AD%E5%B0%B1%E6%98%AF%201%EF%BC%9Bset%20-e%20%E5%8F%AA%E7%9C%8B%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%84%9A%E6%9C%AC%E6%8F%90%E5%89%8D%E9%80%80%E5%87%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>grep 打印 0，但因为它没匹配到任何行，退出码是 1，set -e 会让整个脚本立刻中断</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%93%E5%8D%B0%200%20%E6%98%AF%E7%9C%9F%E7%9A%84%EF%BC%8C%E4%BD%86%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%201%EF%BC%9B%E6%8A%8A%E8%BE%93%E5%87%BA%E5%BD%93%E5%88%A4%E5%AE%9A%E4%BE%9D%E6%8D%AE%E6%97%B6%E5%BE%88%E5%AE%B9%E6%98%93%E5%BF%BD%E7%95%A5%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%8D%B4%E5%B7%B2%E7%BB%8F%E5%81%9C%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>grep 打印 0 并返回成功，脚本照常往下跑</span>
+      </button><button class="opt" data-ok="0" data-why="grep%20%E6%B2%A1%E5%8C%B9%E9%85%8D%E4%B8%8D%E6%98%AF%E9%94%99%E8%AF%AF%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%94%B9%E6%96%87%E4%BB%B6%EF%BC%9B%E5%AE%83%E5%8F%AA%E6%98%AF%E5%AE%89%E9%9D%99%E5%9C%B0%E6%89%93%E5%8D%B0%200%20%E7%84%B6%E5%90%8E%E4%BB%A5%E9%9D%9E%E9%9B%B6%E9%80%80%E5%87%BA%E3%80%82">
+        <span class="k">C</span>
+        <span>grep 会直接报错并把 findings.tsv 清空</span>
+      </button><button class="opt" data-ok="0" data-why="set%20-e%20%E5%9C%A8%E7%AE%A1%E9%81%93%E5%92%8C%E5%91%BD%E4%BB%A4%E6%9B%BF%E6%8D%A2%E9%87%8C%E7%A1%AE%E5%AE%9E%E6%9C%89%E4%BE%8B%E5%A4%96%EF%BC%8C%E4%BD%86%E5%9C%A8%E6%99%AE%E9%80%9A%E5%91%BD%E4%BB%A4%E4%BD%8D%E7%BD%AE%E4%B8%8A%E6%98%AF%E7%94%9F%E6%95%88%E7%9A%84%EF%BC%9B%E9%9D%A0%E8%AE%B0%E5%BF%86%E4%BE%8B%E5%A4%96%E6%9D%A5%E8%A7%84%E9%81%BF%E9%A3%8E%E9%99%A9%E5%B9%B6%E4%B8%8D%E5%8F%AF%E9%9D%A0%E3%80%82">
+        <span class="k">D</span>
+        <span>set -e 对管道和命令替换里的命令不生效，所以一定没事</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 12 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 12</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%A4%B4%202%20%E8%A1%8C%EF%BC%8C%E6%B3%84%E9%9C%B2%20Server%201%20%E6%9D%A1" data-explain="%E4%B8%A4%E8%A1%8C%E9%83%BD%E5%90%AB%E5%86%92%E5%8F%B7%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%95%B0%E6%98%AF%202%EF%BC%9B%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%B8%80%E8%A1%8C%E4%BB%A5%20Server%3A%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E7%AC%AC%E4%BA%8C%E4%B8%AA%E6%95%B0%E6%98%AF%201%E3%80%82%E8%BF%99%E8%A1%8C%E8%BE%93%E5%87%BA%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E6%8A%A5%E5%91%8A%E6%91%98%E8%A6%81%EF%BC%9A%E5%AE%83%E5%90%8C%E6%97%B6%E5%91%8A%E8%AF%89%E4%BD%A0%E5%93%8D%E5%BA%94%E5%A4%B4%E4%B8%80%E5%85%B1%E6%8A%93%E5%88%B0%E5%87%A0%E8%A1%8C%E3%80%81%E5%85%B6%E4%B8%AD%E5%87%A0%E6%9D%A1%E5%B1%9E%E4%BA%8E%E7%89%88%E6%9C%AC%E6%B3%84%E9%9C%B2%EF%BC%8C%E8%AF%BB%E8%80%85%E4%B8%8D%E7%94%A8%E7%BF%BB%E6%98%8E%E7%BB%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两行响应头，一行是 Server。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Server: nginx/1.18.0' 'X-Frame-Options: DENY' &gt; resp.txt
+echo &quot;头 $(grep -c ':' resp.txt) 行，泄露 Server $(grep -c '^Server:' resp.txt) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>text 里两个 $( ) 各自先算数字，再拼进同一句话；grep -c ':' 数含冒号的行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E4%BC%98%E5%85%88%E7%BA%A7%E7%9A%84%E9%80%9A%E7%94%A8%E9%97%AE%E6%B3%95%E6%98%AF%EF%BC%9A%E2%80%9C%E8%BF%99%E4%B8%80%E5%A4%84%E8%A2%AB%E5%88%AB%E4%BA%BA%E7%A2%B0%E5%88%B0%EF%BC%8C%E4%BB%96%E8%83%BD%E5%81%9A%E5%88%B0%E4%BB%80%E4%B9%88%EF%BC%9F%E2%80%9D%E8%83%BD%E5%81%9A%E5%88%B0%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%E5%92%8C%E8%83%BD%E7%99%BB%E8%BF%9B%E5%90%8E%E5%8F%B0%E7%9A%84%E9%82%A3%E4%B8%80%E7%B1%BB%E6%B0%B8%E8%BF%9C%E6%8E%92%E5%9C%A8%E6%9C%80%E5%89%8D%EF%BC%8C%E8%AF%BB%E4%BF%A1%E6%81%AF%E3%80%81%E7%9C%8B%E7%89%88%E6%9C%AC%E7%9A%84%E6%8E%92%E5%9C%A8%E5%90%8E%E9%9D%A2%E3%80%82%E5%AE%89%E5%85%A8%E5%A4%B4%E5%B1%9E%E4%BA%8E%E5%8A%A0%E5%9B%BA%E9%A1%B9%EF%BC%8C%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E5%87%8F%E5%B0%91%E6%9C%AA%E6%9D%A5%E8%A2%AB%E5%88%A9%E7%94%A8%E7%9A%84%E5%8F%AF%E8%83%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份检查表里同时有这两条不合格：后台可以用默认口令登录；缺三个安全响应头。先修哪条？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E8%A2%AB%E6%89%93%E4%B8%AD%E5%B0%B1%E6%98%AF%E7%9B%B4%E6%8E%A5%E8%BF%9B%E5%90%8E%E5%8F%B0%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E5%8A%A8%E6%89%8B%EF%BC%9B%E7%BC%BA%E5%A4%B4%E8%A6%81%E6%B1%82%E5%89%8D%E7%BD%AE%E6%9D%A1%E4%BB%B6%EF%BC%88%E6%B5%8F%E8%A7%88%E5%99%A8%E7%8E%AF%E5%A2%83%E3%80%81%E8%A2%AB%E5%B5%8C%E5%85%A5%E7%9A%84%E9%A1%B5%E9%9D%A2%EF%BC%89%E6%89%8D%E8%B5%B7%E4%BD%9C%E7%94%A8%EF%BC%8C%E9%87%8F%E5%8C%96%E4%B8%8B%E6%9D%A5%E5%B7%AE%E4%B8%80%E4%B8%AA%E9%87%8F%E7%BA%A7%E3%80%82">
+        <span class="k">A</span>
+        <span>先修默认口令，因为它直接给出最高权限入口；缺头只是少一道浏览器侧的保险</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%B9%E6%98%93%E6%94%B9%E4%B8%8D%E7%AD%89%E4%BA%8E%E8%AF%A5%E5%85%88%E6%94%B9%EF%BC%9B%E4%BC%98%E5%85%88%E7%BA%A7%E7%9C%8B%E8%A2%AB%E5%88%A9%E7%94%A8%E7%9A%84%E4%BB%A3%E4%BB%B7%EF%BC%8C%E4%B8%8D%E7%9C%8B%E5%AE%9E%E6%96%BD%E6%88%90%E6%9C%AC%E3%80%82%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E9%82%A3%E6%9D%A1%E6%94%BE%E7%9D%80%E4%B8%8D%E5%8A%A8%EF%BC%8C%E5%85%B6%E4%BB%96%E5%86%8D%E5%8A%A0%E5%A4%9A%E5%B0%91%E5%A4%B4%E9%83%BD%E6%8C%A1%E4%B8%8D%E4%BD%8F%E8%BF%9B%E5%90%8E%E5%8F%B0%E7%9A%84%E4%BA%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>先补安全头，因为改配置最快，十分钟就能上</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E6%9D%A1%E9%83%BD%E9%87%8D%E8%A6%81%EF%BC%8C%E4%BD%86%E8%B5%84%E6%BA%90%E6%9C%89%E9%99%90%E6%97%B6%E5%BF%85%E9%A1%BB%E6%8E%92%E5%BA%8F%EF%BC%9B%E6%8A%8A%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E6%8B%BF%E5%88%B0%E6%8E%A7%E5%88%B6%E6%9D%83%E2%80%9D%E5%BD%93%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%B0%BA%E5%AD%90%EF%BC%8C%E8%83%BD%E9%81%BF%E5%BC%80%E5%A4%A7%E9%83%A8%E5%88%86%E7%BA%A0%E7%BB%93%E3%80%82">
+        <span class="k">C</span>
+        <span>两条一样急，随便挑一条开始</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E6%98%AF%E9%83%A8%E7%BD%B2%E5%89%8D%E5%BF%85%E9%A1%BB%E8%BF%87%E7%9A%84%E9%97%A8%E6%A7%9B%EF%BC%8C%E6%94%BE%E5%88%B0%E8%BF%AD%E4%BB%A3%E9%87%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%AE%83%E6%8C%82%E5%9C%A8%E7%BA%BF%E4%B8%8A%EF%BC%9B%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E4%B8%8D%E8%AF%A5%E8%BF%9B%E5%85%A5%E5%BE%85%E6%8E%92%E6%9C%9F%E7%8A%B6%E6%80%81%E3%80%82">
+        <span class="k">D</span>
+        <span>都不急，等下次迭代统一处理</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22commonpath%22%5D" data-explain="%E5%A1%AB%E4%B8%8A%20commonpath%20%E5%90%8E%E5%85%88%E7%AE%97%E5%87%BA%20%2Fetc%2Fpasswd%EF%BC%8C%E5%86%8D%E4%B8%8E%20%2Fsrv%2Ffiles%20%E6%AF%94%E5%85%AC%E5%85%B1%E7%9B%AE%E5%BD%95%E5%89%8D%E7%BC%80%EF%BC%8C%E7%BB%93%E6%9E%9C%E4%B8%8D%E7%AD%89%E4%BA%8E%20base%EF%BC%8C%E6%89%80%E4%BB%A5%E6%89%93%E5%8D%B0%E2%80%9C%E8%B6%8A%E7%95%8C%E2%80%9D%E3%80%82%E8%BF%99%E9%87%8C%E4%B8%A4%E4%B8%AA%E8%B7%AF%E5%BE%84%E9%83%BD%E5%BF%85%E9%A1%BB%E5%85%88%20realpath%EF%BC%8C%E5%90%A6%E5%88%99%E5%9F%BA%E7%9B%AE%E5%BD%95%E9%87%8C%E6%9C%89%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%E6%88%96%E8%80%85%E8%BE%93%E5%85%A5%E9%87%8C%E6%9C%89%20..%20%E6%97%B6%EF%BC%8C%E6%AF%94%E5%87%BA%E6%9D%A5%E7%9A%84%E7%BB%93%E6%9E%9C%E4%B8%8D%E5%8F%AF%E4%BF%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全判断越界用的函数名，让这段代码打印“越界”。</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import os
+base = os.path.realpath(&quot;/srv/files&quot;)
+target = os.path.realpath(os.path.join(base, &quot;../../etc/passwd&quot;))
+print(&quot;越界&quot; if os.path.____([base, target]) != base else &quot;范围内&quot;)
+PY</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>按路径分段比公共前缀，而不是按字符比。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E6%8A%A5%E5%91%8A%E6%8A%8A%E7%BB%93%E8%AE%BA%E5%86%99%E6%AD%BB%E5%9C%A8%E6%96%87%E5%AD%97%E9%87%8C%EF%BC%9AF02%20%E7%9A%84%E5%AE%9E%E6%B5%8B%E6%98%AF%20unlocked%EF%BC%8C%E6%9C%AC%E8%AF%A5%E5%88%A4%E6%9C%AA%E4%BF%AE%E5%A4%8D%EF%BC%8C%E5%8D%B4%E8%A2%AB%E8%AE%B0%E6%88%90%E5%B7%B2%E4%BF%AE%E5%A4%8D%EF%BC%8C%E4%B8%8B%E4%B8%80%E8%BD%AE%E5%A4%8D%E6%B5%8B%E5%B0%B1%E4%BC%9A%E9%9C%B2%E9%A6%85%EF%BC%8C%E5%89%8D%E9%9D%A2%E6%89%80%E6%9C%89%E7%BB%93%E8%AE%BA%E9%83%BD%E4%BC%9A%E8%A2%AB%E8%BF%9E%E5%B8%A6%E6%80%80%E7%96%91%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E8%AE%A9%E7%BB%93%E8%AE%BA%E4%BB%8E%E6%AF%94%E8%BE%83%E9%87%8C%E9%95%BF%E5%87%BA%E6%9D%A5%EF%BC%8C%E5%B9%B6%E4%B8%94%E6%8A%8A%E6%9C%9F%E6%9C%9B%E5%80%BC%E5%92%8C%E5%AE%9E%E6%B5%8B%E5%80%BC%E9%83%BD%E7%95%99%E5%9C%A8%E7%BB%93%E6%9E%9C%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E8%B0%81%E6%9D%A5%E7%9C%8B%E9%83%BD%E8%83%BD%E8%87%AA%E5%B7%B1%E6%A0%B8%E5%AF%B9%E3%80%82%E6%9C%80%E5%90%8E%E9%82%A3%E5%8F%A5%E4%B8%A4%E4%B8%AA%E8%AE%A1%E6%95%B0%E5%B0%B1%E6%98%AF%E6%8A%A5%E5%91%8A%E9%87%8C%E8%83%BD%E5%BC%95%E7%94%A8%E7%9A%84%E6%95%B0%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份复测报告不看实测结果，直接把两条都写成已修复。改好它，让结论由数据算出来。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'F01|已修复' 'F02|已修复' &gt; retest.tsv
+echo &quot;共 $(grep -c . retest.tsv) 条，全部已修复&quot; &gt; report.md
+cat report.md</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' \
+  'F01|403|403' \
+  'F02|locks|unlocked' &gt; retest_raw.tsv
+
+: &gt; retest_result.tsv
+while IFS='|' read -r id want got; do
+  if [ &quot;$want&quot; = &quot;$got&quot; ]; then
+    printf '%s\n' &quot;$id|$want|$got|已修复&quot; &gt;&gt; retest_result.tsv
+  else
+    printf '%s\n' &quot;$id|$want|$got|未修复&quot; &gt;&gt; retest_result.tsv
+  fi
+done &lt; retest_raw.tsv
+
+cat retest_result.tsv
+echo &quot;已修复 $(grep -c '已修复' retest_result.tsv) 条，未修复 $(grep -c '未修复' retest_result.tsv) 条&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%90%88%E6%A0%BC%E7%8E%87%2071%25" data-explain="%E5%90%88%E6%A0%BC%E9%A1%B9%E6%98%AF%205%EF%BC%8C5%20%E4%B9%98%20100%20%E9%99%A4%E4%BB%A5%207%20%E7%AD%89%E4%BA%8E%2071.43%EF%BC%8C%25.0f%20%E7%BB%99%E5%87%BA%2071%E3%80%82%E8%BF%99%E9%87%8C%E5%86%99%E6%88%90%20(n-f)%20%E6%98%AF%E5%90%88%E6%A0%BC%E9%A1%B9%EF%BC%8C%E6%AF%94%E5%86%8D%E7%BB%9F%E8%AE%A1%E4%B8%80%E9%81%8D%20PASS%20%E6%9B%B4%E7%9C%81%E4%BA%8B%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%AD%97%E5%AF%B9%E4%B8%8D%E4%B8%8A%E7%9A%84%E9%A3%8E%E9%99%A9%E3%80%82%E8%8B%A5%E6%8D%A2%E6%88%90%20%25d%20%E4%BC%9A%E5%BE%97%E5%88%B0%2071%20%E8%BF%98%E6%98%AF%2070%EF%BC%9F%25d%20%E6%88%AA%E6%96%AD%E5%B0%8F%E6%95%B0%EF%BC%8C%E4%B9%9F%E6%98%AF%2071%EF%BC%8C%E4%BD%86%E5%BD%93%E5%90%88%E6%A0%BC%E7%8E%87%E6%98%AF%2066.6%20%E6%97%B6%E4%B8%A4%E8%80%85%E5%B0%B1%E4%BC%9A%E5%88%86%E5%B2%94%EF%BC%8866%20%E4%B8%8E%2067%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%A8%E7%AF%87%E7%BB%9F%E4%B8%80%E4%B8%80%E7%A7%8D%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">七行记录里两行 FAIL。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'C01|FAIL' 'C02|PASS' 'C03|FAIL' 'C04|PASS' 'C05|PASS' 'C06|PASS' 'C07|PASS' &gt; f.tsv
+awk -F'|' '{n++; if ($2==&quot;FAIL&quot;) f++} END {printf &quot;合格率 %.0f%%\n&quot;, (n-f)*100/n}' f.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>n 是 7，f 是 2，合格 5 项；5*100/7 是 71.43，%.0f 会四舍五入。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%80%E8%8A%82%E6%9C%80%E5%AE%B9%E6%98%93%E4%B8%A2%E7%9A%84%E5%88%86%E6%98%AF%E6%8A%8A%E2%80%9C%E4%BF%A1%E6%81%AF%E6%B3%84%E9%9C%B2%E2%80%9D%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E6%95%B4%E4%BD%93%E3%80%82%E5%AE%9E%E9%99%85%E5%AE%83%E6%98%AF%E4%B8%80%E6%9D%A1%E4%BB%8E%E7%BA%BF%E7%B4%A2%E5%88%B0%E5%85%A5%E5%8F%A3%E7%9A%84%E9%98%B6%E6%A2%AF%EF%BC%9A%E7%89%88%E6%9C%AC%E5%8F%B7%E5%91%8A%E8%AF%89%E5%AF%B9%E6%96%B9%E8%AF%95%E5%93%AA%E4%BA%9B%E5%B7%B2%E7%9F%A5%E9%97%AE%E9%A2%98%EF%BC%8C%E5%A0%86%E6%A0%88%E5%92%8C%E7%9B%AE%E5%BD%95%E5%88%97%E8%A1%A8%E5%B8%AE%E4%BB%96%E6%89%BE%E5%85%B7%E4%BD%93%E4%BD%8D%E7%BD%AE%EF%BC%8C%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E7%9B%B4%E6%8E%A5%E6%8A%8A%E4%BB%96%E9%80%81%E8%BF%9B%E9%97%A8%E3%80%82%E4%BF%AE%E7%9A%84%E6%97%B6%E5%80%99%E4%BB%8E%E9%98%B6%E6%A2%AF%E4%B8%8A%E7%AB%AF%E5%BE%80%E4%B8%8B%E6%B8%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把版本号、错误页堆栈、目录列表、默认口令这四样放在一起看，哪种判断是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%88%86%E6%B8%85%E2%80%9C%E7%9B%B4%E6%8E%A5%E8%83%BD%E8%BF%9B%E2%80%9D%E5%92%8C%E2%80%9C%E6%8F%90%E4%BE%9B%E7%BA%BF%E7%B4%A2%E2%80%9D%E6%89%8D%E8%83%BD%E6%8E%92%E5%BA%8F%EF%BC%9B%E5%90%8C%E4%B8%80%E7%B1%BB%E9%87%8C%E6%B7%B7%E7%9D%80%E5%85%A5%E5%8F%A3%E5%92%8C%E6%8F%90%E7%A4%BA%EF%BC%8C%E5%85%A8%E6%8C%89%E4%B8%80%E4%B8%AA%E4%BC%98%E5%85%88%E7%BA%A7%E5%A4%84%E7%90%86%E5%B0%B1%E4%BC%9A%E6%8A%8A%E6%9C%80%E6%80%A5%E7%9A%84%E6%8E%92%E5%88%B0%E5%90%8E%E9%9D%A2%E3%80%82">
+        <span class="k">A</span>
+        <span>四样都属于信息泄露面，但危害不同级：默认口令直接给出入口，堆栈和目录列表给的是线索，版本号只是线索里最浅的一层</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%97%8F%E7%89%88%E6%9C%AC%E5%8F%B7%E5%8F%AA%E4%BD%9C%E7%94%A8%E4%BA%8E%E5%93%8D%E5%BA%94%E5%A4%B4%E8%BF%99%E4%B8%80%E5%A4%84%EF%BC%8C%E5%A0%86%E6%A0%88%E3%80%81%E7%9B%AE%E5%BD%95%E5%88%97%E8%A1%A8%E3%80%81%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E5%88%86%E5%B1%9E%E4%B8%89%E4%B8%AA%E4%B8%8D%E5%90%8C%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E4%BA%92%E4%B8%8D%E7%89%B5%E8%BF%9E%E3%80%82">
+        <span class="k">B</span>
+        <span>把 Server 头藏掉，这四样就都解决了一半</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E8%83%BD%E7%99%BB%E8%BF%9B%E5%90%8E%E5%8F%B0%EF%BC%8C%E8%BF%99%E5%B0%B1%E6%98%AF%E7%9B%B4%E6%8E%A5%E5%8A%A8%E6%89%8B%EF%BC%9B%E8%80%8C%E4%B8%94%E7%BA%BF%E7%B4%A2%E6%98%AF%E4%B8%8B%E4%B8%80%E8%BD%AE%E6%94%BB%E5%87%BB%E7%9A%84%E8%B5%B7%E7%82%B9%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%9B%A0%E4%B8%BA%E2%80%9C%E6%B2%A1%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%E2%80%9D%E5%B0%B1%E5%BD%93%E6%B2%A1%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>它们都不算问题，因为没有一个能直接执行代码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A1%B5%E9%9D%A2%E5%A5%BD%E7%9C%8B%E6%98%AF%E6%A0%B7%E5%BC%8F%EF%BC%8C%E5%85%B3%E9%94%AE%E6%98%AF%E5%93%8D%E5%BA%94%E4%BD%93%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E7%89%B9%E5%BE%81%E4%B8%B2%EF%BC%9B%E8%B0%83%E8%AF%95%E5%BC%80%E5%85%B3%E4%B8%8D%E5%85%B3%EF%BC%8C%E6%8D%A2%E6%88%90%E4%BB%80%E4%B9%88%E6%A0%B7%E5%BC%8F%E9%83%BD%E7%85%A7%E6%A0%B7%E5%90%90%E5%A0%86%E6%A0%88%E3%80%82">
+        <span class="k">D</span>
+        <span>只要错误页做得好看，堆栈就不会泄露</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-I%22%2C%22--head%22%5D" data-explain="%E5%A1%AB%20-I%EF%BC%88%E6%88%96%20--head%EF%BC%89%E4%B9%8B%E5%90%8E%20curl%20%E5%8F%AA%E5%8F%91%20HEAD%20%E8%AF%B7%E6%B1%82%E5%B9%B6%E6%8A%8A%E5%93%8D%E5%BA%94%E5%A4%B4%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%B8%8D%E4%B8%8B%E8%BD%BD%E6%AD%A3%E6%96%87%EF%BC%8C%E6%A3%80%E6%9F%A5%E5%93%8D%E5%BA%94%E5%A4%B4%E6%97%B6%E7%94%A8%E5%AE%83%E6%9C%80%E5%BF%AB%E3%80%82%E6%B3%A8%E6%84%8F%E7%B4%A7%E8%B7%9F%E5%9C%A8%20-s%20%E5%90%8E%E9%9D%A2%E5%86%99%E6%88%90%20-sI%20%E6%98%AF%E5%90%88%E6%B3%95%E7%9A%84%E7%9F%AD%E9%80%89%E9%A1%B9%E5%90%88%E5%B9%B6%E5%86%99%E6%B3%95%E3%80%82%E5%A6%82%E6%9E%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8D%E6%94%AF%E6%8C%81%20HEAD%EF%BC%8C%E5%8F%AF%E4%BB%A5%E9%80%80%E5%9B%9E%20curl%20-s%20-D%20-%20-o%20%2Fdev%2Fnull%EF%BC%8C%E5%90%8C%E6%A0%B7%E6%98%AF%E5%8F%AA%E7%95%99%E5%A4%B4%E9%83%A8%E3%80%82%20%E6%9C%AC%E6%9C%BA%208000%20%E7%AB%AF%E5%8F%A3%E6%B2%A1%E8%B5%B7%E6%9C%8D%E5%8A%A1%E6%97%B6%20curl%20%E4%BC%9A%E6%8A%A5%E8%BF%9E%E6%8E%A5%E5%A4%B1%E8%B4%A5%EF%BC%88%E9%80%80%E5%87%BA%E7%A0%81%207%EF%BC%89%EF%BC%8C%E8%BF%99%E5%8F%AA%E8%AF%B4%E6%98%8E%E6%9C%8D%E5%8A%A1%E6%B2%A1%E5%BC%80%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E8%BF%99%E6%9D%A1%E6%A3%80%E6%9F%A5%E7%9A%84%E6%98%AF%E9%80%89%E9%A1%B9%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 curl 选项，让命令只取响应头，不下载页面正文。</div>
+  <pre class="ex-code"><code>curl -s ____ http://127.0.0.1:8000/ &gt; headers.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>短选项是一个大写字母 I，长选项是 --head。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2xx%203%20%E6%9D%A1%EF%BC%8C%E9%9D%9E%202xx%201%20%E6%9D%A1" data-explain="%E5%9B%9B%E6%9D%A1%E9%87%8C%20%2Fadmin%E3%80%81%2Flogin%E3%80%81%2Fconsole%20%E7%9A%84%E7%A0%81%E9%83%BD%E6%98%AF%E4%BB%A5%202%20%E5%BC%80%E5%A4%B4%E7%9A%84%20200%EF%BC%8C%E5%85%B1%203%20%E6%9D%A1%EF%BC%9B%2Fdebug%20%E7%9A%84%E7%A0%81%E6%98%AF%20404%EF%BC%8C%E8%A2%AB%20!~%20%E6%8C%91%E8%B5%B0%EF%BC%8C1%20%E6%9D%A1%E3%80%82%E7%94%A8%E6%AD%A3%E5%88%99%E7%9C%8B%E9%A6%96%E4%BD%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E5%86%99%E6%AD%BB%20200%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%20201%E3%80%81204%20%E8%BF%99%E4%BA%9B%E4%B9%9F%E7%AE%97%E6%88%90%E5%8A%9F%E5%93%8D%E5%BA%94%EF%BC%8C%E6%9E%9A%E4%B8%BE%E6%89%80%E6%9C%89%E6%88%90%E5%8A%9F%E7%A0%81%E5%AE%B9%E6%98%93%E6%BC%8F%E3%80%82%E8%BF%99%E4%B8%AA%E5%88%86%E6%B3%95%E6%AF%94%E9%80%90%E6%9D%A1%E5%86%99%20200%20%E6%9B%B4%E8%83%BD%E5%8F%8D%E6%98%A0%E2%80%9C%E6%9C%89%E5%A4%9A%E5%B0%91%E5%85%A5%E5%8F%A3%E6%98%AF%E9%80%9A%E7%9A%84%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四条探测记录，两个响应码以 2 开头。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' '/admin|200' '/login|200' '/debug|404' '/console|200' &gt; p.tsv
+echo &quot;2xx $(awk -F'|' '$2 ~ /^2/' p.tsv | grep -c .) 条，非 2xx $(awk -F'|' '$2 !~ /^2/' p.tsv | grep -c .) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>~ 表示匹配后面的正则，!~ 表示不匹配；^2 只看开头是不是 2。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E6%9D%A1%E6%A0%87%E5%87%86%E8%AE%B0%E4%BD%8F%EF%BC%9A%E7%BB%93%E8%AE%BA%E5%BF%85%E9%A1%BB%E8%83%BD%E8%A2%AB%E5%88%AB%E4%BA%BA%E9%87%8D%E8%B7%91%E5%87%BA%E6%9D%A5%E3%80%82%E6%A3%80%E6%9F%A5%E8%A1%A8%E9%87%8C%E5%A1%9E%E8%BF%9B%E2%80%9C%E5%91%BD%E4%BB%A4%E3%80%81%E6%9C%9F%E6%9C%9B%E5%80%BC%E3%80%81%E5%AE%9E%E6%B5%8B%E5%80%BC%E2%80%9D%E4%B8%89%E6%A0%B7%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%8A%A5%E5%91%8A%E5%B0%B1%E4%BB%8E%E4%B8%80%E4%BB%BD%E8%87%AA%E8%BF%B0%E5%8F%98%E6%88%90%E4%B8%80%E4%BB%BD%E5%8F%AF%E9%AA%8C%E8%AF%81%E7%9A%84%E8%AE%B0%E5%BD%95%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E8%BF%99%E9%97%A8%E8%AF%BE%E5%8F%8D%E5%A4%8D%E5%BC%BA%E8%B0%83%E5%B7%A5%E7%A8%8B%E5%8C%96%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一条检查项标成“已修复”，最少要附带什么才算有证据？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%90%8C%E4%B8%80%E5%91%BD%E4%BB%A4%E3%80%81%E5%90%8C%E4%B8%80%E6%9C%9F%E6%9C%9B%E5%80%BC%EF%BC%8C%E5%8A%A0%E4%B8%8A%E4%BF%AE%E5%A5%BD%E4%B9%8B%E5%90%8E%E7%9A%84%E5%AE%9E%E6%B5%8B%E5%80%BC%EF%BC%8C%E7%AC%AC%E4%B8%89%E6%96%B9%E7%85%A7%E7%9D%80%E9%87%8D%E8%B7%91%E4%B8%80%E9%81%8D%E5%B0%B1%E8%83%BD%E9%AA%8C%E8%AF%81%EF%BC%8C%E8%BF%99%E6%89%8D%E5%8F%AB%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>修复前后用同一条命令跑出的结果，也就是期望值和实测值两列</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E8%BD%AC%E8%BF%B0%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%AF%81%E6%8D%AE%EF%BC%9B%E4%B8%8B%E4%B8%80%E8%BD%AE%E5%A4%8D%E6%B5%8B%E4%B8%80%E6%97%A6%E4%B8%8D%E5%90%8C%EF%BC%8C%E5%89%8D%E9%9D%A2%E6%89%80%E6%9C%89%E7%BB%93%E8%AE%BA%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E9%83%BD%E4%BC%9A%E8%BF%9E%E5%B8%A6%E4%B8%8B%E9%99%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>一句“开发说已经改好了”</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%88%AA%E5%9B%BE%E8%83%BD%E8%AF%B4%E6%98%8E%E6%9F%90%E4%B8%AA%E6%97%B6%E5%88%BB%E6%9F%90%E4%B8%AA%E9%A1%B5%E9%9D%A2%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%EF%BC%8C%E4%BD%86%E7%9C%8B%E4%B8%8D%E5%87%BA%E7%94%A8%E7%9A%84%E6%98%AF%E5%93%AA%E6%9D%A1%E5%91%BD%E4%BB%A4%E3%80%81%E5%88%AB%E7%9A%84%E8%B7%AF%E5%BE%84%E8%BF%98%E9%80%9A%E4%B8%8D%E9%80%9A%EF%BC%8C%E4%B9%9F%E6%97%A0%E6%B3%95%E9%87%8D%E8%B7%91%E3%80%82">
+        <span class="k">C</span>
+        <span>一张改完之后的截图</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E6%8E%89%E4%B9%8B%E5%90%8E%E6%B2%A1%E4%BA%BA%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%AA%E5%9D%91%E6%9B%BE%E7%BB%8F%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%90%8C%E7%B1%BB%E9%97%AE%E9%A2%98%E5%86%8D%E7%8A%AF%E6%97%B6%E4%B9%9F%E6%B2%A1%E6%9C%89%E5%8F%82%E7%85%A7%EF%BC%9B%E5%B7%B2%E4%BF%AE%E5%A4%8D%E7%9A%84%E9%A1%B9%E8%A6%81%E4%BF%9D%E7%95%99%E5%B9%B6%E9%99%84%E5%A4%8D%E6%B5%8B%E7%BB%93%E6%9E%9C%E3%80%82">
+        <span class="k">D</span>
+        <span>把这一项从检查表里删掉，标到底了就看不见问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%86%99%E6%AD%BB%E7%9A%84%E2%80%9C%E5%85%A8%E9%83%A8%E9%80%9A%E8%BF%87%E2%80%9D%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E4%BC%9A%E5%AE%89%E9%9D%99%E5%9C%B0%E7%BB%99%E5%87%BA%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%EF%BC%8C%E8%BF%99%E7%A7%8D%E9%94%99%E8%AF%AF%E6%AF%94%E8%84%9A%E6%9C%AC%E5%B4%A9%E6%BA%83%E6%9B%B4%E9%9A%BE%E5%8F%91%E7%8E%B0%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E8%AE%A9%E7%BB%93%E8%AE%BA%E7%94%B1%E6%95%B0%E6%8D%AE%E5%86%B3%E5%AE%9A%EF%BC%9A%E5%85%88%E7%94%A8%20awk%20%E6%8C%91%E5%87%BA%20FAIL%20%E8%A1%8C%E5%86%8D%E8%AE%A1%E6%95%B0%EF%BC%8C%E6%A0%B9%E6%8D%AE%E6%95%B0%E5%AD%97%E9%80%89%E5%88%86%E6%94%AF%EF%BC%8C%E5%B9%B6%E6%8A%8A%E4%B8%8D%E5%90%88%E6%A0%BC%E7%9A%84%E7%BC%96%E5%8F%B7%E4%B8%80%E8%B5%B7%E5%88%97%E5%87%BA%E6%9D%A5%E3%80%82%E8%BF%99%E6%A0%B7%E8%A1%A8%E9%87%8C%E4%B8%80%E6%9C%89%E5%8F%98%E5%8C%96%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E8%B7%9F%E7%9D%80%E5%8F%98%EF%BC%8C%E6%8A%A5%E5%91%8A%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E6%AF%94%E6%95%B0%E6%8D%AE%E6%9B%B4%E4%B9%90%E8%A7%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个脚本把结论写死成全部通过。改好它，让结论从 findings.tsv 里算出来，并列出还要修的编号。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'C01|FAIL' 'C02|FAIL' &gt; findings.tsv
+echo &quot;结论: 全部通过&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'C01|FAIL' 'C02|PASS' &gt; findings.tsv
+fail=$(awk -F'|' '$2==&quot;FAIL&quot;' findings.tsv | grep -c .)
+if [ &quot;$fail&quot; -gt 0 ]; then
+  echo &quot;结论: 不合格 $fail 项，先修这些&quot;
+  awk -F'|' '$2==&quot;FAIL&quot; {print &quot;  &quot; $1}' findings.tsv
+else
+  echo &quot;结论: 全部通过&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%AB%98%E5%8D%B1%202%20%E9%A1%B9" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E5%90%AB%20DEBUG%E3%80%81%E7%AC%AC%E4%BA%8C%E8%A1%8C%E5%90%AB%20admin%EF%BC%8C%E5%90%84%E5%91%BD%E4%B8%AD%E4%B8%80%E6%AC%A1%EF%BC%8C1%20%E5%8A%A0%201%20%E7%AD%89%E4%BA%8E%202%EF%BC%8C%E6%89%93%E5%8D%B0%E2%80%9C%E9%AB%98%E5%8D%B1%202%20%E9%A1%B9%E2%80%9D%E3%80%82%E7%AC%AC%E4%B8%89%E8%A1%8C%20headers%7Cmissing%20%E5%B1%9E%E4%BA%8E%E7%BC%BA%E5%AE%89%E5%85%A8%E5%A4%B4%EF%BC%8C%E6%8C%89%E4%BC%98%E5%85%88%E7%BA%A7%E4%B8%8D%E7%AE%97%E9%AB%98%E5%8D%B1%EF%BC%8C%E6%89%80%E4%BB%A5%E6%B2%A1%E8%A2%AB%E7%BB%9F%E8%AE%A1%E8%BF%9B%E6%9D%A5%E3%80%82%E8%BF%99%E4%B8%AA%E5%88%86%E7%B1%BB%E5%8F%A3%E5%BE%84%E8%A6%81%E6%8F%90%E5%89%8D%E5%86%99%E8%BF%9B%E6%A3%80%E6%9F%A5%E8%A1%A8%E6%8A%AC%E5%A4%B4%EF%BC%8C%E5%90%A6%E5%88%99%E6%9C%89%E4%BA%BA%E4%BC%9A%E6%8A%8A%E7%BC%BA%E5%A4%B4%E4%B9%9F%E7%AE%97%E6%88%90%E9%AB%98%E5%8D%B1%EF%BC%8C%E6%95%B0%E5%AD%97%E5%B0%B1%E6%B2%A1%E6%B3%95%E6%AF%94%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两行记录分别对应调试开关和默认口令。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'DEBUG|on' 'admin|default' 'headers|missing' &gt; f.tsv
+echo &quot;高危 $(( $(grep -c 'DEBUG' f.tsv) + $(grep -c 'admin' f.tsv) )) 项&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>$(( )) 里可以做加法，里面又能嵌套 $( ) 取命令输出。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BA%A4%E4%BB%98%E7%9A%84%E6%A0%87%E5%87%86%E4%B8%8D%E6%98%AF%E2%80%9C%E5%85%A8%E7%BB%BF%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E6%AF%8F%E4%B8%80%E6%9D%A1%E9%83%BD%E6%9C%89%E7%BB%93%E8%AE%BA%EF%BC%8C%E4%B8%94%E9%97%A8%E6%A7%9B%E9%A1%B9%E5%BF%85%E9%A1%BB%E8%BF%87%E2%80%9D%E3%80%82%E6%8A%8A%E6%A3%80%E6%9F%A5%E9%A1%B9%E5%88%86%E6%88%90%E9%97%A8%E6%A7%9B%E9%A1%B9%E5%92%8C%E5%8A%A0%E5%9B%BA%E9%A1%B9%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E5%88%86%E5%88%AB%E7%BB%9F%E8%AE%A1%EF%BC%8C%E8%BF%99%E6%A0%B7%E6%97%A2%E4%B8%8D%E4%BC%9A%E8%A2%AB%E4%B8%80%E6%9D%A1%E6%97%A0%E5%85%B3%E7%B4%A7%E8%A6%81%E7%9A%84%E7%BC%BA%E5%A4%B1%E5%8D%A1%E4%BD%8F%E4%B8%8A%E7%BA%BF%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%8A%8A%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E8%BF%99%E7%A7%8D%E5%85%A5%E5%8F%A3%E9%97%AE%E9%A2%98%E9%A1%BA%E6%89%8B%E6%94%BE%E8%BF%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">部署前的这一轮检查，做到哪一步才算可以交付？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E5%92%8C%E8%B0%83%E8%AF%95%E5%BC%80%E5%85%B3%E5%B1%9E%E4%BA%8E%E2%80%9C%E4%B8%8D%E8%83%BD%E5%B8%A6%E7%97%85%E4%B8%8A%E7%BA%BF%E2%80%9D%E7%9A%84%E9%97%A8%E6%A7%9B%E9%A1%B9%EF%BC%8C%E5%85%B6%E4%BD%99%E9%A1%B9%E5%8F%AF%E4%BB%A5%E5%B8%A6%E8%BF%9B%E5%BE%85%E5%8A%9E%E4%BD%86%E5%BF%85%E9%A1%BB%E5%86%99%E6%B8%85%E9%A3%8E%E9%99%A9%EF%BC%9B%E8%BF%99%E6%A0%B7%E4%BA%A4%E4%BB%98%E6%97%B6%E8%B0%81%E9%83%BD%E7%9F%A5%E9%81%93%E5%93%AA%E6%9D%A1%E5%B7%B2%E7%BB%8F%E5%A4%84%E7%90%86%E5%88%B0%E5%93%AA%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>五类问题都各有检查项、每条都有命令和期望值、跑完的结论是默认口令已改且调试已关，剩下的不合格项写成待办并标注风险</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%93%8D%E5%BA%94%E5%A4%B4%E6%98%AF%E5%8A%A0%E5%9B%BA%E9%A1%B9%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E7%99%BB%E5%BD%95%E5%92%8C%E8%B0%83%E8%AF%95%E6%8E%A7%E5%88%B6%E5%8F%B0%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%EF%BC%9B%E5%8F%AA%E9%85%8D%E5%A4%B4%E7%AD%89%E4%BA%8E%E5%8F%AA%E6%93%A6%E4%BA%86%E8%A1%A8%E9%9D%A2%E9%82%A3%E4%B8%80%E5%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>只要响应头都配齐了，就可以上线</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9C%9F%E5%AE%9E%E9%A1%B9%E7%9B%AE%E9%87%8C%E6%80%BB%E6%9C%89%E6%9D%83%E8%A1%A1%EF%BC%8C%E6%AF%94%E5%A6%82%E6%9F%90%E4%B8%AA%E6%97%A7%E5%A4%B4%E7%BC%BA%E4%BA%86%E4%BD%86%E5%BD%B1%E5%93%8D%E6%9C%89%E9%99%90%EF%BC%9B%E4%B8%80%E5%88%80%E5%88%87%E4%BC%9A%E8%AE%A9%E6%A3%80%E6%9F%A5%E8%A1%A8%E8%A2%AB%E7%BB%95%E8%BF%87%EF%BC%8C%E5%8F%8D%E8%80%8C%E4%B8%8D%E5%A6%82%E5%88%86%E7%BA%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>所有检查项都合格才能上线，一条不合格都不许交</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A3%80%E6%9F%A5%E8%A1%A8%E6%98%AF%E9%83%A8%E7%BD%B2%E5%89%8D%E7%9A%84%E6%8B%A6%E6%88%AA%E7%BD%91%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BA%8B%E5%90%8E%E8%BF%BD%E8%B4%A3%E7%9A%84%E6%9D%90%E6%96%99%EF%BC%9B%E5%8F%91%E7%8E%B0%E9%97%AE%E9%A2%98%E5%BD%93%E6%97%B6%E5%B0%B1%E6%94%B9%EF%BC%8C%E6%89%8D%E6%98%AF%E5%AE%83%E7%9A%84%E7%94%A8%E9%80%94%E3%80%82">
+        <span class="k">D</span>
+        <span>检查表做完存档，等出事再翻出来看</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在本机回环地址上起一个故意留成默认配置的靶场服务，跑出一份含判定依据的部署前检查表，覆盖默认口令、调试开关、错误页堆栈、目录遍历、安全响应头五类，并算出合格率。</h2></div>
+  <p class="prose"><b>准备：</b>一台装了 python3 和 curl 的 Linux 或 macOS，不需要联网。靶场就是 python3 自带的 http.server：它默认开启目录列表、会在 Server 头里报出 Python 版本、不带任何安全响应头，正好当反面对照。整个实验只对 127.0.0.1 操作。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 /tmp/b14_lab 目录，写 lab.env 登记 http://127.0.0.1:8000，写 boundary.txt 写清目标、允许动作和禁止动作</li><li>开跑前先核对 lab.env 里的地址是本机回环地址，不是就打印提示并退出，不发出任何请求</li><li>写一份故意留成默认配置的 app.py（调试开关开着、默认口令写死、路径直接拼接），作为静态自查对象</li><li>用 curl -sI 抓回响应头，逐个核对五个安全头，并检查 Server 头是否泄露版本</li><li>再抓两次：一次根目录判断目录列表是否开启，一次不存在的路径判断错误页是否含堆栈</li><li>把八到十项结果写进 findings.tsv（编号|检查项|PASS 或 FAIL），算出不合格项和合格率</li><li>把 app.py 里的 DEBUG = True 改成 False 再跑一次静态自查，确认对应的 FAIL 消失，这就是一次复测</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>脚本第一行输出“边界核对: http://127.0.0.1:8000 是本机靶场，开始检查”；把 lab.env 改成外部地址再跑，会打印“不是本机靶场，停止”并以非零状态退出</span></li><li><input type="checkbox"><span>findings.tsv 至少 11 行，且包含 5 个以 H- 开头的缺头项、S01 Server 泄露、D01 目录列表开启、G01 调试开关未关、G02 默认口令、P01 路径拼接</span></li><li><input type="checkbox"><span>E01 这一行是 PASS，说明抓回来的 404 页面里没有出现 Traceback 特征串</span></li><li><input type="checkbox"><span>打印的汇总行里不合格数与 findings.tsv 中 FAIL 的行数完全一致，合格率用 awk 的 %.0f 算出，能自己用计算器复核</span></li><li><input type="checkbox"><span>最后一行复测输出“复测: 调试开关已关”，且再跑一次脚本时 G01 变成 PASS（因为 app.py 已经被改）</span></li><li><input type="checkbox"><span>目录列表检查能通过改 python3 -m http.server 的启动参数或手写一个返回固定 HTML 的小服务对比出差异，说明这条判定确实在看响应内容</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>ROOT=/tmp/b14_lab
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT/pub&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+echo &quot;http://127.0.0.1:8000&quot; &gt; lab.env
+printf '%s\n' \
+  '目标: 本机 127.0.0.1:8000 上 python3 -m http.server 起的默认配置服务' \
+  '允许: 只读抓响应头、看目录列表、静态自查自己的源码' \
+  '禁止: 对非本机地址发请求、口令爆破、写入靶场' &gt; boundary.txt
+
+LAB=$(cat lab.env)
+printf '%s\n' &quot;$LAB&quot; | grep -Eq '^http://(127[.]0[.]0[.]1|localhost):[0-9]+$' || {
+  echo &quot;边界核对: $LAB 不是本机靶场，停止&quot;; exit 1; }
+echo &quot;边界核对: $LAB 是本机靶场，开始检查&quot;
+
+# 故意留成默认配置的应用源码, 用于静态自查
+cat &gt; app.py &lt;&lt;'EOF'
+DEBUG = True
+ADMIN_USER = &quot;admin&quot;
+ADMIN_PASS = &quot;admin123&quot;
+import os
+def read(name):
+    return open(os.path.join(&quot;/srv/files&quot;, name)).read()
+EOF
+
+printf 'hello\n' &gt; pub/index.txt
+python3 -m http.server 8000 --directory pub &gt; server.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+
+curl -sI &quot;$LAB/&quot; &gt; headers.txt
+: &gt; findings.tsv
+rec() { printf '%s|%s|%s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot; &gt;&gt; findings.tsv; }
+
+for h in Content-Security-Policy X-Content-Type-Options X-Frame-Options Referrer-Policy Strict-Transport-Security; do
+  if grep -qi &quot;^$h:&quot; headers.txt; then rec &quot;H-$h&quot; &quot;$h 已配置&quot; PASS; else rec &quot;H-$h&quot; &quot;$h 缺失&quot; FAIL; fi
+done
+if grep -qi '^Server:' headers.txt; then rec S01 &quot;Server 头泄露中间件版本&quot; FAIL; else rec S01 &quot;Server 头已隐藏&quot; PASS; fi
+if curl -s &quot;$LAB/&quot; | grep -q 'Directory listing for'; then rec D01 &quot;目录列表开启&quot; FAIL; else rec D01 &quot;目录列表关闭&quot; PASS; fi
+if curl -s &quot;$LAB/no-such-file&quot; | grep -q 'Traceback'; then rec E01 &quot;错误页含堆栈&quot; FAIL; else rec E01 &quot;错误页不含堆栈&quot; PASS; fi
+if grep -q 'DEBUG = True' app.py; then rec G01 &quot;调试开关未关&quot; FAIL; else rec G01 &quot;调试开关已关&quot; PASS; fi
+if grep -q 'ADMIN_PASS = &quot;admin123&quot;' app.py; then rec G02 &quot;默认口令写死在代码里&quot; FAIL; else rec G02 &quot;没有默认口令&quot; PASS; fi
+if grep -q 'os.path.join(&quot;/srv/files&quot;, name)' app.py; then rec P01 &quot;路径直接拼接未校验越界&quot; FAIL; else rec P01 &quot;路径已做越界校验&quot; PASS; fi
+
+kill &quot;$SRV&quot; 2&gt;/dev/null
+
+total=$(grep -c . findings.tsv)
+fail=$(awk -F'|' '$3==&quot;FAIL&quot;' findings.tsv | grep -c .)
+rate=$(awk -F'|' '{n++; if ($3==&quot;FAIL&quot;) f++} END {printf &quot;%.0f&quot;, (n-f)*100/n}' findings.tsv)
+echo &quot;共 $total 项，不合格 $fail 项，合格率 $rate%&quot;
+awk -F'|' '$3==&quot;FAIL&quot; {print &quot;  &quot; $1 &quot; &quot; $2}' findings.tsv
+
+# 复测: 关掉调试开关, 再跑静态自查
+sed -i 's/^DEBUG = True/DEBUG = False/' app.py
+grep -q 'DEBUG = True' app.py &amp;&amp; echo &quot;复测: 仍然开着&quot; || echo &quot;复测: 调试开关已关&quot;
+cat findings.tsv</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>卡住时先看两件小事：一是 curl 拿不到响应，通常是 sleep 1 不够长，把等待加到两秒；二是 findings.tsv 里出现重复行，说明 rec 写了两遍，重新跑之前记得先 : &gt; findings.tsv 清空。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>部署前安全配置检查表与一键复测脚本</h2></div>
+  <p class="brief">把本课四类检查做成一个能反复跑的脚本 deploy_check.sh：给它一个本机地址，它核对边界、跑自动项、列出人工项、输出 findings.tsv 与 checklist.md，并算出合格率；再用 APPLY_FIX=1 修掉调试开关和路径拼接两处，复测确认合格率上升。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>脚本接受一个地址参数，默认 http://127.0.0.1:8000，第一步核对它是不是本机回环地址，不是就退出且不发出任何请求</li><li>自动项至少覆盖：五个安全响应头、Server 头泄露、目录列表、错误页堆栈、源码里的调试开关、默认口令、路径拼接，共 11 条以上</li><li>每条自动项都要有编号、检查项、PASS 或 FAIL 三列，写进 findings.tsv</li><li>人工项单独列一份清单（至少三条，比如口令是否已改、错误页文案是否合规、CSP 是否与业务页面匹配），不能混进自动合格率</li><li>checklist.md 分三节：演练边界、自动项结果、人工待确认项，并在末尾写清共几项、不合格几项、合格率</li><li>合格率用 awk 的 %.0f 计算，脚本里不出现写死的通过结论</li><li>提供 APPLY_FIX=1 模式：改写 app.py 的调试开关和路径校验，然后重新跑静态项，用同一份 findings 格式输出复测结果</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只写边界核对那一段，用两个地址各跑一次，确认一个放行一个拒绝并且被拒绝时没有任何 curl 发出</li><li>把 11 条自动项一条一条加进去，每加一条就单独跑一次看 findings.tsv 的那一行对不对，别一次写完再调</li><li>人工项清单单独一个文件 manual.md，写清每一项要看什么、看谁的代码或配置</li><li>汇总部分先用 awk 算出几个数，再用 printf 拼进 checklist.md，最后 cat 出来通读一遍看数字有没有打架</li><li>加 APPLY_FIX=1 分支：改完 app.py 立刻重跑静态项，对比修复前后的 FAIL 条数，把差值写进报告</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/sh
+# deploy_check.sh  用法: ./deploy_check.sh [http://127.0.0.1:8000]
+BASE=${1:-http://127.0.0.1:8000}
+ROOT=/tmp/b14_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT/pub&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 边界核对: TODO 用 grep -Eq 判断 BASE 是不是 http://127.0.0.1:端口 或 http://localhost:端口
+#    不是就打印提示并 exit 1, 不发出任何请求
+
+# 2) 靶场源码: TODO 写 app.py, 含 DEBUG = True、ADMIN_PASS = &quot;admin123&quot;、os.path.join 路径拼接
+
+# 3) 起服务: TODO python3 -m http.server 8000 --directory pub 放后台, 记下 PID, sleep 1
+
+# 4) 自动项: TODO 抓 headers.txt, 用 rec 函数把 11 条结果写进 findings.tsv
+#    忘了某一条时, 宁可少一条也不要写死 PASS
+
+# 5) 人工项: TODO 写 manual.md, 至少三条, 每条形如 “S01|默认口令是否已改|看哪里”
+
+# 6) 汇总: TODO 算 total/fail/rate, 生成 checklist.md 三节, 末尾写总数和不合格数
+
+# 7) 关闭服务: TODO kill &quot;$SRV&quot;
+
+# 8) 复测: TODO APPLY_FIX=1 时改写 app.py 后重跑静态项, 打印修复前后 FAIL 条数</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/sh
+# deploy_check.sh  用法: ./deploy_check.sh [http://127.0.0.1:8000]
+BASE=${1:-http://127.0.0.1:8000}
+ROOT=/tmp/b14_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT/pub&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 边界核对
+if printf '%s\n' &quot;$BASE&quot; | grep -Eq '^http://(127[.]0[.]0[.]1|localhost):[0-9]+$'; then
+  echo &quot;边界核对: $BASE 是本机靶场，开始检查&quot;
+else
+  echo &quot;边界核对: $BASE 不是本机靶场，停止检查&quot;
+  exit 1
+fi
+
+# 2) 故意留成默认配置的源码
+cat &gt; app.py &lt;&lt;'EOF'
+DEBUG = True
+ADMIN_USER = &quot;admin&quot;
+ADMIN_PASS = &quot;admin123&quot;
+import os
+def read(name):
+    return open(os.path.join(&quot;/srv/files&quot;, name)).read()
+EOF
+
+# 3) 起服务
+printf 'hello\n' &gt; pub/index.txt
+python3 -m http.server 8000 --directory pub &gt; server.log 2&gt;&amp;1 &amp;
+SRV=$!
+sleep 1
+
+# 4) 自动项
+: &gt; findings.tsv
+rec() { printf '%s|%s|%s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot; &gt;&gt; findings.tsv; }
+curl -sI &quot;$BASE/&quot; &gt; headers.txt
+for h in Content-Security-Policy X-Content-Type-Options X-Frame-Options Referrer-Policy Strict-Transport-Security; do
+  if grep -qi &quot;^$h:&quot; headers.txt; then rec &quot;H-$h&quot; &quot;$h 已配置&quot; PASS; else rec &quot;H-$h&quot; &quot;$h 缺失&quot; FAIL; fi
+done
+if grep -qi '^Server:' headers.txt; then rec S01 &quot;Server 头泄露中间件版本&quot; FAIL; else rec S01 &quot;Server 头已隐藏&quot; PASS; fi
+if curl -s &quot;$BASE/&quot; | grep -q 'Directory listing for'; then rec D01 &quot;目录列表开启&quot; FAIL; else rec D01 &quot;目录列表关闭&quot; PASS; fi
+if curl -s &quot;$BASE/no-such-file&quot; | grep -q 'Traceback'; then rec E01 &quot;错误页含堆栈&quot; FAIL; else rec E01 &quot;错误页不含堆栈&quot; PASS; fi
+check_src() {
+  if grep -q 'DEBUG = True' app.py; then rec G01 &quot;调试开关未关&quot; FAIL; else rec G01 &quot;调试开关已关&quot; PASS; fi
+  if grep -q 'ADMIN_PASS = &quot;admin123&quot;' app.py; then rec G02 &quot;默认口令写死在代码里&quot; FAIL; else rec G02 &quot;没有默认口令&quot; PASS; fi
+  if grep -q 'realpath' app.py; then rec P01 &quot;路径已做越界校验&quot; PASS; else rec P01 &quot;路径直接拼接未校验越界&quot; FAIL; fi
+}
+check_src
+kill &quot;$SRV&quot; 2&gt;/dev/null
+
+# 5) 人工项
+cat &gt; manual.md &lt;&lt;'EOF'
+M01|默认口令是否已在首次登录时强制修改|看线上账号表与首登流程的代码，不看文档
+M02|错误页文案是否符合业务口径|人工打开一次 500 页面，确认只有通用提示加编号
+M03|CSP 是否与业务页面实际用到的来源一致|对首页抓一次控制台报错，看是否有被 CSP 拦掉的资源
+EOF
+
+# 6) 汇总
+report() {
+  total=$(grep -c . findings.tsv)
+  fail=$(awk -F'|' '$3==&quot;FAIL&quot;' findings.tsv | grep -c .)
+  rate=$(awk -F'|' '{n++; if ($3==&quot;FAIL&quot;) f++} END {printf &quot;%.0f&quot;, (n-f)*100/n}' findings.tsv)
+  {
+    echo &quot;# 部署前安全配置检查表&quot;
+    echo &quot;&quot;
+    echo &quot;## 一、演练边界&quot;
+    echo &quot;目标 $BASE 为本人本机回环地址，只做只读抓取与静态自查。&quot;
+    echo &quot;&quot;
+    echo &quot;## 二、自动项结果&quot;
+    awk -F'|' '{print &quot;- &quot; $1 &quot; &quot; $2 &quot; -&gt; &quot; $3}' findings.tsv
+    echo &quot;&quot;
+    echo &quot;## 三、人工待确认项&quot;
+    cut -d'|' -f1,2 manual.md | sed 's/^/- /'
+    echo &quot;&quot;
+    echo &quot;共 $total 项自动检查，不合格 $fail 项，合格率 $rate%。&quot;
+  } &gt; checklist.md
+  cat checklist.md
+}
+report
+
+# 7) 复测
+if [ &quot;$APPLY_FIX&quot; = &quot;1&quot; ]; then
+  before=$(awk -F'|' '$3==&quot;FAIL&quot;' findings.tsv | grep -c .)
+  cat &gt; app.py &lt;&lt;'EOF'
+DEBUG = False
+ADMIN_USER = &quot;admin&quot;
+ADMIN_PASS = 由安装脚本随机生成, 首次登录强制改
+import os
+def read(name):
+    base = os.path.realpath(&quot;/srv/files&quot;)
+    target = os.path.realpath(os.path.join(base, name))
+    if os.path.commonpath([base, target]) != base:
+        raise PermissionError(&quot;越界路径&quot;)
+    return open(target).read()
+EOF
+  : &gt; findings.tsv
+  check_src
+  after=$(awk -F'|' '$3==&quot;FAIL&quot;' findings.tsv | grep -c .)
+  echo &quot;复测: 静态项不合格从 $before 条降到 $after 条&quot;
+fi</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>默认地址跑通：第一行打印“边界核对: http://127.0.0.1:8000 是本机靶场，开始检查”，最后打印清单，退出码为 0</span></li><li><input type="checkbox"><span>把地址改成 http://example.com:8000 再跑：打印“不是本机靶场，停止检查”，退出码非零，且没有任何 curl 请求发出</span></li><li><input type="checkbox"><span>findings.tsv 有 11 行以上，四个缺头项和 Server 泄露、目录列表、调试开关、默认口令、路径拼接都在里面，格式统一为 编号|检查项|PASS 或 FAIL</span></li><li><input type="checkbox"><span>checklist.md 三节齐全，人工项单独一节且不含 PASS 或 FAIL 字样，末尾那句数字与 findings.tsv 中 FAIL 的行数完全一致</span></li><li><input type="checkbox"><span>APPLY_FIX=1 跑完打印“复测: 静态项不合格从 X 条降到 Y 条”，且 Y 比 X 小，说明复测用的是同一套判定而不是新写的结论</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把自动项扩到 20 条：加 Set-Cookie 的三个属性、HTTP 到 HTTPS 的重定向、/.git/ 与 /backup.zip 这类常见暴露路径的探测，全部只对本机地址做</li><li>给 findings.tsv 加第四列严重度（高/中/低），再用 awk 按严重度汇总，让报告能回答“还剩几个高危没修”</li><li>把复测做成前后对比表：同一编号在两轮结果里各占一行，用 awk 拼成“编号|修复前|修复后”三列，直接看出哪几条真的变了</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 42 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B13.html">← 第 13 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B15.html">第 15 课：安全编码与代码审计 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

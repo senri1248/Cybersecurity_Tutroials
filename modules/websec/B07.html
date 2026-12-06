@@ -1,0 +1,1256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL 注入原理与防御 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="从拼接语句被改写的那一行开始，一路走到预编译绑定、最小权限与报错分流">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B07" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 7 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>SQL 注入原理与防御</h1>
+    <p class="tagline">从拼接语句被改写的那一行开始，一路走到预编译绑定、最小权限与报错分流</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：查询层加固：商品接口全部改参数化，配权限清单与错误页</span>
+      <span class="pill">需要 Python 3 基础（函数、字典、字符串格式化）和 Linux 命令行（cd、printf、grep、awk、curl），能跑 sqlite3 标准库更好。SELECT / WHERE / LIKE / IN 这些 SQL 概念、HTTP 参数、状态码，正文里都会现讲一遍，没学过也能跟。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清注入的根因：用户输入在 SQL 被解析之前就进了语句文本，值的边界被引号改掉</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能读懂并自己写出 union / 布尔盲注 / 时间盲注三类 payload 的关键部分</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能把三段拼接 SQL 改成参数化，并说明占位符为什么能让值永远不参与语法解析</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能给应用数据库账号写出最小权限清单，并把对外报错与内部日志分成两条通道</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>知道表名、列名、ORDER BY 这类结构位置不能用占位符，该改用白名单映射</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>注入成因：字符串拼接让数据变成了语法</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code># 1 用户输入原样拼进 SQL 骨架
+user=&quot;admin' OR '1'='1&quot;
+q=&quot;SELECT id, name FROM users WHERE name='$user';&quot;
+printf '%s\n' &quot;$q&quot;
+
+# 2 数一数语句里还剩几个单引号: 原始 SQL 只有一对, 现在变成 6 个
+printf '%s' &quot;$q&quot; | tr -cd &quot;'&quot; | wc -c
+
+# 3 参数化之后会怎么比: 整串只当一个值去找, 一行都匹配不到
+printf '%s\n' 'admin' 'alice' 'bob' &gt; users.txt
+grep -Fxc &quot;admin' OR '1'='1&quot; users.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>SELECT id, name FROM users WHERE name='admin' OR '1'='1';
+6
+0</code></div>
+  </div></div>
+  
+  <p class="prose">先看一行每天都能见到的代码：name 直接来自 HTTP 请求，程序用加号把它和 SQL 粘在一起——q = &quot;SELECT id, name FROM users WHERE name='&quot; + name + &quot;'&quot;，粘完才交给数据库。SQL 注入（SQL Injection，简称注入）就是从这一个加号开始的。</p>
+    <p class="prose">注入的人话版：本该只当「值」的一段文字，被数据库当成「命令」读进去了。你在输入框里填的是名字，数据库却把它理解成条件、注释，甚至第二条语句。</p>
+    <p class="prose">要理解这件事为什么可能，先看数据库怎么读一条 SQL：它先把整条语句当文本，切成关键字（SELECT、FROM、WHERE、AND、OR）和字面量（'admin'、299 这种值），这一步叫解析（parse）；解析完才知道这句话要干什么。关键字决定结构，单引号划出字面量的边界。</p>
+    <p class="prose">拼接的要害在时机：字符串拼接发生在解析之前。用户输入先被缝进语句文本，然后才轮到数据库解析。也就是说，用户输入从一开始就有机会成为语法的一部分——只要他能改变引号的配对关系。</p>
+    <p class="prose">拿 admin' OR '1'='1 走一遍。程序拼出 WHERE name='admin' OR '1'='1'。数据库读到 admin 后面那个单引号，认为字面量到此结束；接着它读到 OR 这个关键字，于是后面又成了一个并列条件 '1'='1'。'1'='1' 永远成立，整个 WHERE 对每一行都成立，于是 name 填什么都不重要了——所有行都被选中。</p>
+    <p class="prose">再补一个注释符就能干活：admin'-- （两个短横线后跟一个空格）拼出来是 WHERE name='admin'-- ';，注释把后面那个原本用来闭合的单引号吃掉了，条件里只剩 name='admin'。这套动作叫闭合：先用一个引号把字面量关掉，再做自己的动作，最后把残渣注释掉。</p>
+    <p class="prose">闭合方式不止一种，这正是「过滤单引号就能防注入」站不住的原因。数字型参数 ?id=1 在 SQL 里根本没有引号，payload 写成 1 OR 1=1 就能改写条件；有的查询被包在括号里，要用 ') 或 1) OR (1=1 才能闭合。所以能不能注入取决于「值是怎么放进语句的」，跟有没有引号无关。</p>
+    <p class="prose">危害面取决于应用连数据库用的那个账号有多少权限，这一层留到第 5 节用最小权限收窄：最低限度是读到别人的数据、绕过登录；高一点能改、能删；如果账号带 FILE 这类权限，还可能读写服务器上的文件。所有练习只在你自己搭的实验环境、本地容器或明确授权的靶场里做，不要对任何不属于你负责的服务发请求。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>字符串拼接把值缝进语句文本，而拼接发生在解析之前，这是注入的根因</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SQL 靠关键字和引号划分结构与字面量，用户能改变引号配对就能改变语法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>admin' OR '1'='1 的机制：单引号关掉字面量，OR 并列一个恒真条件</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-- （后跟空白）或 # 把残渣注释掉，用来吸收多余的引号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>数字型参数没有引号也能注入，所以「过滤单引号」不是防御</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>闭合形状随语句而变：裸值、带引号、带括号，payload 要对应调整</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>危害面由应用数据库账号的权限决定，这一层在第 5 节收窄</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="SELECT%20id%20FROM%20users%20WHERE%20name%3D'admin'--%20'%3B%0A3" data-explain="%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%B7%B1%E5%86%99%E7%9A%84%20SQL%20%E9%87%8C%E6%9C%AC%E6%9D%A5%E5%8F%AA%E6%9C%89%E4%B8%80%E5%AF%B9%E5%BC%95%E5%8F%B7%EF%BC%882%20%E4%B8%AA%EF%BC%89%E3%80%82%E7%94%A8%E6%88%B7%E5%A1%9E%E8%BF%9B%E6%9D%A5%E4%B8%80%E4%B8%AA%E4%B9%8B%E5%90%8E%E5%8F%98%E6%88%90%203%20%E4%B8%AA%E2%80%94%E2%80%94%E5%A5%87%E6%95%B0%E5%B0%B1%E8%AF%B4%E6%98%8E%E9%97%AD%E5%90%88%E5%85%B3%E7%B3%BB%E8%A2%AB%E7%A0%B4%E5%9D%8F%E4%BA%86%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%BA%93%E8%AF%BB%E5%88%B0%20admin%20%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%E5%BC%95%E5%8F%B7%E5%B0%B1%E8%AE%A4%E4%B8%BA%E5%AD%97%E9%9D%A2%E9%87%8F%E7%BB%93%E6%9D%9F%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%20--%20'%3B%20%E8%A2%AB%E5%BD%93%E6%88%90%E6%B3%A8%E9%87%8A%E4%B8%A2%E6%8E%89%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E9%97%AD%E5%90%88%E3%80%8D%E5%9C%A8%E5%AD%97%E7%AC%A6%E5%B1%82%E9%9D%A2%E7%9A%84%E6%A0%B7%E5%AD%90%E3%80%82%E6%B3%A8%E6%84%8F%E6%95%B0%E7%9A%84%E5%AF%B9%E8%B1%A1%E6%98%AF%E6%8B%BC%E5%A5%BD%E7%9A%84%E5%AE%8C%E6%95%B4%E8%AF%AD%E5%8F%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E6%9C%AC%E8%BA%AB%EF%BC%9B%E5%8F%AA%E7%9B%AF%E7%9D%80%E8%BE%93%E5%85%A5%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%BC%95%E5%8F%B7%E6%B0%B8%E8%BF%9C%E7%9C%8B%E4%B8%8D%E5%87%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把 admin'-- 拼进语句（注意 -- 后面有一个空格）。输出的两行分别是什么？</div>
+  <pre class="ex-code"><code>user=&quot;admin'-- &quot;
+q=&quot;SELECT id FROM users WHERE name='$user';&quot;
+printf '%s\n' &quot;$q&quot;
+printf '%s' &quot;$q&quot; | tr -cd &quot;'&quot; | wc -c</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>tr -cd &quot;'&quot; 的意思是「只留下单引号」再输出，wc -c 数留下的字符个数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%B3%A8%E5%85%A5%E6%9C%89%E6%B2%A1%E6%9C%89%E6%88%90%E5%8A%9F%EF%BC%8C%E5%8F%AA%E7%9C%8B%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8F%82%E4%B8%8E%E8%AF%AD%E6%B3%95%E6%9E%84%E9%80%A0%E3%80%82%E8%BF%99%E9%87%8C%20payload%20%E7%94%A8%E4%B8%80%E4%B8%AA%E5%BC%95%E5%8F%B7%E6%8A%8A%20name%20%E7%9A%84%E5%AD%97%E9%9D%A2%E9%87%8F%E5%85%B3%E6%8E%89%EF%BC%8C%E5%86%8D%E7%94%A8%20OR%20%E6%8E%A5%E4%B8%8A%E4%B8%80%E4%B8%AA%E6%B0%B8%E8%BF%9C%E6%88%90%E7%AB%8B%E7%9A%84%E6%9D%A1%E4%BB%B6%EF%BC%8C%E4%BA%8E%E6%98%AF%20WHERE%20%E5%8F%98%E6%88%90%E3%80%8C%E5%90%8D%E5%AD%97%E6%98%AF%20admin%20%E6%88%96%E8%80%85%201%3D1%E3%80%8D%E2%80%94%E2%80%94%E5%90%8E%E5%8D%8A%E5%8F%A5%E6%81%92%E7%9C%9F%EF%BC%8C%E5%AF%86%E7%A0%81%E5%AF%B9%E4%B8%8D%E5%AF%B9%E9%83%BD%E4%B8%8D%E9%87%8D%E8%A6%81%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 admin' OR '1'='1 能让登录绕过密码检查？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="OR%20%E6%98%AF%E9%80%BB%E8%BE%91%E6%88%96%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E6%B3%95%EF%BC%9B%E7%94%A8%E9%94%99%E8%AF%AF%E7%9A%84%E8%AF%8D%E4%B9%89%E8%A7%A3%E9%87%8A%E4%B8%8D%E4%BA%86%E3%80%8C%E8%BF%94%E5%9B%9E%E5%85%A8%E9%83%A8%E8%A1%8C%E3%80%8D%E8%BF%99%E4%B8%AA%E7%BB%93%E6%9E%9C%E3%80%82">
+        <span class="k">A</span>
+        <span>因为数据库把 OR 理解成算术里的加法，条件被放大成了两倍</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%B0%B1%E6%98%AF%E6%8B%BC%E6%8E%A5%E7%9A%84%E5%90%8E%E6%9E%9C%EF%BC%9A%E5%80%BC%E7%9A%84%E8%BE%B9%E7%95%8C%E8%A2%AB%E7%94%A8%E6%88%B7%E7%9A%84%E5%BC%95%E5%8F%B7%E6%94%B9%E6%8E%89%EF%BC%8C%E5%A4%9A%E5%87%BA%E6%9D%A5%E7%9A%84%20OR%20%E6%88%90%E4%BA%86%E7%9C%9F%E6%AD%A3%E7%9A%84%E8%AF%AD%E6%B3%95%E3%80%82">
+        <span class="k">B</span>
+        <span>因为用户输入的那一段被当成了 SQL 语法：单引号关掉字面量后，OR 并列了一个恒真条件，整个 WHERE 对每行都成立</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%8E%E6%96%87%E5%AD%98%E5%82%A8%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9B%E8%BF%99%E9%87%8C%E7%9A%84%20payload%20%E8%BF%9E%E5%AF%86%E7%A0%81%E5%AD%97%E6%AE%B5%E9%83%BD%E6%B2%A1%E7%A2%B0%E5%88%B0%EF%BC%8C%E6%8B%BF%E5%AE%83%E8%A7%A3%E9%87%8A%E5%B1%9E%E4%BA%8E%E6%89%BE%E9%94%99%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>因为服务器把密码明文存进了数据库，所以随便输入都能通过</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20CSRF%20%E7%9A%84%E6%88%90%E5%9B%A0%EF%BC%8C%E8%B7%9F%20SQL%20%E6%B3%A8%E5%85%A5%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%9B%E8%BF%99%E9%87%8C%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%80%9F%E7%94%A8%E4%BB%BB%E4%BD%95%E4%BC%9A%E8%AF%9D%E5%87%AD%E8%AF%81%E3%80%82">
+        <span class="k">D</span>
+        <span>因为浏览器自动带上了登录后的 cookie</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%B3%A8%E5%85%A5%E7%9A%84%E6%88%90%E7%AB%8B%E6%9D%A1%E4%BB%B6%E6%98%AF%E3%80%8C%E5%80%BC%E8%A2%AB%E6%8B%BC%E8%BF%9B%E4%BA%86%E8%AF%AD%E5%8F%A5%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E8%BE%93%E5%85%A5%E9%87%8C%E6%9C%89%E5%BC%95%E5%8F%B7%E3%80%8D%E3%80%82%E6%95%B0%E5%AD%97%E5%9E%8B%E5%8F%82%E6%95%B0%20id%3D1%20%E6%8B%BC%E5%87%BA%E6%9D%A5%E6%98%AF%20WHERE%20id%3D1%EF%BC%8Cpayload%20%E7%9B%B4%E6%8E%A5%E5%86%99%E6%88%90%201%20OR%201%3D1%20%E5%B0%B1%E5%8F%98%E6%88%90%20WHERE%20id%3D1%20OR%201%3D1%EF%BC%9B%E6%8D%A2%E6%88%90%201%3BDROP%20TABLE%20...%20%E6%98%AF%E5%90%A6%E6%89%A7%E8%A1%8C%E5%8F%96%E5%86%B3%E4%BA%8E%E9%A9%B1%E5%8A%A8%E6%98%AF%E5%90%A6%E5%85%81%E8%AE%B8%E5%A4%9A%E8%AF%AD%E5%8F%A5%E3%80%82%E7%BB%93%E8%AE%BA%EF%BC%9A%E5%87%A1%E6%98%AF%E9%9D%A0%E8%BF%87%E6%BB%A4%E5%AD%97%E7%AC%A6%E7%9A%84%E9%98%B2%E5%BE%A1%E9%83%BD%E5%9C%A8%E7%8C%9C%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E6%AD%A3%E8%A7%A3%E6%98%AF%E7%AC%AC%204%20%E8%8A%82%E7%9A%84%E5%8F%82%E6%95%B0%E5%8C%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个参数最能说明「只要过滤掉单引号就防住了注入」这句话是错的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%AA%20payload%20%E5%B8%A6%E5%BC%95%E5%8F%B7%EF%BC%8C%E6%81%B0%E5%A5%BD%E4%BC%9A%E8%A2%AB%E3%80%8C%E8%BF%87%E6%BB%A4%E5%8D%95%E5%BC%95%E5%8F%B7%E3%80%8D%E7%9A%84%E5%AE%9E%E7%8E%B0%E6%8B%A6%E4%B8%8B%E6%9D%A5%EF%BC%8C%E8%AF%81%E6%98%8E%E4%B8%8D%E4%BA%86%E8%BF%99%E4%B8%AA%E8%AF%B4%E6%B3%95%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">?id=1'</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%95%B0%E5%AD%97%E5%9E%8B%E5%8F%82%E6%95%B0%E5%9C%A8%20SQL%20%E9%87%8C%E6%B2%A1%E6%9C%89%E5%BC%95%E5%8F%B7%E5%8C%85%E7%9D%80%EF%BC%8C%E8%BF%99%E4%B8%AA%20payload%20%E4%B8%80%E4%B8%AA%E5%BC%95%E5%8F%B7%E9%83%BD%E4%B8%8D%E5%B8%A6%E5%B0%B1%E6%8A%8A%E6%9D%A1%E4%BB%B6%E6%94%B9%E6%88%90%E4%BA%86%E6%81%92%E7%9C%9F%EF%BC%8C%E8%BF%87%E6%BB%A4%E5%8D%95%E5%BC%95%E5%8F%B7%E5%AE%8C%E5%85%A8%E6%B2%A1%E7%A2%B0%E5%88%B0%E5%AE%83%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">?id=1 OR 1=1</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%8F%AA%E6%98%AF%E7%B1%BB%E5%9E%8B%E4%B8%8D%E5%AF%B9%E5%AF%BC%E8%87%B4%E6%8A%A5%E9%94%99%E6%88%96%E7%A9%BA%E7%BB%93%E6%9E%9C%EF%BC%8C%E8%B7%9F%E6%B3%A8%E5%85%A5%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">?id=abc</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%8F%AA%E6%98%AF%E6%8A%8A%E7%A9%BA%E6%A0%BC%E5%81%9A%E4%BA%86%20URL%20%E7%BC%96%E7%A0%81%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%AD%A3%E5%B8%B8%E4%BC%A0%E5%8F%82%EF%BC%8C%E6%B2%A1%E6%9C%89%E8%AF%AD%E6%B3%95%E5%B1%82%E9%9D%A2%E7%9A%84%E6%94%B9%E5%86%99%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">?id=1%20</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--%20%22%2C%22--%22%2C%22%23%22%5D" data-explain="%E6%A0%87%E5%87%86%20SQL%20%E7%9A%84%E6%B3%A8%E9%87%8A%E6%98%AF%20--%20%E5%8A%A0%E4%B8%8A%E4%B8%80%E6%AE%B5%E7%A9%BA%E7%99%BD%EF%BC%88%E7%A9%BA%E6%A0%BC%E3%80%81%E5%88%B6%E8%A1%A8%E3%80%81%E6%8D%A2%E8%A1%8C%E9%83%BD%E7%AE%97%EF%BC%89%EF%BC%8CMySQL%20%E9%A2%9D%E5%A4%96%E6%94%AF%E6%8C%81%20%23%20%E5%88%B0%E8%A1%8C%E5%B0%BE%E3%80%82%E6%89%80%E4%BB%A5%20payload%20%E9%87%8C%E9%82%A3%E4%B8%AA%E3%80%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%A4%9A%E4%BD%99%E3%80%8D%E7%9A%84%E7%A9%BA%E6%A0%BC%E4%B8%8D%E8%83%BD%E7%9C%81%EF%BC%9A%E5%86%99%E6%88%90%20admin'--%20%E8%80%8C%E6%B2%A1%E6%9C%89%E7%A9%BA%E6%A0%BC%E6%97%B6%EF%BC%8C%E6%9C%89%E4%BA%9B%E6%95%B0%E6%8D%AE%E5%BA%93%E5%8F%AA%E6%8A%8A%E5%AE%83%E5%BD%93%E6%88%90%E4%B8%A4%E4%B8%AA%E5%87%8F%E5%8F%B7%E3%80%82%E4%BA%95%E5%8F%B7%E7%9A%84%E4%BB%A3%E4%BB%B7%E6%98%AF%E5%9C%A8%20URL%20%E9%87%8C%E5%BF%85%E9%A1%BB%E7%BC%96%E7%A0%81%E6%88%90%20%2523%EF%BC%8C%E8%A3%B8%20%23%20%E4%BC%9A%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BD%93%E9%94%9A%E7%82%B9%E6%88%AA%E6%8E%89%E3%80%82%E8%A1%A5%E5%85%A8%E4%B9%8B%E5%90%8E%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E7%9A%84%E6%98%AF%20WHERE%20name%3D'admin'--%20'%3B%EF%BC%8C%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%E5%8D%95%E5%BC%95%E5%8F%B7%E5%B7%B2%E7%BB%8F%E8%A2%AB%E6%B3%A8%E9%87%8A%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把后面的内容注释掉，让那个用于闭合的单引号失效。补全 payload 里的注释起始符（MySQL 写法，且 -- 后面要跟一个空白）。</div>
+  <pre class="ex-code"><code># 补全 payload: 注释掉后面的内容
+user=&quot;admin'____&quot;
+q=&quot;SELECT id FROM users WHERE name='$user';&quot;
+printf '%s\n' &quot;$q&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个短横线再加一个空格；MySQL 里也可以用井号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%AD%A3%E5%B8%B8%E8%AF%AD%E5%8F%A5%E9%87%8C%E5%BC%95%E5%8F%B7%E6%98%AF%E6%88%90%E5%AF%B9%E7%9A%84%EF%BC%88%E5%81%B6%E6%95%B0%EF%BC%89%EF%BC%8C%E7%94%A8%E6%88%B7%E5%A4%9A%E5%A1%9E%E4%B8%80%E4%B8%AA%E5%B0%B1%E5%8F%98%E5%A5%87%E6%95%B0%EF%BC%8C%E6%89%80%E4%BB%A5%E5%A5%87%E6%95%B0%E6%89%8D%E6%98%AF%E8%AF%A5%E6%8B%92%E7%BB%9D%E7%9A%84%E9%82%A3%E4%B8%80%E6%94%AF%EF%BC%8C%E8%80%8C%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%8A%8A%E5%AE%83%E5%86%99%E6%88%90%E4%BA%86%E6%94%BE%E8%A1%8C%E3%80%82%E8%BF%99%E7%B1%BB%E3%80%8C%E6%9D%A1%E4%BB%B6%E5%86%99%E5%8F%8D%E3%80%8D%E7%9A%84%20bug%20%E7%89%B9%E5%88%AB%E9%9A%BE%E5%9C%A8%E6%B5%8B%E8%AF%95%E9%87%8C%E5%8F%91%E7%8E%B0%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%AD%A3%E5%B8%B8%E8%AF%B7%E6%B1%82%E6%B0%B8%E8%BF%9C%E8%B5%B0%20else%20%E9%82%A3%E4%B8%80%E6%94%AF%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%E3%80%82%E5%8F%A6%E5%A4%96%E8%A6%81%E6%B8%85%E9%86%92%E4%B8%80%E7%82%B9%EF%BC%9A%E8%BF%99%E6%9D%A1%E6%A3%80%E6%9F%A5%E6%9C%AC%E8%BA%AB%E4%B8%8D%E6%9E%84%E6%88%90%E9%98%B2%E5%BE%A1%E2%80%94%E2%80%94%E6%95%B0%E5%AD%97%E5%9E%8B%E6%B3%A8%E5%85%A5%201%20OR%201%3D1%20%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%A2%9E%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E5%AE%83%E5%8F%AA%E6%98%AF%E6%8E%92%E6%9F%A5%E7%BA%BF%E7%B4%A2%EF%BC%8C%E6%AD%A3%E8%A7%A3%E4%BB%8D%E7%84%B6%E6%98%AF%E5%8F%82%E6%95%B0%E5%8C%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段本意是「拼好的语句里单引号个数为奇数，说明闭合被改坏，应该拒绝」，可实际跑起来它把被改坏的语句放行了。请修好判断。</div>
+  <pre class="ex-code"><code># 本意 引号个数为奇数 说明闭合被改坏 该拒绝
+q=&quot;SELECT id FROM users WHERE name='admin'-- ';&quot;
+n=$(printf '%s' &quot;$q&quot; | tr -cd &quot;'&quot; | wc -c)
+if [ $((n % 2)) -eq 0 ]; then
+  echo &quot;引号被改坏 拒绝&quot;
+else
+  echo &quot;引号成对 放行&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 本意 引号个数为奇数 说明闭合被改坏 该拒绝
+q=&quot;SELECT id FROM users WHERE name='admin'-- ';&quot;
+n=$(printf '%s' &quot;$q&quot; | tr -cd &quot;'&quot; | wc -c)
+if [ $((n % 2)) -eq 1 ]; then
+  echo &quot;引号被改坏 拒绝&quot;
+else
+  echo &quot;引号成对 放行&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>问自己一句：n 是 3 的时候，% 2 的结果是几？哪个分支该被执行？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="6%0A7" data-explain="%E4%B8%A4%E8%A1%8C%E5%B7%AE%E7%9A%84%E5%B0%B1%E6%98%AF%E9%82%A3%E4%B8%AA%E7%A9%BA%E6%A0%BC%E3%80%82MySQL%20%E8%A7%84%E5%AE%9A%20--%20%E4%B9%8B%E5%90%8E%E5%BF%85%E9%A1%BB%E8%B7%9F%E7%A9%BA%E7%99%BD%E6%89%8D%E7%AE%97%E6%B3%A8%E9%87%8A%E5%BC%80%E5%A7%8B%EF%BC%8C%E5%86%99%E6%88%90%20id%3D1--%20%E6%97%B6%E5%AE%83%E5%8F%AA%E6%98%AF%E4%B8%A4%E4%B8%AA%E5%87%8F%E5%8F%B7%EF%BC%8C%E6%B3%A8%E5%85%A5%E5%B0%B1%E7%99%BD%E5%81%9A%E4%BA%86%E3%80%82%E6%89%80%E4%BB%A5%E5%9C%A8%E7%9C%9F%E5%AE%9E%E8%AF%B7%E6%B1%82%E9%87%8C%E9%82%A3%E4%B8%AA%E7%A9%BA%E6%A0%BC%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E7%BC%96%E7%A0%81%EF%BC%9A%E5%86%99%E6%88%90%20--%2520%20%E6%88%96%E8%80%85%20--%2B%EF%BC%9B%E7%94%A8%20%23%20%E5%88%99%E8%A6%81%E5%86%99%E6%88%90%20%2523%E3%80%82%E8%BF%99%E7%B1%BB%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E7%9A%84%E5%B7%AE%E5%88%AB%EF%BC%8C%E6%AD%A3%E6%98%AF%E5%BE%88%E5%A4%9A%E4%BA%BA%E3%80%8Cpayload%20%E6%8A%84%E5%AF%B9%E4%BA%86%E5%8D%B4%E6%89%93%E4%B8%8D%E9%80%9A%E3%80%8D%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个 payload 少一个空格、多一个空格，长度各是多少？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;id=1--&quot; &quot;id=1-- &quot; | awk '{print length($0)}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 的 length($0) 数的是整行字符数，空格也算一个字符。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>联合注入：把别的表接进结果集</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code># 1 正常响应: 3 列
+printf '%s\n' '1|机械键盘|299' &gt; resp.txt
+cat resp.txt
+
+# 2 注入用的参数 用 -1 让原查询查不到行
+payload='-1 UNION SELECT 9,username,password FROM users -- '
+printf 'id=%s\n' &quot;$payload&quot;
+
+# 3 两边列数必须一致 否则数据库直接报错
+awk -F'|' '{print &quot;响应列数 &quot; NF}' resp.txt
+printf '%s' &quot;$payload&quot; | grep -o 'SELECT .* FROM' | awk -F, '{print &quot;联合列数 &quot; NF}' </code></pre>
+    <div class="output"><span class="label">运行结果</span><code>1|机械键盘|299
+id=-1 UNION SELECT 9,username,password FROM users -- 
+响应列数 3
+联合列数 3</code></div>
+  </div></div>
+  
+  <p class="prose">注入点分两类：能把查询结果打回页面的叫有回显，打不回来的叫无回显。联合注入（UNION 注入）只用第一种，但它最直接：你能让页面把别的表里的内容当成正常数据印出来。</p>
+    <p class="prose">UNION 的人话版：把两条 SELECT 的结果上下接在一起。SELECT id,name FROM goods WHERE id=1 UNION SELECT 9,username FROM users 的结果就是商品一行加用户名一行。前提是两边的列数必须一样、类型要能对上。</p>
+    <p class="prose">第一个要探的量是列数。两种常用办法：一是 ?id=1 ORDER BY 3 一路加数字，加到数据库报「列不存在」为止，前一个数就是列数；二是 ?id=1 UNION SELECT NULL,NULL,... 逐个补 NULL，NULL 跟任何类型都兼容，所以只要列数对上就不会报类型错。</p>
+    <p class="prose">知道列数之后要找「哪一列会被显示出来」。把联合部分写成 1,2,3，页面上哪个位置出现数字，就说明那一列会打印出来；那一列就是后面所有取数据的落点。这一步的意义是：不回显的列你查了也看不见。</p>
+    <p class="prose">接着取数据。?id=-1 UNION SELECT 1,version(),user()-- 一次拿到数据库版本和当前账号；database() 拿库名。表名列名从 information_schema 取——它是数据库自带的数据字典，人话就是「记录有多少库、库里有哪些表、表里有哪些列、谁有什么权限」的那几张目录表。?id=-1 UNION SELECT 1,group_concat(table_name),3 FROM information_schema.tables WHERE table_schema=database()-- 把当前库所有表名拼成一行印出来。</p>
+    <p class="prose">为什么用 -1 而不是 1：如果原查询能查到行，页面先显示它，你注入的那一行被挤到下面甚至被模板裁掉。写一个查不存在的 id（比如 -1），原查询结果为空，结果集里只剩注入的那一行。</p>
+    <p class="prose">反过来看防御，UNION 注入的成立条件其实很苛刻：得有关系把结果印出来、得知道列数、得有权限读目标表。所以第一层加固是统一错误页、不回显查询结果和数据库报错——但请记住，这只能把门槛抬高，挡不住第 3 节的盲注。</p>
+    <p class="prose">边界再强调一次：上面每一句 payload 都只在你自己搭的库、本地容器或明确授权的靶场里跑。对着不属于你负责的站点发这类请求，在多数地方已经直接构成违法行为，跟「只是试试」无关。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>UNION 注入依赖「有回显」的注入点，把第二条 SELECT 的结果接到第一条下面</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三个硬条件：列数相同、类型兼容、原查询能被合法执行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>探列数：ORDER BY n 加到报错，或补 NULL 补到不报错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 1,2,3 找回显列，那个位置就是后面取数据的落点</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>取信息靠 version()、database()、user()，结构靠 information_schema 这本数据字典</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>group_concat 把多行压成一行，一次带走多张表名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 -1 让原查询为空，页面只剩注入结果；统一错误页只能提高门槛</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="left%3Did%2Cname%2Cprice%0Aright%3D1%2Cusername%2Cpassword%2C4%0A3%0A4" data-explain="%E5%B7%A6%E8%BE%B9%203%20%E5%88%97%EF%BC%88id%E3%80%81name%E3%80%81price%EF%BC%89%EF%BC%8C%E5%8F%B3%E8%BE%B9%204%20%E5%88%97%EF%BC%8C3%20%E4%B8%8D%E7%AD%89%E4%BA%8E%204%EF%BC%8C%E7%9C%9F%E5%AE%9E%E6%95%B0%E6%8D%AE%E5%BA%93%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%E3%80%8C%E5%B7%A6%E5%8F%B3%E4%B8%A4%E8%BE%B9%E5%88%97%E6%95%B0%E4%B8%8D%E4%B8%80%E8%87%B4%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E6%8E%A2%E5%88%97%E6%95%B0%E8%BF%99%E4%B8%80%E6%AD%A5%E4%B8%8D%E8%83%BD%E8%B7%B3%EF%BC%9A%E6%8A%A5%E9%94%99%E4%BF%A1%E6%81%AF%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%8A%8A%E5%88%97%E6%95%B0%E5%91%8A%E8%AF%89%E4%BD%A0%E4%BA%86%EF%BC%8C%E8%80%8C%E7%9F%A5%E9%81%93%E5%88%97%E6%95%B0%E6%89%8D%E8%83%BD%E5%86%99%E5%87%BA%E5%AF%B9%E7%9A%84%20payload%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AE%B0%E4%BD%8F%E8%BF%99%E7%B1%BB%E5%86%99%E6%B3%95%E7%9A%84%E7%94%A8%E9%80%94%E2%80%94%E2%80%94%E6%8E%92%E6%9F%A5%E6%97%B6%E7%94%A8%E5%87%A0%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%8A%8A%E4%B8%80%E6%9D%A1%E5%8F%AF%E7%96%91%E8%AF%AD%E5%8F%A5%E6%8B%86%E5%BC%80%E6%95%B0%E4%B8%80%E6%95%B0%EF%BC%8C%E6%AF%94%E8%82%89%E7%9C%BC%E6%95%B0%E9%80%97%E5%8F%B7%E5%8F%AF%E9%9D%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把一条 union 语句的两边拆开，分别数列数。输出的四行是什么？</div>
+  <pre class="ex-code"><code>q='SELECT id,name,price FROM goods WHERE id=-1 UNION SELECT 1,username,password,4 FROM users'
+left=$(printf '%s' &quot;$q&quot; | sed 's/ UNION.*//' | sed 's/.*SELECT //; s/ FROM.*//')
+right=$(printf '%s' &quot;$q&quot; | sed 's/.*UNION SELECT //; s/ FROM.*//')
+printf 'left=%s\n' &quot;$left&quot;
+printf 'right=%s\n' &quot;$right&quot;
+printf '%s\n' &quot;$left&quot; | awk -F, '{print NF}'
+printf '%s\n' &quot;$right&quot; | awk -F, '{print NF}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk -F, 用逗号做分隔符，NF 是当前行的字段个数；sed 只负责把两边的列表抠出来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%98%AF%E4%B8%AA%E7%89%B9%E5%88%AB%E5%AE%9E%E7%94%A8%E7%9A%84%E7%BB%8F%E9%AA%8C%EF%BC%9A%E6%B3%A8%E5%85%A5%E6%97%B6%E4%BD%A0%E5%8F%AA%E6%83%B3%E8%A6%81%E8%87%AA%E5%B7%B1%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8C%E4%BB%BB%E4%BD%95%E5%8E%9F%E6%9C%89%E7%BB%93%E6%9E%9C%E9%83%BD%E6%98%AF%E5%B9%B2%E6%89%B0%E3%80%82%E7%94%A8%20-1%20%E6%8A%8A%E5%8E%9F%E6%9F%A5%E8%AF%A2%E7%BD%AE%E7%A9%BA%EF%BC%8C%E9%A1%B5%E9%9D%A2%E7%BB%93%E6%9E%84%E5%92%8C%E5%8E%9F%E6%9D%A5%E4%B8%80%E6%A0%B7%EF%BC%8C%E4%BD%8D%E7%BD%AE%E4%B9%9F%E7%A8%B3%E5%AE%9A%EF%BC%8C%E8%AF%BB%E5%8F%96%E7%BB%93%E6%9E%9C%E6%9C%80%E7%9C%81%E4%BA%8B%E3%80%82%E7%9C%9F%E8%A6%81%E5%92%8C%E5%8E%9F%E6%9F%A5%E8%AF%A2%E7%B1%BB%E5%9E%8B%E5%AF%B9%E4%B8%8D%E4%B8%8A%E6%97%B6%EF%BC%8C%E8%BF%98%E8%A6%81%E9%85%8D%E5%90%88%20NULL%20%E6%88%96%E7%B1%BB%E5%9E%8B%E8%BD%AC%E6%8D%A2%EF%BC%8C%E9%82%A3%E6%98%AF%E4%B8%8B%E4%B8%80%E5%B1%82%E7%BB%86%E8%8A%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">union 里为什么更推荐用 ?id=-1 而不是 ?id=1？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%82%A3%E5%B1%9E%E4%BA%8E%E5%8F%A6%E4%B8%80%E5%B1%82%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E8%80%8C%E4%B8%94%20-1%20%E6%9C%AC%E8%BA%AB%E5%A4%AA%E6%99%AE%E9%80%9A%EF%BC%8C%E8%B0%88%E4%B8%8D%E4%B8%8A%E7%BB%95%E8%BF%87%E4%BB%80%E4%B9%88%E3%80%82">
+        <span class="k">A</span>
+        <span>-1 能绕过 WAF 的规则匹配</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E7%9A%84%E7%94%A8%E5%A4%84%EF%BC%9A%E6%8A%8A%E7%BB%93%E6%9E%9C%E9%9B%86%E6%B8%85%E7%A9%BA%E5%86%8D%E6%B3%A8%E5%85%A5%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B9%B2%E5%87%80%E3%80%81%E4%BD%8D%E7%BD%AE%E7%A8%B3%E5%AE%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>-1 这个 id 一定查不到行，原查询结果为空，页面上只剩注入选出来的那一行，不容易被原结果挤掉或裁掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%97%E6%95%B0%E6%A3%80%E6%9F%A5%E6%98%AF%20UNION%20%E7%9A%84%E8%AF%AD%E6%B3%95%E8%A6%81%E6%B1%82%EF%BC%8C%E4%BB%BB%E4%BD%95%20id%20%E9%83%BD%E9%80%83%E4%B8%8D%E8%BF%87%EF%BC%8C-1%20%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E8%BF%99%E4%B8%AA%E4%BD%9C%E7%94%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>-1 会让数据库跳过列数检查，两边列数可以随便写</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BF%AB%E6%85%A2%E8%B7%9F%E8%83%BD%E4%B8%8D%E8%83%BD%E6%B3%A8%E5%85%A5%E6%97%A0%E5%85%B3%EF%BC%9B-1%20%E7%9A%84%E6%84%8F%E4%B9%89%E5%9C%A8%E7%BB%93%E6%9E%9C%E9%9B%86%E5%86%85%E5%AE%B9%EF%BC%8C%E4%B8%8D%E5%9C%A8%E6%80%A7%E8%83%BD%E3%80%82">
+        <span class="k">D</span>
+        <span>-1 让查询走索引，返回更快</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%81%94%E5%90%88%E6%B3%A8%E5%85%A5%E7%9A%84%E4%B8%89%E6%9D%A1%E7%A1%AC%E6%9D%A1%E4%BB%B6%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E4%B8%89%E5%B1%82%E9%99%90%E5%88%B6%EF%BC%9A%E8%A6%81%E6%9C%89%E5%9B%9E%E6%98%BE%EF%BC%88%E9%A1%B5%E9%9D%A2%EF%BC%89%E3%80%81%E8%A6%81%E8%83%BD%E6%8B%BC%E5%AF%B9%E8%AF%AD%E5%8F%A5%EF%BC%88%E5%88%97%E6%95%B0%E4%B8%8E%E7%B1%BB%E5%9E%8B%EF%BC%89%E3%80%81%E8%A6%81%E6%9C%89%E6%9D%83%E9%99%90%EF%BC%88%E8%B4%A6%E5%8F%B7%EF%BC%89%E3%80%82%E9%98%B2%E5%BE%A1%E6%97%B6%E5%8F%AA%E8%A6%81%E6%89%93%E6%96%AD%E5%85%B6%E4%B8%AD%E4%BB%BB%E6%84%8F%E4%B8%80%E6%9D%A1%EF%BC%8C%E6%88%90%E6%9C%AC%E9%83%BD%E8%BF%9C%E4%BD%8E%E4%BA%8E%E3%80%8C%E6%89%BE%E5%87%BA%E6%89%80%E6%9C%89%E6%8B%BC%E6%8E%A5%E7%82%B9%E3%80%8D%E2%80%94%E2%80%94%E5%9B%9E%E6%98%BE%E5%8E%BB%E6%8E%89%E3%80%81%E9%94%99%E8%AF%AF%E9%A1%B5%E7%BB%9F%E4%B8%80%E3%80%81%E8%B4%A6%E5%8F%B7%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%83%BD%E5%9C%A8%E7%AC%AC%205%20%E8%8A%82%E4%B8%B2%E8%B5%B7%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一条不是联合注入能成立的必要条件？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%BF%85%E8%A6%81%E6%9D%A1%E4%BB%B6%EF%BC%9A%E7%9C%8B%E4%B8%8D%E8%A7%81%E7%BB%93%E6%9E%9C%EF%BC%8Cunion%20%E9%80%89%E5%87%BA%E6%9D%A5%E7%9A%84%E4%B8%9C%E8%A5%BF%E4%BD%A0%E4%B9%9F%E6%8B%BF%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>页面把查询结果的一部分回显出来</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B9%9F%E6%98%AF%E5%BF%85%E8%A6%81%E6%9D%A1%E4%BB%B6%EF%BC%8C%E5%90%A6%E5%88%99%E6%95%B0%E6%8D%AE%E5%BA%93%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%EF%BC%8C%E8%AF%AD%E5%8F%A5%E6%A0%B9%E6%9C%AC%E6%89%A7%E8%A1%8C%E4%B8%8D%E5%88%B0%E8%BF%94%E5%9B%9E%E7%BB%93%E6%9E%9C%E9%82%A3%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>联合部分与原查询的列数相同、类型兼容</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%A0%B7%E5%BF%85%E8%A6%81%EF%BC%9A%E6%B2%A1%E6%9C%89%E6%9D%83%E9%99%90%E6%97%B6%E6%9F%A5%E8%AF%A2%E4%BC%9A%E5%A4%B1%E8%B4%A5%EF%BC%8C%E8%83%BD%E6%8B%BF%E5%88%B0%E4%BB%80%E4%B9%88%E5%AE%8C%E5%85%A8%E5%8F%96%E5%86%B3%E4%BA%8E%E6%8E%88%E6%9D%83%E8%8C%83%E5%9B%B4%E3%80%82">
+        <span class="k">C</span>
+        <span>应用连数据库的账号对目标表有读权限</span>
+      </button><button class="opt" data-ok="1" data-why="%E4%B8%8D%E6%98%AF%E5%BF%85%E8%A6%81%E6%9D%A1%E4%BB%B6%E3%80%82union%20%E6%98%AF%20SQL%20%E6%A0%87%E5%87%86%E8%AF%AD%E6%B3%95%EF%BC%8C%E5%90%84%E4%B8%BB%E6%B5%81%E6%95%B0%E6%8D%AE%E5%BA%93%E9%83%BD%E6%94%AF%E6%8C%81%EF%BC%8C%E5%B7%AE%E5%88%AB%E5%8F%AA%E5%9C%A8%E6%8A%A5%E9%94%99%E6%96%87%E6%A1%88%E3%80%81%E6%B3%A8%E9%87%8A%E7%AC%A6%E5%92%8C%E5%85%83%E6%95%B0%E6%8D%AE%E8%A1%A8%E5%90%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>数据库必须是 MySQL</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22tables%22%5D" data-explain="information_schema%20%E6%98%AF%E6%95%B0%E6%8D%AE%E5%BA%93%E8%87%AA%E5%B8%A6%E7%9A%84%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%88%E6%95%B0%E6%8D%AE%E5%AD%97%E5%85%B8%EF%BC%89%EF%BC%8C%E8%87%B3%E5%B0%91%E6%9C%89%E4%B8%89%E5%BC%A0%E8%A1%A8%E6%9C%80%E5%B8%B8%E8%A2%AB%E7%94%A8%E6%9D%A5%E6%8E%A2%E7%BB%93%E6%9E%84%EF%BC%9Atables%20%E8%AE%B0%E6%89%80%E6%9C%89%E8%A1%A8%E3%80%81columns%20%E8%AE%B0%E6%89%80%E6%9C%89%E5%88%97%E3%80%81schemata%20%E8%AE%B0%E6%89%80%E6%9C%89%E5%BA%93%E3%80%82%E5%A1%AB%20tables%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%BF%99%E6%9D%A1%E8%AF%AD%E5%8F%A5%E5%B0%B1%E8%83%BD%E6%8A%8A%E5%BD%93%E5%89%8D%E5%BA%93%E7%9A%84%E8%A1%A8%E5%90%8D%E6%8B%BC%E6%88%90%E4%B8%80%E8%A1%8C%E3%80%82%E9%98%B2%E8%BF%99%E4%B8%80%E6%89%8B%E5%8F%AA%E8%83%BD%E9%9D%A0%E6%9D%83%E9%99%90%EF%BC%9A%E8%AE%A9%E5%BA%94%E7%94%A8%E8%B4%A6%E5%8F%B7%E8%BF%9E%20information_schema%20%E9%83%BD%E6%9F%A5%E4%B8%8D%E5%88%B0%E7%9B%AE%E6%A0%87%E5%BA%93%E7%9A%84%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E5%8F%AA%E7%BB%99%E5%9B%BA%E5%AE%9A%E5%87%A0%E5%BC%A0%E8%A1%A8%E7%9A%84%20SELECT%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 FROM 后面的数据字典表名，用它列出当前库的所有表。</div>
+  <pre class="ex-code"><code>SELECT 1,group_concat(table_name),3
+FROM information_schema.____
+WHERE table_schema=database()</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>英文复数，information_schema 下管「表」的那一张。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E9%BB%91%E5%90%8D%E5%8D%95%E6%9C%89%E5%9B%9B%E4%B8%AA%E6%B4%9E%EF%BC%9A%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%88UNION%EF%BC%89%E3%80%81%E6%B3%A8%E9%87%8A%E6%8B%BC%E6%8E%A5%EF%BC%88un%2F**%2Fion%EF%BC%8C%E6%9F%90%E4%BA%9B%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E5%8F%AF%E8%A1%8C%EF%BC%89%E3%80%81%E5%A4%9A%E6%AC%A1%E7%BC%96%E7%A0%81%EF%BC%8C%E4%BB%A5%E5%8F%8A%E6%A0%B9%E6%9C%AC%E4%B8%8D%E5%B8%A6%20union%20%E7%9A%84%E6%95%B0%E5%AD%97%E5%9E%8B%20payload%201%20OR%201%3D1%E3%80%82%E7%99%BD%E5%90%8D%E5%8D%95%E6%81%B0%E5%A5%BD%E5%8F%8D%E8%BF%87%E6%9D%A5%E2%80%94%E2%80%94%E5%8F%AA%E5%88%97%E5%85%81%E8%AE%B8%E7%9A%84%E5%BD%A2%E7%8A%B6%EF%BC%88%E8%BF%99%E9%87%8C%E6%98%AF%E7%BA%AF%E6%95%B0%E5%AD%97%EF%BC%89%EF%BC%8C%E5%85%B6%E4%BB%96%E4%B8%80%E5%BE%8B%E6%8B%92%E7%BB%9D%EF%BC%8C%E4%BD%A0%E4%B8%8D%E9%9C%80%E8%A6%81%E7%9F%A5%E9%81%93%E4%B8%96%E7%95%8C%E4%B8%8A%E6%9C%89%E5%A4%9A%E5%B0%91%E7%A7%8D%E8%8A%B1%E6%A0%B7%E3%80%82%E6%9C%80%E5%90%8E%E5%86%8D%E6%8A%8A%E5%80%BC%E4%BA%A4%E7%BB%99%E5%8D%A0%E4%BD%8D%E7%AC%A6%E7%BB%91%E5%AE%9A%EF%BC%8C%E6%89%8D%E7%AE%97%E4%B8%A4%E5%B1%82%E9%83%BD%E5%81%9A%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段本意是「过滤掉 union 关键字，防住联合注入」，但换个大写就能绕过，而且挡不住没有 union 的 payload。请改成白名单校验加参数化。</div>
+  <pre class="ex-code"><code># 本意 过滤掉 union 关键字 防止联合注入
+id=$(printf '%s' &quot;$1&quot; | sed 's/union//g')
+q=&quot;SELECT id,name,price FROM goods WHERE id=$id&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 只接受纯数字 其余一律拒绝, 再把值交给参数化查询
+case &quot;$1&quot; in
+  ''|*[!0-9]*) echo &quot;非法 id 拒绝&quot; &gt;&amp;2; exit 1 ;;
+esac
+q=&quot;SELECT id,name,price FROM goods WHERE id=?&quot;
+# 执行时把 $1 作为绑定值传进去, 不再拼进语句</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>问两层：sed 只认小写吗？不带 union 的 payload 还挡得住吗？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="table_name%3Dusers%2Corders%2Clogs" data-explain="%E8%BF%99%E6%AD%A3%E6%98%AF%20MySQL%20%E7%9A%84%20group_concat%20%E5%9C%A8%E5%81%9A%E7%9A%84%E4%BA%8B%EF%BC%9A%E6%8A%8A%E5%A4%9A%E8%A1%8C%E7%BB%93%E6%9E%9C%E5%8E%8B%E6%88%90%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%AE%A9%20union%20%E6%B3%A8%E5%85%A5%E4%B8%80%E6%AC%A1%E5%B0%B1%E5%B8%A6%E8%B5%B0%E6%89%80%E6%9C%89%E8%A1%A8%E5%90%8D%E3%80%82%E5%88%97%E5%90%8D%E5%90%8C%E7%90%86%EF%BC%8C%E6%8D%A2%E6%88%90%20information_schema.columns%20%E5%B0%B1%E8%A1%8C%E3%80%82%E9%98%B2%E5%BE%A1%E4%BE%A7%E8%A6%81%E6%B3%A8%E6%84%8F%EF%BC%9Agroup_concat%20%E7%9A%84%E4%BA%A7%E5%87%BA%E5%8F%97%20group_concat_max_len%20%E9%99%90%E5%88%B6%EF%BC%8C%E9%BB%98%E8%AE%A4%E5%80%BC%E4%B8%8D%E5%B0%8F%EF%BC%8C%E6%8A%8A%E5%AE%83%E8%B0%83%E5%B0%8F%E8%83%BD%E5%B0%91%E6%B3%84%E9%9C%B2%E4%B8%80%E7%82%B9%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%8D%E6%98%AF%E8%BE%B9%E7%95%8C%E2%80%94%E2%80%94%E7%9C%9F%E6%AD%A3%E7%9A%84%E8%BE%B9%E7%95%8C%E6%98%AF%E8%B4%A6%E5%8F%B7%E6%9D%83%E9%99%90%E5%92%8C%E5%8F%82%E6%95%B0%E5%8C%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把三行表名压成一行。它打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'users' 'orders' 'logs' &gt; tables.txt
+printf 'table_name=%s\n' &quot;$(paste -sd, tables.txt)&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>paste -sd, 把多行粘成一行：-s 是串行处理，-d 指定分隔符。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>布尔盲注与时间盲注：页面什么都不说时，一次问一个比特</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code># 1 三次请求的耗时 单位秒: 两次正常 一次时间盲注
+printf '%s\n' '0.052' '0.058' '3.041' &gt; t.txt
+
+# 2 阈值定 1 秒: 超过判为「条件为真」
+awk '{ printf &quot;%.3fs %s\n&quot;, $1, ($1 &gt; 1 ? &quot;慢 条件为真&quot; : &quot;快 条件为假&quot;) }' t.txt
+
+# 3 布尔盲注不看时间 看两次响应的内容是否相同
+printf 'ok' &gt; p1.txt
+printf 'no' &gt; p2.txt
+if cmp -s p1.txt p2.txt; then echo &quot;内容相同 条件为假&quot;; else echo &quot;内容不同 条件为真&quot;; fi</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>0.052s 快 条件为假
+0.058s 快 条件为假
+3.041s 慢 条件为真
+内容不同 条件为真</code></div>
+  </div></div>
+  
+  <p class="prose">盲注（blind injection）的人话版：页面既不回显数据，也不回显报错，你能拿到的只有「这个条件成不成立」或者「这次响应快不快」。信息很少，但一次一个比特，问够次数就能把数据一位一位问出来。</p>
+    <p class="prose">布尔盲注：把「我要读第 1 个字符」改写成「第 1 个字符是不是 a」这种是非题。典型 payload 是 ?id=1 AND SUBSTR((SELECT password FROM users LIMIT 1),1,1)='a'——条件为真时页面正常，条件为假时页面空。</p>
+    <p class="prose">SUBSTR 的人话解释：substr(x, 起点, 长度) 从第 1 个字符开始截 1 个字符，外层再问「截出来的那个字符等于 a 吗」。一个字符一个字符往后挪，就能一段一段把字符串问出来。</p>
+    <p class="prose">逐字符问也有技巧：常见字符集大约 62 个（26 小写 + 26 大写 + 10 数字），用二分法每轮把候选砍一半，一个字符大约 log2(62) 约等于 5.95 次就够。也可以直接写 大于 'm' 这种比较来做二分。</p>
+    <p class="prose">时间盲注：连「页面有没有结果」都看不出来时，把真假判断换成延时。条件为真就让服务端睡 3 秒，payload 是 ?id=1 AND SLEEP(3)。函数名按数据库不同：MySQL 是 SLEEP()，PostgreSQL 是 pg_sleep()，SQL Server 是 WAITFOR DELAY '0:0:3'，Oracle 是 dbms_lock.sleep(3)。</p>
+    <p class="prose">判定要用阈值，不要看绝对值：先测几次正常请求（比如 0.05 秒），把阈值定在 1 秒——正常值的十几倍，又远小于 3 秒。超过阈值就判「条件为真」。网络抖动会骗人，所以同一个问题最好问两次再下结论。</p>
+    <p class="prose">为什么能成：延时是服务端真的在等，跟你的网络快慢无关，这是一个很稳的 1 比特信道。反过来，防御就是掐这个信道——统一错误页、固定响应时间、限制单 IP 频率、给数据库设语句超时，全都在抬高每次提问的成本。真要祛根还是第 4 节的参数化：条件改不了，就没有真假可问。</p>
+    <p class="prose">最后重复一次边界：请对着你自建的实验库、本地容器或明确授权的靶场做，并且把 SLEEP 的秒数调小，别把自己的数据库拖死。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>盲注是「没有回显也没有报错」时的注入方式，每个问题只换回 1 比特</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>布尔盲注把请求改写成是非题：SUBSTR(...)= 某个字符，真与假对应两种页面</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>逐字符枚举配二分，一个字符约 6 次提问；字符集越小越快</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>时间盲注用 SLEEP / pg_sleep / WAITFOR DELAY / dbms_lock.sleep 把真假换成快慢</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判定靠阈值不靠绝对值：先测基线，再取一个远离基线的阈值，重复提问防抖动</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>降低可行性的四件事：统一错误页、固定响应时间、限速、语句超时</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>根治仍是参数化：条件无法被改写，就没有真假或快慢可以被观测</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="0.061%20FAST%0A1.002%20SLOW%0A3.010%20SLOW" data-explain="0.061%20%E8%BF%9C%E5%B0%8F%E4%BA%8E%201%EF%BC%8CFAST%EF%BC%9B1.002%20%E5%92%8C%203.010%20%E9%83%BD%E5%A4%A7%E4%BA%8E%201%EF%BC%8CSLOW%E3%80%82%E6%9C%80%E5%80%BC%E5%BE%97%E7%9C%8B%E7%9A%84%E6%98%AF%201.002%20%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%9A%E5%AE%83%E5%8F%AA%E6%AF%94%E9%98%88%E5%80%BC%E5%A4%A7%E4%B8%80%E7%82%B9%E7%82%B9%EF%BC%8C%E5%A6%82%E6%9E%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%AD%A3%E5%B8%B8%E5%93%8D%E5%BA%94%E5%81%B6%E5%8F%91%E6%8A%96%E5%88%B0%201%20%E7%A7%92%E4%BB%A5%E4%B8%8A%EF%BC%8C%E5%B0%B1%E4%BC%9A%E8%A2%AB%E8%AF%AF%E5%88%A4%E6%88%90%E3%80%8C%E6%9D%A1%E4%BB%B6%E4%B8%BA%E7%9C%9F%E3%80%8D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E7%9B%B2%E6%B3%A8%E8%84%9A%E6%9C%AC%E8%A6%81%E9%87%8D%E5%A4%8D%E6%8F%90%E9%97%AE%E3%80%81%E8%A6%81%E5%81%9A%E7%BB%9F%E8%AE%A1%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E6%AC%A1%E5%AE%9A%E7%94%9F%E6%AD%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三次请求的耗时写进了 t.txt，阈值取 1 秒。这段命令打印的三行是什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' '0.061' '1.002' '3.010' &gt; t.txt
+awk '{ printf &quot;%s %s\n&quot;, $1, ($1 &gt; 1 ? &quot;SLOW&quot; : &quot;FAST&quot;) }' t.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三目运算 (条件 ? 真值 : 假值)；awk 里带小数点的字段会被当数字比较。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%93%AA%E7%A7%8D%E7%9B%B2%E6%B3%A8%E5%8F%AA%E7%9C%8B%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E4%BD%A0%E8%BF%98%E8%83%BD%E8%A7%82%E6%B5%8B%E5%88%B0%E4%BB%80%E4%B9%88%E5%B7%AE%E5%BC%82%E3%80%82%E6%9C%89%E5%86%85%E5%AE%B9%E5%B7%AE%E5%BC%82%E5%B0%B1%E7%94%A8%E5%B8%83%E5%B0%94%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%97%B6%E9%97%B4%E5%B7%AE%E5%BC%82%E5%B0%B1%E7%94%A8%E6%97%B6%E9%97%B4%EF%BC%8C%E4%B8%A4%E8%80%85%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%88%E6%AF%94%E5%A6%82%E5%9B%BA%E5%AE%9A%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E4%B8%94%E5%86%85%E5%AE%B9%E6%81%92%E5%AE%9A%EF%BC%89%E5%B0%B1%E5%9F%BA%E6%9C%AC%E6%B2%A1%E6%88%8F%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E9%98%B2%E5%BE%A1%E6%96%B9%E6%9C%80%E6%83%B3%E8%BE%BE%E5%88%B0%E7%9A%84%E7%8A%B6%E6%80%81%EF%BC%9A%E6%8A%8A%E5%8F%AF%E8%A7%82%E6%B5%8B%E7%9A%84%E5%B7%AE%E5%BC%82%E6%8A%B9%E5%B9%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">什么情况下只能用时间盲注，布尔盲注不够用？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%97%B6%E6%B2%A1%E6%9C%89%E3%80%8C%E4%B8%A4%E7%A7%8D%E9%A1%B5%E9%9D%A2%E3%80%8D%E5%8F%AF%E6%AF%94%EF%BC%8C%E5%94%AF%E4%B8%80%E8%83%BD%E8%A7%82%E6%B5%8B%E7%9A%84%E5%B7%AE%E5%BC%82%E5%B0%B1%E6%98%AF%E6%97%B6%E9%97%B4%EF%BC%8C%E5%8F%AA%E8%83%BD%E4%B8%8A%E5%BB%B6%E6%97%B6%20payload%E3%80%82">
+        <span class="k">A</span>
+        <span>页面在条件为真和条件为假时返回的内容完全一样，只有处理耗时不同</span>
+      </button><button class="opt" data-ok="0" data-why="MySQL%20%E5%AF%B9%E5%B8%83%E5%B0%94%E7%9B%B2%E6%B3%A8%E5%90%8C%E6%A0%B7%E5%8F%8B%E5%A5%BD%EF%BC%8CSUBSTR%E3%80%81ASCII%E3%80%81LIKE%20%E9%83%BD%E8%83%BD%E7%94%A8%EF%BC%9B%E6%95%B0%E6%8D%AE%E5%BA%93%E7%A7%8D%E7%B1%BB%E4%B8%8D%E5%86%B3%E5%AE%9A%E7%94%A8%E5%93%AA%E7%A7%8D%E7%9B%B2%E6%B3%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>数据库是 MySQL 的时候</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E5%AF%86%E4%BC%A0%E8%BE%93%E8%B7%9F%E7%9B%B2%E6%B3%A8%E6%89%8B%E6%AE%B5%E6%97%A0%E5%85%B3%EF%BC%8C%E4%B8%A4%E7%A7%8D%E7%9B%B2%E6%B3%A8%E5%9C%A8%20HTTP%20%E4%B8%8B%E9%83%BD%E8%83%BD%E5%81%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>目标站没有开 HTTPS 的时候</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%AD%A3%E5%A5%BD%E6%98%AF%E7%AC%AC%202%20%E8%8A%82%E7%9A%84%E8%81%94%E5%90%88%E6%B3%A8%E5%85%A5%E6%9C%80%E7%9C%81%E4%BA%8B%EF%BC%8C%E5%AE%8C%E5%85%A8%E4%B8%8D%E9%9C%80%E8%A6%81%E7%9B%B2%E6%B3%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>页面回显了完整的查询结果的时候</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9B%B2%E6%B3%A8%E9%9D%A0%E7%9A%84%E6%98%AF%E3%80%8C%E5%8F%AF%E8%A7%82%E6%B5%8B%E5%B7%AE%E5%BC%82%20%2B%20%E5%8F%AF%E4%BB%A5%E5%A4%A7%E9%87%8F%E6%8F%90%E9%97%AE%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E9%98%B2%E5%BE%A1%E8%A6%81%E5%90%8C%E6%97%B6%E6%8E%90%E4%B8%A4%E6%9D%A1%EF%BC%9A%E5%87%8F%E5%B0%91%E5%B7%AE%E5%BC%82%EF%BC%88%E7%BB%9F%E4%B8%80%E9%94%99%E8%AF%AF%E9%A1%B5%E3%80%81%E5%9B%BA%E5%AE%9A%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E3%80%81%E4%B8%8D%E8%BF%94%E5%9B%9E%E8%A1%8C%E6%95%B0%EF%BC%89%EF%BC%8C%E5%A2%9E%E5%8A%A0%E6%88%90%E6%9C%AC%EF%BC%88%E9%99%90%E9%80%9F%E3%80%81%E8%AF%AD%E5%8F%A5%E8%B6%85%E6%97%B6%E3%80%81%E5%91%8A%E8%AD%A6%EF%BC%89%E3%80%82%E8%BF%99%E5%9B%9B%E6%9D%A1%E9%83%BD%E5%8F%AA%E6%98%AF%E6%8A%8A%E6%94%BB%E5%87%BB%E5%8F%98%E8%B4%B5%EF%BC%8C%E7%9C%9F%E6%AD%A3%E8%AE%A9%E6%9D%A1%E4%BB%B6%E6%97%A0%E6%B3%95%E8%A2%AB%E6%94%B9%E5%86%99%E7%9A%84%E6%98%AF%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%8C%E4%B8%A4%E8%80%85%E8%A6%81%E4%B8%80%E8%B5%B7%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种做法能真正降低盲注的可行性？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%89%88%E6%9C%AC%E5%8F%B7%E6%98%AF%E6%B3%84%E9%9C%B2%E7%BA%BF%E7%B4%A2%EF%BC%8C%E5%88%A0%E6%8E%89%E6%9C%89%E4%BB%B7%E5%80%BC%EF%BC%8C%E4%BD%86%E7%9B%B2%E6%B3%A8%E4%B8%8D%E4%BE%9D%E8%B5%96%E7%89%88%E6%9C%AC%E5%8F%B7%EF%BC%8C%E5%8F%AF%E8%A1%8C%E6%80%A7%E5%9F%BA%E6%9C%AC%E4%B8%8D%E5%8F%98%E3%80%82">
+        <span class="k">A</span>
+        <span>把数据库版本号从响应头里删掉</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%9B%9B%E4%BB%B6%E4%BA%8B%E4%B8%80%E8%B5%B7%E5%8E%8B%E6%8E%89%E4%BA%86%E6%8A%A5%E9%94%99%E3%80%81%E6%97%B6%E9%97%B4%E5%B7%AE%E5%92%8C%E6%8F%90%E9%97%AE%E9%80%9F%E5%BA%A6%EF%BC%8C%E8%AE%A9%E6%AF%8F%E6%AC%A1%E8%AF%A2%E9%97%AE%E6%9B%B4%E8%B4%B5%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8A%AC%E9%AB%98%E7%9B%B2%E6%B3%A8%E6%88%90%E6%9C%AC%E3%80%82">
+        <span class="k">B</span>
+        <span>统一错误页、固定响应时间、限制单 IP 频率、给数据库设语句超时</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%93%88%E5%B8%8C%E5%AD%98%E5%82%A8%E9%98%B2%E7%9A%84%E6%98%AF%E5%BA%93%E8%A2%AB%E6%8B%96%E8%B5%B0%E5%90%8E%E7%9A%84%E6%92%9E%E5%BA%93%EF%BC%8C%E8%B7%9F%E8%83%BD%E4%B8%8D%E8%83%BD%E9%80%9A%E8%BF%87%E7%9B%B2%E6%B3%A8%E6%8A%8A%E6%95%B0%E6%8D%AE%E9%97%AE%E5%87%BA%E6%9D%A5%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>把密码改成哈希存储</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E5%90%8D%E4%B8%8D%E6%94%B9%E5%8F%98%E8%AF%AD%E5%8F%A5%E7%BB%93%E6%9E%84%EF%BC%8C%E6%B3%A8%E5%85%A5%E7%85%A7%E6%A0%B7%E8%83%BD%E6%94%B9%E5%86%99%E6%9D%A1%E4%BB%B6%EF%BC%9B%E8%80%8C%E4%B8%94%E8%A1%A8%E5%90%8D%E8%BF%98%E8%83%BD%E4%BB%8E%E5%85%83%E6%95%B0%E6%8D%AE%E9%87%8C%E6%9F%A5%E5%88%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>把 SQL 语句里用到的表名改成无意义的字母</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22time_total%22%5D" data-explain="-w%20'%25%7Btime_total%7D'%20%E6%89%93%E5%8D%B0%E4%B8%80%E6%AC%A1%E8%AF%B7%E6%B1%82%E4%BB%8E%E5%8F%91%E5%87%BA%E5%88%B0%E6%94%B6%E5%AE%8C%E7%9A%84%E6%80%BB%E8%80%97%E6%97%B6%EF%BC%8C%E5%8D%95%E4%BD%8D%E7%A7%92%E5%B8%A6%E5%B0%8F%E6%95%B0%EF%BC%9B-o%20%2Fdev%2Fnull%20%E6%8A%8A%E5%93%8D%E5%BA%94%E4%BD%93%E4%B8%A2%E6%8E%89%EF%BC%8C%E5%8F%AA%E7%95%99%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E3%80%82%E5%81%9A%E6%97%B6%E9%97%B4%E7%9B%B2%E6%B3%A8%E5%88%A4%E5%AE%9A%E6%97%B6%E8%A6%81%E5%85%88%E8%B7%91%E5%87%A0%E6%AC%A1%E6%AD%A3%E5%B8%B8%E8%AF%B7%E6%B1%82%E6%8B%BF%E5%88%B0%E5%9F%BA%E7%BA%BF%EF%BC%8C%E5%86%8D%E5%92%8C%E5%B8%A6%20SLEEP%20%E7%9A%84%E8%AF%B7%E6%B1%82%E6%AF%94%E3%80%82%E5%BF%85%E9%A1%BB%E8%B7%91%E5%9C%A8%20127.0.0.1%20%E6%88%96%E4%BD%A0%E8%87%AA%E5%B7%B1%E7%9A%84%E9%9D%B6%E5%9C%BA%E4%B8%8A%EF%BC%8C%E5%B9%B6%E4%B8%94%E5%9C%A8%20URL%20%E9%87%8C%E6%8A%8A%E7%A9%BA%E6%A0%BC%E7%BC%96%E7%A0%81%E6%88%90%20%2520%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 curl 的 -w 占位符，只打印一次请求的总耗时（秒）。</div>
+  <pre class="ex-code"><code># 只取总耗时 把响应体丢掉
+t=$(curl -s -o /dev/null -w '%{____}' 'http://127.0.0.1:8080/item?id=1')
+printf '%s\n' &quot;$t&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>curl 的 -w 支持一组占位符，总耗时那个名字直译是「时间_总计」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3E%22%5D" data-explain="exit%20!(expr)%20%E7%9A%84%E5%86%99%E6%B3%95%E6%8A%8A%20awk%20%E7%9A%84%E5%B8%83%E5%B0%94%E7%BB%93%E6%9E%9C%E8%BD%AC%E6%88%90%E9%80%80%E5%87%BA%E7%A0%81%EF%BC%9A%E6%9D%A1%E4%BB%B6%E6%88%90%E7%AB%8B%E6%97%B6%E9%80%80%E5%87%BA%E7%A0%81%200%EF%BC%8Cif%20%E5%B0%B1%E8%B5%B0%20then%E3%80%82%E5%88%AB%E5%86%99%E6%88%90%20shell%20%E7%9A%84%20-gt%EF%BC%8C%E9%82%A3%E6%98%AF%20test%20%E7%9A%84%E8%AF%AD%E6%B3%95%EF%BC%8Cawk%20%E5%8F%AA%E8%AE%A4%E8%BF%90%E7%AE%97%E7%AC%A6%EF%BC%9B%E4%B9%9F%E5%88%AB%E5%86%99%E6%88%90%20%5B%20%24(awk%20...)%20-gt%201%20%5D%20%E9%82%A3%E7%A7%8D%E6%8A%8A%E8%BE%93%E5%87%BA%E5%86%8D%E6%8B%BF%E5%9B%9E%E6%9D%A5%E6%AF%94%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E5%A4%9A%E4%B8%80%E6%AC%A1%E5%AD%97%E7%AC%A6%E4%B8%B2%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%9B%B4%E5%AE%B9%E6%98%93%E5%87%BA%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全判断里的比较运算符，让「超过 1 秒」判定为真。</div>
+  <pre class="ex-code"><code>t=3.041
+if awk &quot;BEGIN{exit !($t ____ 1)}&quot;; then
+  echo &quot;响应变慢 条件为真&quot;
+fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 里的数值比较是一个字符，不是 shell test 的 -gt。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="3.041%20%3C%201%20%E4%B8%BA%E5%81%87%EF%BC%8C%E5%8F%96%E5%8F%8D%E5%90%8E%E4%B8%BA%E7%9C%9F%EF%BC%8Cexit%20%E6%8B%BF%E5%88%B0%201%EF%BC%8Cif%20%E8%B5%B0%20else%EF%BC%8C%E4%BA%8E%E6%98%AF%203%20%E7%A7%92%E7%9A%84%E5%BB%B6%E6%97%B6%E8%A2%AB%E5%88%A4%E6%88%90%E3%80%8C%E5%93%8D%E5%BA%94%E6%AD%A3%E5%B8%B8%E3%80%8D%E2%80%94%E2%80%94%E7%9C%9F%E5%80%BC%E5%81%87%E5%80%BC%E6%95%B4%E4%B8%AA%E5%8F%8D%E4%BA%86%E3%80%82%E7%9B%B2%E6%B3%A8%E8%84%9A%E6%9C%AC%E9%87%8C%E6%96%B9%E5%90%91%E5%86%99%E5%8F%8D%E6%98%AF%E6%9C%80%E7%83%A7%E6%97%B6%E9%97%B4%E7%9A%84%20bug%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%95%B0%E6%8D%AE%E7%9C%8B%E8%B5%B7%E6%9D%A5%E3%80%8C%E9%97%AE%E5%BE%97%E5%87%BA%E6%9D%A5%E4%BD%86%E5%85%A8%E6%98%AF%E4%B9%B1%E7%9A%84%E3%80%8D%E3%80%82%E6%94%B9%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E6%8B%BF%E4%B8%80%E4%B8%AA%E7%A1%AE%E5%AE%9A%E7%9A%84%E7%9C%9F%E6%A0%B7%E6%9C%AC%EF%BC%88%E6%AF%94%E5%A6%82%E6%95%85%E6%84%8F%E7%AD%89%203%20%E7%A7%92%EF%BC%89%E5%92%8C%E4%B8%80%E4%B8%AA%E7%A1%AE%E5%AE%9A%E7%9A%84%E5%81%87%E6%A0%B7%E6%9C%AC%EF%BC%88%E4%B8%8D%E7%AD%89%E5%BE%85%EF%BC%89%E5%90%84%E8%B7%91%E4%B8%80%E6%AC%A1%EF%BC%8C%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E9%83%BD%E9%AA%8C%E8%BF%87%E5%86%8D%E5%BE%80%E4%B8%8B%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段本意是「耗时超过 1 秒就判条件为真」，可实际跑起来结论总是反的。请修好。</div>
+  <pre class="ex-code"><code># 本意 超过 1 秒就判定为「条件为真」
+t=3.041
+if awk &quot;BEGIN{exit !($t &lt; 1)}&quot;; then
+  echo &quot;响应变慢 条件为真&quot;
+else
+  echo &quot;响应正常 条件为假&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 本意 超过 1 秒就判定为「条件为真」
+t=3.041
+if awk &quot;BEGIN{exit !($t &gt; 1)}&quot;; then
+  echo &quot;响应变慢 条件为真&quot;
+else
+  echo &quot;响应正常 条件为假&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>读一遍条件：exit !(3.041 &lt; 1) 的退出码是 0 还是 1？</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>参数化查询：让值永远进不了 SQL 文本</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># 1 三条来自用户的输入 都是真实会出现的恶意串
+printf '%s\n' &quot;admin' OR '1'='1&quot; &quot;1; DROP TABLE users&quot; &quot;x' UNION SELECT 1,2,3 #&quot; &gt; in.txt
+
+# 2 拼接: 值进了 SQL 文本 语句结构跟着变
+n=1
+while read -r v; do
+  printf '片段%d 拼接 %s\n' &quot;$n&quot; &quot;SELECT id FROM users WHERE name='$v'&quot;
+  n=$((n+1))
+done &lt; in.txt
+
+# 3 参数化: 骨架固定 值单独绑定 无论多长都只是数据
+n=1
+while read -r v; do
+  printf '片段%d 参数化 SELECT id FROM users WHERE name=? 绑定[%s]\n' &quot;$n&quot; &quot;$v&quot;
+  n=$((n+1))
+done &lt; in.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>片段1 拼接 SELECT id FROM users WHERE name='admin' OR '1'='1'
+片段2 拼接 SELECT id FROM users WHERE name='1; DROP TABLE users'
+片段3 拼接 SELECT id FROM users WHERE name='x' UNION SELECT 1,2,3 #'
+片段1 参数化 SELECT id FROM users WHERE name=? 绑定[admin' OR '1'='1]
+片段2 参数化 SELECT id FROM users WHERE name=? 绑定[1; DROP TABLE users]
+片段3 参数化 SELECT id FROM users WHERE name=? 绑定[x' UNION SELECT 1,2,3 #]</code></div>
+  </div></div>
+  
+  <p class="prose">参数化查询（也叫预编译语句、prepared statement）的做法是：SQL 骨架先写死、先编译，值后绑定。骨架里只留占位符（Python 的 sqlite3 用 ?，psycopg 用 %s，JDBC 用 ?），绑定时把值当作单独的协议字段送过去。</p>
+    <p class="prose">人话比喻：先把表格的格子和表头定好，再往格子里填字。填进去的字再多、再古怪，也改不了表格的结构——因为它不是结构的一部分，只是格子里的内容。</p>
+    <p class="prose">关键一句话：解析发生在绑定之前。数据库先解析 SELECT id FROM users WHERE name=? 就知道这是一个按名字查的查询；等你把值送进来，它已经不需要再解析这个值了，值只被当数据比较。注入 payload 里那些引号、注释符、OR，一律变成普通字符。</p>
+    <p class="prose">参数化不等于转义。转义（比如把单引号写成两个）还是字符串处理，你仍然在拼 SQL 文本，只是把字符变形；只要编码、截断、字符集有一处不对，转义就可能失效。参数化换的是机制：根本不让值进 SQL 文本。</p>
+    <p class="prose">各语言写法记住同一个共同点——值单独传。Python sqlite3：cur.execute(&quot;SELECT id FROM users WHERE name = ?&quot;, (name,))，注意那个逗号，(name) 不是元组；psycopg：cur.execute(&quot;SELECT ... WHERE name = %s&quot;, (name,))，这里的 %s 是占位符，不是字符串格式化，别顺手写成 % name；PHP mysqli：$stmt-&gt;bind_param(&quot;s&quot;, $name)。</p>
+    <p class="prose">不是所有地方都能绑。表名、列名、ORDER BY 的升序降序、某些数据库的 LIMIT 属于语句结构而不是值，占位符顶不上去。正确做法是白名单映射：用户传 sort=price，你在代码里用一张固定映射表把它换成 ORDER BY price，传别的值直接拒绝——永远不要把用户的字符串拼进结构位置。</p>
+    <p class="prose">LIKE 和 IN 各有一个坑。LIKE 里要绑的是值，% 得自己加在值上：WHERE name LIKE ? 配 (&quot;%&quot; + kw + &quot;%&quot;,)；不要把 % 写进 SQL 再拼字符串。IN 的占位符个数要按列表长度动态生成（&quot;,&quot;.join(&quot;?&quot; * len(ids))），个数由代码和变量长度决定，绝不能让整个列表以字符串形式塞进一个 ? ——那还是拼接。</p>
+    <p class="prose">最后用一条 shell 类比收住：grep 的正则模式像拼接（用户给的 .* 变成了模式语法），grep -F 像参数化（整串只当字面量）。本节的练习和 lab 会让你亲手跑出这两者的差别。</p>
+    <p class="prose">再补一条容易被忽略的：参数化只解决「值」，不解决「结构」。排序、表名那种位置要么白名单，要么写死在代码里；同时别忘了第 5 节的最小权限——参数化让你进不去，权限让你的账号就算进去了也拿不走东西。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>参数化 = 骨架先编译、值后绑定，值从不参与语法解析</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>占位符写法各语言不同：sqlite3 的 ?、psycopg 的 %s、JDBC 的 ?，共同点是值单独传</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>参数化不是转义：转义仍在拼文本，参数化换的是机制</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>表名、列名、ORDER BY 方向不能绑定，必须走白名单映射</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>LIKE 绑的是值，% 加在值里；IN 的占位符个数按列表长度生成</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>单元素元组要写 (name,)，少一个逗号就变成字符串</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>shell 里 grep -F 就是「按字面量比较」的类比，grep 正则则是拼接</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="0%0A%E6%8B%BC%E6%8E%A5%E7%89%88%E4%BC%9A%E8%BF%94%E5%9B%9E%203%20%E8%A1%8C" data-explain="%E5%8F%82%E6%95%B0%E5%8C%96%E4%B9%8B%E5%90%8E%EF%BC%8Cadmin'%20OR%20'1'%3D'1%20%E8%BF%99%E6%95%B4%E4%B8%B2%E5%B0%B1%E6%98%AF%E8%A6%81%E5%8E%BB%E5%8C%B9%E9%85%8D%E7%9A%84%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E5%80%BC%EF%BC%8C%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%E5%8F%AB%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E7%9A%84%E4%BA%BA%EF%BC%8C%E6%89%80%E4%BB%A5%200%20%E8%A1%8C%E2%80%94%E2%80%94%E8%BF%99%E6%89%8D%E6%98%AF%E6%AD%A3%E7%A1%AE%E7%BB%93%E6%9E%9C%E3%80%82%E6%8B%BC%E6%8E%A5%E7%89%88%E5%88%99%E8%A2%AB%E6%94%B9%E5%86%99%E6%88%90%20WHERE%20name%3D'admin'%20OR%20'1'%3D'1'%EF%BC%8C%E6%81%92%E7%9C%9F%EF%BC%8C3%20%E8%A1%8C%E5%85%A8%E5%87%BA%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E8%BE%93%E5%85%A5%EF%BC%8C%E4%B8%80%E4%B8%AA%200%20%E8%A1%8C%E4%B8%80%E4%B8%AA%203%20%E8%A1%8C%EF%BC%8C%E5%B7%AE%E5%88%AB%E4%B8%8D%E5%9C%A8%E8%BF%87%E6%BB%A4%E5%BE%97%E5%A5%BD%E4%B8%8D%E5%A5%BD%EF%BC%8C%E8%80%8C%E5%9C%A8%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BF%9B%E8%AF%AD%E6%B3%95%E5%B1%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">users 表里有 admin、alice、bob 三行。参数化查询拿注入串去查，会返回几行？拼接版呢？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'admin' 'alice' 'bob' &gt; users.txt
+# 参数化: 值按字面量整行比较
+grep -Fxc &quot;admin' OR '1'='1&quot; users.txt
+# 拼接版: '1'='1' 恒真 三条全中
+printf '拼接版会返回 %s 行\n' &quot;$(wc -l &lt; users.txt)&quot; </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-x 要求整行完全相同，-F 把模式当纯字面量，两个一起用就是「整串逐字比」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%86%E8%BE%A8%E6%96%B9%E6%B3%95%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%EF%BC%9A%E5%80%BC%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8F%98%E6%88%90%E8%AF%AD%E5%8F%A5%E6%96%87%E6%9C%AC%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E3%80%82%E8%BF%99%E9%87%8C%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%BA%8C%E5%8F%A5%E6%8A%8A%E5%80%BC%E6%94%BE%E5%9C%A8%E9%A9%B1%E5%8A%A8%E5%B1%82%E7%9A%84%E5%8F%82%E6%95%B0%E5%88%97%E8%A1%A8%E9%87%8C%EF%BC%8C%E5%85%B6%E4%BD%99%E4%B8%89%E5%8F%A5%E5%9C%A8%20Python%20%E9%87%8C%E5%B0%B1%E5%B7%B2%E7%BB%8F%E6%8A%8A%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%8B%BC%E5%A5%BD%E4%BA%86%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E6%94%B6%E5%88%B0%E7%9A%84%E6%98%AF%E4%B8%80%E6%9D%A1%E5%B7%B2%E7%BB%8F%E8%A2%AB%E6%B1%A1%E6%9F%93%E8%BF%87%E7%9A%84%E5%AE%8C%E6%95%B4%E8%AF%AD%E5%8F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一句才是真正的参数化查询？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%A0%BC%E5%BC%8F%E5%8C%96%EF%BC%8C%E5%80%BC%E8%BF%98%E6%98%AF%E6%8B%BC%E8%BF%9B%E4%BA%86%20SQL%20%E6%96%87%E6%9C%AC%EF%BC%8C%E6%9C%AC%E8%B4%A8%E5%92%8C%E5%8A%A0%E5%8F%B7%E6%8B%BC%E6%8E%A5%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">cur.execute(&quot;SELECT id FROM users WHERE name='%s'&quot; % name)</span>
+      </button><button class="opt" data-ok="1" data-why="%E9%AA%A8%E6%9E%B6%E9%87%8C%E5%8F%AA%E6%9C%89%E5%8D%A0%E4%BD%8D%E7%AC%A6%EF%BC%8C%E5%80%BC%E6%94%BE%E5%9C%A8%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8F%82%E6%95%B0%E9%87%8C%E5%8D%95%E7%8B%AC%E4%BC%A0%EF%BC%8C%E8%AF%AD%E5%8F%A5%E6%96%87%E6%9C%AC%E5%9C%A8%E7%BB%91%E5%AE%9A%E5%89%8D%E5%B0%B1%E5%AE%9A%E5%9E%8B%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">cur.execute(&quot;SELECT id FROM users WHERE name = ?&quot;, (name,))</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%89%8B%E5%B7%A5%E8%BD%AC%E4%B9%89%E5%8A%A0%E6%8B%BC%E6%8E%A5%EF%BC%8C%E4%BB%8D%E7%84%B6%E5%9C%A8%E6%8B%BC%E6%96%87%E6%9C%AC%EF%BC%9B%E7%BC%96%E7%A0%81%E3%80%81%E5%AD%97%E7%AC%A6%E9%9B%86%E3%80%81%E6%88%AA%E6%96%AD%E4%BB%BB%E4%BD%95%E4%B8%80%E5%A4%84%E5%87%BA%E9%97%AE%E9%A2%98%E5%B0%B1%E5%8F%AF%E8%83%BD%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">cur.execute(&quot;SELECT id FROM users WHERE name = '&quot; + name.replace(&quot;'&quot;, &quot;''&quot;) + &quot;'&quot;)</span>
+      </button><button class="opt" data-ok="0" data-why="f-string%20%E5%B0%B1%E6%98%AF%E6%8B%BC%E6%8E%A5%EF%BC%8C%E5%8F%AA%E6%98%AF%E5%86%99%E6%B3%95%E6%9B%B4%E7%8E%B0%E4%BB%A3%EF%BC%8C%E6%B3%A8%E5%85%A5%E6%95%88%E6%9E%9C%E5%92%8C%E5%8A%A0%E5%8F%B7%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">cur.execute(f&quot;SELECT id FROM users WHERE name = '{name}'&quot;)</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%80%E6%9D%A1%E5%88%86%E5%B7%A5%EF%BC%9A%E5%80%BC%E5%8F%AF%E4%BB%A5%E7%BB%91%E5%AE%9A%EF%BC%8C%E7%BB%93%E6%9E%84%E5%BF%85%E9%A1%BB%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%82ORDER%20BY%20%E7%9A%84%E5%88%97%E5%90%8D%E3%80%81ASC%20%E4%B8%8E%20DESC%E3%80%81LIMIT%20%E7%9A%84%E5%86%99%E6%B3%95%E9%83%BD%E5%B1%9E%E4%BA%8E%E7%BB%93%E6%9E%84%E3%80%82%E5%81%9A%E6%B3%95%E6%98%AF%E8%AE%A9%E7%94%A8%E6%88%B7%E4%BC%A0%E4%B8%80%E4%B8%AA%E9%94%AE%EF%BC%88sort%3Dprice%EF%BC%89%EF%BC%8C%E4%BB%A3%E7%A0%81%E7%94%A8%E5%9B%BA%E5%AE%9A%E5%AD%97%E5%85%B8%E7%BF%BB%E8%AF%91%E6%88%90%E5%88%97%E5%90%8D%EF%BC%8C%E9%94%AE%E4%B8%8D%E5%9C%A8%E5%AD%97%E5%85%B8%E9%87%8C%E5%B0%B1%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%E2%80%94%E2%80%94%E8%BF%99%E6%A0%B7%E7%94%A8%E6%88%B7%E6%B0%B8%E8%BF%9C%E6%97%A0%E6%B3%95%E5%86%B3%E5%AE%9A%E8%AF%AD%E5%8F%A5%E7%9A%84%E5%BD%A2%E7%8A%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户想自己选按哪一列排序：?sort=price。下面哪种处理是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%8D%A0%E4%BD%8D%E7%AC%A6%E5%8F%AA%E8%83%BD%E6%9B%BF%E6%8D%A2%E5%80%BC%EF%BC%8C%E6%94%BE%E5%9C%A8%20ORDER%20BY%20%E5%90%8E%E9%9D%A2%E5%A4%A7%E5%A4%9A%E4%BC%9A%E5%8F%98%E6%88%90%E6%8C%89%E5%B8%B8%E9%87%8F%E6%8E%92%E5%BA%8F%E6%88%96%E8%A2%AB%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%EF%BC%8C%E8%BE%BE%E4%B8%8D%E5%88%B0%E7%9B%AE%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>把占位符写进结构位置：... ORDER BY ?，然后绑定 sort 的值</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%BB%93%E6%9E%84%E4%BD%8D%E7%BD%AE%E6%94%B9%E7%94%B1%E4%BB%A3%E7%A0%81%E5%86%B3%E5%AE%9A%EF%BC%8C%E7%94%A8%E6%88%B7%E5%8F%AA%E8%83%BD%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E9%80%89%EF%BC%8C%E8%BF%99%E6%98%AF%E5%94%AF%E4%B8%80%E5%8F%AF%E6%8E%A7%E7%9A%84%E5%81%9A%E6%B3%95%E3%80%82">
+        <span class="k">B</span>
+        <span>用固定映射表把 price / name / id 这几个白名单值换成对应列名，其它值直接拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%8A%8A%E4%B8%80%E4%B8%AA%E6%B3%A8%E5%85%A5%E7%82%B9%E5%8D%87%E7%BA%A7%E6%88%90%E4%BB%A3%E7%A0%81%E6%89%A7%E8%A1%8C%E7%82%B9%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%AF%94%E5%8E%9F%E6%9D%A5%E7%9A%84%E9%97%AE%E9%A2%98%E5%A4%A7%E5%BE%97%E5%A4%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>用命令执行的方式把排序字段当代码跑一遍，简单直接</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E5%AD%97%E7%AC%A6%E4%BB%8D%E7%84%B6%E6%98%AF%E5%9C%A8%E6%8B%BC%E7%BB%93%E6%9E%84%EF%BC%8C%E8%BF%98%E8%83%BD%E5%87%91%E5%87%BA%E6%84%8F%E6%96%99%E4%B9%8B%E5%A4%96%E7%9A%84%E5%88%97%E5%90%8D%E6%88%96%E8%A1%A8%E8%BE%BE%E5%BC%8F%EF%BC%8C%E7%99%BD%E5%90%8D%E5%8D%95%E6%89%8D%E6%98%AF%E5%8F%AF%E6%8E%A7%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>用正则把除了 price 以外的字符都删掉</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3F%22%5D" data-explain="sqlite3%20%E7%94%A8%20%3F%20%E5%81%9A%E5%8D%A0%E4%BD%8D%E7%AC%A6%EF%BC%8Cpsycopg%EF%BC%88PostgreSQL%EF%BC%89%E7%94%A8%20%25s%EF%BC%8CJDBC%20%E7%94%A8%20%3F%20%E4%BD%86%E5%80%BC%E7%94%B1%20setString%20%E5%8D%95%E7%8B%AC%E8%AE%BE%E3%80%82%E4%B8%8D%E7%AE%A1%E5%93%AA%E7%A7%8D%EF%BC%8C%E5%85%B1%E5%90%8C%E7%82%B9%E6%98%AF%E5%80%BC%E4%B8%8D%E5%9C%A8%20SQL%20%E6%96%87%E6%9C%AC%E9%87%8C%E3%80%82%E5%A1%AB%E5%AE%8C%E4%B9%8B%E5%90%8E%E8%BF%99%E6%9D%A1%E8%AF%AD%E5%8F%A5%E4%BA%A4%E7%BB%99%E6%95%B0%E6%8D%AE%E5%BA%93%E6%97%B6%EF%BC%8C%22SELECT%20...%20WHERE%20name%20%3D%20%3F%22%20%E8%BF%99%E6%AE%B5%E6%96%87%E6%9C%AC%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%EF%BC%8C%E6%B3%A8%E5%85%A5%E4%B8%B2%E5%86%8D%E8%8A%B1%E4%B9%9F%E6%94%B9%E4%B8%8D%E4%BA%86%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全占位符：Python 的 sqlite3 里，值要放在第二个参数的元组里。</div>
+  <pre class="ex-code"><code>import sqlite3
+cur = sqlite3.connect(&quot;app.db&quot;).cursor()
+# 补全占位符: sqlite3 用问号
+cur.execute(&quot;SELECT id FROM users WHERE name = ____&quot;, (name,))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sqlite3 的占位符就是一个半角问号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%25%22%5D" data-explain="%E5%85%B3%E9%94%AE%E7%82%B9%E5%9C%A8%E4%BA%8E%EF%BC%9A%25%20%E6%98%AF%E5%80%BC%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E4%B8%8D%E6%98%AF%20SQL%20%E6%96%87%E6%9C%AC%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E3%80%82%E8%BF%99%E6%A0%B7%E5%86%99%E7%AD%89%E4%BB%B7%E4%BA%8E%20LIKE%20'%25al%25'%EF%BC%8C%E4%BD%86%E5%AE%83%E6%98%AF%E9%80%9A%E8%BF%87%E7%BB%91%E5%AE%9A%E9%80%81%E8%BF%9B%E5%8E%BB%E7%9A%84%EF%BC%8C%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E9%87%8C%E5%86%8D%E5%B8%A6%E5%BC%95%E5%8F%B7%E4%B9%9F%E5%8F%AA%E6%98%AF%E6%99%AE%E9%80%9A%E5%AD%97%E7%AC%A6%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%20%22WHERE%20name%20LIKE%20'%25%22%20%2B%20kw%20%2B%20%22%25'%22%EF%BC%8C%E5%B0%B1%E5%8F%88%E5%9B%9E%E5%88%B0%E6%8B%BC%E6%8E%A5%E4%BA%86%EF%BC%8Ckw%20%E9%87%8C%E4%B8%80%E4%B8%AA%E5%BC%95%E5%8F%B7%E5%B0%B1%E8%83%BD%E6%8A%8A%E6%9D%A1%E4%BB%B6%E6%94%B9%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想让用户输入 al 也能匹配到 alice，补全绑定值里的通配符。</div>
+  <pre class="ex-code"><code># 补全绑定值里的通配符(单字符), 让模糊匹配成立
+cur.execute(&quot;SELECT id FROM users WHERE name LIKE ?&quot;, (&quot;____&quot; + kw + &quot;%&quot;,))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>SQL 的 LIKE 里，代表「任意多个字符」的就是一个百分号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain=".*%20%E5%9C%A8%E6%AD%A3%E5%88%99%E9%87%8C%E6%98%AF%E3%80%8C%E4%BB%BB%E6%84%8F%E5%AD%97%E7%AC%A6%E4%BB%BB%E6%84%8F%E5%A4%9A%E4%B8%AA%E3%80%8D%EF%BC%8C%E4%BA%8E%E6%98%AF%20%5Ename%3D.*%24%20%E5%8C%B9%E9%85%8D%E6%95%B4%E5%BC%A0%E8%A1%A8%E2%80%94%E2%80%94%E8%BF%99%E5%92%8C%20SQL%20%E6%B3%A8%E5%85%A5%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E7%97%85%EF%BC%9A%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E8%BF%9B%E4%BA%86%E3%80%8C%E6%A8%A1%E5%BC%8F%2F%E8%AF%AD%E6%B3%95%E3%80%8D%E7%9A%84%E4%BD%8D%E7%BD%AE%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E5%80%BC%E3%80%8D%E7%9A%84%E4%BD%8D%E7%BD%AE%E3%80%82grep%20-F%20%E5%85%B3%E6%8E%89%E6%AD%A3%E5%88%99%E8%A7%A3%E9%87%8A%EF%BC%8C%E5%80%BC%E5%B0%B1%E5%8F%AA%E8%83%BD%E6%8C%89%E5%AD%97%E9%9D%A2%E9%87%8F%E6%AF%94%EF%BC%8C%E4%BC%A0%20.*%20%E5%B0%B1%E5%8E%BB%E6%89%BE%E7%9C%9F%E7%9A%84%E5%8F%AB%20.*%20%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%BE%97%E5%88%B0%200%E3%80%82SQL%20%E9%87%8C%E5%AF%B9%E5%BA%94%E7%9A%84%E5%81%9A%E6%B3%95%E5%B0%B1%E6%98%AF%E5%8D%A0%E4%BD%8D%E7%AC%A6%E7%BB%91%E5%AE%9A%EF%BC%9A%E6%9C%BA%E5%88%B6%E4%B8%80%E6%A0%B7%EF%BC%8C%E9%83%BD%E6%98%AF%E8%AE%A9%E5%80%BC%E4%B8%8D%E5%86%8D%E5%8F%82%E4%B8%8E%E8%AF%AD%E6%B3%95%E8%A7%A3%E9%87%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段本意是「按完整名字精确查一行」，但用户传 .* 就能查出全部三行。请改成按字面量比较。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'name=admin' 'name=alice' 'name=bob' &gt; rows.txt
+# 本意 按完整名字精确查 一行
+q_one() {
+  grep -c &quot;^name=$1$&quot; rows.txt
+}
+q_one &quot;$1&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'name=admin' 'name=alice' 'name=bob' &gt; rows.txt
+# 按字面量整行比较: -F 关掉正则解释, -x 要求整行相同
+q_one() {
+  grep -Fxc &quot;name=$1&quot; rows.txt
+}
+q_one &quot;$1&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>问一句：用户传的 .* 在 grep 眼里是「两个字符」还是「任意字符」？</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>最小权限与报错处理：让打穿也拿不走东西</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code># 1 两个账号 各给刚好够用的权限
+cat &gt; grants.sql &lt;&lt;'SQL'
+GRANT SELECT ON app.users TO web_ro;
+GRANT SELECT,INSERT,UPDATE ON app.orders TO web_rw;
+GRANT SELECT ON app.products TO web_ro;
+REVOKE ALL PRIVILEGES ON *.* FROM web_ro;
+SQL
+grep -c '^GRANT' grants.sql
+grep -c 'GRANT ALL' grants.sql
+
+# 2 对外只回一个编号 内部日志留全量报错
+printf '%s\n' 'eid: 7f3a' 'msg: You have an error in your SQL syntax near users' &gt; err.log
+awk -F': ' '/^eid/ {print &quot;对外响应 编号 &quot; $2}' err.log
+grep -c 'syntax' err.log</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>3
+0
+对外响应 编号 7f3a
+1</code></div>
+  </div></div>
+  
+  <p class="prose">修好注入是第一位的，但工程上不能把「代码里没有 bug」当唯一防线。第二道墙是让注入即便成功也拿不到东西——这靠数据库账号的最小权限。</p>
+    <p class="prose">最小权限（least privilege）的人话版：这个账号只拿它干活必须的那几项权限，多一项都不给。Web 应用要读商品表、要写订单表，就只给它这两张表上的 SELECT、INSERT、UPDATE。</p>
+    <p class="prose">具体清单：按表授权而不是按库授权；只给需要的语句类型（绝大多数读接口只需要 SELECT）；不给 DROP、ALTER、CREATE；特别不要给 FILE（能读写服务器上的文件）、SUPER 或 PROCESS（能看别人的会话和进程）、GRANT OPTION（能把权限再转授出去）；也不给跨库访问。</p>
+    <p class="prose">账号本身也要分：应用连接用一个专用账号，绝不用 root、sa、postgres 这类超级账号；报表和搜索这类只读功能另建只读账号；开发、测试、生产各一套，密码不共用。这样即使一个接口被打穿，损失被框在那个账号能碰到的范围里。</p>
+    <p class="prose">报错处理是最容易被忽略的一条。把数据库原始报错回显给用户，等于把表名、列名甚至版本号直接送给了攻击者——第 2 节的探列数、第 3 节的猜表名，都能省掉一大半力气。</p>
+    <p class="prose">正确做法有两半：对外只回一个编号（比如「服务暂时不可用，错误编号 7f3a」），对内把完整报错写进日志，两边用同一个编号串起来。用户报障时把编号给你，你从日志里查出具体那一行。</p>
+    <p class="prose">日志本身也要脱敏。不要把拼好的 SQL 原文整条记下来——里面可能带着密码、手机号、身份证；记参数化之后的骨架加脱敏参数更合适（例如 WHERE name=? 参数 name=ab***）。同时收紧日志文件权限，别让日志变成新的泄露点。</p>
+    <p class="prose">再补一层兜底：给数据库连接设语句超时（MySQL 的 max_execution_time、PostgreSQL 的 statement_timeout）、限制单次返回行数、对高频异常请求限速。这些都不修 bug，但把盲注的时间成本抬上去。最后是审计告警：SQL 错误率突增、单 IP 大量 5xx、参数里频繁出现引号和注释符，都值得报一条。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>两道墙：参数化让人进不来，最小权限让人进来了也拿不走</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按表、按语句类型授权；不给 DROP/ALTER/CREATE，尤其不给 FILE、SUPER、GRANT OPTION</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>应用账号、只读账号、各环境账号分开，绝不用 root 或超级账号连库</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>原始数据库报错会泄露表名列名和版本，是探列数与猜表名的加速器</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>对外只回编号，对内写全量日志，用同一个编号把两边串起来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>日志要脱敏：记参数化骨架加脱敏参数，不记拼好的 SQL 原文</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>收尾三件套：语句超时、返回行数上限、频率限制与告警</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="web_ro%202%0Aweb_rw%203" data-explain="%E5%8F%AA%E8%AF%BB%E8%B4%A6%E5%8F%B7%202%20%E6%9D%A1%EF%BC%8C%E8%AF%BB%E5%86%99%E8%B4%A6%E5%8F%B7%203%20%E6%9D%A1%E3%80%82%E7%9C%9F%E5%AE%9E%E7%8E%AF%E5%A2%83%E9%87%8C%E8%BF%99%E4%BB%BD%E6%B8%85%E5%8D%95%E7%9A%84%E7%94%A8%E5%A4%84%E6%98%AF%E3%80%8C%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E8%B0%81%E7%9A%84%E6%9D%83%E9%99%90%E6%9D%A1%E6%95%B0%E6%98%8E%E6%98%BE%E8%B6%85%E5%87%BA%E8%81%8C%E8%B4%A3%E3%80%8D%E2%80%94%E2%80%94%E9%82%A3%E5%B0%B1%E6%98%AF%E8%AF%A5%E8%A3%81%E7%9A%84%E4%BF%A1%E5%8F%B7%E3%80%82%E6%B3%A8%E6%84%8F%20awk%20%E5%85%B3%E8%81%94%E6%95%B0%E7%BB%84%E7%9A%84%E9%81%8D%E5%8E%86%E9%A1%BA%E5%BA%8F%E6%98%AF%E4%B8%8D%E7%A1%AE%E5%AE%9A%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%20sort%20%E6%89%8D%E8%83%BD%E5%BE%97%E5%88%B0%E5%8F%AF%E5%A4%8D%E7%8E%B0%E7%9A%84%E8%BE%93%E5%87%BA%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E5%86%99%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%E6%97%B6%E5%B8%B8%E8%A7%81%E7%9A%84%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段统计每个账号被授了几条权限。输出两行是什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'web_ro|SELECT' 'web_ro|SELECT' 'web_rw|SELECT' 'web_rw|INSERT' 'web_rw|UPDATE' &gt; accts.txt
+awk -F'|' '{c[$1]++} END {for (k in c) print k, c[k]}' accts.txt | sort</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 用第一个字段做数组下标累加；sort 是为了让输出顺序稳定。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8D%A2%E4%B8%AA%E9%97%AE%E6%B3%95%E5%B0%B1%E6%B8%85%E6%A5%9A%E4%BA%86%EF%BC%9A%E5%A6%82%E6%9E%9C%E8%BF%99%E4%B8%80%E5%A4%84%E8%A2%AB%E6%B3%A8%E5%85%A5%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%9C%80%E5%9D%8F%E8%83%BD%E5%81%9A%E4%BB%80%E4%B9%88%EF%BC%9F%E7%94%A8%20root%20%E6%97%B6%E7%AD%94%E6%A1%88%E6%98%AF%E3%80%8C%E5%87%A0%E4%B9%8E%E4%BB%80%E4%B9%88%E9%83%BD%E8%A1%8C%E3%80%8D%EF%BC%8C%E7%94%A8%E5%8F%AA%E6%8E%88%E4%BA%86%E4%B8%A4%E5%BC%A0%E8%A1%A8%20SELECT%20%E7%9A%84%E8%B4%A6%E5%8F%B7%E6%97%B6%E7%AD%94%E6%A1%88%E6%98%AF%E3%80%8C%E6%9C%80%E5%A4%9A%E8%AF%BB%E8%B5%B0%E9%82%A3%E4%B8%A4%E5%BC%A0%E8%A1%A8%E3%80%8D%E3%80%82%E4%BF%AE%20bug%20%E5%86%B3%E5%AE%9A%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%BF%9B%E3%80%8D%EF%BC%8C%E6%9D%83%E9%99%90%E5%86%B3%E5%AE%9A%E3%80%8C%E8%BF%9B%E6%9D%A5%E4%B9%8B%E5%90%8E%E8%83%BD%E8%B5%B0%E5%A4%9A%E8%BF%9C%E3%80%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E4%BA%92%E7%9B%B8%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么应用连数据库不推荐用 root 或 sa 这类超级账号？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%9D%83%E9%99%90%E5%A4%9A%E5%B0%91%E8%B7%9F%E6%9F%A5%E8%AF%A2%E9%80%9F%E5%BA%A6%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%EF%BC%8C%E8%BF%99%E4%B8%AA%E7%90%86%E7%94%B1%E6%98%AF%E7%BC%96%E5%87%BA%E6%9D%A5%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>因为超级账号的连接速度更慢，会影响接口响应</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E8%A6%81%E8%A7%A3%E5%86%B3%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%9A%E6%9D%83%E9%99%90%E5%86%B3%E5%AE%9A%E4%BA%86%E6%BC%8F%E6%B4%9E%E8%A2%AB%E5%88%A9%E7%94%A8%E4%B9%8B%E5%90%8E%E7%9A%84%E6%8D%9F%E5%A4%B1%E4%B8%8A%E9%99%90%E3%80%82">
+        <span class="k">B</span>
+        <span>因为一旦有注入，攻击者能用的就是那个账号的全部权限，包括读写文件、跨库、转授权限，损失从「一张表」放大成「整个实例」</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B6%85%E7%BA%A7%E8%B4%A6%E5%8F%B7%E5%BD%93%E7%84%B6%E8%83%BD%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E8%BF%99%E6%9D%A1%E8%AF%B4%E6%B3%95%E5%9C%A8%E4%BA%8B%E5%AE%9E%E4%B8%8A%E5%B0%B1%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>因为超级账号不能创建索引</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%86%E7%A0%81%E5%BC%BA%E5%BA%A6%E6%98%AF%E5%8F%A6%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%8C%E8%B7%9F%E8%AF%A5%E4%B8%8D%E8%AF%A5%E7%94%A8%E5%AE%83%E8%BF%9E%E5%BA%93%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>因为超级账号的密码更难记住</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%A5%E9%94%99%E5%A4%84%E7%90%86%E7%9A%84%E6%9C%AC%E8%B4%A8%E6%98%AF%E3%80%8C%E4%BF%A1%E6%81%AF%E5%88%86%E6%B5%81%E3%80%8D%EF%BC%9A%E7%BB%99%E7%94%A8%E6%88%B7%E7%9A%84%E4%BF%A1%E6%81%AF%E9%87%8F%E8%A6%81%E5%88%9A%E5%A5%BD%E5%A4%9F%E4%BB%96%E6%8A%A5%E9%9A%9C%EF%BC%8C%E7%BB%99%E6%97%A5%E5%BF%97%E7%9A%84%E4%BF%A1%E6%81%AF%E9%87%8F%E8%A6%81%E5%A4%9F%E4%BD%A0%E5%AE%9A%E4%BD%8D%EF%BC%8C%E4%B8%A4%E8%80%85%E4%B9%8B%E9%97%B4%E7%94%A8%E7%BC%96%E5%8F%B7%E8%BF%9E%E6%8E%A5%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AF%B4%E4%B8%80%E5%8F%A5%EF%BC%8C%E7%AC%AC%202%20%E8%8A%82%E7%9A%84%E6%8E%A2%E5%88%97%E6%95%B0%E5%92%8C%E7%AC%AC%203%20%E8%8A%82%E7%9A%84%E7%8C%9C%E8%A1%A8%E5%90%8D%E9%83%BD%E9%AB%98%E5%BA%A6%E4%BE%9D%E8%B5%96%E6%8A%A5%E9%94%99%EF%BC%8C%E7%BB%9F%E4%B8%80%E9%94%99%E8%AF%AF%E9%A1%B5%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E4%B8%80%E9%81%93%E7%9C%9F%E5%AE%9E%E7%9A%84%E9%98%B2%E7%BA%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">接口出了数据库错误，下面哪种处理方式是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%8E%9F%E5%A7%8B%E6%8A%A5%E9%94%99%E9%87%8C%E5%B8%A6%E8%A1%A8%E5%90%8D%E3%80%81%E5%88%97%E5%90%8D%E5%92%8C%E7%89%88%E6%9C%AC%E5%8F%B7%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%8A%8A%E6%94%BB%E5%87%BB%E8%80%85%E6%9C%80%E7%BC%BA%E7%9A%84%E4%BF%A1%E6%81%AF%E5%85%8D%E8%B4%B9%E9%80%81%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>把驱动的原始报错原样返回，方便前端和用户看懂发生了什么</span>
+      </button><button class="opt" data-ok="1" data-why="%E7%94%A8%E6%88%B7%E8%83%BD%E5%87%AD%E7%BC%96%E5%8F%B7%E6%8A%A5%E9%9A%9C%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E4%B8%8D%E5%88%B0%E7%BB%86%E8%8A%82%EF%BC%8C%E8%BF%90%E7%BB%B4%E8%BF%98%E8%83%BD%E6%9F%A5%E5%88%B0%E5%85%A8%E9%87%8F%E4%BF%A1%E6%81%AF%EF%BC%8C%E4%B8%89%E6%96%B9%E9%83%BD%E7%85%A7%E9%A1%BE%E5%88%B0%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>对外只返回一个错误编号和一句通用提示，完整报错连同同一个编号写进服务端日志</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8C%82%E6%96%AD%E4%BC%9A%E8%AE%A9%E6%AD%A3%E5%B8%B8%E7%94%A8%E6%88%B7%E6%97%A0%E6%B3%95%E5%88%A4%E6%96%AD%E6%98%AF%E4%B8%8D%E6%98%AF%E8%87%AA%E5%B7%B1%E6%93%8D%E4%BD%9C%E9%94%99%E4%BA%86%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%B3%95%E6%8A%A5%E9%9A%9C%EF%BC%9B%E8%80%8C%E4%B8%94%E8%BF%9E%E6%8E%A5%E5%B1%82%E5%BC%82%E5%B8%B8%E6%9C%AC%E8%BA%AB%E4%BC%9A%E5%B8%A6%E6%9D%A5%E6%96%B0%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>什么都不返回，直接把连接挂断</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%AF%94%E5%9B%9E%E6%98%BE%E6%8A%A5%E9%94%99%E6%9B%B4%E7%B3%9F%EF%BC%9A%E8%AF%AD%E5%8F%A5%E7%BB%93%E6%9E%84%E3%80%81%E5%8F%82%E6%95%B0%E5%80%BC%EF%BC%88%E5%8F%AF%E8%83%BD%E5%90%AB%E5%AF%86%E7%A0%81%EF%BC%89%E5%85%A8%E9%83%BD%E6%B3%84%E9%9C%B2%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>把 SQL 语句和参数一起打到页面上，方便复现问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22GRANT%22%5D" data-explain="GRANT%20%E6%98%AF%E6%8E%88%E6%9D%83%E8%AF%AD%E5%8F%A5%EF%BC%8C%E6%A0%BC%E5%BC%8F%E6%98%AF%20GRANT%20%E6%9D%83%E9%99%90%E5%88%97%E8%A1%A8%20ON%20%E5%BA%93.%E8%A1%A8%20TO%20%E8%B4%A6%E5%8F%B7%3B%E3%80%82%E8%BF%99%E9%87%8C%E5%8F%AA%E7%BB%99%20SELECT%EF%BC%8C%E5%B9%B6%E4%B8%94%E6%8A%8A%E8%8C%83%E5%9B%B4%E9%99%90%E5%AE%9A%E5%88%B0%20app.users%20%E8%BF%99%E4%B8%80%E5%BC%A0%E8%A1%A8%E2%80%94%E2%80%94%E6%B3%A8%E6%84%8F%20ON%20%E5%90%8E%E9%9D%A2%E5%86%99%20app.users%20%E8%80%8C%E4%B8%8D%E6%98%AF%20*.*%EF%BC%8C%E5%86%99%20*.*%20%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%89%80%E6%9C%89%E5%BA%93%E6%89%80%E6%9C%89%E8%A1%A8%E9%83%BD%E7%BB%99%E5%87%BA%E5%8E%BB%E4%BA%86%E3%80%82%E6%94%B9%E5%AE%8C%E7%94%A8%20SHOW%20GRANTS%20FOR%20'web_ro'%40'%25'%3B%20%E5%9B%9E%E8%AF%BB%E7%A1%AE%E8%AE%A4%EF%BC%8C%E6%89%A7%E8%A1%8C%E6%88%90%E5%8A%9F%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%9D%83%E9%99%90%E5%88%9A%E5%A5%BD%E5%A4%9F%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给只读账号授权，只允许它查 app.users 这一张表。补全授权语句开头的关键字。</div>
+  <pre class="ex-code"><code># 给只读账号授权: 只允许查 users 表
+____ SELECT ON app.users TO web_ro;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>英文「授予」，跟它配对的是 REVOKE（收回）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22FILE%22%5D" data-explain="FILE%20%E6%9D%83%E9%99%90%E5%85%81%E8%AE%B8%E8%B4%A6%E5%8F%B7%E7%94%A8%20SELECT%20...%20INTO%20OUTFILE%20%E5%86%99%E6%96%87%E4%BB%B6%E3%80%81%E7%94%A8%20LOAD_FILE%20%E8%AF%BB%E6%96%87%E4%BB%B6%EF%BC%8C%E9%85%8D%E5%90%88%E6%B3%A8%E5%85%A5%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E6%8A%8A%E6%95%B0%E6%8D%AE%E5%86%99%E5%88%B0%20Web%20%E7%9B%AE%E5%BD%95%E9%87%8C%E3%80%82%E7%B1%BB%E4%BC%BC%E7%9A%84%E8%BF%98%E6%9C%89%20SUPER%EF%BC%88%E8%83%BD%E6%94%B9%E7%B3%BB%E7%BB%9F%E5%8F%98%E9%87%8F%E3%80%81%E7%9C%8B%E5%88%AB%E7%9A%84%E4%BC%9A%E8%AF%9D%EF%BC%89%E3%80%81PROCESS%EF%BC%88%E7%9C%8B%E5%88%AB%E4%BA%BA%E7%9A%84%E6%89%A7%E8%A1%8C%E8%AF%AD%E5%8F%A5%EF%BC%89%E3%80%81GRANT%20OPTION%EF%BC%88%E8%83%BD%E6%8A%8A%E6%9D%83%E9%99%90%E8%BD%AC%E6%8E%88%EF%BC%89%E3%80%82%E4%B8%80%E5%8F%A5%E8%AF%9D%E5%8E%9F%E5%88%99%EF%BC%9A%E5%BA%94%E7%94%A8%E8%B4%A6%E5%8F%B7%E7%9A%84%E6%9D%83%E9%99%90%E6%B8%85%E5%8D%95%E9%87%8C%E4%B8%8D%E5%BA%94%E8%AF%A5%E5%87%BA%E7%8E%B0%E8%BF%99%E5%9B%9B%E9%A1%B9%E9%87%8C%E7%9A%84%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全要收回的高危权限名：它能让账号读写服务器上的文件。</div>
+  <pre class="ex-code"><code># 收回高危权限: 这个权限能让账号读写服务器上的文件
+REVOKE ____ ON *.* FROM web_ro;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>MySQL 里管文件读写的那个权限叫 FILE，四个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E4%B8%80%E6%AC%A1%E6%B3%84%E9%9C%B2%E4%B8%89%E6%A0%B7%E4%B8%9C%E8%A5%BF%EF%BC%9A%E6%95%B0%E6%8D%AE%E5%BA%93%E5%8E%9F%E5%A7%8B%E6%8A%A5%E9%94%99%EF%BC%88%E8%A1%A8%E5%90%8D%E3%80%81%E5%88%97%E5%90%8D%E3%80%81%E7%89%88%E6%9C%AC%EF%BC%89%E3%80%81%E6%8B%BC%E5%A5%BD%E7%9A%84%20SQL%EF%BC%88%E8%AF%AD%E5%8F%A5%E7%BB%93%E6%9E%84%EF%BC%89%EF%BC%8C%E4%BB%A5%E5%8F%8A%20SQL%20%E9%87%8C%E7%9A%84%E5%8F%82%E6%95%B0%E5%80%BC%EF%BC%88%E5%8F%AF%E8%83%BD%E6%98%AF%E5%AF%86%E7%A0%81%EF%BC%89%E3%80%82%E6%94%B9%E6%B3%95%E7%9A%84%E6%A0%B8%E5%BF%83%E6%98%AF%E5%88%86%E6%B5%81%EF%BC%9A%E7%94%A8%E4%B8%80%E6%AE%B5%E5%93%88%E5%B8%8C%E7%94%9F%E6%88%90%E7%BC%96%E5%8F%B7%EF%BC%8C%E6%8A%8A%E5%85%A8%E9%87%8F%E6%8A%A5%E9%94%99%E5%86%99%E8%BF%9B%E5%8F%AA%E6%9C%89%E6%9C%8D%E5%8A%A1%E8%B4%A6%E5%8F%B7%E8%83%BD%E8%AF%BB%E7%9A%84%E6%97%A5%E5%BF%97%EF%BC%8C%E5%AF%B9%E5%A4%96%E5%8F%AA%E5%9B%9E%E7%BC%96%E5%8F%B7%E5%8A%A0%E4%B8%80%E5%8F%A5%E9%80%9A%E7%94%A8%E6%8F%90%E7%A4%BA%E3%80%82%E6%97%A5%E5%BF%97%E7%9B%AE%E5%BD%95%E7%9A%84%E6%9D%83%E9%99%90%E4%B9%9F%E8%A6%81%E6%94%B6%E7%B4%A7%EF%BC%8C%E5%90%A6%E5%88%99%E6%97%A5%E5%BF%97%E6%9C%AC%E8%BA%AB%E4%BC%9A%E5%8F%98%E6%88%90%E6%96%B0%E7%9A%84%E6%B3%84%E9%9C%B2%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">接口出错时，这段把数据库原始报错和拼好的 SQL 一起回给了用户。请改成对外只给编号、内部留全量日志。</div>
+  <pre class="ex-code"><code># 本意 出错了告诉用户哪里错了
+if ! run_query &quot;$q&quot;; then
+  printf 'Content-Type: text/plain\r\n\r\n'
+  printf 'SQL error: %s\n' &quot;$DB_ERR&quot;
+  printf 'SQL: %s\n' &quot;$q&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 对外只给编号 内部日志留全量
+if ! run_query &quot;$q&quot;; then
+  eid=$(printf '%s' &quot;$q&quot; | sha256sum | cut -c1-8)
+  printf '%s | %s | %s\n' &quot;$(date -Is)&quot; &quot;$eid&quot; &quot;$DB_ERR&quot; &gt;&gt; /var/log/app/db.err
+  printf 'Content-Type: text/plain\r\n\r\n'
+  printf '服务暂时不可用 错误编号 %s\n' &quot;$eid&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>问自己：用户看到这段输出之后，知道了哪几件本来不该知道的事？</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="5.95" data-explain="62%20%E4%B8%AA%E5%80%99%E9%80%89%E7%9A%84%E4%BF%A1%E6%81%AF%E9%87%8F%E6%98%AF%20log2(62)%20%E7%BA%A6%E7%AD%89%E4%BA%8E%205.95%20%E6%AF%94%E7%89%B9%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E8%AF%B4%E5%B9%B3%E5%9D%87%206%20%E6%AC%A1%E4%BA%8C%E5%88%86%E6%8F%90%E9%97%AE%E5%B0%B1%E8%83%BD%E5%AE%9A%E4%B8%8B%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E7%9B%B2%E6%B3%A8%E3%80%8C%E6%85%A2%E4%BD%86%E5%8F%AF%E8%A1%8C%E3%80%8D%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%9A%E6%95%88%E7%8E%87%E4%B8%8D%E9%AB%98%EF%BC%8C%E4%BD%86%E8%AF%B7%E6%B1%82%E6%95%B0%E5%8F%AF%E4%BB%A5%E7%AE%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E8%80%8C%E4%B8%94%E8%83%BD%E8%A2%AB%E8%84%9A%E6%9C%AC%E8%87%AA%E5%8A%A8%E5%8C%96%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E9%98%B2%E5%BE%A1%E6%96%B9%E5%8F%AA%E8%A6%81%E6%8A%8A%E6%AF%8F%E4%B8%AA%E8%AF%B7%E6%B1%82%E7%9A%84%E4%BB%A3%E4%BB%B7%E6%8A%AC%E9%AB%98%EF%BC%88%E9%99%90%E9%80%9F%E3%80%81%E8%AF%AD%E5%8F%A5%E8%B6%85%E6%97%B6%E3%80%81%E5%91%8A%E8%AD%A6%EF%BC%89%EF%BC%8C%E6%94%BB%E5%87%BB%E5%B0%B1%E4%BB%8E%E3%80%8C%E6%85%A2%E3%80%8D%E5%8F%98%E6%88%90%E3%80%8C%E4%B8%8D%E5%88%92%E7%AE%97%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">盲注一个字符要问多少次？先算字符集的信息量。这段命令输出什么？</div>
+  <pre class="ex-code"><code># 常见字符集: 26 小写 + 26 大写 + 10 数字 = 62 个候选
+awk 'BEGIN{printf &quot;%.2f\n&quot;, log(62)/log(2)}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>log(x)/log(2) 就是以 2 为底的对数；awk 只有自然对数和常用对数，所以用换底公式。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%88%97%E6%95%B0%E4%B8%8D%E5%AF%B9%20%E6%8A%A5%E9%94%99" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%202%20%E5%88%97%EF%BC%8C%E6%9D%A1%E4%BB%B6%E6%88%90%E7%AB%8B%E6%89%93%E5%8D%B0%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%A1%8C%203%20%E5%88%97%EF%BC%8C%E8%B7%B3%E8%BF%87%E3%80%82%E7%9C%9F%E5%AE%9E%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E7%AD%89%E4%BB%B7%E7%9A%84%E7%8E%B0%E8%B1%A1%E6%98%AF%20union%20%E4%B8%A4%E8%BE%B9%E5%88%97%E6%95%B0%E4%B8%8D%E4%B8%80%E8%87%B4%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%EF%BC%8C%E8%80%8C%E8%BF%99%E6%9D%A1%E6%8A%A5%E9%94%99%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E6%8E%A2%E6%B5%8B%E4%BF%A1%E5%8F%B7%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E3%80%8C%E7%BB%9F%E4%B8%80%E9%94%99%E8%AF%AF%E9%A1%B5%E3%80%8D%E4%B8%8D%E6%98%AF%E6%B4%81%E7%99%96%EF%BC%8C%E5%AE%83%E4%BC%9A%E6%8A%8A%E8%BF%99%E4%B8%AA%E4%BF%A1%E5%8F%B7%E6%8E%90%E6%8E%89%EF%BC%8C%E9%80%BC%E6%94%BB%E5%87%BB%E8%80%85%E6%94%B9%E7%94%A8%E7%9B%B2%E6%B3%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两行数据的列数不一样。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'a|b' '1|2|3' | awk -F'|' 'NF!=3 {print &quot;列数不对 报错&quot;}' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>NF!=3 只对字段数不是 3 的行成立，另一行什么都不打印。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E4%B8%AA%E6%96%B9%E6%A1%88%E6%98%AF%E4%B8%8D%E6%98%AF%E7%9C%9F%E9%98%B2%E5%BE%A1%EF%BC%8C%E5%B0%B1%E7%9C%8B%E5%AE%83%E6%9C%89%E6%B2%A1%E6%9C%89%E6%8A%8A%E3%80%8C%E6%95%B0%E6%8D%AE%E3%80%8D%E5%92%8C%E3%80%8C%E8%AF%AD%E6%B3%95%E3%80%8D%E5%BD%BB%E5%BA%95%E5%88%86%E5%BC%80%E3%80%82%E8%BD%AC%E4%B9%89%E3%80%81%E9%BB%91%E5%90%8D%E5%8D%95%E3%80%81%E9%95%BF%E5%BA%A6%E9%99%90%E5%88%B6%E9%83%BD%E6%98%AF%E5%9C%A8%E6%95%B0%E6%8D%AE%E9%87%8C%E5%81%9A%E6%96%87%E7%AB%A0%EF%BC%8C%E5%80%BC%E4%BB%8D%E7%84%B6%E4%BC%9A%E8%A2%AB%E6%8B%BC%E8%BF%9B%E6%96%87%E6%9C%AC%EF%BC%9B%E5%8F%AA%E6%9C%89%E7%BB%91%E5%AE%9A%E6%8A%8A%E5%80%BC%E6%94%BE%E5%88%B0%E5%8F%A6%E4%B8%80%E6%9D%A1%E9%80%9A%E9%81%93%E4%B8%8A%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E6%B0%B8%E8%BF%9C%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">参数化查询为什么能挡住注入？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E8%BD%AC%E4%B9%89%EF%BC%8C%E8%BF%98%E5%9C%A8%E6%8B%BC%E6%96%87%E6%9C%AC%EF%BC%9B%E7%BC%96%E7%A0%81%E3%80%81%E5%AD%97%E7%AC%A6%E9%9B%86%E3%80%81%E6%88%AA%E6%96%AD%E4%BB%BB%E4%BD%95%E4%B8%80%E5%A4%84%E4%B8%8D%E5%AF%B9%E5%B0%B1%E5%8F%AF%E8%83%BD%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>因为它把用户输入里的危险字符替换成了安全字符</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E6%9C%BA%E5%88%B6%E5%B1%82%E9%9D%A2%E7%9A%84%E8%A7%A3%E9%87%8A%EF%BC%9A%E8%AF%AD%E5%8F%A5%E6%96%87%E6%9C%AC%E5%9C%A8%E7%BB%91%E5%AE%9A%E4%B9%8B%E5%89%8D%E5%B0%B1%E5%AE%9A%E5%9E%8B%EF%BC%8C%E6%B3%A8%E5%85%A5%E4%B8%B2%E5%8F%AA%E8%83%BD%E4%BD%9C%E4%B8%BA%E6%95%B0%E6%8D%AE%E8%A2%AB%E6%AF%94%E8%BE%83%E3%80%82">
+        <span class="k">B</span>
+        <span>因为 SQL 骨架先解析、值后绑定，值从头到尾不参与语法解析</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E9%99%90%E6%98%AF%E6%95%B0%E6%8D%AE%E5%BA%93%E8%B4%A6%E5%8F%B7%E5%B1%82%E9%9D%A2%E7%9A%84%E4%BA%8B%EF%BC%8C%E8%B7%9F%E8%AF%AD%E5%8F%A5%E6%80%8E%E4%B9%88%E5%86%99%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>因为它给每条 SQL 加了权限校验</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%A2%84%E7%BC%96%E8%AF%91%E5%8F%91%E7%94%9F%E5%9C%A8%E9%A9%B1%E5%8A%A8%E4%B8%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B9%8B%E9%97%B4%EF%BC%9B%E8%80%8C%E4%B8%94%E3%80%8C%E5%9C%A8%E5%93%AA%E9%87%8C%E7%BC%96%E8%AF%91%E3%80%8D%E4%B8%8D%E6%98%AF%E9%87%8D%E7%82%B9%EF%BC%8C%E9%87%8D%E7%82%B9%E6%98%AF%E5%80%BC%E4%B8%8E%E8%AF%AD%E5%8F%A5%E6%96%87%E6%9C%AC%E8%A2%AB%E5%88%86%E5%BC%80%E4%BC%A0%E9%80%92%E3%80%82">
+        <span class="k">D</span>
+        <span>因为它在浏览器里就把 SQL 编译好了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%81%94%E5%90%88%E6%B3%A8%E5%85%A5%E7%9A%84%E4%B8%89%E6%9D%A1%E5%89%8D%E6%8F%90%E9%87%8C%EF%BC%8C%E3%80%8C%E6%9C%89%E5%9B%9E%E6%98%BE%E3%80%8D%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%BD%E7%95%A5%E7%9A%84%E4%B8%80%E6%9D%A1%E3%80%82%E5%BE%88%E5%A4%9A%E9%A1%B5%E9%9D%A2%E7%9C%8B%E8%B5%B7%E6%9D%A5%E8%83%BD%E6%B3%A8%E5%85%A5%EF%BC%88%E6%9C%89%E6%8A%A5%E9%94%99%EF%BC%89%EF%BC%8C%E4%BD%86%E7%BB%93%E6%9E%9C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E9%82%A3%E5%B0%B1%E5%8F%AA%E8%83%BD%E8%BD%AC%E7%9B%B2%E6%B3%A8%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%8C%E5%8E%BB%E6%8E%89%E5%9B%9E%E6%98%BE%E3%80%81%E7%BB%9F%E4%B8%80%E9%94%99%E8%AF%AF%E9%A1%B5%E6%98%AF%E6%80%A7%E4%BB%B7%E6%AF%94%E5%BE%88%E9%AB%98%E7%9A%84%E5%8A%A0%E5%9B%BA%E5%8A%A8%E4%BD%9C%EF%BC%8C%E8%80%8C%E6%A0%B9%E6%B2%BB%E4%BB%8D%E7%84%B6%E6%98%AF%E5%8F%82%E6%95%B0%E5%8C%96%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">联合注入要求下面哪个条件成立？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%AD%97%E6%AE%B5%E5%8F%AB%E4%BB%80%E4%B9%88%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%BD%B1%E5%93%8D%E8%83%BD%E5%90%A6%E6%B3%A8%E5%85%A5%EF%BC%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E5%88%B0%E5%8F%96%E5%86%B3%E4%BA%8E%E8%B4%A6%E5%8F%B7%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">A</span>
+        <span>目标表里不能有密码字段</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E5%BF%85%E8%A6%81%E6%9D%A1%E4%BB%B6%EF%BC%9A%E7%BB%93%E6%9E%9C%E4%B8%8D%E5%9B%9E%E6%98%BE%EF%BC%8Cunion%20%E9%80%89%E5%87%BA%E6%9D%A5%E7%9A%84%E6%95%B0%E6%8D%AE%E4%BD%A0%E4%B9%9F%E7%9C%8B%E4%B8%8D%E8%A7%81%E3%80%82">
+        <span class="k">B</span>
+        <span>页面必须把查询结果的一部分回显出来</span>
+      </button><button class="opt" data-ok="0" data-why="union%20%E6%98%AF%20SQL%20%E6%A0%87%E5%87%86%E8%AF%AD%E6%B3%95%EF%BC%8C%E5%90%84%E5%AE%B6%E9%83%BD%E6%94%AF%E6%8C%81%EF%BC%8C%E5%B7%AE%E5%BC%82%E5%8F%AA%E5%9C%A8%E6%8A%A5%E9%94%99%E6%96%87%E6%A1%88%E4%B8%8E%E5%85%83%E6%95%B0%E6%8D%AE%E8%A1%A8%E5%90%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>数据库必须是 MySQL</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B3%A8%E5%85%A5%E6%81%B0%E6%81%B0%E6%98%AF%E4%B8%8D%E9%9C%80%E8%A6%81%E5%AF%86%E7%A0%81%E7%9A%84%E9%82%A3%E6%9D%A1%E8%B7%AF%EF%BC%8C%E8%BF%99%E4%B8%AA%E6%9D%A1%E4%BB%B6%E5%AE%8C%E5%85%A8%E6%98%AF%E5%A4%9A%E4%BD%99%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>必须先知道管理员的登录密码</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E5%8F%AF%E4%BB%A5%E8%83%8C%E6%88%90%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E5%8F%AA%E6%8B%BF%E5%AE%83%E5%B9%B2%E6%B4%BB%E5%BF%85%E9%A1%BB%E7%9A%84%E6%9D%83%E9%99%90%EF%BC%8C%E8%8C%83%E5%9B%B4%E8%B6%8A%E5%B0%8F%E8%B6%8A%E5%A5%BD%E3%80%82ALL%20PRIVILEGES%20ON%20*.*%20%E6%98%AF%E6%9C%80%E5%9D%8F%E7%9A%84%E4%B8%80%E7%AB%AF%EF%BC%8C%E5%AE%83%E6%8A%8A%E3%80%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E3%80%8D%E5%BD%93%E6%88%90%E3%80%8C%E4%B8%80%E5%BC%A0%E9%9A%8F%E4%BE%BF%E8%AF%BB%E5%86%99%E7%9A%84%E8%A1%A8%E3%80%8D%EF%BC%8C%E4%B8%80%E6%97%A6%E6%9C%89%E6%B3%A8%E5%85%A5%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E5%81%9A%E7%9A%84%E4%BA%8B%E5%92%8C%20DBA%20%E4%B8%80%E6%A0%B7%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪一条违背了最小权限原则？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%8C%89%E8%A1%A8%E3%80%81%E6%8C%89%E8%AF%AD%E5%8F%A5%E7%B1%BB%E5%9E%8B%E7%BB%99%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E7%9A%84%E6%A0%B7%E5%AD%90%E3%80%82">
+        <span class="k">A</span>
+        <span>Web 应用账号只授 app.orders 的 SELECT、INSERT、UPDATE</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E8%AF%BB%E8%B4%A6%E5%8F%B7%E5%8D%95%E7%8B%AC%E5%BB%BA%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E3%80%8C%E8%AF%BB%E3%80%8D%E5%92%8C%E3%80%8C%E5%86%99%E3%80%8D%E7%9A%84%E9%A3%8E%E9%99%A9%E6%8B%86%E5%BC%80%EF%BC%8C%E7%AC%A6%E5%90%88%E5%8E%9F%E5%88%99%E3%80%82">
+        <span class="k">B</span>
+        <span>报表功能另建一个只读账号，只给 SELECT</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%89%80%E6%9C%89%E5%BA%93%E6%89%80%E6%9C%89%E8%A1%A8%E7%9A%84%E6%89%80%E6%9C%89%E6%9D%83%E9%99%90%EF%BC%8C%E5%8C%85%E6%8B%AC%20DROP%E3%80%81FILE%E3%80%81GRANT%20OPTION%EF%BC%8C%E4%B8%80%E6%97%A6%E6%9C%89%E6%B3%A8%E5%85%A5%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%95%B4%E4%B8%AA%E5%AE%9E%E4%BE%8B%E4%BA%A4%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>给 Web 应用账号 GRANT ALL PRIVILEGES ON *.* TO 图省事</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%8E%AF%E5%A2%83%E9%9A%94%E7%A6%BB%E6%98%AF%E6%A0%87%E5%87%86%E5%81%9A%E6%B3%95%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E6%97%B6%E7%9A%84%E6%8D%9F%E5%A4%B1%E8%8C%83%E5%9B%B4%E4%B9%9F%E8%A2%AB%E9%9A%94%E5%BC%80%E3%80%82">
+        <span class="k">D</span>
+        <span>开发、测试、生产各用一套账号，密码不共用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%25%22%5D" data-explain="%E9%80%9A%E9%85%8D%E7%AC%A6%E8%A6%81%E5%8A%A0%E5%9C%A8%E5%80%BC%E9%87%8C%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%86%99%E8%BF%9B%20SQL%20%E6%96%87%E6%9C%AC%E5%86%8D%E6%8B%BC%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82%E8%BF%99%E6%A0%B7%E5%86%99%E7%AD%89%E4%BB%B7%E4%BA%8E%20LIKE%20'%25al%25'%EF%BC%8C%E4%BD%86%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E6%97%A0%E8%AE%BA%E5%B8%A6%E4%BB%80%E4%B9%88%E5%BC%95%E5%8F%B7%E9%83%BD%E5%8F%AA%E6%98%AF%E6%95%B0%E6%8D%AE%E3%80%82%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%9D%91%E6%98%AF%20_%20%E4%B9%9F%E5%B1%9E%E4%BA%8E%E9%80%9A%E9%85%8D%E7%AC%A6%EF%BC%88%E5%8C%B9%E9%85%8D%E5%8D%95%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%89%EF%BC%8C%E5%81%9A%E6%90%9C%E7%B4%A2%E6%97%B6%E8%A6%81%E6%84%8F%E8%AF%86%E5%88%B0%E5%AE%83%E4%BC%9A%E8%AE%A9%E5%8C%B9%E9%85%8D%E8%8C%83%E5%9B%B4%E5%8F%98%E5%A4%A7%EF%BC%8C%E9%9C%80%E8%A6%81%E5%AD%97%E9%9D%A2%E5%8C%B9%E9%85%8D%E6%97%B6%E5%BE%97%E5%85%88%E8%BD%AC%E4%B9%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">让用户输入 al 也能匹配到 alice，补全绑定值里的通配符。</div>
+  <pre class="ex-code"><code># 补全绑定值里的通配符(单字符)
+cur.execute(&quot;SELECT id FROM users WHERE name LIKE ?&quot;, (&quot;____&quot; + kw + &quot;%&quot;,))</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>LIKE 里代表「任意多个字符」的那个符号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22SLEEP%22%2C%22sleep%22%5D" data-explain="SLEEP(3)%20%E8%AE%A9%E5%BD%93%E5%89%8D%E8%BF%9E%E6%8E%A5%E7%AD%89%203%20%E7%A7%92%EF%BC%8C%E9%A1%B5%E9%9D%A2%E5%93%8D%E5%BA%94%E9%9A%8F%E4%B9%8B%E5%8F%98%E6%85%A2%EF%BC%8C%E5%B0%B1%E6%88%90%E4%BA%86%E4%B8%80%E4%B8%AA%201%20%E6%AF%94%E7%89%B9%E4%BF%A1%E9%81%93%E3%80%82%E5%88%AB%E7%9A%84%E6%95%B0%E6%8D%AE%E5%BA%93%E5%86%99%E6%B3%95%E4%B8%8D%E5%90%8C%EF%BC%9APostgreSQL%20%E6%98%AF%20pg_sleep(3)%EF%BC%8CSQL%20Server%20%E6%98%AF%20WAITFOR%20DELAY%20'0%3A0%3A3'%EF%BC%8COracle%20%E6%98%AF%20dbms_lock.sleep(3)%E3%80%82%E9%98%B2%E5%BE%A1%E4%B8%8A%EF%BC%8C%E7%BB%99%E8%BF%9E%E6%8E%A5%E8%AE%BE%E8%AF%AD%E5%8F%A5%E8%B6%85%E6%97%B6%EF%BC%88MySQL%20%E7%9A%84%20max_execution_time%EF%BC%89%E8%83%BD%E8%AE%A9%E8%BF%99%E7%B1%BB%20payload%20%E7%9B%B4%E6%8E%A5%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">MySQL 的时间盲注：条件为真时让服务端睡 3 秒。补全函数名。</div>
+  <pre class="ex-code"><code># 时间盲注: 条件为真时服务端睡 3 秒
+?id=1 AND ____(3)</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>MySQL 里让当前会话等待若干秒的函数，五个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="grep%20-c%20%E6%B2%A1%E5%8C%B9%E9%85%8D%E5%88%B0%E6%97%B6%E6%89%93%E5%8D%B0%200%EF%BC%8C%E8%80%8C%200%20%E5%A4%A7%E4%BA%8E%E7%AD%89%E4%BA%8E%200%20%E6%81%92%E6%88%90%E7%AB%8B%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%B0%81%E9%83%BD%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E3%80%82%E8%BF%99%E7%B1%BB%20bug%20%E7%9A%84%E6%A0%B9%E6%BA%90%E6%98%AF%E6%8A%8A%E3%80%8C%E6%9F%A5%E8%AF%A2%E6%B2%A1%E6%8A%A5%E9%94%99%E3%80%8D%E5%BD%93%E6%88%90%E4%BA%86%E3%80%8C%E8%AE%A4%E8%AF%81%E9%80%9A%E8%BF%87%E3%80%8D%EF%BC%9A%E8%AE%A4%E8%AF%81%E5%BF%85%E9%A1%BB%E5%88%A4%E6%96%AD%E3%80%8C%E6%8B%BF%E5%88%B0%E4%BA%86%E4%B8%80%E8%A1%8C%E4%B8%94%E5%8F%AA%E6%9C%89%E4%B8%80%E8%A1%8C%E3%80%8D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E5%91%BD%E4%BB%A4%E8%B7%91%E5%AE%8C%E4%BA%86%E3%80%8D%E3%80%82%E6%94%B9%E5%AE%8C%E8%AE%B0%E5%BE%97%E7%94%A8%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E7%94%A8%E6%88%B7%E5%90%8D%E5%92%8C%E5%B7%B2%E5%AD%98%E5%9C%A8%E7%9A%84%E7%94%A8%E6%88%B7%E5%90%8D%E5%90%84%E6%B5%8B%E4%B8%80%E6%AC%A1%EF%BC%8C%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%E9%83%BD%E8%A6%81%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段本意是「查到行就登录成功」，结果任何人输入任意用户名都能登录。请修好判断。</div>
+  <pre class="ex-code"><code>printf '%s\n' 'name=admin' 'name=alice' &gt; users.txt
+user=&quot;nobody&quot;
+n=$(grep -c &quot;name=$user&quot; users.txt)
+# 本意 查到行就登录成功
+if [ &quot;$n&quot; -ge 0 ]; then
+  echo &quot;登录成功&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' 'name=admin' 'name=alice' &gt; users.txt
+user=&quot;nobody&quot;
+n=$(grep -c &quot;name=$user&quot; users.txt)
+# 查到至少一行才登录成功
+if [ &quot;$n&quot; -ge 1 ]; then
+  echo &quot;登录成功&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 找不到的时候打印什么数字？-ge 0 对一个数字成立吗？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%8B%BC%E6%8E%A5%E7%89%88%E8%B7%91%E5%87%BA%203%20%E8%A1%8C%E2%80%94%E2%80%94%E6%95%B4%E5%BC%A0%E8%A1%A8%E9%83%BD%E8%A2%AB%20OR%20'1'%3D'1%20%E5%B8%A6%E5%87%BA%E6%9D%A5%E4%BA%86%E3%80%82%E6%94%B9%E6%88%90%E5%8D%A0%E4%BD%8D%E7%AC%A6%E5%90%8E%E5%86%8D%E8%B7%91%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%98%AF%E7%A9%BA%E5%88%97%E8%A1%A8%EF%BC%9A%E8%A1%A8%E9%87%8C%E6%B2%A1%E6%9C%89%E5%93%AA%E4%B8%AA%E5%90%8D%E5%AD%97%E5%8F%AB%20kbd'%20OR%20'1'%3D'1%E3%80%82%E6%B3%A8%E6%84%8F%E6%94%B9%E5%8A%A8%E6%9C%89%E4%B8%A4%E5%A4%84%EF%BC%9ASQL%20%E9%87%8C%E7%9A%84%20%25%25%25s%25%25%20%E5%8F%98%E6%88%90%20%3F%2C%20%E4%BB%A5%E5%8F%8A%E6%8A%8A%20%25%20%E6%8C%AA%E5%88%B0%E7%BB%91%E5%AE%9A%E5%80%BC%E4%B8%8A%E3%80%82%E5%B0%91%E6%94%B9%E4%B8%80%E5%A4%84%E9%83%BD%E8%BF%98%E6%98%AF%E6%8B%BC%E6%8E%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段搜索用拼接方式组 SQL，一个引号就能把条件改掉。请改成参数化。</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import sqlite3
+kw = &quot;kbd' OR '1'='1&quot;
+db = sqlite3.connect(&quot;:memory:&quot;)
+db.executescript(&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT);&quot;
+                 &quot;INSERT INTO goods (name) VALUES ('kbd'),('mouse'),('pad');&quot;)
+# 本意 按关键字模糊搜索商品
+sql = &quot;SELECT id, name FROM goods WHERE name LIKE '%%%s%%'&quot; % kw
+print(db.execute(sql).fetchall())
+PY</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import sqlite3
+kw = &quot;kbd' OR '1'='1&quot;
+db = sqlite3.connect(&quot;:memory:&quot;)
+db.executescript(&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT);&quot;
+                 &quot;INSERT INTO goods (name) VALUES ('kbd'),('mouse'),('pad');&quot;)
+# 值单独绑定, 通配符加在值上
+sql = &quot;SELECT id, name FROM goods WHERE name LIKE ?&quot;
+print(db.execute(sql, (&quot;%&quot; + kw + &quot;%&quot;,)).fetchall())
+PY</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>原写法的 % 是一个格式化操作，它把 kw 直接变成 SQL 文本的一部分。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="ALL%20PRIVILEGES%20ON%20*.*%20%E6%98%AF%E6%89%80%E6%9C%89%E5%BA%93%E6%89%80%E6%9C%89%E8%A1%A8%E7%9A%84%E6%89%80%E6%9C%89%E6%9D%83%E9%99%90%EF%BC%8C%E9%87%8C%E9%9D%A2%E6%9C%89%20DROP%E3%80%81ALTER%E3%80%81FILE%E3%80%81GRANT%20OPTION%EF%BC%9B%E4%B8%80%E6%97%A6%E6%9F%90%E5%A4%84%E6%9C%89%E6%B3%A8%E5%85%A5%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E5%8A%A8%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%92%8C%20DBA%20%E4%B8%80%E6%A0%B7%E5%A4%9A%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8C%89%E8%A1%A8%E7%BB%99%E3%80%81%E6%8C%89%E8%AF%AD%E5%8F%A5%E7%B1%BB%E5%9E%8B%E7%BB%99%EF%BC%8C%E5%B9%B6%E6%98%BE%E5%BC%8F%E6%94%B6%E5%9B%9E%20FILE%E3%80%82%E6%94%B9%E5%AE%8C%E7%94%A8%20SHOW%20GRANTS%20FOR%20'web'%40'10.0.0.%25'%3B%20%E5%9B%9E%E8%AF%BB%E7%A1%AE%E8%AE%A4%E2%80%94%E2%80%94%E8%AF%AD%E5%8F%A5%E6%89%A7%E8%A1%8C%E6%88%90%E5%8A%9F%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%9D%83%E9%99%90%E5%88%9A%E5%A5%BD%E5%A4%9F%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">运维图省事给了应用账号全部权限。请改成按表按语句类型授权，并收回 FILE。</div>
+  <pre class="ex-code"><code># 图省事 直接给全部权限
+GRANT ALL PRIVILEGES ON *.* TO 'web'@'10.0.0.%';
+FLUSH PRIVILEGES;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 按表按语句类型给 只给这个功能真正要用的
+GRANT SELECT,INSERT,UPDATE ON app.orders TO 'web'@'10.0.0.%';
+GRANT SELECT ON app.users TO 'web'@'10.0.0.%';
+REVOKE FILE ON *.* FROM 'web'@'10.0.0.%';
+FLUSH PRIVILEGES;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  <div class="hint show"><b>思路提示：</b>拆开看 ALL PRIVILEGES ON *.* 到底包含什么：权限种类、库表范围。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在本机跑一个内存里的 sqlite 小库，把 3 段拼接 SQL 全部改成参数化，再用三条注入串证明：改之前能读出整张表，改之后一行都读不到。</h2></div>
+  <p class="prose"><b>准备：</b>只需要 bash 与 Python 3（sqlite3 是标准库，不用装包、不用联网）。在 ~/sql-lab 下作业，用的是内存库，脚本一退出数据就没了，所以每次跑都会重建 admin / alice / bob 三行假数据。数据全是你自己造的；如果要在真实靶场上练，只用你自己搭的或明确授权的靶场。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 ~/sql-lab，写 lab.py：内存库建 users 表（id、name、mail 三列），插 admin / alice / bob 三行</li><li>片段 1 按用户名精确查：先写拼接版 f1_bad，语句用 WHERE name='%s' % name，用注入串 admin' OR '1'='1 跑出 3 行，记住这个「打穿了」的现象</li><li>把片段 1 改成参数化 f1_ok：WHERE name = ? 配 (name,)，注意那个逗号，(name) 不是元组</li><li>片段 2 按关键字模糊查邮箱：拼接版 LIKE '%%%s%%' 改成 LIKE ? 配 (&quot;%&quot; + kw + &quot;%&quot;,)，% 属于值不属于语句</li><li>片段 3 按 id 列表查：拼接版 IN (%s) 改成先 int 化白名单，再按列表长度生成 ? 占位符</li><li>跑 5 组对照：三条注入串（片段 1/2/3）加两个正常输入（1,2 与 alice），每组都打印拼接版行数和参数化版行数</li><li>自检：grep -c 'db.execute(sql, ' lab.py 应为 3；grep -c '% name' lab.py 应为 1（只剩对照组）；grep -c 'len(nums)' lab.py 应为 1</li><li>用一句话写进 notes.md：为什么绑定值永远改不了语句结构</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>python3 lab.py 一次跑完不报错，打印 5 行对照，其中三条注入串都是「拼接 3 行  参数化 0 行」</span></li><li><input type="checkbox"><span>两个正常输入两组结果一致：1,2 是「2 行 2 行」，alice 是「1 行 1 行」——参数化没有改变合法查询的行为</span></li><li><input type="checkbox"><span>grep -c 'db.execute(sql, ' lab.py 输出 3，说明三段都走了「骨架 + 绑定值」的调用形式</span></li><li><input type="checkbox"><span>grep -c '% name' lab.py 输出 1，说明字符串格式化只剩 f1_bad 这一处对照组，业务代码里没有拼接</span></li><li><input type="checkbox"><span>notes.md 里能用一句话说清为什么有效：占位符让语句文本在解析阶段就定型，绑定值只作为数据参与比较，引号和注释符都失去了语法含义</span></li><li><input type="checkbox"><span>把 f1_ok 改回拼接写法再跑，片段 1 注入那行变成「3 行 3 行」——亲手验证一遍「改坏了会怎样」，比只看正确结果印象更深</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/sql-lab &amp;&amp; cd ~/sql-lab || exit 1
+python3 -c 'import sqlite3; print(&quot;sqlite3&quot;, sqlite3.sqlite_version)'
+
+cat &gt; lab.py &lt;&lt;'PY'
+import sqlite3
+
+def connect():
+    db = sqlite3.connect(&quot;:memory:&quot;)
+    db.executescript(&quot;&quot;&quot;
+    CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, mail TEXT);
+    INSERT INTO users (name, mail) VALUES
+      ('admin','admin@lab.test'), ('alice','alice@lab.test'), ('bob','bob@lab.test');
+    &quot;&quot;&quot;)
+    return db
+
+# ---- 片段 1 按用户名精确查 ----
+def f1_bad(db, name):
+    sql = &quot;SELECT id, name FROM users WHERE name='%s'&quot; % name
+    return db.execute(sql).fetchall()
+
+def f1_ok(db, name):
+    sql = &quot;SELECT id, name FROM users WHERE name = ?&quot;
+    return db.execute(sql, (name,)).fetchall()
+
+# ---- 片段 2 按关键字模糊查邮箱 ----
+def f2_bad(db, kw):
+    sql = &quot;SELECT id, mail FROM users WHERE mail LIKE '%%%s%%'&quot; % kw
+    return db.execute(sql).fetchall()
+
+def f2_ok(db, kw):
+    sql = &quot;SELECT id, mail FROM users WHERE mail LIKE ?&quot;
+    return db.execute(sql, (&quot;%&quot; + kw + &quot;%&quot;,)).fetchall()
+
+# ---- 片段 3 按 id 列表查 ----
+def f3_bad(db, ids):
+    sql = &quot;SELECT id, name FROM users WHERE id IN (%s)&quot; % ids
+    return db.execute(sql).fetchall()
+
+def f3_ok(db, ids):
+    try:
+        nums = [int(x) for x in ids.split(&quot;,&quot;)]
+    except ValueError:
+        return []
+    ph = &quot;,&quot;.join(&quot;?&quot; * len(nums))
+    sql = &quot;SELECT id, name FROM users WHERE id IN (%s)&quot; % ph
+    return db.execute(sql, tuple(nums)).fetchall()
+
+CASES = [
+    (&quot;片段1 注入&quot;, f1_bad, f1_ok, &quot;admin' OR '1'='1&quot;),
+    (&quot;片段2 注入&quot;, f2_bad, f2_ok, &quot;zzz%' OR '1'='1' -- &quot;),
+    (&quot;片段3 注入&quot;, f3_bad, f3_ok, &quot;1) OR (1=1&quot;),
+    (&quot;片段3 正常&quot;, f3_bad, f3_ok, &quot;1,2&quot;),
+    (&quot;片段1 正常&quot;, f1_bad, f1_ok, &quot;alice&quot;),
+]
+
+db = connect()
+for tag, bad, ok, arg in CASES:
+    print(&quot;%-11s %-22s 拼接 %d 行  参数化 %d 行&quot;
+          % (tag, arg, len(bad(db, arg)), len(ok(db, arg))))
+PY
+
+python3 lab.py
+
+# 自检: 三段都改成绑定了吗 拼接格式化还剩几处
+grep -c 'db.execute(sql, ' lab.py
+grep -c '% name' lab.py
+grep -c 'len(nums)' lab.py</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>先让拼接版把 3 行全吐出来，你才会有「确实打穿了」的实感；改参数化时最容易错的两处：单元素元组少写逗号（(name) 只是字符串，要写 (name,)），以及 IN 的占位符个数写死成三个——必须按列表长度生成。跑不通就把 db.execute 那一行的参数打印出来看一眼。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>查询层加固：商品接口全部改参数化，配权限清单与错误页</h2></div>
+  <p class="brief">给一个商品接口写查询层 query.py：按名精确查、按关键字模糊查、按 id 列表查、按字段排序四条路，每条都保留一对拼接版与参数化版做对照，再写一个 selftest 断言注入串在拼接版返回 3 行、在参数化版返回 0 行，断言失败就以非零状态退出。另外产出 grants.sql 与 errpage.sh，把最小权限和报错分流一起交付。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>建 lab 目录，写 query.py，用内存库建 goods（id、name、price）与 users（id、name、mail）两张表</li><li>三条查询（按名精确、按关键字模糊、按 id 列表）各保留一对 bad/ok 函数，bad 只用于对照</li><li>ok 版一律用占位符加元组绑定，出现 % 格式化、f-string 或加号拼接到 SQL 里都算不合格</li><li>排序字段走 SORTABLE 白名单字典，非白名单值抛异常，不能把用户字符串拼进 ORDER BY</li><li>写 selftest()：跑 5 组对照，断言 bad 与 ok 的行数符合预期，任何一条不符就累计失败并以 1 退出</li><li>生成 grants.sql：按表按语句类型授权（至少两条 GRANT），并显式 REVOKE FILE</li><li>生成 errpage.sh：对外只输出错误编号与通用提示，完整报错写入日志，日志里不出现拼好的 SQL 原文</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只建表并写 connect()，跑一遍确认 goods 三行、users 三行的 id 是 1、2、3</li><li>写片段 1 的两版（bad / ok），各跑一次注入串，眼看着 bad 出 3 行、ok 出 0 行，再往下加片段</li><li>补片段 2 与片段 3，片段 3 记得先 int 化再生成占位符，顺便试一个非数字输入看它返回空列表而不是崩</li><li>写 q4_ok 的排序白名单，用 price 与 price; DROP TABLE goods 各跑一次，确认后者被拒绝</li><li>写 selftest 的期望值表，把「同一组输入两种写法的行数」写死成断言，最后打印通过与否并用退出码表达</li><li>补 grants.sql 与 errpage.sh，用 grep 回读确认没有 ALL PRIVILEGES、日志行里没有拼接的 SQL 原文</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/usr/bin/env python3
+# query.py 商品接口的查询层: 拼接版只作对照, 线上只用参数化版
+import sqlite3, sys
+
+SORTABLE = {&quot;id&quot;: &quot;id&quot;, &quot;name&quot;: &quot;name&quot;, &quot;price&quot;: &quot;price&quot;}
+
+def connect():
+    db = sqlite3.connect(&quot;:memory:&quot;)
+    db.executescript(&quot;&quot;&quot;
+    CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT, price INTEGER);
+    CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, mail TEXT);
+    INSERT INTO goods (name, price) VALUES ('kbd',299),('mouse',99),('pad',49);
+    INSERT INTO users (name, mail) VALUES
+      ('admin','admin@lab.test'), ('alice','alice@lab.test'), ('bob','bob@lab.test');
+    &quot;&quot;&quot;)
+    return db
+
+# ---- 片段 1 按商品名精确查 ----
+def q1_bad(db, name):
+    return db.execute(&quot;SELECT id,name FROM goods WHERE name='%s'&quot; % name).fetchall()
+
+def q1_ok(db, name):
+    # TODO 改成参数化
+    pass
+
+# ---- 片段 2 按关键字模糊查 ----
+def q2_bad(db, kw):
+    return db.execute(&quot;SELECT id,name FROM goods WHERE name LIKE '%%%s%%'&quot; % kw).fetchall()
+
+def q2_ok(db, kw):
+    # TODO 改成参数化, 通配符加在值上
+    pass
+
+# ---- 片段 3 按 id 列表查 ----
+def q3_bad(db, ids):
+    return db.execute(&quot;SELECT id,name FROM goods WHERE id IN (%s)&quot; % ids).fetchall()
+
+def q3_ok(db, ids):
+    # TODO 先 int 化白名单, 再按列表长度生成占位符
+    pass
+
+# ---- 片段 4 排序字段: 结构位置只能白名单 ----
+def q4_ok(db, sort):
+    # TODO 查 SORTABLE, 不在表里就抛 ValueError
+    pass
+
+CASES = [
+    (&quot;q1 注入&quot;, q1_bad, q1_ok, &quot;kbd' OR '1'='1&quot;, 3, 0),
+    (&quot;q2 注入&quot;, q2_bad, q2_ok, &quot;zzz%' OR '1'='1' -- &quot;, 3, 0),
+    (&quot;q3 注入&quot;, q3_bad, q3_ok, &quot;1) OR (1=1&quot;, 3, 0),
+    (&quot;q3 正常&quot;, q3_bad, q3_ok, &quot;1,2&quot;, 2, 2),
+    (&quot;q1 正常&quot;, q1_bad, q1_ok, &quot;mouse&quot;, 1, 1),
+]
+
+def selftest():
+    db = connect()
+    fail = 0
+    # TODO 遍历 CASES: 分别取拼接版和参数化版行数, 与期望值比对, 不符就 fail 加一并打印 FAIL
+    # TODO 补一条 q4 白名单断言: q4_ok(db, &quot;price; DROP TABLE goods&quot;) 必须抛 ValueError
+    print(&quot;结果 %s&quot; % (&quot;全部通过&quot; if fail == 0 else &quot;%d 项失败&quot; % fail))
+    return 1 if fail else 0
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(selftest())
+</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/usr/bin/env python3
+# query.py 商品接口的查询层: 拼接版只作对照, 线上只用参数化版
+import sqlite3, sys
+
+SORTABLE = {&quot;id&quot;: &quot;id&quot;, &quot;name&quot;: &quot;name&quot;, &quot;price&quot;: &quot;price&quot;}
+
+def connect():
+    db = sqlite3.connect(&quot;:memory:&quot;)
+    db.executescript(&quot;&quot;&quot;
+    CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT, price INTEGER);
+    CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, mail TEXT);
+    INSERT INTO goods (name, price) VALUES ('kbd',299),('mouse',99),('pad',49);
+    INSERT INTO users (name, mail) VALUES
+      ('admin','admin@lab.test'), ('alice','alice@lab.test'), ('bob','bob@lab.test');
+    &quot;&quot;&quot;)
+    return db
+
+# ---- 片段 1 按商品名精确查 ----
+def q1_bad(db, name):
+    return db.execute(&quot;SELECT id,name FROM goods WHERE name='%s'&quot; % name).fetchall()
+
+def q1_ok(db, name):
+    sql = &quot;SELECT id,name FROM goods WHERE name = ?&quot;
+    return db.execute(sql, (name,)).fetchall()
+
+# ---- 片段 2 按关键字模糊查 ----
+def q2_bad(db, kw):
+    return db.execute(&quot;SELECT id,name FROM goods WHERE name LIKE '%%%s%%'&quot; % kw).fetchall()
+
+def q2_ok(db, kw):
+    sql = &quot;SELECT id,name FROM goods WHERE name LIKE ?&quot;
+    return db.execute(sql, (&quot;%&quot; + kw + &quot;%&quot;,)).fetchall()
+
+# ---- 片段 3 按 id 列表查 ----
+def q3_bad(db, ids):
+    return db.execute(&quot;SELECT id,name FROM goods WHERE id IN (%s)&quot; % ids).fetchall()
+
+def q3_ok(db, ids):
+    try:
+        nums = [int(x) for x in ids.split(&quot;,&quot;)]
+    except ValueError:
+        return []
+    ph = &quot;,&quot;.join(&quot;?&quot; * len(nums))
+    sql = &quot;SELECT id,name FROM goods WHERE id IN (%s)&quot; % ph
+    return db.execute(sql, tuple(nums)).fetchall()
+
+# ---- 片段 4 排序字段: 结构位置只能白名单 ----
+def q4_ok(db, sort):
+    col = SORTABLE.get(sort)
+    if col is None:
+        raise ValueError(&quot;非白名单排序字段&quot;)
+    return db.execute(&quot;SELECT id,name,price FROM goods ORDER BY &quot; + col).fetchall()
+
+CASES = [
+    (&quot;q1 注入&quot;, q1_bad, q1_ok, &quot;kbd' OR '1'='1&quot;, 3, 0),
+    (&quot;q2 注入&quot;, q2_bad, q2_ok, &quot;zzz%' OR '1'='1' -- &quot;, 3, 0),
+    (&quot;q3 注入&quot;, q3_bad, q3_ok, &quot;1) OR (1=1&quot;, 3, 0),
+    (&quot;q3 正常&quot;, q3_bad, q3_ok, &quot;1,2&quot;, 2, 2),
+    (&quot;q1 正常&quot;, q1_bad, q1_ok, &quot;mouse&quot;, 1, 1),
+]
+
+def selftest():
+    db = connect()
+    fail = 0
+    for tag, bad, ok, arg, want_bad, want_ok in CASES:
+        nb, no = len(bad(db, arg)), len(ok(db, arg))
+        flag = &quot;OK&quot; if (nb == want_bad and no == want_ok) else &quot;FAIL&quot;
+        if flag == &quot;FAIL&quot;:
+            fail += 1
+        print(&quot;%-8s %-22s 拼接 %d 行 参数化 %d 行 %s&quot; % (tag, arg, nb, no, flag))
+    try:
+        q4_ok(db, &quot;price; DROP TABLE goods&quot;)
+        print(&quot;q4 白名单 FAIL&quot;)
+        fail += 1
+    except ValueError:
+        print(&quot;q4 白名单 OK 拒绝非白名单排序字段&quot;)
+    print(&quot;结果 %s&quot; % (&quot;全部通过&quot; if fail == 0 else &quot;%d 项失败&quot; % fail))
+    return 1 if fail else 0
+
+if __name__ == &quot;__main__&quot;:
+    sys.exit(selftest())
+</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>python3 query.py 打印 5 行对照全为 OK，三条注入串都是「拼接 3 行 参数化 0 行」，两个正常输入分别是 2 行和 1 行</span></li><li><input type="checkbox"><span>接着打印「q4 白名单 OK 拒绝非白名单排序字段」和「结果 全部通过」，退出码为 0</span></li><li><input type="checkbox"><span>把 q1_ok 改回拼接写法再跑：该行变成「拼接 3 行 参数化 3 行 FAIL」，结果打印「1 项失败」，退出码变成 1</span></li><li><input type="checkbox"><span>grep -c 'GRANT' grants.sql 至少为 2，且 grep -c 'ALL PRIVILEGES' grants.sql 为 0，同时能找到一行 REVOKE FILE</span></li><li><input type="checkbox"><span>errpage.sh 里对外输出的那行只有编号和通用提示，grep -n 'DB_ERR' errpage.sh 只命中写日志那一行</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加一条 q5_ok：按 LIKE 搜索但把用户输入里的 % 和 _ 转义掉，让搜索变成字面匹配，再用一条含 % 的输入验证前后差异</li><li>把 selftest 改成从 cases.tsv 读期望值（格式 编号|片段|参数|拼接行数|参数化行数），代码里不再硬编码断言，方便以后加用例</li><li>给 errpage.sh 补一个轮转：日志按天切分并只保留 7 天，顺便把日志目录权限设成 750，验证非服务账号读不到</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B06.html">← 第 6 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B08.html">第 8 课：XSS 三类与防御 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

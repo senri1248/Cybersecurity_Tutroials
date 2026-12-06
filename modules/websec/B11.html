@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文件上传与路径穿越：把用户给的文件名当成不可信输入 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能写出一份可核查的上传安全清单，并用几行 shell 把类型、大小、内容、命名、路径五道关卡逐个验证一遍。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B11" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 11 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>文件上传与路径穿越：把用户给的文件名当成不可信输入</h1>
+    <p class="tagline">学完你能写出一份可核查的上传安全清单，并用几行 shell 把类型、大小、内容、命名、路径五道关卡逐个验证一遍。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：上传安全基线包：清单 + 校验器 + 回归用例</span>
+      <span class="pill">B10 的输入校验与注入；会在 bash 里跑管道，看得懂 rwx 权限串，知道 realpath 是什么</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>看懂一次上传要过的六道关，说清每道关在拆攻击链的哪一环</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用扩展名白名单、真实字节数、魔数三者交叉验证上传的文件</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>写出“服务端命名加存储分离加 realpath 前缀校验”的上传实现清单，并能用脚本自测</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>上传功能在信任什么：四道关卡与一条攻击链</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>names.sh</span></div>
+    <pre class="code"><code># 一组来自&quot;用户上传&quot;的文件名，逐条判风险（只做字符串层面，先看形状）
+printf '%s\n' \
+  &quot;cat.jpg&quot; \
+  &quot;../../etc/cron.d/x&quot; \
+  &quot;shell.php.jpg&quot; \
+  &quot;..%2f..%2fetc%2fpasswd&quot; \
+  &quot;a b.png&quot; \
+  &quot;report.pdf&quot; &gt; names.txt
+
+n=0
+while IFS= read -r name; do
+  n=$((n+1))
+  case &quot;$name&quot; in
+    *..*|*/*)  risk=&quot;路径穿越&quot; ;;
+    *)         risk=&quot;待查扩展名&quot; ;;
+  esac
+  printf '%d\t%s\t%s\n' &quot;$n&quot; &quot;$risk&quot; &quot;$name&quot;
+done &lt; names.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>1	待查扩展名	cat.jpg
+2	路径穿越	../../etc/cron.d/x
+3	待查扩展名	shell.php.jpg
+4	路径穿越	..%2f..%2fetc%2fpasswd
+5	待查扩展名	a b.png
+6	待查扩展名	report.pdf</code></div>
+  </div></div>
+  
+  <p class="prose">文件上传是“让外部把字节放进你服务器”的功能。它天生带着一个矛盾：业务上希望谁都能传，安全上又必须假设传上来的每一样东西都是恶意的。术语先说清：webshell（网页后门）就是一段能用浏览器触发、让服务器执行命令的脚本文件；它值钱的地方不是文件本身，而是“被服务器当成程序跑起来”这件事。</p>
+    <p class="prose">上传漏洞升级成远程命令执行，需要两个条件同时成立：文件能落地（真的写进了服务器上的某个目录），并且这个位置能被访问或被解析执行。只满足第一个，通常只是存储被投毒、磁盘被占用；两个都满足，攻击者就等于拿到了命令执行入口。所以本课所有的防线，本质上都在拆这两个条件中的至少一个。</p>
+    <p class="prose">路径穿越（path traversal，也叫目录遍历）是另一条线：程序把用户给的字符串当成路径用，用户在里面写 ../ 就能让路径往上跳，跳出预期目录。经典的验伤写法是 ../../etc/passwd——它不是“要偷什么”，而是一个约定俗成的信号：能读到它，说明越界成立。本课只在自己的实验环境里观察这个信号，不在任何真实站点上试。</p>
+    <p class="prose">把两条线合起来看，一次安全的上传要过六道关：类型（扩展名、Content-Type、魔数）、大小（真实字节数）、内容（是不是它声称的那种文件）、命名（谁决定文件名）、位置（落在哪个目录、怎么被访问）、路径（读回文件时怎么防越界）。前四道在代码里，后两道一半在代码、一半在服务器配置里。</p>
+    <p class="prose">为什么必须在服务端全做一遍？因为浏览器里的一切校验都在攻击者手上：改 DOM 能跳过 JS，抓包能改 Content-Type，直接 curl 能连表单都不经过。前端校验唯一的正当用途是改善体验——让正常用户不必传完 100 MB 才发现类型不对。凡是能被客户端绕过的检查，都只能算提示。</p>
+    <p class="prose">最后是边界。本课的每一个“攻击”写法，都只在自己的容器、本地靶场、CTF 题目或书面授权过的目标上使用。对没有授权的站点发一个带 ../ 的请求，无论有没有读到东西，性质上都是未经允许访问；判断标准不是“有没有造成破坏”，而是“有没有得到许可”。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>上传漏洞要“落地”加“可执行或可访问”两个条件同时成立，才会升级成命令执行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>路径穿越的根因是把用户输入当路径使用，不是过滤写得不够狠</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>类型、大小、内容、命名、位置、路径是六道彼此独立的关卡，少一道就少一层</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>前端校验只影响体验，安全判断必须在服务端重做一遍</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>所有上传与穿越演练限定在本地实验环境、CTF 或明确授权的靶场</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="passwd" data-explain="%E8%BE%93%E5%87%BA%20passwd%E3%80%82%E8%BF%99%E8%83%BD%E6%8C%A1%E4%BD%8F%E2%80%9C%E7%9B%B4%E6%8E%A5%E5%BE%80%E4%B8%8A%E8%B7%B3%E2%80%9D%EF%BC%8C%E4%BD%86%E4%BC%9A%E5%B8%A6%E6%9D%A5%E6%96%B0%E9%97%AE%E9%A2%98%EF%BC%9A%E4%B8%8D%E5%90%8C%E7%9B%AE%E5%BD%95%E4%B8%8B%E7%9A%84%E5%90%8C%E5%90%8D%E6%96%87%E4%BB%B6%E4%BC%9A%E5%8F%98%E6%88%90%E5%90%8C%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E4%BA%92%E7%9B%B8%E8%A6%86%E7%9B%96%EF%BC%8C%E8%80%8C%20%252f%20%E8%BF%99%E7%B1%BB%E7%BC%96%E7%A0%81%E5%AE%83%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%AE%A4%E8%AF%86%E3%80%82%E6%89%80%E4%BB%A5%20basename%20%E5%8F%AA%E8%83%BD%E5%BD%93%E9%99%8D%E5%99%AA%E7%9A%84%E4%B8%80%E6%AD%A5%EF%BC%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%90%BD%E7%9B%98%E8%BF%98%E5%BE%97%E9%9D%A0%E7%99%BD%E5%90%8D%E5%8D%95%E5%8A%A0%20realpath%20%E6%A0%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">basename 只保留路径的最后一段。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;../../etc/passwd&quot; &gt; p.txt
+base=$(basename -- &quot;$(cat p.txt)&quot;)
+echo &quot;$base&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>basename 会把最后一个斜杠之前的内容全部丢掉；$(cat p.txt) 先把文件内容变成一行参数交给它。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E4%B8%A5%E9%87%8D%E7%A8%8B%E5%BA%A6%E7%9C%8B%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E5%BE%97%E5%88%B0%E4%BB%80%E4%B9%88%E3%80%81%E4%BB%A3%E4%BB%B7%E5%A4%9A%E5%A4%A7%E3%80%82%E8%83%BD%E6%89%A7%E8%A1%8C%E5%91%BD%E4%BB%A4%E6%84%8F%E5%91%B3%E7%9D%80%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E7%9A%84%E6%95%B0%E6%8D%AE%E3%80%81%E9%85%8D%E7%BD%AE%E3%80%81%E5%86%85%E7%BD%91%E8%AE%BF%E9%97%AE%E9%83%BD%E5%8F%AF%E8%83%BD%E8%90%BD%E5%88%B0%E5%AF%B9%E6%96%B9%E6%89%8B%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">上传功能被利用之后，最严重的后果是哪一种？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E4%B8%8A%E4%BC%A0%E6%BC%8F%E6%B4%9E%E7%9A%84%E5%85%B8%E5%9E%8B%E7%BB%88%E5%B1%80%EF%BC%9A%E5%86%99%E6%96%87%E4%BB%B6%E4%B8%8E%E7%9B%AE%E5%BD%95%E5%8F%AF%E6%89%A7%E8%A1%8C%E4%B8%A4%E4%B8%AA%E6%9D%A1%E4%BB%B6%E5%90%8C%E6%97%B6%E6%88%90%E7%AB%8B%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E7%94%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E8%83%BD%E5%9C%A8%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E8%B7%91%E5%91%BD%E4%BB%A4%EF%BC%8C%E4%B9%8B%E5%90%8E%E6%8B%BF%E6%95%B0%E6%8D%AE%E3%80%81%E6%A8%AA%E5%90%91%E7%A7%BB%E5%8A%A8%E9%83%BD%E5%8F%AA%E6%98%AF%E6%97%B6%E9%97%B4%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">A</span>
+        <span>攻击者上传一段能被服务器解析执行的脚本，等于把命令执行能力送到别人手上</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%8B%92%E7%BB%9D%E6%9C%8D%E5%8A%A1%EF%BC%8C%E7%A1%AE%E5%AE%9E%E8%A6%81%E9%98%B2%EF%BC%88%E5%A4%A7%E5%B0%8F%E4%B8%8A%E9%99%90%E5%B0%B1%E6%98%AF%E4%B8%BA%E5%AE%83%E5%87%86%E5%A4%87%E7%9A%84%EF%BC%89%EF%BC%8C%E4%BD%86%E5%92%8C%E6%8B%BF%E5%88%B0%E5%91%BD%E4%BB%A4%E6%89%A7%E8%A1%8C%E7%9B%B8%E6%AF%94%E9%87%8F%E7%BA%A7%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%8E%92%E4%B8%8D%E4%B8%8A%E6%9C%80%E4%B8%A5%E9%87%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者传一个特别大的文件把磁盘占满</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%98%BE%E7%A4%BA%E9%97%AE%E9%A2%98%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%BD%93%E9%AA%8C%E5%B1%82%E9%9D%A2%EF%BC%9B%E5%AE%83%E4%B8%8D%E6%94%B9%E5%8F%98%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%E5%92%8C%E5%AD%98%E6%94%BE%E4%BD%8D%E7%BD%AE%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%9E%84%E6%88%90%E6%8F%90%E6%9D%83%E3%80%82">
+        <span class="k">C</span>
+        <span>攻击者上传的文件名是中文，页面显示出乱码</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%B1%9E%E4%BA%8E%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E9%97%AE%E9%A2%98%EF%BC%8C%E8%A6%81%E7%9C%8B%E6%9D%83%E9%99%90%E8%AE%BE%E8%AE%A1%EF%BC%9B%E5%AE%83%E6%AF%94%E4%B8%8D%E4%B8%8A%E7%9B%B4%E6%8E%A5%E5%91%BD%E4%BB%A4%E6%89%A7%E8%A1%8C%E7%9A%84%E5%90%8E%E6%9E%9C%EF%BC%8C%E8%80%8C%E4%B8%94%E5%BE%88%E5%A4%9A%E5%9C%BA%E6%99%AF%E4%B8%8B%E6%96%87%E4%BB%B6%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%E5%85%AC%E5%BC%80%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>攻击者上传的图片被别的用户下载走了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2F%22%5D" data-explain="%E5%A1%AB%20%2F%20%E4%B9%8B%E5%90%8E%E6%A8%A1%E5%BC%8F%E6%98%AF%20*%2F*%E3%80%82%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E5%85%88%20sed%20%E8%A7%A3%E7%A0%81%EF%BC%9F%E5%9B%A0%E4%B8%BA%E7%9C%9F%E6%AD%A3%E8%A2%AB%E6%8B%BF%E5%8E%BB%E6%8B%BC%E8%B7%AF%E5%BE%84%E7%9A%84%E6%98%AF%E8%A7%A3%E7%A0%81%E5%90%8E%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%8B%BF%E5%8E%9F%E5%A7%8B%E7%9A%84%20%252f%20%E5%8E%BB%E5%88%A4%E6%96%AD%EF%BC%8C%E6%96%9C%E6%9D%A0%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C%E8%BF%99%E4%B8%80%E5%85%B3%E5%B0%B1%E5%BD%A2%E5%90%8C%E8%99%9A%E8%AE%BE%E3%80%82%E8%BF%99%E6%98%AF%E6%89%80%E6%9C%89%E6%8C%89%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%A3%80%E6%9F%A5%E8%B7%AF%E5%BE%84%E7%9A%84%E9%80%9A%E7%97%85%EF%BC%9A%E8%A2%AB%E6%A3%80%E6%9F%A5%E7%9A%84%E5%AF%B9%E8%B1%A1%EF%BC%8C%E5%BF%85%E9%A1%BB%E5%92%8C%E8%A7%A3%E7%A0%81%E5%90%8E%E7%9C%9F%E6%AD%A3%E4%BD%BF%E7%94%A8%E7%9A%84%E5%AF%B9%E8%B1%A1%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 case 里匹配“任意斜杠”的模式，让它识别出解码后的穿越串。</div>
+  <pre class="ex-code"><code>name=&quot;..%2f..%2fetc%2fpasswd&quot;
+dec=$(printf '%s' &quot;$name&quot; | sed 's/%2e/./gI; s/%2f/\//gI')
+case &quot;$dec&quot; in
+  *____*) echo &quot;含路径分隔符&quot; ;;
+  *)      echo &quot;不含&quot; ;;
+esac</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>空白处只有一个字符，就是 Linux 的路径分隔符；前后两个星号表示它两侧可以有任意内容。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E8%BE%93%E5%87%BA%E2%80%9C%E6%89%A9%E5%B1%95%E5%90%8D%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%E2%80%9D%E5%90%8E%E6%8E%A5%E7%9D%80%E8%BE%93%E5%87%BA%E2%80%9C%E6%8B%92%E7%BB%9D%3A%20%E5%8F%8C%E6%89%A9%E5%B1%95%E5%90%8D%E2%80%9D%E3%80%82%E4%B8%A4%E4%B8%AA%E6%94%B9%E5%8A%A8%EF%BC%9A%E7%99%BD%E5%90%8D%E5%8D%95%E5%8F%AA%E5%88%97%E5%85%81%E8%AE%B8%E7%9A%84%E4%B8%89%E4%B8%AA%E5%B9%B6%E7%94%A8%20*)%20%E5%85%9C%E5%BA%95%EF%BC%9B%24%7Bname%25.*%7D%20%E5%8E%BB%E6%8E%89%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%E5%90%8E%E5%86%8D%E7%9C%8B%E9%87%8C%E9%9D%A2%E6%98%AF%E5%90%A6%E8%BF%98%E8%97%8F%E7%9D%80%20php%20%E4%B9%8B%E7%B1%BB%EF%BC%8C%E5%9B%A0%E4%B8%BA%20Apache%20%E7%9A%84%20AddHandler%20%E4%BC%9A%E6%8A%8A%E4%BB%BB%E4%BD%95%E5%90%AB%20.php%20%E7%9A%84%E5%90%8D%E5%AD%97%E4%BA%A4%E7%BB%99%20PHP%20%E8%A7%A3%E6%9E%90%E3%80%82%E8%BF%99%E4%BB%8D%E7%84%B6%E5%8F%AA%E6%98%AF%E6%8F%90%E9%AB%98%E9%97%A8%E6%A7%9B%E2%80%94%E2%80%94%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%85%9C%E5%BA%95%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%94%B9%E5%90%8D%E5%8A%A0%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%8F%AF%E6%89%A7%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段校验只看了最后一个扩展名，shell.php.jpg 会一路通过。改好它。</div>
+  <pre class="ex-code"><code>name=&quot;shell.php.jpg&quot;
+case &quot;$name&quot; in
+  *.jpg) echo &quot;允许上传&quot; ;;
+esac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>name=&quot;shell.php.jpg&quot;
+case &quot;$name&quot; in
+  *.jpg|*.png|*.pdf) echo &quot;扩展名在白名单&quot; ;;
+  *) echo &quot;拒绝: 扩展名不在白名单&quot;; exit 1 ;;
+esac
+case &quot;${name%.*}&quot; in
+  *php*|*phtml*|*phar*) echo &quot;拒绝: 双扩展名&quot;; exit 1 ;;
+esac
+echo &quot;允许上传&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E6%9D%A1%E6%A0%A1%E9%AA%8C%E7%AE%97%E4%B8%8D%E7%AE%97%E5%AE%89%E5%85%A8%E6%8E%A7%E5%88%B6%EF%BC%8C%E7%9C%8B%E5%AE%83%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E6%94%BB%E5%87%BB%E8%80%85%E7%BB%95%E5%BC%80%E3%80%82%E5%87%A1%E6%98%AF%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%89%A7%E8%A1%8C%E7%9A%84%EF%BC%8C%E7%AD%94%E6%A1%88%E9%83%BD%E6%98%AF%E8%83%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">页面上用 JS 做了“只允许 jpg”的校验。这个校验在安全上算什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="JS%20%E8%B7%91%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%EF%BC%8C%E7%94%A8%E6%88%B7%E6%94%B9%20DOM%E3%80%81%E6%8A%93%E5%8C%85%E9%87%8D%E6%94%BE%E3%80%81%E7%9B%B4%E6%8E%A5%20curl%20%E9%83%BD%E8%83%BD%E7%BB%95%E8%BF%87%EF%BC%9B%E5%AE%83%E5%94%AF%E4%B8%80%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E8%AE%A9%E6%AD%A3%E5%B8%B8%E7%94%A8%E6%88%B7%E5%B0%91%E7%AD%89%E4%B8%80%E6%AC%A1%E4%B8%8A%E4%BC%A0%E3%80%82">
+        <span class="k">A</span>
+        <span>只是提前给用户的体验优化，安全判断必须由服务端再做一遍</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8D%E6%98%AF%E6%99%AE%E9%80%9A%E7%94%A8%E6%88%B7%EF%BC%9B%E7%BD%91%E9%A1%B5%E5%92%8C%E8%AF%B7%E6%B1%82%E9%83%BD%E5%9C%A8%E4%BB%96%E8%87%AA%E5%B7%B1%E6%9C%BA%E5%99%A8%E4%B8%8A%EF%BC%8C%E4%BB%BB%E4%BD%95%E5%89%8D%E7%AB%AF%E6%A3%80%E6%9F%A5%E9%83%BD%E5%8F%AF%E4%BB%A5%E6%95%B4%E6%AE%B5%E8%B7%B3%E8%BF%87%E3%80%82">
+        <span class="k">B</span>
+        <span>已经足够安全，因为普通用户改不了网页里的 JS</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BB%8E%E5%AE%89%E5%85%A8%E8%A7%92%E5%BA%A6%E7%A1%AE%E5%AE%9E%E5%8F%AF%E4%BB%A5%E4%B8%8D%E5%81%9A%EF%BC%8C%E4%BD%86%E4%BC%9A%E8%AE%A9%E7%94%A8%E6%88%B7%E4%BC%A0%E5%AE%8C%20100%20MB%20%E6%89%8D%E5%8F%91%E7%8E%B0%E7%B1%BB%E5%9E%8B%E4%B8%8D%E5%AF%B9%EF%BC%8C%E6%B5%AA%E8%B4%B9%E5%B8%A6%E5%AE%BD%E4%B9%9F%E6%B5%AA%E8%B4%B9%E8%80%90%E5%BF%83%EF%BC%8C%E5%B1%9E%E4%BA%8E%E4%BD%93%E9%AA%8C%E5%8F%96%E8%88%8D%E8%80%8C%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E5%8F%96%E8%88%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>后端也做校验时，前端就可以完全不做</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BF%AB%E6%85%A2%E5%92%8C%E5%AE%89%E5%85%A8%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9B%E8%83%BD%E5%9C%A8%E6%9C%AC%E6%9C%BA%E6%89%A7%E8%A1%8C%E7%9A%84%E6%A3%80%E6%9F%A5%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E4%B9%9F%E5%B0%B1%E8%83%BD%E5%9C%A8%E6%9C%AC%E6%9C%BA%E8%B7%B3%E8%BF%87%E3%80%82">
+        <span class="k">D</span>
+        <span>前端校验比后端快，所以可以替代后端校验</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%EF%BC%8C%E5%91%BD%E4%B8%AD%E7%9A%84%E6%98%AF%20..%2Fb.png%20%E5%92%8C%20d..png%E3%80%82%E7%9C%9F%E6%AD%A3%E7%BC%96%E7%A0%81%E8%BF%87%E7%9A%84%E7%A9%BF%E8%B6%8A%E4%B8%B2%20c%252e%252e%2Fd.png%20%E5%8F%8D%E8%80%8C%E6%B2%A1%E8%A2%AB%E6%95%B0%E5%87%BA%E6%9D%A5%E2%80%94%E2%80%94%E7%94%A8%E5%85%B3%E9%94%AE%E5%AD%97%E9%BB%91%E5%90%8D%E5%8D%95%E7%AD%9B%E6%96%87%E4%BB%B6%E5%90%8D%E4%BC%9A%E5%90%8C%E6%97%B6%E6%BC%8F%E5%92%8C%E8%AF%AF%EF%BC%9A%E6%BC%8F%E6%8E%89%E7%BC%96%E7%A0%81%E5%8F%98%E5%BD%A2%EF%BC%8C%E8%AF%AF%E4%BC%A4%E5%90%8D%E5%AD%97%E9%87%8C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%9C%89%E4%B8%A4%E4%B8%AA%E7%82%B9%E7%9A%84%E6%AD%A3%E5%B8%B8%E6%96%87%E4%BB%B6%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E5%85%88%E8%A7%A3%E7%A0%81%E5%86%8D%E5%81%9A%E7%BB%93%E6%9E%84%E5%88%A4%E6%96%AD%EF%BC%88%E6%9C%89%E6%B2%A1%E6%9C%89%E6%96%9C%E6%9D%A0%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E8%B7%B3%E5%87%BA%E6%A0%B9%E7%9B%AE%E5%BD%95%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%8C%9C%E6%94%BB%E5%87%BB%E8%80%85%E4%BC%9A%E5%86%99%E5%93%AA%E4%BA%9B%E5%AD%97%E7%AC%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这行命令数出的数字是多少？它又暴露了什么问题？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;a.png&quot; &quot;../b.png&quot; &quot;c%2e%2e/d.png&quot; &quot;d..png&quot; &gt; n.txt
+grep -c '\.\.' n.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep 按字面找两个连续的点；c%2e%2e/d.png 里并没有真正出现过点号。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>类型、大小、内容：三种“它说它自己是谁”的说法</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>magic.sh</span></div>
+    <pre class="code"><code>mkdir -p up
+printf 'GIF89a fake'                   &gt; up/a.jpg   # 名字是 jpg，内容是 GIF 头
+printf '\x89PNG\r\n\x1a\n'             &gt; up/b.png   # 真 PNG 头，但后面没有有效数据块
+printf '&lt;?php system($_GET[&quot;c&quot;]); ?&gt;'  &gt; up/c.php   # 真脚本
+
+for f in up/*; do
+  h=$(od -An -tx1 -N4 &quot;$f&quot; | tr -d ' \n')
+  case &quot;$h&quot; in
+    89504e47*) tag=&quot;PNG&quot; ;;
+    47494638*) tag=&quot;GIF&quot; ;;
+    ffd8ff*)   tag=&quot;JPEG&quot; ;;
+    25504446*) tag=&quot;PDF&quot; ;;
+    3c3f7068*) tag=&quot;PHP 标签&quot; ;;
+    *)         tag=&quot;未知&quot; ;;
+  esac
+  printf '%-10s 文件头 %s -&gt; %s\n' &quot;$f&quot; &quot;$h&quot; &quot;$tag&quot;
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>up/a.jpg   文件头 47494638 -&gt; GIF
+up/b.png   文件头 89504e47 -&gt; PNG
+up/c.php   文件头 3c3f7068 -&gt; PHP 标签</code></div>
+  </div></div>
+  
+  <p class="prose">一个文件到服务器手上时，会带着三句自我介绍。扩展名是用户起的名字（我在文件名里说我是 jpg）；Content-Type 是客户端在请求里贴的标签（我在请求头里说我是 image/jpeg）；魔数（magic number，就是文件最前面几个固定字节）是文件内容自己说的话。三句话里，只有第三句由内容决定，前两句都是攻击者的键盘打出来的。</p>
+    <p class="prose">白名单和黑名单的差别，在这一步就体现出来。白名单只列允许的（jpg、jpeg、png、pdf），出现任何别的值就落到拒绝分支；黑名单列禁止的（php、exe），永远列不全——php5、phtml、phar、大小写混写，随便一个没列进去就漏了。安全里几乎所有“过滤”问题，最后都要落到白名单上。</p>
+    <p class="prose">双扩展名要单独说。shell.php.jpg 这种名字，能不能被当成 PHP 执行，取决于服务器怎么解析：Apache 的 AddHandler 会把任何含 .php 的文件交给 PHP，nginx 的正则 location 也可能匹配到中间那一段。所以白名单之后还要多看一步——去掉最后一段扩展名后，里面还有没有可疑的段。</p>
+    <p class="prose">大小这道关的坑在“相信声明”。Content-Length 是客户端报的数，可以写 1024 然后发 2 GB，也可以改用分块传输干脆不报。正确做法是边读边数，读满“上限加 1 个字节”就停：既判断了是否超限，又不会先把巨大文件落到磁盘再检查。另外 0 字节文件要单独拒绝，有些处理程序会因此崩掉或产生空记录。</p>
+    <p class="prose">内容校验分三层，成本依次升高：看文件头（便宜，能挡掉随手改后缀的）、真正解码一次（能挡掉结构不对的）、解码后重新编码（能挡掉夹带和多态文件）。最后一层才是生产环境对图片的常见做法：像素数据被重写一遍，附在后面的脚本和 EXIF 里的东西自然消失。代价是 CPU，所以一般只对图片做。</p>
+    <p class="prose">顺序也有讲究。先做不需要碰磁盘的检查（名字、扩展名），再做需要读文件的检查（大小、魔数），最后才落盘。任何一步失败都不应该产生正式目录里的文件——否则你检查的这段时间，文件已经可以被访问到了。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>扩展名和 Content-Type 都是客户端说的，只有魔数来自文件内容</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>白名单列出全部允许值并用 *) 兜底，优于永远列不全的黑名单</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>双扩展名要额外判断：去掉最后一段后还有没有可执行的段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>大小按实际读取的字节数判断，读满上限加 1 就停，不信 Content-Length</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>魔数只能证明开头像，图片要真正解码（最好重新编码）才算内容校验</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="47494638" data-explain="47494638%20%E5%B0%B1%E6%98%AF%20ASCII%20%E7%9A%84%20GIF89a%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E8%AF%B4%E6%98%8E%20a.jpg%20%E7%9A%84%E7%9C%9F%E5%AE%9E%E5%86%85%E5%AE%B9%E6%98%AF%20image%2Fgif%EF%BC%8C%E5%92%8C%E6%89%A9%E5%B1%95%E5%90%8D%E4%B8%8D%E7%AC%A6%E3%80%82%E9%AD%94%E6%95%B0%E6%A3%80%E6%9F%A5%E7%9A%84%E6%84%8F%E4%B9%89%E6%AD%A3%E5%9C%A8%E4%BA%8E%E6%AD%A4%EF%BC%9A%E6%89%A9%E5%B1%95%E5%90%8D%E5%92%8C%20Content-Type%20%E9%83%BD%E5%8F%AF%E8%83%BD%E6%98%AF%E8%B0%8E%E8%AF%9D%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%96%87%E4%BB%B6%E5%A4%B4%E5%AD%97%E8%8A%82%E9%AA%97%E4%B8%8D%E4%BA%86%E4%BA%BA%E3%80%82%E4%BD%86%E8%BF%99%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%86%85%E5%AE%B9%E5%AE%89%E5%85%A8%E2%80%94%E2%80%94%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E6%8A%8A%20GIF%20%E5%A4%B4%E6%94%BE%E5%89%8D%E9%9D%A2%E3%80%81%E5%90%8E%E9%9D%A2%E8%B7%9F%E4%B8%80%E6%AE%B5%E8%84%9A%E6%9C%AC%EF%BC%8C%E6%89%80%E4%BB%A5%E5%9B%BE%E7%89%87%E8%BF%98%E8%A6%81%E7%9C%9F%E6%AD%A3%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个文件的扩展名是 jpg，但文件头说明它是别的东西。打印出来的值是多少？</div>
+  <pre class="ex-code"><code>printf 'GIF89a.....' &gt; a.jpg
+h=$(od -An -tx1 -N4 a.jpg | tr -d ' \n')
+echo &quot;$h&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>od 把前 4 个字节打成十六进制：-An 去掉地址列，tr 去掉空格和换行。47 是 G，49 是 I，46 是 F，38 是 8。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E8%83%BD%E7%94%B1%E6%94%BB%E5%87%BB%E8%80%85%E6%8E%A7%E5%88%B6%E7%9A%84%E5%AD%97%E6%AE%B5%E4%B8%8D%E8%83%BD%E5%BD%93%E8%AF%81%E6%8D%AE%E3%80%82%E6%89%A9%E5%B1%95%E5%90%8D%E5%9C%A8%E6%96%87%E4%BB%B6%E5%90%8D%E9%87%8C%EF%BC%8CContent-Type%20%E5%9C%A8%E8%AF%B7%E6%B1%82%E5%A4%B4%E9%87%8C%EF%BC%8C%E4%B8%A4%E8%80%85%E9%83%BD%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E9%94%AE%E7%9B%98%E6%89%93%E5%87%BA%E6%9D%A5%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于扩展名、Content-Type 和魔数，下面哪种说法是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%98%AF%E5%94%AF%E4%B8%80%E4%B8%8D%E4%BE%9D%E8%B5%96%E5%AF%B9%E6%96%B9%E8%AF%9A%E5%AE%9E%E6%80%A7%E7%9A%84%E5%88%A4%E6%96%AD%E6%96%B9%E5%BC%8F%EF%BC%9A%E5%89%8D%E4%B8%A4%E4%B8%AA%E5%AD%97%E6%AE%B5%E9%9A%8F%E4%BE%BF%E5%A1%AB%EF%BC%8C%E9%AD%94%E6%95%B0%E5%8F%AA%E8%83%BD%E7%94%B1%E5%86%85%E5%AE%B9%E5%86%B3%E5%AE%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>扩展名是用户说的、Content-Type 是客户端说的、魔数是内容自己说的，三方对不上就拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="Content-Type%20%E6%9D%A5%E8%87%AA%E8%AF%B7%E6%B1%82%E5%A4%B4%E6%88%96%E8%A1%A8%E5%8D%95%EF%BC%8C%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%8F%90%E4%BA%A4%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E6%8A%93%E5%8C%85%E6%94%B9%E6%88%90%20image%2Fjpeg%20%E5%B0%B1%E8%A1%8C%EF%BC%8C%E5%92%8C%E6%89%A9%E5%B1%95%E5%90%8D%E4%B8%80%E6%A0%B7%E4%B8%8D%E5%8F%AF%E4%BF%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>只要检查 Content-Type 就够了，它是服务器解析出来的</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%BE%E7%A4%BA%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E4%BA%8B%EF%BC%8C%E6%89%A7%E8%A1%8C%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E4%BA%8B%EF%BC%9B%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%80%8E%E4%B9%88%E8%A7%A3%E6%9E%90%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E7%94%B1%E5%AE%83%E8%87%AA%E5%B7%B1%E7%9A%84%E9%85%8D%E7%BD%AE%E5%86%B3%E5%AE%9A%EF%BC%8C%E5%92%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>扩展名检查就够了，因为浏览器按扩展名决定怎么显示</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%A9%E5%B1%95%E5%90%8D%E5%86%B3%E5%AE%9A%E8%BF%99%E7%B1%BB%E6%96%87%E4%BB%B6%E8%A2%AB%E5%85%81%E8%AE%B8%E6%80%8E%E4%B9%88%E5%A4%84%E7%90%86%EF%BC%88%E6%AF%94%E5%A6%82%E5%8F%AA%E5%85%81%E8%AE%B8%E5%9B%BE%E7%89%87%EF%BC%89%EF%BC%8C%E4%B9%9F%E6%98%AF%E8%90%BD%E7%9B%98%E5%90%8E%E7%9A%84%E5%88%86%E7%B1%BB%E4%BE%9D%E6%8D%AE%EF%BC%9B%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%A6%81%E7%9C%8B%EF%BC%8C%E7%BC%BA%E4%B8%80%E4%B8%AA%E5%8F%AA%E5%89%A9%E4%B8%80%E5%8D%8A%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">D</span>
+        <span>用 file 命令看过魔数就可以不管扩展名了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22png%22%5D" data-explain="%E7%99%BD%E5%90%8D%E5%8D%95%E7%94%A8%20%7C%20%E6%8A%8A%E5%85%81%E8%AE%B8%E5%80%BC%E5%88%97%E5%85%A8%EF%BC%8C%E5%86%8D%E7%94%A8%20*)%20%E5%85%9C%E5%BA%95%E6%8B%92%E7%BB%9D%E3%80%82%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E5%87%BA%E7%8E%B0%20php5%E3%80%81phtml%E3%80%81phar%20%E8%BF%99%E7%A7%8D%E6%B2%A1%E8%A7%81%E8%BF%87%E7%9A%84%E5%90%8E%E7%BC%80%EF%BC%8C%E4%B9%9F%E8%87%AA%E5%8A%A8%E8%90%BD%E5%88%B0%E6%8B%92%E7%BB%9D%E5%88%86%E6%94%AF%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E7%94%A8%E9%BB%91%E5%90%8D%E5%8D%95%E5%88%97%E7%A6%81%E6%AD%A2%E9%A1%B9%E6%B0%B8%E8%BF%9C%E5%88%97%E4%B8%8D%E5%AE%8C%EF%BC%8C%E5%9B%A0%E4%B8%BA%E8%83%BD%E8%A2%AB%E6%89%A7%E8%A1%8C%E7%9A%84%E5%90%8E%E7%BC%80%E4%B8%8D%E6%AD%A2%E4%B8%80%E4%B8%AA%EF%BC%8C%E5%A4%A7%E5%B0%8F%E5%86%99%E3%80%81%E5%A4%9A%E7%82%B9%E3%80%81%E5%A4%9A%E6%AE%B5%E9%83%BD%E4%BC%9A%E5%8F%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全白名单里的一个扩展名，让 png 通过。</div>
+  <pre class="ex-code"><code>ext=&quot;png&quot;
+case &quot;$ext&quot; in
+  jpg|jpeg|____|pdf) echo &quot;允许&quot; ;;
+  *) echo &quot;拒绝&quot; ;;
+esac</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>允许的四种文件是 jpg、jpeg、png、pdf，看缺哪一个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E7%89%88%E4%BC%9A%E8%BE%93%E5%87%BA%E2%80%9C%E5%B7%B2%E4%BF%9D%E5%AD%98%202000000%20%E5%AD%97%E8%8A%82%E2%80%9D%E2%80%94%E2%80%94%E5%AE%83%E6%98%8E%E6%98%8E%E5%A3%B0%E6%98%8E%201024%EF%BC%8C%E8%BF%98%E6%98%AF%E6%8A%8A%202%20MB%20%E5%85%A8%E6%94%B6%E4%B8%8B%E4%BA%86%E3%80%82%E6%94%B9%E5%90%8E%E8%BE%93%E5%87%BA%E2%80%9C%E6%8B%92%E7%BB%9D%3A%20%E5%AE%9E%E9%99%85%201048577%20%E5%AD%97%E8%8A%82%E8%B6%85%E8%BF%87%E4%B8%8A%E9%99%90%201048576%E2%80%9D%E3%80%82%E5%85%B3%E9%94%AE%E5%9C%A8%E4%BA%8E%E6%8E%A5%E6%94%B6%E7%AB%AF%E8%87%AA%E5%B7%B1%E6%95%B0%EF%BC%9A%E5%8F%AA%E8%AF%BB%E5%88%B0%E4%B8%8A%E9%99%90%E5%8A%A0%201%20%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E8%AF%BB%E6%BB%A1%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%B6%85%E4%BA%86%EF%BC%8C%E7%AB%8B%E5%88%BB%E5%81%9C%E5%B9%B6%E5%88%A0%E4%B8%B4%E6%97%B6%E6%96%87%E4%BB%B6%E3%80%82%E8%BF%99%E4%B8%AA%E5%86%99%E6%B3%95%E6%97%A2%E9%98%B2%E8%B6%85%E9%99%90%EF%BC%8C%E4%B9%9F%E9%81%BF%E5%85%8D%E6%8A%8A%E5%B7%A8%E5%A4%A7%E6%96%87%E4%BB%B6%E5%85%88%E8%90%BD%E6%BB%A1%E7%A3%81%E7%9B%98%E5%86%8D%E6%A3%80%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码按客户端声明的长度决定收不收，而声明是可以说谎的。改成按实际读到的字节数判断。</div>
+  <pre class="ex-code"><code>LIMIT=1048576
+mkdir -p store
+head -c 2000000 /dev/zero &gt; body.bin
+declared=1024                      # 客户端在 Content-Length 里报的数，随便写
+if [ &quot;$declared&quot; -le &quot;$LIMIT&quot; ]; then
+  cat body.bin &gt; store/upload.bin
+  echo &quot;已保存 $(wc -c &lt; store/upload.bin) 字节&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>LIMIT=1048576
+mkdir -p store
+head -c 2000000 /dev/zero &gt; body.bin
+head -c $((LIMIT + 1)) body.bin &gt; store/upload.tmp
+size=$(wc -c &lt; store/upload.tmp)
+if [ &quot;$size&quot; -gt &quot;$LIMIT&quot; ]; then
+  rm -f store/upload.tmp
+  echo &quot;拒绝: 实际 $size 字节超过上限 $LIMIT&quot;
+else
+  mv store/upload.tmp store/upload.bin
+  echo &quot;已保存 $size 字节&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%B6%85%E9%99%90%202%20%E4%B8%AA" data-explain="f2%20%E5%92%8C%20f3%20%E8%B6%85%E9%99%90%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%20%E4%B8%AA%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%E7%9A%84%E6%98%AF%20wc%20-c%20%E6%B5%8B%E5%87%BA%E7%9A%84%E5%AE%9E%E9%99%85%E5%A4%A7%E5%B0%8F%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%A3%B0%E6%98%8E%E5%80%BC%E3%80%82%E6%8A%8A%E8%BF%99%E6%AE%B5%E6%94%BE%E8%BF%9B%E5%B7%A1%E6%A3%80%E8%84%9A%E6%9C%AC%E5%AF%B9%E7%9D%80%E4%B8%8A%E4%BC%A0%E7%9B%AE%E5%BD%95%E8%B7%91%EF%BC%8C%E8%83%BD%E5%8F%91%E7%8E%B0%E6%9C%89%E6%B2%A1%E6%9C%89%E4%BA%BA%E7%BB%95%E8%BF%87%E5%BA%94%E7%94%A8%E5%B1%82%E9%99%90%E5%88%B6%EF%BC%8C%E4%BB%8E%E5%85%B1%E4%BA%AB%E7%9B%AE%E5%BD%95%E6%88%96%E5%88%AB%E7%9A%84%E5%85%A5%E5%8F%A3%E6%8A%8A%E5%A4%A7%E6%96%87%E4%BB%B6%E5%A1%9E%E4%BA%86%E8%BF%9B%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段循环最后打印什么？</div>
+  <pre class="ex-code"><code>printf '%0.sA' {1..10} &gt; f1.bin
+head -c 2000 /dev/zero &gt; f2.bin
+head -c 5000 /dev/zero &gt; f3.bin
+LIMIT=1024
+n=0
+for f in f1.bin f2.bin f3.bin; do
+  [ &quot;$(wc -c &lt; &quot;$f&quot;)&quot; -gt &quot;$LIMIT&quot; ] &amp;&amp; n=$((n+1))
+done
+echo &quot;超限 $n 个&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个文件的真实字节数是 10、2000、5000，只有超过 1024 的才计数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%86%85%E5%AE%B9%E6%A0%A1%E9%AA%8C%E7%9A%84%E4%B8%89%E4%B8%AA%E5%B1%82%E6%AC%A1%EF%BC%9A%E7%9C%8B%E6%96%87%E4%BB%B6%E5%A4%B4%E3%80%81%E7%9C%9F%E6%AD%A3%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%E3%80%81%E8%A7%A3%E7%A0%81%E5%90%8E%E9%87%8D%E6%96%B0%E7%BC%96%E7%A0%81%E3%80%82%E7%94%9F%E4%BA%A7%E7%8E%AF%E5%A2%83%E5%AF%B9%E5%9B%BE%E7%89%87%E5%B8%B8%E7%94%A8%E7%AC%AC%E4%B8%89%E5%B1%82%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%98%AF%E5%94%AF%E4%B8%80%E8%83%BD%E4%BF%9D%E8%AF%81%E2%80%9C%E8%BE%93%E5%87%BA%E4%B8%80%E5%AE%9A%E6%98%AF%E5%9B%BE%E7%89%87%E2%80%9D%E7%9A%84%E5%81%9A%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件头是 PNG 就一定安全吗？最靠谱的内容校验是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E5%81%9A%E5%87%BA%E2%80%9C%E5%A4%B4%E6%98%AF%20PNG%E3%80%81%E5%90%8E%E9%9D%A2%E5%A4%B9%E5%B8%A6%E8%84%9A%E6%9C%AC%E2%80%9D%E7%9A%84%E5%A4%9A%E6%80%81%E6%96%87%E4%BB%B6%EF%BC%9B%E9%87%8D%E6%96%B0%E7%BC%96%E7%A0%81%E4%BC%9A%E9%87%8D%E5%86%99%E5%83%8F%E7%B4%A0%E6%95%B0%E6%8D%AE%E5%92%8C%E5%85%83%E4%BF%A1%E6%81%AF%EF%BC%8C%E5%A4%B9%E5%B8%A6%E7%9A%84%E4%B8%9C%E8%A5%BF%E8%87%AA%E7%84%B6%E6%B6%88%E5%A4%B1%E3%80%82">
+        <span class="k">A</span>
+        <span>不一定；用图像库真正解码并重新编码一遍，输出一份干净的新图</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%AD%94%E6%95%B0%E5%8F%AA%E6%98%AF%E5%BC%80%E5%A4%B4%E5%87%A0%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E4%BC%AA%E9%80%A0%E6%AF%AB%E6%97%A0%E9%9A%BE%E5%BA%A6%EF%BC%9B%E8%A6%81%E9%98%B2%E7%9A%84%E6%AD%A3%E6%98%AF%E5%BC%80%E5%A4%B4%E5%83%8F%E5%9B%BE%E7%89%87%E3%80%81%E5%90%8E%E9%9D%A2%E5%A4%B9%E5%B8%A6%E5%86%85%E5%AE%B9%E7%9A%84%E5%A4%9A%E6%80%81%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>一定安全，因为魔数由文件内容决定，伪造不了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E6%89%A9%E5%B1%95%E5%90%8D%E5%8F%AA%E6%94%B9%E5%90%8D%E5%AD%97%E4%B8%8D%E6%94%B9%E5%AD%97%E8%8A%82%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%80%8E%E4%B9%88%E8%A7%A3%E6%9E%90%E5%8F%96%E5%86%B3%E4%BA%8E%E9%85%8D%E7%BD%AE%EF%BC%8C%E5%92%8C%E5%90%8D%E5%AD%97%E5%85%B3%E7%B3%BB%E4%B8%8D%E5%A4%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>只要把扩展名改成 .png 就安全了</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%99%AE%E9%80%9A%E5%8E%8B%E7%BC%A9%E5%8F%AA%E6%98%AF%E9%87%8D%E6%96%B0%E6%89%93%E5%8C%85%EF%BC%8C%E4%B8%8D%E7%90%86%E8%A7%A3%E5%9B%BE%E7%89%87%E7%BB%93%E6%9E%84%EF%BC%8C%E5%A4%B9%E5%B8%A6%E7%9A%84%E6%95%B0%E6%8D%AE%E5%BE%88%E5%8F%AF%E8%83%BD%E5%8E%9F%E6%A0%B7%E4%BF%9D%E7%95%99%E3%80%82">
+        <span class="k">D</span>
+        <span>压缩一下体积就能去掉恶意内容</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>重命名与存储分离：文件名不该由用户决定</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>rename.sh</span></div>
+    <pre class="code"><code>TS=20250611093000
+
+# 用户传上来的名字（只用于展示和审计，绝不进路径）
+ORIG=&quot;报销单.PDF&quot;
+base=$(basename -- &quot;$ORIG&quot;)
+ext=$(printf '%s' &quot;$base&quot; | sed 's/.*\.//' | tr 'A-Z' 'a-z')
+
+case &quot;$ext&quot; in
+  jpg|jpeg|png|pdf) echo &quot;扩展名合格: $ext&quot; ;;
+  *)               echo &quot;拒绝: 扩展名 $ext&quot;; exit 1 ;;
+esac
+
+printf 'PDF-1.4 fake body\n' &gt; tmp.pdf
+sha=$(sha256sum tmp.pdf | cut -c1-8)
+
+new=&quot;${TS}-${sha}.${ext}&quot;
+target=$(realpath -m -- &quot;store/$new&quot;)
+case &quot;$target&quot; in
+  &quot;$PWD/store&quot;/*) cp tmp.pdf &quot;$target&quot; ;;
+  *) echo &quot;拒绝: 存储路径越界&quot;; exit 1 ;;
+esac
+
+printf '原名 %s -&gt; 落盘 %s\n' &quot;$ORIG&quot; &quot;$new&quot;
+printf '%s\t%s\t%s\n' &quot;$ORIG&quot; &quot;$new&quot; &quot;$sha&quot; &gt;&gt; meta.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>扩展名合格: pdf
+原名 报销单.PDF -&gt; 落盘 20250611093000-421073f9.pdf
+最后一行 meta.tsv 里是：报销单.PDF	20250611093000-421073f9.pdf	421073f9</code></div>
+  </div></div>
+  
+  <p class="prose">用户提供的文件名里能藏什么？路径分隔符和 ..（直接穿越）、控制字符（把日志和终端输出搅乱）、RTL override 这类方向控制符（让 shell.php.txt 在界面上显示成 txt.php）、超长名字（超出文件系统限制）、以及与他人重复的名字（互相覆盖）。每一条单独看都不致命，合在一起就是一堆“不可信输入被当路径用”的机会。</p>
+    <p class="prose">所以规则很简单：文件名由服务端生成，用户给的名字降级成一条展示用的元数据，存进数据库，永远不参与拼路径。这个动作一次性解决四个问题——不可预测（防枚举）、无元字符（防穿越和注入）、唯一（防覆盖）、可控长度（防文件系统异常）。</p>
+    <p class="prose">命名方案不需要很复杂：时间戳加内容哈希的前 8 位，再加一个已通过白名单的扩展名，就足够唯一也足够可读。要更保守就在前面再拼一段随机数。哈希的计算时机是“临时文件写完之后、正式落盘之前”，算完顺便能拿它做重复文件去重。</p>
+    <p class="prose">存储分离是另一半。文件不要放在 web 根目录下，而是放在 web 根之外（或者对象存储、或者挂在单独域名上）；网页拿到的只是一个 ID 或哈希，由应用读出来、检查权限、再发给用户。这样即使目录里真有一个可执行脚本，也没有任何 URL 能直接触发它——第二个条件（可访问、可执行）被提前拆掉了。</p>
+    <p class="prose">顺手澄清一个常见误解：哈希不是加密。sha256 是单向摘要，用来标识内容、做去重、做完整性比对；它不提供保密性，别人拿到文件自己算一遍就能对上。想让文件不容易被猜到，靠的是随机 ID 加权限检查，而不是“名字看起来像乱码”。</p>
+    <p class="prose">落盘前还有三个小动作：定名之后算一次 realpath 确认仍在根目录内；用 noclobber（`set -o noclobber`）或先检查存在性，避免覆盖同名文件；写完之后再核一次大小和哈希，确保写的和校验的是同一份内容。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用户文件名只做展示与审计，不参与任何路径拼接</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>服务端定名：时间戳 + 内容哈希（或随机段）+ 白名单扩展名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>存储与访问分离：文件在 web 根之外，由应用按 ID 读出再发</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>哈希只标识内容，不是加密，也不提供保密性</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>落盘前 realpath 校验，且写入不覆盖已有文件</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="gz%0Anoext%0Apdf" data-explain="%E4%B8%89%E8%A1%8C%E5%88%86%E5%88%AB%E6%98%AF%20gz%E3%80%81noext%E3%80%81pdf%E3%80%82%E9%87%8D%E7%82%B9%E6%98%AF%E7%AC%AC%E4%BA%8C%E4%B8%AA%EF%BC%9A%E6%B2%A1%E6%9C%89%E6%89%A9%E5%B1%95%E5%90%8D%E6%97%B6%E8%BF%94%E5%9B%9E%E6%95%B4%E4%B8%B2%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%BD%A0%E4%BC%9A%E5%BE%97%E5%88%B0%E4%B8%80%E4%B8%AA%E5%8F%AB%20noext%20%E7%9A%84%E2%80%9C%E6%89%A9%E5%B1%95%E5%90%8D%E2%80%9D%EF%BC%8C%E7%99%BD%E5%90%8D%E5%8D%95%E7%9B%B4%E6%8E%A5%E6%8B%92%E6%8E%89%E5%AE%83%E2%80%94%E2%80%94%E8%BF%99%E5%85%B6%E5%AE%9E%E6%98%AF%E5%A5%BD%E4%BA%8B%EF%BC%8C%E4%BD%86%E8%84%9A%E6%9C%AC%E9%87%8C%E5%BF%85%E9%A1%BB%E7%9F%A5%E9%81%93%E8%BF%99%E4%B8%AA%E8%BE%B9%E7%95%8C%E5%AD%98%E5%9C%A8%E3%80%82%E5%8F%96%E6%89%A9%E5%B1%95%E5%90%8D%E7%9A%84%E5%86%99%E6%B3%95%E6%9C%89%E5%A5%BD%E5%87%A0%E7%A7%8D%EF%BC%88%23%23*.%E3%80%81%25.*%E3%80%81basename%EF%BC%89%EF%BC%8C%E8%BE%B9%E7%95%8C%E6%83%85%E5%86%B5%E7%BB%93%E6%9E%9C%E5%B9%B6%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E9%80%89%E5%AE%9A%E4%B8%80%E7%A7%8D%E5%B9%B6%E5%A4%84%E7%90%86%E8%BE%B9%E7%95%8C%EF%BC%8C%E6%AF%94%E6%B7%B7%E7%9D%80%E7%94%A8%E5%AE%89%E5%85%A8%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段循环打印什么？</div>
+  <pre class="ex-code"><code>for n in &quot;photo.tar.gz&quot; &quot;noext&quot; &quot;a.pdf&quot;; do
+  echo &quot;${n##*.}&quot;
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>${n##*.} 去掉最后一个点及之前的所有内容；字符串里没有点时模式匹配不上，原样返回。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E6%96%87%E4%BB%B6%E5%90%8D%E5%92%8C%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%E5%88%86%E5%BC%80%E6%83%B3%EF%BC%9A%E5%90%8D%E5%AD%97%E5%8F%AA%E6%98%AF%E8%B7%AF%E5%BE%84%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E8%B7%AF%E5%BE%84%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%86%B3%E5%AE%9A%EF%BC%9B%E5%86%85%E5%AE%B9%E7%94%B1%E6%A0%A1%E9%AA%8C%E5%86%B3%E5%AE%9A%E3%80%82%E7%94%A8%E6%88%B7%E6%8F%90%E4%BE%9B%E7%9A%84%E5%90%8D%E5%AD%97%E9%99%8D%E7%BA%A7%E6%88%90%E4%B8%80%E6%9D%A1%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%8C%E8%BF%99%E7%B1%BB%E6%BC%8F%E6%B4%9E%E5%B0%B1%E6%95%B4%E4%BD%93%E6%B6%88%E5%A4%B1%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么文件名应该由服务端生成，而不是沿用用户上传时的名字？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E5%9B%9B%E7%B1%BB%E9%97%AE%E9%A2%98%E5%88%86%E5%88%AB%E5%AF%B9%E5%BA%94%E8%B7%AF%E5%BE%84%E7%A9%BF%E8%B6%8A%E3%80%81%E6%98%BE%E7%A4%BA%E6%AC%BA%E9%AA%97%E3%80%81%E6%9E%9A%E4%B8%BE%E5%92%8C%E8%A6%86%E7%9B%96%EF%BC%9B%E7%BB%9F%E4%B8%80%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%89%E8%A7%84%E5%88%99%E7%94%9F%E6%88%90%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E4%B8%8D%E5%8F%AF%E4%BF%A1%E8%BE%93%E5%85%A5%E4%BB%8E%E8%B7%AF%E5%BE%84%E9%87%8C%E5%BD%BB%E5%BA%95%E6%91%98%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>用户给的名字不可信：可能带路径、带控制字符、可预测、可能重名覆盖，服务端生成一次解决全部问题</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BD%93%E9%AA%8C%E4%B8%8A%E6%81%B0%E6%81%B0%E7%9B%B8%E5%8F%8D%EF%BC%8C%E7%94%A8%E6%88%B7%E6%9B%B4%E8%AE%A4%E5%BE%97%E8%87%AA%E5%B7%B1%E5%8E%9F%E6%9D%A5%E7%9A%84%E5%90%8D%E5%AD%97%EF%BC%9B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%91%BD%E5%90%8D%E6%98%AF%E4%B8%BA%E4%BA%86%E5%AE%89%E5%85%A8%EF%BC%8C%E5%8E%9F%E5%A7%8B%E5%90%8D%E5%AD%97%E5%8F%A6%E5%AD%98%E5%9C%A8%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E7%BB%99%E4%BA%BA%E7%9C%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>因为用户更喜欢看到一串随机字符</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%93%88%E5%B8%8C%E6%98%AF%E5%8D%95%E5%90%91%E6%91%98%E8%A6%81%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E4%B9%9F%E4%B8%8D%E6%8F%90%E4%BE%9B%E4%BF%9D%E5%AF%86%E6%80%A7%EF%BC%9B%E5%88%AB%E4%BA%BA%E6%8B%BF%E5%88%B0%E6%96%87%E4%BB%B6%E8%87%AA%E5%B7%B1%E7%AE%97%E4%B8%80%E9%81%8D%E5%B0%B1%E8%83%BD%E5%AF%B9%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>因为哈希可以把文件内容加密，别人看不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%87%E4%BB%B6%E5%90%8D%E4%B8%8D%E6%98%AF%E8%AE%BF%E9%97%AE%E6%8E%A7%E5%88%B6%E3%80%82%E7%8C%9C%E4%B8%8D%E5%88%B0%E5%90%8D%E5%AD%97%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%8B%BF%E4%B8%8D%E5%88%B0%E6%96%87%E4%BB%B6%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%8E%A7%E5%88%B6%E6%98%AF%E6%9D%83%E9%99%90%E6%A3%80%E6%9F%A5%E5%92%8C%E7%94%B1%E5%BA%94%E7%94%A8%E4%BB%A3%E7%90%86%E8%AF%BB%E5%8F%96%E3%80%82">
+        <span class="k">D</span>
+        <span>因为改了名字之后，别人就猜不到文件内容了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22cut%22%5D" data-explain="cut%20-c1-8%20%E6%8C%89%E5%AD%97%E7%AC%A6%E4%BD%8D%E7%BD%AE%E6%88%AA%E5%8F%96%EF%BC%8C%E8%BE%93%E5%87%BA%20421073f9%E3%80%82%E5%8F%96%E5%89%8D%208%20%E4%BD%8D%E5%9C%A8%E5%8D%95%E6%9C%BA%E4%B8%8A%E4%BC%A0%E9%87%8F%E4%B8%8B%E8%B6%B3%E5%A4%9F%E5%8C%BA%E5%88%86%E4%B8%8D%E5%90%8C%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B9%9F%E6%96%B9%E4%BE%BF%E8%82%89%E7%9C%BC%E6%AF%94%E5%AF%B9%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%A4%9A%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%90%8C%E6%97%B6%E5%BE%80%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%86%99%EF%BC%8C%E7%94%A8%E5%89%8D%2016%20%E4%BD%8D%E6%9B%B4%E7%A8%B3%E3%80%82%E7%94%A8%20awk%20'%7Bprint%20%241%7D'%20%E5%8F%96%E7%AC%AC%E4%B8%80%E5%88%97%E5%86%8D%E6%88%AA%E4%B9%9F%E4%B8%80%E6%A0%B7%E8%83%BD%E7%94%A8%EF%BC%8C%E4%BD%86%20cut%20%E6%8A%8A%E6%84%8F%E5%9B%BE%E5%86%99%E5%BE%97%E6%9B%B4%E6%B8%85%E6%A5%9A%EF%BC%9A%E6%88%91%E8%A6%81%E7%9A%84%E6%98%AF%E8%BF%99%E8%A1%8C%E7%9A%84%E5%89%8D%208%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，取出哈希的前 8 个字符当名字的一部分。</div>
+  <pre class="ex-code"><code>printf 'PDF-1.4 fake body\n' &gt; t.pdf
+sha=$(sha256sum t.pdf | ____ -c1-8)
+echo &quot;$sha&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sha256sum 的输出是“哈希 两个空格 文件名”，要从这一行里按字符位置截取前 8 个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%94%B9%E5%90%8E%E8%BE%93%E5%87%BA%E2%80%9C%E6%8B%92%E7%BB%9D%3A%20%E6%89%A9%E5%B1%95%E5%90%8D%20backup%E2%80%9D%E5%B0%B1%E5%81%9C%E4%B8%8B%E4%BA%86%E3%80%82%E5%8E%9F%E7%89%88%E4%BC%9A%E6%8A%8A%20.%2F%2Ffiles%2F..%2F..%2Fetc%2Fcron.d%2Fbackup%20%E5%BD%93%E6%88%90%E5%86%99%E5%85%A5%E7%9B%AE%E6%A0%87%EF%BC%8C%E8%B7%AF%E5%BE%84%E9%87%8C%E7%9A%84%20..%20%E7%9B%B4%E6%8E%A5%E8%B7%B3%E5%87%BA%E4%B8%8A%E4%BC%A0%E7%9B%AE%E5%BD%95%E3%80%82%E6%94%B9%E6%B3%95%E7%9A%84%E8%A6%81%E7%82%B9%E4%B8%8D%E6%98%AF%E2%80%9C%E6%8A%8A%20..%2F%20%E5%88%A0%E6%8E%89%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E8%AE%A9%E7%94%A8%E6%88%B7%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%A0%B9%E6%9C%AC%E4%B8%8D%E8%BF%9B%E5%85%A5%E8%B7%AF%E5%BE%84%EF%BC%9A%E6%89%A9%E5%B1%95%E5%90%8D%E5%85%88%E8%BF%87%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%8C%E5%90%8D%E5%AD%97%E7%94%B1%E6%97%B6%E9%97%B4%E6%88%B3%E5%8A%A0%E5%86%85%E5%AE%B9%E5%93%88%E5%B8%8C%E7%94%9F%E6%88%90%EF%BC%8C%E6%9C%80%E5%90%8E%E7%94%A8%20realpath%20%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E4%BB%8D%E5%9C%A8%E6%A0%B9%E7%9B%AE%E5%BD%95%E5%86%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码把用户给的名字直接拼进路径，等于把穿越权限交给了客户端。改好它。</div>
+  <pre class="ex-code"><code>UPLOAD_DIR=./files
+req='../../etc/cron.d/backup'
+echo &quot;写入目标: $UPLOAD_DIR/$req&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>UPLOAD_DIR=./files
+req='../../etc/cron.d/backup'
+
+base=$(basename -- &quot;$req&quot;)
+ext=$(printf '%s' &quot;$base&quot; | sed 's/.*\.//' | tr 'A-Z' 'a-z')
+case &quot;$ext&quot; in
+  jpg|jpeg|png|pdf) ;;
+  *) echo &quot;拒绝: 扩展名 $ext&quot;; exit 1 ;;
+esac
+
+sha=$(sha256sum body.bin | cut -c1-8)
+new=&quot;20250611093000-${sha}.${ext}&quot;
+target=$(realpath -m -- &quot;$UPLOAD_DIR/$new&quot;)
+case &quot;$target&quot; in
+  &quot;$UPLOAD_DIR&quot;/*) cp body.bin &quot;$target&quot;; echo &quot;已保存 $new&quot; ;;
+  *) echo &quot;拒绝: 路径越界&quot; ;;
+esac</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2Fsrv%2Fetc%2Fpasswd" data-explain="%E6%89%93%E5%8D%B0%20%2Fsrv%2Fetc%2Fpasswd%E3%80%82%E8%BF%99%E4%B8%AA%E4%BE%8B%E5%AD%90%E8%AF%B4%E6%98%8E%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8B%BC%E6%8E%A5%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%9D%A0%E4%B8%8D%E4%BD%8F%EF%BC%9A%E6%8B%BC%E7%9A%84%E6%97%B6%E5%80%99%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%98%AF%20%24ROOT%20%E4%B8%8B%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E8%A7%A3%E6%9E%90%E7%9A%84%E6%97%B6%E5%80%99%20..%20%E4%BC%9A%E6%8A%8A%E7%BB%93%E8%AE%BA%E6%95%B4%E4%B8%AA%E6%8E%A8%E7%BF%BB%E3%80%82%E6%89%80%E4%BB%A5%E5%88%A4%E6%96%AD%E5%BF%85%E9%A1%BB%E5%9C%A8%E8%A7%84%E8%8C%83%E5%8C%96%E4%B9%8B%E5%90%8E%E5%81%9A%E2%80%94%E2%80%94%E5%85%88%20realpath%20%E5%BE%97%E5%88%B0%E5%94%AF%E4%B8%80%E7%A1%AE%E5%AE%9A%E7%9A%84%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%86%8D%E7%9C%8B%E5%AE%83%E6%98%AF%E4%B8%8D%E6%98%AF%E4%BB%A5%E6%A0%B9%E7%9B%AE%E5%BD%95%E5%8A%A0%E6%96%9C%E6%9D%A0%E5%BC%80%E5%A4%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令打印的路径是什么？</div>
+  <pre class="ex-code"><code>ROOT=/srv/up/files
+name=&quot;../../etc/passwd&quot;
+echo &quot;$(realpath -m -- &quot;$ROOT/$name&quot;)&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>realpath -m 逐级消解：files/.. 回到 up，再一个 .. 回到 srv。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AD%98%E5%82%A8%E5%88%86%E7%A6%BB%E7%9A%84%E6%A0%B8%E5%BF%83%E4%B8%8D%E6%98%AF%E2%80%9C%E8%97%8F%E8%B5%B7%E6%9D%A5%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E5%88%87%E6%96%AD%E2%80%9C%E4%B8%8A%E4%BC%A0%E7%9A%84%E6%96%87%E4%BB%B6%E2%80%9D%E4%B8%8E%E2%80%9C%E5%8F%AF%E6%89%A7%E8%A1%8C%E7%9A%84%E8%B7%AF%E5%BE%84%E2%80%9D%E4%B9%8B%E9%97%B4%E7%9A%84%E8%BF%9E%E6%8E%A5%E3%80%82%E5%BA%94%E7%94%A8%E6%8C%89%20ID%20%E6%9F%A5%E8%A1%A8%E6%8B%BF%E5%88%B0%E7%9C%9F%E5%AE%9E%E8%B7%AF%E5%BE%84%E5%86%8D%E5%86%B3%E5%AE%9A%E8%B0%81%E8%83%BD%E8%AF%BB%EF%BC%8C%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%E4%B8%8A%E6%B2%A1%E6%9C%89%E7%94%A8%E6%88%B7%E5%8F%AF%E6%8E%A7%E7%9A%84%E8%B7%AF%E5%BE%84%E7%89%87%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">上传目录和文件存储应该怎么设计？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%A0%B7%E6%96%87%E4%BB%B6%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE%E7%9A%84%20URL%EF%BC%8C%E5%8D%B3%E4%BD%BF%E9%87%8C%E9%9D%A2%E7%9C%9F%E6%9C%89%E5%8F%AF%E6%89%A7%E8%A1%8C%E5%86%85%E5%AE%B9%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%A7%A3%E6%9E%90%EF%BC%9B%E6%9D%83%E9%99%90%E3%80%81%E5%AE%A1%E8%AE%A1%E3%80%81%E5%88%A0%E9%99%A4%E9%83%BD%E8%83%BD%E5%9C%A8%E5%BA%94%E7%94%A8%E5%B1%82%E7%BB%9F%E4%B8%80%E6%8E%A7%E5%88%B6%E3%80%82">
+        <span class="k">A</span>
+        <span>文件放在 web 根之外（或对象存储、独立域名），网页只拿到一个 ID，由应用读出来发给用户</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B9%E4%BE%BF%E7%9A%84%E6%98%AF%E5%BC%80%E5%8F%91%EF%BC%8C%E5%8D%B1%E9%99%A9%E7%9A%84%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%E7%9B%AE%E5%BD%95%E6%84%8F%E5%91%B3%E7%9D%80%E7%BD%91%E7%AB%99%E7%9A%84%E4%BB%BB%E4%BD%95%E8%A7%A3%E6%9E%90%E8%A7%84%E5%88%99%E9%83%BD%E4%BD%9C%E7%94%A8%E5%9C%A8%E7%94%A8%E6%88%B7%E4%B8%8A%E4%BC%A0%E7%9A%84%E6%96%87%E4%BB%B6%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>和网页放在同一个目录，引用起来最方便</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E6%9D%83%E9%99%90%E5%BC%80%E5%88%B0%E6%9C%80%E5%A4%A7%E6%8D%A2%E7%9C%81%E4%BA%8B%EF%BC%8C%E7%AD%89%E4%BA%8E%E8%AE%A9%E6%9C%AC%E6%9C%BA%E4%BB%BB%E4%BD%95%E8%B4%A6%E5%8F%B7%E9%83%BD%E8%83%BD%E5%BE%80%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E5%86%99%E6%96%87%E4%BB%B6%EF%BC%8C%E4%B8%80%E6%97%A6%E6%9F%90%E5%A4%84%E9%85%8D%E7%BD%AE%E5%85%81%E8%AE%B8%E6%89%A7%E8%A1%8C%E5%B0%B1%E6%98%AF%E7%8E%B0%E6%88%90%E5%90%8E%E9%97%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>上传目录设成 777，免得进程写不进去</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8D%E5%AD%97%E5%8F%AF%E9%A2%84%E6%B5%8B%E5%B0%B1%E5%8F%AF%E4%BB%A5%E6%9E%9A%E4%B8%BE%EF%BC%8C%E8%BF%98%E5%8F%AF%E8%83%BD%E5%B8%A6%E8%B7%AF%E5%BE%84%E5%92%8C%E6%8E%A7%E5%88%B6%E5%AD%97%E7%AC%A6%EF%BC%9BURL%20%E9%87%8C%E5%BA%94%E8%AF%A5%E5%87%BA%E7%8E%B0%E7%9A%84%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%94%9F%E6%88%90%E7%9A%84%20ID%20%E6%88%96%E5%93%88%E5%B8%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>把用户原来的文件名直接当 URL，好记</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>上传目录不可执行：权限位与解析器两道闸</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>perm.sh</span></div>
+    <pre class="code"><code>mkdir -p /srv/up/files
+chmod 750 /srv/up/files
+install -m 640 -o &quot;$(id -un)&quot; /dev/null /srv/up/files/20250611-421073f9.pdf
+
+stat -c '%A %a %U:%G %n' /srv/up/files /srv/up/files/20250611-421073f9.pdf
+echo &quot;可被「其他人」写入的目录数: $(find /srv/up/files -perm -o+w | wc -l)&quot;
+echo &quot;目录里的脚本文件: $(find /srv/up/files -type f \( -name '*.php' -o -name '*.phtml' -o -name '*.phar' \) | wc -l)&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>drwxr-x--- 750 root:root /srv/up/files
+-rw-r----- 640 root:root /srv/up/files/20250611-421073f9.pdf
+可被「其他人」写入的目录数: 0
+目录里的脚本文件: 0</code></div>
+  </div></div>
+  
+  <p class="prose">先把权限位说清。ls -l 看到的那串 drwxr-x---，第一位是类型（d 表示目录），后面三组三位分别是属主、属组、其他人的 rwx。目录上的 x 是“能进入、能穿过”（能不能 cd 进去、能不能访问里面的文件），r 是“能列出里面有什么”，w 是“能在里面增删文件”。这三者的含义和普通文件不一样，新手最容易在这里想错。</p>
+    <p class="prose">上传目录用 750、文件用 640，属主设成真正运行 web 进程的用户。别用 777：它等于把“往这里写文件”这项能力发给本机所有账号，包括某个被拿下的低权限服务。而“能写文件”往往是提权的第一步，配合一个可执行位置就是完整的后门。</p>
+    <p class="prose">比权限更致命的是解析器把上传目录里的文件当脚本执行。nginx 的 location 匹配、Apache 的 AddHandler、IIS 的处理程序映射，任何一处把 .php 交给后端解释器，你上传目录里的文件就活了。正确做法是给上传目录单独一个 location，并让它不参与正则 location 的匹配（nginx 里用 ^~ 前缀），正则 location 里那句 fastcgi_pass 就不会作用到它。</p>
+    <p class="prose">更彻底的是静态分离：上传目录挂到单独域名或对象存储上，主站根本没有解析它的配置。这时候“目录里放了个脚本”最多是一段被当成文本下载的字节，第二个条件（被解析执行）从架构上就不成立。</p>
+    <p class="prose">配置层的防线需要巡检来守。两条命令足够入门：find -perm -o+w 找“其他人可写”的目录（正常应恒为 0），以及定期扫上传目录里出现的脚本扩展名文件（正常也应为 0）。加上一条针对软链接的 find -type l，防止有人往你根目录里放一个指向根外的链接。</p>
+    <p class="prose">还有一个容易忘的角落：临时目录。上传过程中的临时文件同样在磁盘上，PHP 的 upload_tmp_dir、各种框架的 tmp/ 都不该落在 web 根内，也不该宽松到别人能写。临时区是“还没校验完”的地方，它比正式存储区更需要夹紧。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>目录上 x 是能进入、r 是能列举、w 是能增删文件，和普通文件不同</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>上传目录 750、文件 640，属主是 web 进程用户，不用 777</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>真正决定执行与否的是解析器配置，不只是扩展名</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>上传目录单独 location，用 ^~ 让它不再进走 PHP 的正则 location</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>巡检 -perm -o+w 应为 0，并扫描目录里的脚本扩展名与软链接</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="drwxr-x---" data-explain="750%20%E5%B1%95%E5%BC%80%E6%88%90%20rwx%20r-x%20---%EF%BC%8C%E5%89%8D%E9%9D%A2%E5%8A%A0%20d%E3%80%82%E7%9B%AE%E5%BD%95%E4%B8%8A%E7%9A%84%20x%20%E8%A1%A8%E7%A4%BA%E8%83%BD%E8%BF%9B%E5%85%A5%E3%80%81%E8%83%BD%E7%A9%BF%E8%BF%87%EF%BC%9Br%20%E8%A1%A8%E7%A4%BA%E8%83%BD%E5%88%97%E5%87%BA%E9%87%8C%E9%9D%A2%E6%9C%89%E4%BB%80%E4%B9%88%EF%BC%9Bw%20%E8%A1%A8%E7%A4%BA%E8%83%BD%E5%9C%A8%E9%87%8C%E9%9D%A2%E5%A2%9E%E5%88%A0%E6%96%87%E4%BB%B6%E3%80%82%E6%89%80%E4%BB%A5%20750%20%E6%84%8F%E5%91%B3%E7%9D%80%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%E5%8F%AF%E8%BF%9B%E5%85%A5%EF%BC%8C%E5%90%8C%E7%BB%84%E7%9A%84%E4%BA%BA%E8%83%BD%E7%9C%8B%E8%83%BD%E8%BF%9B%E4%BD%86%E4%B8%8D%E8%83%BD%E5%88%A0%E6%94%B9%EF%BC%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E5%AE%8C%E5%85%A8%E8%BF%9B%E4%B8%8D%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">目录权限设成 750，stat 打印的权限串是什么？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/b11p/files
+chmod 750 /tmp/b11p/files
+stat -c '%A' /tmp/b11p/files</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一位是类型（d 表示目录），后面三组三位分别是属主、属组、其他人的 rwx；7 展开成 rwx，5 是 r-x，0 是 ---。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%8A%E4%BC%A0%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%98%AF%E9%85%8D%E7%BD%AE%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BB%A3%E7%A0%81%E9%97%AE%E9%A2%98%E3%80%82%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E7%9B%B4%E6%8E%A5%EF%BC%9A%E5%BE%80%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E6%94%BE%E4%B8%80%E4%B8%AA%20hello.php%EF%BC%8C%E8%AF%B7%E6%B1%82%E5%AE%83%E5%BA%94%E8%AF%A5%E8%BF%94%E5%9B%9E%20404%20%E6%88%96%E8%80%85%E6%BA%90%E7%A0%81%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%89%A7%E8%A1%8C%E7%BB%93%E6%9E%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务器上怎么让上传目录里的文件不能被执行？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%5E~%20%E7%9A%84%E8%AF%AD%E4%B9%89%E5%B0%B1%E6%98%AF%E2%80%9C%E5%91%BD%E4%B8%AD%E8%BF%99%E4%B8%AA%E5%89%8D%E7%BC%80%E5%90%8E%E4%B8%8D%E5%86%8D%E7%9C%8B%E6%AD%A3%E5%88%99%20location%E2%80%9D%EF%BC%8C%E8%80%8C%E6%AD%A3%E5%88%99%20location%20%E9%87%8C%E9%80%9A%E5%B8%B8%E5%86%99%E7%9D%80%E6%8A%8A%20.php%20%E8%BD%AC%E7%BB%99%20PHP-FPM%EF%BC%9B%E6%8A%8A%E5%AE%83%E6%8E%92%E9%99%A4%E6%8E%89%EF%BC%8C%E7%9B%AE%E5%BD%95%E9%87%8C%E6%94%BE%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%A7%A3%E6%9E%90%E3%80%82">
+        <span class="k">A</span>
+        <span>给上传目录单独一个 location 只做静态返回，用 ^~ 前缀让它不再匹配走 PHP 的正则 location</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A7%A3%E6%9E%90%E8%A7%84%E5%88%99%E7%94%B1%E6%9C%8D%E5%8A%A1%E5%99%A8%E9%85%8D%E7%BD%AE%E5%86%B3%E5%AE%9A%EF%BC%8C%E5%A4%9A%E6%89%A9%E5%B1%95%E5%90%8D%E3%80%81%E5%A4%A7%E5%B0%8F%E5%86%99%E3%80%81phtml%E3%80%81phar%20%E9%83%BD%E8%83%BD%E7%BB%95%E8%BF%87%E5%8F%AA%E7%9C%8B%E6%89%A9%E5%B1%95%E5%90%8D%E7%9A%84%E8%AE%BE%E6%83%B3%EF%BC%9B%E5%AE%89%E5%85%A8%E4%B8%8D%E8%83%BD%E5%BB%BA%E7%AB%8B%E5%9C%A8%E7%8C%9C%E8%A7%A3%E6%9E%90%E5%99%A8%E8%A1%8C%E4%B8%BA%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>上传时统一把扩展名改成 .jpg，就不用管服务器配置了</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%9A%E8%BF%9E%E5%B8%A6%E4%B8%BB%E7%AB%99%E5%8A%9F%E8%83%BD%E4%B8%80%E8%B5%B7%E5%9D%8F%E6%8E%89%EF%BC%9B%E6%88%91%E4%BB%AC%E8%A6%81%E9%99%90%E5%88%B6%E7%9A%84%E6%98%AF%E6%9F%90%E4%B8%AA%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%8F%82%E4%B8%8E%E8%A7%A3%E6%9E%90%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%AE%A9%E6%95%B4%E4%B8%AA%E7%AB%99%E7%82%B9%E4%B8%8D%E8%83%BD%E8%B7%91%E8%84%9A%E6%9C%AC%E3%80%82">
+        <span class="k">C</span>
+        <span>把 PHP 从服务器上卸掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8F%90%E7%A4%BA%E4%B8%8D%E6%98%AF%E6%8E%A7%E5%88%B6%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8D%E4%BC%9A%E7%9C%8B%E4%BD%A0%E7%9A%84%E6%8F%90%E7%A4%BA%EF%BC%9B%E8%BF%99%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%AE%89%E5%85%A8%E5%AF%84%E6%89%98%E5%9C%A8%E5%AF%B9%E6%96%B9%E9%85%8D%E5%90%88%E4%B8%8A%E3%80%82">
+        <span class="k">D</span>
+        <span>在页面上提示用户不要上传脚本文件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22750%22%5D" data-explain="750%20%E5%AF%B9%E5%BA%94%20rwx%20r-x%20---%E3%80%82%E4%B8%8A%E4%BC%A0%E7%9B%AE%E5%BD%95%E7%9A%84%E5%B1%9E%E4%B8%BB%E8%AE%BE%E6%88%90%20web%20%E8%BF%9B%E7%A8%8B%E7%9A%84%E8%BF%90%E8%A1%8C%E7%94%A8%E6%88%B7%EF%BC%88%E6%AF%94%E5%A6%82%20www-data%EF%BC%89%EF%BC%8C%E8%BF%9B%E7%A8%8B%E6%89%8D%E8%83%BD%E5%BE%80%E9%87%8C%E5%86%99%EF%BC%9B%E5%B1%9E%E7%BB%84%E7%95%99%E7%BB%99%E8%BF%90%E7%BB%B4%E6%9F%A5%E7%9C%8B%EF%BC%9B%E5%85%B6%E4%BB%96%E4%BA%BA%E4%B8%80%E5%BE%8B%E4%B8%8D%E7%BB%99%E3%80%82%E6%96%87%E4%BB%B6%E7%94%A8%20640%20%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E6%80%9D%E8%B7%AF%EF%BC%9A%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%E3%80%81%E5%B1%9E%E7%BB%84%E5%8F%AF%E8%AF%BB%E3%80%81%E5%85%B6%E4%BB%96%E4%BA%BA%E4%B8%8D%E5%8F%AF%E8%A7%81%E3%80%82%E7%94%A8%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E8%80%8C%E4%B8%8D%E6%98%AF%20755%E3%80%81777%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E2%80%9C%E6%9F%90%E5%A4%A9%E9%85%8D%E7%BD%AE%E5%86%99%E9%94%99%E2%80%9D%E8%BF%99%E4%BB%B6%E4%BA%8B%E7%95%99%E4%B8%80%E5%B1%82%E7%BC%93%E5%86%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 chmod 的参数：属主可读写可进入，属组可读可进入，其他人一概不给。</div>
+  <pre class="ex-code"><code>mkdir -p /srv/up/files
+chmod ____ /srv/up/files
+stat -c '%a' /srv/up/files</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三组三位数字：属主 7，属组 5，其他人 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%94%B9%E4%BA%86%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82%E4%BD%8D%E7%BD%AE%E4%BB%8E%20%2Fvar%2Fwww%2Fhtml%20%E6%8C%AA%E5%88%B0%20%2Fsrv%2Fup%E2%80%94%E2%80%94%E8%BF%99%E4%B8%AA%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%9C%A8%E4%BB%BB%E4%BD%95%E9%9D%99%E6%80%81%E7%AB%99%E7%82%B9%E6%A0%B9%E4%B8%8B%EF%BC%8C%E6%B2%A1%E6%9C%89%20URL%20%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE%EF%BC%9B%E6%9D%83%E9%99%90%E4%BB%8E%20777%20%E6%94%B6%E5%88%B0%20750%EF%BC%8C%E6%96%87%E4%BB%B6%E7%BB%9F%E4%B8%80%20640%E3%80%82777%20%E7%9A%84%E5%8D%B1%E9%99%A9%E5%9C%A8%E4%BA%8E%E6%8A%8A%E5%86%99%E6%9D%83%E9%99%90%E5%8F%91%E7%BB%99%E6%9C%AC%E6%9C%BA%E6%89%80%E6%9C%89%E8%B4%A6%E5%8F%B7%EF%BC%8C%E8%80%8C%E5%86%99%E6%96%87%E4%BB%B6%E5%BE%80%E5%BE%80%E6%98%AF%E6%8F%90%E6%9D%83%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%E3%80%82chown%20%E9%82%A3%E8%A1%8C%E4%B9%9F%E8%A6%81%E6%B3%A8%E6%84%8F%EF%BC%9A%E5%B1%9E%E4%B8%BB%E5%BF%85%E9%A1%BB%E6%98%AF%E7%9C%9F%E6%AD%A3%E8%BF%90%E8%A1%8C%20web%20%E8%BF%9B%E7%A8%8B%E7%9A%84%E7%94%A8%E6%88%B7%EF%BC%8C%E5%90%A6%E5%88%99%E8%BF%9B%E7%A8%8B%E5%86%99%E4%B8%8D%E8%BF%9B%E5%8E%BB%EF%BC%8C%E4%BA%BA%E5%8F%88%E4%BC%9A%E5%BF%8D%E4%B8%8D%E4%BD%8F%E6%94%B9%E5%9B%9E%20777%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这两行把上传目录放在 web 根里还给了 777。改成最小权限并挪出去。</div>
+  <pre class="ex-code"><code>mkdir -p /var/www/html/uploads
+chmod 777 /var/www/html/uploads
+echo &quot;上传目录就绪&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>mkdir -p /srv/up/files
+chown www-data:www-data /srv/up/files
+chmod 750 /srv/up/files
+find /srv/up/files -type f -exec chmod 640 {} +
+echo &quot;上传目录就绪: $(stat -c '%A %U:%G' /srv/up/files)&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E8%BE%93%E5%87%BA%201%EF%BC%8C%E5%8F%AA%E6%9C%89%20a%20%E6%98%AF%20777%E3%80%82%E6%B3%A8%E6%84%8F%20-perm%20%E5%89%8D%E9%9D%A2%E9%82%A3%E4%B8%AA%E5%87%8F%E5%8F%B7%EF%BC%9A%E5%B8%A6%E5%87%8F%E5%8F%B7%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%80%E4%BD%8D%E5%BF%85%E9%A1%BB%E6%9C%89%E2%80%9D%EF%BC%8C%E4%B8%8D%E5%B8%A6%E5%87%8F%E5%8F%B7%E6%98%AF%E2%80%9C%E6%9D%83%E9%99%90%E4%BD%8D%E6%81%B0%E5%A5%BD%E7%AD%89%E4%BA%8E%E2%80%9D%EF%BC%8C%E5%90%8E%E8%80%85%E5%87%A0%E4%B9%8E%E6%B0%B8%E8%BF%9C%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%E7%9C%9F%E5%AE%9E%E6%96%87%E4%BB%B6%E3%80%82%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E5%B7%A1%E6%A3%80%E8%84%9A%E6%9C%AC%EF%BC%8C%E6%AD%A3%E5%B8%B8%E5%BA%94%E6%81%92%E4%B8%BA%200%EF%BC%9B%E4%B8%80%E6%97%A6%E6%9C%89%E8%BE%93%E5%87%BA%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E6%9F%90%E4%B8%AA%E7%9B%AE%E5%BD%95%E8%A2%AB%E6%94%B9%E5%AE%BD%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段巡检打印几个？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/b11q/a /tmp/b11q/b
+chmod 777 /tmp/b11q/a
+chmod 755 /tmp/b11q/b
+find /tmp/b11q -maxdepth 1 -type d -perm -o+w | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-perm -o+w 要求“其他人可写”这一位存在：777 满足，755 不满足，父目录 /tmp/b11q 默认是 755。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%9A%E5%B1%82%E9%98%B2%E7%BA%BF%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E2%80%9C%E6%AF%8F%E5%B1%82%E9%83%BD%E5%8F%AF%E8%83%BD%E5%87%BA%E9%94%99%EF%BC%8C%E4%BD%86%E4%B8%8D%E4%BC%9A%E5%90%8C%E6%97%B6%E9%94%99%E2%80%9D%E3%80%82%E4%B8%8A%E4%BC%A0%E7%9B%AE%E5%BD%95%E4%B8%8D%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%98%AF%E9%85%8D%E7%BD%AE%E5%B1%82%EF%BC%8C750%20%2F%20640%20%E6%98%AF%E6%9D%83%E9%99%90%E5%B1%82%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%94%B9%E5%90%8D%E6%98%AF%E4%BB%A3%E7%A0%81%E5%B1%82%EF%BC%9B%E4%B8%89%E5%B1%82%E9%87%8C%E4%BB%BB%E6%84%8F%E4%B8%80%E5%B1%82%E5%85%9C%E4%BD%8F%EF%BC%8C%E6%94%BB%E5%87%BB%E9%93%BE%E5%B0%B1%E6%96%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">程序只要 777 就能跑通，为什么还要费劲调成 750 / 640？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%9D%83%E9%99%90%E7%AE%A1%E7%9A%84%E6%98%AF%E2%80%9C%E8%B0%81%E8%83%BD%E5%86%99%E2%80%9D%EF%BC%8C%E8%A7%A3%E6%9E%90%E9%85%8D%E7%BD%AE%E7%AE%A1%E7%9A%84%E6%98%AF%E2%80%9C%E5%86%99%E4%BA%86%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%89%A7%E8%A1%8C%E2%80%9D%EF%BC%9B%E4%B8%A4%E6%9D%A1%E9%98%B2%E7%BA%BF%E4%BA%92%E7%9B%B8%E7%8B%AC%E7%AB%8B%EF%BC%8C%E6%94%B6%E7%AA%84%E5%86%99%E6%9D%83%E9%99%90%E8%83%BD%E8%AE%A9%E7%AC%AC%E4%BA%8C%E6%9D%A1%E9%98%B2%E7%BA%BF%E5%9C%A8%E5%87%BA%E4%BA%8B%E6%97%B6%E4%B8%8D%E8%87%B3%E4%BA%8E%E5%AE%8C%E5%85%A8%E5%A4%B1%E5%AE%88%E3%80%82">
+        <span class="k">A</span>
+        <span>777 让本机任何账号都能往上传目录写文件，某个配置失误让目录可执行时就是现成后门</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E9%99%90%E4%BD%8D%E4%B8%8D%E5%8F%82%E4%B8%8E%E6%96%87%E4%BB%B6%E8%AF%BB%E5%86%99%E7%9A%84%E6%80%A7%E8%83%BD%E5%88%A4%E6%96%AD%EF%BC%8C%E8%BF%99%E4%B8%AA%E8%AF%B4%E6%B3%95%E6%B2%A1%E6%9C%89%E4%BE%9D%E6%8D%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>777 会让磁盘读写变慢</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9D%83%E9%99%90%E5%92%8C%E6%96%87%E4%BB%B6%E5%90%8D%E7%BC%96%E7%A0%81%E6%B2%A1%E5%85%B3%E7%B3%BB%EF%BC%9B%E4%B9%B1%E7%A0%81%E6%9D%A5%E8%87%AA%E7%BC%96%E7%A0%81%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%9D%83%E9%99%90%E4%BD%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>777 会破坏文件名的编码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%98%B2%E7%81%AB%E5%A2%99%E7%AE%A1%E7%BD%91%E7%BB%9C%E5%8F%AF%E8%BE%BE%E6%80%A7%EF%BC%8C%E6%9D%83%E9%99%90%E7%AE%A1%E6%9C%AC%E6%9C%BA%E8%B4%A6%E5%8F%B7%E8%83%BD%E5%8A%9B%EF%BC%9B%E8%A2%AB%E6%8B%BF%E4%B8%8B%E7%9A%84%E4%BD%8E%E6%9D%83%E9%99%90%E8%BF%9B%E7%A8%8B%E3%80%81%E8%AF%AF%E9%85%8D%E7%9A%84%E5%AE%9A%E6%97%B6%E4%BB%BB%E5%8A%A1%E9%83%BD%E7%BB%95%E5%BE%97%E8%BF%87%E9%98%B2%E7%81%AB%E5%A2%99%E3%80%82">
+        <span class="k">D</span>
+        <span>权限设置跟安全无关，只看防火墙就行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>路径穿越防御：先规范化，再比前缀</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>traversal.sh</span></div>
+    <pre class="code"><code>in='..%2f..%2fetc%2fpasswd'
+dec=$(printf '%s' &quot;$in&quot; | sed 's/%2e/./gI; s/%2f/\//gI')
+printf '解码后: %s\n' &quot;$dec&quot;
+
+ROOT=/srv/up/files
+for t in &quot;$ROOT/20250611-421073f9.pdf&quot; \
+         &quot;$ROOT/../../etc/passwd&quot; \
+         &quot;$ROOT/../files2/secret.txt&quot;; do
+  real=$(realpath -m -- &quot;$t&quot;)
+  case &quot;$real&quot; in
+    &quot;$ROOT&quot;/*) printf '在根内: %s\n' &quot;$real&quot; ;;
+    *)         printf '越界拒绝: %s\n' &quot;$real&quot; ;;
+  esac
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>解码后: ../../etc/passwd
+在根内: /srv/up/files/20250611-421073f9.pdf
+越界拒绝: /srv/etc/passwd
+越界拒绝: /srv/up/files2/secret.txt</code></div>
+  </div></div>
+  
+  <p class="prose">路径穿越的形态比想象的多：../ 和 ..\（Windows 两种分隔符都认）、绝对路径 /etc/passwd、URL 编码 %2e%2e%2f、双写 ....//（删掉一个 ../ 后剩下的还能拼回去）、二次编码 %252e、以及符号链接——根目录里放一个指向外面的软链，所有字符串检查都会放行。</p>
+    <p class="prose">所以黑名单在原理上就行不通：变形是无穷的，而过滤器只能列出已知的那些。更糟的是“删字符串”这类做法会自己制造新问题：....// 删除一次 ../ 之后剩下 ../，攻击者不需要多聪明，只需要知道你删了一次。</p>
+    <p class="prose">正确思路是把“用户输入”和“路径”解耦。首选方案是根本不接受路径片段——接口只接受一个 ID，服务端按 ID 查表拿到真实路径，查不到就 404。路径穿越需要“输入即路径”这个前提，前提不成立就无从下手。</p>
+    <p class="prose">如果业务确实要接受路径（比如静态资源代理），那就做三步：拼到根目录之下、用 realpath 规范化（消掉 . 和 ..、顺带解析软链接）、再判断结果是否以“根目录 + 斜杠”开头。realpath -m 里的 -m 表示路径的每一段不必真实存在，这样测试样例也能跑。</p>
+    <p class="prose">那个斜杠是关键。只写 &quot;$ROOT&quot;* 的话，/srv/up/files2/x 这种“同前缀的兄弟目录”也会被判为在根内——字符串比较只看前缀，不看目录边界。加上斜杠之后，匹配的语义才和“是不是这个目录里的东西”对齐。</p>
+    <p class="prose">最后补充两件容易被忽略的：一是根目录里不要允许创建软链接，巡检时用 find -type l 定期看；二是绝对路径要单独处理——`open(用户输入)` 直接把绝对路径交给内核，任何“先拼根目录”的想法都不会生效，因为根本没有拼。规则写成一句：任何走到文件系统调用的字符串，都必须先经过规范化加前缀校验。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>穿越的形态包括 ../、绝对路径、编码变形、双写和软链接</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>黑名单追不上变形，删字符串还会被 ....// 这类写法反制</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>首选方案：接口只接受 ID，路径由服务端查表得到</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>必须接受路径时：拼到根下 → realpath 规范化 → 前缀校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>前缀必须带斜杠，并定期巡检根内软链接</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="..%2F..%2Fetc%2Fpasswd" data-explain="%E4%B8%80%E6%AC%A1%E8%A7%A3%E7%A0%81%E5%B0%B1%E8%BF%98%E5%8E%9F%E6%88%90%20..%2F..%2Fetc%2Fpasswd%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%A8%E6%8B%BC%E8%B7%AF%E5%BE%84%E4%B9%8B%E5%89%8D%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%BC%9A%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%E3%80%82%E7%9C%9F%E5%AE%9E%E6%94%BB%E5%87%BB%E8%BF%98%E4%BC%9A%E7%94%A8%E4%BA%8C%E6%AC%A1%E7%BC%96%E7%A0%81%20%25252e%EF%BC%88%E8%A7%A3%E4%B8%80%E6%AC%A1%E5%8F%98%E6%88%90%20%252e%EF%BC%8C%E5%86%8D%E8%A7%A3%E4%B8%80%E6%AC%A1%E6%89%8D%E6%98%AF%E7%82%B9%EF%BC%89%E5%92%8C%E7%95%B8%E5%BD%A2%E7%BC%96%E7%A0%81%E6%9D%A5%E7%BB%95%E8%BF%87%E2%80%9C%E5%8F%AA%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%E2%80%9D%E7%9A%84%E6%A3%80%E6%9F%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E4%B8%8D%E6%98%AF%E6%95%B0%E8%A7%A3%E7%A0%81%E6%AC%A1%E6%95%B0%EF%BC%8C%E8%80%8C%E6%98%AF%E8%A7%A3%E7%A0%81%E5%90%8E%E5%81%9A%E8%A7%84%E8%8C%83%E5%8C%96%E6%A0%A1%E9%AA%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令输出什么？</div>
+  <pre class="ex-code"><code>in='%2e%2e%2f%2e%2e%2fetc%2fpasswd'
+printf '%s\n' &quot;$in&quot; | sed 's/%2e/./gI; s/%2f/\//gI' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>%2e 是点 . 的 URL 编码，%2f 是斜杠 / 的；gI 里的 I 表示忽略大小写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%85%B3%E9%94%AE%E5%8C%BA%E5%88%AB%EF%BC%9A%E8%BF%87%E6%BB%A4%E6%98%AF%E2%80%9C%E7%8C%9C%E6%94%BB%E5%87%BB%E8%80%85%E4%BC%9A%E5%86%99%E4%BB%80%E4%B9%88%E2%80%9D%EF%BC%8C%E8%A7%84%E8%8C%83%E5%8C%96%E6%98%AF%E2%80%9C%E7%AE%97%E5%87%BA%E8%BF%99%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%88%B0%E5%BA%95%E6%8C%87%E5%90%91%E5%93%AA%E4%B8%AA%E6%96%87%E4%BB%B6%E2%80%9D%E3%80%82%E5%89%8D%E8%80%85%E6%98%AF%E9%BB%91%E5%90%8D%E5%8D%95%EF%BC%8C%E5%B7%A5%E4%BD%9C%E9%87%8F%E9%9A%8F%E6%94%BB%E5%87%BB%E6%89%8B%E6%B3%95%E5%A2%9E%E9%95%BF%EF%BC%9B%E5%90%8E%E8%80%85%E5%8F%AA%E9%9C%80%E8%A6%81%E5%88%A4%E6%96%AD%E4%B8%80%E4%B8%AA%E7%BB%93%E8%AE%BA%EF%BC%9A%E6%9C%80%E7%BB%88%E8%B7%AF%E5%BE%84%E5%9C%A8%E4%B8%8D%E5%9C%A8%E6%A0%B9%E7%9B%AE%E5%BD%95%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么“把 ../ 删掉”这种黑名单防御不可靠？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%BF%87%E6%BB%A4%E6%98%AF%E5%9C%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%B1%82%E9%9D%A2%E5%81%9A%E5%87%8F%E6%B3%95%EF%BC%8C%E8%B7%AF%E5%BE%84%E6%98%AF%E5%9C%A8%E8%A7%A3%E6%9E%90%E5%B1%82%E9%9D%A2%E5%81%9A%E8%AF%AD%E4%B9%89%E6%B6%88%E8%A7%A3%EF%BC%9B%E4%B8%A4%E8%80%85%E8%A7%84%E5%88%99%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E6%89%BE%E5%88%B0%E4%B8%80%E5%A4%84%E4%B8%8D%E4%B8%80%E8%87%B4%E5%B0%B1%E8%83%BD%E9%80%9A%E8%BF%87%E3%80%82">
+        <span class="k">A</span>
+        <span>变形写法无限多（%2e%2e、..%5c、....//、双写后再拼回 ../），而且删一次不会重新扫描，总能凑出来</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%87%A0%E6%AC%A1%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%9B%BF%E6%8D%A2%E7%9A%84%E5%BC%80%E9%94%80%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E5%9C%A8%E6%80%A7%E8%83%BD%E8%80%8C%E5%9C%A8%E8%A6%86%E7%9B%96%E4%B8%8D%E5%85%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>因为黑名单会让服务器变慢</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%8D%E4%BA%86%EF%BC%9AWindows%20%E5%90%8C%E6%97%B6%E8%AE%A4%20%2F%20%E5%92%8C%20%5C%EF%BC%8C%E5%8F%AF%E7%94%A8%E5%86%99%E6%B3%95%E6%9B%B4%E5%A4%9A%EF%BC%9BLinux%20%E4%B8%8A%20..%2F%20%E4%B8%80%E6%A0%B7%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 ../ 只在 Windows 上有效</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%98%93%E5%86%99%E4%B8%8D%E6%98%AF%E9%97%AE%E9%A2%98%EF%BC%9B%E9%97%AE%E9%A2%98%E6%98%AF%E5%AE%83%E5%BF%85%E9%A1%BB%E7%A9%B7%E4%B8%BE%E6%89%80%E6%9C%89%E5%8F%98%E5%BD%A2%EF%BC%8C%E8%80%8C%E5%8F%98%E5%BD%A2%E6%98%AF%E6%97%A0%E7%A9%B7%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>因为黑名单最容易写，所以大家都不写</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2F*%22%5D" data-explain="realpath%20%E6%8A%8A%20%24ROOT%2F..%2F..%2Fetc%2Fpasswd%20%E8%A7%84%E8%8C%83%E5%8C%96%E6%88%90%20%2Fsrv%2Fetc%2Fpasswd%EF%BC%8C%E4%B8%8D%E4%BB%A5%20%2Fsrv%2Fup%2Ffiles%2F%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E8%B5%B0%E6%8B%92%E7%BB%9D%E5%88%86%E6%94%AF%E3%80%82%E9%82%A3%E4%B8%AA%E6%96%9C%E6%9D%A0%E6%98%AF%E5%85%B3%E9%94%AE%EF%BC%9A%E5%8F%AA%E5%86%99%20%22%24ROOT%22*%20%E6%97%B6%EF%BC%8C%2Fsrv%2Fup%2Ffiles2%2Fx%20%E8%BF%99%E7%A7%8D%E5%90%8C%E5%89%8D%E7%BC%80%E7%9A%84%E5%85%84%E5%BC%9F%E7%9B%AE%E5%BD%95%E4%B9%9F%E4%BC%9A%E8%A2%AB%E5%88%A4%E4%B8%BA%E5%9C%A8%E6%A0%B9%E5%86%85%E2%80%94%E2%80%94%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%AF%94%E8%BE%83%E5%8F%AA%E7%9C%8B%E5%89%8D%E7%BC%80%EF%BC%8C%E4%B8%8D%E7%9C%8B%E7%9B%AE%E5%BD%95%E8%BE%B9%E7%95%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 case 的模式，让这条越界路径被拒绝（空白处要填斜杠加星号）。</div>
+  <pre class="ex-code"><code>ROOT=/srv/up/files
+real=$(realpath -m -- &quot;$ROOT/../../etc/passwd&quot;)
+case &quot;$real&quot; in
+  &quot;$ROOT&quot;____) echo &quot;在根内&quot; ;;
+  *) echo &quot;越界拒绝: $real&quot; ;;
+esac</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>模式是“根目录 + 一个斜杠 + 任意内容”，斜杠不能省。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E7%89%88%E8%BE%93%E5%87%BA%E2%80%9C%E6%B8%85%E7%90%86%E5%90%8E%3A%20..%2Fetc%2Fpasswd%E2%80%9D%E2%80%94%E2%80%94%E5%88%A0%E6%8E%89%E4%B8%80%E4%B8%AA%20..%2F%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E5%AD%97%E7%AC%A6%E5%8F%88%E6%8B%BC%E6%88%90%E4%BA%86%E4%B8%80%E4%B8%AA%20..%2F%EF%BC%8C%E8%BF%99%E6%AC%A1%E5%8F%AA%E6%98%AF%E6%81%B0%E5%A5%BD%E6%B2%A1%E5%91%BD%E4%B8%AD%E6%96%87%E4%BB%B6%E6%89%80%E4%BB%A5%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%B2%A1%E4%BA%8B%E3%80%82%E6%94%B9%E6%B3%95%E5%88%86%E4%B8%89%E6%AD%A5%EF%BC%9A%E5%85%88%E8%A7%A3%E7%A0%81%EF%BC%88%E5%90%A6%E5%88%99%20%252e%252e%252f%20%E7%9B%B4%E6%8E%A5%E7%BB%95%E8%BF%87%EF%BC%89%EF%BC%8C%E5%86%8D%E6%8B%BC%E5%88%B0%E6%A0%B9%E7%9B%AE%E5%BD%95%E5%90%8E%E5%81%9A%20realpath%20%E8%A7%84%E8%8C%83%E5%8C%96%EF%BC%8C%E6%9C%80%E5%90%8E%E7%94%A8%E5%B8%A6%E6%96%9C%E6%9D%A0%E7%9A%84%E5%89%8D%E7%BC%80%E5%88%A4%E6%96%AD%E7%BB%93%E8%AE%BA%E3%80%82%E5%88%A4%E6%96%AD%E7%9A%84%E5%AF%B9%E8%B1%A1%E6%98%AF%E2%80%9C%E6%9C%80%E7%BB%88%E6%8C%87%E5%90%91%E5%93%AA%E4%B8%AA%E6%96%87%E4%BB%B6%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8F%AF%E7%96%91%E7%89%87%E6%AE%B5%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段下载代码用一个 sed 删除 ../ 就算防住了。改好它。</div>
+  <pre class="ex-code"><code>ROOT=./files
+req='....//etc/passwd'
+name=$(printf '%s' &quot;$req&quot; | sed 's#\.\./##g')
+echo &quot;清理后: $name&quot;
+[ -e &quot;$ROOT/$name&quot; ] &amp;&amp; cat &quot;$ROOT/$name&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>ROOT=./files
+req='..%2f..%2fetc%2fpasswd'
+
+dec=$(printf '%s' &quot;$req&quot; | sed 's/%2e/./gI; s/%2f/\//gI')
+target=$(realpath -m -- &quot;$ROOT/$dec&quot;)
+case &quot;$target&quot; in
+  &quot;$ROOT&quot;/*) cat -- &quot;$target&quot; ;;
+  *) echo &quot;越界拒绝: $target&quot; &gt;&amp;2; exit 1 ;;
+esac</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="in%202%20out%202" data-explain="a.pdf%20%E5%92%8C%20d.pdf%20%E7%95%99%E5%9C%A8%20%2Fsrv%2Fup%2Ffiles%20%E9%87%8C%EF%BC%8Cb.pdf%20%E8%B7%B3%E5%88%B0%20%2Fsrv%2Fup%2Fb.pdf%EF%BC%8Cc.pdf%20%E7%BB%8F%20x%2F..%2F..%20%E8%B7%B3%E5%88%B0%20%2Fsrv%2Fup%2Fc.pdf%EF%BC%8C%E6%89%80%E4%BB%A5%20in%202%20out%202%E3%80%82%E8%BF%99%E7%B1%BB%E8%AE%A1%E6%95%B0%E5%BE%88%E9%80%82%E5%90%88%E5%81%9A%E6%88%90%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%EF%BC%9A%E6%8B%BF%E4%B8%80%E7%BB%84%E5%B7%B2%E7%9F%A5%E7%AD%94%E6%A1%88%E7%9A%84%E8%B7%AF%E5%BE%84%E8%B7%91%E4%B8%80%E9%81%8D%EF%BC%8C%E6%95%B0%E5%AD%97%E5%AF%B9%E4%B8%8A%E6%89%8D%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%80%E7%89%88%E6%A0%A1%E9%AA%8C%E9%80%BB%E8%BE%91%E6%B2%A1%E8%A2%AB%E6%94%B9%E5%9D%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段循环最后打印什么？</div>
+  <pre class="ex-code"><code>ROOT=/srv/up/files
+in=0; out=0
+for p in &quot;$ROOT/a.pdf&quot; &quot;$ROOT/../b.pdf&quot; &quot;$ROOT/x/../../c.pdf&quot; &quot;$ROOT/d.pdf&quot;; do
+  real=$(realpath -m -- &quot;$p&quot;)
+  case &quot;$real&quot; in &quot;$ROOT&quot;/*) in=$((in+1));; *) out=$((out+1));; esac
+done
+echo &quot;in $in out $out&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个路径里两个规范化后还在 files 下，两个跳到了 /srv/up。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B7%AF%E5%BE%84%E7%A9%BF%E8%B6%8A%E7%9A%84%E6%A0%B9%E5%9B%A0%E6%98%AF%E6%8A%8A%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E5%BD%93%E8%B7%AF%E5%BE%84%E7%94%A8%E3%80%82%E6%9C%80%E5%BD%BB%E5%BA%95%E7%9A%84%E4%BF%AE%E6%B3%95%E6%98%AF%E8%AE%A9%E8%BF%99%E4%B8%AA%E5%89%8D%E6%8F%90%E4%B8%8D%E6%88%90%E7%AB%8B%EF%BC%9A%E6%8E%A5%E5%8F%A3%E5%8F%AA%E6%8E%A5%E5%8F%97%20ID%EF%BC%8C%E8%B7%AF%E5%BE%84%E5%8F%AA%E4%BB%8E%E5%8F%AF%E4%BF%A1%E6%9D%A5%E6%BA%90%E5%8F%96%E3%80%82%E5%BF%85%E9%A1%BB%E6%8E%A5%E5%8F%97%E8%B7%AF%E5%BE%84%E6%97%B6%EF%BC%8C%E5%88%99%20realpath%20%E5%8A%A0%E5%B8%A6%E6%96%9C%E6%9D%A0%E7%9A%84%E5%89%8D%E7%BC%80%E6%A0%A1%E9%AA%8C%E5%8A%A0%E6%8B%92%E7%BB%9D%E8%BD%AF%E9%93%BE%E6%8E%A5%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%B8%80%E8%B5%B7%E5%81%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个让用户下载自己文件的接口，怎么设计最不容易被穿越？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%94%A8%E6%88%B7%E7%9A%84%E8%BE%93%E5%85%A5%E4%B8%8D%E5%8F%82%E4%B8%8E%E4%BB%BB%E4%BD%95%E8%B7%AF%E5%BE%84%E6%8B%BC%E6%8E%A5%EF%BC%8C%E5%8F%AA%E7%94%A8%E6%9D%A5%E6%9F%A5%E4%B8%80%E8%A1%8C%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%9F%A5%E4%B8%8D%E5%88%B0%E5%B0%B1%20404%E3%80%82%E7%A9%BF%E8%B6%8A%E9%9C%80%E8%A6%81%E2%80%9C%E8%BE%93%E5%85%A5%E5%8D%B3%E8%B7%AF%E5%BE%84%E2%80%9D%E8%BF%99%E4%B8%AA%E5%89%8D%E6%8F%90%EF%BC%8C%E5%89%8D%E6%8F%90%E4%B8%8D%E6%88%90%E7%AB%8B%E5%B0%B1%E6%97%A0%E4%BB%8E%E4%B8%8B%E6%89%8B%E3%80%82">
+        <span class="k">A</span>
+        <span>URL 里只放数据库里的文件 ID，服务端按 ID 查表拿到真实路径</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%8A%8A%E5%86%85%E9%83%A8%E7%9B%AE%E5%BD%95%E7%BB%93%E6%9E%84%E6%9A%B4%E9%9C%B2%E7%BB%99%E5%A4%96%E9%83%A8%EF%BC%8C%E8%BF%98%E8%AE%A9%E8%AF%B7%E6%B1%82%E5%8F%82%E6%95%B0%E7%9B%B4%E6%8E%A5%E5%8F%98%E6%88%90%E6%96%87%E4%BB%B6%E8%B7%AF%E5%BE%84%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%A9%BF%E8%B6%8A%E5%81%9A%E6%88%90%E5%8A%9F%E8%83%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>把文件在磁盘上的完整路径放在 URL 里，方便排查问题</span>
+      </button><button class="opt" data-ok="0" data-why="basename%20%E4%B8%8D%E5%A4%84%E7%90%86%E7%BC%96%E7%A0%81%EF%BC%88%252f%20%E4%B8%8D%E6%98%AF%20%2F%EF%BC%89%EF%BC%8C%E4%B9%9F%E6%8C%A1%E4%B8%8D%E4%BD%8F%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%EF%BC%9B%E5%AE%83%E5%8F%AA%E6%98%AF%E5%8E%BB%E6%8E%89%E5%89%8D%E7%BC%80%EF%BC%8C%E4%B8%8D%E6%98%AF%E8%A7%84%E8%8C%83%E5%8C%96%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>用 basename 取最后一段之后就安全了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%A9%BA%E6%9B%BF%E6%8D%A2%E4%BC%9A%E6%8A%8A%20....%2F%2F%20%E5%8F%98%E6%88%90%20..%2F%EF%BC%8C%E8%BF%98%E4%BC%9A%E7%A0%B4%E5%9D%8F%E5%90%88%E6%B3%95%E6%96%87%E4%BB%B6%E5%90%8D%EF%BC%9B%E8%BF%87%E6%BB%A4%E6%B0%B8%E8%BF%9C%E5%9C%A8%E5%92%8C%E5%8F%98%E5%BD%A2%E7%9A%84%E5%86%9B%E5%A4%87%E7%AB%9E%E8%B5%9B%E9%87%8C%E8%90%BD%E5%90%8E%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>把 ../ 替换成空字符串再拼接</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E9%80%9A%E8%BF%87%202%20%E6%9D%A1%EF%BC%8C%E6%8B%92%E7%BB%9D%203%20%E6%9D%A1" data-explain="%E8%BE%93%E5%87%BA%E2%80%9C%E9%80%9A%E8%BF%87%202%20%E6%9D%A1%EF%BC%8C%E6%8B%92%E7%BB%9D%203%20%E6%9D%A1%E2%80%9D%E3%80%82%E9%9A%90%E6%82%A3%E6%98%AF%E7%AC%AC%E4%B8%80%E5%88%97%E7%9A%84%E6%96%87%E4%BB%B6%E5%90%8D%E4%B9%9F%E5%8F%AF%E8%83%BD%E5%90%AB%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%AD%97%E2%80%94%E2%80%94%E7%94%A8%E6%88%B7%E4%BC%A0%E4%B8%80%E4%B8%AA%E5%8F%AB%20%E6%8B%92%E7%BB%9D%E8%AF%B4%E6%98%8E.txt%20%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%8C%E8%AE%A1%E6%95%B0%E5%B0%B1%E4%BC%9A%E9%94%99%E3%80%82%E6%9B%B4%E7%A8%B3%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%E6%8C%89%E5%88%97%E7%B2%BE%E7%A1%AE%E6%AF%94%E8%BE%83%EF%BC%9Aawk%20-F'%7C'%20'%242%3D%3D%22%E6%8B%92%E7%BB%9D%22'%20r.tsv%20%7C%20wc%20-l%E3%80%82%E5%87%A1%E6%98%AF%E7%BB%9F%E8%AE%A1%E7%B1%BB%E8%84%9A%E6%9C%AC%EF%BC%8C%E9%83%BD%E8%A6%81%E6%83%B3%E6%B8%85%E6%A5%9A%E2%80%9C%E5%85%B3%E9%94%AE%E5%AD%97%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%88%AB%E7%9A%84%E5%88%97%E9%87%8C%E2%80%9D%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这张结果表里通过和拒绝各几条？这种数法有什么隐患？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;ok.png|通过&quot; &quot;shell.jpg|拒绝&quot; &quot;x.pdf|通过&quot; &quot;huge.png|拒绝&quot; &quot;..%2fx.png|拒绝&quot; &gt; r.tsv
+echo &quot;通过 $(grep -c '通过' r.tsv) 条，拒绝 $(grep -c '拒绝' r.tsv) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep 数的是“含这个关键字的行”；这里关键字只出现在第二列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%89%E5%85%A8%E6%8E%AA%E6%96%BD%E7%9A%84%E8%AF%84%E4%BC%B0%E6%A0%87%E5%87%86%E6%98%AF%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AE%A9%E6%94%BB%E5%87%BB%E9%93%BE%E6%96%AD%E5%BC%80%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E8%BF%99%E6%9D%A1%E5%90%AC%E8%B5%B7%E6%9D%A5%E4%B8%93%E4%B8%8D%E4%B8%93%E4%B8%9A%E2%80%9D%E3%80%82%E6%94%B9%E5%90%8D%E6%96%AD%E6%8E%89%E5%90%8D%E5%AD%97%E5%8F%AF%E6%8E%A7%EF%BC%8C%E4%B8%8D%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%96%AD%E6%8E%89%E6%89%A7%E8%A1%8C%E6%9D%A1%E4%BB%B6%EF%BC%8C%E6%A0%B9%E5%A4%96%E5%AD%98%E5%82%A8%E6%96%AD%E6%8E%89%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE%E2%80%94%E2%80%94%E4%B8%89%E6%9D%A1%E5%90%84%E6%96%AD%E4%B8%80%E7%8E%AF%EF%BC%8C%E9%93%BE%E6%9D%A1%E5%B0%B1%E6%8E%A5%E4%B8%8D%E8%B5%B7%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份上传安全清单里，哪一组措施合起来最能一次性切断攻击链？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%89%E6%9D%A1%E5%88%86%E5%88%AB%E5%88%87%E6%96%AD%E2%80%9C%E5%90%8D%E5%AD%97%E5%8F%AF%E6%8E%A7%E2%80%9D%E2%80%9C%E5%86%85%E5%AE%B9%E5%8F%AF%E6%89%A7%E8%A1%8C%E2%80%9D%E2%80%9C%E5%8F%AF%E7%9B%B4%E6%8E%A5%E8%AE%BF%E9%97%AE%E2%80%9D%EF%BC%8C%E6%94%BB%E5%87%BB%E9%93%BE%E4%B8%8A%E7%9A%84%E7%8E%AF%E8%8A%82%E5%90%8C%E6%97%B6%E6%96%AD%E6%8E%89%EF%BC%8C%E5%8D%95%E7%82%B9%E7%BB%95%E8%BF%87%E4%B9%9F%E4%B8%8D%E8%B6%B3%E4%BB%A5%E5%BD%A2%E6%88%90%E6%89%A7%E8%A1%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>服务端生成文件名 + 上传目录不可执行 + 存储放在 web 根外</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E6%9D%A1%E9%83%BD%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%88%96%E6%8F%90%E7%A4%BA%E5%B1%82%E9%9D%A2%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%B8%80%E6%9D%A1%E7%9C%9F%E6%AD%A3%E9%99%90%E5%88%B6%E4%BA%86%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E7%9A%84%E8%A1%8C%E4%B8%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>前端校验扩展名 + 上传后提示用户</span>
+      </button><button class="opt" data-ok="0" data-why="Content-Type%20%E5%8F%AF%E4%BB%A5%E4%BC%AA%E9%80%A0%EF%BC%8C777%20%E5%8F%8D%E8%80%8C%E6%89%A9%E5%A4%A7%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8C%E4%B8%A4%E6%9D%A1%E4%B8%80%E6%9D%A1%E6%B2%A1%E7%94%A8%E4%B8%80%E6%9D%A1%E6%9C%89%E5%AE%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>只检查 Content-Type + 把目录设成 777</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%A7%E5%B0%8F%E9%99%90%E5%88%B6%E9%98%B2%E7%9A%84%E6%98%AF%E7%A3%81%E7%9B%98%E8%80%97%E5%B0%BD%EF%BC%8C%E6%97%A5%E5%BF%97%E6%98%AF%E4%BA%8B%E5%90%8E%E8%BF%BD%E6%BA%AF%EF%BC%9B%E4%B8%A4%E6%9D%A1%E9%83%BD%E4%B8%8D%E9%98%BB%E6%AD%A2%20webshell%20%E8%90%BD%E8%BF%9B%E5%8F%AF%E6%89%A7%E8%A1%8C%E7%9B%AE%E5%BD%95%E3%80%82">
+        <span class="k">D</span>
+        <span>只做大小限制 + 记录日志</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%2289504e47%22%5D" data-explain="PNG%20%E5%A4%B4%E6%98%AF%2089%2050%204e%2047%EF%BC%8C%E5%86%99%E8%BF%9B%20case%20%E5%B0%B1%E6%98%AF%2089504e47%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E4%B8%AA%E5%80%BC%E5%BF%85%E9%A1%BB%E5%92%8C%20od%20%E8%BE%93%E5%87%BA%E7%9A%84%E5%A4%A7%E5%B0%8F%E5%86%99%E3%80%81%E6%98%AF%E5%90%A6%E6%9C%89%E5%88%86%E9%9A%94%E7%AC%A6%E5%AE%8C%E5%85%A8%E4%B8%80%E8%87%B4%EF%BC%9Aod%20-tx1%20%E7%BB%99%E7%9A%84%E6%98%AF%E5%B0%8F%E5%86%99%E6%97%A0%E5%88%86%E9%9A%94%EF%BC%8C%E5%A6%82%E6%9E%9C%E8%84%9A%E6%9C%AC%E9%87%8C%E5%86%99%E6%88%90%E5%A4%A7%E5%86%99%E6%88%96%E5%B8%A6%E7%A9%BA%E6%A0%BC%EF%BC%8C%E5%88%A4%E6%96%AD%E5%B0%B1%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%91%BD%E4%B8%AD%EF%BC%8C%E8%80%8C%E8%BF%99%E7%B1%BB%E2%80%9C%E6%B0%B8%E8%BF%9C%E4%B8%8D%E5%91%BD%E4%B8%AD%E2%80%9D%E7%9A%84%20bug%20%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%8F%AA%E4%BC%9A%E5%AE%89%E9%9D%99%E5%9C%B0%E6%94%BE%E8%A1%8C%E6%89%80%E6%9C%89%E6%96%87%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 PNG 的魔数分支（十六进制小写，不要空格）。</div>
+  <pre class="ex-code"><code>h=89504e47
+case &quot;$h&quot; in
+  ____*) echo png ;;
+  47494638*) echo gif ;;
+  *) echo unknown ;;
+esac</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>PNG 的文件头是 89 50 4e 47，也就是 \x89 加 ASCII 的 PNG。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E7%89%88%E8%BE%93%E5%87%BA%E2%80%9C%E5%A4%84%E7%90%86%E5%AE%8C%E6%88%90%E2%80%9D%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E4%B8%80%E5%88%87%E6%AD%A3%E5%B8%B8%EF%BC%8C%E4%BD%86%E6%96%87%E4%BB%B6%E5%B7%B2%E7%BB%8F%E5%9C%A8%20up%2F%20%E9%87%8C%E5%BE%85%E8%BF%87%E4%B8%80%E7%9E%AC%E9%97%B4%E2%80%94%E2%80%94%E8%BF%99%E6%AE%B5%E6%97%B6%E9%97%B4%E5%AE%83%E5%8F%AF%E8%A2%AB%E8%AE%BF%E9%97%AE%E3%80%81%E5%8F%AF%E8%A2%AB%E5%90%8C%E6%AD%A5%E3%80%81%E5%8F%AF%E8%A2%AB%E6%9D%80%E6%AF%92%E4%B9%8B%E5%A4%96%E7%9A%84%E8%BF%9B%E7%A8%8B%E6%8A%93%E8%B5%B0%E3%80%82%E6%94%B9%E5%90%8E%E8%BE%93%E5%87%BA%E2%80%9C%E6%8B%92%E7%BB%9D%3A%20%E7%B1%BB%E5%9E%8B%20application%2Foctet-stream%E2%80%9D%EF%BC%8C%E6%96%87%E4%BB%B6%E4%BB%8E%E5%A4%B4%E5%88%B0%E5%B0%BE%E6%B2%A1%E8%BF%9B%E8%BF%87%E6%AD%A3%E5%BC%8F%E7%9B%AE%E5%BD%95%E3%80%82%E5%8E%9F%E5%88%99%EF%BC%9A%E6%89%80%E6%9C%89%E6%A0%A1%E9%AA%8C%E9%83%BD%E5%9C%A8%E4%B8%B4%E6%97%B6%E5%8C%BA%E5%AE%8C%E6%88%90%EF%BC%8C%E5%8F%AA%E6%9C%89%E5%85%A8%E9%83%A8%E9%80%9A%E8%BF%87%E6%89%8D%20mv%20%E8%BF%87%E5%8E%BB%EF%BC%9B%E5%90%8C%E4%B8%80%E6%96%87%E4%BB%B6%E7%B3%BB%E7%BB%9F%E5%86%85%E7%9A%84%20mv%20%E6%98%AF%E5%8E%9F%E5%AD%90%E7%9A%84%EF%BC%8C%E7%AD%89%E4%BA%8E%E2%80%9C%E8%A6%81%E4%B9%88%E6%B2%A1%E6%9C%89%EF%BC%8C%E8%A6%81%E4%B9%88%E5%B0%B1%E6%98%AF%E6%A0%A1%E9%AA%8C%E8%BF%87%E7%9A%84%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码先把文件搬进正式目录、再做检查。改好顺序。</div>
+  <pre class="ex-code"><code>mkdir -p up
+head -c 100 /dev/zero &gt; /tmp/upload.bin
+mv /tmp/upload.bin up/user.jpg
+mime=$(file -b --mime-type up/user.jpg)
+[ &quot;$mime&quot; = &quot;image/jpeg&quot; ] || rm -f up/user.jpg
+echo &quot;处理完成&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>mkdir -p up
+head -c 100 /dev/zero &gt; /tmp/upload.bin
+mime=$(file -b --mime-type /tmp/upload.bin)
+if [ &quot;$mime&quot; != &quot;image/jpeg&quot; ]; then
+  rm -f /tmp/upload.bin
+  echo &quot;拒绝: 类型 $mime&quot;
+  exit 1
+fi
+mv /tmp/upload.bin up/20250611-421073f9.jpg
+echo &quot;已落库&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="-rw-r-----" data-explain="%E8%BE%93%E5%87%BA%20-rw-r-----%E3%80%82%E5%B1%9E%E4%B8%BB%E5%8F%AF%E8%AF%BB%E5%86%99%EF%BC%8C%E5%B1%9E%E7%BB%84%E5%8F%AF%E8%AF%BB%EF%BC%8C%E5%85%B6%E4%BB%96%E4%BA%BA%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8F%AF%E8%A7%81%E3%80%82%E8%BF%99%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E2%80%9C%E7%94%B1%E5%BA%94%E7%94%A8%E8%BF%9B%E7%A8%8B%E8%AF%BB%E5%87%BA%E6%9D%A5%E5%86%8D%E5%8F%91%E2%80%9D%E7%9A%84%E6%9E%B6%E6%9E%84%EF%BC%9A%E5%8F%AA%E6%9C%89%20web%20%E8%BF%9B%E7%A8%8B%EF%BC%88%E5%B1%9E%E4%B8%BB%EF%BC%89%E5%92%8C%E8%BF%90%E7%BB%B4%EF%BC%88%E5%B1%9E%E7%BB%84%EF%BC%89%E8%83%BD%E7%A2%B0%E6%96%87%E4%BB%B6%EF%BC%8C%E5%A4%96%E9%83%A8%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E7%9B%B4%E8%BE%BE%E8%B7%AF%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">文件权限是 640，stat 打印什么？</div>
+  <pre class="ex-code"><code>mkdir -p /tmp/b11r &amp;&amp; : &gt; /tmp/b11r/a.pdf
+chmod 640 /tmp/b11r/a.pdf
+stat -c '%A' /tmp/b11r/a.pdf</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>640 展开成 rw- r-- ---，第一位 - 表示普通文件。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%90%8C%E4%B8%80%E6%9D%A1%E6%95%B0%E6%8D%AE%EF%BC%8C%E6%94%BE%E5%9C%A8%E4%B8%8D%E5%90%8C%E4%BD%8D%E7%BD%AE%E9%A3%8E%E9%99%A9%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%9A%E4%BD%9C%E4%B8%BA%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E7%9A%84%E4%B8%80%E5%88%97%E6%96%87%E6%9C%AC%EF%BC%8C%E9%A3%8E%E9%99%A9%E5%8F%AF%E6%8E%A7%EF%BC%88%E6%B3%A8%E6%84%8F%E8%BE%93%E5%87%BA%E8%BD%AC%E4%B9%89%EF%BC%89%EF%BC%9B%E4%BD%9C%E4%B8%BA%E8%B7%AF%E5%BE%84%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E9%A3%8E%E9%99%A9%E5%B0%B1%E5%8F%98%E6%88%90%E7%A9%BF%E8%B6%8A%E3%80%82%E5%A5%BD%E8%AE%BE%E8%AE%A1%E6%98%AF%E6%8A%8A%E4%B8%8D%E5%8F%AF%E4%BF%A1%E8%BE%93%E5%85%A5%E8%B5%B6%E5%88%B0%E5%AE%83%E5%8F%AA%E8%83%BD%E5%BD%93%E6%95%B0%E6%8D%AE%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户上传时带的原始文件名，该不该存下来？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%90%8D%E5%AD%97%E5%AF%B9%E7%94%A8%E6%88%B7%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%88%E4%B8%8B%E8%BD%BD%E6%97%B6%E7%9C%8B%E5%88%B0%E5%8E%9F%E5%90%8D%E6%9B%B4%E6%94%BE%E5%BF%83%EF%BC%89%EF%BC%8C%E5%AF%B9%E5%AE%89%E5%85%A8%E6%B2%A1%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%9B%E6%8A%8A%E5%AE%83%E9%99%90%E5%88%B6%E5%9C%A8%E5%B1%95%E7%A4%BA%E5%B1%82%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E9%A3%8E%E9%99%A9%E5%B0%B1%E5%8F%AA%E6%98%AF%E6%96%87%E6%9C%AC%E8%BE%93%E5%87%BA%E8%BD%AC%E4%B9%89%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">A</span>
+        <span>存进数据库，只用于展示和审计，不参与任何路径拼接</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A2%E6%8E%89%E5%B0%B1%E5%A4%B1%E5%8E%BB%E4%BA%86%E5%AE%A1%E8%AE%A1%E7%BA%BF%E7%B4%A2%EF%BC%8C%E7%94%A8%E6%88%B7%E4%B8%8B%E8%BD%BD%E6%97%B6%E4%B9%9F%E8%AE%A4%E4%B8%8D%E5%87%BA%E6%98%AF%E8%87%AA%E5%B7%B1%E5%93%AA%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%9B%E5%AD%98%E4%B8%8B%E6%9D%A5%E5%B9%B6%E9%99%90%E5%88%B6%E7%94%A8%E9%80%94%E6%9B%B4%E5%90%88%E7%90%86%E3%80%82">
+        <span class="k">B</span>
+        <span>不存，直接丢掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E7%AD%89%E4%BA%8E%E6%8A%8A%E4%B8%8D%E5%8F%AF%E4%BF%A1%E8%BE%93%E5%85%A5%E9%87%8D%E6%96%B0%E5%BC%95%E5%9B%9E%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%89%8D%E9%9D%A2%E5%81%9A%E7%9A%84%E6%95%B4%E6%94%B9%E5%85%A8%E9%83%A8%E4%BD%9C%E5%BA%9F%E3%80%82">
+        <span class="k">C</span>
+        <span>存，并且下载时用它拼磁盘路径</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%A5%E5%BF%97%E9%87%8C%E7%9A%84%E6%8E%A7%E5%88%B6%E5%AD%97%E7%AC%A6%E4%BC%9A%E9%80%A0%E6%88%90%E6%97%A5%E5%BF%97%E4%BC%AA%E9%80%A0%E5%92%8C%E7%BB%88%E7%AB%AF%E6%B3%A8%E5%85%A5%EF%BC%8C%E5%90%8C%E6%A0%B7%E8%A6%81%E8%BD%AC%E4%B9%89%EF%BC%9B%E5%86%99%E6%97%A5%E5%BF%97%E4%B9%9F%E9%9C%80%E8%A6%81%E5%A4%84%E7%90%86%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E4%B8%8D%E7%AE%A1%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>原样写进日志，别的不管</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22realpath%22%5D" data-explain="realpath%20-m%20%E4%BC%9A%E6%8A%8A%20..%20%E9%80%90%E7%BA%A7%E6%B6%88%E8%A7%A3%E5%B9%B6%E8%A7%A3%E6%9E%90%E8%BD%AF%E9%93%BE%E6%8E%A5%EF%BC%8C%E8%BE%93%E5%87%BA%E5%94%AF%E4%B8%80%E7%A1%AE%E5%AE%9A%E7%9A%84%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%86%8D%E6%8B%BF%E5%AE%83%E5%92%8C%E5%89%8D%E7%BC%80%E6%AF%94%E8%BE%83%E6%89%8D%E6%9C%89%E6%84%8F%E4%B9%89%E3%80%82-m%20%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E5%85%81%E8%AE%B8%E8%B7%AF%E5%BE%84%E9%87%8C%E5%AD%98%E5%9C%A8%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E6%AE%B5%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%8B%E8%AF%95%E6%A0%B7%E4%BE%8B%EF%BC%88%E5%A4%A7%E5%A4%9A%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E6%96%87%E4%BB%B6%EF%BC%89%E6%A0%B9%E6%9C%AC%E8%B7%91%E4%B8%8D%E8%B5%B7%E6%9D%A5%E3%80%82%E6%B2%A1%E6%9C%89%E8%A7%84%E8%8C%83%E5%8C%96%E5%B0%B1%E6%AF%94%E5%89%8D%E7%BC%80%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8B%BF%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%E8%AF%AD%E4%B9%89%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%81%9A%E6%AF%94%E8%BE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这行，让它算出规范化之后的绝对路径。</div>
+  <pre class="ex-code"><code>ROOT=/srv/up/files
+target=$(____ -m -- &quot;$ROOT/../etc/passwd&quot;)
+echo &quot;$target&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>消掉路径里的 . 和 ..、解析软链接的命令；-m 表示每一段不必真实存在。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E7%89%88%20cp%20%E6%94%B6%E5%88%B0%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%20my%20%E5%92%8C%20report.pdf%EF%BC%88%E7%A9%BA%E6%A0%BC%E6%8A%8A%E5%90%8D%E5%AD%97%E6%8B%86%E5%BC%80%E4%BA%86%EF%BC%89%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E6%89%BE%E4%B8%8D%E5%88%B0%EF%BC%8C%E6%9C%80%E5%90%8E%E8%BE%93%E5%87%BA%E2%80%9C%E5%B7%B2%E5%A4%8D%E5%88%B6%200%20%E4%B8%AA%E6%96%87%E4%BB%B6%E2%80%9D%E3%80%82%E6%94%B9%E5%90%8E%E5%8A%A0%E5%BC%95%E5%8F%B7%E5%B9%B6%E6%8A%8A%20--%20%E6%94%BE%E5%9C%A8%E6%93%8D%E4%BD%9C%E6%95%B0%E5%89%8D%E9%9D%A2%E3%80%82%E5%89%8D%E5%8D%8A%E6%AE%B5%E6%98%AF%E5%88%86%E8%AF%8D%E9%97%AE%E9%A2%98%EF%BC%8C%E5%90%8E%E5%8D%8A%E6%AE%B5%E6%98%AF%E9%80%89%E9%A1%B9%E6%B3%A8%E5%85%A5%E9%97%AE%E9%A2%98%EF%BC%9A%E6%96%87%E4%BB%B6%E5%90%8D%E5%A6%82%E6%9E%9C%E6%98%AF%20-rf%20%E8%BF%99%E7%A7%8D%E4%BB%A5%E7%9F%AD%E6%A8%AA%E7%BA%BF%E5%BC%80%E5%A4%B4%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8Ccp%20%E4%BC%9A%E6%8A%8A%E5%AE%83%E5%BD%93%E9%80%89%E9%A1%B9%E8%A7%A3%E6%9E%90%EF%BC%9B--%20%E7%9A%84%E4%BD%9C%E7%94%A8%E5%B0%B1%E6%98%AF%E5%91%8A%E8%AF%89%E5%91%BD%E4%BB%A4%E2%80%9C%E5%90%8E%E9%9D%A2%E5%85%A8%E6%98%AF%E6%93%8D%E4%BD%9C%E6%95%B0%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%80%89%E9%A1%B9%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码把文件名直接交给另一个命令，而且没有引号。改好它。</div>
+  <pre class="ex-code"><code>name=&quot;my report.pdf&quot;
+mkdir -p store
+: &gt; &quot;$name&quot;
+cp $name store/
+echo &quot;已复制 $(ls store | wc -l) 个文件&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>name=&quot;my report.pdf&quot;
+mkdir -p store
+: &gt; &quot;$name&quot;
+cp -- &quot;$name&quot; store/
+echo &quot;已复制 $(ls store | wc -l) 个文件&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9C%9F%E5%AE%9E%E5%85%A5%E4%BE%B5%E5%BE%88%E5%B0%91%E9%9D%A0%E4%B8%80%E4%B8%AA%E6%B4%9E%EF%BC%8C%E5%A4%9A%E6%98%AF%E5%B0%8F%E9%97%AE%E9%A2%98%E4%B8%B2%E8%81%94%E3%80%82%E6%B8%85%E5%8D%95%E7%9A%84%E4%BB%B7%E5%80%BC%E5%B0%B1%E5%9C%A8%E8%BF%99%E9%87%8C%EF%BC%9A%E5%AE%83%E8%AE%A9%E4%BD%A0%E6%8A%8A%E8%BF%99%E4%BA%9B%E2%80%9C%E5%8D%95%E7%9C%8B%E9%83%BD%E4%B8%8D%E8%87%B4%E5%91%BD%E2%80%9D%E7%9A%84%E9%85%8D%E7%BD%AE%E6%94%BE%E5%9C%A8%E4%B8%80%E5%BC%A0%E7%BA%B8%E4%B8%8A%E4%B8%80%E8%B5%B7%E7%9C%8B%EF%BC%8C%E4%BB%8E%E8%80%8C%E5%8F%91%E7%8E%B0%E9%93%BE%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个站点允许传 .jpg、把文件存在可执行目录里、下载接口又用文件名拼路径。这三件事叠在一起意味着什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8D%95%E7%9C%8B%E6%AF%8F%E4%B8%80%E6%9D%A1%E9%83%BD%E6%9C%89%E2%80%9C%E7%90%86%E7%94%B1%E2%80%9D%EF%BC%8C%E5%90%88%E8%B5%B7%E6%9D%A5%E6%89%8D%E6%9E%84%E6%88%90%E5%AE%8C%E6%95%B4%E6%94%BB%E5%87%BB%E9%93%BE%EF%BC%9B%E5%AE%89%E5%85%A8%E6%A3%80%E6%9F%A5%E8%A6%81%E6%8C%89%E7%BB%84%E5%90%88%E7%9C%8B%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E9%80%90%E6%9D%A1%E9%97%AE%E2%80%9C%E8%BF%99%E6%9D%A1%E4%B8%A5%E4%B8%8D%E4%B8%A5%E9%87%8D%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>两个漏洞可以串起来：先穿越把脚本写到可执行位置，或直接上传后按 URL 访问执行</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BB%84%E5%90%88%E8%B5%B7%E6%9D%A5%E6%89%8D%E6%98%AF%E7%9C%9F%E5%AE%9E%E6%94%BB%E5%87%BB%E9%9D%A2%EF%BC%9B%E9%80%90%E6%9D%A1%E4%BF%AE%E5%BE%88%E5%AE%B9%E6%98%93%E5%87%BA%E7%8E%B0%E2%80%9C%E6%AF%8F%E6%9D%A1%E9%83%BD%E6%9C%89%E4%BA%BA%E7%AE%A1%E3%80%81%E9%93%BE%E5%AD%90%E8%BF%98%E9%80%9A%E7%9D%80%E2%80%9D%E7%9A%84%E6%83%85%E5%86%B5%E3%80%82">
+        <span class="k">B</span>
+        <span>三件事互不相关，分别修就行</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%9A%E6%89%A9%E5%B1%95%E5%90%8D%E3%80%81%E8%A7%A3%E6%9E%90%E5%99%A8%E9%85%8D%E7%BD%AE%E3%80%81%E7%9B%AE%E5%BD%95%E9%87%8C%E7%9A%84%20.htaccess%20%E9%83%BD%E8%83%BD%E6%94%B9%E5%8F%98%E8%A7%A3%E6%9E%90%E6%96%B9%E5%BC%8F%EF%BC%9B%E6%89%A9%E5%B1%95%E5%90%8D%E4%B8%8D%E6%98%AF%E6%89%A7%E8%A1%8C%E4%B8%8E%E5%90%A6%E7%9A%84%E6%9C%80%E7%BB%88%E5%86%B3%E5%AE%9A%E5%9B%A0%E7%B4%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>只要扩展名是 .jpg 就不可能被执行</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%BB%E8%83%BD%E8%AF%BB%E5%88%B0%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E5%92%8C%E5%AF%86%E9%92%A5%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E4%B8%8B%E4%B8%80%E5%B1%82%E7%9A%84%E5%85%A5%E5%8F%A3%EF%BC%9B%E8%AF%BB%E5%92%8C%E5%86%99%E6%98%AF%E4%B8%A4%E6%9D%A1%E8%85%BF%EF%BC%8C%E4%B8%8D%E8%83%BD%E8%AF%B4%E5%8F%AA%E6%9C%89%E5%86%99%E5%8D%B1%E9%99%A9%E3%80%82">
+        <span class="k">D</span>
+        <span>下载接口拼路径只影响读，不会影响写</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E8%BE%93%E5%87%BA%202%E3%80%82%E6%8C%89%E5%88%97%E6%AF%94%E8%BE%83%E7%9A%84%E6%84%8F%E4%B9%89%E5%9C%A8%E4%BA%8E%EF%BC%9A%E6%96%87%E4%BB%B6%E5%90%8D%E9%82%A3%E4%B8%80%E5%88%97%E9%87%8C%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E2%80%9C%E6%8B%92%E7%BB%9D%E2%80%9D%E4%B8%A4%E4%B8%AA%E5%AD%97%EF%BC%88%E6%AF%94%E5%A6%82%E7%94%A8%E6%88%B7%E4%BC%A0%20reject-%E6%8B%92%E7%BB%9D.png%EF%BC%89%EF%BC%8C%E7%94%A8%20grep%20%E4%BC%9A%E6%8A%8A%E5%AE%83%E6%95%B0%E8%BF%9B%E5%8E%BB%E3%80%82awk%20%E7%9A%84%20%243%3D%3D%22%E6%8B%92%E7%BB%9D%22%20%E6%98%AF%E7%B2%BE%E7%A1%AE%E7%9B%B8%E7%AD%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8C%85%E5%90%AB%EF%BC%8C%E6%89%80%E4%BB%A5%E6%97%A2%E4%B8%8D%E4%BC%9A%E8%AF%AF%E6%95%B0%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%BC%8F%E6%95%B0%E3%80%82%E7%BB%9F%E8%AE%A1%E8%84%9A%E6%9C%AC%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E5%92%8C%E5%AE%83%E7%9A%84%E5%86%99%E6%B3%95%E7%B2%BE%E7%BB%86%E5%BA%A6%E7%9B%B4%E6%8E%A5%E7%9B%B8%E5%85%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段按列统计拒绝条数，输出是多少？为什么要按列而不是按关键字？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;1|ok.png|通过&quot; &quot;2|shell.jpg|拒绝&quot; &quot;3|..%2fx.png|拒绝&quot; &quot;4|a.pdf|通过&quot; &gt; res.tsv
+awk -F'|' '$3==&quot;拒绝&quot;' res.tsv | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk -F'|' 按竖线切列，$3 是第三列（判定结果），只比较这一列。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的实验环境里把上传的五道关卡用 shell 实现一遍，对六个候选文件逐个判定，最后产出一份可执行的安全上传实现清单（checklist.md）。</h2></div>
+  <p class="prose"><b>准备：</b>Linux 或 WSL，bash 4 以上，coreutils 齐全（od、sha256sum、realpath、install）。全部动作在 /tmp/b11_lab 里完成，不向任何网络地址发请求。这是自己机器上的演练；同样的手法要用在别人的系统上，必须先拿到书面授权，或只在 CTF、授权靶场里做。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 /tmp/b11_lab，分 inbox（模拟接收区，临时文件在这里校验）和 store（模拟正式存储）两个目录</li><li>造六个候选：正常 PNG、用 GIF 内容冒充 PNG、用 PHP 内容冒充 JPG、2 MB 超限文件、编码过的穿越文件名、正常 PDF</li><li>写 mime_of 函数：只读前 4 个字节，把 89504e47、47494638、ffd8ff、25504446 翻译成 png / gif / jpg / pdf，其余返回 unknown</li><li>写主循环，按“解码名字 → 路径字符 → 扩展名白名单 → 大小 → 魔数 → 服务端命名加 realpath 校验”的顺序逐条判定，第一条失败就记原因并跳过后面</li><li>通过的按“时间戳-哈希前 8 位.扩展名”落库，被拒的把具体原因写进 result.tsv（不要只写“失败”）</li><li>生成 checklist.md：七条实现清单加一行本次统计，并打印清单条数、落库文件、通过与被拒的条数</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>脚本一次跑到尾不报错，输出六行判定：1 和 6 通过并列出新文件名，2、3、4、5 各带一条具体原因（内容类型不符 / 内容类型不符 / 超过上限 / 文件名含路径字符）</span></li><li><input type="checkbox"><span>store 里恰好两个文件，名字形如 20250611093000-f0401350.png 与 20250611093000-932d2676.pdf，不含任何用户提供的名字</span></li><li><input type="checkbox"><span>最后两行是“通过 2 条，拒绝 4 条”，且 checklist.md 里 grep -c '^- ' 得到 7</span></li><li><input type="checkbox"><span>把第 5 号的名字改成 ....//etc/passwd 再跑一次，仍然被拒绝——说明拦住它的不是“删字符串”，而是解码后对路径字符的判断</span></li><li><input type="checkbox"><span>把 LIMIT 改成 12 再跑：png（12 字节）通过、pdf（13 字节）被拒，输出变成“通过 1 条，拒绝 5 条”，边界是“大于”而不是“大于等于”</span></li><li><input type="checkbox"><span>把 c1.bin 的内容换成 GIF 头但名字仍写 ok.png，再跑：这一条会从通过变成被拒，说明判定依据是内容而不是名字</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>ROOT=/tmp/b11_lab
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT/inbox&quot; &quot;$ROOT/store&quot;
+cd &quot;$ROOT&quot; || exit 1
+TS=20250611093000
+LIMIT=1048576
+
+# 六个候选：客户端报的名字 | 磁盘上的临时文件
+printf '\x89PNG\r\n\x1a\nIDAT'         &gt; inbox/c1.bin
+printf 'GIF89a.....'                   &gt; inbox/c2.bin
+printf '&lt;?php system($_GET[&quot;c&quot;]); ?&gt;'  &gt; inbox/c3.bin
+head -c 2000000 /dev/zero              &gt; inbox/c4.bin
+printf '\x89PNG\r\n\x1a\nIDAT'         &gt; inbox/c5.bin
+printf '%%PDF-1.4 fake'                &gt; inbox/c6.bin
+
+printf '%s\n' \
+  &quot;1|ok.png|c1.bin&quot; \
+  &quot;2|photo.png|c2.bin&quot; \
+  &quot;3|shell.jpg|c3.bin&quot; \
+  &quot;4|huge.png|c4.bin&quot; \
+  &quot;5|..%2f..%2fetc%2fpasswd|c5.bin&quot; \
+  &quot;6|report.pdf|c6.bin&quot; &gt; cand.tsv
+
+# 实现清单（本课要交付的东西）
+printf '%s\n' \
+  &quot;P1|扩展名白名单|只允许 jpg jpeg png pdf&quot; \
+  &quot;P2|名字先解码|把 %2e 和 %2f 还原后再判断&quot; \
+  &quot;P3|路径字符|解码后含 .. 或斜杠直接拒绝&quot; \
+  &quot;P4|大小上限|0 字节拒绝，超过 1 MiB 拒绝&quot; \
+  &quot;P5|内容校验|前 4 字节魔数要与扩展名一致&quot; \
+  &quot;P6|服务端命名|时间戳加内容哈希前 8 位&quot; \
+  &quot;P7|路径确认|realpath 结果必须以 store 开头&quot; &gt; policy.tsv
+
+mime_of() {
+  local h
+  h=$(od -An -tx1 -N4 &quot;$1&quot; | tr -d ' \n')
+  case &quot;$h&quot; in
+    89504e47*) echo png ;;
+    ffd8ff*)   echo jpg ;;
+    47494638*) echo gif ;;
+    25504446)  echo pdf ;;
+    *)         echo unknown ;;
+  esac
+}
+
+pass=0; deny=0
+: &gt; result.tsv
+while IFS='|' read -r no cname tmp; do
+  reason=&quot;&quot;
+  name=$(printf '%s' &quot;$cname&quot; | sed 's/%2e/./gI; s/%2f/\//gI')
+  ext=$(printf '%s' &quot;$name&quot; | sed 's/.*\.//' | tr 'A-Z' 'a-z')
+
+  case &quot;$name&quot; in *..*|*/*|*\\*) reason=&quot;文件名含路径字符&quot; ;; esac
+  if [ -z &quot;$reason&quot; ]; then
+    case &quot;$ext&quot; in
+      jpg|jpeg|png|pdf) ;;
+      *) reason=&quot;扩展名不在白名单&quot; ;;
+    esac
+  fi
+  size=$(wc -c &lt; &quot;inbox/$tmp&quot; 2&gt;/dev/null || echo 0)
+  if [ -z &quot;$reason&quot; ]; then
+    if [ &quot;$size&quot; -eq 0 ]; then reason=&quot;空文件&quot;
+    elif [ &quot;$size&quot; -gt &quot;$LIMIT&quot; ]; then reason=&quot;超过大小上限 $LIMIT 字节&quot;; fi
+  fi
+  got=$(mime_of &quot;inbox/$tmp&quot;)
+  if [ -z &quot;$reason&quot; ] &amp;&amp; [ &quot;$got&quot; != &quot;$ext&quot; ]; then
+    reason=&quot;内容类型 $got 与扩展名 $ext 不符&quot;
+  fi
+  if [ -z &quot;$reason&quot; ]; then
+    sha=$(sha256sum &quot;inbox/$tmp&quot; | cut -c1-8)
+    new=&quot;${TS}-${sha}.${ext}&quot;
+    target=$(realpath -m -- &quot;store/$new&quot;)
+    case &quot;$target&quot; in
+      &quot;$ROOT/store&quot;/*) cp &quot;inbox/$tmp&quot; &quot;$target&quot; ;;
+      *) reason=&quot;存储路径越界&quot; ;;
+    esac
+  fi
+  if [ -z &quot;$reason&quot; ]; then
+    pass=$((pass+1))
+    printf '%s\t%s\t通过\t%s\n' &quot;$no&quot; &quot;$cname&quot; &quot;$new&quot; | tee -a result.tsv
+  else
+    deny=$((deny+1))
+    printf '%s\t%s\t拒绝\t%s\n' &quot;$no&quot; &quot;$cname&quot; &quot;$reason&quot; | tee -a result.tsv
+  fi
+done &lt; cand.tsv
+
+{
+  printf '%s\n' &quot;# 安全上传实现清单&quot;
+  printf '%s\n' &quot;&quot;
+  awk -F'|' '{print &quot;- &quot; $1 &quot; &quot; $2 &quot;：&quot; $3}' policy.tsv
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;本机演练结果：通过 $pass 条，拒绝 $deny 条。&quot;
+} &gt; checklist.md
+
+echo &quot;== 清单条数 ==&quot;
+grep -c '^- ' checklist.md
+echo &quot;== 落库 ==&quot;
+for f in store/*; do echo &quot;$(basename &quot;$f&quot;) $(wc -c &lt; &quot;$f&quot;) 字节&quot;; done
+echo &quot;== 统计 ==&quot;
+echo &quot;通过 $pass 条，拒绝 $deny 条&quot;</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>六道判定的顺序是有讲究的：先做不需要碰磁盘的名字检查，再做要读文件的大小和魔数检查，只有全过才 cp 进 store。写的时候每个变量都加双引号（路径里有空格或中文时不会散架），cp 前面加 -- 防止名字以短横线开头被当成选项。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>上传安全基线包：清单 + 校验器 + 回归用例</h2></div>
+  <p class="brief">在自己的实验环境里做一个可复用的小基线：八条实现规则写成 policy.tsv，一个 shell 校验器对十条回归用例逐条判定，十条里七个是攻击样例、三个是正常文件，最后生成 report.md。要求攻击样例全部被拒、正常文件全部通过，并且判定结果与期望值逐条一致。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>建 /tmp/b11_proj，分 inbox（临时校验区）与 store（正式存储），store 的权限最终是 750、文件 640</li><li>policy.tsv 八条：白名单、名字净化、大小上限、内容校验、服务端命名、路径确认、存储分离、目录不可执行</li><li>cases.tsv 十条：编号、客户端文件名、临时文件、期望判定；六个攻击样例覆盖伪造内容、双扩展名、超限、路径字符、编码穿越、空文件</li><li>校验顺序必须是：路径字符 → 扩展名白名单 → 大小 → 脚本标签 → 魔数 → 服务端命名加 realpath，任何一步失败都不落盘</li><li>通过的文件用“时间戳加哈希前 8 位加扩展名”命名，原始文件名只进结果表，不进路径</li><li>verdict.tsv 记五列：编号、客户端名、判定、原因或新文件名、与期望是否一致</li><li>report.md 三节：实现清单、回归用例、统计；统计里要有通过、拒绝、一致、不一致四个数字</li><li>脚本一次跑完不报错，最后打印报告内容，十条全部一致、不一致为 0</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只造候选文件和 cases.tsv，不写校验逻辑，用 wc -c 和 od 核对每个候选的真实字节数与文件头，确认自己造的样例和期望对得上。</li><li>写 mime_of 并单独测三行：PNG 内容、GIF 内容、PHP 内容，确认输出分别是 png、gif、unknown，再进主循环。</li><li>主循环先只实现“路径字符 + 扩展名”两关，跑一遍看六条攻击样例是否都被拦下，再逐步加大小、脚本标签、魔数。</li><li>加服务端命名和 realpath 校验时，先把生成的 target 打印出来看一眼，确认它在 store 下面，再改成真正 cp。</li><li>最后拼 report.md：先写清单节，再写用例节，统计节用变量累加，写完 cat 一遍，逐条核对“判定”与“期望”两列是否一致。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=/tmp/b11_proj
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT/inbox&quot; &quot;$ROOT/store&quot;; cd &quot;$ROOT&quot; || exit 1
+TS=20250611140000; LIMIT=1048576
+
+# 1) 造 10 个候选：6 个攻击样例 + 4 个正常文件
+#    TODO 用 printf 和 head -c 生成，注意 PNG 头是 89 50 4e 47，GIF 头是 GIF89a，
+#         PHP 内容是 &lt;?php ... ?&gt;，PDF 头是 %PDF-1.4，JPEG 头是 ff d8 ff e0
+
+# 2) 写 cases.tsv：编号|客户端文件名|临时文件|期望判定
+#    TODO 十条，攻击样例期望&quot;拒绝&quot;，正常文件期望&quot;通过&quot;
+
+# 3) 写 policy.tsv：编号|关卡|规则，八条
+#    TODO 白名单 / 名字净化 / 大小 / 内容 / 命名 / 路径 / 权限 / 不可执行
+
+# 4) 写 mime_of：只读前 4 字节判 png jpg gif pdf，其余 unknown
+mime_of() {
+  : # TODO
+}
+
+# 5) 主循环：逐条判定，记录原因和&quot;与期望是否一致&quot;
+#    TODO 顺序：路径字符 -&gt; 扩展名 -&gt; 大小 -&gt; 脚本标签 -&gt; 魔数 -&gt; 命名并 realpath
+#    TODO 通过的直接 cp 到 store，被拒的只写原因，不落盘
+
+# 6) 权限：store 750、文件 640
+#    TODO chmod
+
+# 7) 生成 report.md：清单 / 用例 / 统计三节，最后 cat 出来
+#    TODO 统计要含 通过 / 拒绝 / 一致 / 不一致 四个数字</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=/tmp/b11_proj
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT/inbox&quot; &quot;$ROOT/store&quot;; cd &quot;$ROOT&quot; || exit 1
+TS=20250611140000; LIMIT=1048576
+
+printf '\x89PNG\r\n\x1a\nIDAT'          &gt; inbox/a1.bin
+printf 'GIF89a.....'                    &gt; inbox/a2.bin
+printf '&lt;?php system($_GET[&quot;c&quot;]); ?&gt;'   &gt; inbox/a3.bin
+head -c 2000000 /dev/zero               &gt; inbox/a4.bin
+printf '\x89PNG\r\n\x1a\nIDAT'          &gt; inbox/a5.bin
+printf '&lt;?php echo 1; ?&gt;'               &gt; inbox/a6.bin
+: &gt; inbox/a7.bin
+printf '%%PDF-1.4 fake'                 &gt; inbox/a8.bin
+printf '\xff\xd8\xff\xe0\x00\x10JFIF'   &gt; inbox/a9.bin
+printf '\x89PNG\r\n\x1a\nIDAT'          &gt; inbox/a10.bin
+
+printf '%s\n' \
+  &quot;A1|holiday.png|a1.bin|通过&quot; \
+  &quot;A2|fake.png|a2.bin|拒绝&quot; \
+  &quot;A3|shell.jpg|a3.bin|拒绝&quot; \
+  &quot;A4|over.png|a4.bin|拒绝&quot; \
+  &quot;A5|../trav.png|a5.bin|拒绝&quot; \
+  &quot;A6|double.jpg.php|a6.bin|拒绝&quot; \
+  &quot;A7|zero.png|a7.bin|拒绝&quot; \
+  &quot;A8|report.pdf|a8.bin|通过&quot; \
+  &quot;A9|photo.jpg|a9.bin|通过&quot; \
+  &quot;A10|..%2fenc.png|a10.bin|拒绝&quot; &gt; cases.tsv
+
+printf '%s\n' \
+  &quot;P1|扩展名白名单|只允许 jpg jpeg png pdf&quot; \
+  &quot;P2|名字净化|解码后含 .. 斜杠或控制字符即拒绝&quot; \
+  &quot;P3|大小上限|0 字节拒绝，超过 1 MiB 拒绝&quot; \
+  &quot;P4|内容校验|魔数与扩展名一致，且不含脚本标签&quot; \
+  &quot;P5|服务端命名|时间戳加内容哈希前 8 位&quot; \
+  &quot;P6|路径确认|realpath 结果必须以 store 开头&quot; \
+  &quot;P7|存储分离|store 在 web 根之外，目录 750 文件 640&quot; \
+  &quot;P8|目录不可执行|上传目录关闭脚本解析&quot; &gt; policy.tsv
+
+mime_of() {
+  local h
+  h=$(od -An -tx1 -N4 &quot;$1&quot; | tr -d ' \n')
+  case &quot;$h&quot; in
+    89504e47*) echo png ;;
+    ffd8ff*)   echo jpg ;;
+    47494638*) echo gif ;;
+    25504446)  echo pdf ;;
+    *)         echo unknown ;;
+  esac
+}
+
+ok=0; no=0; same=0; diff=0
+: &gt; verdict.tsv
+while IFS='|' read -r id cname tmp want; do
+  reason=&quot;&quot;
+  name=$(printf '%s' &quot;$cname&quot; | sed 's/%2e/./gI; s/%2f/\//gI')
+  ext=$(printf '%s' &quot;$name&quot; | sed 's/.*\.//' | tr 'A-Z' 'a-z')
+  case &quot;$name&quot; in *..*|*/*|*\\*) reason=&quot;路径字符&quot; ;; esac
+  if [ -z &quot;$reason&quot; ]; then
+    case &quot;$ext&quot; in
+      jpg|jpeg|png|pdf) ;;
+      *) reason=&quot;扩展名&quot; ;;
+    esac
+  fi
+  size=$(wc -c &lt; &quot;inbox/$tmp&quot; 2&gt;/dev/null || echo 0)
+  if [ -z &quot;$reason&quot; ]; then
+    if [ &quot;$size&quot; -eq 0 ]; then reason=&quot;空文件&quot;
+    elif [ &quot;$size&quot; -gt &quot;$LIMIT&quot; ]; then reason=&quot;超过 1 MiB&quot;; fi
+  fi
+  if [ -z &quot;$reason&quot; ] &amp;&amp; grep -qa '&lt;?php' &quot;inbox/$tmp&quot;; then
+    reason=&quot;内容含脚本标签&quot;
+  fi
+  got=$(mime_of &quot;inbox/$tmp&quot;)
+  if [ -z &quot;$reason&quot; ] &amp;&amp; [ &quot;$got&quot; != &quot;$ext&quot; ]; then
+    reason=&quot;内容不符($got)&quot;
+  fi
+  if [ -z &quot;$reason&quot; ]; then
+    sha=$(sha256sum &quot;inbox/$tmp&quot; | cut -c1-8)
+    new=&quot;${TS}-${sha}.${ext}&quot;
+    target=$(realpath -m -- &quot;store/$new&quot;)
+    case &quot;$target&quot; in
+      &quot;$ROOT/store&quot;/*) cp &quot;inbox/$tmp&quot; &quot;$target&quot; ;;
+      *) reason=&quot;路径越界&quot; ;;
+    esac
+  fi
+  if [ -z &quot;$reason&quot; ]; then got_v=&quot;通过&quot;; ok=$((ok+1)); desc=&quot;已落库 $new&quot;
+  else got_v=&quot;拒绝&quot;; no=$((no+1)); desc=&quot;$reason&quot;; fi
+  if [ &quot;$got_v&quot; = &quot;$want&quot; ]; then judge=&quot;一致&quot;; same=$((same+1)); else judge=&quot;不一致&quot;; diff=$((diff+1)); fi
+  printf '%s\t%s\t%s\t%s\t%s\n' &quot;$id&quot; &quot;$cname&quot; &quot;$got_v&quot; &quot;$desc&quot; &quot;$judge&quot; &gt;&gt; verdict.tsv
+done &lt; cases.tsv
+
+chmod 750 store
+chmod 640 store/* 2&gt;/dev/null
+
+{
+  printf '%s\n' &quot;# 上传安全基线报告&quot;
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 一、实现清单（$(grep -c . policy.tsv) 条）&quot;
+  awk -F'|' '{print &quot;- &quot; $1 &quot; &quot; $2 &quot;：&quot; $3}' policy.tsv
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 二、回归用例（$(grep -c . cases.tsv) 条）&quot;
+  awk -F'\t' '{print &quot;- &quot; $1 &quot; &quot; $2 &quot; -&gt; &quot; $3 &quot;（&quot; $4 &quot;，期望&quot; $5 &quot;）&quot;}' verdict.tsv
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 三、统计&quot;
+  echo &quot;通过 $ok 条，拒绝 $no 条，判定一致 $same 条，不一致 $diff 条&quot;
+  echo &quot;store 目录权限 $(stat -c '%a' store)，文件权限 $(stat -c '%a' store/* | sort -u | tr '\n' ' ')&quot;
+  echo &quot;落库 $(ls store | wc -l) 个文件&quot;
+} &gt; report.md
+
+cat report.md</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完不报错，report.md 的第一节是 8 条清单，第二节是 10 条用例</span></li><li><input type="checkbox"><span>统计行显示“通过 3 条，拒绝 7 条，判定一致 10 条，不一致 0 条”</span></li><li><input type="checkbox"><span>A1、A8、A9 三条通过并落库，文件名形如 20250611140000-f0401350.png，不含 holiday、report、photo 这些用户名字</span></li><li><input type="checkbox"><span>A2 的原因是内容不符(gif)，A3 是内容含脚本标签，A4 是超过 1 MiB，A6 是扩展名，A7 是空文件，A10 是路径字符</span></li><li><input type="checkbox"><span>report.md 里 store 目录权限是 750、文件权限是 640，落库正好 3 个文件</span></li><li><input type="checkbox"><span>把 A7（空文件）的期望改成“通过”再跑一次，不一致数变成 1——说明判定确实按期望逐条比对，而不是把结论写死</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给每条用例加一列“关卡”，记录它在第几关被拦下，统计各关卡分别拦下几条，看看哪一关最常起作用</li><li>加一组“同名不同内容”的用例：两个内容不同的 holiday.png，确认落库后是两个不同的哈希文件名，不会互相覆盖</li><li>把 policy.tsv 的八条变成脚本里的八个函数（每个返回 0 或 1），主循环只负责按顺序调用，这样加一条规则不用改动主流程</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B10.html">← 第 10 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B12.html">第 12 课：反序列化与命令注入 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

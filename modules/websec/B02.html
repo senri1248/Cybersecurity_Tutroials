@@ -1,0 +1,1200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会话、Cookie 与 JWT · Web 安全 · 璃月实验室</title>
+<meta name="description" content="让服务器在两次请求之间认出同一个人：票据怎么带、属性怎么写、状态存在哪、JWT 为什么不是加密。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B02" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 2 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">45</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>会话、Cookie 与 JWT</h1>
+    <p class="tagline">让服务器在两次请求之间认出同一个人：票据怎么带、属性怎么写、状态存在哪、JWT 为什么不是加密。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">45 道练习</span>
+      <span class="pill green">项目：登录态安全评审单：一张 Cookie 属性表 + 一份会话方案取舍</span>
+      <span class="pill">完成 B01（会用 curl 发请求、看得懂首部与状态码），能在终端里用 python3 起一个小服务。不需要任何后端框架经验。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说清 HTTP 为什么无状态、会话是怎么被应用补出来的，以及票据为什么必须不可猜</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给一条登录态 Cookie 写出 HttpOnly、Secure、SameSite、Path、Max-Age 五条属性，并逐条说明它挡什么、挡不住什么</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>看懂 Session 在服务端存成什么样，用 curl 实测注销之后旧票据立刻失效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把一段 JWT 拆成 header.payload.signature 三段并解码，指出 alg=none、载荷放敏感信息、无法撤销这三类误用</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>HTTP 是无状态的：服务器靠什么认出你</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1_stateless.sh（先按 lab 起好本机实验服务）</span></div>
+    <pre class="code"><code>sid=$(curl -s -D - -o /dev/null -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login | grep -i '^set-cookie:' | sed -n 's/.*sid=\([0-9a-f]*\).*/\1/p')
+printf '拿到票据 sid=%s\n' &quot;$sid&quot;
+curl -s -o /dev/null -w '不带票据 %{http_code}\n' http://127.0.0.1:8080/me
+curl -s -o /dev/null -w '带票据   %{http_code}\n' -H &quot;Cookie: sid=$sid&quot; http://127.0.0.1:8080/me</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>拿到票据 sid=2406192311db8f607c109edda31103bb
+不带票据 401
+带票据   200</code></div>
+  </div></div>
+  
+  <p class="prose">登录一次之后刷新页面，你还是你自己；换一个无痕窗口打开同一个站点，你就成了陌生人。这个「能认出是同一个人」的能力，协议本身并不提供。HTTP 是无状态的（stateless，直白说就是「处理完这次请求就把你忘了」）：服务器读完一条请求、写完一条响应，这次交流就算结束，它不会替你保留「上一次是谁来过」。</p>
+    <p class="prose">这样设计是有好处的：任何一台机器接到请求都能独立处理，不需要知道上一条请求落在哪台机器上，加机器就能扛更多流量。代价也很明确——登录、购物车、验证码校验这类需要「连续身份」的功能，必须由应用自己补。补的办法只有三条路：把身份塞进每次请求的首部（Cookie 或 Authorization），把状态存在服务端再用一个编号引用它（Session），或者把身份签名之后交给客户端保管（JWT 令牌）。</p>
+    <p class="prose">顺便分清两个容易混的词。认证（authentication）回答「你是谁」，只在你提交账号密码那一刻做一次；授权（authorization）回答「你能不能做这件事」，每次请求都要重新判断。登录成功之后，后续每个请求都要靠一张票据把「我已经认证过」复述一遍，否则服务器又回到失忆状态。</p>
+    <p class="prose">票据（ticket）最重要的性质是不可猜。如果它是个自增数字、用户名或者时间戳，别人顺着试几下就能冒充你；如果是 16 字节随机数，就有 128 位熵（熵在这里指「猜测难度的量度」，位数越多越难猜），穷举在实际时间里做不到。第二重要的性质是不可伪造：编号型票据靠「服务端确实存着这条记录」来证明，JWT 靠签名来证明，两者都不能靠客户端自己说了算。</p>
+    <p class="prose">记住三句话：协议无状态，状态得应用自己带；认证只做一次，之后靠票据复述；票据必须随机、有有效期、并且能被撤销。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HTTP 无状态：每条请求独立处理，服务器不会自动记住上一条是谁</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会话是应用补出来的：认证做一次，之后每个请求靠票据复述身份</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>票据有两种形态：服务端编号（session id）与自证令牌（JWT）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>票据必须不可猜（足够长的随机数）并有有效期，否则等于没有身份校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>无状态换来的是好扩展，付出的是每次请求都得自己带上身份</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%AC%AC%201%20%E6%AC%A1%20401%0A%E7%AC%AC%202%20%E6%AC%A1%20200" data-explain="%E7%AC%AC%E4%B8%80%E6%AC%A1%20sid%20%E6%98%AF%E7%A9%BA%E4%B8%B2%EF%BC%8C-z%20%E4%B8%BA%E7%9C%9F%EF%BC%8C%E6%89%93%E5%8D%B0%20401%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%AC%A1%E5%A1%AB%E8%BF%9B%E4%BA%86%E7%A5%A8%E6%8D%AE%EF%BC%8C-z%20%E4%B8%BA%E5%81%87%EF%BC%8C%E8%B5%B0%20else%20%E5%88%86%E6%94%AF%E6%89%93%E5%8D%B0%20200%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E5%B8%A6%E4%B8%8D%E5%B8%A6%E7%A5%A8%E6%8D%AE%E5%86%B3%E5%AE%9A%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%AE%A4%E4%B8%8D%E8%AE%A4%E4%BD%A0%E3%80%8D%E7%9A%84%E6%9C%80%E5%B0%8F%E6%A8%A1%E5%9E%8B%EF%BC%8C%E7%9C%9F%E5%AE%9E%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E6%98%AF%E6%8A%8A%E8%BF%99%E4%B8%80%E6%AD%A5%E6%8D%A2%E6%88%90%E4%BA%86%E3%80%8CCookie%20%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20sid%EF%BC%8C%E4%BB%A5%E5%8F%8A%E6%9F%A5%E4%B8%8D%E6%9F%A5%E5%BE%97%E5%88%B0%E5%AF%B9%E5%BA%94%E8%AE%B0%E5%BD%95%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面脚本模拟两次访问 /me，会打印哪两行？</div>
+  <pre class="ex-code"><code>sid=''
+if [ -z &quot;$sid&quot; ]; then printf '第 1 次 %s\n' 401; else printf '第 1 次 %s\n' 200; fi
+sid='2406192311db8f607c109edda31103bb'
+if [ -z &quot;$sid&quot; ]; then printf '第 2 次 %s\n' 401; else printf '第 2 次 %s\n' 200; fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>[ -z &quot;$sid&quot; ] 判断的是字符串是否为空：空为真，非空为假。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E3%80%8C%E6%97%A0%E7%8A%B6%E6%80%81%E3%80%8D%E6%8F%8F%E8%BF%B0%E7%9A%84%E6%98%AF%E8%AF%B7%E6%B1%82%E4%B9%8B%E9%97%B4%E6%B2%A1%E6%9C%89%E5%8D%8F%E8%AE%AE%E7%BA%A7%E7%9A%84%E5%85%B3%E8%81%94%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8D%E8%83%BD%E5%AD%98%E4%B8%9C%E8%A5%BF%E3%80%8D%E3%80%82%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%8D%8F%E8%AE%AE%E4%B8%8D%E7%AE%A1%EF%BC%8C%E5%BA%94%E7%94%A8%E6%89%8D%E8%A6%81%E8%87%AA%E5%B7%B1%E7%94%A8%20Cookie%20%2B%20Session%20%E6%88%96%20JWT%20%E6%8A%8A%E8%BF%9E%E7%BB%AD%E6%80%A7%E8%A1%A5%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么说 HTTP 是无状态协议？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%BD%93%E7%84%B6%E5%8F%AF%E4%BB%A5%E5%AD%98%E6%95%B0%E6%8D%AE%EF%BC%8CSession%20%E5%B0%B1%E6%98%AF%E5%AE%83%E5%AD%98%E7%9A%84%EF%BC%9B%E6%97%A0%E7%8A%B6%E6%80%81%E8%AF%B4%E7%9A%84%E6%98%AF%E5%8D%8F%E8%AE%AE%E6%9C%AC%E8%BA%AB%E4%B8%8D%E8%A6%81%E6%B1%82%E4%B8%BA%E6%9F%90%E6%AC%A1%E8%AF%B7%E6%B1%82%E8%AE%B0%E4%BD%8F%E4%B8%8A%E4%B8%8B%E6%96%87%E3%80%82">
+        <span class="k">A</span>
+        <span>因为服务器不允许保存任何数据</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%97%A0%E7%8A%B6%E6%80%81%E6%8C%87%E3%80%8C%E5%A4%84%E7%90%86%E4%B8%80%E6%9D%A1%E8%AF%B7%E6%B1%82%E4%B8%8D%E4%BE%9D%E8%B5%96%E5%89%8D%E9%9D%A2%E7%9A%84%E8%AF%B7%E6%B1%82%E3%80%8D%EF%BC%8C%E5%92%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%83%BD%E4%B8%8D%E8%83%BD%E5%AD%98%E6%95%B0%E6%8D%AE%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>因为协议不要求记住上一次请求，每条请求都要自己带够信息才能被理解</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Cookie%20%E6%AD%A3%E6%98%AF%20HTTP%20%E7%9A%84%E9%A6%96%E9%83%A8%E6%9C%BA%E5%88%B6%EF%BC%9B%E6%B2%A1%E6%9C%89%20Cookie%20%E9%A6%96%E9%83%A8%E7%9A%84%E5%B9%B4%E4%BB%A3%E6%89%8D%E7%9C%9F%E7%9A%84%E4%BB%80%E4%B9%88%E9%83%BD%E8%AE%B0%E4%B8%8D%E4%BD%8F%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%20HTTP%20%E4%B8%8D%E8%83%BD%E5%B8%A6%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 HTTP 不能携带 Cookie</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%9E%E6%8E%A5%E5%A4%8D%E7%94%A8%EF%BC%88keep-alive%EF%BC%89%E5%92%8C%E7%8A%B6%E6%80%81%E6%97%A0%E5%85%B3%EF%BC%9B%E5%B0%B1%E7%AE%97%E5%A4%8D%E7%94%A8%E5%90%8C%E4%B8%80%E6%9D%A1%E8%BF%9E%E6%8E%A5%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%9B%A0%E6%AD%A4%E8%AE%B0%E4%BD%8F%E4%BD%A0%E6%98%AF%E8%B0%81%E3%80%82">
+        <span class="k">D</span>
+        <span>因为每条请求都要新建一条 TCP 连接</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-H%22%2C%22--header%22%5D" data-explain="-H%EF%BC%88%E9%95%BF%E5%86%99%E6%B3%95%20--header%EF%BC%89%E6%8A%8A%E3%80%8C%E5%90%8D%E5%AD%97%3A%20%E5%80%BC%E3%80%8D%E5%8E%9F%E6%A0%B7%E5%A1%9E%E8%BF%9B%E8%AF%B7%E6%B1%82%E9%A6%96%E9%83%A8%EF%BC%8Ccurl%20%E4%B8%8D%E4%BC%9A%E6%9B%BF%E4%BD%A0%E5%8A%A0%E4%BB%BB%E4%BD%95%E5%89%8D%E7%BC%80%E3%80%82%E5%8A%A0%20-v%20%E5%B0%B1%E8%83%BD%E5%9C%A8%20%3E%20%E5%BC%80%E5%A4%B4%E7%9A%84%E8%A1%8C%E9%87%8C%E7%9C%8B%E5%88%B0%E5%AE%83%E7%A1%AE%E5%AE%9E%E5%8F%91%E5%87%BA%E5%8E%BB%E4%BA%86%EF%BC%8C%E8%BF%99%E6%98%AF%E6%A0%B8%E5%AF%B9%E3%80%8C%E7%A5%A8%E6%8D%AE%E6%9C%89%E6%B2%A1%E6%9C%89%E5%B8%A6%E4%B8%8A%E3%80%8D%E6%9C%80%E7%9B%B4%E6%8E%A5%E7%9A%84%E5%8A%9E%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，让 curl 在请求里带上已知的票据。</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{http_code}\n' ____ 'Cookie: sid=2406192311db8f607c109edda31103bb' http://127.0.0.1:8080/me</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>加一个自定义首部用的短选项，就是 B01 里发 JSON 时用过的那个。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%95%BF%E5%BA%A6%2032%20%E4%BD%8D%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6" data-explain="16%20%E5%AD%97%E8%8A%82%20%3D%20128%20%E4%BD%8D%EF%BC%8C%E5%86%99%E6%88%90%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E6%AD%A3%E5%A5%BD%2032%20%E4%B8%AA%E5%AD%97%E7%AC%A6%E3%80%82%E7%8C%9C%E4%B8%AD%E8%BF%99%E6%A0%B7%E4%B8%80%E5%BC%A0%E7%A5%A8%E6%8D%AE%E8%A6%81%E8%AF%95%202%20%E7%9A%84%20128%20%E6%AC%A1%E6%96%B9%E4%B8%AA%E5%80%99%E9%80%89%EF%BC%8C%E5%AE%9E%E9%99%85%E6%97%B6%E9%97%B4%E9%87%8C%E5%81%9A%E4%B8%8D%E5%88%B0%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%8D%A2%E6%88%90%E8%87%AA%E5%A2%9E%20id%EF%BC%881%E3%80%812%E3%80%813%E2%80%A6%E2%80%A6%EF%BC%89%EF%BC%8C%E5%88%AB%E4%BA%BA%E6%8C%89%E9%A1%BA%E5%BA%8F%E8%AF%95%E5%87%A0%E4%B8%8B%E5%B0%B1%E8%BF%9B%E4%BA%86%E5%88%AB%E4%BA%BA%E7%9A%84%E8%B4%A6%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印什么？为什么说这样生成的票据猜不出来？</div>
+  <pre class="ex-code"><code>tok=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
+printf '长度 %s 位十六进制\n' &quot;${#tok}&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>od -An -tx1 把每个字节写成两位十六进制，tr -d ' \n' 把空格和换行都删掉。16 个字节还剩下多少个字符？</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="URL%20%E4%BC%9A%E8%BF%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%86%E5%8F%B2%E3%80%81%E4%BB%A3%E7%90%86%E6%97%A5%E5%BF%97%E3%80%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%AE%BF%E9%97%AE%E6%97%A5%E5%BF%97%E3%80%81%E8%B7%A8%E7%AB%99%E8%B7%B3%E8%BD%AC%E7%9A%84%20Referer%20%E9%A6%96%E9%83%A8%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E7%A5%A8%E6%8D%AE%E6%8A%84%E5%9C%A8%E6%98%8E%E4%BF%A1%E7%89%87%E4%B8%8A%E5%88%B0%E5%A4%84%E5%AF%84%E3%80%82%E4%BC%9A%E8%AF%9D%E7%A5%A8%E6%8D%AE%E5%BA%94%E8%AF%A5%E6%94%BE%E5%9C%A8%20Cookie%20%E9%A6%96%E9%83%A8%EF%BC%88%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%B8%A6%EF%BC%89%E6%88%96%20Authorization%20%E9%A6%96%E9%83%A8%EF%BC%8C%E8%BF%99%E4%B8%A4%E5%A4%84%E9%83%BD%E6%9C%89%E9%85%8D%E5%A5%97%E7%9A%84%E5%B1%9E%E6%80%A7%E4%BF%9D%E6%8A%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本把票据放进了 URL，代理和访问日志里会留下完整的 session id。改成正确的位置。</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{http_code}\n' &quot;http://127.0.0.1:8080/me?sid=2406192311db8f607c109edda31103bb&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>curl -s -o /dev/null -w '%{http_code}\n' -H 'Cookie: sid=2406192311db8f607c109edda31103bb' 'http://127.0.0.1:8080/me'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E6%AD%A5%E8%AE%B0%E7%89%A2%EF%BC%9A%E5%93%8D%E5%BA%94%E9%87%8C%20Set-Cookie%20%E4%B8%8B%E5%8F%91%20%E2%86%92%20%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8C%89%E5%9F%9F%E5%AD%98%E8%B5%B7%E6%9D%A5%20%E2%86%92%20%E4%B9%8B%E5%90%8E%E5%90%8C%E5%9F%9F%E8%AF%B7%E6%B1%82%E8%87%AA%E5%8A%A8%E6%94%BE%E8%BF%9B%20Cookie%20%E9%A6%96%E9%83%A8%E3%80%82%E5%B1%9E%E6%80%A7%E5%8F%AA%E7%BA%A6%E6%9D%9F%E7%AC%AC%E4%B8%89%E6%AD%A5%E5%92%8C%E5%AD%98%E6%B4%BB%E6%9C%9F%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%8F%98%E8%BF%99%E4%B8%AA%E6%B5%81%E7%A8%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">浏览器收到一条 Set-Cookie 之后，下一次请求会自动做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20Cookie%20%E7%9A%84%E5%85%A8%E9%83%A8%E4%BB%B7%E5%80%BC%EF%BC%9A%E4%B8%80%E5%A4%84%E4%B8%8B%E5%8F%91%EF%BC%8C%E5%90%8E%E7%BB%AD%E8%87%AA%E5%8A%A8%E5%A4%8D%E8%BF%B0%EF%BC%9B%E5%B1%9E%E6%80%A7%E5%86%B3%E5%AE%9A%E5%AE%83%E5%9C%A8%E4%BB%80%E4%B9%88%E6%9D%A1%E4%BB%B6%E4%B8%8B%E6%89%8D%E8%A2%AB%E6%8B%BF%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>向同一站点发请求时自动在 Cookie 首部带上这个值，具体带不带还要受 Domain、Path、Secure、SameSite 限制</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Cookie%20%E7%94%B1%E6%B5%8F%E8%A7%88%E5%99%A8%E7%AE%A1%E7%90%86%E5%B9%B6%E6%8C%89%E5%9F%9F%E8%87%AA%E5%8A%A8%E5%9B%9E%E4%BC%A0%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E8%84%9A%E6%9C%AC%E5%8F%82%E4%B8%8E%EF%BC%9B%E5%A1%9E%E8%BF%9B%20localStorage%20%E6%98%AF%E5%8F%A6%E4%B8%80%E5%A5%97%E5%81%9A%E6%B3%95%EF%BC%8C%E8%BF%98%E5%BE%97%E8%87%AA%E5%B7%B1%E5%86%99%E4%BB%A3%E7%A0%81%E5%B8%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>把值存进 localStorage，由页面脚本自己放进请求</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%89%8B%E5%B7%A5%E8%AF%BB%20cookie%20%E5%8F%AA%E5%9C%A8%E5%B0%91%E6%95%B0%E5%9C%BA%E6%99%AF%E9%9C%80%E8%A6%81%EF%BC%9B%E8%87%AA%E5%8A%A8%E5%9B%9E%E4%BC%A0%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E9%BB%98%E8%AE%A4%E8%A1%8C%E4%B8%BA%EF%BC%8C%E8%80%8C%E4%B8%94%20HttpOnly%20%E7%9A%84%20cookie%20%E8%84%9A%E6%9C%AC%E6%A0%B9%E6%9C%AC%E8%AF%BB%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>每次都要脚本先读 document.cookie 再写进请求头</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AD%98%E6%B4%BB%E6%9C%9F%E7%94%B1%20Max-Age%20%E6%88%96%20Expires%20%E5%86%B3%E5%AE%9A%EF%BC%9B%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E5%86%99%E6%89%8D%E6%98%AF%E3%80%8C%E5%85%B3%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%8D%E7%9A%84%E4%BC%9A%E8%AF%9D%20cookie%EF%BC%8C%E8%80%8C%E4%B8%94%E8%BF%99%E5%92%8C%E6%A0%87%E7%AD%BE%E9%A1%B5%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>只在当前这条连接里生效，关掉标签页就失效</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-z%22%5D" data-explain="%5B%20-z%20%22%24sid%22%20%5D%20%E5%9C%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%BA%E7%A9%BA%E6%97%B6%E8%BF%94%E5%9B%9E%E7%9C%9F%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%89%93%E5%8D%B0%20401%20%E6%9C%AA%E7%99%BB%E5%BD%95%E3%80%82%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9A%84%E7%AD%89%E4%BB%B7%E9%80%BB%E8%BE%91%E6%98%AF%E3%80%8CCookie%20%E9%87%8C%E6%B2%A1%E6%9C%89%20sid%EF%BC%8C%E6%88%96%E8%80%85%E6%9C%89%20sid%20%E4%BD%86%E6%9F%A5%E4%B8%8D%E5%88%B0%E8%AE%B0%E5%BD%95%E3%80%8D%EF%BC%8C%E4%B8%A4%E6%9D%A1%E4%BB%BB%E4%B8%80%E6%88%90%E7%AB%8B%E5%B0%B1%E5%9B%9E%20401%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全判断：没有票据就返回 401。</div>
+  <pre class="ex-code"><code>sid=''
+if [ ____ &quot;$sid&quot; ]; then printf '%s\n' '401 未登录'; else printf '%s\n' '200 已登录'; fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-z 判空，-n 判非空，两者正好相反。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>Cookie 的三件套：HttpOnly、Secure、SameSite</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2_cookiejar.sh（curl 的 cookie jar 长什么样）</span></div>
+    <pre class="code"><code>rm -f jar.txt
+curl -s -c jar.txt -o /dev/null -w 'login %{http_code}\n' -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login
+tail -n 1 jar.txt
+tail -n 1 jar.txt | awk -F'\t' '{printf &quot;域=%s 只走HTTPS=%s 名=%s\n&quot;, $1, $4, $6}'
+curl -s -b jar.txt -o /dev/null -w '带着 jar 访问 %{http_code}\n' http://127.0.0.1:8080/me</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>login 200
+#HttpOnly_127.0.0.1	FALSE	/	TRUE	1800003600	sid	2406192311db8f607c109edda31103bb
+域=#HttpOnly_127.0.0.1 只走HTTPS=TRUE 名=sid
+带着 jar 访问 200</code></div>
+  </div></div>
+  
+  <p class="prose">Cookie 的机制只有两步：服务器在响应里加一条 Set-Cookie 首部（下发），浏览器按域把它存起来；此后每次向这个域发请求，浏览器自动在同名的 Cookie 首部里回传。注意方向：Set-Cookie 只出现在响应里，Cookie 只出现在请求里，名字不同就是方向不同。</p>
+    <p class="prose">一条 Set-Cookie 是「名字=值」再加上若干用分号隔开的属性。最容易写错的是这三个：HttpOnly（脚本读不到）、Secure（只走 HTTPS）、SameSite（跨站时带不带）。这三个属性都不是加密，它们不改变票据的值，只约束浏览器在什么条件下才把这张票据拿出来、拿给谁。</p>
+    <p class="prose">HttpOnly 的作用是让 JavaScript 拿不到这条 cookie。document.cookie 读不到它，所以 XSS（跨站脚本，攻击者让你的页面执行他的脚本）就算跑起来也搬不走会话票据。但它挡的是「脚本窃取」，不挡「脚本以你的身份发请求」——攻击者根本不需要看见票据，也能借你的浏览器把请求发出去。</p>
+    <p class="prose">Secure 表示这条 cookie 只在 HTTPS 连接上发送，防止明文 Wi-Fi 或中间代理直接把 Cookie 首部抄走。它对本地调试有个例外：浏览器把 http://localhost 当作安全上下文，所以 Secure 的 cookie 在 localhost 上照样收发正常。SameSite 控制「从别的站点发起的请求要不要带上这条 cookie」：Strict 几乎都不带，Lax 只在顶层导航的 GET 里带，None 是都带（但必须同时有 Secure，否则浏览器直接扔掉这条 cookie）。</p>
+    <p class="prose">还有两个属性决定了票据的作用范围：Path 圈定哪些路径会带上它，写 / 表示整站；Max-Age（秒）或 Expires（绝对时间）决定存活期，都不写就是会话 cookie。两个前缀也值得记：名字以 __Secure- 开头必须带 Secure；以 __Host- 开头必须带 Secure、Path=/，并且不能有 Domain，这是最严的一种，浏览器会拒绝不合规的下发。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Set-Cookie 下发、Cookie 回传，方向相反、名字不同</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HttpOnly 让脚本读不到票据，挡 XSS 窃取，但不挡借你身份发请求</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Secure 只在 HTTPS 上发送；localhost 被浏览器当作安全上下文，所以本地调试也能用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SameSite=Lax/Strict 挡跨站请求带票（CSRF）；SameSite=None 必须同时有 Secure</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Path 圈定路径范围，Max-Age/Expires 定存活期；__Host- 前缀要求 Secure + Path=/ + 无 Domain</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="%E4%B8%89%E6%9D%A1%E5%B1%9E%E6%80%A7%E5%90%84%E7%AE%A1%E4%B8%80%E6%AE%B5%EF%BC%9AHttpOnly%20%E7%AE%A1%E3%80%8C%E8%84%9A%E6%9C%AC%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E3%80%8D%EF%BC%8CSecure%20%E7%AE%A1%E3%80%8C%E4%BC%A0%E8%BE%93%E8%B5%B0%E4%B8%8D%E8%B5%B0%E5%8A%A0%E5%AF%86%E3%80%8D%EF%BC%8CSameSite%20%E7%AE%A1%E3%80%8C%E8%B7%A8%E7%AB%99%E8%A6%81%E4%B8%8D%E8%A6%81%E5%B8%A6%E3%80%8D%E3%80%82%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%E8%AE%B0%EF%BC%8C%E8%AF%84%E5%AE%A1%E6%97%B6%E5%B0%B1%E4%BC%9A%E6%BC%8F%E6%8E%89%E7%9C%9F%E6%AD%A3%E8%AF%A5%E5%8A%A0%E7%9A%84%E9%82%A3%E4%B8%80%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">HttpOnly 主要挡住的是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82HttpOnly%20%E8%AE%A9%20document.cookie%20%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%AE%83%EF%BC%8C%E6%B3%A8%E5%85%A5%E7%9A%84%E8%84%9A%E6%9C%AC%E6%8B%BF%E4%B8%8D%E5%88%B0%E5%80%BC%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%B2%A1%E6%B3%95%E6%8A%8A%E7%A5%A8%E6%8D%AE%E5%8F%91%E5%88%B0%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%99%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>页面脚本（比如被注入的 XSS）通过 document.cookie 读走会话票据</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20Secure%20%E7%9A%84%E8%81%8C%E8%B4%A3%EF%BC%9B%E4%B8%8D%E5%8A%A0%E5%AF%86%E4%BC%A0%E8%BE%93%E7%9A%84%E8%AF%9D%EF%BC%8CHttpOnly%20%E4%B8%80%E7%82%B9%E7%94%A8%E4%B9%9F%E6%B2%A1%E6%9C%89%EF%BC%8C%E9%A6%96%E9%83%A8%E7%85%A7%E6%A0%B7%E5%9C%A8%E8%B7%AF%E4%B8%8A%E8%A2%AB%E8%AF%BB%E8%B5%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>明文网络上的中间人抄走 Cookie 首部</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E6%98%AF%20SameSite%20%E5%92%8C%20CSRF%20token%20%E7%9A%84%E9%A2%86%E5%9F%9F%EF%BC%9BHttpOnly%20%E4%B8%8D%E7%AE%A1%E8%AF%B7%E6%B1%82%E4%BB%8E%E5%93%AA%E6%9D%A5%EF%BC%8C%E5%8F%AA%E4%BF%9D%E8%AF%81%E8%84%9A%E6%9C%AC%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%80%BC%E3%80%82">
+        <span class="k">C</span>
+        <span>别的站点伪造请求借用你的登录态</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%87%E6%9C%9F%E7%94%B1%20Max-Age%2FExpires%20%E5%92%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%A1%E9%AA%8C%E5%86%B3%E5%AE%9A%EF%BC%8C%E5%92%8C%20HttpOnly%20%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>票据过期之后还能继续使用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="5" data-explain="%E6%8C%89%E5%88%86%E5%8F%B7%E5%88%87%E5%BC%80%E6%98%AF%206%20%E6%AE%B5%EF%BC%8C%E7%AC%AC%E4%B8%80%E6%AE%B5%E6%98%AF%E5%90%8D%E5%AD%97%3D%E5%80%BC%EF%BC%8C%E5%89%A9%E4%B8%8B%205%20%E6%AE%B5%E6%89%8D%E6%98%AF%E5%B1%9E%E6%80%A7%EF%BC%9APath%E3%80%81HttpOnly%E3%80%81Secure%E3%80%81SameSite%E3%80%81Max-Age%E3%80%82%E6%A3%80%E6%9F%A5%E4%B8%80%E6%9D%A1%20Set-Cookie%20%E6%97%B6%E6%8C%89%E8%BF%99%E4%B8%AA%E5%8A%9E%E6%B3%95%E9%80%90%E6%AE%B5%E7%9C%8B%EF%BC%8C%E6%AF%94%E7%94%A8%E7%9C%BC%E7%9D%9B%E6%89%AB%E5%8F%AF%E9%9D%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本打印的数字是多少？它数的是什么？</div>
+  <pre class="ex-code"><code>line='sid=2406192311db8f607c109edda31103bb; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600'
+printf '%s\n' &quot;$line&quot; | tr ';' '\n' | sed 's/^ *//' | tail -n +2 | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>tr 把分号换成换行，tail -n +2 从第二行开始数，跳过「名字=值」那一段。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-c%22%2C%22--cookie-jar%22%5D" data-explain="-c%EF%BC%88cookie-jar%EF%BC%89%E6%8A%8A%E8%BF%99%E6%AC%A1%E4%BA%A4%E4%BA%92%E9%87%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8B%E5%8F%91%E7%9A%84%20cookie%20%E5%86%99%E8%BF%9B%E6%96%87%E4%BB%B6%EF%BC%9B-b%20%E6%89%8D%E6%98%AF%E6%8A%8A%E6%96%87%E4%BB%B6%E9%87%8C%E7%9A%84%20cookie%20%E5%B8%A6%E4%B8%8A%E5%8E%BB%E3%80%82%E4%B8%A4%E4%B8%AA%E5%AD%97%E6%AF%8D%E5%8F%AA%E5%B7%AE%E4%B8%80%E4%B8%AA%EF%BC%8C%E6%96%B9%E5%90%91%E6%AD%A3%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%8C%E5%86%99%E5%8F%8D%E4%BA%86%E4%BC%9A%E5%BE%97%E5%88%B0%E3%80%8C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E4%BD%86%E4%B8%8B%E4%B8%80%E6%AC%A1%E8%BF%98%E6%98%AF%20401%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，把服务器下发的 cookie 存进 jar.txt，正文不打印。</div>
+  <pre class="ex-code"><code>curl -s ____ jar.txt -o /dev/null -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-c 是 cookie-jar（写进文件），-b 是 cookie（从文件读出来发送），一写一读。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%B7%A8%E7%AB%99%E8%A6%81%E5%B8%A6%E7%A5%A8%E5%B0%B1%E5%BE%97%E5%86%99%20None%EF%BC%8C%E8%80%8C%20None%20%E9%85%8D%20Secure%20%E6%98%AF%E7%A1%AC%E6%80%A7%E6%90%AD%E9%85%8D%E3%80%82%E7%9C%9F%E6%AD%A3%E4%B8%8A%E7%BA%BF%E6%97%B6%E8%BF%98%E8%A6%81%E5%90%8C%E6%97%B6%E7%A1%AE%E8%AE%A4%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9Ahttps%20%E7%94%9F%E6%95%88%E3%80%81%E5%89%8D%E7%AB%AF%E8%AF%B7%E6%B1%82%E5%B8%A6%E4%B8%8A%20credentials%EF%BC%88fetch%20%E7%9A%84%20credentials%3A%20'include'%EF%BC%89%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%80%E6%A0%B7%E4%B8%8D%E5%B8%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">前后端分离：前端在 app.example.test，后端在 api.example.test，接口需要跨站带上 cookie。Set-Cookie 怎么写才对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%B7%A8%E7%AB%99%E5%8F%91%E9%80%81%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E5%A3%B0%E6%98%8E%20None%EF%BC%8C%E8%80%8C%20None%20%E5%BF%85%E9%A1%BB%E5%90%8C%E6%97%B6%E6%9C%89%20Secure%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E4%B8%A2%E5%BC%83%E6%95%B4%E6%9D%A1%20cookie%EF%BC%8C%E8%A1%A8%E7%8E%B0%E5%B0%B1%E6%98%AF%E3%80%8C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E4%BD%86%E4%B8%8B%E4%B8%80%E4%B8%AA%E8%AF%B7%E6%B1%82%E5%8F%88%E6%B2%A1%E6%9C%89%E8%BA%AB%E4%BB%BD%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">SameSite=None; Secure</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Lax%20%E5%8F%AA%E5%85%81%E8%AE%B8%E9%A1%B6%E5%B1%82%E5%AF%BC%E8%88%AA%E7%9A%84%20GET%20%E6%90%BA%E5%B8%A6%EF%BC%8C%E5%89%8D%E7%AB%AF%20fetch%2FXHR%20%E7%9A%84%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E5%B8%A6%E4%B8%8D%E4%B8%8A%EF%BC%8C%E7%99%BB%E5%BD%95%E6%80%81%E5%9C%A8%E6%8E%A5%E5%8F%A3%E4%B8%8A%E5%B0%B1%E4%B8%A2%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">SameSite=Lax; Secure</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BC%BA%20Secure%20%E6%97%B6%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9B%B4%E6%8E%A5%E6%8B%92%E6%94%B6%E8%BF%99%E6%9D%A1%20Set-Cookie%EF%BC%8C%E6%AF%94%E4%B8%8D%E5%86%99%E6%9B%B4%E7%B3%9F%EF%BC%9A%E4%BD%A0%E4%BB%A5%E4%B8%BA%E8%AE%BE%E7%BD%AE%E4%BA%86%EF%BC%8C%E5%AE%9E%E9%99%85%E4%B8%80%E6%9D%A1%E9%83%BD%E6%B2%A1%E5%AD%98%E4%B8%8B%E6%9D%A5%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">SameSite=None（不加 Secure）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Strict%20%E8%BF%9E%E4%BB%8E%E5%88%AB%E7%9A%84%E7%AB%99%E7%82%B9%E7%82%B9%E5%87%BB%E9%93%BE%E6%8E%A5%E8%BF%87%E6%9D%A5%E9%83%BD%E4%B8%8D%E5%B8%A6%20cookie%EF%BC%8C%E7%94%A8%E6%88%B7%E4%BB%8E%E9%82%AE%E4%BB%B6%E6%88%96%E6%90%9C%E7%B4%A2%E7%BB%93%E6%9E%9C%E7%82%B9%E8%BF%9B%E7%AB%99%E7%82%B9%E6%97%B6%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%9C%AA%E7%99%BB%E5%BD%95%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">SameSite=Strict</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%23HttpOnly_127.0.0.1%20TRUE%20sid" data-explain="%E4%B8%83%E5%88%97%E4%BE%9D%E6%AC%A1%E6%98%AF%EF%BC%9A%E5%9F%9F%E3%80%81%E6%98%AF%E5%90%A6%E5%90%AB%E5%AD%90%E5%9F%9F%E3%80%81%E8%B7%AF%E5%BE%84%E3%80%81%E6%98%AF%E5%90%A6%E5%8F%AA%E8%B5%B0%20HTTPS%E3%80%81%E8%BF%87%E6%9C%9F%E6%97%B6%E9%97%B4%E6%88%B3%E3%80%81%E5%90%8D%E5%AD%97%E3%80%81%E5%80%BC%E3%80%82%E7%AC%AC%E4%B8%80%E5%88%97%E7%9A%84%20%23HttpOnly_%20%E5%89%8D%E7%BC%80%E6%98%AF%20jar%20%E7%94%A8%E6%9D%A5%E6%A0%87%E8%AE%B0%E3%80%8C%E8%BF%99%E6%9D%A1%E6%98%AF%20HttpOnly%E3%80%8D%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E8%AF%BB%E5%9B%9E%E5%8E%BB%E6%97%B6%20curl%20%E4%BC%9A%E8%BF%98%E5%8E%9F%EF%BC%9B%E7%AC%AC%E5%9B%9B%E5%88%97%20TRUE%20%E8%A1%A8%E7%A4%BA%20secure%E3%80%82%E7%9C%8B%E6%87%82%E8%BF%99%E4%B8%83%E5%88%97%EF%BC%8C%E4%BD%A0%E5%B0%B1%E8%83%BD%E6%89%8B%E5%B7%A5%E9%80%A0%E4%B8%80%E6%9D%A1%20cookie%20%E5%8E%BB%E6%B5%8B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印什么？三列分别是什么？</div>
+  <pre class="ex-code"><code>line=$'#HttpOnly_127.0.0.1\tFALSE\t/\tTRUE\t1703600000\tsid\t2406192311db8f607c109edda31103bb'
+printf '%s\n' &quot;$line&quot; | awk '{print $1, $4, $6}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>$'...' 里的 \t 会被 bash 变成真正的制表符；curl 的 cookie jar 是七列，用制表符分隔。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E8%A7%84%E5%88%99%E5%BE%88%E7%A1%AC%EF%BC%9ASameSite%3DNone%20%E5%BF%85%E9%A1%BB%E5%90%8C%E6%97%B6%E5%B8%A6%20Secure%EF%BC%8C%E5%90%A6%E5%88%99%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8B%92%E6%94%B6%E6%95%B4%E6%9D%A1%20cookie%E3%80%82%E5%B1%9E%E6%80%A7%E4%B9%A6%E5%86%99%E9%A1%BA%E5%BA%8F%E4%B8%8D%E5%BD%B1%E5%93%8D%E8%AF%AD%E4%B9%89%EF%BC%8C%E4%BD%86%E6%8A%8A%20Secure%20%E5%92%8C%20HttpOnly%20%E7%B4%A7%E6%8C%A8%E7%9D%80%E5%86%99%E4%B8%8A%EF%BC%8C%E8%AF%84%E5%AE%A1%E6%97%B6%E4%B8%80%E7%9C%BC%E5%B0%B1%E8%83%BD%E7%9C%8B%E5%87%BA%E6%B2%A1%E6%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条 Set-Cookie 在 HTTPS 页面上依然没生效，浏览器控制台说它被拒绝。请改对。</div>
+  <pre class="ex-code"><code>Set-Cookie: sid=2406192311db8f607c109edda31103bb; Path=/; SameSite=None; HttpOnly</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>Set-Cookie: sid=2406192311db8f607c109edda31103bb; Path=/; Secure; HttpOnly; SameSite=None</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%89%8D%E7%BC%80%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E5%85%8D%E8%B4%B9%E9%80%81%E7%9A%84%E4%B8%80%E9%81%93%E4%BF%9D%E9%99%A9%EF%BC%9A%E5%90%8D%E5%AD%97%E4%B8%80%E6%94%B9%EF%BC%8C%E5%B1%9E%E6%80%A7%E5%86%99%E9%94%99%E5%B0%B1%E7%9B%B4%E6%8E%A5%E8%A2%AB%E6%8B%92%E6%94%B6%EF%BC%8C%E9%85%8D%E7%BD%AE%E6%BC%8F%E6%B4%9E%E5%9C%A8%E5%BC%80%E5%8F%91%E9%98%B6%E6%AE%B5%E5%B0%B1%E6%9A%B4%E9%9C%B2%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%AD%89%E5%88%B0%E5%87%BA%E4%BA%8B%E3%80%82__Secure-%20%E5%8F%AA%E9%9C%80%E8%A6%81%20Secure%EF%BC%8C%E8%A6%81%E6%B1%82%E6%AF%94%20__Host-%20%E6%9D%BE%E4%B8%80%E6%A1%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 cookie 名字加 __Host- 前缀（比如 __Host-sid）时，浏览器要求什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E6%A0%B7%E8%83%BD%E4%BF%9D%E8%AF%81%E8%BF%99%E6%9D%A1%20cookie%20%E5%8F%AA%E5%B1%9E%E4%BA%8E%E5%BD%93%E5%89%8D%E4%B8%BB%E6%9C%BA%E3%80%81%E5%8F%AA%E8%B5%B0%20HTTPS%EF%BC%8C%E5%AD%90%E5%9F%9F%E4%B9%9F%E6%B2%A1%E6%B3%95%E8%A6%86%E7%9B%96%E5%AE%83%EF%BC%8C%E6%98%AF%E9%98%B2%E3%80%8C%E5%AD%90%E5%9F%9F%E6%8A%95%E6%AF%92%E3%80%8D%E7%9A%84%E5%BC%BA%E7%BA%A6%E6%9D%9F%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">必须带 Secure、Path=/，并且不能有 Domain 属性</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82__Host-%20%E7%9A%84%E7%BA%A6%E6%9D%9F%E5%8F%AA%E5%92%8C%E4%BC%A0%E8%BE%93%E3%80%81%E8%B7%AF%E5%BE%84%E3%80%81%E5%9F%9F%E6%9C%89%E5%85%B3%EF%BC%9BHttpOnly%20%E6%98%AF%E5%8F%A6%E4%B8%80%E5%9B%9E%E4%BA%8B%EF%BC%8C%E8%99%BD%E7%84%B6%E7%99%BB%E5%BD%95%E7%A5%A8%E6%8D%AE%E9%80%9A%E5%B8%B8%E4%B9%9F%E8%AF%A5%E5%B8%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>必须带 HttpOnly，其余不限</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B8%A6%E4%BB%BB%E4%BD%95%20Domain%20%E9%83%BD%E4%B8%8D%E7%AC%A6%E5%90%88%20__Host-%20%E7%9A%84%E8%A6%81%E6%B1%82%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E7%9B%B4%E6%8E%A5%E4%B8%A2%E5%BC%83%E8%BF%99%E6%9D%A1%20cookie%E3%80%82">
+        <span class="k">C</span>
+        <span>可以带 Domain，只要域和当前站点一致</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%89%8D%E7%BC%80%E8%A7%84%E5%88%99%E9%87%8C%E6%B2%A1%E6%9C%89%20SameSite%20%E8%BF%99%E4%B8%80%E6%9D%A1%EF%BC%9BSameSite%20%E5%8F%96%E4%BB%80%E4%B9%88%E5%80%BC%E5%8F%96%E5%86%B3%E4%BA%8E%E4%BD%A0%E7%9A%84%E7%AB%99%E7%82%B9%E6%98%AF%E5%90%A6%E9%9C%80%E8%A6%81%E8%B7%A8%E7%AB%99%E6%90%BA%E5%B8%A6%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">必须带 SameSite=Strict</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>服务端 Session：票据背后那本账</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3_session_store.sh（看看那本账长什么样）</span></div>
+    <pre class="code"><code>ls -1 sessions/ | head -3
+cat sessions/2406192311db8f607c109edda31103bb.json
+jq -r '.exp' sessions/2406192311db8f607c109edda31103bb.json
+rm -f sessions/2406192311db8f607c109edda31103bb.json
+curl -s -o /dev/null -w '删掉记录后再访问 %{http_code}\n' -H 'Cookie: sid=2406192311db8f607c109edda31103bb' http://127.0.0.1:8080/me</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>2406192311db8f607c109edda31103bb.json
+b7d1c0a4e2f38d5b1a9c7e6f0d2b8453.json
+f10e5d8a3c7b4926d0ea18b5c63f9027.json
+{&quot;user_id&quot;: 42, &quot;iat&quot;: 1700000000, &quot;exp&quot;: 1700003600}
+1700003600
+删掉记录后再访问 401</code></div>
+  </div></div>
+  
+  <p class="prose">Session（会话）在服务端是一条记录：登录成功后，服务端生成一个随机编号（session id），把「这个编号对应哪个用户、什么时候登录、什么时候过期」写进一张表或一个键值库，再把编号发给浏览器。之后浏览器每次带编号来，服务端拿编号去查记录，查到就说明你是谁。票据本身没有含义，含义全在服务端那本账里。</p>
+    <p class="prose">存储介质从简单到复杂：进程内存（一个字典，重启就全丢，多进程不共享）、文件目录（一个会话一个文件，简单可查，适合学习和小站点）、Redis（带 TTL，过期自动清理，多台机器共享，生产最常用）、数据库表（好审计，慢一些）。选哪个取决于部署形态：只要你的服务会出现第二个进程或第二台机器，就必须用共享存储，否则一半请求认不出你。</p>
+    <p class="prose">因为状态在服务端，注销就变得非常干脆：删掉那条记录，票据立刻失效，哪怕浏览器里还留着这个编号也没用。这是 Session 相对 JWT 最大的优势——能主动把人踢下线。反过来，服务端要替每个在线用户存一份数据，用户量很大时是实打实的成本。</p>
+    <p class="prose">会话记录里应该只放「指针」，不放大对象：user_id、登录时间、过期时间，必要时加一个角色快照。不要把密码、身份证号、完整用户资料塞进去——一旦存储被读（运维误开只读权限、备份丢在共享盘、调试日志把值打出来），泄漏面就被放大了。要展示资料，就用 user_id 每次回数据库查。</p>
+    <p class="prose">最后两个经典坑。其一是会话固定（session fixation）：如果登录前后用的是同一个 session id，攻击者可以先让受害者用他指定的编号登录，然后自己拿这个编号进来。正确做法是登录成功时换一个新编号并删掉旧的。其二是过期策略：只设空闲过期（多久不用才失效）会让一直活跃的会话永不失效，只设绝对过期又会让正在操作的正常用户被突然踢出，通常两条都要有。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Session 的真身是服务端的一条记录，浏览器只拿到一个随机编号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>内存 / 文件 / Redis / 数据库四种介质各有取舍；多进程多机器必须用共享存储</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>注销 = 删服务端记录，票据立即失效，这是 Session 相对 JWT 的核心优势</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会话记录只放 user_id 这类指针，不放密码和敏感资料</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>登录成功要换新 session id（防会话固定）；过期最好同时有绝对和空闲两条</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E4%BC%9A%E8%AF%9D%E6%9C%89%E6%95%88%EF%BC%8C%E8%BF%98%E5%89%A9%202600%20%E7%A7%92" data-explain="1700003600%20-%201700001000%20%3D%202600%E3%80%82%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%AF%8F%E6%AC%A1%E8%AF%BB%E4%BC%9A%E8%AF%9D%E9%83%BD%E8%A6%81%E5%81%9A%E8%BF%99%E4%B8%AA%E6%AF%94%E8%BE%83%EF%BC%9B%E7%94%9F%E4%BA%A7%E4%B8%8A%E4%B8%80%E8%88%AC%E6%8A%8A%E8%BF%87%E6%9C%9F%E6%97%B6%E9%97%B4%E5%86%99%E8%BF%9B%E8%AE%B0%E5%BD%95%E3%80%81%E4%BA%A4%E7%BB%99%E5%AD%98%E5%82%A8%E5%B1%82%EF%BC%88%E6%AF%94%E5%A6%82%20Redis%20%E7%9A%84%20TTL%EF%BC%89%E8%87%AA%E5%8A%A8%E6%B8%85%E7%90%86%EF%BC%8C%E4%BD%86%E5%88%A4%E6%96%AD%E9%80%BB%E8%BE%91%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%A4%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印什么？</div>
+  <pre class="ex-code"><code>now=1700001000
+exp=1700003600
+if [ &quot;$now&quot; -lt &quot;$exp&quot; ]; then printf '会话有效，还剩 %s 秒\n' &quot;$(( exp - now ))&quot;; else printf '会话已过期\n'; fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先比较大小，再算差值：exp 减 now。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%8D%AE%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%EF%BC%9A%E6%8B%BF%E6%97%A7%E7%A5%A8%E6%8D%AE%E5%86%8D%E8%AF%B7%E6%B1%82%E4%B8%80%E6%AC%A1%EF%BC%8C%E6%98%AF%E4%B8%8D%E6%98%AF%20401%E3%80%82%E5%87%A1%E6%98%AF%E5%81%9A%E4%B8%8D%E5%88%B0%E8%BF%99%E4%B8%80%E7%82%B9%E7%9A%84%E3%80%8C%E6%B3%A8%E9%94%80%E3%80%8D%EF%BC%8C%E9%83%BD%E5%8F%AA%E6%98%AF%E6%8A%8A%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8A%E7%9A%84%E6%98%BE%E7%A4%BA%E6%B8%85%E6%8E%89%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户点击「退出登录」，服务端怎么做才算真的注销了？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%B8%A4%E6%AD%A5%E9%83%BD%E8%A6%81%EF%BC%9A%E4%B8%8D%E5%88%A0%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%97%A7%E7%BC%96%E5%8F%B7%E4%BB%8D%E7%84%B6%E5%8F%AF%E7%94%A8%EF%BC%9B%E4%B8%8D%E8%AF%B7%E6%B5%8F%E8%A7%88%E5%99%A8%E6%B8%85%EF%BC%8C%E7%94%A8%E6%88%B7%E4%B8%8B%E6%AC%A1%E8%BF%98%E4%BC%9A%E5%B8%A6%E7%9D%80%E4%B8%80%E4%B8%AA%E6%AD%BB%E7%BC%96%E5%8F%B7%E8%BF%87%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>删掉服务端的会话记录，同时让浏览器把 cookie 清掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E9%94%99%E6%B3%95%EF%BC%9Acookie%20%E8%83%BD%E4%BB%8E%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%86%E5%8F%B2%E5%92%8C%E6%8A%93%E5%8C%85%E9%87%8C%E6%89%BE%E5%9B%9E%E6%9D%A5%EF%BC%8C%E9%87%8D%E6%94%BE%E4%B8%80%E6%AC%A1%E5%B0%B1%E8%83%BD%E7%BB%A7%E7%BB%AD%E7%94%A8%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%B3%A8%E9%94%80%E3%80%82">
+        <span class="k">B</span>
+        <span>只让浏览器把 cookie 删掉，服务端不用动</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%BB%B6%E9%95%BF%E6%9C%89%E6%95%88%E6%9C%9F%E6%98%AF%E5%8F%8D%E6%96%B9%E5%90%91%E6%93%8D%E4%BD%9C%EF%BC%9B%E7%94%A8%E6%88%B7%E7%82%B9%E4%BA%86%E9%80%80%E5%87%BA%EF%BC%8C%E6%97%A7%E7%A5%A8%E6%8D%AE%E5%BF%85%E9%A1%BB%E7%AB%8B%E5%88%BB%E4%B8%8D%E5%8F%AF%E7%94%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>把这条会话的过期时间改成明天</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%97%A7%E7%9A%84%E7%95%99%E7%9D%80%E5%B0%B1%E8%BF%98%E8%83%BD%E7%94%A8%EF%BC%9B%E6%8D%A2%E7%BC%96%E5%8F%B7%E6%98%AF%E7%99%BB%E5%BD%95%E6%97%B6%E9%98%B2%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E7%9A%84%E5%81%9A%E6%B3%95%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%B3%A8%E9%94%80%E7%9A%84%E5%81%9A%E6%B3%95%E3%80%82">
+        <span class="k">D</span>
+        <span>给这个用户换一个新的 session id，旧的留着</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22.exp%22%5D" data-explain=".exp%20%E5%8F%96%E5%87%BA%20exp%20%E5%AD%97%E6%AE%B5%EF%BC%8C-r%20%E8%AE%A9%E5%AE%83%E6%8C%89%E5%8E%9F%E6%A0%B7%E6%89%93%E5%8D%B0%EF%BC%8C%E4%B8%8D%E5%8A%A0%20JSON%20%E7%9A%84%E5%BC%95%E5%8F%B7%E3%80%82%E8%BE%93%E5%87%BA%E6%98%AF%E7%B1%BB%E4%BC%BC%201700003600%20%E7%9A%84%E6%95%B4%E6%95%B0%EF%BC%8C%E5%92%8C%E5%BD%93%E5%89%8D%E6%97%B6%E9%97%B4%EF%BC%88date%20%2B%25s%EF%BC%89%E6%AF%94%E4%B8%80%E4%B8%8B%E5%B0%B1%E7%9F%A5%E9%81%93%E8%BF%98%E5%89%A9%E5%A4%9A%E4%B9%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，只取出这条会话的过期时间戳。</div>
+  <pre class="ex-code"><code>jq -r '____' sessions/2406192311db8f607c109edda31103bb.json</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>jq 的过滤表达式用点开头取字段名；-r 表示输出不带引号的原始字符串。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%99%BB%E5%BD%95%E5%89%8D%E5%90%8E%E7%BC%96%E5%8F%B7%E7%9B%B8%E5%90%8C%EF%BC%8C%E5%AD%98%E5%9C%A8%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E9%A3%8E%E9%99%A9" data-explain="%E8%BF%99%E5%B0%B1%E6%98%AF%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%EF%BC%88session%20fixation%EF%BC%89%EF%BC%9A%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E5%8D%B4%E4%B8%8D%E6%8D%A2%E7%BC%96%E5%8F%B7%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E6%8F%90%E5%89%8D%E6%8A%8A%E6%9F%90%E4%B8%AA%E7%BC%96%E5%8F%B7%E5%A1%9E%E7%BB%99%E5%8F%97%E5%AE%B3%E8%80%85%EF%BC%8C%E7%AD%89%E5%AF%B9%E6%96%B9%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E5%90%8E%EF%BC%8C%E8%BF%99%E4%B8%AA%E7%BC%96%E5%8F%B7%E5%B0%B1%E7%AD%89%E4%BA%8E%E5%8F%97%E5%AE%B3%E8%80%85%E7%9A%84%E8%BA%AB%E4%BB%BD%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E5%9C%A8%E7%99%BB%E5%BD%95%E5%A4%84%E7%90%86%E9%87%8C%E5%85%88%E5%88%A0%E6%8E%89%E6%97%A7%E7%BC%96%E5%8F%B7%E3%80%81%E5%86%8D%E7%94%9F%E6%88%90%E6%96%B0%E7%BC%96%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印什么？它对应的是哪种攻击？</div>
+  <pre class="ex-code"><code>sid_before='aaa'
+sid_after='aaa'
+if [ &quot;$sid_before&quot; = &quot;$sid_after&quot; ]; then printf '登录前后编号相同，存在会话固定风险\n'; else printf '登录后已换新编号\n'; fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个变量的值完全一样，字符串比较结果为真。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E4%BC%9A%E8%AF%9D%E7%8A%B6%E6%80%81%E6%98%AF%E4%B8%8D%E6%98%AF%E6%89%80%E6%9C%89%E5%A4%84%E7%90%86%E8%AF%B7%E6%B1%82%E7%9A%84%E8%BF%9B%E7%A8%8B%E9%83%BD%E8%83%BD%E8%AF%BB%E5%88%B0%E3%80%82%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%B0%B1%E5%BF%85%E9%A1%BB%E6%94%B9%E6%88%90%E5%85%B1%E4%BA%AB%E5%AD%98%E5%82%A8%EF%BC%8C%E4%BC%9A%E8%AF%9D%E4%BF%9D%E6%8C%81%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%97%AE%E9%A2%98%E6%8E%A8%E7%BB%99%E8%BF%90%E7%BB%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务要扩到两台机器、前面挂一个负载均衡，会话应该怎么放？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%BC%9A%E8%AF%9D%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%85%B1%E4%BA%AB%E7%9A%84%E7%8A%B6%E6%80%81%EF%BC%8C%E6%94%BE%E5%85%B1%E4%BA%AB%E5%AD%98%E5%82%A8%E5%90%8E%E4%BB%BB%E6%84%8F%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E9%83%BD%E8%83%BD%E8%AE%A4%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%B9%9F%E6%89%8D%E8%83%BD%E9%9A%8F%E6%84%8F%E6%89%A9%E5%AE%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>放进 Redis 或数据库这类共享存储，每台机器按同一个编号去查</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BC%9A%E8%AF%9D%E4%BF%9D%E6%8C%81%E8%83%BD%E5%87%91%E5%90%88%E5%B7%A5%E4%BD%9C%EF%BC%8C%E4%BD%86%E6%9C%BA%E5%99%A8%E9%87%8D%E5%90%AF%E3%80%81%E6%89%A9%E7%BC%A9%E5%AE%B9%E3%80%81%E6%95%85%E9%9A%9C%E5%88%87%E6%8D%A2%E6%97%B6%E4%BC%9A%E8%AF%9D%E5%B0%B1%E4%B8%A2%E4%BA%86%EF%BC%8C%E8%BF%90%E7%BB%B4%E4%B8%8A%E5%BE%88%E8%84%86%E3%80%82">
+        <span class="k">B</span>
+        <span>每台机器各存一份内存字典，靠负载均衡的会话保持把同一用户粘到同一台</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%82%A3%E5%B7%B2%E7%BB%8F%E4%B8%8D%E6%98%AF%20Session%20%E4%BA%86%EF%BC%88%E7%8A%B6%E6%80%81%E5%9B%9E%E5%88%B0%E4%BA%86%E5%AE%A2%E6%88%B7%E7%AB%AF%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E7%AD%BE%E5%90%8D%E5%B0%B1%E4%BC%9A%E8%A2%AB%E6%94%B9%EF%BC%8C%E4%BD%A0%E8%A6%81%E9%9D%A2%E5%AF%B9%E7%9A%84%E6%98%AF%20JWT%20%E9%82%A3%E4%B8%80%E5%A5%97%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>把整个会话记录编码进 cookie 交给浏览器保管</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E6%8A%8A%E9%97%AE%E9%A2%98%E5%8F%96%E6%B6%88%E6%8E%89%E8%80%8C%E4%B8%8D%E6%98%AF%E8%A7%A3%E5%86%B3%EF%BC%9B%E8%AE%A4%E8%AF%81%E6%AC%A1%E6%95%B0%E6%9A%B4%E5%A2%9E%EF%BC%8C%E4%BD%93%E9%AA%8C%E5%92%8C%E5%AE%89%E5%85%A8%E9%83%BD%E6%9B%B4%E5%B7%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>让用户每次请求都重新登录一次</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%BC%9A%E8%AF%9D%E8%AE%B0%E5%BD%95%E5%8F%AA%E9%9C%80%E8%A6%81%E8%83%BD%E5%AE%9A%E4%BD%8D%E5%88%B0%E4%BA%BA%EF%BC%9Auser_id%20%E5%B0%B1%E5%A4%9F%EF%BC%8C%E5%8A%A0%E4%B8%8A%20iat%2Fexp%20%E4%BE%BF%E4%BA%8E%E6%8E%92%E6%9F%A5%E5%92%8C%E8%BF%87%E6%9C%9F%E5%88%A4%E6%96%AD%E3%80%82%E5%AF%86%E7%A0%81%E3%80%81%E5%8D%A1%E5%8F%B7%E4%B8%80%E6%97%A6%E5%86%99%E8%BF%9B%E4%BC%9A%E8%AF%9D%E5%AD%98%E5%82%A8%EF%BC%8C%E4%BB%BB%E4%BD%95%E8%83%BD%E8%AF%BB%E5%88%B0%E5%AD%98%E5%82%A8%E7%9A%84%E4%BA%BA%EF%BC%88%E8%BF%90%E7%BB%B4%E3%80%81%E5%A4%87%E4%BB%BD%E3%80%81%E8%AF%AF%E9%85%8D%E7%9A%84%E5%8F%AA%E8%AF%BB%E8%B4%A6%E5%8F%B7%E3%80%81%E8%A2%AB%E6%89%93%E5%87%BA%E6%9D%A5%E7%9A%84%E8%B0%83%E8%AF%95%E6%97%A5%E5%BF%97%EF%BC%89%E5%B0%B1%E4%B8%80%E8%B5%B7%E6%8B%BF%E5%88%B0%E4%BA%86%E3%80%82%E8%A6%81%E6%98%BE%E7%A4%BA%E8%B5%84%E6%96%99%EF%BC%8C%E7%94%A8%20user_id%20%E5%9B%9E%E6%95%B0%E6%8D%AE%E5%BA%93%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码往会话记录里塞了密码和卡号，请改掉。</div>
+  <pre class="ex-code"><code>printf '{&quot;user_id&quot;: 42, &quot;pass&quot;: &quot;devpass&quot;, &quot;card&quot;: &quot;6222****1234&quot;}' &gt; sessions/2406192311db8f607c109edda31103bb.json</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '{&quot;user_id&quot;: 42, &quot;iat&quot;: 1700000000, &quot;exp&quot;: 1700003600}' &gt; sessions/2406192311db8f607c109edda31103bb.json</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E6%9D%A1%E8%BF%87%E6%9C%9F%E8%A7%A3%E5%86%B3%E4%B8%A4%E4%B8%AA%E4%B8%8D%E5%90%8C%E9%97%AE%E9%A2%98%EF%BC%9A%E7%BB%9D%E5%AF%B9%E8%BF%87%E6%9C%9F%E9%99%90%E5%88%B6%E3%80%8C%E6%9C%80%E9%95%BF%E8%83%BD%E6%B4%BB%E5%A4%9A%E4%B9%85%E3%80%8D%EF%BC%88%E8%A2%AB%E7%9B%97%E7%A5%A8%E6%8D%AE%E7%9A%84%E6%97%B6%E9%97%B4%E7%AA%97%EF%BC%89%EF%BC%8C%E7%A9%BA%E9%97%B2%E8%BF%87%E6%9C%9F%E8%A7%A3%E5%86%B3%E3%80%8C%E5%A4%9A%E4%B9%85%E4%B8%8D%E7%94%A8%E5%B0%B1%E5%9B%9E%E6%94%B6%E3%80%8D%EF%BC%88%E9%97%B2%E7%BD%AE%E8%B5%84%E6%BA%90%E4%B8%8E%E9%81%97%E7%95%99%E4%BC%9A%E8%AF%9D%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于会话过期，下面哪种做法最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E7%BB%9D%E5%AF%B9%E8%BF%87%E6%9C%9F%E7%BB%99%E5%AF%BF%E5%91%BD%E4%B8%8A%E9%99%90%EF%BC%8C%E7%A9%BA%E9%97%B2%E8%BF%87%E6%9C%9F%E5%9B%9E%E6%94%B6%E9%97%B2%E7%BD%AE%E4%BC%9A%E8%AF%9D%EF%BC%8C%E4%B8%A4%E4%B8%AA%E9%83%BD%E8%AE%BE%E6%89%8D%E8%83%BD%E6%97%A2%E5%AE%89%E5%85%A8%E5%8F%88%E4%B8%8D%E6%8A%98%E8%85%BE%E7%94%A8%E6%88%B7%E3%80%82">
+        <span class="k">A</span>
+        <span>同时设绝对过期（比如最长 8 小时）和空闲过期（比如 30 分钟不用就失效）</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%80%E7%9B%B4%E6%B4%BB%E8%B7%83%E7%9A%84%E4%BC%9A%E8%AF%9D%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E5%A4%B1%E6%95%88%EF%BC%8C%E7%A5%A8%E6%8D%AE%E4%B8%80%E6%97%A6%E8%A2%AB%E5%81%B7%E5%B0%B1%E8%83%BD%E9%95%BF%E6%9C%9F%E7%94%A8%E4%B8%8B%E5%8E%BB%EF%BC%8C%E6%B2%A1%E6%9C%89%E4%B8%8A%E9%99%90%E3%80%82">
+        <span class="k">B</span>
+        <span>只设空闲过期，活跃用户就一直有效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AE%89%E5%85%A8%E4%B8%8A%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BD%86%E7%94%A8%E6%88%B7%E6%AD%A3%E5%9C%A8%E6%93%8D%E4%BD%9C%E6%97%B6%E8%A2%AB%E7%AA%81%E7%84%B6%E8%B8%A2%E5%87%BA%E5%BE%88%E7%B3%9F%EF%BC%9B%E5%B8%B8%E8%A7%81%E5%81%9A%E6%B3%95%E6%98%AF%E7%A9%BA%E9%97%B2%E8%BF%87%E6%9C%9F%E6%BB%91%E5%8A%A8%E7%BB%AD%E6%9C%9F%EF%BC%8C%E5%86%8D%E5%8A%A0%E4%B8%80%E4%B8%AA%E7%BB%9D%E5%AF%B9%E4%B8%8A%E9%99%90%E5%85%9C%E5%BA%95%E3%80%82">
+        <span class="k">C</span>
+        <span>只设绝对过期，到点一律踢出</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E4%BC%9A%E8%AF%9D%E4%B8%8D%E6%98%AF%E8%A2%AB%E7%94%A8%E6%88%B7%E4%B8%BB%E5%8A%A8%E6%B3%A8%E9%94%80%E7%9A%84%EF%BC%8C%E8%80%8C%E6%98%AF%E8%A2%AB%E5%BF%98%E6%8E%89%E3%80%81%E8%A2%AB%E4%B8%A2%E5%BC%83%E7%9A%84%EF%BC%9B%E6%B2%A1%E6%9C%89%E8%BF%87%E6%9C%9F%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B0%B8%E4%B9%85%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">D</span>
+        <span>不设过期，反正注销会清掉</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>JWT 的三段结构：编码不是加密</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4_jwt_build.sh（手工拼一张 HS256 的令牌，再把载荷解回来）</span></div>
+    <pre class="code"><code>header=$(printf '%s' '{&quot;alg&quot;:&quot;HS256&quot;,&quot;typ&quot;:&quot;JWT&quot;}' | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+payload=$(printf '%s' '{&quot;sub&quot;:&quot;42&quot;,&quot;role&quot;:&quot;user&quot;,&quot;iat&quot;:1700000000,&quot;exp&quot;:1700003600}' | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+sig=$(printf '%s' &quot;$header.$payload&quot; | openssl dgst -sha256 -hmac 'dev-secret' -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+token=&quot;$header.$payload.$sig&quot;
+printf '段数 %s\n' &quot;$(printf '%s' &quot;$token&quot; | awk -F. '{print NF}')&quot;
+printf '%s\n' &quot;$token&quot;
+printf '%s' &quot;$payload&quot; | tr '_-' '/+' | base64 -d
+printf '\n'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>段数 3
+eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI0MiIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDB9.aILvdudsfdMbQFTs4HxgWisJz_YGFm-dFxVlJGtAm2Y
+{&quot;sub&quot;:&quot;42&quot;,&quot;role&quot;:&quot;user&quot;,&quot;iat&quot;:1700000000,&quot;exp&quot;:1700003600}</code></div>
+  </div></div>
+  
+  <p class="prose">JWT（JSON Web Token）是一段用点分隔的三段字符串：header.payload.signature。头段说明用什么算法签名；载荷段放你要表达的声明（claims，就是「关于这个人和这张票据的事实」，比如 sub 是谁、exp 什么时候过期）；签名段是对前两段的签名。</p>
+    <p class="prose">关键认知：前两段是 base64url 编码，不是加密。编码（encoding）只是把字节换成另一套字符，好让它安全地放进 URL 和首部，任何人都能解开；base64url 就是 base64 把 + 换成 -、/ 换成 _、去掉结尾的 =，这样它出现在地址里就不需要额外转义。所以「JWT 里的内容别人看不到」是彻头彻尾的误解：拿到令牌的人解一段 base64 就看见了。</p>
+    <p class="prose">签名才是有价值的部分。HS256 是对称算法：服务端用同一个密钥对 header.payload 这段字节做 HMAC-SHA256，把结果 base64url 编码后放进第三段，验证时重算一遍再逐字节比较。RS256/ES256 是非对称的：私钥签、公钥验，适合签发方和验证方不是同一拨人的场景。两种都能防篡改，区别在于谁能签发。</p>
+    <p class="prose">签名保护的是完整性和来源：任何人改了 payload 里一个字符，重算出来的签名就对不上；没拿到密钥的人也算不出正确的签名。签名不保护保密性，也不防重放——拿着这张合法令牌的人照样能用，直到它过期。</p>
+    <p class="prose">载荷里该放什么：sub（用户标识）、iat（签发时间）、exp（过期时间）、aud（给谁用的）、iss（谁签的）。不该放：手机号、身份证号、密码、内部备注。exp 必须由服务端校验，客户端说的任何时间都不算数。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>JWT = header.payload.signature，三段用点分开，段内是 base64url 编码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>base64url 是编码不是加密：谁拿到令牌都能解出前两段</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HS256 用同一个密钥签和验，RS256 用私钥签、公钥验，两者都防篡改</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>签名保证完整性和来源，不保证保密性，也不防重放</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>载荷放 sub/iat/exp/aud/iss，别放敏感信息；exp 由服务端校验</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" data-explain="%E8%BF%99%E5%B0%B1%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%20JWT%20%E7%9A%84%E5%A4%B4%E6%AE%B5%E3%80%82%E6%8A%8A%E5%AE%83%E8%A7%A3%E5%9B%9E%E5%8E%BB%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%9D%A1%E4%BF%A1%E6%81%AF%EF%BC%9A%E7%AE%97%E6%B3%95%20HS256%E3%80%81%E7%B1%BB%E5%9E%8B%20JWT%E3%80%82%E5%A4%B4%E6%AE%B5%E9%87%8C%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%AF%86%E9%92%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E8%A2%AB%E6%94%B9%E4%BA%86%E4%B9%9F%E4%B8%8D%E8%83%BD%E4%BF%A1%E4%BB%BB%E2%80%94%E2%80%94%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%BF%85%E9%A1%BB%E8%87%AA%E5%B7%B1%E5%86%B3%E5%AE%9A%E5%85%81%E8%AE%B8%E5%93%AA%E4%BA%9B%E7%AE%97%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令打印什么？它是什么东西？</div>
+  <pre class="ex-code"><code>printf '%s' '{&quot;alg&quot;:&quot;HS256&quot;,&quot;typ&quot;:&quot;JWT&quot;}' | openssl base64 -A | tr '+/' '-_' | tr -d '='</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>openssl base64 -A 输出不带换行；tr '+/' '-_' 做 base64url 的字母替换；tr -d '=' 去掉填充。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E8%AF%9D%EF%BC%9A%E7%AD%BE%E5%90%8D%E9%98%B2%E7%AF%A1%E6%94%B9%EF%BC%8C%E4%B8%8D%E9%98%B2%E5%81%B7%E7%9C%8B%E3%80%82%E8%A6%81%E4%BF%9D%E5%AF%86%E5%B0%B1%E5%8F%A6%E5%A4%96%E5%8A%A0%E5%AF%86%EF%BC%88JWE%EF%BC%89%EF%BC%8C%E8%80%8C%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E4%BA%BA%E8%AF%B4%E7%9A%84%20JWT%20%E5%8F%AA%E6%98%AF%E7%AD%BE%E5%90%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">JWT 的 payload 段谁能看到里面的内容？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BD%BD%E8%8D%B7%E6%98%AF%E7%BC%96%E7%A0%81%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BC%80%E5%8F%91%E8%80%85%E5%B7%A5%E5%85%B7%E3%80%81%E6%8A%93%E5%8C%85%E3%80%81%E9%9A%8F%E4%BE%BF%E4%B8%80%E4%B8%AA%E8%A7%A3%E7%A0%81%E7%BD%91%E9%A1%B5%E9%83%BD%E8%83%BD%E8%AF%BB%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>任何拿到这段令牌的人，解一次 base64url 就能看到</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AF%86%E9%92%A5%E5%8F%AA%E7%94%A8%E4%BA%8E%E7%AD%BE%E5%90%8D%E5%92%8C%E9%AA%8C%E7%AD%BE%EF%BC%8C%E8%B7%9F%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E3%80%8D%E6%97%A0%E5%85%B3%EF%BC%9BJWT%20%E5%B8%B8%E7%94%A8%E6%A0%BC%E5%BC%8F%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E5%8A%A0%E5%AF%86%E8%BF%99%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">B</span>
+        <span>只有持有签名密钥的服务端能解密出来</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%AF%BB%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BB%BB%E4%BD%95%E6%9D%83%E9%99%90%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E6%95%8F%E6%84%9F%E4%BF%A1%E6%81%AF%E4%B8%8D%E8%83%BD%E6%94%BE%E8%BF%9B%E8%BD%BD%E8%8D%B7%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">C</span>
+        <span>只有签发这张令牌的那个服务端能读</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82HttpOnly%20%E7%AE%A1%E7%9A%84%E6%98%AF%20cookie%20%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E8%84%9A%E6%9C%AC%E8%AF%BB%EF%BC%8C%E5%92%8C%E4%BB%A4%E7%89%8C%E5%86%85%E5%AE%B9%E6%98%AF%E5%90%A6%E5%8F%AF%E8%A7%81%E5%AE%8C%E5%85%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>浏览器里的脚本读不到，因为它被 HttpOnly 保护</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22NF%22%5D" data-explain="awk%20-F.%20%E6%8C%89%E7%82%B9%E6%8A%8A%E4%BB%A4%E7%89%8C%E5%88%87%E5%BC%80%EF%BC%8CNF%20%E5%B0%B1%E6%98%AF%E6%AE%B5%E6%95%B0%EF%BC%8C%E6%AD%A3%E5%B8%B8%E7%9A%84%20JWT%20%E8%BE%93%E5%87%BA%203%E3%80%82%E5%A6%82%E6%9E%9C%E8%BE%93%E5%87%BA%202%20%E6%88%96%204%EF%BC%8C%E8%AF%B4%E6%98%8E%E4%BB%A4%E7%89%8C%E8%A2%AB%E6%8B%BC%E9%94%99%E6%88%96%E8%80%85%E8%A2%AB%E4%BA%BA%E5%A1%9E%E4%BA%86%E5%A4%9A%E4%BD%99%E7%9A%84%E7%82%B9%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%8B%92%E7%BB%9D%E6%AF%94%E7%BB%A7%E7%BB%AD%E8%A7%A3%E6%9E%90%E6%9B%B4%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，数出这段令牌有几段。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;$token&quot; | awk -F. '{print ____}'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 里 NF 表示当前行按分隔符切出来的字段个数，$0 是整行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%7B%22sub%22%3A%2242%22%2C%22role%22%3A%22user%22%2C%22iat%22%3A1700000000%2C%22exp%22%3A1700003600%7D" data-explain="%E8%A7%A3%E7%A0%81%E5%90%8E%E8%83%BD%E7%9B%B4%E6%8E%A5%E7%9C%8B%E5%88%B0%20sub%E3%80%81role%E3%80%81iat%E3%80%81exp%20%E5%9B%9B%E4%B8%AA%E5%AD%97%E6%AE%B5%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E9%83%BD%E6%B2%A1%E8%A2%AB%E9%9A%90%E8%97%8F%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8CJWT%20%E5%86%85%E5%AE%B9%E4%B8%8D%E4%BF%9D%E5%AF%86%E3%80%8D%E7%9A%84%E5%AE%9E%E8%AF%81%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%89%8B%E6%9C%BA%E5%8F%B7%E4%B8%8D%E8%83%BD%E8%BF%9B%E8%BD%BD%E8%8D%B7%E7%9A%84%E7%90%86%E7%94%B1%E3%80%82base64%20%E8%A6%81%E6%B1%82%E9%95%BF%E5%BA%A6%E6%98%AF%204%20%E7%9A%84%E5%80%8D%E6%95%B0%EF%BC%8C%E7%BC%BA%E7%9A%84%E5%A1%AB%E5%85%85%E8%A6%81%E7%94%A8%20%3D%20%E8%A1%A5%E4%B8%8A%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%9F%E5%AE%9E%E8%84%9A%E6%9C%AC%E9%87%8C%E6%80%BB%E8%A6%81%E5%85%88%E8%A1%A5%E9%BD%90%E5%86%8D%E8%A7%A3%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印什么？它证明了什么？</div>
+  <pre class="ex-code"><code>seg='eyJzdWIiOiI0MiIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDB9'
+padded=$(printf '%s' &quot;$seg&quot; | tr '_-' '/+')
+case $(( ${#padded} % 4 )) in 2) padded=&quot;${padded}==&quot; ;; 3) padded=&quot;${padded}=&quot; ;; esac
+printf '%s' &quot;$padded&quot; | base64 -d
+printf '\n'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这段字符串的长度正好是 4 的整数倍，所以 case 一个分支都不会命中；tr 只是把 base64url 的两个替换字符还原。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9B%9B%E4%B8%AA%E6%80%A7%E8%B4%A8%E4%B8%8D%E8%A6%81%E6%B7%B7%EF%BC%9A%E7%AD%BE%E5%90%8D%20%3D%20%E5%AE%8C%E6%95%B4%E6%80%A7%E4%B8%8E%E6%9D%A5%E6%BA%90%EF%BC%9B%E5%8A%A0%E5%AF%86%20%3D%20%E4%BF%9D%E5%AF%86%E6%80%A7%EF%BC%9BHTTPS%20%3D%20%E4%BC%A0%E8%BE%93%E4%BF%9D%E5%AF%86%EF%BC%9Bjti%2F%E7%9F%AD%E8%BF%87%E6%9C%9F%20%3D%20%E6%8A%97%E9%87%8D%E6%94%BE%E3%80%82%E7%BC%BA%E5%93%AA%E4%B8%80%E4%B8%AA%E5%B0%B1%E5%BE%97%E5%8D%95%E7%8B%AC%E8%A1%A5%E5%93%AA%E4%B8%80%E4%B8%AA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">JWT 的签名到底保证了什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%AE%8C%E6%95%B4%E6%80%A7%E5%92%8C%E6%9D%A5%E6%BA%90%E9%83%BD%E4%BF%9D%E8%AF%81%E4%BA%86%EF%BC%8C%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%95%A2%E4%BF%A1%E4%BB%BB%20header%20%E5%92%8C%20payload%20%E7%9A%84%E5%94%AF%E4%B8%80%E7%90%86%E7%94%B1%E3%80%82">
+        <span class="k">A</span>
+        <span>内容没有被改过，并且确实是持有密钥的一方签发的</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AD%BE%E5%90%8D%E4%B8%8D%E6%94%B9%E5%8F%98%E5%8F%AF%E8%A7%81%E6%80%A7%EF%BC%8Cpayload%20%E4%BE%9D%E7%84%B6%E8%83%BD%E8%A2%AB%E4%BB%BB%E4%BD%95%E4%BA%BA%E8%A7%A3%E7%A0%81%E3%80%82">
+        <span class="k">B</span>
+        <span>内容被加密了，别人看不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82JWT%20%E9%BB%98%E8%AE%A4%E5%8F%AF%E4%BB%A5%E8%A2%AB%E9%87%8D%E6%94%BE%EF%BC%9B%E8%A6%81%E9%98%B2%E9%87%8D%E6%94%BE%E5%BE%97%E8%87%AA%E5%B7%B1%E5%8A%A0%20jti%20%E5%B9%B6%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%B0%E5%BD%95%EF%BC%8C%E6%88%96%E8%80%85%E9%9D%A0%E7%9F%AD%E8%BF%87%E6%9C%9F%E9%85%8D%E5%90%88%E5%85%B6%E4%BB%96%E6%9C%BA%E5%88%B6%E3%80%82">
+        <span class="k">C</span>
+        <span>这张令牌只能用一次，重放会失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%98%B2%E7%AA%83%E5%90%AC%E9%9D%A0%20HTTPS%EF%BC%8C%E7%AD%BE%E5%90%8D%E5%8F%AA%E7%AE%A1%E5%86%85%E5%AE%B9%E7%9C%9F%E4%BC%AA%EF%BC%8C%E4%B8%8D%E7%AE%A1%E4%BC%A0%E8%BE%93%E6%98%AF%E5%90%A6%E4%BF%9D%E5%AF%86%E3%80%82">
+        <span class="k">D</span>
+        <span>令牌在传输过程中不会被中间人抄走</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%E5%B7%B2%E8%BF%87%E6%9C%9F%22%2C%22%E8%BF%87%E6%9C%9F%22%2C%22expired%22%5D" data-explain="exp%20%E6%98%AF%20Unix%20%E6%97%B6%E9%97%B4%E6%88%B3%EF%BC%88%E4%BB%8E%201970%20%E5%B9%B4%201%20%E6%9C%88%201%20%E6%97%A5%E7%AE%97%E8%B5%B7%E7%9A%84%E7%A7%92%E6%95%B0%EF%BC%89%EF%BC%8C%E5%92%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%BD%93%E5%89%8D%E6%97%B6%E9%97%B4%E6%AF%94%E5%A4%A7%E5%B0%8F%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E4%B8%80%E6%AD%A5%E8%A6%81%E5%9C%A8%E9%AA%8C%E7%AD%BE%E9%80%9A%E8%BF%87%E4%B9%8B%E5%90%8E%E5%81%9A%EF%BC%8C%E8%80%8C%E4%B8%94%E7%94%A8%E7%9A%84%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%97%B6%E9%97%B4%E2%80%94%E2%80%94%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%B4%E4%BB%A4%E7%89%8C%E6%B2%A1%E8%BF%87%E6%9C%9F%E4%B8%8D%E7%AE%97%E6%95%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全脚本，让过期时打印「已过期」。</div>
+  <pre class="ex-code"><code>now=$(date +%s)
+exp=1700003600
+if [ &quot;$now&quot; -lt &quot;$exp&quot; ]; then printf '未过期\n'; else printf '____\n'; fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>和前面 Session 的过期判断是同一个套路，这次填的是 else 分支的内容。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%87%BD%E6%95%B0%E5%8F%AA%E6%8A%8A%E8%BD%BD%E8%8D%B7%E8%A7%A3%E5%87%BA%E6%9D%A5%E7%9C%8B%E4%BA%86%E7%9C%8B%E5%B0%B1%E5%AE%A3%E5%91%8A%E9%80%9A%E8%BF%87%EF%BC%8C%E7%AD%89%E4%BA%8E%E9%9B%B6%E6%A0%A1%E9%AA%8C%EF%BC%9A%E4%BB%BB%E4%BD%95%E4%BA%BA%E8%87%AA%E5%B7%B1%E6%8B%BC%E4%B8%80%E6%AE%B5%20payload%E3%80%81%E7%AD%BE%E5%90%8D%E6%AE%B5%E9%9A%8F%E4%BE%BF%E5%86%99%EF%BC%8C%E9%83%BD%E4%BC%9A%E5%BE%97%E5%88%B0%E3%80%8C%E6%A0%A1%E9%AA%8C%E9%80%9A%E8%BF%87%E3%80%8D%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E7%94%A8%E5%AF%86%E9%92%A5%E9%87%8D%E7%AE%97%E7%AD%BE%E5%90%8D%E5%B9%B6%E9%80%90%E5%AD%97%E8%8A%82%E6%AF%94%E8%BE%83%EF%BC%8C%E9%80%9A%E8%BF%87%E4%B9%8B%E5%90%8E%E6%89%8D%E5%8E%BB%E8%A7%A3%E6%9E%90%E8%BD%BD%E8%8D%B7%E3%80%81%E6%89%8D%E5%8E%BB%E7%9C%8B%20exp%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个校验函数永远打印「校验通过」，因为它根本没验签名。改成真的验签。</div>
+  <pre class="ex-code"><code>verify() {
+  printf '%s' &quot;$1&quot; | cut -d. -f2 | tr '_-' '/+' | base64 -d 2&gt;/dev/null
+  printf '校验通过\n'
+}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>verify() {
+  h=$(printf '%s' &quot;$1&quot; | cut -d. -f1)
+  p=$(printf '%s' &quot;$1&quot; | cut -d. -f2)
+  got=$(printf '%s' &quot;$1&quot; | cut -d. -f3)
+  calc=$(printf '%s' &quot;$h.$p&quot; | openssl dgst -sha256 -hmac &quot;$JWT_SECRET&quot; -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+  if [ &quot;$calc&quot; = &quot;$got&quot; ]; then printf '校验通过\n'; else printf '校验失败\n'; fi
+}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>JWT 的常见误用与登录态设计</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5_misuse.sh（改一个字符，签名就对不上）</span></div>
+    <pre class="code"><code>h='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'
+p='eyJzdWIiOiIxIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDB9'
+given='aILvdudsfdMbQFTs4HxgWisJz_YGFm-dFxVlJGtAm2Y'
+calc=$(printf '%s' &quot;$h.$p&quot; | openssl dgst -sha256 -hmac 'dev-secret' -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+printf '算出来 %s\n票据里 %s\n' &quot;$calc&quot; &quot;$given&quot;
+if [ &quot;$calc&quot; = &quot;$given&quot; ]; then printf '签名一致，放行\n'; else printf '签名不一致，拒绝\n'; fi
+printf '%s' 'eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0' | tr '_-' '/+' | base64 -d
+printf '\n'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>算出来 1jaPOeHMRljVAPc3qndgSDvg4AiE_U-tnHnVzI7TOWA
+票据里 aILvdudsfdMbQFTs4HxgWisJz_YGFm-dFxVlJGtAm2Y
+签名不一致，拒绝
+{&quot;alg&quot;:&quot;none&quot;,&quot;typ&quot;:&quot;JWT&quot;}</code></div>
+  </div></div>
+  
+  <p class="prose">误用一：服务端按 token 头段里写的 alg 去选择校验方式。头段是客户端可控的，攻击者把它改成 none（或者从 RS256 改成 HS256），实现就可能跳过验签、或者把公钥当成 HMAC 密钥用。正确做法是服务端写死允许的算法白名单，见到 none、见到与白名单不符的算法，一律拒绝。</p>
+    <p class="prose">误用二：往载荷里塞敏感信息。前面已经证明解码是免费公开的，手机号、身份证号、内部备注放进去就等于发公告。要放标识，就用 sub 指向服务端记录，敏感数据留在服务端。</p>
+    <p class="prose">误用三：不校验 exp、aud、iss，或者密钥用一个能猜到的字符串。弱密钥可以被离线爆破：拿到一张合法令牌，把候选密钥逐个试，算出的签名对得上就说明命中，之后就能自己签发任意身份的令牌。这条只在自己的实验环境、CTF 或明确授权的靶场里练，不要对着任何别人的系统做。</p>
+    <p class="prose">误用四：把 JWT 当成「不需要注销」的方案。JWT 天然无法撤回——服务端不存记录，签发出去就有效到过期。工程上的补法是：有效期做短（几分钟到几十分钟），另发一个存在服务端、可撤销的 refresh token 来续期，必要时再维护一份 jti 黑名单。</p>
+    <p class="prose">误用五：把 JWT 存进 localStorage。localStorage 里的任何东西，页面上跑的任何脚本都能读；一次 XSS 就等于令牌被搬走。更稳的做法是放进 HttpOnly + Secure + SameSite=Lax 的 cookie：脚本读不到，浏览器只在同站请求里带。代价是必须补上 CSRF 防护（SameSite 已挡掉大部分，再加一个自定义首部或双提交 token），因为浏览器会自动带票，这既是优点也是风险。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>算法由服务端白名单决定，绝不采信令牌里的 alg，见 none 直接拒</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>载荷是公开的，敏感信息一律放服务端，令牌里只放 sub</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>exp/aud/iss 都要验；密钥要够强，弱密钥可离线爆破（只在授权环境练）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>JWT 无法撤销：短有效期 + 服务端保管的 refresh token，必要时加 jti 黑名单</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>令牌放 HttpOnly + Secure + SameSite 的 cookie，而不是 localStorage，同时补 CSRF 防护</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%AE%97%E5%87%BA%E6%9D%A5%201jaPOeHMRljVAPc3qndgSDvg4AiE_U-tnHnVzI7TOWA%0A%E7%AD%BE%E5%90%8D%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E6%8B%92%E7%BB%9D" data-explain="%E9%87%8D%E7%AE%97%E7%BB%93%E6%9E%9C%E6%98%AF%201jaP%E2%80%A6%EF%BC%8C%E4%BB%A4%E7%89%8C%E9%87%8C%E5%B8%A6%E7%9A%84%E6%98%AF%20aILv%E2%80%A6%EF%BC%8C%E4%B8%A4%E8%80%85%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%AF%94%E5%AF%B9%E5%A4%B1%E8%B4%A5%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E7%AD%BE%E5%90%8D%E7%9A%84%E4%BD%9C%E7%94%A8%EF%BC%9A%E8%BD%BD%E8%8D%B7%E9%87%8C%E5%93%AA%E6%80%95%E5%8F%AA%E6%94%B9%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E7%AD%BE%E5%90%8D%E5%B0%B1%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%82%E6%B3%A8%E6%84%8F%E9%82%A3%E6%AE%B5%E8%BD%BD%E8%8D%B7%E8%A7%A3%E5%87%BA%E6%9D%A5%E7%A1%AE%E5%AE%9E%E6%98%AF%20role%3A%20admin%E2%80%94%E2%80%94%E5%86%85%E5%AE%B9%E8%A2%AB%E6%94%B9%E4%BA%86%EF%BC%8C%E4%BD%86%E6%94%B9%E7%9A%84%E4%BA%BA%E7%AD%BE%E4%B8%8D%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印哪三行？</div>
+  <pre class="ex-code"><code>h='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9'
+p='eyJzdWIiOiIxIiwicm9sZSI6ImFkbWluIiwiaWF0IjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDB9'
+given='aILvdudsfdMbQFTs4HxgWisJz_YGFm-dFxVlJGtAm2Y'
+calc=$(printf '%s' &quot;$h.$p&quot; | openssl dgst -sha256 -hmac 'dev-secret' -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+printf '算出来 %s\n' &quot;$calc&quot;
+if [ &quot;$calc&quot; = &quot;$given&quot; ]; then printf '签名一致，放行\n'; else printf '签名不一致，拒绝\n'; fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>签名段是原令牌留下的，payload 被换成了 role=admin，所以重算结果必然不同。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E8%AF%9D%E5%8E%9F%E5%88%99%EF%BC%9A%E7%AE%97%E6%B3%95%E5%8F%AA%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%86%B3%E5%AE%9A%E3%80%82%E6%AD%A3%E8%A7%84%E5%BA%93%E9%80%9A%E5%B8%B8%E8%A6%81%E6%B1%82%E8%B0%83%E7%94%A8%E6%96%B9%E6%98%BE%E5%BC%8F%E4%BC%A0%E5%85%A5%E5%85%81%E8%AE%B8%E7%9A%84%E7%AE%97%E6%B3%95%E5%88%97%E8%A1%A8%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BA%86%E5%A0%B5%E4%BD%8F%E3%80%8C%E6%8C%89%E4%BB%A4%E7%89%8C%E8%87%AA%E8%BF%B0%E7%9A%84%E7%AE%97%E6%B3%95%E9%AA%8C%E7%AD%BE%E3%80%8D%E8%BF%99%E7%B1%BB%E9%97%AE%E9%A2%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务端收到一张头段写着 alg=none 的令牌，正确做法是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%A4%B4%E6%AE%B5%E6%98%AF%E8%BE%93%E5%85%A5%E4%B8%8D%E6%98%AF%E9%85%8D%E7%BD%AE%EF%BC%9B%E6%8A%8A%E7%AE%97%E6%B3%95%E5%86%B3%E5%AE%9A%E6%9D%83%E4%BA%A4%E7%BB%99%E5%AF%B9%E6%96%B9%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E9%97%A8%E9%94%81%E7%9A%84%E9%81%A5%E6%8E%A7%E5%99%A8%E9%80%92%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>服务端写死允许的算法白名单，遇到 none 或与白名单不符的算法直接拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E6%BC%8F%E6%B4%9E%E6%9C%AC%E8%BA%AB%EF%BC%9A%E6%94%B9%E6%88%90%20none%20%E5%B0%B1%E8%83%BD%E8%AE%A9%E6%A0%A1%E9%AA%8C%E8%B7%B3%E8%BF%87%EF%BC%8C%E6%94%B9%E6%88%90%20HS256%20%E5%88%99%E5%8F%AF%E8%83%BD%E9%AA%97%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8B%BF%E5%85%AC%E9%92%A5%E5%BD%93%20HMAC%20%E5%AF%86%E9%92%A5%E7%94%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>按头段里的 alg 字段决定用哪种校验方式</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%B7%B3%E8%BF%87%E9%AA%8C%E7%AD%BE%E4%B9%8B%E5%90%8E%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E9%83%BD%E8%83%BD%E8%87%AA%E5%B7%B1%E9%80%A0%E4%B8%80%E5%BC%A0%E3%80%8C%E6%B2%A1%E8%BF%87%E6%9C%9F%E3%80%8D%E7%9A%84%20admin%20%E4%BB%A4%E7%89%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>跳过签名校验，只检查 exp 有没有过期</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%85%81%E8%AE%B8%E5%B0%B1%E7%AD%89%E4%BA%8E%E7%95%99%E4%BA%86%E5%90%8E%E9%97%A8%EF%BC%9B%E5%85%BC%E5%AE%B9%E6%97%A7%E6%A0%BC%E5%BC%8F%E5%BA%94%E8%AF%A5%E9%9D%A0%E7%89%88%E6%9C%AC%E5%8F%B7%E6%88%96%E7%8B%AC%E7%AB%8B%E7%AB%AF%E7%82%B9%EF%BC%8C%E4%B8%8D%E8%83%BD%E9%9D%A0%E6%8E%A5%E5%8F%97%E6%97%A0%E7%AD%BE%E5%90%8D%E7%9A%84%E4%BB%A4%E7%89%8C%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">把 alg=none 当成老版本兼容，允许但记日志</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%A4%E7%A7%8D%E5%AD%98%E6%B3%95%E5%90%84%E6%9C%89%E5%90%84%E7%9A%84%E4%B8%BB%E8%A6%81%E5%A8%81%E8%83%81%EF%BC%9AlocalStorage%20%E4%B8%BB%E8%A6%81%E6%80%95%20XSS%EF%BC%8Ccookie%20%E4%B8%BB%E8%A6%81%E6%80%95%20CSRF%E3%80%82%E9%80%89%E4%BA%86%E5%93%AA%E4%B8%80%E4%B8%AA%EF%BC%8C%E5%B0%B1%E5%BE%97%E6%8A%8A%E5%AF%B9%E5%BA%94%E7%9A%84%E9%82%A3%E4%B8%80%E5%8D%8A%E9%98%B2%E6%8A%A4%E8%A1%A5%E4%B8%8A%E2%80%94%E2%80%94%E6%B2%A1%E6%9C%89%E5%85%8D%E8%B4%B9%E7%9A%84%E9%80%89%E9%A1%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录令牌放 localStorage 和放 HttpOnly cookie，区别在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%AF%BB%E4%B8%8D%E5%88%B0%E5%B0%B1%E6%90%AC%E4%B8%8D%E8%B5%B0%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%B8%A6%E7%A5%A8%E7%9C%81%E4%BA%86%E5%89%8D%E7%AB%AF%E9%80%BB%E8%BE%91%EF%BC%8C%E4%BB%A3%E4%BB%B7%E6%98%AF%E5%BF%85%E9%A1%BB%E5%A4%84%E7%90%86%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E4%BC%AA%E9%80%A0%E3%80%82">
+        <span class="k">A</span>
+        <span>cookie 里的令牌脚本读不到，XSS 没法直接搬走；但浏览器会自动带票，所以要另外防 CSRF</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E9%A1%B5%E9%9D%A2%E4%B8%8A%E7%9A%84%E4%BB%BB%E4%BD%95%E8%84%9A%E6%9C%AC%EF%BC%88%E5%8C%85%E6%8B%AC%E8%A2%AB%E6%B3%A8%E5%85%A5%E7%9A%84%E7%AC%AC%E4%B8%89%E6%96%B9%E5%BA%93%EF%BC%89%E9%83%BD%E8%83%BD%E8%AF%BB%20localStorage%EF%BC%8C%E4%B8%80%E6%AC%A1%20XSS%20%E5%B0%B1%E5%85%A8%E4%B8%A2%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>localStorage 更安全，因为脚本要读也得先拿到额外权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B7%AE%E5%88%AB%E5%BE%88%E5%A4%A7%EF%BC%9A%E4%B8%80%E4%B8%AA%E8%84%9A%E6%9C%AC%E5%8F%AF%E8%AF%BB%E3%80%81%E4%B8%80%E4%B8%AA%E8%84%9A%E6%9C%AC%E4%B8%8D%E5%8F%AF%E8%AF%BB%EF%BC%8C%E8%BF%99%E5%86%B3%E5%AE%9A%E4%BA%86%20XSS%20%E4%B9%8B%E5%90%8E%E6%8D%9F%E5%A4%B1%E6%98%AF%E3%80%8C%E4%BB%A4%E7%89%8C%E8%A2%AB%E6%B0%B8%E4%B9%85%E5%81%B7%E8%B5%B0%E3%80%8D%E8%BF%98%E6%98%AF%E3%80%8C%E5%8F%AA%E8%83%BD%E5%80%9F%E7%94%A8%E5%BD%93%E5%9C%BA%E4%BC%9A%E8%AF%9D%E3%80%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>两者安全性完全一样，只是写法不同</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%87%AA%E5%8A%A8%E5%B8%A6%E7%A5%A8%E6%AD%A3%E6%98%AF%20CSRF%20%E7%9A%84%E6%88%90%E5%9B%A0%EF%BC%8C%E6%89%80%E4%BB%A5%E9%85%8D%20cookie%20%E6%97%B6%E5%8F%8D%E8%80%8C%E8%A6%81%E6%9B%B4%E8%AE%A4%E7%9C%9F%E5%81%9A%20SameSite%20%E5%92%8C%20CSRF%20token%E3%80%82">
+        <span class="k">D</span>
+        <span>放 cookie 之后就不需要再做 CSRF 防护了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22grep%22%5D" data-explain="-D%20-%20%E8%BE%93%E5%87%BA%E5%93%8D%E5%BA%94%E9%A6%96%E9%83%A8%EF%BC%8Cgrep%20-i%20'%5Eset-cookie%3A'%20%E5%8F%AA%E7%95%99%E5%8C%B9%E9%85%8D%E7%9A%84%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%88%E4%BB%8E%E8%A1%8C%E9%A6%96%E5%BC%80%E5%A7%8B%E5%8C%B9%E9%85%8D%EF%BC%8C%E9%81%BF%E5%85%8D%E6%AD%A3%E6%96%87%E9%87%8C%E5%87%91%E5%B7%A7%E5%87%BA%E7%8E%B0%E7%9A%84%E5%90%8C%E5%90%8D%E5%AD%97%E6%A0%B7%EF%BC%89%E3%80%82%E6%83%B3%E8%BF%9E%E6%AD%A3%E6%96%87%E4%B8%80%E8%B5%B7%E7%9C%8B%EF%BC%8C%E5%B0%B1%E6%8A%8A%20-o%20%2Fdev%2Fnull%20%E5%8E%BB%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，只打印响应里的 Set-Cookie 那一行。</div>
+  <pre class="ex-code"><code>curl -s -D - -o /dev/null -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login | ____ -i '^set-cookie:'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-D - 把响应首部打到标准输出，接着用按行筛选的命令留下首部行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%AF%95%20secret%0A%E8%AF%95%20password%0A%E8%AF%95%20123456%0A%E8%AF%95%20dev-secret%0A%E5%91%BD%E4%B8%AD%E5%AF%86%E9%92%A5%20dev-secret" data-explain="%E7%9C%9F%E5%AE%9E%E6%94%BB%E5%87%BB%E9%87%8C%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E4%B8%80%E5%BC%A0%E5%90%88%E6%B3%95%E4%BB%A4%E7%89%8C%E7%A6%BB%E7%BA%BF%E6%9A%B4%E5%8A%9B%E8%AF%95%E5%80%99%E9%80%89%E5%AF%86%E9%92%A5%EF%BC%9A%E6%AF%8F%E4%B8%AA%E5%80%99%E9%80%89%E7%AE%97%E4%B8%80%E6%AC%A1%20HMAC%EF%BC%8C%E5%92%8C%E7%AC%AC%E4%B8%89%E6%AE%B5%E6%AF%94%E5%AF%B9%EF%BC%8C%E5%AF%B9%E4%B8%8A%E5%B0%B1%E5%91%BD%E4%B8%AD%EF%BC%8C%E4%B9%8B%E5%90%8E%E5%B0%B1%E8%83%BD%E7%AD%BE%E5%8F%91%E4%BB%BB%E6%84%8F%E8%BA%AB%E4%BB%BD%E7%9A%84%E4%BB%A4%E7%89%8C%E3%80%82%E6%89%80%E4%BB%A5%E5%AF%86%E9%92%A5%E5%BF%85%E9%A1%BB%E6%98%AF%E9%95%BF%E9%9A%8F%E6%9C%BA%E4%B8%B2%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%98%AF%E5%AD%97%E5%85%B8%E8%AF%8D%E3%80%82%E8%BF%99%E6%9D%A1%E7%BB%83%E4%B9%A0%E5%8F%AA%E8%83%BD%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E9%87%8C%E5%81%9A%EF%BC%8C%E5%AF%B9%E5%88%AB%E4%BA%BA%E7%9A%84%E7%B3%BB%E7%BB%9F%E8%AF%95%E5%AF%86%E9%92%A5%E5%B0%B1%E6%98%AF%E6%94%BB%E5%87%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这首本地小程序会打印哪五行？（仅限自己的实验环境 / CTF / 明确授权靶场）</div>
+  <pre class="ex-code"><code># 仅限自己的实验环境 / CTF / 明确授权靶场
+for k in secret password 123456 dev-secret; do
+  printf '试 %s\n' &quot;$k&quot;
+  if [ &quot;$k&quot; = 'dev-secret' ]; then printf '命中密钥 %s\n' &quot;$k&quot;; break; fi
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>循环按顺序走，命中那一次打印两行然后 break 跳出。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%87%BD%E6%95%B0%E5%8F%AA%E8%A7%A3%E7%A0%81%E4%B8%8D%E9%AA%8C%E7%AD%BE%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%9B%B8%E4%BF%A1%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%B4%E7%9A%84%E8%AF%9D%E3%80%82%E5%8A%A0%E4%B8%8A%20verify%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%8C%81%E5%AF%86%E9%92%A5%E6%96%B9%E7%AD%BE%E5%8F%91%E7%9A%84%E4%BB%A4%E7%89%8C%E6%89%8D%E4%BC%9A%E8%A2%AB%E9%87%87%E4%BF%A1%E3%80%82%E6%83%B3%E6%9B%B4%E7%A8%B3%E4%B8%80%E7%82%B9%EF%BC%9A%E5%8F%AA%E4%BF%A1%20sub%EF%BC%8C%E8%A7%92%E8%89%B2%E6%AF%8F%E6%AC%A1%E4%BB%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9F%A5%EF%BC%8C%E8%BF%99%E6%A0%B7%E9%99%8D%E6%9D%83%E3%80%81%E5%B0%81%E5%8F%B7%E8%83%BD%E7%AB%8B%E5%88%BB%E7%94%9F%E6%95%88%EF%BC%8C%E8%80%8C%E4%B8%8D%E7%94%A8%E7%AD%89%E4%BB%A4%E7%89%8C%E8%BF%87%E6%9C%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段服务端鉴权只看载荷里的 role，任何人自造一张令牌就能当管理员。改对。</div>
+  <pre class="ex-code"><code>auth() {
+  role=$(printf '%s' &quot;$1&quot; | cut -d. -f2 | tr '_-' '/+' | base64 -d 2&gt;/dev/null | grep -o '&quot;role&quot;:&quot;[a-z]*&quot;')
+  [ &quot;$role&quot; = '&quot;role&quot;:&quot;admin&quot;' ] &amp;&amp; printf '允许\n' || printf '拒绝\n'
+}</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>auth() {
+  verify &quot;$1&quot; || { printf '拒绝\n'; return; }
+  payload=$(printf '%s' &quot;$1&quot; | cut -d. -f2 | tr '_-' '/+' | base64 -d 2&gt;/dev/null)
+  printf '%s' &quot;$payload&quot; | grep -q '&quot;role&quot;:&quot;admin&quot;' &amp;&amp; printf '允许\n' || printf '拒绝\n'
+}</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E4%B8%AA%E5%8F%96%E8%88%8D%EF%BC%9A%E8%83%BD%E7%AB%8B%E5%88%BB%E6%92%A4%E9%94%80%E6%98%AF%20Session%20%E7%9A%84%E5%BC%BA%E9%A1%B9%EF%BC%9B%E9%80%89%E4%BA%86%20JWT%20%E5%B0%B1%E8%A6%81%E7%94%A8%E3%80%8C%E7%9F%AD%E6%9C%89%E6%95%88%E6%9C%9F%20%2B%20%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AF%E6%92%A4%E9%94%80%E7%9A%84%20refresh%20token%20%2B%20%E5%BF%85%E8%A6%81%E7%9A%84%E9%BB%91%E5%90%8D%E5%8D%95%E3%80%8D%E6%8A%8A%E8%BF%99%E4%B8%80%E5%9D%97%E8%87%AA%E5%B7%B1%E8%A1%A5%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一张已经签发出去的 JWT 需要立刻失效（员工离职），哪种做法真的能立刻生效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82JWT%20%E6%9C%AC%E8%BA%AB%E6%92%A4%E4%B8%8D%E5%9B%9E%EF%BC%8C%E5%8F%AA%E8%83%BD%E9%9D%A0%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%A2%9D%E5%A4%96%E6%A0%B8%E5%AF%B9%EF%BC%9B%E9%BB%91%E5%90%8D%E5%8D%95%E5%9C%A8%E6%9C%89%E6%95%88%E6%9C%9F%E5%86%85%E7%BB%B4%E6%8A%A4%EF%BC%8C%E8%BF%87%E6%9C%9F%E6%9D%A1%E7%9B%AE%E8%A6%81%E6%B8%85%E7%90%86%EF%BC%8C%E5%90%A6%E5%88%99%E8%A1%A8%E4%BC%9A%E4%B8%80%E7%9B%B4%E6%B6%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>缩短有效期，并维护 jti 黑名单或服务端记录，命中就拒绝</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E7%A1%AE%E5%AE%9E%E7%AB%8B%E5%88%BB%E7%94%9F%E6%95%88%EF%BC%8C%E4%BD%86%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E4%B8%80%E8%B5%B7%E7%99%BB%E5%87%BA%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%BA%94%E6%80%A5%E6%89%8B%E6%AE%B5%E8%80%8C%E4%B8%8D%E6%98%AF%E5%B8%B8%E8%A7%84%E5%81%9A%E6%B3%95%EF%BC%88%E5%AF%86%E9%92%A5%E8%BD%AE%E6%8D%A2%E8%BF%98%E8%A6%81%E6%9C%89%E8%BF%87%E6%B8%A1%E6%9C%9F%EF%BC%89%E3%80%82">
+        <span class="k">B</span>
+        <span>轮换签名密钥，让所有已签发的令牌一起失效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%88%A0%E7%9A%84%E5%8F%AA%E6%98%AF%E4%BB%96%E8%87%AA%E5%B7%B1%E9%82%A3%E4%BB%BD%E5%89%AF%E6%9C%AC%EF%BC%8C%E5%88%AB%E4%BA%BA%E6%89%8B%E9%87%8C%E7%9A%84%E5%89%AF%E6%9C%AC%E7%85%A7%E6%A0%B7%E8%83%BD%E7%94%A8%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%B9%E6%9C%AC%E6%B2%A1%E5%8F%82%E4%B8%8E%E3%80%82">
+        <span class="k">C</span>
+        <span>让客户端删掉 localStorage 里的令牌</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%BD%A0%E6%94%B9%E7%9A%84%E6%98%AF%E8%87%AA%E5%B7%B1%E6%89%8B%E9%87%8C%E7%9A%84%E5%89%AF%E6%9C%AC%EF%BC%8C%E6%94%B9%E5%AE%8C%E7%AD%BE%E5%90%8D%E4%B9%9F%E4%B8%8D%E5%8C%B9%E9%85%8D%EF%BC%9B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%A1%E9%AA%8C%E7%9A%84%E6%98%AF%E5%88%AB%E4%BA%BA%E6%89%8B%E9%87%8C%E9%82%A3%E5%BC%A0%E5%8E%9F%E4%BB%A4%E7%89%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>把令牌里的 exp 改早一点，服务端会按 exp 判断</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="choice" data-explain="%E6%8E%92%E9%94%99%E9%A1%BA%E5%BA%8F%E5%9B%BA%E5%AE%9A%EF%BC%9A%E5%85%88%E7%9C%8B%E5%93%8D%E5%BA%94%E6%9C%89%E6%B2%A1%E6%9C%89%20Set-Cookie%E3%80%81%E5%86%8D%E7%9C%8B%E5%AD%98%E5%82%A8%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%BF%99%E6%9D%A1%20cookie%E3%80%81%E5%86%8D%E7%9C%8B%E4%B8%8B%E4%B8%80%E6%AC%A1%E8%AF%B7%E6%B1%82%E6%9C%89%E6%B2%A1%E6%9C%89%20Cookie%20%E9%A6%96%E9%83%A8%E3%80%81%E6%9C%80%E5%90%8E%E7%9C%8B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9C%89%E6%B2%A1%E6%9C%89%E5%AF%B9%E5%BA%94%E8%AE%B0%E5%BD%95%E3%80%82%E5%A4%9A%E6%95%B0%E3%80%8C%E7%99%BB%E5%BD%95%E4%B8%8D%E4%B8%8A%E3%80%8D%E9%83%BD%E6%96%AD%E5%9C%A8%E7%AC%AC%E4%BA%8C%E6%88%96%E7%AC%AC%E4%B8%89%E6%AD%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录接口返回 200，紧接着请求 /me 却是 401，最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%BC%9A%E8%AF%9D%E9%9D%A0%20cookie%20%E8%AE%A4%E4%BA%BA%EF%BC%8C%E6%B2%A1%E5%B8%A6%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E7%99%BB%E5%BD%95%EF%BC%9B%E5%B8%A6%E4%BA%86%E4%BD%86%E6%9F%A5%E4%B8%8D%E5%88%B0%E8%AE%B0%E5%BD%95%EF%BC%8C%E5%90%8C%E6%A0%B7%E6%98%AF%20401%E3%80%82">
+        <span class="k">A</span>
+        <span>请求里没带 Cookie，或者带了一个服务端不认识的编号</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AF%86%E7%A0%81%E9%94%99%E4%BC%9A%E5%9C%A8%E7%99%BB%E5%BD%95%E9%82%A3%E4%B8%80%E6%AD%A5%E8%BF%94%E5%9B%9E%20401%20%E5%B9%B6%E6%8F%90%E7%A4%BA%E5%87%AD%E8%AF%81%E6%97%A0%E6%95%88%EF%BC%9B%E7%99%BB%E5%BD%95%E5%B7%B2%E7%BB%8F%E6%88%90%E5%8A%9F%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%80%E6%AD%A5%E8%BF%87%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>账号密码错了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82403%20%E6%98%AF%E3%80%8C%E8%AE%A4%E5%BE%97%E5%87%BA%E4%BD%A0%E4%BD%86%E6%B2%A1%E6%9D%83%E9%99%90%E3%80%8D%EF%BC%8C401%20%E6%98%AF%E3%80%8C%E4%B8%8D%E7%9F%A5%E9%81%93%E4%BD%A0%E6%98%AF%E8%B0%81%E3%80%8D%EF%BC%8C%E7%9C%8B%E5%88%B0%20401%20%E5%B0%B1%E8%AF%A5%E5%85%88%E6%9F%A5%E7%A5%A8%E6%8D%AE%E6%9C%89%E6%B2%A1%E6%9C%89%E5%88%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>其实是 403，只是看起来像 401</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BC%BA%20SameSite%20%E5%8F%AA%E6%98%AF%E5%A4%B1%E5%8E%BB%E8%B7%A8%E7%AB%99%E7%BA%A6%E6%9D%9F%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BB%8D%E4%BC%9A%E6%8A%8A%E5%AE%83%E5%BD%93%E6%99%AE%E9%80%9A%20cookie%20%E5%AD%98%E4%B8%8B%E5%B9%B6%E5%9B%9E%E4%BC%A0%EF%BC%9B%E5%85%88%E7%9C%8B%E8%AF%B7%E6%B1%82%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20Cookie%20%E9%A6%96%E9%83%A8%E3%80%81%E5%80%BC%E5%92%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%B0%E5%BD%95%E5%AF%B9%E4%B8%8D%E5%AF%B9%E5%BE%97%E4%B8%8A%E3%80%82">
+        <span class="k">D</span>
+        <span>cookie 少了 SameSite 属性</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-b%22%2C%22--cookie%22%5D" data-explain="-b%EF%BC%88cookie%EF%BC%89%E6%8A%8A%20jar%20%E9%87%8C%E7%9A%84%20cookie%20%E8%A3%85%E8%BF%9B%E8%AF%B7%E6%B1%82%E9%A6%96%E9%83%A8%E5%86%8D%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E3%80%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E5%B8%A6%E7%A5%A8%E3%80%8D%E9%82%A3%E4%B8%80%E6%AD%A5%E3%80%82%E6%83%B3%E5%90%8C%E6%97%B6%E5%AD%98%E5%92%8C%E5%B8%A6%EF%BC%8C%E5%8F%AF%E4%BB%A5%E5%86%99%20-b%20jar.txt%20-c%20jar.txt%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，用之前存下的 jar.txt 访问 /me。</div>
+  <pre class="ex-code"><code>curl -s ____ jar.txt -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/me</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-b 是从文件读 cookie 发送，-c 是往文件写 cookie。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%89%E5%85%A8%E7%BB%83%E4%B9%A0%E7%9A%84%E8%BE%B9%E7%95%8C%E4%B8%80%E7%9B%B4%E5%BE%88%E6%B8%85%E6%A5%9A%EF%BC%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E5%B9%B3%E5%8F%B0%E3%80%81%E6%9C%89%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E3%80%82%E8%BF%99%E6%9D%A1%E8%BE%B9%E7%95%8C%E4%B8%8D%E8%AF%A5%E4%B8%BA%E4%BA%86%E3%80%8C%E5%85%88%E8%B7%91%E9%80%9A%E5%86%8D%E8%AF%B4%E3%80%8D%E8%80%8C%E8%AE%A9%E6%AD%A5%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E5%92%8C%E4%BD%A0%E7%9A%84%E6%8A%80%E6%9C%AF%E6%B0%B4%E5%B9%B3%E6%97%A0%E5%85%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想验证自己写的 JWT 校验能不能被 alg=none 绕过，正确做法是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%BD%A0%E6%9C%89%E5%AE%8C%E6%95%B4%E6%9D%83%E9%99%90%E3%80%81%E8%83%BD%E7%9C%8B%E6%97%A5%E5%BF%97%E3%80%81%E8%83%BD%E9%9A%8F%E6%97%B6%E9%87%8D%E6%9D%A5%EF%BC%8C%E5%AD%A6%E5%88%B0%E7%9A%84%E4%B8%9C%E8%A5%BF%E4%B8%80%E6%A0%B7%E5%AE%8C%E6%95%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>在自己搭的实验服务或明确授权的靶场上试，改完再做回归测试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%AA%E7%BB%8F%E6%8E%88%E6%9D%83%E5%AF%B9%E4%BB%96%E4%BA%BA%E7%B3%BB%E7%BB%9F%E5%81%9A%E6%94%BB%E5%87%BB%E6%B5%8B%E8%AF%95%EF%BC%8C%E6%97%A2%E5%8F%AF%E8%83%BD%E8%BF%9D%E6%B3%95%E4%B9%9F%E5%8F%AF%E8%83%BD%E5%BD%B1%E5%93%8D%E7%94%9F%E4%BA%A7%EF%BC%9B%E3%80%8C%E5%8F%AA%E6%98%AF%E8%AF%95%E8%AF%95%E3%80%8D%E4%B8%8D%E6%9E%84%E6%88%90%E6%8E%88%E6%9D%83%E3%80%82">
+        <span class="k">B</span>
+        <span>找一家真实网站，把令牌改成 none 试着访问一下</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%B5%8F%E9%87%91%E5%B9%B3%E5%8F%B0%E6%9C%89%E6%98%8E%E7%A1%AE%E7%9A%84%E8%8C%83%E5%9B%B4%EF%BC%88scope%EF%BC%89%E4%B8%8E%E8%A7%84%E5%88%99%EF%BC%8C%E8%B6%8A%E7%95%8C%E6%B5%8B%E8%AF%95%E9%80%9A%E5%B8%B8%E7%9B%B4%E6%8E%A5%E8%BF%9D%E8%A7%84%EF%BC%8C%E4%BC%9A%E8%A2%AB%E5%B0%81%E5%8F%B7%E7%94%9A%E8%87%B3%E8%BF%BD%E7%A9%B6%E8%B4%A3%E4%BB%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>在漏洞赏金平台上随便找一个没写范围的站测试</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E4%B8%8D%E7%9F%A5%E9%81%93%E8%87%AA%E5%B7%B1%E6%9C%89%E6%B2%A1%E6%9C%89%E6%9D%83%E9%99%90%EF%BC%8C%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E6%9D%83%E9%99%90%EF%BC%9B%E8%A6%81%E6%B5%8B%E5%88%AB%E4%BA%BA%E7%AE%A1%E7%9A%84%E7%B3%BB%E7%BB%9F%EF%BC%8C%E5%85%88%E6%8B%BF%E5%88%B0%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E5%86%8D%E5%8A%A8%E6%89%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>让同事把公司的测试环境地址发我，他自己也不清楚能不能测</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2406192311db8f607c109edda31103bb" data-explain="%E5%8F%AA%E5%8F%96%20sid%3D%20%E4%B9%8B%E5%90%8E%E3%80%81%E5%88%86%E5%8F%B7%E4%B9%8B%E5%89%8D%E9%82%A3%E4%B8%80%E6%AE%B5%EF%BC%8C%E5%B0%B1%E6%98%AF%E7%A5%A8%E6%8D%AE%E5%80%BC%E3%80%82%E5%86%99%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%E6%97%B6%E8%BF%99%E4%B8%AA%20sed%20%E6%AF%94%E6%89%8B%E5%B7%A5%E5%A4%8D%E5%88%B6%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%EF%BC%9B%E6%B3%A8%E6%84%8F%20sed%20-n%20%E4%B8%8D%E5%8A%A0%20p%20%E5%B0%B1%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E6%89%93%E5%8D%B0%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%AF%AF%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令打印什么？</div>
+  <pre class="ex-code"><code>line='Set-Cookie: sid=2406192311db8f607c109edda31103bb; Path=/; HttpOnly; Secure; SameSite=Lax'
+printf '%s\n' &quot;$line&quot; | sed -n 's/.*sid=\([^;]*\).*/\1/p'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>[^;] 表示「除分号以外的任意字符」，* 表示重复零次或多次；sed -n 配 p 才会打印。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%8D%E5%86%99%20Path%20%E6%97%B6%E6%B5%8F%E8%A7%88%E5%99%A8%E7%94%A8%E9%BB%98%E8%AE%A4%E5%80%BC%EF%BC%88%E7%99%BB%E5%BD%95%E6%8E%A5%E5%8F%A3%E6%89%80%E5%9C%A8%E7%9A%84%E7%9B%AE%E5%BD%95%EF%BC%8C%E6%AF%94%E5%A6%82%20%2Fapi%EF%BC%89%EF%BC%8C%E4%BA%8E%E6%98%AF%20%2Fadmin%20%E8%BF%99%E7%B1%BB%E5%85%B6%E4%BB%96%E8%B7%AF%E5%BE%84%E6%A0%B9%E6%9C%AC%E6%94%B6%E4%B8%8D%E5%88%B0%20Cookie%20%E9%A6%96%E9%83%A8%EF%BC%8C%E8%A1%A8%E7%8E%B0%E5%B0%B1%E6%98%AF%E3%80%8C%E6%9C%89%E4%BA%9B%E9%A1%B5%E9%9D%A2%E7%99%BB%E7%9D%80%E3%80%81%E6%9C%89%E4%BA%9B%E9%A1%B5%E9%9D%A2%E6%B2%A1%E7%99%BB%E3%80%8D%E3%80%82%E4%B8%8D%E5%86%99%20Max-Age%2FExpires%20%E5%B0%B1%E6%98%AF%E4%BC%9A%E8%AF%9D%20cookie%EF%BC%8C%E5%85%B3%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8D%B3%E5%A4%B1%E6%95%88%EF%BC%8C%E4%B8%8D%E5%90%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E4%BC%9A%E8%AF%9D%E6%81%A2%E5%A4%8D%E8%A1%8C%E4%B8%BA%E8%BF%98%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%9B%E7%99%BB%E5%BD%95%E6%80%81%E4%B8%80%E8%88%AC%E8%AF%A5%E6%9C%89%E6%98%8E%E7%A1%AE%E7%9A%84%E5%AD%98%E6%B4%BB%E6%97%B6%E9%97%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条 Set-Cookie 只设了三个属性，结果 /admin 页面显示未登录、关掉浏览器后登录态又变得不确定。请补全。</div>
+  <pre class="ex-code"><code>Set-Cookie: sid=2406192311db8f607c109edda31103bb; HttpOnly; Secure; SameSite=Lax</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>Set-Cookie: sid=2406192311db8f607c109edda31103bb; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%EF%BC%9A%E8%BD%BD%E8%8D%B7%E9%87%8C%E5%8F%AA%E6%94%BE%20sub%20%E8%BF%99%E7%B1%BB%E6%A0%87%E8%AF%86%EF%BC%8C%E6%95%8F%E6%84%9F%E8%B5%84%E6%96%99%E7%95%99%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%EF%BC%8C%E7%94%A8%20sub%20%E5%8E%BB%E6%9F%A5%E3%80%82%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E4%BB%A4%E7%89%8C%E6%B3%84%E6%BC%8F%EF%BC%8C%E6%B3%84%E6%BC%8F%E7%9A%84%E4%B9%9F%E5%8F%AA%E6%98%AF%E3%80%8C%E6%9F%90%E4%BA%BA%E6%9C%89%E4%B8%80%E5%BC%A0%E9%80%9A%E5%BE%80%E6%9F%90%E8%B4%A6%E5%8F%B7%E7%9A%84%E9%92%A5%E5%8C%99%E3%80%8D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%BF%99%E4%B8%AA%E4%BA%BA%E7%9A%84%E8%BA%AB%E4%BB%BD%E6%A1%A3%E6%A1%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把用户手机号和身份证号放进 JWT 的 payload，会怎样？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BC%80%E5%8F%91%E8%80%85%E5%B7%A5%E5%85%B7%E3%80%81%E6%8A%93%E5%8C%85%E3%80%81%E6%97%A5%E5%BF%97%E3%80%81%E9%9A%8F%E4%BE%BF%E4%B8%80%E4%B8%AA%E8%A7%A3%E7%A0%81%E7%BD%91%E9%A1%B5%E9%83%BD%E8%83%BD%E8%AF%BB%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E4%B8%AA%E4%BA%BA%E4%BF%A1%E6%81%AF%E5%8F%91%E5%87%BA%E5%8E%BB%E3%80%82">
+        <span class="k">A</span>
+        <span>等于公开：任何拿到令牌的人解一次 base64url 就能看到</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A7%A3%E7%A0%81%E4%B8%8D%E9%9C%80%E8%A6%81%E5%AF%86%E9%92%A5%EF%BC%8C%E4%BB%A4%E7%89%8C%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E5%8F%AF%E8%AF%BB%E7%9A%84%E6%98%8E%E6%96%87%E7%BC%96%E7%A0%81%E3%80%82">
+        <span class="k">B</span>
+        <span>只有服务端密钥泄漏时才会暴露</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%AD%BE%E5%90%8D%E4%B8%8D%E6%98%AF%E5%8A%A0%E5%AF%86%EF%BC%8C%E9%AA%8C%E7%AD%BE%E5%8F%AA%E5%88%A4%E6%96%AD%E7%9C%9F%E4%BC%AA%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%8F%98%E5%8F%AF%E8%AF%BB%E6%80%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>会被签名加密，只有验签通过才能读</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%84%9A%E6%9C%AC%E8%83%BD%E8%AF%BB%20token%20%E7%9A%84%E9%80%94%E5%BE%84%E5%BE%88%E5%A4%9A%EF%BC%88localStorage%E3%80%81%E8%AF%B7%E6%B1%82%E5%A4%B4%E3%80%81%E6%8A%93%E5%8C%85%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%94%E6%97%A5%E5%BF%97%E5%92%8C%E6%88%AA%E5%9B%BE%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%8A%8A%E5%AE%83%E5%B8%A6%E8%B5%B0%E3%80%82">
+        <span class="k">D</span>
+        <span>影响不大，因为浏览器里脚本读不到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E8%BF%98%E5%89%A9%202600%20%E7%A7%92" data-explain="1700003600%20-%201700001000%20%3D%202600%E3%80%82%E4%BC%9A%E8%AF%9D%E5%92%8C%20JWT%20%E9%83%BD%E8%A6%81%E5%81%9A%E8%BF%99%E4%B8%AA%E5%87%8F%E6%B3%95%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%8F%AA%E5%9C%A8%E4%BA%8E%EF%BC%9ASession%20%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%9F%A5%E8%AE%B0%E5%BD%95%E6%97%B6%E5%88%A4%E6%96%AD%EF%BC%88%E5%B8%B8%E5%B8%B8%E4%BA%A4%E7%BB%99%E5%AD%98%E5%82%A8%E7%9A%84%20TTL%EF%BC%89%EF%BC%8CJWT%20%E7%94%B1%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%AA%8C%E7%AD%BE%E5%90%8E%E8%87%AA%E5%B7%B1%E5%88%A4%E6%96%AD%20exp%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本打印什么？</div>
+  <pre class="ex-code"><code>now=1700001000
+exp=1700003600
+printf '还剩 %s 秒\n' &quot;$(( exp - now ))&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>$(( ... )) 做整数运算，先算 exp 减 now 再填进 %s。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-hmac%22%5D" data-explain="-hmac%20'dev-secret'%20%E8%AE%A9%20openssl%20%E7%94%A8%E8%BF%99%E4%B8%AA%E5%AF%86%E9%92%A5%E5%81%9A%20HMAC-SHA256%EF%BC%8C-binary%20%E8%BE%93%E5%87%BA%2032%20%E5%AD%97%E8%8A%82%E5%8E%9F%E5%A7%8B%E6%91%98%E8%A6%81%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%86%8D%E7%94%A8%20base64%20%E7%BC%96%E7%A0%81%E3%80%81%E6%8A%8A%20%2B%2F%20%E6%8D%A2%E6%88%90%20-_%20%E5%B9%B6%E5%8E%BB%E6%8E%89%20%3D%EF%BC%8C%E6%89%8D%E5%BE%97%E5%88%B0%20JWT%20%E7%AC%AC%E4%B8%89%E6%AE%B5%E9%82%A3%E7%A7%8D%E5%BD%A2%E5%BC%8F%E3%80%82%E6%B2%A1%E6%9C%89%20-binary%20%E4%BC%9A%E5%BE%97%E5%88%B0%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E6%96%87%E6%9C%AC%EF%BC%8C%E5%92%8C%E4%BB%A4%E7%89%8C%E9%87%8C%E7%9A%84%E5%80%BC%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全命令，用同一份密钥重算 HS256 签名。</div>
+  <pre class="ex-code"><code>printf '%s' &quot;$h.$p&quot; | openssl dgst -sha256 ____ 'dev-secret' -binary | openssl base64 -A</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>openssl dgst 里用 HMAC 的选项是 -hmac 后面跟密钥；-binary 表示输出原始字节而不是十六进制。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E5%9E%8B%E5%88%A4%E6%8D%AE%E6%98%AF%E9%9C%80%E6%B1%82%E8%80%8C%E4%B8%8D%E6%98%AF%E6%B5%81%E8%A1%8C%E5%BA%A6%EF%BC%9A%E3%80%8C%E8%83%BD%E5%90%A6%E7%AB%8B%E5%88%BB%E6%92%A4%E9%94%80%E3%80%8D%E3%80%8C%E6%98%AF%E5%90%A6%E5%A4%9A%E6%9C%BA%E9%83%A8%E7%BD%B2%E3%80%8D%E3%80%8C%E6%98%AF%E5%90%A6%E8%A6%81%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E6%94%BE%E5%A3%B0%E6%98%8E%E3%80%8D%E4%B8%89%E6%9D%A1%E5%AE%9A%E4%B8%8B%E6%9D%A5%EF%BC%8C%E7%AD%94%E6%A1%88%E5%9F%BA%E6%9C%AC%E5%B0%B1%E5%AE%9A%E4%BA%86%E3%80%82%E6%B7%B7%E7%94%A8%E4%B9%9F%E5%BE%88%E5%B8%B8%E8%A7%81%E2%80%94%E2%80%94%E7%9F%AD%E5%91%BD%20JWT%20%E5%81%9A%E8%AE%BF%E9%97%AE%E4%BB%A4%E7%89%8C%EF%BC%8CSession%20%E5%BC%8F%E7%9A%84%20refresh%20token%20%E5%81%9A%E7%BB%AD%E6%9C%9F%E4%B8%8E%E6%92%A4%E9%94%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个后台系统要求「经理一降权，立刻不能再进管理页」，选 Session 还是纯 JWT？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E7%8A%B6%E6%80%81%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%EF%BC%8C%E6%9D%83%E9%99%90%E5%8F%98%E6%9B%B4%E5%92%8C%E6%B3%A8%E9%94%80%E9%83%BD%E8%83%BD%E7%AB%8B%E5%88%BB%E8%90%BD%E5%9C%B0%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E7%AD%89%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%E8%BF%87%E6%9C%9F%E3%80%82">
+        <span class="k">A</span>
+        <span>选服务端 Session（或带服务端记录的方案），因为改权限就是改记录，下一次请求立刻生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%BA%AF%20JWT%20%E6%97%A0%E6%B3%95%E6%92%A4%E9%94%80%EF%BC%8C%E3%80%8C%E7%AB%8B%E5%88%BB%E7%94%9F%E6%95%88%E3%80%8D%E5%81%9A%E4%B8%8D%E5%88%B0%EF%BC%9B%E6%A0%87%E5%87%86%E4%B8%8D%E7%AD%89%E4%BA%8E%E9%80%82%E5%90%88%E8%BF%99%E4%B8%AA%E9%9C%80%E6%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>选纯 JWT，因为它是行业标准，安全性更好</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%821%20%E5%88%86%E9%92%9F%E7%9A%84%E6%9C%80%E9%95%BF%E5%BB%B6%E8%BF%9F%E5%AF%B9%E3%80%8C%E7%AB%8B%E5%88%BB%E3%80%8D%E6%9D%A5%E8%AF%B4%E4%B8%8D%E5%A4%9F%EF%BC%8C%E8%80%8C%E4%B8%94%E5%88%B7%E6%96%B0%E9%A2%91%E7%8E%87%E8%BF%87%E9%AB%98%EF%BC%8C%E4%BD%93%E9%AA%8C%E5%92%8C%E8%B4%9F%E8%BD%BD%E9%83%BD%E5%B7%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>选纯 JWT，把有效期缩到 1 分钟来近似实现</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%AD%98%E5%9C%A8%E5%93%AA%E9%87%8C%E5%8F%AA%E5%BD%B1%E5%93%8D%E8%B0%81%E8%83%BD%E8%AF%BB%E5%88%B0%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E4%BB%A4%E7%89%8C%E6%9C%AC%E8%BA%AB%E7%9A%84%E6%9C%89%E6%95%88%E6%80%A7%EF%BC%8CJWT%20%E4%BE%9D%E7%84%B6%E6%92%A4%E4%B8%8D%E5%9B%9E%E3%80%82">
+        <span class="k">D</span>
+        <span>只要把令牌放进 HttpOnly cookie 就能撤销</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%B8%A6%E7%A5%A8%E6%8D%AE%E8%AE%BF%E9%97%AE%20401%0A%E5%B8%A6%E7%A5%A8%E6%8D%AE%E8%AE%BF%E9%97%AE%20200%0A%E6%B3%A8%E9%94%80%E5%90%8E%E8%AE%BF%E9%97%AE%20401" data-explain="%E7%AC%AC%E4%B8%80%E6%AC%A1%E8%AE%B0%E5%BD%95%E4%B8%8D%E5%AD%98%E5%9C%A8%20%E2%86%92%20401%EF%BC%9B%E5%86%99%E5%85%A5%E8%AE%B0%E5%BD%95%E5%90%8E%20%E2%86%92%20200%EF%BC%9B%E5%88%A0%E6%8E%89%E8%AE%B0%E5%BD%95%EF%BC%88%E7%AD%89%E4%BB%B7%E4%BA%8E%E6%B3%A8%E9%94%80%EF%BC%89%E2%86%92%20401%E3%80%82%E4%B8%89%E8%A1%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E3%80%8C%E6%B2%A1%E7%99%BB%E3%80%81%E7%99%BB%E4%BA%86%E3%80%81%E6%B3%A8%E9%94%80%E4%BA%86%E3%80%8D%E3%80%82%E8%BF%99%E4%B9%9F%E8%AF%B4%E6%98%8E%E6%B3%A8%E9%94%80%E5%BF%85%E9%A1%BB%E5%88%A0%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%B0%E5%BD%95%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E6%B8%85%E6%B5%8F%E8%A7%88%E5%99%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本打印哪三行？</div>
+  <pre class="ex-code"><code>f='sessions/2406192311db8f607c109edda31103bb.json'
+rm -f &quot;$f&quot;
+if [ -f &quot;$f&quot; ]; then printf '带票据访问 %s\n' 200; else printf '带票据访问 %s\n' 401; fi
+printf '{&quot;user_id&quot;: 42}' &gt; &quot;$f&quot;
+if [ -f &quot;$f&quot; ]; then printf '带票据访问 %s\n' 200; else printf '带票据访问 %s\n' 401; fi
+rm -f &quot;$f&quot;
+if [ -f &quot;$f&quot; ]; then printf '注销后访问 %s\n' 200; else printf '注销后访问 %s\n' 401; fi</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-f 判断文件是否存在；这段用「文件在不在」模拟「服务端有没有这条会话记录」。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>为一个小型登录服务设计一套登录态 Cookie 属性，用 curl 实测每条属性的效果，最后写出一份能交给同事评审的风险说明：每条属性挡什么攻击、挡不住什么。</h2></div>
+  <p class="prose"><b>准备：</b>本机 Linux / macOS / WSL，需要 python3、curl，可选 jq（看会话记录时更方便）。全程只访问 127.0.0.1:8080，不涉及任何外部站点；这是你自己搭的实验环境，接口和账号都是假的。工作目录用 /tmp/b02-lab。8080 被占用时把 webapp.py 里的端口和后面命令里的地址一起改掉（比如 18080）。每次重启服务前先删掉 sessions/ 里的旧文件，避免旧票据干扰观察。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>在 /tmp/b02-lab 写下 webapp.py 并启动它，确认登录接口能用：用 curl 提交 alice / devpass，状态码 200，响应里有一条 Set-Cookie</li><li>登录并抓下完整的那一行 Set-Cookie，逐段数出它有几个属性、分别是什么（Path、HttpOnly、Secure、SameSite、Max-Age 五个都在）</li><li>分别在不带 cookie、带正确 cookie、带一个改过一位的 cookie 三种情况下访问 /me，记录三次状态码，说明身份判定完全来自 cookie</li><li>打开 sessions/ 目录，看清「一个会话一个文件、文件名就是 sid」这个事实，读出其中一条记录的 user_id / iat / exp，并说明为什么记录里不该出现密码</li><li>用 curl 注销，然后拿同一个 sid 再访问 /me，确认是 401；再把服务端改成「注销只清浏览器 cookie、不删记录」（注释掉 drop 那一行），重复一次，看是否还能进——把两次结果都写进 record</li><li>把 webapp.py 里的 TTL 改成 60，重新登录后等 70 秒再访问 /me，确认返回 401；然后打开浏览器 F12 → Application → Cookies，确认 HttpOnly 与 Secure 两列都是打勾状态，并在 Console 里执行 document.cookie，确认看不到 sid</li><li>写 risks.md：一张表列出五条属性各自的取值、挡什么、挡不住什么，最后补一段「这套配置遇到只有 http 的内网部署会出什么问题」</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>第 2 步的 grep 输出里能同时看到 Path=/、HttpOnly、Secure、SameSite=Lax、Max-Age=3600 五段，缺一段就说明属性还没补齐</span></li><li><input type="checkbox"><span>第 3 步三行分别是 401、200、401，说明身份完全由 Cookie 里的票据决定，改一个字符就认不出你</span></li><li><input type="checkbox"><span>第 4 步能看到 sessions/ 下每个会话一个 json 文件、文件名就是 sid，记录里只有 user_id/iat/exp，没有密码</span></li><li><input type="checkbox"><span>第 5 步重放旧票是 401；如果把 drop 那一步注释掉再试，会变成 200——两个结果都记下来，才说明注销到底靠什么生效</span></li><li><input type="checkbox"><span>第 6 步过期后是 401，且浏览器 Console 里 document.cookie 看不到 sid，Cookies 面板里 HttpOnly 与 Secure 都是打勾</span></li><li><input type="checkbox"><span>risks.md 里五条属性每条都有「挡什么」「挡不住什么」两栏，且全文只出现 127.0.0.1 的地址</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code># 1 建目录、写服务（一个终端里跑，别关）
+mkdir -p /tmp/b02-lab &amp;&amp; cd /tmp/b02-lab
+cat &gt; webapp.py &lt;&lt;'PY'
+import json, os, secrets, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs
+
+TTL = 3600
+USERS = {'alice': 'devpass'}
+STORE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sessions')
+os.makedirs(STORE, exist_ok=True)
+
+def save(sid, data):
+    with open(os.path.join(STORE, sid + '.json'), 'w') as f:
+        json.dump(data, f)
+
+def load(sid):
+    path = os.path.join(STORE, (sid or '') + '.json')
+    if not sid or not os.path.exists(path):
+        return None
+    with open(path) as f:
+        data = json.load(f)
+    if data['exp'] &lt; time.time():
+        os.remove(path)
+        return None
+    return data
+
+def drop(sid):
+    path = os.path.join(STORE, (sid or '') + '.json')
+    if sid and os.path.exists(path):
+        os.remove(path)
+
+class Handler(BaseHTTPRequestHandler):
+    def _sid(self):
+        for part in (self.headers.get('Cookie') or '').split(';'):
+            k, _, v = part.strip().partition('=')
+            if k == 'sid':
+                return v
+        return None
+
+    def _send(self, code, body, headers=None):
+        data = body.encode()
+        self.send_response(code)
+        self.send_header('Content-Type', 'text/plain; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        for k, v in (headers or []):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        if self.path == '/login':
+            n = int(self.headers.get('Content-Length') or 0)
+            form = {k: v[0] for k, v in parse_qs(self.rfile.read(n).decode()).items()}
+            if USERS.get(form.get('user')) != form.get('pass'):
+                return self._send(401, 'bad credentials\n')
+            sid = secrets.token_hex(16)
+            save(sid, {'user_id': 42, 'iat': int(time.time()), 'exp': int(time.time()) + TTL})
+            cookie = 'sid=%s; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=%d' % (sid, TTL)
+            return self._send(200, 'ok\n', [('Set-Cookie', cookie)])
+        if self.path == '/logout':
+            drop(self._sid())
+            return self._send(200, 'bye\n', [('Set-Cookie', 'sid=; Path=/; Max-Age=0; HttpOnly')])
+        return self._send(404, 'not found\n')
+
+    def do_GET(self):
+        if self.path == '/me':
+            data = load(self._sid())
+            if not data:
+                return self._send(401, 'unauthenticated\n')
+            return self._send(200, '{&quot;user_id&quot;: %d}\n' % data['user_id'])
+        return self._send(404, 'not found\n')
+
+if __name__ == '__main__':
+    print('listening on http://127.0.0.1:8080')
+    ThreadingHTTPServer(('127.0.0.1', 8080), Handler).serve_forever()
+PY
+python3 webapp.py
+
+# 2 另开一个终端：登录、抓 Set-Cookie、抓出 sid
+cd /tmp/b02-lab
+curl -s -D - -o /dev/null -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login | grep -i '^set-cookie:'
+sid=$(curl -s -D - -o /dev/null -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login | grep -i '^set-cookie:' | sed -n 's/.*sid=\([0-9a-f]*\).*/\1/p')
+printf 'sid=%s 长度 %s\n' &quot;$sid&quot; &quot;${#sid}&quot;
+
+# 3 三种情况访问 /me
+curl -s -o /dev/null -w '无票     %{http_code}\n' http://127.0.0.1:8080/me
+curl -s -o /dev/null -w '正确票   %{http_code}\n' -H &quot;Cookie: sid=$sid&quot; http://127.0.0.1:8080/me
+# 把最后一位换成另一个十六进制字符，保证真的改了一位（原本是 0 就换 1）
+case &quot;$sid&quot; in *0) bad=&quot;${sid%?}1&quot; ;; *) bad=&quot;${sid%?}0&quot; ;; esac
+curl -s -o /dev/null -w '改一位票 %{http_code}\n' -H &quot;Cookie: sid=$bad&quot; http://127.0.0.1:8080/me
+
+# 4 服务端那本账
+ls -1 sessions/ | head -3
+cat &quot;sessions/$sid.json&quot;
+
+# 5 注销之后重放旧票
+curl -s -o /dev/null -w 'logout %{http_code}\n' -X POST -H &quot;Cookie: sid=$sid&quot; http://127.0.0.1:8080/logout
+curl -s -o /dev/null -w '重放旧票 %{http_code}\n' -H &quot;Cookie: sid=$sid&quot; http://127.0.0.1:8080/me
+
+# 6 过期实验：把 TTL 改成 60，重启服务，重新登录，等 70 秒
+sed -i 's/^TTL = 3600/TTL = 60/' webapp.py
+# 重启 python3 webapp.py 之后：
+curl -s -c jar.txt -o /dev/null -X POST -d 'user=alice&amp;pass=devpass' http://127.0.0.1:8080/login
+sleep 70
+curl -s -b jar.txt -o /dev/null -w '过期后 %{http_code}\n' http://127.0.0.1:8080/me
+
+# 7 浏览器侧核对：F12 -&gt; Application -&gt; Cookies 看 HttpOnly/Secure 打勾
+#    然后在 Console 里执行下面这行，确认读不到 sid
+#    document.cookie</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>端口被占用先用 ss -ltnp | grep 8080 查，换端口要同时改 webapp.py 和命令里的地址。sudo 不需要，别用 root 跑。curl 看不出 HttpOnly 的效果——HttpOnly 只约束浏览器脚本，curl 想带什么都能带，所以这条必须用浏览器 Console 验证。另外在 http://localhost 下浏览器会把 Secure 的 cookie 照收照发（localhost 被当作安全上下文），所以本地看不到「Secure 被拒收」，千万别据此以为属性没生效。看响应优先用 curl -i 或 -D -，比在浏览器里翻 Network 快得多。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>登录态安全评审单：一张 Cookie 属性表 + 一份会话方案取舍</h2></div>
+  <p class="brief">给自己搭的那个登录服务做一次完整的登录态评审，产出可以直接贴进代码评审的文档：一张 Cookie 属性表（五条属性 × 挡什么 / 挡不住什么）、一段会话存储说明（存哪、怎么过期、注销怎么生效）、一段 Session 与 JWT 的取舍结论，最后给出你会采用的那一套配置和它仍然挡不住的风险。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>属性表必须覆盖 HttpOnly、Secure、SameSite、Path、Max-Age 五条，每条都写「挡什么攻击」和「挡不住什么」两栏，不许只写「更安全」这种空话</li><li>会话存储部分要写清介质、过期策略（绝对 + 空闲）、注销如何让服务端立刻失效，并粘一条 sessions/ 里的真实记录</li><li>JWT 部分要写明你的选择理由，至少覆盖「能否立刻撤销」「多机部署」「是否需要在客户端放非敏感声明」三点</li><li>文档要贴出至少四条实测记录（无票、有票、改一位的票、注销后重放），每条都有状态码和一句结论</li><li>所有实验只在本机 127.0.0.1 或明确授权的靶场完成，文档开头要写出实验目标地址，全文不能出现任何外部站点</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>第一步：按 lab 起服务，登录后把 Set-Cookie 那一行原样抄进文档，逐段标出名字、值、以及每个属性的作用</li><li>第二步：做四种对照实验并记录状态码——不带 cookie、带正确 cookie、带改过一位的 cookie、注销后再带旧 cookie；每种都写一句「这说明什么」</li><li>第三步：打开 sessions/ 里的一条记录，写清服务端存了什么、为什么不多存；把 TTL 改成 60 等它过期，再访问一次记下 401，补进「过期」那一栏</li><li>第四步：写结论段，给出你采用的配置（形如 sid=随机 32 位十六进制; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600），为每条属性写一句理由，最后补一句「这套配置挡不住什么」</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code># 登录态评审：&lt;你的服务名&gt;
+
+实验目标地址：http://127.0.0.1:8080（仅本机）
+
+## 一、Cookie 属性表
+
+| 属性 | 我们的取值 | 挡什么 | 挡不住什么 |
+|---|---|---|---|
+| HttpOnly | | | |
+| Secure | | | |
+| SameSite | | | |
+| Path | | | |
+| Max-Age | | | |
+
+## 二、实测记录
+
+| 场景 | 命令 | 状态码 | 结论 |
+|---|---|---|---|
+| 不带 cookie | | | |
+| 带正确 cookie | | | |
+| 改一位的 cookie | | | |
+| 注销后重放旧票 | | | |
+
+## 三、服务端会话
+
+- 存储介质：
+- 一条真实记录（粘贴 sessions/ 里的内容）：
+- 过期策略：绝对 ____ / 空闲 ____
+- 注销怎么立刻生效：
+
+## 四、Session 还是 JWT
+
+| 判断项 | 我们的选择 | 理由 |
+|---|---|---|
+| 能否立刻撤销 | | |
+| 多机部署 | | |
+| 需要在客户端放声明吗 | | |
+
+## 五、最终配置与残余风险
+
+配置：sid=____; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=____
+
+这套配置挡不住的是：____</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>实验目标地址：http://127.0.0.1:8080（仅本机，账号 alice / devpass）
+
+## 一、Cookie 属性表
+
+| 属性 | 我们的取值 | 挡什么 | 挡不住什么 |
+|---|---|---|---|
+| HttpOnly | 开 | 页面脚本（含被注入的 XSS）用 document.cookie 读走会话票据 | 挡不住脚本借你的浏览器发请求；也挡不住抓包，因为 HttpOnly 只管脚本 |
+| Secure | 开 | 明文 http 连接上 Cookie 首部被中间人抄走 | 挡不住 https 终结点之后的泄漏（比如反代日志把 Cookie 打出来）；挡不住服务器被入侵 |
+| SameSite | Lax | 别的站点发起的 POST、fetch 跨站请求带不上票，削掉大部分 CSRF | 挡不住顶层导航式 GET 的跨站请求，也挡不住同站子域之间的请求 |
+| Path | / | 明确圈定整站都带票，不会出现某些页面莫名其妙没登录 | 不是安全边界：Path 只影响浏览器带不带，服务端接口照样必须自己校验 |
+| Max-Age | 3600 | 票据一小时后自动失效，缩短被盗后的可用窗口 | 挡不住窗口期内的重放；也不等于注销——注销必须删服务端记录 |
+
+## 二、实测记录
+
+| 场景 | 命令要点 | 状态码 | 结论 |
+|---|---|---|---|
+| 不带 cookie | curl -w '%{http_code}' http://127.0.0.1:8080/me | 401 | 没有票据就等于没登录，会话完全靠 cookie 复述 |
+| 带正确 cookie | -H &quot;Cookie: sid=$sid&quot; | 200 | 服务端按 sid 查到记录，认出 user_id=42 |
+| 改一位的 cookie | -H &quot;Cookie: sid=$bad&quot;（最后一位换成另一个字符） | 401 | 服务端只认自己签发过的值，改一位就认不出 |
+| 注销后重放旧票 | 先 POST /logout，再带旧 sid 访问 /me | 401 | 注销真的删了服务端记录，旧票据立刻作废 |
+
+## 三、服务端会话
+
+- 存储介质：文件目录 sessions/，一个会话一个 json，文件名就是 sid（生产上换 Redis，语义完全一样：GET / TTL / DEL）
+- 一条真实记录：{&quot;user_id&quot;: 42, &quot;iat&quot;: 1700000000, &quot;exp&quot;: 1700003600}
+- 过期策略：绝对 8 小时（最长寿命），空闲 30 分钟（超过就回收）；实验里用 TTL=60 观察过期后返回 401
+- 注销怎么立刻生效：drop(sid) 删掉服务端记录，浏览器那边再把 cookie 置空（Max-Age=0）；两者缺一不可
+
+## 四、Session 还是 JWT
+
+| 判断项 | 我们的选择 | 理由 |
+|---|---|---|
+| 能否立刻撤销 | Session | 需求里有「离职/降权立刻生效」，纯 JWT 做不到，只能靠短有效期近似 |
+| 多机部署 | Session + 共享存储 | 会话放 Redis，任意一台机器都能查，扩缩容不受影响 |
+| 需要在客户端放声明吗 | 不需要 | 角色每次按 user_id 查库，权限变更立刻生效，不必塞进令牌 |
+
+结论：这个后台用服务端 Session 更合适；如果将来要给第三方发令牌，再单独发短命 JWT 做访问令牌，续期仍走服务端可撤销的 refresh token。
+
+## 五、最终配置与残余风险
+
+配置：sid=secrets.token_hex(16) 得到的 32 位十六进制; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=3600
+
+理由：随机且够长（不可猜）；Path=/ 覆盖全站；HttpOnly 让 XSS 搬不走；Secure 只在 https 发送；SameSite=Lax 砍掉跨站 POST；Max-Age 给了寿命上限。
+
+这套配置挡不住的是：XSS 仍然能以你的身份发同站请求（HttpOnly 只防窃取）；https 终结之后到应用之间的链路上仍可能出现明文 Cookie；如果部署在只有 http 的内网，Secure 会让 cookie 收不到，只能靠内网隔离和 SameSite 兜底——这是真实取舍，不是可以忽略的细节。</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>属性表五条齐全，每条的「挡不住什么」都写了具体情形（不是「仍然有风险」这种空话）</span></li><li><input type="checkbox"><span>四条实测记录都贴了命令要点与状态码，其中「注销后重放旧票」必须是 401，并说明注释掉 drop 之后为什么会变 200</span></li><li><input type="checkbox"><span>会话记录粘的是真实内容，且能指出为什么里面不该有密码；过期实验有 401 的结果</span></li><li><input type="checkbox"><span>取舍结论与自己的需求对得上（要能立刻撤销就选 Session，或说清用 JWT 时怎么补），并写出了最终配置与残余风险</span></li><li><input type="checkbox"><span>全文只出现 127.0.0.1 或明确授权的靶场地址，没有任何外部站点</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把会话换成 JWT 版本：签发时带 sub/iat/exp，服务端固定校验 HS256 白名单并检查 exp，然后故意造一张 alg=none 的令牌，确认被拒；把你改动的代码贴进文档</li><li>给评审单补一节「CSRF 对照」：用 curl 分别发不带 Origin 和带 Origin: http://evil.test 的跨站 POST，说明 SameSite 在浏览器里的作用为什么 curl 测不出来，需要用什么方式验证</li><li>把 Cookie 名字改成 __Host-sid 并只保留 Secure + Path=/ + 无 Domain，确认浏览器仍然接受；再故意加一个 Domain 属性，观察浏览器拒收——把两次结果与原因写进文档</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 45 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B01.html">← 第 1 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B03.html">第 3 课：前端基础与同源策略 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

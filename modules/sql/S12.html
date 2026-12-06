@@ -1,0 +1,1274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MySQL 实战差异：引擎、字符集、授权与备份 · SQL · 璃月实验室</title>
+<meta name="description" content="学完你能把 SQLite 里学到的东西搬上 MySQL 而不翻车：一眼说清 InnoDB 和 MyISAM 在事务、锁、外键、崩溃恢复上的四个差别，用 utf8mb4 和排序规则一次解决 emoji、乱码、大小写和排序四类问题，按最小权限给应用建账号，并写出一条带恢复验证的 mysqldump 备份链路——只备份不验证，等于没有备份。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="S12" data-module="sql" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html" selected>3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html">7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/sql/index.html">SQL</a><span>/</span><span>第 12 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">34</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#ce82ff">SQL 启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>MySQL 实战差异：引擎、字符集、授权与备份</h1>
+    <p class="tagline">学完你能把 SQLite 里学到的东西搬上 MySQL 而不翻车：一眼说清 InnoDB 和 MyISAM 在事务、锁、外键、崩溃恢复上的四个差别，用 utf8mb4 和排序规则一次解决 emoji、乱码、大小写和排序四类问题，按最小权限给应用建账号，并写出一条带恢复验证的 mysqldump 备份链路——只备份不验证，等于没有备份。</p>
+    <div class="meta-row">
+      <span class="pill">28 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">34 道练习</span>
+      <span class="pill green">项目：把 SQLite 版小商城搬上 MySQL：建库、授权、备份恢复一条龙</span>
+      <span class="pill">先完成第 11 课（范式与反范式），并在 S07 里会用 sqlite3 连库、写 SELECT 和参数化查询。本课所有示例代码仍然跑在 Python + sqlite3 上（你可以逐行执行核对输出），MySQL 相关的命令以真实命令列出，需要在你自己本机的 MySQL 8 上练。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判断一张表该用 InnoDB 还是 MyISAM，并说清事务、锁粒度、外键、崩溃恢复四项差异</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 utf8mb4 与排序规则（collation）解决中文、emoji、大小写比较和排序四类问题</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 GRANT/REVOKE 建最小权限账号，用 mysqldump --single-transaction 备份，并写出能核对行数与校验和的恢复步骤</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>InnoDB 与 MyISAM：有事务和没事务，是两个世界</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.py（用 SQLite 的事务演示 InnoDB 的「要么全成要么全败」）</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE account (name TEXT PRIMARY KEY, balance INTEGER)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO account VALUES (?, ?)&quot;</span>, [(<span class="str">&quot;甲&quot;</span>, <span class="num">100</span>), (<span class="str">&quot;乙&quot;</span>, <span class="num">50</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> show(tag):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name, balance FROM account ORDER BY name&quot;</span>)
+    <span class="kw">print</span>(tag + <span class="str">&quot; &quot;</span> + <span class="str">&quot; &quot;</span>.join(n + <span class="str">&quot;:&quot;</span> + <span class="kw">str</span>(b) <span class="kw">for</span> n, b <span class="kw">in</span> cur.<span class="kw">fetchall</span>()))
+
+show(<span class="str">&quot;转账前&quot;</span>)
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE account SET balance = balance - 30 WHERE name = ?&quot;</span>, (<span class="str">&quot;甲&quot;</span>,))
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE account SET balance = balance - 80 WHERE name = ?&quot;</span>, (<span class="str">&quot;乙&quot;</span>,))
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT balance FROM account WHERE name = ?&quot;</span>, (<span class="str">&quot;乙&quot;</span>,))
+    <span class="kw">if</span> cur.fetchone()[<span class="num">0</span>] &lt; <span class="num">0</span>:
+        <span class="kw">raise</span> ValueError(<span class="str">&quot;乙 余额不足 80&quot;</span>)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;提交成功&quot;</span>)
+<span class="kw">except</span> ValueError <span class="kw">as</span> e:
+    conn.rollback()
+    <span class="kw">print</span>(<span class="str">&quot;回滚: &quot;</span> + <span class="kw">str</span>(e))
+show(<span class="str">&quot;转账后&quot;</span>)
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>转账前 乙:50 甲:100
+回滚: 乙 余额不足 80
+转账后 乙:50 甲:100</code></div>
+  </div></div>
+  
+  <p class="prose">写 SQLite 的时候你大概没意识到自己白拿了一个能力：它默认就把语句放在事务里，失败一条就自动回退。MySQL 不是这样——它把「怎么把行写进磁盘、加什么锁、写坏了怎么救」交给了存储引擎（storage engine，数据库内部真正负责存取数据的组件）。建表语句末尾那个 ENGINE = 后面选的词，就是在选它。MySQL 5.5 之后默认是 InnoDB，但老项目里 MyISAM 表还一大堆。</p>
+    <p class="prose">先把两个词说成人话。事务（transaction）是一组「要么全部生效、要么全部作废」的语句，中间任何一步失败，前面的都不能算数。回滚（rollback）就是把这一组改动整体撤掉，当它没发生过；对应的提交（commit）才是「落定，不许再撤」。行锁（row lock）是说改第 3 行时只挡住第 3 行，别人还能改第 4 行；表锁（table lock）是一动手就把整张表锁上，所有人排队。</p>
+    <p class="prose">InnoDB 和 MyISAM 的差别集中在这四件事上：有没有事务、锁的粒度、支不支持外键（foreign key，用一张表的值去约束另一张表）、以及崩溃以后能不能自己恢复。demo 演示第一件：从甲转 30 给乙，第二步发现乙余额不足，抛错并 rollback，最后两行余额和转账前一模一样——这就是事务。第 4 道题反过来演示 MyISAM 的处境：第一步已经 commit，第二步失败，库存就永远少了 1 件。</p>
+    <p class="prose">MyISAM 为什么救不回来？它没有事务日志（redo/undo log，把改动先记在日志里，崩溃重启时据此重放或撤销）。每条语句执行完就直接写数据文件，中间出错没有「撤销记录」可以查。更糟的是断电那一刻正在写的页可能只写了一半，重启后表就被标记成 crashed，要先 REPAIR TABLE 才敢用，而修不回来的数据就是真丢了。InnoDB 靠 redo log 把「已提交但还没刷盘」的改动重放回来，靠 undo log 把「提交前」的改动撤掉，所以它能做到崩溃后自愈。</p>
+    <p class="prose">那 MyISAM 还有什么用？老实说很少了。它全表扫描的开销略小、结构简单，适合「只写一次、之后只读」的归档表。但代价是它不支持事务、不支持外键（写了也不生效）、写操作全是表锁（一张热点表能把整个站点堵死）、崩溃后要手工修。所以判断口诀很干脆：只要涉及「两步必须一起成功」、多人同时写、或者要外键兜底，就必须 InnoDB；而 InnoDB 已经是默认，新表没有理由写 MyISAM。</p>
+    <p class="prose">安全视角补一句：没有事务的批量修改最容易留下「改了一半」的脏数据——促销价只改了前 5000 件商品，剩下的还是原价，报表和用户看到的是两套事实。这种事故不报警、不报错，只有人对账时才发现。你后面学备份恢复时会更明白：能撤销的能力，等于给每一次批量写入留了一条退路。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>ENGINE = 后面选的是存储引擎：MySQL 8 默认 InnoDB，老库常见 MyISAM</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>InnoDB 有事务（commit/rollback）、行锁、外键、崩溃自动恢复；MyISAM 四样都没有</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MyISAM 每条语句执行完就落盘，回滚关键字对它无效，中途失败只能手工写反向语句补</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MyISAM 断电后表可能被标记 crashed，要 REPAIR TABLE；修不回来的数据就是永久丢失</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MyISAM 只有表锁，热点表写入会排长队；InnoDB 的行锁让不冲突的写入并行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>选型口诀：要事务、要并发写、要外键 → InnoDB；「只写一次之后只读」才可能考虑 MyISAM</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%89%A9%E4%B8%8B%201%20%E8%A1%8C" data-explain="%E6%89%93%E5%8D%B0%E3%80%8C%E5%89%A9%E4%B8%8B%201%20%E8%A1%8C%E3%80%8D%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%20InnoDB%20%E4%B8%8E%20MyISAM%20%E7%9A%84%E7%AC%AC%E4%B8%80%E6%9D%A1%E5%88%86%E7%95%8C%E7%BA%BF%EF%BC%9AInnoDB%20%E5%9C%A8%20commit%20%E4%B9%8B%E5%89%8D%E7%9A%84%E4%B8%80%E5%88%87%E6%94%B9%E5%8A%A8%E9%83%BD%E5%8F%AF%E4%BB%A5%E6%95%B4%E4%BD%93%E6%92%A4%E5%9B%9E%EF%BC%8C%E6%92%A4%E5%9B%9E%E5%90%8E%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E7%9C%8B%E4%B8%8D%E5%88%B0%E4%BB%BB%E4%BD%95%E7%97%95%E8%BF%B9%EF%BC%9BMyISAM%20%E6%AF%8F%E6%9D%A1%E8%AF%AD%E5%8F%A5%E6%89%A7%E8%A1%8C%E5%AE%8C%E5%B0%B1%E7%9B%B4%E6%8E%A5%E5%86%99%E6%95%B0%E6%8D%AE%E6%96%87%E4%BB%B6%EF%BC%8Crollback%20%E5%AF%B9%E5%AE%83%E6%98%AF%E4%B8%80%E5%8F%A5%E7%A9%BA%E8%AF%9D%EF%BC%8C%E4%BD%A0%E5%8F%AA%E8%83%BD%E5%86%8D%E5%86%99%E4%B8%80%E6%9D%A1%E5%8F%8D%E5%90%91%E8%AF%AD%E5%8F%A5%E6%89%8B%E5%B7%A5%E8%A1%A5%E3%80%82%E6%89%80%E4%BB%A5%E8%BD%AC%E8%B4%A6%E3%80%81%E4%B8%8B%E5%8D%95%E6%89%A3%E5%BA%93%E5%AD%98%E3%80%81%E5%8F%91%E5%88%B8%E8%BF%99%E7%B1%BB%E3%80%8C%E8%A6%81%E4%B9%88%E5%85%A8%E5%81%9A%E8%A6%81%E4%B9%88%E5%85%A8%E4%B8%8D%E5%81%9A%E3%80%8D%E7%9A%84%E4%B8%9A%E5%8A%A1%EF%BC%8C%E8%A1%A8%E5%BF%85%E9%A1%BB%E6%98%AF%20InnoDB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">MyISAM 表没有事务：语句一执行就落盘，回滚对它没有作用。下面这段代码在 commit 之后又插了一行，紧接着 rollback。屏幕打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY, memo TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t (memo) VALUES (?)&quot;</span>, (<span class="str">&quot;已经提交的&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t (memo) VALUES (?)&quot;</span>, (<span class="str">&quot;还没提交的&quot;</span>,))
+conn.rollback()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM t&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;剩下 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>「已经提交的」那一行在 commit() 时就落定了；rollback() 只能撤掉 commit 之后、还没提交的那一条。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%B8%80%E5%BC%A0%E5%9B%9B%E9%A1%B9%E8%A1%A8%EF%BC%9A%E4%BA%8B%E5%8A%A1%E3%80%81%E9%94%81%E7%B2%92%E5%BA%A6%E3%80%81%E5%A4%96%E9%94%AE%E3%80%81%E5%B4%A9%E6%BA%83%E6%81%A2%E5%A4%8D%EF%BC%8C%E5%9B%9B%E9%A1%B9%E9%83%BD%E6%98%AF%20InnoDB%20%E8%B5%A2%EF%BC%9BMyISAM%20%E5%89%A9%E4%B8%8B%E7%9A%84%E4%BC%98%E5%8A%BF%E5%9F%BA%E6%9C%AC%E5%8F%AA%E6%9C%89%E3%80%8C%E7%BB%93%E6%9E%84%E7%AE%80%E5%8D%95%E3%80%81%E5%8F%AA%E8%AF%BB%E5%85%A8%E8%A1%A8%E6%89%AB%E6%8F%8F%E5%BC%80%E9%94%80%E7%95%A5%E5%B0%8F%E3%80%8D%E3%80%82MySQL%208%20%E5%B7%B2%E7%BB%8F%E6%8A%8A%E7%B3%BB%E7%BB%9F%E8%A1%A8%E4%B9%9F%E6%8D%A2%E6%88%90%20InnoDB%EF%BC%8C%E6%96%B0%E9%A1%B9%E7%9B%AE%E4%B8%8D%E8%A6%81%E5%86%99%20ENGINE%20%3D%20MyISAM%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">InnoDB 和 MyISAM 最关键的差别是哪一条？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E5%9B%9B%E9%A1%B9%E5%85%A8%E9%83%BD%E5%9B%B4%E7%BB%95%E3%80%8C%E5%B9%B6%E5%8F%91%E5%86%99%E3%80%8D%E5%92%8C%E3%80%8C%E5%86%99%E5%9D%8F%E4%BA%86%E6%80%8E%E4%B9%88%E6%95%91%E3%80%8D%EF%BC%8C%E6%AD%A3%E6%98%AF%E9%80%89%E5%BC%95%E6%93%8E%E6%97%B6%E7%9C%9F%E6%AD%A3%E8%A6%81%E6%9D%83%E8%A1%A1%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82">
+        <span class="k">A</span>
+        <span>InnoDB 有事务、行级锁、外键，崩溃后能靠日志恢复；MyISAM 三样都没有，只能锁整张表</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E4%B8%A4%E8%80%85%E9%83%BD%E8%83%BD%E5%AD%98%E5%90%84%E7%A7%8D%E7%B1%BB%E5%9E%8B%E3%80%82MyISAM%20%E6%97%A9%E5%B9%B4%E7%A1%AE%E5%AE%9E%E6%9C%89%E5%85%A8%E6%96%87%E7%B4%A2%E5%BC%95%E4%BC%98%E5%8A%BF%EF%BC%8C%E4%BD%86%20InnoDB%20%E4%BB%8E%205.6%20%E8%B5%B7%E4%B9%9F%E6%94%AF%E6%8C%81%E5%85%A8%E6%96%87%E7%B4%A2%E5%BC%95%EF%BC%8C%E8%BF%99%E4%B8%8D%E6%98%AF%E6%9C%AC%E8%AF%BE%E7%9A%84%E5%B7%AE%E5%BC%82%E7%82%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>InnoDB 只能存整数，MyISAM 才能存文本和全文</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E7%B4%A2%E5%BC%95%E6%98%AF%E4%B8%A4%E8%80%85%E9%80%9A%E7%94%A8%E7%9A%84%E6%9C%BA%E5%88%B6%EF%BC%8C%E8%B7%9F%E5%BC%95%E6%93%8E%E9%80%89%E5%9E%8B%E6%97%A0%E5%85%B3%EF%BC%9BInnoDB%20%E7%A1%AE%E5%AE%9E%E5%BC%BA%E7%83%88%E5%BB%BA%E8%AE%AE%E6%AF%8F%E5%BC%A0%E8%A1%A8%E9%83%BD%E6%9C%89%E4%B8%BB%E9%94%AE%EF%BC%88%E5%AE%83%E6%8C%89%E4%B8%BB%E9%94%AE%E7%BB%84%E7%BB%87%E6%95%B0%E6%8D%AE%EF%BC%89%EF%BC%8C%E4%BD%86%E9%82%A3%E6%98%AF%E5%AD%98%E5%82%A8%E6%96%B9%E5%BC%8F%E5%86%B3%E5%AE%9A%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8CMyISAM%20%E6%9B%B4%E4%B8%8D%E9%9C%80%E8%A6%81%E4%B8%BB%E9%94%AE%E3%80%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>InnoDB 不需要索引就很快，MyISAM 必须有主键</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E8%80%8C%E4%B8%94%E5%8D%B1%E9%99%A9%EF%BC%9AMyISAM%20%E7%9C%8B%E7%9D%80%E8%83%BD%E6%8B%B7%20.MYD%2F.MYI%EF%BC%8C%E4%BD%86%E6%8B%B7%E8%B4%9D%E6%97%B6%E5%8F%AA%E8%A6%81%E6%9C%89%E4%BA%BA%E5%9C%A8%E5%86%99%EF%BC%8C%E5%B0%B1%E4%BC%9A%E6%8B%B7%E5%88%B0%E5%86%99%E4%BA%86%E4%B8%80%E5%8D%8A%E7%9A%84%E9%A1%B5%E9%9D%A2%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E6%9C%80%E5%AE%B9%E6%98%93%E5%87%BA%E4%BA%8B%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9BInnoDB%20%E5%8F%8D%E8%80%8C%E8%83%BD%E7%94%A8%20--single-transaction%20%E5%9C%A8%E7%BA%BF%E6%8B%BF%E5%88%B0%E4%B8%80%E8%87%B4%E5%BF%AB%E7%85%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>InnoDB 备份麻烦，MyISAM 可以直接拷数据文件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22InnoDB%22%2C%22innodb%22%2C%22INNODB%22%2C%22InnoDB%3B%22%2C%22innodb%3B%22%5D" data-explain="ENGINE%20%3D%20InnoDB%E3%80%82%E5%86%99%20ENGINE%20%3D%20MyISAM%20%E7%AD%89%E4%BA%8E%E4%B8%80%E6%AC%A1%E6%80%A7%E6%94%BE%E5%BC%83%E4%BA%8B%E5%8A%A1%E3%80%81%E8%A1%8C%E9%94%81%E5%92%8C%E5%A4%96%E9%94%AE%E3%80%82%E5%BB%BA%E5%AE%8C%E5%8F%AF%E4%BB%A5%E7%94%A8%20SHOW%20TABLE%20STATUS%20LIKE%20'account'%3B%20%E7%9C%8B%20Engine%20%E5%88%97%E7%A1%AE%E8%AE%A4%E2%80%94%E2%80%94%E9%A1%BA%E6%89%8B%E4%B9%9F%E7%9C%8B%E4%B8%80%E7%9C%BC%20Collation%20%E5%88%97%EF%BC%8C%E9%82%A3%E6%98%AF%E4%B8%8B%E4%B8%80%E8%8A%82%E7%9A%84%E4%B8%BB%E8%A7%92%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">建表时显式指定支持事务与行锁的引擎，补全这个关键字。</div>
+  <pre class="ex-code"><code><span class="kw">CREATE</span> <span class="kw">TABLE</span> account (id INT PRIMARY KEY, balance INT NOT NULL) ENGINE = ____;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>五个字母加三个字母的组合，MySQL 8 的默认引擎，名字来自 inno + base。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%E4%BA%8C%E6%AD%A5%E5%A4%B1%E8%B4%A5%3A%20%E6%A8%A1%E6%8B%9F%E7%AC%AC%E4%BA%8C%E6%AD%A5%E6%96%AD%E7%94%B5%0A%E9%94%AE%E7%9B%98%E5%89%A9%204%20%E4%BB%B6" data-explain="%E6%89%93%E5%8D%B0%E3%80%8C%E7%AC%AC%E4%BA%8C%E6%AD%A5%E5%A4%B1%E8%B4%A5%3A%20%E6%A8%A1%E6%8B%9F%E7%AC%AC%E4%BA%8C%E6%AD%A5%E6%96%AD%E7%94%B5%E3%80%8D%E5%92%8C%E3%80%8C%E9%94%AE%E7%9B%98%E5%89%A9%204%20%E4%BB%B6%E3%80%8D%E3%80%82%E5%BA%93%E5%AD%98%E5%B7%B2%E7%BB%8F%E6%89%A3%E6%8E%89%201%20%E4%BB%B6%EF%BC%8C%E4%BD%86%E4%B8%9A%E5%8A%A1%E5%85%B6%E5%AE%9E%E6%B2%A1%E6%88%90%E5%8A%9F%E2%80%94%E2%80%94%E8%BF%99%E5%9C%A8%20MyISAM%20%E4%B8%8A%E6%98%AF%E5%B8%B8%E6%80%81%EF%BC%8C%E5%9C%A8%20InnoDB%20%E4%B8%8A%E6%98%AF%E5%8F%AF%E9%81%BF%E5%85%8D%E7%9A%84%EF%BC%9A%E6%8A%8A%E4%B8%A4%E6%AD%A5%E6%94%BE%E8%BF%9B%E5%90%8C%E4%B8%80%E4%B8%AA%E4%BA%8B%E5%8A%A1%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AD%A5%E5%A4%B1%E8%B4%A5%E5%B0%B1%20rollback()%EF%BC%8C%E5%BA%93%E5%AD%98%E5%9B%9E%E5%88%B0%205%20%E4%BB%B6%EF%BC%9B%E5%8D%B3%E4%BD%BF%E8%BF%9B%E7%A8%8B%E8%A2%AB%20kill%20%E6%88%96%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%96%AD%E7%94%B5%EF%BC%8C%E6%9C%AA%E6%8F%90%E4%BA%A4%E7%9A%84%E4%BA%8B%E5%8A%A1%E4%B9%9F%E4%BC%9A%E5%9C%A8%E9%87%8D%E5%90%AF%E6%97%B6%E8%A2%AB%20undo%20%E6%97%A5%E5%BF%97%E8%87%AA%E5%8A%A8%E6%92%A4%E9%94%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码模拟 MyISAM 的行为：第一步扣库存 commit 之后已经落盘，第二步才失败。两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE stock (sku TEXT PRIMARY KEY, qty INTEGER)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO stock VALUES (?, ?)&quot;</span>, (<span class="str">&quot;键盘&quot;</span>, <span class="num">5</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE stock SET qty = qty - 1 WHERE sku = ?&quot;</span>, (<span class="str">&quot;键盘&quot;</span>,))
+conn.<span class="kw">commit</span>()
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE stock SET qty = qty - 1 WHERE sku = ?&quot;</span>, (<span class="str">&quot;显示器&quot;</span>,))
+    <span class="kw">raise</span> <span class="kw">sqlite3</span>.OperationalError(<span class="str">&quot;模拟第二步断电&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;第二步失败: &quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT qty FROM stock WHERE sku = ?&quot;</span>, (<span class="str">&quot;键盘&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;键盘剩 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 件&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一条 UPDATE 后面跟着 commit()，等于落定；第二步的异常只让程序多打一行日志，不会把第一步撤回。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E5%8F%A3%E8%AF%80%EF%BC%9A%E6%B6%89%E5%8F%8A%E3%80%8C%E4%B8%A4%E6%AD%A5%E8%A6%81%E4%B8%80%E8%B5%B7%E6%88%90%E5%8A%9F%E3%80%8D%E3%80%81%E5%A4%9A%E4%BA%BA%E5%90%8C%E6%97%B6%E5%86%99%E3%80%81%E9%9C%80%E8%A6%81%E5%A4%96%E9%94%AE%EF%BC%8C%E5%B0%B1%E5%BF%85%E7%84%B6%20InnoDB%E3%80%82%E6%9B%B4%E5%AE%9E%E7%94%A8%E7%9A%84%E7%BB%93%E8%AE%BA%E6%98%AF%E2%80%94%E2%80%94InnoDB%20%E5%B7%B2%E7%BB%8F%E6%98%AF%E9%BB%98%E8%AE%A4%EF%BC%8C%E9%99%A4%E9%9D%9E%E4%BD%A0%E6%9C%89%E9%9D%9E%E5%B8%B8%E6%98%8E%E7%A1%AE%E8%80%8C%E4%B8%94%E9%87%8F%E8%BF%87%E7%9A%84%E7%90%86%E7%94%B1%EF%BC%8C%E5%90%A6%E5%88%99%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%80%89%20MyISAM%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个场景最适合用 MyISAM？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%B2%A1%E6%9C%89%E5%B9%B6%E5%8F%91%E5%86%99%E3%80%81%E4%B8%8D%E9%9C%80%E8%A6%81%E5%9B%9E%E6%BB%9A%E6%97%B6%EF%BC%8CMyISAM%20%E7%9A%84%E7%9F%AD%E6%9D%BF%E5%85%A8%E9%83%BD%E7%94%A8%E4%B8%8D%E4%B8%8A%EF%BC%8C%E5%AE%83%E7%9A%84%E7%AE%80%E5%8D%95%E5%8F%8D%E8%80%8C%E6%98%AF%E4%BC%98%E7%82%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>一张只写一次、之后纯只读的日志归档表，从不参与事务，也不做外键关联</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E8%BF%99%E4%B8%A4%E5%BC%A0%E8%A1%A8%E5%BF%85%E9%A1%BB%E4%BA%8B%E5%8A%A1%E3%80%82MyISAM%20%E4%B8%8B%E4%B8%80%E6%AC%A1%E6%96%AD%E7%94%B5%E5%B0%B1%E5%8F%AF%E8%83%BD%E7%95%99%E4%B8%8B%E3%80%8C%E9%92%B1%E6%89%A3%E4%BA%86%E3%80%81%E8%AE%A2%E5%8D%95%E6%B2%A1%E7%94%9F%E6%88%90%E3%80%8D%EF%BC%8C%E6%98%AF%E8%B4%A2%E5%8A%A1%E5%AF%B9%E4%B8%8D%E4%B8%8A%E7%9A%84%E7%BB%8F%E5%85%B8%E6%9D%A5%E6%BA%90%E3%80%82">
+        <span class="k">B</span>
+        <span>订单表和支付流水表</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9AMyISAM%20%E4%BC%9A%E5%BF%BD%E7%95%A5%E5%A4%96%E9%94%AE%E5%A3%B0%E6%98%8E%EF%BC%88%E5%86%99%E4%BA%86%E4%B8%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E4%BD%86%E4%B8%8D%E7%94%9F%E6%95%88%EF%BC%89%EF%BC%8C%E7%BA%A6%E6%9D%9F%E5%BD%A2%E5%90%8C%E8%99%9A%E8%AE%BE%E3%80%82">
+        <span class="k">C</span>
+        <span>需要外键保证地址不会指向不存在的用户的客户表</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9AMyISAM%20%E5%8F%AA%E6%9C%89%E8%A1%A8%E7%BA%A7%E9%94%81%EF%BC%8C%E6%89%80%E6%9C%89%E5%86%99%E6%93%8D%E4%BD%9C%E6%8E%92%E6%88%90%E4%B8%80%E9%98%9F%EF%BC%8C%E7%83%AD%E7%82%B9%E8%A1%A8%E4%BC%9A%E8%A2%AB%E9%94%81%E5%88%B0%E8%B6%85%E6%97%B6%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E6%94%AF%E6%8C%81%E4%BA%8B%E5%8A%A1%E5%B0%B1%E6%B2%A1%E6%B3%95%E5%AE%89%E5%85%A8%E6%89%A3%E5%87%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>高并发抢购时的库存表</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%8D%95%E7%8B%AC%20commit%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%9D%A1%20UPDATE%20%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%E8%A1%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%88%E5%8F%AA%E5%BD%B1%E5%93%8D%200%20%E8%A1%8C%EF%BC%89%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%80%BB%E9%A2%9D%E4%BB%8E%20150%20%E6%8E%89%E5%88%B0%2030%EF%BC%8C%E5%AE%89%E9%9D%99%E5%BE%97%E5%83%8F%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E5%8F%91%E7%94%9F%E3%80%82%E4%BF%AE%E6%B3%95%E6%9C%89%E4%B8%A4%E6%9D%A1%E7%BC%BA%E4%B8%80%E4%B8%8D%E5%8F%AF%EF%BC%9A%E4%B8%80%E6%98%AF%E7%94%A8%E4%BA%8B%E5%8A%A1%E6%8A%8A%E4%B8%A4%E6%AD%A5%E5%8C%85%E4%BD%8F%EF%BC%8C%E4%BA%8C%E6%98%AF%E5%9C%A8%E6%8F%90%E4%BA%A4%E5%89%8D%E7%94%A8%20cur.rowcount%20%E6%88%96%E4%BD%99%E9%A2%9D%E6%A3%80%E6%9F%A5%E6%98%BE%E5%BC%8F%E5%8F%91%E7%8E%B0%E3%80%8C%E8%BF%99%E4%B8%80%E6%AD%A5%E5%85%B6%E5%AE%9E%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E5%B9%B2%E3%80%8D%EF%BC%8C%E5%AF%B9%E4%B8%8D%E4%B8%8A%E5%B0%B1%20rollback%E3%80%82%E8%BE%93%E5%87%BA%E5%8F%98%E6%88%90%E3%80%8C%E5%B7%B2%E5%9B%9E%E6%BB%9A%3A%20%E7%94%B2%20%E4%BD%99%E9%A2%9D%E4%B8%8D%E8%B6%B3%20120%E3%80%8D%E3%80%8C%E8%BD%AC%E8%B4%A6%E5%90%8E%E6%80%BB%E9%A2%9D%20150%E3%80%8D%E3%80%8C%E7%94%B2%20%E4%BD%99%E9%A2%9D%20100%20%E6%B2%A1%E8%A2%AB%E6%89%A3%E8%B5%B0%E3%80%8D%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%B0%A4%E5%85%B6%E9%87%8D%E8%A6%81%EF%BC%9A%E8%AF%AD%E5%8F%A5%E6%88%90%E5%8A%9F%E4%BD%86%E4%B8%80%E8%A1%8C%E6%B2%A1%E6%94%B9%EF%BC%8C%E6%98%AF%E7%94%9F%E4%BA%A7%E9%87%8C%E6%9C%80%E9%9A%BE%E6%9F%A5%E7%9A%84%E9%9D%99%E9%BB%98%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码做转账却完全没有事务：扣款提交了、收款账户不存在，总额从 150 变成 30，全程没有一句报错。改好它：把两步放进同一个事务，余额不足或账户不存在就整体回滚，输出要证明总额还是 150、甲的 100 一分没动。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE account (name TEXT PRIMARY KEY, balance INTEGER)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO account VALUES (?, ?)&quot;</span>, [(<span class="str">&quot;甲&quot;</span>, <span class="num">100</span>), (<span class="str">&quot;乙&quot;</span>, <span class="num">50</span>)])
+conn.<span class="kw">commit</span>()
+
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE account SET balance = balance - 120 WHERE name = ?&quot;</span>, (<span class="str">&quot;甲&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE account SET balance = balance + 120 WHERE name = ?&quot;</span>, (<span class="str">&quot;丙&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT SUM(balance) FROM account&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;转账后总额 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE account (name TEXT PRIMARY KEY, balance INTEGER)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO account VALUES (?, ?)&quot;</span>, [(<span class="str">&quot;甲&quot;</span>, <span class="num">100</span>), (<span class="str">&quot;乙&quot;</span>, <span class="num">50</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE account SET balance = balance - 120 WHERE name = ?&quot;</span>, (<span class="str">&quot;甲&quot;</span>,))
+    <span class="kw">if</span> cur.rowcount != <span class="num">1</span>:
+        <span class="kw">raise</span> ValueError(<span class="str">&quot;扣款账户不存在&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT balance FROM account WHERE name = ?&quot;</span>, (<span class="str">&quot;甲&quot;</span>,))
+    <span class="kw">if</span> cur.fetchone()[<span class="num">0</span>] &lt; <span class="num">0</span>:
+        <span class="kw">raise</span> ValueError(<span class="str">&quot;甲 余额不足 120&quot;</span>)
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE account SET balance = balance + 120 WHERE name = ?&quot;</span>, (<span class="str">&quot;乙&quot;</span>,))
+    <span class="kw">if</span> cur.rowcount != <span class="num">1</span>:
+        <span class="kw">raise</span> ValueError(<span class="str">&quot;收款账户不存在&quot;</span>)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;转账成功&quot;</span>)
+<span class="kw">except</span> ValueError <span class="kw">as</span> e:
+    conn.rollback()
+    <span class="kw">print</span>(<span class="str">&quot;已回滚: &quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT SUM(balance) FROM account&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;转账后总额 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT balance FROM account WHERE name = ?&quot;</span>, (<span class="str">&quot;甲&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;甲 余额 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 没被扣走&quot;</span>)
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>字符集与排序规则：utf8mb4、collation，和那些大小写陷阱</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.py（一个字符占几个字节：utf8mb3 为什么存不下 emoji）</span></div>
+    <pre class="code"><code>text = <span class="str">&quot;夜宵真好😀&quot;</span>
+<span class="kw">print</span>(<span class="str">&quot;字符数 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text)))
+<span class="kw">print</span>(<span class="str">&quot;UTF-8 字节数 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text.encode(<span class="str">&quot;utf-8&quot;</span>))))
+need = max(<span class="kw">len</span>(ch.encode(<span class="str">&quot;utf-8&quot;</span>)) <span class="kw">for</span> ch <span class="kw">in</span> text)
+<span class="kw">for</span> name, limit <span class="kw">in</span> [(<span class="str">&quot;utf8mb3 (MySQL 里的 utf8)&quot;</span>, <span class="num">3</span>), (<span class="str">&quot;utf8mb4&quot;</span>, <span class="num">4</span>)]:
+    <span class="kw">if</span> need &gt; limit:
+        <span class="kw">print</span>(name + <span class="str">&quot; 单字符上限 &quot;</span> + <span class="kw">str</span>(limit) + <span class="str">&quot; 字节 存不下 -&gt; Incorrect string value&quot;</span>)
+    <span class="kw">else</span>:
+        <span class="kw">print</span>(name + <span class="str">&quot; 单字符上限 &quot;</span> + <span class="kw">str</span>(limit) + <span class="str">&quot; 字节 存得下&quot;</span>)</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>字符数 5
+UTF-8 字节数 16
+utf8mb3 (MySQL 里的 utf8) 单字符上限 3 字节 存不下 -&gt; Incorrect string value
+utf8mb4 单字符上限 4 字节 存得下</code></div>
+  </div></div>
+  
+  <p class="prose">字符集（character set）回答的是「一个字怎么变成字节」，排序规则（collation，也叫校对规则）回答的是「两个字怎么比大小、怎么判断相等」。这两件事在 MySQL 里是绑在一起配置的，写错哪一层都会翻车，而报错信息往往完全不指向真正的原因。</p>
+    <p class="prose">先讲最大的一个坑：MySQL 里的 utf8 不是标准 UTF-8，它是 utf8mb3，单个字符最多 3 个字节。而 emoji 和不少生僻字（比如带声调的拼音字母、古汉字）在 UTF-8 里占 4 个字节，塞进 utf8mb3 的列里就会报 Incorrect string value 这个错。真正能存 4 字节的字符集叫 utf8mb4。demo 里用 Python 算了一遍：「夜宵真好😀」是 5 个字符、16 个字节，其中最宽的那个字符要 4 字节，于是 utf8mb3 存不下、utf8mb4 存得下。</p>
+    <p class="prose">改法是一句 DDL：ALTER TABLE 表名 CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;。它会重建整张表、把每一列的数据按新字符集重写、并重建索引，代价是锁表加大量磁盘 IO，大表要挑低峰做。只改一半是最常见的失败：库是 utf8mb4、表是 utf8mb3、连接串还写着 charset=utf8，于是「明明改过了还是报错」。库、表、列、连接四层要一起改。</p>
+    <p class="prose">再看排序规则，它至少影响三件事：= 比较、ORDER BY 排序、唯一索引判重。utf8mb4_general_ci 结尾的 ci 是 case insensitive（不区分大小写），所以 'Admin@Shop.com' 和 'admin@shop.com' 在它眼里是同一个值；utf8mb4_bin 是逐字节比较，两者不同；MySQL 8 的默认 utf8mb4_0900_ai_ci 里的 ai 是 accent insensitive，意思是 ñ 和 n 也算同一个字母。</p>
+    <p class="prose">这件事为什么会变成事故？因为 SQLite 默认逐字节比较，你写代码时习惯了「大小写不同就是两个值」，搬上 MySQL 后行为突然变了：查登录时 'Admin' 能匹配到 'admin' 是好事，但把验证码、邀请码、文件名这类必须逐字节相同的字段也放在 ci 列里，就会出现「两个不同的码被当成同一个」。反过来更常见：邮箱查重写在 bin 列上，同一个人用大小写注册了三次，你的唯一索引一次都没拦住。</p>
+    <p class="prose">还有一个容易被忽略的边界：VARCHAR(N) 的 N 数的是字符不是字节，所以 utf8mb4 下 VARCHAR(255) 最多占 1020 字节。老版本 InnoDB 单列索引上限是 767 字节，给 VARCHAR(255) 建索引会直接报 Specified key was too long，常见解法是改成 VARCHAR(191)（191×4=764，刚好卡在限制内）或改用前缀索引。MySQL 5.7 以后默认开了 DYNAMIC 行格式，上限提升到 3072 字节，但这个口径要和运维确认，别靠猜。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>字符集 = 一个字怎么变成字节；排序规则 = 两个字怎么比大小、怎么判相等，两者要一起配</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MySQL 的 utf8 实际是 utf8mb3，单字符最多 3 字节，存不下 emoji 和 4 字节生僻字</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>utf8mb4 才是真正的 UTF-8；库、表、列、连接四层必须一起改成 utf8mb4</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>迁移用 ALTER TABLE ... CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;，大表锁表要挑低峰</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>collation 决定 =、ORDER BY、UNIQUE 三处行为：_ci 不区分大小写，_bin 逐字节比，_ai 连重音都不区分</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>VARCHAR(N) 数的是字符：utf8mb4 下 VARCHAR(255) 占 1020 字节，老 InnoDB 索引上限 767 字节时要缩到 191</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%AD%97%E7%AC%A6%E6%95%B0%205%0AUTF-8%20%E5%AD%97%E8%8A%82%E6%95%B0%2016%0Autf8mb3%20%E4%B8%8A%E9%99%90%203%20%E5%AD%97%E8%8A%82%20%E5%AD%98%E5%BE%97%E4%B8%8B%20False%0Autf8mb4%20%E4%B8%8A%E9%99%90%204%20%E5%AD%97%E8%8A%82%20%E5%AD%98%E5%BE%97%E4%B8%8B%20True" data-explain="%E6%89%93%E5%8D%B0%205%E3%80%8116%E3%80%81False%E3%80%81True%E3%80%82%E8%BF%99%E4%B8%AA%20False%20%E5%B0%B1%E6%98%AF%E7%BA%BF%E4%B8%8A%E9%82%A3%E5%8F%A5%20Incorrect%20string%20value%3A%20'%5CxF0%5Cx9F%5Cx8E%5Cx89'%20for%20column%20%E7%9A%84%E6%9D%A5%E6%BA%90%EF%BC%9A%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%88%97%E5%AE%9A%E4%B9%89%E5%8F%AA%E6%9C%89%203%20%E5%AD%97%E8%8A%82%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%B4%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E7%94%A8%E3%80%82%E6%94%B9%E6%88%90%20utf8mb4%20%E4%B9%8B%E5%90%8E%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%AD%98%E8%BF%9B%E5%8E%BB%E6%AF%AB%E6%97%A0%E9%9A%9C%E7%A2%8D%EF%BC%8C%E8%80%8C%E4%B8%94%20VARCHAR(N)%20%E7%9A%84%20N%20%E4%BB%8D%E7%84%B6%E6%8C%89%E5%AD%97%E7%AC%A6%E6%95%B0%E7%AE%97%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E3%80%8C4%20%E5%AD%97%E8%8A%82%E3%80%8D%E5%B0%B1%E5%B0%91%E5%AD%98%E5%87%A0%E4%B8%AA%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段代码用 Python 算出「下单成功🎉」的字符数、字节数，并判断两种字符集能不能存下其中最宽的字符。四行打印分别是什么？</div>
+  <pre class="ex-code"><code>text = <span class="str">&quot;下单成功🎉&quot;</span>
+<span class="kw">print</span>(<span class="str">&quot;字符数 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text)))
+<span class="kw">print</span>(<span class="str">&quot;UTF-8 字节数 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text.encode(<span class="str">&quot;utf-8&quot;</span>))))
+need = max(<span class="kw">len</span>(ch.encode(<span class="str">&quot;utf-8&quot;</span>)) <span class="kw">for</span> ch <span class="kw">in</span> text)
+<span class="kw">print</span>(<span class="str">&quot;utf8mb3 上限 3 字节 存得下 &quot;</span> + <span class="kw">str</span>(need &lt;= <span class="num">3</span>))
+<span class="kw">print</span>(<span class="str">&quot;utf8mb4 上限 4 字节 存得下 &quot;</span> + <span class="kw">str</span>(need &lt;= <span class="num">4</span>))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>len() 数的是字符数；encode('utf-8') 之后的长度才是字节数。4 个汉字各 3 字节，🎉 一个人占 4 字节。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%A0%B9%E5%9B%A0%E5%9C%A8%E5%88%97%E5%AE%9A%E4%B9%89%E7%9A%84%E5%AD%97%E7%AC%A6%E9%9B%86%EF%BC%8C%E4%B8%8D%E5%9C%A8%E5%AE%A2%E6%88%B7%E7%AB%AF%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%20ALTER%20TABLE%20%E8%A1%A8%E5%90%8D%20CONVERT%20TO%20CHARACTER%20SET%20utf8mb4%20COLLATE%20utf8mb4_0900_ai_ci%3B%EF%BC%8C%E5%86%8D%E6%8A%8A%E5%BA%93%E3%80%81%E8%A1%A8%E5%92%8C%E8%BF%9E%E6%8E%A5%E4%B8%B2%EF%BC%88charset%3Dutf8mb4%EF%BC%89%E4%B8%80%E8%B5%B7%E7%BB%9F%E4%B8%80%E3%80%82%E5%8F%AA%E6%94%B9%E5%85%B6%E4%B8%AD%E4%B8%80%E5%B1%82%EF%BC%8C%E5%B0%B1%E4%BC%9A%E5%BE%97%E5%88%B0%E3%80%8C%E6%94%B9%E4%BA%86%E8%BF%98%E6%98%AF%E6%8A%A5%E9%94%99%E3%80%8D%E7%9A%84%E5%9B%B0%E6%83%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">库建成 CHARACTER SET utf8 后，用户存 emoji 报 Incorrect string value。根因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%BF%99%E6%98%AF%20MySQL%20%E6%9C%80%E6%9C%89%E5%90%8D%E7%9A%84%E5%8E%86%E5%8F%B2%E5%91%BD%E5%90%8D%E5%9D%91%EF%BC%8Cutf8%20%E8%BF%99%E4%B8%AA%E5%90%8D%E5%AD%97%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%A0%87%E5%87%86%20UTF-8%E3%80%82">
+        <span class="k">A</span>
+        <span>MySQL 的 utf8 其实是 utf8mb3，单字符最多 3 字节，而 emoji 在 UTF-8 里占 4 字节</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9AVARCHAR%20%E4%B8%8E%20TEXT%20%E7%9A%84%E5%B7%AE%E5%88%AB%E6%98%AF%E9%95%BF%E5%BA%A6%E4%B8%8A%E9%99%90%E5%92%8C%E5%AD%98%E5%82%A8%E6%96%B9%E5%BC%8F%EF%BC%8C%E8%B7%9F%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A1%A8%E7%A4%BA%204%20%E5%AD%97%E8%8A%82%E5%AD%97%E7%AC%A6%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%EF%BC%9B%E6%8D%A2%E6%88%90%20TEXT%20%E7%85%A7%E6%A0%B7%E6%8A%A5%E5%90%8C%E4%B8%80%E4%B8%AA%E9%94%99%E3%80%82">
+        <span class="k">B</span>
+        <span>列类型该用 TEXT，VARCHAR 存不了 emoji</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%8A%E5%AF%B9%E4%BD%86%E4%B8%8D%E8%83%BD%E8%A7%A3%E9%87%8A%E8%BF%99%E6%9D%A1%E4%BE%8B%EF%BC%9A%E8%BF%9E%E6%8E%A5%E5%AD%97%E7%AC%A6%E9%9B%86%E4%B8%8D%E5%AF%B9%E4%BC%9A%E8%A1%A8%E7%8E%B0%E4%B8%BA%E4%B9%B1%E7%A0%81%E6%88%96%E5%8F%A6%E4%B8%80%E7%A7%8D%E6%8A%A5%E9%94%99%EF%BC%8C%E4%BD%86%E8%BF%99%E9%87%8C%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%88%97%E5%AE%9A%E4%B9%89%E5%8F%AA%E6%9C%89%203%20%E5%AD%97%E8%8A%82%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AE%BE%E7%BD%AE%E6%88%90%E4%BB%80%E4%B9%88%E9%83%BD%E5%86%99%E4%B8%8D%E8%BF%9B%E5%8E%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>客户端忘了执行 SET NAMES utf8mb4</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9ABLOB%20%E8%83%BD%E5%AD%98%EF%BC%8C%E4%BD%86%E4%BD%A0%E4%BC%9A%E5%A4%B1%E5%8E%BB%E5%AD%97%E7%AC%A6%E9%9B%86%E6%AF%94%E8%BE%83%E3%80%81%E6%8E%92%E5%BA%8F%E3%80%81%E9%95%BF%E5%BA%A6%E8%AF%AD%E4%B9%89%EF%BC%8C%E6%AD%A3%E5%B8%B8%E5%81%9A%E6%B3%95%E6%98%AF%20utf8mb4%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E9%80%80%E5%9B%9E%E4%BA%8C%E8%BF%9B%E5%88%B6%E3%80%82">
+        <span class="k">D</span>
+        <span>emoji 必须存在 BLOB 二进制列里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22CONVERT%22%2C%22convert%22%2C%22Convert%22%5D" data-explain="ALTER%20TABLE%20...%20CONVERT%20TO%20CHARACTER%20SET%20%E4%BC%9A%E9%87%8D%E5%BB%BA%E6%95%B4%E5%BC%A0%E8%A1%A8%EF%BC%8C%E6%8A%8A%E6%AF%8F%E4%B8%80%E5%88%97%E7%9A%84%E6%95%B0%E6%8D%AE%E6%8C%89%E6%96%B0%E5%AD%97%E7%AC%A6%E9%9B%86%E9%87%8D%E5%86%99%E5%B9%B6%E9%87%8D%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E4%B8%80%E6%AC%A1%E6%94%B9%E5%85%A8%E8%A1%A8%EF%BC%9B%E8%80%8C%20MODIFY%20COLUMN%20%E5%8F%AA%E8%83%BD%E4%B8%80%E5%88%97%E4%B8%80%E5%88%97%E6%94%B9%EF%BC%8C%E5%BE%88%E5%AE%B9%E6%98%93%E6%BC%8F%E6%8E%89%E6%9F%90%E4%B8%80%E5%88%97%EF%BC%8C%E6%9C%80%E5%90%8E%E5%BA%93%E9%87%8C%E6%B7%B7%E7%9D%80%E4%B8%A4%E7%A7%8D%E5%AD%97%E7%AC%A6%E9%9B%86%EF%BC%8C%E6%8A%A5%E9%94%99%E4%BD%8D%E7%BD%AE%E8%BF%98%E9%A3%98%E5%BF%BD%E4%B8%8D%E5%AE%9A%E3%80%82%E4%BB%A3%E4%BB%B7%E6%98%AF%E9%94%81%E8%A1%A8%20%2B%20%E5%A4%A7%E9%87%8F%E7%A3%81%E7%9B%98%20IO%EF%BC%8C%E7%94%9F%E4%BA%A7%E4%B8%8A%E5%A4%A7%E8%A1%A8%E8%A6%81%E6%8C%91%E4%BD%8E%E5%B3%B0%E5%B9%B6%E7%95%99%E5%9B%9E%E9%80%80%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一张已存在的表从 3 字节字符集迁到 4 字节，补全这条 DDL 的关键字。</div>
+  <pre class="ex-code"><code>ALTER <span class="kw">TABLE</span> users ____ TO CHARACTER <span class="kw">SET</span> utf8mb4 COLLATE utf8mb4_0900_ai_ci;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>七个字母，意思是「转换」；不是 MODIFY，MODIFY 只能一次改一个列定义。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%BB%98%E8%AE%A4%E6%AF%94%E8%BE%83%E5%91%BD%E4%B8%AD%200%20%E8%A1%8C%0ANOCASE%20%E6%AF%94%E8%BE%83%E5%91%BD%E4%B8%AD%201%20%E8%A1%8C" data-explain="%E6%89%93%E5%8D%B0%E3%80%8C%E9%BB%98%E8%AE%A4%E6%AF%94%E8%BE%83%E5%91%BD%E4%B8%AD%200%20%E8%A1%8C%E3%80%8D%E5%92%8C%E3%80%8CNOCASE%20%E6%AF%94%E8%BE%83%E5%91%BD%E4%B8%AD%201%20%E8%A1%8C%E3%80%8D%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E6%9F%A5%E8%AF%A2%E6%94%BE%E5%88%B0%20MySQL%20%E7%9A%84%20utf8mb4_general_ci%20%E4%B8%8B%E4%BC%9A%E5%91%BD%E4%B8%AD%201%20%E8%A1%8C%EF%BC%8C%E6%94%BE%E5%88%B0%20utf8mb4_bin%20%E4%B8%8B%E5%91%BD%E4%B8%AD%200%20%E8%A1%8C%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E6%8E%92%E5%BA%8F%E8%A7%84%E5%88%99%E5%9C%A8%E8%83%8C%E5%90%8E%E6%9B%BF%E4%BD%A0%E5%81%9A%E7%9A%84%E5%86%B3%E5%AE%9A%E3%80%82%E5%AE%83%E4%B8%8D%E5%8F%AA%E5%BD%B1%E5%93%8D%E6%9F%A5%E5%BE%97%E5%88%B0%E6%9F%A5%E4%B8%8D%E5%88%B0%EF%BC%8C%E6%9B%B4%E5%BD%B1%E5%93%8D%E5%94%AF%E4%B8%80%E7%B4%A2%E5%BC%95%EF%BC%9Aci%20%E4%B8%8B%E4%B8%A4%E6%9D%A1%E5%A4%A7%E5%B0%8F%E5%86%99%E4%B8%8D%E5%90%8C%E7%9A%84%E9%82%AE%E7%AE%B1%E6%98%AF%E3%80%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E5%80%BC%E3%80%8D%EF%BC%8C%E6%8F%92%E7%AC%AC%E4%BA%8C%E6%9D%A1%E4%BC%9A%E8%A2%AB%E6%8C%A1%E4%BD%8F%EF%BC%9Bbin%20%E4%B8%8B%E5%AE%83%E4%BB%AC%E6%98%AF%E4%B8%A4%E4%B8%AA%E5%80%BC%EF%BC%8C%E4%B8%A4%E6%9D%A1%E9%83%BD%E8%83%BD%E8%BF%9B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">MySQL 的 utf8mb4_general_ci 比较时不区分大小写，SQLite 默认区分。这段代码在 SQLite 里跑，两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (email) VALUES (?)&quot;</span>, (<span class="str">&quot;Admin@Shop.com&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users WHERE email = ?&quot;</span>, (<span class="str">&quot;admin@shop.com&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;默认比较命中 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users WHERE email = ? COLLATE NOCASE&quot;</span>, (<span class="str">&quot;admin@shop.com&quot;</span>,))
+<span class="kw">print</span>(<span class="str">&quot;NOCASE 比较命中 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>SQLite 默认的 BINARY 排序规则逐字节比较，'A' 和 'a' 是两个不同的字节；只有加了 COLLATE NOCASE 才不区分大小写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B'Banana'%2C%20'apple'%2C%20'cherry'%5D%0A%5B'apple'%2C%20'Banana'%2C%20'cherry'%5D" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%20%5B'Banana'%2C%20'apple'%2C%20'cherry'%5D%EF%BC%9A%E6%8C%89%E5%AD%97%E8%8A%82%E6%AF%94%EF%BC%8CB(66)%20%E5%B0%8F%E4%BA%8E%20a(97)%E3%80%82%E7%AC%AC%E4%BA%8C%E8%A1%8C%20%5B'apple'%2C%20'Banana'%2C%20'cherry'%5D%EF%BC%9A%E4%B8%8D%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%E5%90%8E%E6%8C%89%E5%AD%97%E6%AF%8D%E5%BA%8F%E3%80%82%E7%BA%BF%E4%B8%8A%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E7%BF%BB%E8%BD%A6%E6%98%AF%E5%88%86%E9%A1%B5%E5%88%97%E8%A1%A8%E2%80%94%E2%80%94%E6%B5%8B%E8%AF%95%E5%BA%93%E6%95%B0%E6%8D%AE%E5%B0%91%E7%9C%8B%E4%B8%8D%E5%87%BA%E5%B7%AE%E5%88%AB%EF%BC%8C%E4%B8%8A%E7%BA%BF%E5%90%8E%E7%94%A8%E6%88%B7%E5%8F%91%E7%8E%B0%E3%80%8C%E5%A4%A7%E5%86%99%E5%BC%80%E5%A4%B4%E7%9A%84%E5%95%86%E5%93%81%E5%85%A8%E8%B7%91%E5%88%B0%E6%9C%80%E5%89%8D%E9%9D%A2%E3%80%8D%E3%80%82%E6%8E%92%E5%BA%8F%E8%A7%84%E5%88%99%E8%A6%81%E5%9C%A8%E5%BB%BA%E5%BA%93%E6%97%B6%E5%B0%B1%E5%AE%9A%E4%B8%8B%E6%9D%A5%EF%BC%8C%E6%94%B9%E5%AE%83%E7%AD%89%E4%BA%8E%E9%87%8D%E5%BB%BA%E7%B4%A2%E5%BC%95%EF%BC%8C%E4%BB%A3%E4%BB%B7%E4%B8%8D%E5%B0%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一批数据，默认排序规则和 NOCASE 排出来的顺序不同。两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, [(<span class="str">&quot;apple&quot;</span>,), (<span class="str">&quot;Banana&quot;</span>,), (<span class="str">&quot;cherry&quot;</span>,)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM t ORDER BY name&quot;</span>)
+<span class="kw">print</span>([r[<span class="num">0</span>] <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT name FROM t ORDER BY name COLLATE NOCASE&quot;</span>)
+<span class="kw">print</span>([r[<span class="num">0</span>] <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>逐字节比时看 ASCII 码：大写 B 是 66，小写 a 是 97，所以 Banana 排最前。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%20email%20TEXT%20%E7%94%A8%E7%9A%84%E6%98%AF%E9%BB%98%E8%AE%A4%E6%8E%92%E5%BA%8F%E8%A7%84%E5%88%99%EF%BC%88%E5%8C%BA%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%20Admin%40Shop.com%E3%80%81admin%40shop.com%E3%80%81ADMIN%40shop.com%20%E4%B8%89%E6%9D%A1%E9%83%BD%E8%83%BD%E9%80%9A%E8%BF%87%E5%94%AF%E4%B8%80%E7%BA%A6%E6%9D%9F%EF%BC%8C%E8%BE%93%E5%87%BA%E3%80%8C%E9%82%AE%E7%AE%B1%E8%B4%A6%E5%8F%B7%203%20%E4%B8%AA%20%E5%85%B6%E5%AE%9E%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E4%BA%BA%E7%9A%84%E3%80%8D%E3%80%82%E6%8A%8A%E5%88%97%E5%A3%B0%E6%98%8E%E6%88%90%20email%20TEXT%20COLLATE%20NOCASE%20UNIQUE%20%E5%90%8E%EF%BC%88%E5%AF%B9%E5%BA%94%20MySQL%20%E7%9A%84%20utf8mb4_general_ci%20%2F%20utf8mb4_0900_ai_ci%EF%BC%89%EF%BC%8C%E6%AF%94%E8%BE%83%E5%92%8C%E5%94%AF%E4%B8%80%E7%B4%A2%E5%BC%95%E4%B8%80%E8%B5%B7%E5%BF%BD%E7%95%A5%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%AC%A1%E6%8F%92%E5%85%A5%E7%9B%B4%E6%8E%A5%20IntegrityError%EF%BC%8C%E8%BE%93%E5%87%BA%E3%80%8C%E6%8B%92%E7%BB%9D%E9%87%8D%E5%A4%8D%3A%20UNIQUE%20constraint%20failed%3A%20users.email%E3%80%8D%E5%92%8C%E3%80%8C%E9%82%AE%E7%AE%B1%E8%B4%A6%E5%8F%B7%201%20%E4%B8%AA%E3%80%8D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%8E%92%E5%BA%8F%E8%A7%84%E5%88%99%E4%B8%8D%E5%8F%AA%E6%98%AF%E3%80%8C%E6%8E%92%E5%BA%8F%E3%80%8D%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%9A%E5%AE%83%E5%86%B3%E5%AE%9A%E4%BA%86%E3%80%8C%E4%BB%80%E4%B9%88%E7%AE%97%E9%87%8D%E5%A4%8D%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个邮箱用三种大小写注册成了三个账号，代码还认它们是三个人。改好它：让邮箱在比较和唯一性上都忽略大小写，重复注册必须被拒绝，输出只剩 1 个账号。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT)&quot;</span>)
+<span class="kw">for</span> mail <span class="kw">in</span> (<span class="str">&quot;Admin@Shop.com&quot;</span>, <span class="str">&quot;admin@shop.com&quot;</span>, <span class="str">&quot;ADMIN@shop.com&quot;</span>):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (email) VALUES (?)&quot;</span>, (mail,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;邮箱账号 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个 其实是同一个人的&quot;</span>)
+conn.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (email) VALUES (?)&quot;</span>, (<span class="str">&quot;admin@shop.com&quot;</span>,))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;再插一次小写 变成 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT COLLATE NOCASE UNIQUE)&quot;</span>)
+<span class="kw">for</span> mail <span class="kw">in</span> (<span class="str">&quot;Admin@Shop.com&quot;</span>, <span class="str">&quot;ADMIN@shop.com&quot;</span>):
+    <span class="kw">try</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO users (email) VALUES (?)&quot;</span>, (mail,))
+        conn.<span class="kw">commit</span>()
+    <span class="kw">except</span> <span class="kw">sqlite3</span>.IntegrityError <span class="kw">as</span> e:
+        conn.rollback()
+        <span class="kw">print</span>(<span class="str">&quot;拒绝重复: &quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM users&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;邮箱账号 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>GRANT 用户授权：账号是「用户名 + 来源主机」</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.py（同名不同主机是两个独立账号，权限各算各的）</span></div>
+    <pre class="code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE user_priv (user TEXT, host TEXT, priv TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO user_priv VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;localhost&quot;</span>, <span class="str">&quot;shop.* 的 SELECT, INSERT&quot;</span>),
+    (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;*.* 的 ALL&quot;</span>),
+    (<span class="str">&quot;report&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;shop.* 的 SELECT&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;同名不同主机 = 两个独立账号&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT user || '@' || host, priv FROM user_priv ORDER BY user, host&quot;</span>)
+<span class="kw">for</span> who, priv <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+    <span class="kw">print</span>(<span class="str">&quot;  &quot;</span> + who + <span class="str">&quot; -&gt; &quot;</span> + priv)
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT user) FROM user_priv&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;不同用户名 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个 账号总数 &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM user_priv&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 个&quot;</span>)
+conn.close()</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>同名不同主机 = 两个独立账号
+  app@% -&gt; *.* 的 ALL
+  app@localhost -&gt; shop.* 的 SELECT, INSERT
+  report@% -&gt; shop.* 的 SELECT
+不同用户名 2 个 账号总数 3 个</code></div>
+  </div></div>
+  
+  <p class="prose">MySQL 的账号不是一个用户名，而是用户名加来源主机的组合，写出来是 'app'@'localhost'、'app'@'10.0.1.%'、'app'@'%'。百分号 % 是通配，代表任何主机。所以 'app'@'localhost' 和 'app'@'%' 是两个完全独立的账号，各自有各自的密码和权限——demo 里正是这样：同名 app 在两张规则下的权限完全不同，而「不同用户名 2 个、账号总数 3 个」这句打印说明用户名数量根本骗人。</p>
+    <p class="prose">权限是分层给的（专业说法叫「权限作用域」）：全局 *.*（所有库所有表）、库级 shop.*、表级 shop.goods、列级 shop.goods.price，还有一类不属于数据的权限比如 PROCESS、SUPER。层次越往上给的越多，所以「给点什么权限」这件事，本质上是在选一个自己够用、别人拿不到的最小格子。</p>
+    <p class="prose">建账号的标准三步：CREATE USER 'app'@'localhost' IDENTIFIED BY '强密码'; 建人，GRANT SELECT, INSERT, UPDATE ON shop.* TO 'app'@'localhost'; 给权限，SHOW GRANTS FOR 'app'@'localhost'; 核对。收回权限用 REVOKE UPDATE ON shop.* FROM 'app'@'localhost';，删账号用 DROP USER。给权限时还能加 WITH GRANT OPTION，意思是「允许他把自己有的权限再转授给别人」——绝大多数业务账号都不该有这一项。</p>
+    <p class="prose">最小权限原则（least privilege）说的是：只给完成工作真正需要的那几项，一点不多。听起来像洁癖，实际是降低爆炸半径——应用里只要有一个 SQL 注入点，攻击者拿到的就是那个账号的全部权限。一个只读报表被给了 ALL，注入之后就能 UPDATE 价格、DROP 表；只给 SELECT 的话，同一个注入点只能读到本来就给人看的数据。同理，账号来源能写 localhost 或具体网段，就别写 %。</p>
+    <p class="prose">MySQL 8 有一处和 5.7 的差别要记住：8.0 取消了在 GRANT 语句里顺便建用户的写法（GRANT ... IDENTIFIED BY），必须先 CREATE USER 再 GRANT。另外 GRANT/REVOKE 执行完就立刻生效，不需要 FLUSH PRIVILEGES；只有当你（在 5.7 及更早版本里）直接 INSERT/UPDATE 了 mysql 库的授权表，才必须手动刷一次。8.0 的 mysql 库是 InnoDB 数据字典，直接改会留下不一致，别这么干。</p>
+    <p class="prose">安全边界必须说清楚：本节所有命令只在你自己的机器、自己新建的 MySQL 实例上练。不要对任何线上库、他人维护的数据库执行 GRANT、REVOKE 或 DROP USER——这类操作改错一个账号就可能让整个业务连不上，而且往往没有第二条路可以立刻救回来。练习用的一次性容器，练完直接删掉最干净。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>账号身份 = 用户名 + 来源主机：'app'@'localhost' 和 'app'@'%' 是两个独立账号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>权限分四层作用域：全局 *.*、库级 shop.*、表级 shop.goods、列级 shop.goods.price</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>标准流程：CREATE USER → GRANT → SHOW GRANTS 核对；收回用 REVOKE，删人用 DROP USER</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>最小权限同时收三个维度：动词（只给 SELECT）、对象（只给 shop.*）、来源（localhost 或具体网段）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>WITH GRANT OPTION 等于允许转授权限，业务账号一律不要带</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MySQL 8 不能再用 GRANT ... IDENTIFIED BY 建用户；GRANT/REVOKE 本身立刻生效，只有直接改授权表才需要 FLUSH PRIVILEGES</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="localhost%20%E5%91%BD%E4%B8%AD%E7%B2%BE%E7%A1%AE%E8%A7%84%E5%88%99%3A%20SELECT%0A192.168.1.9%20%E8%90%BD%E5%88%B0%E5%85%9C%E5%BA%95%E8%A7%84%E5%88%99%3A%20SELECT%2C%20INSERT%2C%20UPDATE%2C%20DELETE" data-explain="%E6%89%93%E5%8D%B0%E3%80%8Clocalhost%20%E5%91%BD%E4%B8%AD%E7%B2%BE%E7%A1%AE%E8%A7%84%E5%88%99%3A%20SELECT%E3%80%8D%E5%92%8C%E3%80%8C192.168.1.9%20%E8%90%BD%E5%88%B0%E5%85%9C%E5%BA%95%E8%A7%84%E5%88%99%3A%20SELECT%2C%20INSERT%2C%20UPDATE%2C%20DELETE%E3%80%8D%E3%80%82MySQL%20%E7%9C%9F%E5%AE%9E%E7%9A%84%E5%8C%B9%E9%85%8D%E9%A1%BA%E5%BA%8F%E6%AF%94%E8%BF%99%E8%BF%98%E7%BB%86%EF%BC%88%E5%85%88%E7%B2%BE%E7%A1%AE%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%8C%E5%86%8D%E6%8C%89%E7%BD%91%E6%AE%B5%2F%E6%8E%A9%E7%A0%81%EF%BC%8C%E6%9C%80%E5%90%8E%E6%89%8D%E6%98%AF%20%25%EF%BC%89%EF%BC%8C%E4%BD%86%E7%BB%93%E8%AE%BA%E4%B8%80%E6%A0%B7%EF%BC%9A%E4%BD%A0%E5%8F%AA%E7%BB%99%20'app'%40'localhost'%20%E6%94%B6%E7%B4%A7%E5%88%B0%20SELECT%E3%80%81%E5%8D%B4%E5%BF%98%E4%BA%86%20'app'%40'%25'%20%E9%82%A3%E6%9D%A1%E5%AE%BD%E6%9D%BE%E8%A7%84%E5%88%99%E8%BF%98%E5%9C%A8%EF%BC%8C%E7%AD%89%E4%BA%8E%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%94%B6%E7%B4%A7%E3%80%82%E4%B8%8A%E7%BA%BF%E5%89%8D%E7%94%A8%20SELECT%20user%2C%20host%20FROM%20mysql.user%20WHERE%20user%20%3D%20'app'%3B%20%E6%8A%8A%E5%90%8C%E5%90%8D%E8%B4%A6%E5%8F%B7%E5%85%A8%E5%88%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E4%B8%80%E4%B8%AA%E9%83%BD%E5%88%AB%E6%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码里 app 同时有 localhost 规则和 % 兜底规则，按「先精确、后兜底」查询。两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE user_priv (user TEXT, host TEXT, priv TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO user_priv VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;localhost&quot;</span>, <span class="str">&quot;SELECT&quot;</span>),
+    (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;SELECT, INSERT, UPDATE, DELETE&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+<span class="kw">for</span> host <span class="kw">in</span> (<span class="str">&quot;localhost&quot;</span>, <span class="str">&quot;192.168.1.9&quot;</span>):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT priv FROM user_priv WHERE user = ? AND host = ?&quot;</span>, (<span class="str">&quot;app&quot;</span>, host))
+    row = cur.fetchone()
+    <span class="kw">if</span> row:
+        <span class="kw">print</span>(host + <span class="str">&quot; 命中精确规则: &quot;</span> + row[<span class="num">0</span>])
+    <span class="kw">else</span>:
+        cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT priv FROM user_priv WHERE user = ? AND host = ?&quot;</span>, (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>))
+        <span class="kw">print</span>(host + <span class="str">&quot; 落到兜底规则: &quot;</span> + cur.fetchone()[<span class="num">0</span>])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>循环里先按传入的 host 精确查，查不到（fetchone() 是 None）才回退到 '%' 那一行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E8%AF%AD%E5%8F%A5%E6%8A%8A%E3%80%8C%E8%B0%81%E8%83%BD%E8%BF%9E%E3%80%8D%E5%92%8C%E3%80%8C%E8%83%BD%E5%B9%B2%E4%BB%80%E4%B9%88%E3%80%8D%E9%83%BD%E5%BC%80%E5%88%B0%E6%9C%80%E5%A4%A7%EF%BC%8C%E6%98%AF%E5%BA%94%E6%80%A5%E6%97%B6%E6%9C%80%E5%BF%AB%E3%80%81%E4%B9%9F%E6%9C%80%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BF%98%E5%9C%A8%E7%BA%BF%E4%B8%8A%E7%9A%84%E4%B8%80%E6%8B%9B%E3%80%82%E6%AD%A3%E7%A1%AE%E5%A7%BF%E5%8A%BF%E6%98%AF%E5%85%88%E6%89%BE%E5%87%BA%E7%9C%9F%E6%AD%A3%E7%BC%BA%E7%9A%84%E9%82%A3%E4%B8%80%E9%A1%B9%E2%80%94%E2%80%94%E5%BE%80%E5%BE%80%E5%B0%B1%E6%98%AF%20shop%20%E5%BA%93%E7%9A%84%20SELECT%2FINSERT%2FUPDATE%E2%80%94%E2%80%94%E8%A1%A5%E4%B8%8A%E5%AE%83%EF%BC%8C%E5%86%8D%20SHOW%20GRANTS%20FOR%20'app'%40'localhost'%3B%20%E6%A0%B8%E5%AF%B9%E4%B8%80%E9%81%8D%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%B2%A1%E6%9C%89%20*.*%20%E5%92%8C%20GRANT%20OPTION%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">线上应用连不上库，同事执行了一条 GRANT ALL PRIVILEGES ON *.* TO 'app'@'%'; 就解决了。这条语句的问题是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E8%8C%83%E5%9B%B4%EF%BC%88%E4%BB%BB%E4%BD%95%E4%B8%BB%E6%9C%BA%EF%BC%89%E5%92%8C%E6%9D%83%E9%99%90%EF%BC%88%E5%85%A8%E9%83%A8%E5%BA%93%E5%85%A8%E9%83%A8%E5%8A%A8%E8%AF%8D%EF%BC%89%E4%B8%A4%E4%B8%AA%E7%BB%B4%E5%BA%A6%E5%90%8C%E6%97%B6%E6%94%BE%E5%88%B0%E6%9C%80%E5%A4%A7%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E7%B3%9F%E7%9A%84%E7%BB%84%E5%90%88%E3%80%82">
+        <span class="k">A</span>
+        <span>'app'@'%' 允许从任何主机登录，*.* 又给了包括 DROP、CREATE USER、GRANT OPTION 在内的全部权限，密码一泄露就是整台服务器</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9AMySQL%208%20%E6%94%AF%E6%8C%81%20GRANT%20ALL%EF%BC%8C%E5%AE%83%E5%8F%96%E6%B6%88%E7%9A%84%E5%8F%AA%E6%98%AF%E3%80%8C%E5%9C%A8%20GRANT%20%E9%87%8C%E7%94%A8%20IDENTIFIED%20BY%20%E9%A1%BA%E4%BE%BF%E5%BB%BA%E7%94%A8%E6%88%B7%E3%80%8D%E9%82%A3%E4%B8%AA%E5%86%99%E6%B3%95%E3%80%82">
+        <span class="k">B</span>
+        <span>语法不对，MySQL 8 已经不支持 GRANT ALL</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%25%20%E6%81%B0%E6%81%B0%E4%BB%A3%E8%A1%A8%E4%BB%BB%E6%84%8F%E4%B8%BB%E6%9C%BA%EF%BC%8C%E6%98%AF%E6%AF%94%20localhost%20%E6%9B%B4%E5%AE%BD%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E9%97%AE%E9%A2%98%E4%B8%8D%E6%98%AF%E4%B8%8D%E5%A4%9F%E5%AE%BD%EF%BC%8C%E8%80%8C%E6%98%AF%E5%A4%AA%E5%AE%BD%E3%80%82">
+        <span class="k">C</span>
+        <span>它只对本地有效，远程其实仍然连不上</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E6%9D%83%E9%99%90%E5%92%8C%E5%AD%98%E5%82%A8%E5%BC%95%E6%93%8E%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%EF%BC%8C%E6%94%B9%E5%BC%95%E6%93%8E%E8%A6%81%E7%94%A8%20ALTER%20TABLE%20...%20ENGINE%20%3D%20...%E3%80%82">
+        <span class="k">D</span>
+        <span>它会把这张表的存储引擎从 InnoDB 改成 MyISAM</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22FLUSH%22%2C%22flush%22%2C%22Flush%22%5D" data-explain="FLUSH%20PRIVILEGES%3B%20%E8%AE%A9%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%A2%E6%8E%89%E5%86%85%E5%AD%98%E9%87%8C%E7%9A%84%E6%9D%83%E9%99%90%E7%BC%93%E5%AD%98%E3%80%81%E9%87%8D%E6%96%B0%E8%AF%BB%E6%8E%88%E6%9D%83%E8%A1%A8%E3%80%82%E8%BE%B9%E7%95%8C%E4%B9%9F%E8%A6%81%E8%AE%B0%E6%B8%85%EF%BC%9A%E7%94%A8%20GRANT%2FREVOKE%2FCREATE%20USER%20%E6%94%B9%E6%9D%83%E9%99%90%E6%97%B6%20MySQL%20%E8%87%AA%E5%B7%B1%E4%BC%9A%E5%88%B7%E6%96%B0%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E8%BF%99%E5%8F%A5%EF%BC%9B%E5%8F%AA%E6%9C%89%E5%9C%A8%205.7%20%E5%8F%8A%E6%9B%B4%E6%97%A9%E7%89%88%E6%9C%AC%E9%87%8C%E7%9B%B4%E6%8E%A5%E6%94%B9%20mysql%20%E5%BA%93%E7%9A%84%E8%A1%A8%E6%89%8D%E5%BF%85%E9%A1%BB%E6%89%8B%E5%8A%A8%E5%88%B7%E3%80%82MySQL%208%20%E7%9A%84%20mysql%20%E5%BA%93%E6%98%AF%20InnoDB%20%E6%95%B0%E6%8D%AE%E5%AD%97%E5%85%B8%EF%BC%8C%E7%9B%B4%E6%8E%A5%E6%94%B9%E4%BC%9A%E7%95%99%E4%B8%8B%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E5%A7%8B%E7%BB%88%E6%98%AF%E7%94%A8%E8%AF%AD%E5%8F%A5%E6%94%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 MySQL 5.7 里直接改过 mysql.user 表（或用 INSERT 建账号）之后，要让授权表立刻生效，补全这条命令的关键字。</div>
+  <pre class="ex-code"><code>____ PRIVILEGES;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>五个字母，意思是「冲掉内存里的缓存、重新读一遍」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5B'INSERT'%2C%20'SELECT'%5D%0A%E5%89%A9%202%20%E9%A1%B9%E6%9D%83%E9%99%90" data-explain="%E6%89%93%E5%8D%B0%20%5B'INSERT'%2C%20'SELECT'%5D%20%E5%92%8C%E3%80%8C%E5%89%A9%202%20%E9%A1%B9%E6%9D%83%E9%99%90%E3%80%8D%E3%80%82%E7%9C%9F%E5%AE%9E%E5%91%BD%E4%BB%A4%E6%98%AF%20REVOKE%20UPDATE%20ON%20shop.*%20FROM%20'app'%40'%25'%3B%EF%BC%8C%E5%AE%83%E7%B2%BE%E7%A1%AE%E6%94%B6%E5%9B%9E%E4%B8%80%E9%A1%B9%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%85%B6%E4%BB%96%E6%9D%83%E9%99%90%EF%BC%8C%E4%B9%9F%E4%B8%8D%E9%9C%80%E8%A6%81%E9%87%8D%E8%BD%BD%E3%80%82%E8%BF%99%E6%AF%94%E3%80%8CDROP%20USER%20%E5%86%8D%E9%87%8D%E5%BB%BA%E4%B8%80%E4%B8%AA%E5%8F%AA%E7%BB%99%E4%B8%A4%E9%A1%B9%E7%9A%84%E8%B4%A6%E5%8F%B7%E3%80%8D%E5%AE%89%E5%85%A8%E5%BE%97%E5%A4%9A%EF%BC%9A%E9%87%8D%E5%BB%BA%E4%B8%AD%E9%97%B4%E6%9C%89%E4%B8%80%E6%AE%B5%E7%AA%97%E5%8F%A3%E6%9C%9F%E5%BA%94%E7%94%A8%E8%BF%9E%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%80%8C%20REVOKE%20%E6%98%AF%E5%8E%9F%E5%AD%90%E7%9A%84%E3%80%82%E6%94%B9%E5%AE%8C%E8%AE%B0%E5%BE%97%20SHOW%20GRANTS%20%E5%86%8D%E7%9C%8B%E4%B8%80%E7%9C%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给 app@% 授了 SELECT、INSERT、UPDATE 三项，然后收回 UPDATE。两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE user_priv (user TEXT, host TEXT, priv TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO user_priv VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;SELECT&quot;</span>), (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;INSERT&quot;</span>), (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;UPDATE&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;DELETE FROM user_priv WHERE user = ? AND host = ? AND priv = ?&quot;</span>, (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>, <span class="str">&quot;UPDATE&quot;</span>))
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT priv FROM user_priv WHERE user = ? AND host = ? ORDER BY priv&quot;</span>, (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>))
+<span class="kw">print</span>([r[<span class="num">0</span>] <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>()])
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM user_priv WHERE user = ? AND host = ?&quot;</span>, (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;%&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;剩 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 项权限&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>REVOKE 只删掉 UPDATE 那一条；剩下的按 priv 字典序排，INSERT 在 SELECT 前面。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%9C%80%E5%B0%8F%E6%9D%83%E9%99%90%E8%A6%81%E5%90%8C%E6%97%B6%E6%94%B6%E4%B8%89%E4%B8%AA%E7%BB%B4%E5%BA%A6%EF%BC%9A%E5%8A%A8%E8%AF%8D%EF%BC%88%E5%8F%AA%E7%BB%99%20SELECT%EF%BC%89%E3%80%81%E5%AF%B9%E8%B1%A1%EF%BC%88shop.*%20%E8%80%8C%E4%B8%8D%E6%98%AF%20*.*%EF%BC%89%E3%80%81%E6%9D%A5%E6%BA%90%EF%BC%88%E7%BD%91%E6%AE%B5%E6%88%96%20localhost%20%E8%80%8C%E4%B8%8D%E6%98%AF%20%25%EF%BC%89%E3%80%82%E6%8E%88%E6%9D%83%E4%B8%8D%E6%98%AF%E3%80%8C%E5%8F%8D%E6%AD%A3%E9%83%BD%E7%BB%99%E5%AE%83%E7%9C%81%E4%BA%8B%E3%80%8D%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%B8%80%E6%97%A6%E8%A2%AB%E6%B3%A8%E5%85%A5%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E5%88%B0%E7%9A%84%E5%B0%B1%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%85%A8%E9%83%A8%E6%9D%83%E9%99%90%E2%80%94%E2%80%94%E4%BD%A0%E7%BB%99%E7%9A%84%E6%AF%8F%E4%B8%80%E4%BB%BD%E9%A2%9D%E5%A4%96%E6%9D%83%E9%99%90%EF%BC%8C%E9%83%BD%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E9%A2%9D%E5%A4%96%E4%B8%80%E6%AD%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个只读报表程序要用 report 账号读 shop 库的三张表。哪条授权最符合最小权限原则？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%8A%A8%E8%AF%8D%E5%8F%AA%E5%88%B0%E3%80%8C%E8%AF%BB%E3%80%8D%EF%BC%8C%E5%AF%B9%E8%B1%A1%E5%8F%AA%E5%88%B0%20shop%20%E5%BA%93%EF%BC%8C%E6%9D%A5%E6%BA%90%E9%99%90%E5%AE%9A%E5%9C%A8%E6%8A%A5%E8%A1%A8%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%BD%91%E6%AE%B5%EF%BC%8C%E4%B8%89%E4%B8%AA%E7%BB%B4%E5%BA%A6%E9%83%BD%E6%98%AF%E6%9C%80%E5%B0%8F%E5%80%BC%E3%80%82">
+        <span class="k">A</span>
+        <span>GRANT SELECT ON shop.* TO 'report'@'10.0.0.0/255.255.255.0';</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E8%AF%BB%E4%BA%86%E6%89%80%E6%9C%89%E5%BA%93%EF%BC%8C%E8%BF%98%E5%85%81%E8%AE%B8%E4%BB%BB%E6%84%8F%E4%B8%BB%E6%9C%BA%E7%99%BB%E5%BD%95%E2%80%94%E2%80%94%E5%8C%85%E6%8B%AC%E5%88%AB%E4%BA%BA%E7%9A%84%E6%9C%BA%E5%99%A8%E5%92%8C%E4%BB%BB%E4%BD%95%E4%B8%80%E4%B8%AA%E6%B3%84%E9%9C%B2%E7%9A%84%E5%8F%A3%E4%BB%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>GRANT SELECT ON *.* TO 'report'@'%';</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E6%8A%A5%E8%A1%A8%E7%A8%8B%E5%BA%8F%E4%B8%8D%E9%9C%80%E8%A6%81%E5%86%99%EF%BC%8C%E7%BB%99%20ALL%20%E6%84%8F%E5%91%B3%E7%9D%80%E4%B8%80%E4%B8%AA%20SQL%20%E6%B3%A8%E5%85%A5%E7%82%B9%E5%B0%B1%E8%83%BD%E6%94%B9%E4%BB%B7%E6%A0%BC%E3%80%81%E5%88%A0%E6%95%B0%E6%8D%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>GRANT ALL ON shop.* TO 'report'@'%';</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E8%8C%83%E5%9B%B4%E5%AF%B9%E4%BA%86%EF%BC%8C%E4%BD%86%E5%A4%9A%E7%BB%99%E4%BA%86%20INSERT%EF%BC%9B%E6%8A%A5%E8%A1%A8%E7%A8%8B%E5%BA%8F%E4%B8%8D%E9%9C%80%E8%A6%81%E5%86%99%EF%BC%8C%E5%A4%9A%E4%B8%80%E9%A1%B9%E6%9D%83%E9%99%90%E5%B0%B1%E5%A4%9A%E4%B8%80%E6%9D%A1%E8%A2%AB%E5%88%A9%E7%94%A8%E7%9A%84%E8%B7%AF%E3%80%82">
+        <span class="k">D</span>
+        <span>GRANT SELECT, INSERT ON shop.* TO 'report'@'localhost';</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%20db.startswith(pattern)%20%E6%8A%8A%20shop_backup%E3%80%81shop2%E3%80%81shop_bak%20%E5%85%A8%E9%83%BD%E5%BD%93%E6%88%90%E4%BA%86%20shop%EF%BC%8C%E4%B8%A4%E8%A1%8C%E8%BE%93%E5%87%BA%E9%83%BD%E6%98%AF%20True%E2%80%94%E2%80%94%E8%BF%99%E5%B0%B1%E6%98%AF%E8%B6%8A%E6%9D%83%E6%9C%80%E6%9C%B4%E7%B4%A0%E7%9A%84%E6%A0%B7%E5%AD%90%EF%BC%9A%E4%BB%A3%E7%A0%81%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%9C%A8%E5%81%9A%E6%9D%83%E9%99%90%E6%A0%A1%E9%AA%8C%EF%BC%8C%E5%AE%9E%E9%99%85%E6%94%BE%E8%A1%8C%E8%8C%83%E5%9B%B4%E6%AF%94%E4%BD%A0%E4%BB%A5%E4%B8%BA%E7%9A%84%E5%A4%A7%E3%80%82%E6%94%B9%E6%88%90%20pattern%20%3D%3D%20db%20%E4%B9%8B%E5%90%8E%E8%BE%93%E5%87%BA%20True%20%2F%20False%E3%80%82MySQL%20%E8%87%AA%E5%B7%B1%E7%9A%84%E5%BA%93%E7%BA%A7%E6%8E%88%E6%9D%83%E5%8F%AA%E5%8C%B9%E9%85%8D%E9%82%A3%E4%B8%80%E4%B8%AA%E5%BA%93%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E5%90%8D%E5%AD%97%E5%89%8D%E7%BC%80%E7%9B%B8%E5%90%8C%E5%B0%B1%E6%94%BE%E8%A1%8C%EF%BC%9B%E5%A6%82%E6%9E%9C%E4%BD%A0%E7%A1%AE%E5%AE%9E%E9%9C%80%E8%A6%81%E9%80%9A%E9%85%8D%EF%BC%8C%E5%B0%B1%E6%8A%8A%E9%80%9A%E9%85%8D%E7%AC%A6%E6%98%BE%E5%BC%8F%E5%86%99%E8%BF%9B%E8%A7%84%E5%88%99%E3%80%81%E5%8F%AA%E5%9C%A8%E4%BB%A3%E7%A0%81%E9%87%8C%E8%AF%86%E5%88%AB%E8%BF%99%E4%B8%80%E7%A7%8D%E5%BD%A2%E5%BC%8F%EF%BC%8C%E5%88%AB%E7%94%A8%20startswith%20%E4%B8%80%E6%8A%8A%E6%A2%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">权限判定用 startswith 做前缀匹配，结果只授权了 shop 库的 report 也能读 shop_backup。改好它：只认完全相同的库名，输出必须是 True 和 False。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE grant_rule (user TEXT, db_pattern TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO grant_rule VALUES (?, ?)&quot;</span>, [(<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>), (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;shop&quot;</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> allowed(user, db):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT db_pattern FROM grant_rule WHERE user = ?&quot;</span>, (user,))
+    <span class="kw">return</span> any(db.startswith(r[<span class="num">0</span>]) <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>())
+
+<span class="kw">print</span>(<span class="str">&quot;allowed(report, shop) = &quot;</span> + <span class="kw">str</span>(allowed(<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>)))
+<span class="kw">print</span>(<span class="str">&quot;allowed(report, shop_backup) = &quot;</span> + <span class="kw">str</span>(allowed(<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop_backup&quot;</span>)))
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE grant_rule (user TEXT, db_pattern TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO grant_rule VALUES (?, ?)&quot;</span>, [(<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>), (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;shop&quot;</span>)])
+conn.<span class="kw">commit</span>()
+
+<span class="kw">def</span> allowed(user, db):
+    cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT db_pattern FROM grant_rule WHERE user = ?&quot;</span>, (user,))
+    <span class="kw">for</span> (pattern,) <span class="kw">in</span> cur.<span class="kw">fetchall</span>():
+        <span class="kw">if</span> pattern == db:
+            <span class="kw">return</span> <span class="kw">True</span>
+    <span class="kw">return</span> <span class="kw">False</span>
+
+<span class="kw">print</span>(<span class="str">&quot;allowed(report, shop) = &quot;</span> + <span class="kw">str</span>(allowed(<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>)))
+<span class="kw">print</span>(<span class="str">&quot;allowed(report, shop_backup) = &quot;</span> + <span class="kw">str</span>(allowed(<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop_backup&quot;</span>)))
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>mysqldump 备份与恢复：备份是一串 SQL，恢复是把它再跑一遍</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.py（导出成 SQL 文本，再恢复到一个新库）</span></div>
+    <pre class="code"><code><span class="kw">import</span> os
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+<span class="kw">import</span> tempfile
+
+folder = tempfile.mkdtemp()
+path = os.path.join(folder, <span class="str">&quot;shop.sql&quot;</span>)
+
+src = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+src.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+src.executemany(<span class="str">&quot;INSERT INTO goods VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;机械键盘&quot;</span>, <span class="num">399.0</span>), (<span class="num">2</span>, <span class="str">&quot;鼠标垫&quot;</span>, <span class="num">29.0</span>)])
+src.<span class="kw">commit</span>()
+<span class="kw">with</span> <span class="kw">open</span>(path, <span class="str">&quot;w&quot;</span>, encoding=<span class="str">&quot;utf-8&quot;</span>) <span class="kw">as</span> f:
+    <span class="kw">for</span> line <span class="kw">in</span> src.iterdump():
+        f.write(line + <span class="str">&quot;\n&quot;</span>)
+src.close()
+
+text = <span class="kw">open</span>(path, encoding=<span class="str">&quot;utf-8&quot;</span>).read()
+<span class="kw">print</span>(<span class="str">&quot;备份文件 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text.splitlines())) + <span class="str">&quot; 行 SQL&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;含建表语句 &quot;</span> + <span class="kw">str</span>(<span class="str">&quot;CREATE TABLE&quot;</span> <span class="kw">in</span> text) + <span class="str">&quot; 含数据语句 &quot;</span> + <span class="kw">str</span>(<span class="str">&quot;INSERT INTO&quot;</span> <span class="kw">in</span> text))
+
+dst = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+dst.executescript(text)
+<span class="kw">print</span>(<span class="str">&quot;恢复到新库 goods 表 &quot;</span> + <span class="kw">str</span>(dst.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;金额合计 &quot;</span> + <span class="kw">str</span>(dst.<span class="kw">execute</span>(<span class="str">&quot;SELECT SUM(price) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]))
+dst.close()
+os.remove(path)
+os.rmdir(folder)</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>备份文件 5 行 SQL
+含建表语句 True 含数据语句 True
+恢复到新库 goods 表 2 行
+金额合计 428.0</code></div>
+  </div></div>
+  
+  <p class="prose">mysqldump 不是「复制文件」，它是把整个库读出来、生成一串 SQL 文本：先是 DROP TABLE IF EXISTS 和 CREATE TABLE 把表结构写出来，再是一堆 INSERT 把每一行数据写出来。所谓恢复，就是把这串 SQL 再执行一遍。所以备份文件本身就是可读的 SQL，你可以用文本编辑器打开它、也能只挑其中几张表重放——demo 用 SQLite 自带的 iterdump() 演示了这个同构过程：5 行 SQL、含建表语句、含数据，恢复到新库后 2 行、金额合计 428.0。</p>
+    <p class="prose">一致性是备份最容易被忽略的部分。如果备份时库还在被写入，你可能拿到「goods 表结构是新的、orders 的数据只到一半」这种时间点错位的快照，恢复出来就是一团矛盾。InnoDB 的解法是 --single-transaction：让 mysqldump 在一个事务快照里读，靠 MVCC（多版本并发控制，读的时候看到的是一个固定时间点的版本）拿到一致视图，备份期间业务照常写入，不用停服。</p>
+    <p class="prose">MyISAM 就没有这个待遇，因为它没有事务。备份 MyISAM 表只能用 --lock-tables 把表锁住再读，代价是备份期间不能写。这也是上一节说「订单表别用 MyISAM」的又一个理由：它连在线备份都做不到。还有一个容易踩的点：--single-transaction 只对事务引擎成立，而且备份期间不能有别人执行 DDL（ALTER TABLE、DROP TABLE 之类），一旦加列，快照语义就崩了，dump 会报错或数据错位，所以备份要挑低峰、并留意长事务。</p>
+    <p class="prose">常用参数记四个就够日常：备份单个库 mysqldump -u root -p --single-transaction shop &gt; shop.sql；备份多个库用 --databases db1 db2，它会把 CREATE DATABASE 和 USE 一起写进文件（单库 dump 里没有这两句，恢复前得自己先建库）；只要结构用 --no-data，只要数据用 --no-create-info；要连触发器、存储过程一起备份就加 --triggers --routines。</p>
+    <p class="prose">恢复的顺序值得单独强调：先确认 dump 里有没有 CREATE DATABASE，再决定要不要手动建库；恢复前先把现库备份一份，因为 dump 里的 DROP TABLE IF EXISTS 会把你现有的同名表整个换掉，一条命令就把今天的数据抹了。稳妥的做法永远是「恢复到临时库 → 核对 → 再切换」。第 1 道题就演示了这件事：备份是时间点快照，恢复会丢掉备份之后的所有写入。</p>
+    <p class="prose">最后是纪律部分。只备份不验证，等于没有备份——脚本 echo 一句「成功」毫无意义，要看的是 mysqldump 的退出码和 stderr、文件是否非空、以及「能不能真的恢复出来并且行数、校验和对得上」。备份文件里是全部业务数据，权限要设成 600，别放在能被下载的目录；而且至少要有一份离开这台机器，否则服务器整机挂了，两份一起没。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>mysqldump 输出的是 SQL 文本（DROP/CREATE TABLE + INSERT），恢复就是把这串 SQL 再执行一遍</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>InnoDB 用 --single-transaction 在事务快照里读，备份期间不停写；备份期间不能有 DDL，否则快照失效</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>MyISAM 没事务，只能 --lock-tables 锁表备份，备份期间不能写</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>单库 dump 不含 CREATE DATABASE/USE，恢复前要先建库；--databases 才会把建库语句写进去</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>恢复是破坏性操作：先备份现库、先恢复到临时库核对、再切换；dump 里的 DROP TABLE IF EXISTS 会换掉同名表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>备份三件套：跑成功（退出码/stderr）、能恢复（行数与 CHECKSUM 对得上）、放得远（异地/对象存储），权限 600</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%A4%87%E4%BB%BD%E6%97%B6%E7%81%8C%E8%BF%9B%E5%8E%BB%202%20%E8%A1%8C%E6%95%B0%E6%8D%AE%0A%E7%8E%B0%E5%9C%A8%E5%BA%93%E9%87%8C%203%20%E8%A1%8C%0A%E4%BB%8E%E5%A4%87%E4%BB%BD%E6%81%A2%E5%A4%8D%E5%90%8E%202%20%E8%A1%8C" data-explain="%E6%89%93%E5%8D%B0%202%20%E8%A1%8C%E3%80%813%20%E8%A1%8C%E3%80%812%20%E8%A1%8C%E3%80%82%E5%A4%87%E4%BB%BD%E6%98%AF%E6%97%B6%E9%97%B4%E7%82%B9%E5%BF%AB%E7%85%A7%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%AE%9E%E6%97%B6%E5%90%8C%E6%AD%A5%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E5%AE%83%E6%97%A2%E6%9C%89%E7%94%A8%EF%BC%88%E8%83%BD%E6%8A%8A%E5%BA%93%E9%80%80%E5%9B%9E%E6%9F%90%E4%B8%AA%E6%97%B6%E5%88%BB%EF%BC%89%E5%8F%88%E5%8D%B1%E9%99%A9%EF%BC%88%E9%80%80%E5%9B%9E%E5%8E%BB%E5%B0%B1%E4%B8%A2%E6%8E%89%E9%82%A3%E4%B9%8B%E5%90%8E%E6%89%80%E6%9C%89%E5%86%99%E5%85%A5%EF%BC%89%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82%E7%9C%9F%E5%AE%9E%E4%BA%8B%E6%95%85%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E4%B8%80%E5%8F%A5%E8%AF%9D%E6%98%AF%E3%80%8C%E6%81%A2%E5%A4%8D%E5%AE%8C%E5%8F%91%E7%8E%B0%E5%B0%91%E4%BA%86%E5%8D%8A%E5%A4%A9%E8%AE%A2%E5%8D%95%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E6%81%A2%E5%A4%8D%E5%89%8D%E5%BF%85%E9%A1%BB%E5%85%88%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E6%97%B6%E9%97%B4%E7%82%B9%EF%BC%8C%E5%B9%B6%E6%8A%8A%E7%8E%B0%E5%BA%93%E5%85%88%E5%8F%A6%E5%AD%98%E4%B8%80%E4%BB%BD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先备份、再往库里插一行，然后从备份恢复。三行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO goods VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;键盘&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;鼠标&quot;</span>)])
+conn.<span class="kw">commit</span>()
+snapshot = <span class="str">&quot;\n&quot;</span>.join(conn.iterdump())
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO goods VALUES (?, ?)&quot;</span>, (<span class="num">3</span>, <span class="str">&quot;显示器&quot;</span>))
+conn.<span class="kw">commit</span>()
+restored = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+restored.executescript(snapshot)
+<span class="kw">print</span>(<span class="str">&quot;备份时灌进去 &quot;</span> + <span class="kw">str</span>(snapshot.count(<span class="str">&quot;INSERT INTO&quot;</span>)) + <span class="str">&quot; 行数据&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;现在库里 &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;从备份恢复后 &quot;</span> + <span class="kw">str</span>(restored.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+restored.close()
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>iterdump() 拿到的是执行那一刻的文本快照；之后新插的那一行根本不在文本里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="--single-transaction%20%E7%9A%84%E5%89%8D%E6%8F%90%E6%98%AF%E4%BA%8B%E5%8A%A1%E5%BC%95%E6%93%8E%EF%BC%8C%E4%B8%94%E5%A4%87%E4%BB%BD%E6%9C%9F%E9%97%B4%E4%B8%8D%E8%83%BD%E6%9C%89%20DDL%E2%80%94%E2%80%94%E5%88%AB%E4%BA%BA%E4%B8%80%E4%B8%AA%20ALTER%20TABLE%20%E5%B0%B1%E4%BC%9A%E8%AE%A9%E5%BF%AB%E7%85%A7%E8%AF%AD%E4%B9%89%E5%A4%B1%E6%95%88%E3%80%82%E6%89%80%E4%BB%A5%E5%A4%87%E4%BB%BD%E8%84%9A%E6%9C%AC%E8%A6%81%E5%B8%A6%E4%B8%8A%E5%AE%83%E3%80%81%E6%94%BE%E5%9C%A8%E4%B8%9A%E5%8A%A1%E4%BD%8E%E5%B3%B0%E8%B7%91%EF%BC%8C%E5%B9%B6%E5%AF%B9%E6%AE%8B%E7%95%99%E7%9A%84%20MyISAM%20%E8%A1%A8%E7%94%A8%20--lock-tables%20%E5%85%9C%E5%BA%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在一个正在被写入的 InnoDB 库上做备份，下面哪个做法最稳？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9AMVCC%20%E7%BB%99%E5%A4%87%E4%BB%BD%E4%B8%80%E4%B8%AA%E5%9B%BA%E5%AE%9A%E6%97%B6%E9%97%B4%E7%82%B9%E7%9A%84%E4%B8%80%E8%87%B4%E8%A7%86%E5%9B%BE%EF%BC%8C%E6%97%A2%E4%B8%8D%E5%81%9C%E6%9C%8D%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%AF%BB%E5%88%B0%E3%80%8C%E7%BB%93%E6%9E%84%E6%96%B0%E3%80%81%E6%95%B0%E6%8D%AE%E6%97%A7%E3%80%8D%E7%9A%84%E6%B7%B7%E5%90%88%E7%8A%B6%E6%80%81%E3%80%82">
+        <span class="k">A</span>
+        <span>mysqldump --single-transaction，在一个事务快照里读，备份期间业务照常写入</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E6%8B%B7%E8%B4%9D%E6%97%B6%E8%8B%A5%E6%9C%89%E5%86%99%E5%85%A5%EF%BC%8C%E4%BC%9A%E6%8B%B7%E5%88%B0%E5%86%99%E4%BA%86%E4%B8%80%E5%8D%8A%E7%9A%84%E9%A1%B5%E9%9D%A2%EF%BC%8C%E6%81%A2%E5%A4%8D%E5%90%8E%E8%A1%A8%E6%8D%9F%E5%9D%8F%EF%BC%9B%E7%9C%9F%E8%A6%81%E5%81%9A%E7%83%AD%E5%A4%87%E5%BE%97%E7%94%A8%E4%B8%93%E9%97%A8%E7%9A%84%E7%89%A9%E7%90%86%E5%A4%87%E4%BB%BD%E5%B7%A5%E5%85%B7%EF%BC%88%E5%A6%82%20XtraBackup%EF%BC%89%E5%B9%B6%E9%85%8D%E5%90%88%E9%94%81%E4%B8%8E%E6%97%A5%E5%BF%97%E3%80%82">
+        <span class="k">B</span>
+        <span>直接 cp 数据目录下的 .ibd 文件，最快</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E7%BB%93%E6%9E%9C%E7%A1%AE%E5%AE%9E%E4%B8%80%E8%87%B4%EF%BC%8C%E4%BD%86%E5%A4%87%E4%BB%BD%E6%9C%9F%E9%97%B4%E6%95%B4%E5%BA%93%E5%8F%AA%E8%AF%BB%E3%80%81%E4%B8%9A%E5%8A%A1%E5%85%A8%E5%81%9C%E3%80%82%E8%BF%99%E6%98%AF%20MyISAM%20%E8%A1%A8%E4%B8%8D%E5%BE%97%E4%B8%8D%E7%94%A8%E7%9A%84%E5%8A%9E%E6%B3%95%EF%BC%8C%E4%BB%A3%E4%BB%B7%E5%BE%88%E5%A4%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>先 FLUSH TABLES WITH READ LOCK 锁住全库，再慢慢 dump</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A--no-data%20%E5%8F%AA%E6%9C%89%E5%BB%BA%E8%A1%A8%E8%AF%AD%E5%8F%A5%E3%80%81%E4%B8%80%E8%A1%8C%E6%95%B0%E6%8D%AE%E9%83%BD%E6%B2%A1%E6%9C%89%EF%BC%9B%E5%AE%83%E6%98%AF%E5%A4%87%E4%BB%BD%E7%BB%93%E6%9E%84%E7%9A%84%E5%8F%82%E6%95%B0%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%A4%87%E4%BB%BD%E3%80%82">
+        <span class="k">D</span>
+        <span>mysqldump 加 --no-data 只备份结构就够了，数据可以重跑</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--single-transaction%22%2C%22--single-transaction%20%22%5D" data-explain="%E5%AE%8C%E6%95%B4%E5%91%BD%E4%BB%A4%20mysqldump%20-u%20root%20-p%20--single-transaction%20shop%20%3E%20%2Fbackup%2Fshop_20240101.sql%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%20-p%20%E5%90%8E%E9%9D%A2%E4%B8%8D%E8%A6%81%E7%B4%A7%E8%B7%9F%E5%AF%86%E7%A0%81%EF%BC%9A%E9%82%A3%E6%A0%B7%E5%AF%86%E7%A0%81%E4%BC%9A%E7%95%99%E5%9C%A8%20shell%20%E5%8E%86%E5%8F%B2%E5%92%8C%E8%BF%9B%E7%A8%8B%E5%88%97%E8%A1%A8%E9%87%8C%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A6%82%E6%9E%9C%E5%A4%9A%E6%89%93%E4%BA%86%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%EF%BC%8C%E5%AF%86%E7%A0%81%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E5%BA%93%E5%90%8D%E3%80%82%E8%A6%81%E4%B9%88%E4%BA%A4%E4%BA%92%E8%BE%93%E5%85%A5%EF%BC%8C%E8%A6%81%E4%B9%88%E7%94%A8%20--defaults-extra-file%20%E6%8C%87%E5%AE%9A%E4%B8%80%E4%B8%AA%E6%9D%83%E9%99%90%20600%20%E7%9A%84%E9%85%8D%E7%BD%AE%E6%96%87%E4%BB%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给正在服务的 InnoDB 库做一致性备份，补全这个参数。</div>
+  <pre class="ex-code"><code>mysqldump -u root -p ____ shop &gt; /backup/shop_20240101.sql</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个连字符开头，中间用连字符把 single 和 transaction 连起来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%AF%BC%E5%85%A5%E5%A4%B1%E8%B4%A5%3A%20no%20such%20table%3A%20goods%0A%E5%85%88%E5%BB%BA%E8%A1%A8%E5%86%8D%E5%AF%BC%E5%85%A5%20goods%20%E8%A1%A8%201%20%E8%A1%8C" data-explain="%E6%89%93%E5%8D%B0%E3%80%8C%E5%AF%BC%E5%85%A5%E5%A4%B1%E8%B4%A5%3A%20no%20such%20table%3A%20goods%E3%80%8D%E5%92%8C%E3%80%8C%E5%85%88%E5%BB%BA%E8%A1%A8%E5%86%8D%E5%AF%BC%E5%85%A5%20goods%20%E8%A1%A8%201%20%E8%A1%8C%E3%80%8D%E3%80%82mysqldump%20%E9%BB%98%E8%AE%A4%E5%AF%BC%E5%87%BA%E7%9A%84%E6%96%87%E4%BB%B6%E5%90%8C%E6%97%B6%E5%8C%85%E5%90%AB%20CREATE%20TABLE%20%E5%92%8C%20INSERT%EF%BC%8C%E9%A1%BA%E5%BA%8F%E5%A4%A9%E7%84%B6%E6%98%AF%E5%AF%B9%E7%9A%84%EF%BC%9B%E4%BD%86%E5%A6%82%E6%9E%9C%E4%BD%A0%E7%94%A8%E4%BA%86%20--no-create-info%EF%BC%88%E5%8F%AA%E5%AF%BC%E6%95%B0%E6%8D%AE%EF%BC%89%EF%BC%8C%E6%81%A2%E5%A4%8D%E5%89%8D%E5%B0%B1%E5%BF%85%E9%A1%BB%E8%87%AA%E5%B7%B1%E4%BF%9D%E8%AF%81%E8%A1%A8%E5%B7%B2%E7%BB%8F%E5%AD%98%E5%9C%A8%E3%80%82%E5%8F%A6%E4%B8%80%E7%A7%8D%E5%B8%B8%E8%A7%81%E9%94%99%E4%BD%8D%E6%98%AF%E5%BA%93%E5%90%8D%EF%BC%9A%E5%8D%95%E5%BA%93%20dump%20%E9%87%8C%E6%B2%A1%E6%9C%89%20CREATE%20DATABASE%20%E5%92%8C%20USE%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E5%85%88%20CREATE%20DATABASE%20shop%3B%20%E5%86%8D%20mysql%20shop%20%3C%20dump.sql%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把一段只含 INSERT 的 SQL 先导进空库，再先建表后导一次。两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+dump = <span class="str">&quot;INSERT INTO goods (id, name) VALUES (1, '机械键盘');&quot;</span>
+dst = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+<span class="kw">try</span>:
+    dst.executescript(dump)
+    <span class="kw">print</span>(<span class="str">&quot;导入成功&quot;</span>)
+<span class="kw">except</span> <span class="kw">sqlite3</span>.OperationalError <span class="kw">as</span> e:
+    <span class="kw">print</span>(<span class="str">&quot;导入失败: &quot;</span> + <span class="kw">str</span>(e))
+dst.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+dst.executescript(dump)
+<span class="kw">print</span>(<span class="str">&quot;先建表再导入 goods 表 &quot;</span> + <span class="kw">str</span>(dst.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 行&quot;</span>)
+dst.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>空库里没有 goods 这张表，INSERT 找不到落点；先 CREATE TABLE 再执行 INSERT 就成功。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A4%87%E4%BB%BD%E4%B8%89%E4%BB%B6%E5%A5%97%EF%BC%9A%E8%B7%91%E6%88%90%E5%8A%9F%EF%BC%88%E6%A3%80%E6%9F%A5%E9%80%80%E5%87%BA%E7%A0%81%E5%92%8C%20stderr%EF%BC%89%E3%80%81%E8%83%BD%E6%81%A2%E5%A4%8D%EF%BC%88%E6%81%A2%E5%A4%8D%E5%88%B0%E4%B8%B4%E6%97%B6%E5%BA%93%E5%B9%B6%E6%A0%B8%E5%AF%B9%E8%A1%8C%E6%95%B0%E4%B8%8E%E6%A0%A1%E9%AA%8C%E5%92%8C%EF%BC%89%E3%80%81%E6%94%BE%E5%BE%97%E8%BF%9C%EF%BC%88%E5%BC%82%E5%9C%B0%E6%88%96%E5%AF%B9%E8%B1%A1%E5%AD%98%E5%82%A8%EF%BC%89%E3%80%82%E5%8F%AA%E5%81%9A%E5%88%B0%E7%AC%AC%E4%B8%80%E6%9D%A1%E7%9A%84%E5%9B%A2%E9%98%9F%EF%BC%8C%E9%80%9A%E5%B8%B8%E6%98%AF%E5%9C%A8%E7%9C%9F%E5%87%BA%E4%BA%8B%E9%82%A3%E5%A4%A9%E6%89%8D%E5%8F%91%E7%8E%B0%E5%A4%87%E4%BB%BD%E6%98%AF%E7%A9%BA%E7%9A%84%E2%80%94%E2%80%94%E9%82%A3%E6%97%B6%E5%80%99%E5%B7%B2%E7%BB%8F%E6%B2%A1%E4%BA%BA%E6%9C%89%E6%97%B6%E9%97%B4%E9%87%8D%E5%81%9A%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同事说「备份脚本每天跑，日志里写着成功」。哪一项最能证明这份备份真的能用？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%A4%87%E4%BB%BD%E7%9A%84%E4%BB%B7%E5%80%BC%E5%8F%AA%E5%9C%A8%E6%81%A2%E5%A4%8D%E9%82%A3%E4%B8%80%E5%88%BB%E4%BD%93%E7%8E%B0%EF%BC%8C%E4%B8%8D%E7%9C%9F%E6%81%A2%E5%A4%8D%E4%B8%80%E6%AC%A1%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E9%AA%8C%E8%AF%81%E8%BF%87%E3%80%82">
+        <span class="k">A</span>
+        <span>定期把备份恢复到一台临时库，比对行数与 CHECKSUM TABLE，再让应用连上去跑一次关键查询</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E5%A4%A7%E5%B0%8F%E6%AD%A3%E5%B8%B8%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E5%8F%AA%E5%A4%87%E4%BB%BD%E4%BA%86%E7%BB%93%E6%9E%84%E3%80%81%E6%88%96%E8%80%85%E5%BA%93%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%E7%A9%BA%E7%9A%84%EF%BC%9B%E6%96%87%E4%BB%B6%E5%A4%A7%E5%B0%8F%E5%8F%AA%E8%AF%81%E6%98%8E%E7%A3%81%E7%9B%98%E4%B8%8A%E6%9C%89%E4%B8%AA%E6%96%87%E4%BB%B6%E3%80%82">
+        <span class="k">B</span>
+        <span>备份文件每天大小差不多，说明每天都写成功了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9Aecho%20%E6%98%AF%E8%84%9A%E6%9C%AC%E8%87%AA%E5%B7%B1%E6%89%93%E7%9A%84%EF%BC%8C%E8%B7%9F%20mysqldump%20%E6%98%AF%E5%90%A6%E7%9C%9F%E7%9A%84%E6%88%90%E5%8A%9F%E6%97%A0%E5%85%B3%EF%BC%9B%E4%B8%8D%E6%A3%80%E6%9F%A5%E9%80%80%E5%87%BA%E7%A0%81%E5%92%8C%20stderr%20%E7%9A%84%E3%80%8C%E6%88%90%E5%8A%9F%E3%80%8D%E4%B8%80%E6%96%87%E4%B8%8D%E5%80%BC%E3%80%82">
+        <span class="k">C</span>
+        <span>脚本里每条命令后面都 echo 了一句「成功」</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E8%BF%99%E6%98%AF%E5%8F%AF%E7%94%A8%E6%80%A7%E9%9A%90%E6%82%A3%EF%BC%88%E6%95%B4%E6%9C%BA%E6%88%96%E6%9C%BA%E6%88%BF%E6%8C%82%E4%BA%86%E4%B8%A4%E4%BB%BD%E4%B8%80%E8%B5%B7%E6%B2%A1%EF%BC%89%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%8F%8D%E9%9D%A2%E6%B8%85%E5%8D%95%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%AA%8C%E6%94%B6%E6%A0%87%E5%87%86%E3%80%82">
+        <span class="k">D</span>
+        <span>备份放在同一台服务器的另一块磁盘上</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%89%93%E5%8D%B0%E5%AE%8C%E3%80%8C%E5%A4%87%E4%BB%BD%E5%AE%8C%E6%88%90%E3%80%8D%E5%B0%B1%E7%BB%93%E6%9D%9F%EF%BC%8C%E6%96%87%E4%BB%B6%E6%98%AF%E5%90%A6%E5%AE%8C%E6%95%B4%E3%80%81%E8%83%BD%E4%B8%8D%E8%83%BD%E6%81%A2%E5%A4%8D%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E8%AF%81%E6%8D%AE%E2%80%94%E2%80%94%E8%BF%99%E7%A7%8D%E3%80%8C%E6%88%90%E5%8A%9F%E3%80%8D%E5%9C%A8%E7%9C%9F%E5%87%BA%E4%BA%8B%E9%82%A3%E5%A4%A9%E4%B8%80%E6%96%87%E4%B8%8D%E5%80%BC%E3%80%82%E5%8A%A0%E4%B8%8A%E4%B8%80%E6%AD%A5%E6%81%A2%E5%A4%8D%E6%A0%A1%E9%AA%8C%EF%BC%9A%E6%8A%8A%20dump%20%E6%96%87%E6%9C%AC%20execute%20%E8%BF%9B%E4%B8%80%E4%B8%AA%E6%96%B0%E8%BF%9E%E6%8E%A5%EF%BC%8C%E6%95%B0%E8%A1%8C%E6%95%B0%E4%B8%8E%E6%BA%90%E5%BA%93%E5%AF%B9%E6%AF%94%EF%BC%8C%E8%BE%93%E5%87%BA%E3%80%8C%E5%A4%87%E4%BB%BD%20goods%202%20%E8%A1%8C%20%E6%81%A2%E5%A4%8D%20goods%202%20%E8%A1%8C%20%E4%B8%80%E8%87%B4%20True%E3%80%8D%E3%80%82MySQL%20%E9%87%8C%E7%9A%84%E7%AD%89%E4%BB%B7%E5%81%9A%E6%B3%95%E6%98%AF%20mysqldump%20...%20%26%26%20mysql%20-e%20'CREATE%20DATABASE%20shop_restore'%20%26%26%20mysql%20shop_restore%20%3C%20dump.sql%EF%BC%8C%E7%84%B6%E5%90%8E%20SELECT%20COUNT(*)%20%E4%B8%8E%20CHECKSUM%20TABLE%20%E5%AF%B9%E6%AF%94%EF%BC%9B%E4%BB%BB%E4%BD%95%E4%B8%80%E6%AD%A5%E5%A4%B1%E8%B4%A5%E5%B0%B1%E8%AE%A9%E8%84%9A%E6%9C%AC%E4%BB%A5%E9%9D%9E%200%20%E9%80%80%E5%87%BA%EF%BC%8C%E8%AE%A9%E7%9B%91%E6%8E%A7%E8%83%BD%E6%8A%A5%E8%AD%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个备份脚本只把文件写出来就宣布成功，从没验证过能不能恢复。改好它：备份完立刻恢复到临时库，比对行数并打印「一致 True」。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> os
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+<span class="kw">import</span> tempfile
+
+folder = tempfile.mkdtemp()
+path = os.path.join(folder, <span class="str">&quot;shop.sql&quot;</span>)
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+conn.executemany(<span class="str">&quot;INSERT INTO goods VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;键盘&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;鼠标&quot;</span>)])
+conn.<span class="kw">commit</span>()
+<span class="kw">with</span> <span class="kw">open</span>(path, <span class="str">&quot;w&quot;</span>, encoding=<span class="str">&quot;utf-8&quot;</span>) <span class="kw">as</span> f:
+    f.write(<span class="str">&quot;\n&quot;</span>.join(conn.iterdump()))
+<span class="kw">print</span>(<span class="str">&quot;备份完成 文件里 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(<span class="kw">open</span>(path, encoding=<span class="str">&quot;utf-8&quot;</span>).read().splitlines())) + <span class="str">&quot; 行 SQL&quot;</span>)
+conn.close()
+os.remove(path)
+os.rmdir(folder)</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> os
+<span class="kw">import</span> <span class="kw">sqlite3</span>
+<span class="kw">import</span> tempfile
+
+folder = tempfile.mkdtemp()
+path = os.path.join(folder, <span class="str">&quot;shop.sql&quot;</span>)
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+conn.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT)&quot;</span>)
+conn.executemany(<span class="str">&quot;INSERT INTO goods VALUES (?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;键盘&quot;</span>), (<span class="num">2</span>, <span class="str">&quot;鼠标&quot;</span>)])
+conn.<span class="kw">commit</span>()
+<span class="kw">with</span> <span class="kw">open</span>(path, <span class="str">&quot;w&quot;</span>, encoding=<span class="str">&quot;utf-8&quot;</span>) <span class="kw">as</span> f:
+    f.write(<span class="str">&quot;\n&quot;</span>.join(conn.iterdump()))
+src_rows = conn.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]
+
+text = <span class="kw">open</span>(path, encoding=<span class="str">&quot;utf-8&quot;</span>).read()
+dst = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+dst.executescript(text)
+dst_rows = dst.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods&quot;</span>).fetchone()[<span class="num">0</span>]
+<span class="kw">print</span>(<span class="str">&quot;备份 goods &quot;</span> + <span class="kw">str</span>(src_rows) + <span class="str">&quot; 行 恢复 goods &quot;</span> + <span class="kw">str</span>(dst_rows) + <span class="str">&quot; 行 一致 &quot;</span> + <span class="kw">str</span>(src_rows == dst_rows))
+dst.close()
+conn.close()
+os.remove(path)
+os.rmdir(folder)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%5B1%2C%203%5D" data-explain="%E6%89%93%E5%8D%B0%20%5B1%2C%203%5D%E3%80%82SAVEPOINT%20%E8%AE%A9%E4%BD%A0%E5%9C%A8%E9%95%BF%E4%BA%8B%E5%8A%A1%E9%87%8C%E5%81%9A%E5%B1%80%E9%83%A8%E6%92%A4%E9%94%80%EF%BC%9A%E6%89%B9%E9%87%8F%E5%AF%BC%E5%85%A5%E4%B8%80%E4%B8%87%E8%A1%8C%EF%BC%8C%E6%AF%8F%E5%8D%83%E8%A1%8C%E8%AE%BE%E4%B8%80%E4%B8%AA%E5%AD%98%E6%A1%A3%E7%82%B9%EF%BC%8C%E6%9F%90%E4%B8%80%E6%AE%B5%E5%87%BA%E9%94%99%E5%B0%B1%E9%80%80%E5%9B%9E%E8%BF%99%E4%B8%80%E6%AE%B5%E9%87%8D%E6%9D%A5%EF%BC%8C%E4%B8%8D%E7%94%A8%E6%8A%8A%E6%95%B4%E4%B8%AA%E4%BA%8B%E5%8A%A1%E9%87%8D%E8%B7%91%E4%B8%80%E9%81%8D%E3%80%82%E8%BF%99%E6%98%AF%E5%8F%AA%E6%9C%89%E4%BA%8B%E5%8A%A1%E5%BC%95%E6%93%8E%E6%89%8D%E6%9C%89%E7%9A%84%E8%83%BD%E5%8A%9B%EF%BC%8C%E4%B9%9F%E6%98%AF%E3%80%8C%E6%89%B9%E9%87%8F%E8%84%9A%E6%9C%AC%E8%B7%91%E5%88%B0%E4%B8%80%E5%8D%8A%E5%A4%B1%E8%B4%A5%E3%80%8D%E6%97%B6%E6%9C%80%E7%9C%81%E4%BA%8B%E7%9A%84%E4%BF%AE%E5%A4%8D%E6%96%B9%E5%BC%8F%E2%80%94%E2%80%94MyISAM%20%E4%B8%8A%E4%BD%A0%E5%8F%AA%E8%83%BD%E4%BB%8E%E5%A4%B4%E5%86%8D%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">InnoDB 支持 SAVEPOINT（事务里的存档点，可以只回滚到某个点而不是整个事务），MyISAM 完全不支持。这段代码只回滚到 sp1，最后打印什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (id INTEGER PRIMARY KEY)&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, (<span class="num">1</span>,))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SAVEPOINT sp1&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, (<span class="num">2</span>,))
+cur.<span class="kw">execute</span>(<span class="str">&quot;ROLLBACK TO sp1&quot;</span>)
+cur.<span class="kw">execute</span>(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, (<span class="num">3</span>,))
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>([r[<span class="num">0</span>] <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT id FROM t ORDER BY id&quot;</span>)])
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>ROLLBACK TO sp1 只撤掉 sp1 之后插入的 2；sp1 之前的 1 还在，回滚点之后重新插入的 3 照常提交。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B4%A9%E6%BA%83%E6%81%A2%E5%A4%8D%E8%83%BD%E5%8A%9B%E6%98%AF%E5%BC%95%E6%93%8E%E7%BB%99%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%85%8D%E7%BD%AE%E7%BB%99%E7%9A%84%E3%80%82InnoDB%20%E9%9D%A0%20redo%20log%20%E6%8A%8A%E3%80%8C%E5%B7%B2%E6%8F%90%E4%BA%A4%E4%BD%86%E8%BF%98%E6%B2%A1%E5%88%B7%E7%9B%98%E3%80%8D%E7%9A%84%E6%94%B9%E5%8A%A8%E9%87%8D%E6%94%BE%E5%9B%9E%E6%9D%A5%EF%BC%8C%E9%9D%A0%20undo%20log%20%E6%92%A4%E9%94%80%E6%9C%AA%E6%8F%90%E4%BA%A4%E7%9A%84%E6%94%B9%E5%8A%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E8%83%BD%E8%87%AA%E6%84%88%E3%80%82%E8%BF%99%E7%B1%BB%E4%BA%8B%E6%95%85%E7%9A%84%E4%BF%AE%E6%B3%95%E5%8F%8C%E7%AE%A1%E9%BD%90%E4%B8%8B%EF%BC%9A%E6%8A%8A%E8%A1%A8%E8%BD%AC%E6%88%90%20InnoDB%EF%BC%88ALTER%20TABLE%20orders%20ENGINE%20%3D%20InnoDB%3B%EF%BC%8C%E8%BF%99%E4%BC%9A%E9%87%8D%E5%BB%BA%E8%A1%A8%E3%80%81%E8%80%97%E6%97%B6%E4%B8%94%E9%94%81%E8%A1%A8%EF%BC%8C%E8%A6%81%E6%8C%91%E4%BD%8E%E5%B3%B0%EF%BC%89%EF%BC%8C%E5%90%8C%E6%97%B6%E7%AB%8B%E5%88%BB%E7%A1%AE%E8%AE%A4%E6%89%8B%E4%B8%8A%E7%9A%84%E5%A4%87%E4%BB%BD%E7%9C%9F%E7%9A%84%E8%83%BD%E6%81%A2%E5%A4%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台用 MyISAM 存订单的老服务器断电重启后，日志里出现 Table is marked as crashed and should be repaired，客服同时反馈有几笔刚提交的订单不见了。最合理的解释是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E6%96%AD%E7%94%B5%20%2B%20%E8%A1%A8%E8%A2%AB%E6%A0%87%E8%AE%B0%20crashed%20%2B%20%E4%B8%A2%E3%80%8C%E5%88%9A%E6%8F%90%E4%BA%A4%E3%80%8D%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%BA%8B%E8%BF%9E%E5%9C%A8%E4%B8%80%E8%B5%B7%E5%B0%B1%E6%8C%87%E5%90%91%E3%80%8C%E6%B2%A1%E6%9C%89%E5%B4%A9%E6%BA%83%E6%81%A2%E5%A4%8D%E8%83%BD%E5%8A%9B%E3%80%8D%E3%80%82">
+        <span class="k">A</span>
+        <span>MyISAM 没有事务日志，崩溃时正在写的表会留下不完整页面、只能靠 REPAIR TABLE 修，还没落盘的写入直接丢失</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%E3%80%82InnoDB%20%E5%9B%9E%E6%BB%9A%E6%92%A4%E7%9A%84%E6%98%AF%E6%9C%AA%E6%8F%90%E4%BA%A4%E7%9A%84%E6%94%B9%E5%8A%A8%EF%BC%8C%E8%80%8C%E5%AE%A2%E6%9C%8D%E8%AF%B4%E7%9A%84%E6%98%AF%E3%80%8C%E6%8F%90%E4%BA%A4%E4%BA%86%E5%8D%B4%E6%B2%A1%E7%95%99%E4%B8%8B%E3%80%8D%EF%BC%9B%E4%BD%95%E5%86%B5%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E4%B8%8A%E7%9A%84%E8%A1%A8%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%20MyISAM%E3%80%82">
+        <span class="k">B</span>
+        <span>InnoDB 把未提交的订单回滚掉了，属于正常行为</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E5%A4%87%E4%BB%BD%E6%98%AF%E8%AF%BB%E6%93%8D%E4%BD%9C%EF%BC%8Cmysqldump%20%E4%B8%8D%E4%BC%9A%20DELETE%20%E6%95%B0%E6%8D%AE%EF%BC%9B%E5%A6%82%E6%9E%9C%E7%9C%9F%E6%8A%8A%E6%81%A2%E5%A4%8D%E8%84%9A%E6%9C%AC%E5%BD%93%E5%A4%87%E4%BB%BD%E8%B7%91%E4%BA%86%EF%BC%8C%E9%82%A3%E4%B8%8D%E6%98%AF%E8%BF%99%E4%B8%AA%E6%8A%A5%E9%94%99%E7%9A%84%E6%A0%B7%E5%AD%90%E3%80%82">
+        <span class="k">C</span>
+        <span>备份脚本把订单删掉了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E5%AD%97%E7%AC%A6%E9%9B%86%E9%97%AE%E9%A2%98%E8%A1%A8%E7%8E%B0%E4%B8%BA%E4%B9%B1%E7%A0%81%E6%88%96%E4%B9%B1%E7%A0%81%E5%8C%B9%E9%85%8D%E4%B8%8D%E5%88%B0%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E6%95%B0%E6%8D%AE%E8%A1%8C%E6%B6%88%E5%A4%B1%EF%BC%8C%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%AE%A9%E8%A1%A8%E8%A2%AB%E6%A0%87%E8%AE%B0%20crashed%E3%80%82">
+        <span class="k">D</span>
+        <span>字符集不对，订单被写成乱码所以查不到</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%AD%97%E7%AC%A6%E6%95%B0%2010%0Autf8mb4%20%E9%9C%80%E8%A6%81%E5%AD%97%E8%8A%82%2040%0AVARCHAR(10)%20%E6%8C%89%E5%AD%97%E7%AC%A6%E7%AE%97%20%E5%AD%98%E5%BE%97%E4%B8%8B%20True" data-explain="%E6%89%93%E5%8D%B0%2010%E3%80%8140%E3%80%81True%E3%80%82VARCHAR(N)%20%E7%9A%84%20N%20%E6%98%AF%E5%AD%97%E7%AC%A6%E6%95%B0%EF%BC%8C%E6%89%80%E4%BB%A5%20utf8mb4%20%E4%B8%8B%20VARCHAR(10)%20%E8%83%BD%E6%94%BE%2010%20%E4%B8%AA%20emoji%EF%BC%8C%E5%8D%A0%E7%94%A8%2040%20%E5%AD%97%E8%8A%82%E5%AD%98%E5%82%A8%E3%80%82%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%9D%91%E5%9C%A8%E7%B4%A2%E5%BC%95%EF%BC%9AVARCHAR(255)%20%E5%9C%A8%20utf8mb4%20%E4%B8%8B%E5%81%9A%E7%B4%A2%E5%BC%95%E8%A6%81%201020%20%E5%AD%97%E8%8A%82%EF%BC%8C%E8%B6%85%E8%BF%87%E8%80%81%E7%89%88%E6%9C%AC%20InnoDB%20%E5%8D%95%E5%88%97%20767%20%E5%AD%97%E8%8A%82%E4%B8%8A%E9%99%90%EF%BC%8C%E5%B0%B1%E4%BC%9A%E6%8A%A5%20Specified%20key%20was%20too%20long%EF%BC%8C%E5%B8%B8%E8%A7%81%E8%A7%A3%E6%B3%95%E6%98%AF%E7%BC%A9%E5%88%B0%20VARCHAR(191)%20%E6%88%96%E7%94%A8%E5%89%8D%E7%BC%80%E7%B4%A2%E5%BC%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">MySQL 的 VARCHAR(10) 数的是字符还是字节？下面这段代码算出 10 个 emoji 的字符数与字节数，三行打印分别是什么？</div>
+  <pre class="ex-code"><code>text = <span class="str">&quot;😀&quot;</span> * <span class="num">10</span>
+<span class="kw">print</span>(<span class="str">&quot;字符数 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text)))
+<span class="kw">print</span>(<span class="str">&quot;utf8mb4 需要字节 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text.encode(<span class="str">&quot;utf-8&quot;</span>))))
+<span class="kw">print</span>(<span class="str">&quot;VARCHAR(10) 按字符算 存得下 &quot;</span> + <span class="kw">str</span>(<span class="kw">len</span>(text) &lt;= <span class="num">10</span>))</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>len() 数的是字符数；encode('utf-8') 之后才是字节数，一个 emoji 占 4 字节。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22VARIABLES%22%2C%22variables%22%2C%22Variables%22%5D" data-explain="SHOW%20VARIABLES%20LIKE%20'character_set_%25'%3B%20%E4%BC%9A%E5%88%97%E5%87%BA%20character_set_server%E3%80%81character_set_database%E3%80%81character_set_client%E3%80%81character_set_connection%E3%80%81character_set_results%20%E7%AD%89%E4%B8%80%E8%A1%8C%E8%A1%8C%E9%85%8D%E7%BD%AE%E3%80%82%E6%8E%92%E6%9F%A5%E4%B9%B1%E7%A0%81%E5%92%8C%20Incorrect%20string%20value%20%E6%97%B6%E7%9A%84%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E5%B0%B1%E6%98%AF%E7%9C%8B%E8%BF%99%E5%87%A0%E9%A1%B9%EF%BC%9A%E6%9C%8D%E5%8A%A1%E7%AB%AF%E3%80%81%E5%BA%93%E3%80%81%E5%AE%A2%E6%88%B7%E7%AB%AF%E3%80%81%E8%BF%9E%E6%8E%A5%E5%9B%9B%E5%B1%82%E5%8F%AA%E8%A6%81%E6%9C%89%E4%B8%80%E5%B1%82%E6%98%AF%20utf8mb3%EF%BC%8C%E9%97%AE%E9%A2%98%E5%B0%B1%E8%BF%98%E4%BC%9A%E5%87%BA%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认当前服务端和连接的字符集到底是什么，补全这条 SHOW 命令的关键字。</div>
+  <pre class="ex-code"><code>SHOW ____ LIKE <span class="str">'character_set_%'</span>;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>九个字母，意思是「变量」；这条命令列出所有名字匹配 character_set_ 开头的系统变量。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%9D%83%E9%99%90%E8%AE%BE%E8%AE%A1%E5%B0%B1%E6%98%AF%E4%B8%A4%E4%B8%AA%E5%9D%90%E6%A0%87%E8%BD%B4%EF%BC%9A%E5%AF%B9%E8%B1%A1%EF%BC%88%E5%85%A8%E5%B1%80%2F%E5%BA%93%2F%E8%A1%A8%2F%E5%88%97%EF%BC%89%E5%92%8C%E5%8A%A8%E8%AF%8D%EF%BC%88SELECT%E2%80%A6ALL%EF%BC%89%EF%BC%8C%E5%86%8D%E5%8A%A0%E4%B8%8A%E6%9D%A5%E6%BA%90%20host%20%E5%92%8C%E6%98%AF%E5%90%A6%20WITH%20GRANT%20OPTION%E3%80%82%E9%9C%80%E6%B1%82%E9%87%8C%E5%87%BA%E7%8E%B0%E7%9A%84%E6%AF%8F%E4%B8%80%E4%B8%AA%E3%80%8C%E4%B8%8D%E8%83%BD%E3%80%8D%EF%BC%8C%E9%83%BD%E8%A6%81%E5%9C%A8%E8%AF%AD%E5%8F%A5%E9%87%8C%E6%89%BE%E5%88%B0%E4%B8%80%E6%9D%A1%E5%85%B7%E4%BD%93%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%AF%B9%E5%BA%94%E5%AE%83%E2%80%94%E2%80%94%E6%AF%94%E5%A6%82%E3%80%8C%E4%B8%8D%E8%83%BD%E7%A2%B0%E5%88%AB%E7%9A%84%E5%BA%93%E3%80%8D%E5%AF%B9%E5%BA%94%E5%AF%B9%E8%B1%A1%E5%86%99%20shop.*%EF%BC%8C%E3%80%8C%E4%B8%8D%E8%83%BD%E6%8E%88%E6%9D%83%E4%BB%96%E4%BA%BA%E3%80%8D%E5%AF%B9%E5%BA%94%E4%B8%8D%E5%B8%A6%20WITH%20GRANT%20OPTION%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要给运维同学开一个「能管理 shop 库的建库建表，但碰不到别的库、也不能把权限转授给别人」的账号，哪条最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%BA%93%E7%BA%A7%E5%85%A8%E6%9D%83%E3%80%81%E6%9D%A5%E6%BA%90%E9%99%90%E5%AE%9A%E5%88%B0%E8%B7%B3%E6%9D%BF%E6%9C%BA%E7%BD%91%E6%AE%B5%E3%80%81%E4%B8%8D%E5%B8%A6%E8%BD%AC%E6%8E%88%E6%9D%83%E9%99%90%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%8D%A1%E4%BD%8F%E3%80%8C%E5%8F%AA%E7%AE%A1%20shop%E3%80%8D%E5%92%8C%E3%80%8C%E4%B8%8D%E8%83%BD%E6%8E%88%E6%9D%83%E4%BB%96%E4%BA%BA%E3%80%8D%E4%B8%A4%E6%9D%A1%E7%BA%BF%E3%80%82">
+        <span class="k">A</span>
+        <span>GRANT ALL ON shop.* TO 'ops'@'10.0.1.5';</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9AWITH%20GRANT%20OPTION%20%E8%AE%A9%E4%BB%96%E8%83%BD%E6%8A%8A%E8%87%AA%E5%B7%B1%E6%9C%89%E7%9A%84%E6%9D%83%E9%99%90%E5%86%8D%E6%8E%88%E5%87%BA%E5%8E%BB%EF%BC%8C%E8%BF%9D%E5%8F%8D%E3%80%8C%E4%B8%8D%E8%83%BD%E7%BB%99%E5%88%AB%E4%BA%BA%E6%8E%88%E6%9D%83%E3%80%8D%E7%9A%84%E8%A6%81%E6%B1%82%E3%80%82">
+        <span class="k">B</span>
+        <span>GRANT ALL ON shop.* TO 'ops'@'10.0.1.5' WITH GRANT OPTION;</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E5%85%A8%E5%B1%80%E6%9D%83%E9%99%90%E6%8A%8A%E5%88%AB%E7%9A%84%E5%BA%93%E4%B9%9F%E4%BA%A4%E5%87%BA%E5%8E%BB%E4%BA%86%EF%BC%8C%25%20%E8%BF%98%E5%85%81%E8%AE%B8%E4%BB%8E%E4%BB%BB%E6%84%8F%E4%B8%BB%E6%9C%BA%E7%99%BB%E5%BD%95%E3%80%82">
+        <span class="k">C</span>
+        <span>GRANT ALL ON *.* TO 'ops'@'%';</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%EF%BC%8C%E5%8F%AA%E8%AF%BB%E6%BB%A1%E8%B6%B3%E4%B8%8D%E4%BA%86%E3%80%8C%E8%83%BD%E5%BB%BA%E5%BA%93%E5%BB%BA%E8%A1%A8%E3%80%8D%EF%BC%8C%E8%AF%A5%E7%BB%99%E7%9A%84%E6%B2%A1%E7%BB%99%E3%80%82">
+        <span class="k">D</span>
+        <span>GRANT SELECT ON shop.* TO 'ops'@'10.0.1.5';</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="report%20%E5%9C%A8%20shop%20%E5%BA%93%E6%9C%89%20%5B'INSERT'%2C%20'SELECT'%5D%0ADELETE%20%E6%9D%83%E9%99%90%200%20%E9%A1%B9" data-explain="%E6%89%93%E5%8D%B0%20%5B'INSERT'%2C%20'SELECT'%5D%20%E5%92%8C%E3%80%8CDELETE%20%E6%9D%83%E9%99%90%200%20%E9%A1%B9%E3%80%8D%E3%80%82%E6%9F%A5%E6%9D%83%E9%99%90%E6%9C%80%E6%9D%83%E5%A8%81%E7%9A%84%E5%8A%9E%E6%B3%95%E6%B0%B8%E8%BF%9C%E6%98%AF%20MySQL%20%E8%87%AA%E5%B8%A6%E7%9A%84%20SHOW%20GRANTS%20FOR%20'report'%40'%25'%3B%EF%BC%8C%E5%AE%83%E4%BC%9A%E6%8A%8A%E8%B4%A6%E5%8F%B7%E8%87%AA%E5%B7%B1%E7%9A%84%E6%9D%83%E9%99%90%E5%92%8C%E9%80%9A%E8%BF%87%E8%A7%92%E8%89%B2%E7%BB%A7%E6%89%BF%E6%9D%A5%E7%9A%84%E6%9D%83%E9%99%90%E9%83%BD%E5%88%97%E5%87%BA%E6%9D%A5%E3%80%82%E4%B8%8D%E8%A6%81%E8%87%AA%E5%B7%B1%E5%9C%A8%E4%B8%9A%E5%8A%A1%E8%A1%A8%E9%87%8C%E5%86%8D%E7%BB%B4%E6%8A%A4%E4%B8%80%E4%BB%BD%E6%9D%83%E9%99%90%E5%89%AF%E6%9C%AC%E2%80%94%E2%80%94%E9%82%A3%E7%A7%8D%E5%89%AF%E6%9C%AC%E4%B8%80%E5%AE%9A%E4%BC%9A%E5%92%8C%E7%9C%9F%E5%AE%9E%E6%8E%88%E6%9D%83%E8%B5%B0%E5%81%8F%EF%BC%8C%E8%80%8C%E8%B5%B0%E5%81%8F%E7%9A%84%E6%96%B9%E5%90%91%E9%80%9A%E5%B8%B8%E6%98%AF%E3%80%8C%E5%AE%9E%E9%99%85%E6%AF%94%E4%BD%A0%E4%BB%A5%E4%B8%BA%E7%9A%84%E6%9B%B4%E5%A4%A7%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">report 账号在 shop 库被授了 SELECT 和 INSERT。这段代码查它的权限，两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE user_priv (user TEXT, db TEXT, priv TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO user_priv VALUES (?, ?, ?)&quot;</span>, [
+    (<span class="str">&quot;app&quot;</span>, <span class="str">&quot;shop&quot;</span>, <span class="str">&quot;SELECT&quot;</span>),
+    (<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>, <span class="str">&quot;SELECT&quot;</span>),
+    (<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>, <span class="str">&quot;INSERT&quot;</span>),
+])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT priv FROM user_priv WHERE user = ? AND db = ? ORDER BY priv&quot;</span>, (<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;report 在 shop 库有 &quot;</span> + <span class="kw">str</span>([r[<span class="num">0</span>] <span class="kw">for</span> r <span class="kw">in</span> cur.<span class="kw">fetchall</span>()]))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM user_priv WHERE user = ? AND db = ? AND priv = ?&quot;</span>, (<span class="str">&quot;report&quot;</span>, <span class="str">&quot;shop&quot;</span>, <span class="str">&quot;DELETE&quot;</span>))
+<span class="kw">print</span>(<span class="str">&quot;DELETE 权限 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 项&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一行按 priv 字典序排；第二行数的是 DELETE 这一项，它没被授权，所以是 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22shop%22%2C%22shop%20%22%5D" data-explain="%E5%AE%8C%E6%95%B4%E5%91%BD%E4%BB%A4%20mysql%20-u%20root%20-p%20shop%20%3C%20%2Fbackup%2Fshop.sql%E3%80%82%E5%A6%82%E6%9E%9C%20dump%20%E6%96%87%E4%BB%B6%E8%87%AA%E5%B8%A6%20CREATE%20DATABASE%20shop%3B%20USE%20shop%3B%EF%BC%88%E5%A4%87%E4%BB%BD%E6%97%B6%E7%94%A8%E4%BA%86%20--databases%EF%BC%89%EF%BC%8C%E8%BF%99%E4%B8%AA%E5%BA%93%E5%90%8D%E5%8F%AF%E4%BB%A5%E7%9C%81%E7%95%A5%EF%BC%9B%E5%90%A6%E5%88%99%E5%BF%85%E9%A1%BB%E7%BB%99%E3%80%82%E6%81%A2%E5%A4%8D%E5%89%8D%E5%85%88%E7%A1%AE%E8%AE%A4%E7%9B%AE%E6%A0%87%E5%BA%93%E6%98%AF%E7%A9%BA%E7%9A%84%E6%88%96%E5%B7%B2%E5%A4%87%E4%BB%BD%EF%BC%8C%E5%9B%A0%E4%B8%BA%20dump%20%E9%87%8C%E7%9A%84%20DROP%20TABLE%20IF%20EXISTS%20%E4%BC%9A%E6%8A%8A%E7%8E%B0%E6%9C%89%E7%9A%84%E5%90%8C%E5%90%8D%E8%A1%A8%E6%95%B4%E4%B8%AA%E6%8D%A2%E6%8E%89%EF%BC%8C%E8%80%8C%E4%B8%94%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E4%B8%8D%E4%BC%9A%E5%85%88%E9%97%AE%E4%BD%A0%E8%A6%81%E4%B8%8D%E8%A6%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把 /backup/shop.sql 恢复到名为 shop 的库，补全命令里库名的位置。</div>
+  <pre class="ex-code"><code>mysql -u root -p ____ &lt; /backup/shop.sql</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>mysql 命令的第一个非选项参数就是目标库名；不写它会得到 No database selected。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%20UPDATE%20goods%20SET%20price%20%3D%200%20%E5%B0%91%E4%BA%86%20WHERE%EF%BC%8C%E4%B8%89%E4%BB%B6%E5%95%86%E5%93%81%E5%85%A8%E5%8F%98%E6%88%90%200%20%E5%85%83%EF%BC%8C%E8%BE%93%E5%87%BA%E3%80%8C%E5%8F%98%E6%88%90%200%20%E5%85%83%E7%9A%84%E5%95%86%E5%93%81%203%20%E4%BB%B6%E3%80%8D%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%9C%80%E7%BB%8F%E5%85%B8%E7%9A%84%E7%94%9F%E4%BA%A7%E4%BA%8B%E6%95%85%E4%B9%8B%E4%B8%80%EF%BC%8C%E5%85%A8%E7%A8%8B%E4%B8%8D%E6%8A%A5%E9%94%99%E3%80%82%E4%BF%AE%E6%B3%95%E4%B8%A4%E6%9D%A1%EF%BC%9A%E8%AF%AD%E5%8F%A5%E9%87%8C%E5%BF%85%E9%A1%BB%E6%9C%89%E7%B2%BE%E7%A1%AE%E7%9A%84%20WHERE%EF%BC%88%E7%94%A8%E4%B8%BB%E9%94%AE%E6%88%96%E5%94%AF%E4%B8%80%E9%94%AE%EF%BC%89%EF%BC%8C%E5%B9%B6%E4%B8%94%E7%94%A8%20cur.rowcount%20%E6%A3%80%E6%9F%A5%E3%80%8C%E7%9C%9F%E7%9A%84%E5%8F%AA%E6%94%B9%E4%BA%86%201%20%E8%A1%8C%E3%80%8D%EF%BC%8C%E5%AF%B9%E4%B8%8D%E4%B8%8A%E5%B0%B1%20rollback%E3%80%82%E8%BE%93%E5%87%BA%E5%8F%98%E6%88%90%E3%80%8C%E6%94%B9%E4%BB%B7%E6%88%90%E5%8A%9F%20%E5%BD%B1%E5%93%8D%201%20%E8%A1%8C%E3%80%8D%E5%92%8C%E3%80%8C%E5%8F%98%E6%88%90%200%20%E5%85%83%E7%9A%84%E5%95%86%E5%93%81%200%20%E4%BB%B6%E3%80%8D%E3%80%82%E6%9D%A1%E4%BB%B6%E5%86%99%E9%94%99%E6%97%B6%20rowcount%20%E4%BC%9A%E6%98%AF%200%20%E6%88%96%E5%A4%A7%E4%BA%8E%201%EF%BC%8C%E9%82%A3%E6%AD%A3%E6%98%AF%E4%BD%A0%E5%B8%8C%E6%9C%9B%E5%AE%83%E5%9C%A8%E6%8F%90%E4%BA%A4%E4%B9%8B%E5%89%8D%E5%B0%B1%E7%82%B8%E6%8E%89%E7%9A%84%E6%97%B6%E5%88%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码想给一件商品改价，却把全表价格都改成了 0，而且没有任何提醒。改好它：只改 id = 1 那一行，并在事务里检查受影响行数必须为 1，否则回滚。</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO goods VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;键盘&quot;</span>, <span class="num">399.0</span>), (<span class="num">2</span>, <span class="str">&quot;鼠标&quot;</span>, <span class="num">29.0</span>), (<span class="num">3</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>)])
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE goods SET price = 0&quot;</span>)
+conn.<span class="kw">commit</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods WHERE price = 0&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;变成 0 元的商品 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 件&quot;</span>)
+conn.close()</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE goods (id INTEGER PRIMARY KEY, name TEXT, price REAL)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO goods VALUES (?, ?, ?)&quot;</span>, [(<span class="num">1</span>, <span class="str">&quot;键盘&quot;</span>, <span class="num">399.0</span>), (<span class="num">2</span>, <span class="str">&quot;鼠标&quot;</span>, <span class="num">29.0</span>), (<span class="num">3</span>, <span class="str">&quot;显示器&quot;</span>, <span class="num">1299.0</span>)])
+conn.<span class="kw">commit</span>()
+<span class="kw">try</span>:
+    cur.<span class="kw">execute</span>(<span class="str">&quot;UPDATE goods SET price = ? WHERE id = ?&quot;</span>, (<span class="num">359.0</span>, <span class="num">1</span>))
+    <span class="kw">if</span> cur.rowcount != <span class="num">1</span>:
+        <span class="kw">raise</span> ValueError(<span class="str">&quot;影响行数 &quot;</span> + <span class="kw">str</span>(cur.rowcount) + <span class="str">&quot; 不是 1&quot;</span>)
+    conn.<span class="kw">commit</span>()
+    <span class="kw">print</span>(<span class="str">&quot;改价成功 影响 1 行&quot;</span>)
+<span class="kw">except</span> ValueError <span class="kw">as</span> e:
+    conn.rollback()
+    <span class="kw">print</span>(<span class="str">&quot;已回滚: &quot;</span> + <span class="kw">str</span>(e))
+cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(*) FROM goods WHERE price = 0&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;变成 0 元的商品 &quot;</span> + <span class="kw">str</span>(cur.fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 件&quot;</span>)
+conn.close()</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%BB%98%E8%AE%A4%E5%88%86%E7%BB%84%203%20%E7%BB%84%0ANOCASE%20%E5%88%86%E7%BB%84%201%20%E7%BB%84" data-explain="%E6%89%93%E5%8D%B0%E3%80%8C%E9%BB%98%E8%AE%A4%E5%88%86%E7%BB%84%203%20%E7%BB%84%E3%80%8D%E5%92%8C%E3%80%8CNOCASE%20%E5%88%86%E7%BB%84%201%20%E7%BB%84%E3%80%8D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20GROUP%20BY%20%E7%9A%84%E9%9A%90%E5%BD%A2%E9%99%B7%E9%98%B1%EF%BC%9AMySQL%20%E7%9A%84%20utf8mb4_general_ci%20%E4%B8%8B%EF%BC%8C'Apple'%20%E5%92%8C%20'apple'%20%E4%BC%9A%E8%A2%AB%E5%90%88%E5%B9%B6%E6%88%90%E4%B8%80%E7%BB%84%EF%BC%8C%E7%AC%AC%E4%B8%80%E6%AC%A1%E9%81%87%E5%88%B0%E7%9A%84%E4%BA%BA%E5%B8%B8%E4%BB%A5%E4%B8%BA%E6%95%B0%E6%8D%AE%E4%B8%A2%E4%BA%86%EF%BC%9B%E6%8D%A2%E6%88%90%20_bin%20%E6%89%8D%E5%88%86%E5%87%BA%E4%B8%89%E7%BB%84%E3%80%82%E7%94%A8%E5%93%AA%E7%A7%8D%E8%A1%8C%E4%B8%BA%E4%B8%8D%E8%83%BD%E6%8B%8D%E8%84%91%E8%A2%8B%EF%BC%8C%E8%A6%81%E7%9C%8B%E4%B8%9A%E5%8A%A1%E5%90%AB%E4%B9%89%EF%BC%9A%E9%82%AE%E7%AE%B1%E3%80%81%E7%94%A8%E6%88%B7%E5%90%8D%E8%BF%99%E7%B1%BB%E3%80%8C%E4%BA%BA%E4%B8%8D%E5%8C%BA%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%E3%80%8D%E7%9A%84%E5%AD%97%E6%AE%B5%E7%94%A8%20ci%EF%BC%8C%E9%AA%8C%E8%AF%81%E7%A0%81%E3%80%81%E9%82%80%E8%AF%B7%E7%A0%81%E3%80%81token%20%E8%BF%99%E7%B1%BB%E5%BF%85%E9%A1%BB%E9%80%90%E5%AD%97%E8%8A%82%E7%9B%B8%E5%90%8C%E7%9A%84%E7%94%A8%20bin%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三行数据分别是 Apple、apple、APPLE。默认排序规则和 NOCASE 下各能分出几组？两行打印分别是什么？</div>
+  <pre class="ex-code"><code><span class="kw">import</span> <span class="kw">sqlite3</span>
+
+conn = <span class="kw">sqlite3</span>.connect(<span class="str">&quot;:memory:&quot;</span>)
+cur = conn.<span class="kw">cursor</span>()
+cur.<span class="kw">execute</span>(<span class="str">&quot;CREATE TABLE t (name TEXT)&quot;</span>)
+cur.executemany(<span class="str">&quot;INSERT INTO t VALUES (?)&quot;</span>, [(<span class="str">&quot;Apple&quot;</span>,), (<span class="str">&quot;apple&quot;</span>,), (<span class="str">&quot;APPLE&quot;</span>,)])
+conn.<span class="kw">commit</span>()
+<span class="kw">print</span>(<span class="str">&quot;默认分组 &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT name) FROM t&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 组&quot;</span>)
+<span class="kw">print</span>(<span class="str">&quot;NOCASE 分组 &quot;</span> + <span class="kw">str</span>(cur.<span class="kw">execute</span>(<span class="str">&quot;SELECT COUNT(DISTINCT name COLLATE NOCASE) FROM t&quot;</span>).fetchone()[<span class="num">0</span>]) + <span class="str">&quot; 组&quot;</span>)
+conn.close()</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>COUNT(DISTINCT 列) 用的是列自己的排序规则；COLLATE NOCASE 把这次比较临时换掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%81%A2%E5%A4%8D%E7%9A%84%E6%A0%87%E5%87%86%E9%A1%BA%E5%BA%8F%E6%98%AF%E3%80%8C%E5%85%88%E5%A4%87%E4%BB%BD%E7%8E%B0%E5%BA%93%20%E2%86%92%20%E6%81%A2%E5%A4%8D%E5%88%B0%E4%B8%B4%E6%97%B6%E5%BA%93%E9%AA%8C%E8%AF%81%20%E2%86%92%20%E7%A1%AE%E8%AE%A4%E6%97%A0%E8%AF%AF%E5%86%8D%E5%88%87%E6%8D%A2%20%E2%86%92%20%E9%9C%80%E8%A6%81%E6%97%B6%E7%94%A8%20binlog%20%E8%A1%A5%E5%A2%9E%E9%87%8F%E3%80%8D%E3%80%82%E6%A0%B8%E5%BF%83%E5%BF%83%E6%80%81%E6%98%AF%EF%BC%9A%E6%81%A2%E5%A4%8D%E6%9C%AC%E8%BA%AB%E4%B9%9F%E6%98%AF%E4%B8%80%E6%AC%A1%E7%94%9F%E4%BA%A7%E5%8F%98%E6%9B%B4%EF%BC%8C%E8%A6%81%E6%9C%89%E5%9B%9E%E9%80%80%E7%82%B9%E3%80%81%E8%A6%81%E6%9C%89%E9%AA%8C%E8%AF%81%E3%80%81%E5%B0%BD%E9%87%8F%E5%9C%A8%E4%BD%8E%E5%B3%B0%E5%81%9A%E3%80%82%E5%A4%87%E4%BB%BD%E5%8A%A0%E4%B8%8A%20binlog%EF%BC%8C%E6%89%8D%E8%83%BD%E5%90%8C%E6%97%B6%E5%81%9A%E5%88%B0%E3%80%8C%E5%9B%9E%E5%88%B0%E6%9F%90%E4%B8%AA%E6%97%B6%E5%88%BB%E3%80%8D%E5%92%8C%E3%80%8C%E4%B8%8D%E4%B8%A2%E6%8E%89%E4%B9%8B%E5%90%8E%E7%9A%84%E6%94%B9%E5%8A%A8%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要把昨天 03:00 的备份恢复回来，但今天白天已经产生了新订单。哪套步骤最稳？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%EF%BC%9A%E5%85%88%E4%BF%9D%E4%BD%8F%E7%8E%B0%E5%9C%BA%E3%80%81%E5%86%8D%E9%AA%8C%E8%AF%81%E5%A4%87%E4%BB%BD%E3%80%81%E6%9C%80%E5%90%8E%E8%A1%A5%E9%BD%90%E5%A2%9E%E9%87%8F%EF%BC%8C%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E5%8F%AF%E5%9B%9E%E9%80%80%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E8%BF%98%E8%83%BD%E5%9B%9E%E5%88%B0%E8%B5%B7%E7%82%B9%E3%80%82">
+        <span class="k">A</span>
+        <span>先把现库完整备份一份，再恢复昨天 03:00 的备份到临时库核对，最后从 binlog 把 03:00 之后的改动重放回来</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%B0%B1%E6%8A%8A%E4%BB%8A%E5%A4%A9%E7%9A%84%E8%AE%A2%E5%8D%95%E6%8A%B9%E4%BA%86%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%9B%9E%E9%80%80%E7%82%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>直接 mysql shop &lt; yesterday.sql 覆盖现库，出问题再说</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9ADROP%20DATABASE%20%E4%B8%8D%E5%8F%AF%E9%80%86%EF%BC%8C%E4%B8%87%E4%B8%80%E5%A4%87%E4%BB%BD%E6%96%87%E4%BB%B6%E6%98%AF%E5%9D%8F%E7%9A%84%EF%BC%8C%E5%B0%B1%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%9C%89%E4%BA%86%EF%BC%9B%E5%85%88%E5%A4%87%E4%BB%BD%E7%8E%B0%E5%BA%93%E6%B0%B8%E8%BF%9C%E6%AF%94%E5%85%88%E5%88%A0%E5%BA%93%E4%BE%BF%E5%AE%9C%E3%80%82">
+        <span class="k">C</span>
+        <span>先把现库 DROP DATABASE 删掉，重建空库再导入备份，避免数据冲突</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%EF%BC%9A%E8%A1%A8%E4%B9%8B%E9%97%B4%E6%9C%89%E5%85%B3%E8%81%94%EF%BC%8C%E5%8F%AA%E6%81%A2%E5%A4%8D%E4%B8%80%E9%83%A8%E5%88%86%E5%BE%88%E5%AE%B9%E6%98%93%E5%88%B6%E9%80%A0%E5%AD%A4%E5%84%BF%E6%95%B0%E6%8D%AE%E5%92%8C%E7%BA%A6%E6%9D%9F%E5%86%B2%E7%AA%81%EF%BC%8C%E9%99%A4%E9%9D%9E%E4%BD%A0%E9%9D%9E%E5%B8%B8%E6%B8%85%E6%A5%9A%E4%BE%9D%E8%B5%96%E9%A1%BA%E5%BA%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>只恢复昨天备份里的那几张表，其他表原地不动</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在一台只属于你自己的 MySQL 8 上，走完一条完整的运维链路：建成 utf8mb4 的 shop 库 → 建一个只对 shop 库有 SELECT/INSERT/UPDATE 的最小权限账号并验证它删不了数据 → 灌 1000 行以上数据 → 用 mysqldump --single-transaction 做一致性备份 → 恢复到 shop_restore 并用行数与 CHECKSUM 核对一致。每一步的真实命令都要贴进 lab-notes.md。</h2></div>
+  <p class="prose"><b>准备：</b>一台能跑 Docker 或者已经装了 MySQL 8 的机器（Windows、macOS、Linux 都行）。推荐用一次性容器：docker run --name lab-mysql -e MYSQL_ROOT_PASSWORD='Lab#2024' -p 127.0.0.1:3306:3306 -d mysql:8.0，只绑定 127.0.0.1，外部连不进来。工作目录用 ~/lab-s12，备份写到 /backup（或你机器上任意一个不进版本库的目录）。安全边界：全程只连本机这个容器里的 MySQL，只操作你自己新建的 shop / shop_restore 两个库；不要连任何线上库、不要对他人维护的实例执行 GRANT / DROP USER / DROP DATABASE。练完 docker rm -f lab-mysql 一把删掉最干净。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建库并确认字符集：CREATE DATABASE shop CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; 然后 SHOW CREATE DATABASE shop; 把输出贴进笔记，确认 utf8mb4 和排序规则都对。</li><li>建表：goods（id 主键自增、name、price DECIMAL(10,2)、KEY idx_name(name)）和 orders（id、goods_id、qty、created_at，外键指向 goods.id），两张表都写 ENGINE = InnoDB DEFAULT CHARSET = utf8mb4。建完 SHOW TABLE STATUS 看 Engine 列是不是 InnoDB。</li><li>建最小权限账号：CREATE USER 'app'@'localhost' IDENTIFIED BY 'App#2024read'; 只授 GRANT SELECT, INSERT, UPDATE ON shop.*，然后用 SHOW GRANTS FOR 'app'@'localhost'; 贴出结果——确认里面没有 *.*、没有 DROP、没有 GRANT OPTION。</li><li>验证权限边界：用 app 账号连进去，一次 INSERT 应该成功，一次 DELETE 应该被拒（ERROR 1142 command denied），把这两条命令和两条真实输出都贴进笔记。这是本实验最重要的一步：证明你给自己划的那条线真的存在。</li><li>灌数据 + 备份：用递归 CTE 插入 1200 行商品，然后 mysqldump -u root -p --single-transaction --triggers --routines --default-character-set=utf8mb4 shop &gt; /backup/shop_$(date +%Y%m%d_%H%M).sql，记下文件大小并 head -20 看文件里有没有 CREATE TABLE。</li><li>恢复 + 核对：先 CREATE DATABASE shop_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci; 再 mysql -u root -p shop_restore &lt; 备份文件，然后对比 shop.goods 与 shop_restore.goods 的行数，并对两张表执行 CHECKSUM TABLE，两边的校验和必须相同。</li><li>做一次失败演练：把备份文件往一个没有提前建好的库名里导，记下 ERROR 1049 (Unknown database) 的原文；再解释为什么恢复顺序永远是「先建库、再导入」。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>SHOW CREATE DATABASE shop 的输出里同时出现 utf8mb4 和 utf8mb4_0900_ai_ci（不是 utf8 / utf8_general_ci）</span></li><li><input type="checkbox"><span>SHOW TABLE STATUS FROM shop 里 goods 和 orders 的 Engine 列都是 InnoDB</span></li><li><input type="checkbox"><span>SHOW GRANTS FOR 'app'@'localhost' 的结果只有 SELECT, INSERT, UPDATE ON `shop`.*，看不到 *.*、ALL、DROP、GRANT OPTION 中的任何一项</span></li><li><input type="checkbox"><span>用 app 账号 INSERT 一行成功；用 app 账号 DELETE 返回 ERROR 1142 (42000): DELETE command denied to user 'app'@'localhost' for table 'goods'，两条输出都在笔记里</span></li><li><input type="checkbox"><span>备份文件非空（ls -lh 能看到几十 KB 以上），head 输出里有 DROP TABLE IF EXISTS 和 CREATE TABLE 两种语句</span></li><li><input type="checkbox"><span>shop_restore.goods 的行数与 shop.goods 相等（含你插的测试行），并且 CHECKSUM TABLE 两行结果的校验和一模一样</span></li><li><input type="checkbox"><span>往未建库的库名导备份时能看到 ERROR 1049 (42000): Unknown database，笔记里用一句话解释「恢复要先建库」的原因</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab-s12 /backup &amp;&amp; cd ~/lab-s12
+
+<span class="cmt"># 0. 起一个只监听本机的 MySQL 8(宿主机已装 MySQL 就跳过, 直接 mysql -u root -p 登录)</span>
+docker run <span class="cmt">--name lab-mysql -e MYSQL_ROOT_PASSWORD='Lab#2024' -p 127.0.0.1:3306:3306 -d mysql:8.0</span>
+docker exec -it lab-mysql mysql -uroot -p<span class="str">'Lab#2024'</span>
+
+<span class="cmt"># 1. 建库: 字符集和排序规则在库这一层定死</span>
+<span class="kw">CREATE</span> DATABASE IF NOT EXISTS shop CHARACTER <span class="kw">SET</span> utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+SHOW <span class="kw">CREATE</span> DATABASE shop;
+
+<span class="cmt"># 2. 建表: InnoDB + utf8mb4 + 主键 + 外键</span>
+USE shop;
+<span class="kw">CREATE</span> <span class="kw">TABLE</span> goods (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(<span class="num">120</span>) NOT NULL,
+  price DECIMAL(<span class="num">10</span>, <span class="num">2</span>) NOT NULL,
+  KEY idx_name (name)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+<span class="kw">CREATE</span> <span class="kw">TABLE</span> orders (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  goods_id INT NOT NULL,
+  qty INT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_orders_goods FOREIGN KEY (goods_id) REFERENCES goods (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+<span class="cmt"># 3. 建最小权限账号: 只给 shop 库的读和改, 不给 DROP, 不给 *.*, 不给 GRANT OPTION</span>
+<span class="kw">CREATE</span> USER <span class="str">'app'</span>@<span class="str">'localhost'</span> IDENTIFIED BY <span class="str">'App#2024read'</span>;
+GRANT <span class="kw">SELECT</span>, <span class="kw">INSERT</span>, <span class="kw">UPDATE</span> <span class="kw">ON</span> shop.* TO <span class="str">'app'</span>@<span class="str">'localhost'</span>;
+SHOW GRANTS FOR <span class="str">'app'</span>@<span class="str">'localhost'</span>;
+
+<span class="cmt"># 4. 用 app 账号验证边界: 第一条应成功, 第二条应报 ERROR 1142</span>
+mysql -u app -p<span class="str">'App#2024read'</span> shop -e <span class="str">&quot;INSERT INTO goods (name, price) VALUES ('测试键盘', 99.00);&quot;</span>
+mysql -u app -p<span class="str">'App#2024read'</span> shop -e <span class="str">&quot;DELETE FROM goods WHERE id = 1;&quot;</span>
+
+<span class="cmt"># 5. 灌 1200 行数据(MySQL 8 支持递归 CTE)</span>
+mysql -u root -p shop -e <span class="str">&quot;
+INSERT INTO goods (name, price)
+WITH RECURSIVE seq AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM seq WHERE n &lt; 1200)
+SELECT CONCAT('商品', n), ROUND(10 + n * 0.5, 2) FROM seq;
+&quot;</span>
+
+<span class="cmt"># 6. 一致性备份: InnoDB, 备份期间不停写。注意 -p 后面不要跟密码</span>
+mysqldump -u root -p <span class="cmt">--single-transaction --triggers --routines \</span>
+  <span class="cmt">--default-character-set=utf8mb4 shop &gt; /backup/shop_$(date +%Y%m%d_%H%M).sql</span>
+ls -lh /backup/
+head -<span class="num">20</span> /backup/shop_*.sql
+
+<span class="cmt"># 7. 恢复到新库: 先建库, 再导入</span>
+mysql -u root -p -e <span class="str">&quot;CREATE DATABASE IF NOT EXISTS shop_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;&quot;</span>
+mysql -u root -p shop_restore &lt; /backup/shop_20240101_0300.sql
+
+<span class="cmt"># 8. 核对: 行数 + 校验和, 两边必须一致</span>
+mysql -u root -p -e <span class="str">&quot;SELECT COUNT(*) FROM shop.goods; SELECT COUNT(*) FROM shop_restore.goods;&quot;</span>
+mysql -u root -p -e <span class="str">&quot;CHECKSUM TABLE shop.goods, shop_restore.goods;&quot;</span>
+
+<span class="cmt"># 9. 失败演练: 往一个不存在的库名导入, 记下 ERROR 1049</span>
+mysql -u root -p no_such_db &lt; /backup/shop_20240101_0300.sql
+
+<span class="cmt"># 10. 收尾: 一次性容器直接删掉</span>
+docker rm -f lab-mysql</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>几个容易卡住的地方。第一，docker exec 进去以后如果没有提示符，先确认容器已经启动：docker ps 看 STATUS 是 Up，再 docker logs lab-mysql 看最后一行是不是 ready for connections。第二，mysqldump 的 -p 后面不要跟密码也不要多打空格——写 -p --single-transaction 是对的，写 -pPassw0rd 会把密码留在 shell 历史里，写 -p 空格密码会把密码当成库名，报 Unknown database 'xxx'。第三，恢复报 ERROR 1049 就是目标库不存在，先 CREATE DATABASE，注意连字符集也要一起写对，否则恢复出来的表还是 utf8mb3。第四，CHECKSUM TABLE 不一致时先比行数：行数不同多半是备份文件取到的不是你以为的那个时间点（找找 /backup 目录里是不是有多个时间戳，导入的是最旧那个）。第五，app 账号从 localhost 连的时候如果报 Access denied，检查你是不是用容器内的 mysql 客户端连的——容器里连 localhost 走的是 socket，而 'app'@'localhost' 正好匹配；如果你从宿主机连 127.0.0.1，可能落到别的 host 规则上，用 SELECT user, host FROM mysql.user WHERE user = 'app'; 看清楚到底命中了哪一行。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>把 SQLite 版小商城搬上 MySQL：建库、授权、备份恢复一条龙</h2></div>
+  <p class="brief">你手上有一个用 SQLite 写的小商城，现在要搬上一台真正的 MySQL 8 服务器，并且交给运维同学接手。任务不是「能连上就行」，而是交付一份可以重复执行的 deploy.sh：跑一遍就把 utf8mb4 的库、InnoDB 的表、最小权限的应用账号、1200 行测试数据、一致性备份和一次恢复核对全部做出来；跑第二遍也不会因为「库/表/用户已存在」而中断。做完你会同时握住三样东西：字符集不出乱码、权限不出越权、数据丢了能救回来。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>deploy.sh 用 set -euo pipefail 开头，任何一步失败立刻停下，不要用「一路往下跑」的脚本</li><li>建库语句必须带 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci，并用 CREATE DATABASE IF NOT EXISTS 保证可重复执行</li><li>goods 与 orders 两张表都是 ENGINE = InnoDB DEFAULT CHARSET = utf8mb4，orders 带指向 goods.id 的外键</li><li>建应用账号 'app'@'localhost'，只授 SELECT, INSERT, UPDATE ON shop.*，脚本最后打印 SHOW GRANTS 供人核对</li><li>灌入至少 1000 行商品数据（递归 CTE，不用在 shell 里 for 循环拼 SQL）</li><li>备份必须用 mysqldump --single-transaction --default-character-set=utf8mb4，文件名带时间戳，不能覆盖上一次</li><li>恢复前先 CREATE DATABASE IF NOT EXISTS shop_restore，导入后对比两库行数并对两张表跑 CHECKSUM TABLE，不一致就让脚本以非 0 退出</li><li>密码一律交互输入或用权限 600 的 --defaults-extra-file，不允许把明文密码写进脚本或命令行参数</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先手工跑通一遍：起容器、建库建表、建账号、灌数据、备份、恢复、核对，每一步都把命令贴进 lab-notes.md。手工都不通的时候不要急着写脚本，脚本只会把困惑放大。</li><li>写 deploy.sh 的骨架：set -euo pipefail、变量区（DB、RESTORE、BACKUP_DIR、STAMP），然后每完成一小段就 bash -n deploy.sh 检查语法再跑一次。</li><li>把「可重复执行」贯彻到底：所有建库建表建用户都用 IF NOT EXISTS，灌数据那一步先用 SELECT COUNT(*) 判断，已经有数据就跳过，避免第二次跑变成 2400 行。</li><li>把验证做成脚本的一部分：备份后用 test -s 检查文件非空，恢复后比行数、跑 CHECKSUM TABLE、用 exit 1 报告不一致。记住「脚本说成功」和「数据真的对得上」是两件事。</li><li>最后做一次破坏性演练：手动删掉 goods 里几行（用 root，别用 app），再跑一次恢复核对，确认脚本能发现行数不一致并以非 0 退出。这一步比读十篇教程都值。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code><span class="cmt">#!/usr/bin/env bash</span>
+<span class="kw">set</span> -euo pipefail
+
+<span class="cmt"># 应用账号的密码不入库、不进 shell 历史：要么交互输入，要么用权限 600 的配置文件</span>
+MYSQL=<span class="str">&quot;mysql -u root -p&quot;</span>
+DB=shop
+RESTORE=shop_restore
+BACKUP_DIR=/backup
+STAMP=$(date +%Y%m%d_%H%M)
+DUMP=<span class="str">&quot;$BACKUP_DIR/shop_$STAMP.sql&quot;</span>
+
+mkdir -p <span class="str">&quot;$BACKUP_DIR&quot;</span>
+
+<span class="cmt"># 1. 建库（utf8mb4 + utf8mb4_0900_ai_ci），可重复执行</span>
+
+
+<span class="cmt"># 2. 建表 goods / orders（InnoDB，orders 带指向 goods.id 的外键）</span>
+
+
+<span class="cmt"># 3. 建最小权限账号 'app'@'localhost'：只给 shop.* 的 SELECT/INSERT/UPDATE</span>
+
+
+<span class="cmt"># 4. 灌 1200 行测试数据（递归 CTE），已经有数据就跳过</span>
+
+
+<span class="cmt"># 5. 一致性备份到 $DUMP，并检查文件非空</span>
+
+
+<span class="cmt"># 6. 恢复到 $RESTORE，比对行数 + CHECKSUM TABLE，不一致就 exit 1</span>
+
+
+echo <span class="str">&quot;部署完成：$DB -&gt; $RESTORE 核对通过&quot;</span></code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code><span class="cmt">#!/usr/bin/env bash</span>
+<span class="kw">set</span> -euo pipefail
+
+MYSQL=<span class="str">&quot;mysql -u root -p&quot;</span>
+DB=shop
+RESTORE=shop_restore
+BACKUP_DIR=/backup
+STAMP=$(date +%Y%m%d_%H%M)
+DUMP=<span class="str">&quot;$BACKUP_DIR/shop_$STAMP.sql&quot;</span>
+
+mkdir -p <span class="str">&quot;$BACKUP_DIR&quot;</span>
+
+<span class="cmt"># 1. 建库：字符集和排序规则在库这一层就定死</span>
+$MYSQL -e <span class="str">&quot;CREATE DATABASE IF NOT EXISTS $DB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;&quot;</span>
+
+<span class="cmt"># 2. 建表：InnoDB + utf8mb4 + 外键</span>
+$MYSQL <span class="str">&quot;$DB&quot;</span> &lt;&lt;<span class="str">'SQL'</span>
+<span class="kw">CREATE</span> <span class="kw">TABLE</span> IF NOT EXISTS goods (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(<span class="num">120</span>) NOT NULL,
+  price DECIMAL(<span class="num">10</span>, <span class="num">2</span>) NOT NULL,
+  KEY idx_name (name)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+<span class="kw">CREATE</span> <span class="kw">TABLE</span> IF NOT EXISTS orders (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  goods_id INT NOT NULL,
+  qty INT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_orders_goods FOREIGN KEY (goods_id) REFERENCES goods (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+SQL
+
+<span class="cmt"># 3. 最小权限账号：只给 shop 库的读和改</span>
+$MYSQL -e <span class="str">&quot;CREATE USER IF NOT EXISTS 'app'@'localhost' IDENTIFIED BY 'App#2024read';&quot;</span>
+$MYSQL -e <span class="str">&quot;GRANT SELECT, INSERT, UPDATE ON $DB.* TO 'app'@'localhost';&quot;</span>
+$MYSQL -e <span class="str">&quot;SHOW GRANTS FOR 'app'@'localhost';&quot;</span>
+
+<span class="cmt"># 4. 灌数据：已经有数据就跳过，保证脚本可重复执行</span>
+ROWS=$($MYSQL -N -B -e <span class="str">&quot;SELECT COUNT(*) FROM $DB.goods;&quot;</span>)
+<span class="kw">if</span> [ <span class="str">&quot;$ROWS&quot;</span> -lt <span class="num">1000</span> ]; then
+  $MYSQL <span class="str">&quot;$DB&quot;</span> &lt;&lt;<span class="str">'SQL'</span>
+<span class="kw">INSERT</span> <span class="kw">INTO</span> goods (name, price)
+WITH RECURSIVE seq <span class="kw">AS</span> (<span class="kw">SELECT</span> <span class="num">1</span> <span class="kw">AS</span> n UNION ALL <span class="kw">SELECT</span> n + <span class="num">1</span> <span class="kw">FROM</span> seq <span class="kw">WHERE</span> n &lt; <span class="num">1200</span>)
+<span class="kw">SELECT</span> CONCAT(<span class="str">'商品'</span>, n), ROUND(<span class="num">10</span> + n * <span class="num">0.5</span>, <span class="num">2</span>) <span class="kw">FROM</span> seq;
+SQL
+fi
+
+<span class="cmt"># 5. 一致性备份：InnoDB 用 --single-transaction，业务照常写入</span>
+mysqldump -u root -p <span class="cmt">--single-transaction --triggers --routines \</span>
+  <span class="cmt">--default-character-set=utf8mb4 &quot;$DB&quot; &gt; &quot;$DUMP&quot;</span>
+test -s <span class="str">&quot;$DUMP&quot;</span> || { echo <span class="str">&quot;备份文件是空的&quot;</span>; exit <span class="num">1</span>; }
+
+<span class="cmt"># 6. 恢复到新库并核对</span>
+$MYSQL -e <span class="str">&quot;CREATE DATABASE IF NOT EXISTS $RESTORE CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;&quot;</span>
+$MYSQL <span class="str">&quot;$RESTORE&quot;</span> &lt; <span class="str">&quot;$DUMP&quot;</span>
+
+SRC=$($MYSQL -N -B -e <span class="str">&quot;SELECT COUNT(*) FROM $DB.goods;&quot;</span>)
+DST=$($MYSQL -N -B -e <span class="str">&quot;SELECT COUNT(*) FROM $RESTORE.goods;&quot;</span>)
+echo <span class="str">&quot;原库 goods $SRC 行 恢复库 goods $DST 行&quot;</span>
+[ <span class="str">&quot;$SRC&quot;</span> = <span class="str">&quot;$DST&quot;</span> ] || { echo <span class="str">&quot;行数不一致，恢复不可信&quot;</span>; exit <span class="num">1</span>; }
+
+$MYSQL -e <span class="str">&quot;CHECKSUM TABLE $DB.goods, $RESTORE.goods;&quot;</span>
+echo <span class="str">&quot;部署完成：$DB -&gt; $RESTORE 核对通过&quot;</span></code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>deploy.sh 在一台干净的机器上一次跑完并以 0 退出，中间不需要人工干预（密码交互输入除外）</span></li><li><input type="checkbox"><span>SHOW CREATE DATABASE shop 的输出里是 utf8mb4 和 utf8mb4_0900_ai_ci，不是 utf8 / utf8_general_ci</span></li><li><input type="checkbox"><span>SHOW GRANTS FOR 'app'@'localhost' 只有 SELECT, INSERT, UPDATE ON `shop`.*，没有 *.*、ALL、DROP、GRANT OPTION</span></li><li><input type="checkbox"><span>用 app 账号 DELETE 时报 ERROR 1142，INSERT 正常——权限边界真的存在，而不只是写在文档里</span></li><li><input type="checkbox"><span>备份文件非空且带时间戳，head 里能看到 CREATE TABLE；恢复到 shop_restore 后行数与 shop 相同，CHECKSUM TABLE 两行一致</span></li><li><input type="checkbox"><span>脚本第二次运行不因「已存在」中断，goods 行数仍然是 1200 左右而不是翻倍</span></li><li><input type="checkbox"><span>手动删掉 goods 几行后重跑，脚本能发现行数不一致并以非 0 退出（验证你的验收逻辑是真的会失败）</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>加增量恢复：备份时用 --source-data=2 记下 binlog 位点，恢复后用 mysqlbinlog --start-position 把备份之后的改动重放回来，体会「全量 + 增量」怎么配合</li><li>把 --single-transaction 换成 --lock-tables，用 sysbench 或一个 while 循环写数据，量一次备份期间写入被阻塞了多久，亲眼看一次 MyISAM 式备份的代价</li><li>给 app 账号加列级授权：只允许读 goods 的 name 和 price，用 SHOW GRANTS 看列级授权长什么样，再用 SELECT * 试一次，看它怎么被拒</li><li>用 Python + pymysql 写一个只读报表程序，故意在里面写 UPDATE，确认它被权限挡住并打印错误码——把「权限」从命令变成代码里的实际返回值</li><li>把备份脚本接到 cron（或 Windows 任务计划）上每天跑，并加一条「备份超过 26 小时没更新就告警」的检查，体会「备份失效」也是要被监控的</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 34 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/sql/index.html">← SQL目录</a>
+      <a class="btn btn-secondary" href="S11.html">← 第 11 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="S13.html">第 13 课：Python 连接数据库：sqlite3、游标与全参数化 CRUD →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

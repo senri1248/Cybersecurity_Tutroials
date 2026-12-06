@@ -1,0 +1,1173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP 报文与工具 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="把一次网页请求拆成看得懂的几行字：方法、状态码、首部、参数位置，再用 curl 和浏览器开发者工具把它重发一遍。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B01" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 1 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">45</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>HTTP 报文与工具</h1>
+    <p class="tagline">把一次网页请求拆成看得懂的几行字：方法、状态码、首部、参数位置，再用 curl 和浏览器开发者工具把它重发一遍。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">45 道练习</span>
+      <span class="pill green">项目：请求记录单：四条 curl 与一张参数位置表</span>
+      <span class="pill">会在 Linux 终端里敲命令、看懂管道的用法，知道变量和 if 大概是什么。本课只需要 curl（多数发行版自带，没有就装 curl 包），不需要任何第三方靶场即可完成大部分练习。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说出请求与响应各自的四段结构，看懂起始行里的方法、路径、状态码属于哪一类</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用 curl 发出 GET 和 POST，并逐个说明 -i、-v、-s、-o、-w、-X、-H、-d、-G 各自在管哪个位置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把同一个参数分别放进 query、正文、首部，并说清为什么它能放这里、不能放那里</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>报文的骨架：方法、路径、版本、首部</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b01-01-skeleton.sh</span></div>
+    <pre class="code"><code>req_method='GET'
+req_path='/v1/users?page=2&amp;size=10'
+req_host='lab.test:8080'
+printf '%s %s HTTP/1.1\n' &quot;$req_method&quot; &quot;$req_path&quot;
+printf 'Host: %s\n' &quot;$req_host&quot;
+printf 'Accept: application/json\n'
+printf '\n'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>GET /v1/users?page=2&amp;size=10 HTTP/1.1
+Host: lab.test:8080
+Accept: application/json</code></div>
+  </div></div>
+  
+  <p class="prose">浏览器打开一个页面时，实际发生的事很朴素：客户端把一段纯文本送到服务器，这段文本叫请求（request）；服务器再送回一段纯文本，叫响应（response）。HTTP（HyperText Transfer Protocol，超文本传输协议）就是这两段文本的格式约定，规定第一行写什么、之后每行怎么写、空行之后放什么。学 Web 安全，第一步就是把这两段文本读成“字段”，而不是一堆乱码。</p>
+    <p class="prose">请求的第一行叫请求行，由三块组成：方法 路径 版本。方法（method）是一个大写单词，表达你想干什么：GET 是“把这个资源给我”，POST 是“我带了一份数据要交给你”，PUT 是“用我这份整体替换原来的”，DELETE 是“删掉它”，HEAD 是“只要首部、别给我正文”，PATCH 是“只改其中一部分”。路径（path）说明要哪个资源，资源就是服务器上能按名字定位到的东西，比如一张图片、一条用户记录。版本那一栏最常见的写法是 HTTP/1.1。</p>
+    <p class="prose">请求行之后是一串首部（header），每行长成“名字: 值”的键值对，补足这次通信的细节。入门阶段先认这几个：Host 说明你要访问哪个域名，一台服务器上常常同时跑好几个网站，全靠它分流；User-Agent 说明你用什么客户端；Accept 说明你愿意接收什么格式；Content-Type 说明正文是什么格式；Content-Length 说明正文有多少字节；Cookie 带上服务器之前发给你的身份票据；Authorization 带认证凭证；Referer 说明你是从哪个页面跳过来的。</p>
+    <p class="prose">首部结束的标志是一个空行，空行之后才是正文（body，也就是真正要传的数据）。空行不是装饰：接收方一行行读首部，读到空行才停，然后把剩下的字节全部当作正文。少了这个空行，接收方会把正文的第一行也当成首部继续解析，解析结果自然全错。响应是同一套骨架，只是第一行换成状态行“版本 状态码 原因短语”，例如 HTTP/1.1 200 OK。所谓抓包分析，大部分时候只是在这两个骨架里数格子。</p>
+    <p class="prose">最后分清两件事：方法表达意图，状态码汇报结果。方法选错，服务器可以照规矩回你 405（这个方法不允许）；意图写对了但权限不够，回 403。把方法当形容词、把状态码当名词来读，报错信息立刻变得可预测。本课所有动手请求只发往你自己的实验环境、CTF 平台或明确授权的靶场。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>请求 = 请求行 + 首部 + 空行 + 正文；响应 = 状态行 + 首部 + 空行 + 正文</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>请求行三段：方法、路径、版本缺一不可，方法是表达意图的大写单词</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>首部是“名字: 值”的键值对，Host 选站点、Content-Type 说正文格式、Cookie 带身份票据</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>空行是首部与正文的分界线，它本身占一个换行符，不是可有可无的空白</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>方法表达意图、状态码汇报结果，两者要分开读</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="4" data-explain="%E8%AF%B7%E6%B1%82%E8%A1%8C%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%E3%80%81Host%20%E8%A1%8C%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%E3%80%81Accept%20%E8%A1%8C%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%EF%BC%8C%E6%9C%80%E5%90%8E%E9%82%A3%E4%B8%AA%E7%A9%BA%E8%A1%8C%E8%87%AA%E5%B7%B1%E4%B9%9F%E6%98%AF%E4%B8%80%E4%B8%AA%E6%8D%A2%E8%A1%8C%E7%AC%A6%EF%BC%8C%E5%90%88%E8%AE%A1%204%20%E4%B8%AA%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E8%A6%81%E8%AE%B0%E4%BD%8F%E7%9A%84%E7%82%B9%EF%BC%9A%E7%A9%BA%E8%A1%8C%E5%9C%A8%E6%96%87%E6%9C%AC%E9%87%8C%E5%AE%9E%E6%89%93%E5%AE%9E%E5%8D%A0%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%98%AF%E9%A6%96%E9%83%A8%E5%92%8C%E6%AD%A3%E6%96%87%E7%9A%84%E5%88%86%E7%95%8C%E7%BA%BF%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%E5%8F%AA%E6%95%B0%E5%8F%AF%E8%A7%81%E8%A1%8C%E4%BC%9A%E6%95%B0%E6%88%90%203%EF%BC%8C%E9%82%A3%E4%B8%AA%E5%B7%AE%E5%88%AB%E5%B0%B1%E6%98%AF%E7%A9%BA%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段脚本把一条最小请求写到标准输出，再交给 wc -l 数行，屏幕上打印的数字是多少？</div>
+  <pre class="ex-code"><code>printf 'GET /v1/users?page=2 HTTP/1.1\nHost: lab.test:8080\nAccept: application/json\n\n' | wc -l</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>wc -l 数的是换行符个数。注意最后一个 \n 前面还有一个 \n，那是空行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E6%8A%A5%E6%96%87%E6%83%B3%E6%88%90%E4%B8%89%E6%AE%B5%E5%BC%8F%E5%A1%AB%E7%A9%BA%E9%A2%98%EF%BC%9A%E8%B5%B7%E5%A7%8B%E8%A1%8C%E3%80%81%E9%A6%96%E9%83%A8%E8%8B%A5%E5%B9%B2%E8%A1%8C%E3%80%81%E7%A9%BA%E8%A1%8C%E3%80%81%E6%AD%A3%E6%96%87%E3%80%82%E7%A9%BA%E8%A1%8C%E6%98%AF%E5%94%AF%E4%B8%80%E7%9A%84%E5%88%86%E9%9A%94%E6%A0%87%E8%AE%B0%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E5%BF%85%E9%A1%BB%E5%AD%98%E5%9C%A8%EF%BC%8C%E5%93%AA%E6%80%95%E6%AD%A3%E6%96%87%E6%98%AF%E7%A9%BA%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">请求首部和正文之间的那个空行，作用是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82HTTP%20%E6%8A%A5%E6%96%87%E9%9D%A0%E8%BF%99%E4%B8%AA%E7%A9%BA%E8%A1%8C%E5%88%86%E6%AE%B5%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%AE%83%E6%8E%A5%E6%94%B6%E6%96%B9%E4%BC%9A%E4%B8%80%E7%9B%B4%E6%8A%8A%E5%90%8E%E9%9D%A2%E7%9A%84%E5%86%85%E5%AE%B9%E5%BD%93%E9%A6%96%E9%83%A8%E8%A1%8C%E8%A7%A3%E6%9E%90%E3%80%82">
+        <span class="k">A</span>
+        <span>标记首部结束，接收方读到它就停止解析首部、把剩下的字节当正文</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8E%BB%E6%8E%89%E7%A9%BA%E8%A1%8C%EF%BC%8C%E6%AD%A3%E6%96%87%E7%AC%AC%E4%B8%80%E8%A1%8C%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E9%A6%96%E9%83%A8%E5%8E%BB%E7%9C%8B%EF%BC%9B%E4%B8%8D%E7%AC%A6%E5%90%88%E2%80%9C%E5%90%8D%E5%AD%97%3A%20%E5%80%BC%E2%80%9D%E7%9A%84%E6%A0%B7%E5%AD%90%E6%97%B6%E9%80%9A%E5%B8%B8%E7%9B%B4%E6%8E%A5%E5%88%A4%E4%B8%BA%E6%A0%BC%E5%BC%8F%E9%94%99%E8%AF%AF%EF%BC%8C%E5%9B%9E%20400%E3%80%82">
+        <span class="k">B</span>
+        <span>只是排版习惯，去掉之后报文含义完全不变</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%89%E7%A9%BA%E8%A1%8C%E5%8F%AA%E8%AF%B4%E6%98%8E%E2%80%9C%E9%A6%96%E9%83%A8%E5%88%B0%E6%AD%A4%E7%BB%93%E6%9D%9F%E2%80%9D%EF%BC%8C%E6%AD%A3%E6%96%87%E5%8F%AF%E4%BB%A5%E6%98%AF%200%20%E5%AD%97%E8%8A%82%EF%BC%8C%E4%B9%9F%E5%8F%AF%E4%BB%A5%E5%BE%88%E9%95%BF%EF%BC%8C%E4%B8%A4%E7%A7%8D%E9%83%BD%E7%85%A7%E6%A0%B7%E6%9C%89%E8%BF%99%E4%B8%AA%E7%A9%BA%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>表示这次请求没有正文</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%BC%80%E5%85%B3%E8%BF%9E%E6%8E%A5%E8%A6%81%E9%9D%A0%20Connection%3A%20close%20%E8%BF%99%E7%B1%BB%E9%A6%96%E9%83%A8%E9%80%9A%E7%9F%A5%E5%AF%B9%E6%96%B9%EF%BC%8C%E7%A9%BA%E8%A1%8C%E5%8F%AA%E8%B4%9F%E8%B4%A3%E5%88%86%E6%AE%B5%E3%80%82">
+        <span class="k">D</span>
+        <span>表示可以关闭连接了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="method%3DPOST%0Apath%3D%2Fv1%2Fusers%3Fsrc%3Dweb%0Aversion%3DHTTP%2F1.1" data-explain="%E8%AF%B7%E6%B1%82%E8%A1%8C%E6%8C%89%E7%A9%BA%E6%A0%BC%E5%88%87%E6%88%90%E4%B8%89%E5%9D%97%EF%BC%8C%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%E6%96%B9%E6%B3%95%E3%80%81%E8%B7%AF%E5%BE%84%E3%80%81%E7%89%88%E6%9C%AC%E3%80%82%E6%B3%A8%E6%84%8F%E8%B7%AF%E5%BE%84%E9%87%8C%E5%B8%A6%E4%BA%86%20%3Fsrc%3Dweb%EF%BC%8C%E5%AE%83%E5%B1%9E%E4%BA%8E%E8%B7%AF%E5%BE%84%E8%BF%99%E4%B8%80%E5%9D%97%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%A2%AB%E7%A9%BA%E6%A0%BC%E5%88%87%E5%BC%80%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%9F%A5%E8%AF%A2%E4%B8%B2%E9%87%8C%E6%B2%A1%E6%9C%89%E7%A9%BA%E6%A0%BC%E3%80%82%E8%BF%99%E4%B8%AA%E2%80%9C%E7%AC%AC%E4%B8%80%E6%AE%B5%E6%B0%B8%E8%BF%9C%E6%98%AF%E6%96%B9%E6%B3%95%E3%80%81%E6%9C%80%E5%90%8E%E4%B8%80%E6%AE%B5%E6%B0%B8%E8%BF%9C%E6%98%AF%E7%89%88%E6%9C%AC%E2%80%9D%E7%9A%84%E8%A7%84%E5%BE%8B%EF%BC%8C%E4%B9%9F%E6%98%AF%E4%BD%A0%E5%86%99%E6%8A%A5%E6%96%87%E8%A7%A3%E6%9E%90%E8%84%9A%E6%9C%AC%E7%9A%84%E5%9F%BA%E7%A1%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本用 shell 的 ${1} 拆请求行，会打印哪三行？</div>
+  <pre class="ex-code"><code>line='POST /v1/users?src=web HTTP/1.1'
+set -- $line
+printf 'method=%s\npath=%s\nversion=%s\n' &quot;$1&quot; &quot;$2&quot; &quot;$3&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>set -- 把后面每个词依次装进 $1 $2 $3；未被引号包住的变量在展开时会按空格切词。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%225%3F%3F%22%5D" data-explain="5%3F%3F%20%E5%8F%AA%E5%8C%B9%E9%85%8D%E4%BB%A5%205%20%E5%BC%80%E5%A4%B4%E7%9A%84%E4%B8%89%E4%BD%8D%E6%95%B0%EF%BC%8C500%20%E5%92%8C%20502%20%E9%83%BD%E5%91%BD%E4%B8%AD%E3%80%82%E5%86%99%E6%88%90%205*%20%E4%BC%9A%E8%BF%9E%E5%8D%95%E7%8B%AC%E4%B8%80%E4%B8%AA%205%20%E4%B9%9F%E5%8C%B9%E9%85%8D%E4%B8%8A%EF%BC%8C%E8%8C%83%E5%9B%B4%E8%BF%87%E5%AE%BD%EF%BC%9B%E5%86%99%E6%88%90%205%20%E5%B0%B1%E4%BB%80%E4%B9%88%E9%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%E3%80%82%E7%8A%B6%E6%80%81%E7%A0%81%E5%9B%BA%E5%AE%9A%E4%B8%89%E4%BD%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E7%94%A8%20%3F%3F%20%E8%A1%A5%E6%BB%A1%E4%B8%A4%E4%BD%8D%E6%98%AF%E6%9C%80%E5%87%86%E7%A1%AE%E7%9A%84%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 case 的模式，让 5 开头的三位状态码都打印“服务端错”，而 4 开头的不受影响。</div>
+  <pre class="ex-code"><code>for code in 200 500 502 404; do
+  case $code in
+    ____) printf '%s 服务端错\n' &quot;$code&quot; ;;
+    4??) printf '%s 客户端错\n' &quot;$code&quot; ;;
+  esac
+done</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>case 里 ? 表示“正好一个任意字符”，要三位就用两个问号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%94%A8%20IP%20%E7%9B%B4%E8%BF%9E%E4%B8%80%E5%8F%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%97%B6%EF%BC%8CHost%20%E5%BF%85%E9%A1%BB%E6%89%8B%E5%86%99%EF%BC%8C%E5%90%A6%E5%88%99%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8D%E7%9F%A5%E9%81%93%E4%BD%A0%E8%A6%81%E5%93%AA%E4%B8%AA%E7%AB%99%E7%82%B9%EF%BC%8C%E5%8F%AF%E8%83%BD%E7%BB%99%E4%BD%A0%E9%BB%98%E8%AE%A4%E7%AB%99%E7%82%B9%E6%88%96%E8%80%85%E5%9B%9E%20400%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BF%AE%E6%94%B9%20Host%20%E6%98%AF%E5%B8%B8%E8%A7%81%E7%9A%84%E6%B5%8B%E8%AF%95%E6%89%8B%E6%B3%95%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%20IP%E3%80%81%E4%B8%8D%E5%90%8C%20Host%EF%BC%8C%E4%BC%9A%E8%BF%9B%E5%88%B0%E4%B8%8D%E5%90%8C%E7%9A%84%E7%AB%99%E7%82%B9%E9%85%8D%E7%BD%AE%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一台服务器上同时跑着 shop.test 和 api.test 两个站点，请求靠哪个首部被分到正确的站点？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82Host%20%E5%86%99%E6%98%8E%E8%BF%99%E6%AC%A1%E8%A6%81%E8%AE%BF%E9%97%AE%E5%93%AA%E4%B8%AA%E5%9F%9F%E5%90%8D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%89%E5%AE%83%E6%8C%91%E5%87%BA%E5%AF%B9%E5%BA%94%E7%9A%84%E8%99%9A%E6%8B%9F%E4%B8%BB%E6%9C%BA%E9%85%8D%E7%BD%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>Host</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82User-Agent%20%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%87%AA%E6%88%91%E4%BB%8B%E7%BB%8D%EF%BC%88%E6%B5%8F%E8%A7%88%E5%99%A8%E5%90%8D%E5%AD%97%E3%80%81%E7%89%88%E6%9C%AC%E3%80%81%E7%B3%BB%E7%BB%9F%EF%BC%89%EF%BC%8C%E8%B7%9F%E8%AE%BF%E9%97%AE%E5%93%AA%E4%B8%AA%E7%AB%99%E7%82%B9%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">B</span>
+        <span>User-Agent</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Referer%20%E8%AF%B4%E6%98%8E%E4%BD%A0%E4%BB%8E%E5%93%AA%E4%B8%AA%E9%A1%B5%E9%9D%A2%E8%B7%B3%E8%BF%87%E6%9D%A5%EF%BC%8C%E7%94%A8%E6%9D%A5%E5%81%9A%E6%9D%A5%E6%BA%90%E7%BB%9F%E8%AE%A1%E6%88%96%E9%98%B2%E7%9B%97%E9%93%BE%EF%BC%8C%E4%B8%8D%E8%B4%9F%E8%B4%A3%E6%8C%91%E7%AB%99%E7%82%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>Referer</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Content-Type%20%E6%8F%8F%E8%BF%B0%E6%AD%A3%E6%96%87%E7%9A%84%E6%95%B0%E6%8D%AE%E6%A0%BC%E5%BC%8F%EF%BC%8C%E6%AF%94%E5%A6%82%20JSON%20%E8%BF%98%E6%98%AF%E8%A1%A8%E5%8D%95%EF%BC%8C%E8%B7%9F%E7%AB%99%E7%82%B9%E9%80%89%E6%8B%A9%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>Content-Type</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E8%AF%B7%E6%B1%82%E8%A1%8C%E5%BF%85%E9%A1%BB%E4%B8%89%E6%AE%B5%EF%BC%9A%E6%96%B9%E6%B3%95%E3%80%81%E8%B7%AF%E5%BE%84%E3%80%81%E7%89%88%E6%9C%AC%E3%80%82%E5%B0%91%E4%BA%86%20HTTP%2F1.1%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%A6%81%E4%B9%88%E5%9B%9E%20400%EF%BC%8C%E8%A6%81%E4%B9%88%E6%8C%89%E5%BE%88%E5%8F%A4%E8%80%81%E7%9A%84%20HTTP%2F0.9%20%E5%8E%BB%E7%8C%9C%EF%BC%88%E9%82%A3%E7%A7%8D%E5%8D%8F%E8%AE%AE%E4%B8%8B%E5%8F%AA%E6%9C%89%20GET%20%E8%B7%AF%E5%BE%84%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%E9%A6%96%E9%83%A8%EF%BC%89%EF%BC%8C%E8%A1%8C%E4%B8%BA%E5%AE%8C%E5%85%A8%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%9C%9F%E3%80%82%E6%89%8B%E5%86%99%E6%8A%A5%E6%96%87%E6%97%B6%E7%AC%AC%E4%B8%80%E8%A1%8C%E5%86%99%E5%85%A8%E4%B8%89%E6%AE%B5%EF%BC%8C%E6%98%AF%E6%8E%92%E6%9F%A5%E2%80%9C%E8%8E%AB%E5%90%8D%E5%85%B6%E5%A6%99%20400%E2%80%9D%E7%9A%84%E7%AC%AC%E4%B8%80%E4%BB%B6%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想拼出一条合法的请求行，跑出来却被服务端当成格式错误。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>printf 'GET /v1/users\nHost: lab.test:8080\n\n'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf 'GET /v1/users HTTP/1.1\nHost: lab.test:8080\n\n'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="3" data-explain="%E4%B8%89%E6%9D%A1%E9%A6%96%E9%83%A8%E8%A1%8C%E5%90%84%E5%90%AB%E4%B8%80%E4%B8%AA%E5%86%92%E5%8F%B7%EF%BC%8C%E7%A9%BA%E8%A1%8C%E4%B8%8D%E5%90%AB%E5%86%92%E5%8F%B7%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%203%E3%80%82%E8%BF%99%E4%B9%9F%E8%AF%B4%E6%98%8E%E9%A6%96%E9%83%A8%E7%9A%84%E5%88%A4%E5%AE%9A%E6%A0%87%E5%87%86%E6%98%AF%E2%80%9C%E8%A1%8C%E5%86%85%E5%86%92%E5%8F%B7%E4%B9%8B%E5%89%8D%E6%98%AF%E5%90%8D%E5%AD%97%E3%80%81%E4%B9%8B%E5%90%8E%E6%98%AF%E5%80%BC%E2%80%9D%EF%BC%8C%E5%86%92%E5%8F%B7%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%AA%E7%A9%BA%E6%A0%BC%E6%98%AF%E4%B9%A0%E6%83%AF%E5%86%99%E6%B3%95%E8%80%8C%E4%B8%8D%E6%98%AF%E5%BF%85%E9%A1%BB%EF%BC%8C%E4%BD%86%E5%B0%91%E4%BA%86%E7%A9%BA%E6%A0%BC%E6%9C%89%E4%BA%9B%E8%A7%A3%E6%9E%90%E5%99%A8%E4%BC%9A%E6%8A%8A%E7%A9%BA%E6%A0%BC%E5%90%83%E8%BF%9B%E5%80%BC%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本数出三条首部行，打印的数字是多少？</div>
+  <pre class="ex-code"><code>printf 'Host: lab.test\nAccept: */*\nX-Request-Id: req-001\n\n' | grep -c ':'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是匹配到的行数，不是冒号个数；每行首部都有且只有一个“名字: 值”的冒号。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>状态码：先看大类，再认常客</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b01-02-status.sh</span></div>
+    <pre class="code"><code>for code in 200 204 301 304 400 401 403 404 500 503; do
+  case $code in
+    2??) k='成功' ;;
+    3??) k='重定向' ;;
+    4??) k='客户端错' ;;
+    5??) k='服务端错' ;;
+    *)   k='未知' ;;
+  esac
+  printf '%s %s\n' &quot;$code&quot; &quot;$k&quot;
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>200 成功
+204 成功
+301 重定向
+304 重定向
+400 客户端错
+401 客户端错
+403 客户端错
+404 客户端错
+500 服务端错
+503 服务端错</code></div>
+  </div></div>
+  
+  <p class="prose">状态码是三位数字，第一位决定大类，这是唯一值得先背下来的规则：1 开头是信息类（少见），2 开头表示成功，3 开头表示要你换个地址再取，4 开头表示客户端这边请求写错了，5 开头表示服务器自己处理时出故障。先分清 4 和 5，你就知道该改自己的请求还是去催服务端。</p>
+    <p class="prose">常客清单：200 成功；201 已创建（新建资源成功）；204 成功但没有正文；301 永久搬家；302 临时搬家；304 内容没变、可以用缓存；400 请求格式不对；401 还没有认证；403 认证过了但没权限；404 找不到；405 这个方法不允许（响应里常带 Allow 首部告诉你允许哪些）；429 请求太频繁被限流；500 服务器内部错；502 上游返回了坏结果；503 服务暂时不可用。</p>
+    <p class="prose">最容易混的一对是 401 和 403：401 说的是“我不知道你是谁，请先给凭证”，403 说的是“我知道你是谁了，但你没这个权限”。排错时先分清这两句话，能省掉大量瞎试。另一对是 404 和 405：地址存在但方法用错是 405，地址根本不存在才是 404；很多人把 405 误读成“接口没了”，于是跑去改地址，白忙一场。</p>
+    <p class="prose">读状态码要连响应首部一起读。Content-Type 告诉你正文是什么格式，Content-Length 告诉你有多少字节，Server 有时会泄露服务端软件和版本（信息泄露的一类），Set-Cookie 说明服务器给你发了新票据。安全测试里，“响应里多出来的首部”往往比状态码更有情报价值：调试用的 X-Debug、带内网地址的 Location、暴露框架版本的 Server 都是线索。</p>
+    <p class="prose">但状态码不能当成安全结论。有些系统出错也返回 200，把错误塞进正文；有些把“没登录”做成 302 跳转到登录页。判断某次请求到底成不成功，要看状态码、首部、正文三样合起来，再对照你预期服务端做什么。做完这些判断，练习的边界照旧：只用你自己的实验环境、CTF 平台或明确授权的靶场。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>看第一位判断大类：2 成功、3 重定向、4 客户端错、5 服务端错</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>401 是没认证，403 是认证了没权限，404 是资源不存在，405 是方法不允许</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>304 表示内容没变、可以用缓存，不是错误</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>响应首部里 Content-Type 说格式、Content-Length 说字节数、Server 常泄露版本信息</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>有些系统出错也回 200，所以状态码要配合首部和正文一起判断</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="choice" data-explain="304%20%E6%98%AF%E7%BC%93%E5%AD%98%E5%8D%8F%E5%95%86%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%9A%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%B8%A6%E4%B8%8A%20If-None-Match%20%E6%88%96%20If-Modified-Since%20%E8%AF%B4%E2%80%9C%E6%88%91%E6%89%8B%E4%B8%8A%E6%9C%89%E8%BF%99%E4%BB%BD%EF%BC%8C%E4%BD%A0%E7%9C%8B%E7%9D%80%E5%8A%9E%E2%80%9D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%91%E7%8E%B0%E6%B2%A1%E5%8F%98%E5%8C%96%E5%B0%B1%E5%9B%9E%20304%E3%80%82%E7%9C%8B%E5%88%B0%20304%20%E4%B8%8D%E8%A6%81%E5%BD%93%E6%95%85%E9%9A%9C%EF%BC%8C%E5%AE%83%E6%AD%A3%E6%98%AF%E7%BC%93%E5%AD%98%E7%94%9F%E6%95%88%E7%9A%84%E8%AF%81%E6%8D%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">浏览器第二次请求同一张图片，服务器回了 304，这说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82304%20%E6%98%AF%E2%80%9C%E4%BD%A0%E6%89%8B%E4%B8%8A%E9%82%A3%E4%BB%BD%E8%BF%98%E6%96%B0%E9%B2%9C%E2%80%9D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%8F%AA%E5%9B%9E%E9%A6%96%E9%83%A8%E3%80%81%E4%B8%8D%E9%87%8D%E5%8F%91%E6%AD%A3%E6%96%87%EF%BC%8C%E7%9C%81%E6%B5%81%E9%87%8F%E4%B9%9F%E7%9C%81%E6%97%B6%E9%97%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>资源没有变化，可以继续用本地缓存里的那一份</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%88%A0%E6%8E%89%E7%9A%84%E8%B5%84%E6%BA%90%E4%B8%80%E8%88%AC%E5%9B%9E%20404%20%E6%88%96%20410%EF%BC%9B304%20%E6%98%8E%E7%A1%AE%E6%98%AF%E5%9C%A8%E8%AF%B4%E2%80%9C%E5%86%85%E5%AE%B9%E6%B2%A1%E5%8F%98%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>资源已经被删除了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%87%BA%E9%94%99%E6%98%AF%205%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%AF%94%E5%A6%82%20500%EF%BC%9B304%20%E5%B1%9E%E4%BA%8E%203%20%E5%BC%80%E5%A4%B4%E7%9A%84%E9%87%8D%E5%AE%9A%E5%90%91%E5%A4%A7%E7%B1%BB%EF%BC%8C%E6%98%AF%E6%AD%A3%E5%B8%B8%E5%8D%8F%E4%BD%9C%E7%BB%93%E6%9E%9C%E3%80%82">
+        <span class="k">C</span>
+        <span>服务器内部出错，没取到内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%A6%81%E6%B1%82%E9%87%8D%E6%96%B0%E8%AE%A4%E8%AF%81%E6%98%AF%20401%EF%BC%8C%E5%92%8C%E7%BC%93%E5%AD%98%E5%91%BD%E4%B8%AD%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>需要重新登录一次</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="201%20%E6%88%90%E5%8A%9F%0A302%20%E9%87%8D%E5%AE%9A%E5%90%91%0A403%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%94%99%0A503%20%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%94%99" data-explain="201%20%E6%98%AF%E6%96%B0%E5%BB%BA%E6%88%90%E5%8A%9F%EF%BC%8C302%20%E6%98%AF%E4%B8%B4%E6%97%B6%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%8C403%20%E6%98%AF%E5%B7%B2%E8%AE%A4%E8%AF%81%E4%BD%86%E6%B2%A1%E6%9D%83%E9%99%90%EF%BC%8C503%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E6%9A%82%E6%97%B6%E4%B8%8D%E5%8F%AF%E7%94%A8%E3%80%82%E6%8C%89%E7%AC%AC%E4%B8%80%E4%BD%8D%E5%BD%92%E7%B1%BB%E7%9A%84%E6%96%B9%E6%B3%95%E5%9C%A8%E5%86%99%E6%97%A5%E5%BF%97%E7%BB%9F%E8%AE%A1%E6%97%B6%E7%89%B9%E5%88%AB%E5%A5%BD%E7%94%A8%EF%BC%9A%E4%BD%A0%E4%B8%8D%E7%94%A8%E6%9E%9A%E4%B8%BE%E5%87%A0%E5%8D%81%E4%B8%AA%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8C%E5%8F%AA%E9%9C%80%E8%A6%81%E5%9B%9B%E4%B8%AA%E6%A1%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本会打印哪四行？</div>
+  <pre class="ex-code"><code>for code in 201 302 403 503; do
+  case $code in
+    2??) k='成功' ;;
+    3??) k='重定向' ;;
+    4??) k='客户端错' ;;
+    5??) k='服务端错' ;;
+  esac
+  printf '%s %s\n' &quot;$code&quot; &quot;$k&quot;
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只看每个状态码的第一位，再到 case 里找对应的那个分支。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%222%22%5D" data-explain="%E7%8A%B6%E6%80%81%E8%A1%8C%E4%B8%89%E6%AE%B5%EF%BC%9A%E7%89%88%E6%9C%AC%E3%80%81%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%81%E5%8E%9F%E5%9B%A0%E7%9F%AD%E8%AF%AD%EF%BC%8C%E6%89%80%E4%BB%A5%20%242%20%E5%B0%B1%E6%98%AF%20401%E3%80%82%E7%94%A8%20awk%20%E8%80%8C%E4%B8%8D%E6%98%AF%20cut%20%E7%9A%84%E5%8E%9F%E5%9B%A0%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E5%8E%9F%E5%9B%A0%E7%9F%AD%E8%AF%AD%E9%87%8C%E5%8F%AF%E8%83%BD%E6%9C%89%E7%A9%BA%E6%A0%BC%EF%BC%88%E6%AF%94%E5%A6%82%20Not%20Found%20%E5%B0%B1%E4%B8%A4%E4%B8%AA%E8%AF%8D%EF%BC%89%EF%BC%8Cawk%20%E6%8C%89%E7%A9%BA%E7%99%BD%E5%88%87%EF%BC%8C%E5%89%8D%E4%B8%A4%E5%88%97%E4%BB%8D%E7%84%B6%E7%A8%B3%E5%AE%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 awk 的字段号，让它只打印状态行里的三位状态码。</div>
+  <pre class="ex-code"><code>printf 'HTTP/1.1 401 Unauthorized\n' | awk '{print $____}'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 默认按空白切字段，$1 是第一列，$2 是第二列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%20401%20%E5%92%8C%20403%20%E5%BD%93%E6%88%90%E4%B8%A4%E5%8F%A5%E4%B8%8D%E5%90%8C%E7%9A%84%E8%AF%9D%EF%BC%9A401%20%E6%98%AF%E2%80%9C%E8%AF%B7%E5%87%BA%E7%A4%BA%E8%AF%81%E4%BB%B6%E2%80%9D%EF%BC%8C403%20%E6%98%AF%E2%80%9C%E8%AF%81%E4%BB%B6%E7%9C%8B%E8%BF%87%E4%BA%86%EF%BC%8C%E4%BD%A0%E4%B8%8D%E8%AE%B8%E8%BF%9B%E2%80%9D%E3%80%82%E6%B5%8B%E8%AF%95%E6%9D%83%E9%99%90%E9%97%AE%E9%A2%98%E6%97%B6%EF%BC%8C%E8%BF%99%E4%B8%A4%E4%B8%AA%E7%A0%81%E5%87%BA%E7%8E%B0%E7%9A%84%E4%BD%8D%E7%BD%AE%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E7%BB%93%E8%AE%BA%EF%BC%9A%E6%89%80%E6%9C%89%E7%94%A8%E6%88%B7%E9%83%BD%E6%92%9E%20401%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%AE%A4%E8%AF%81%E5%B1%82%E6%B2%A1%E8%BF%87%E5%8E%BB%EF%BC%9B%E5%8F%AA%E6%9C%89%E4%BD%8E%E6%9D%83%E9%99%90%E7%94%A8%E6%88%B7%E6%92%9E%20403%EF%BC%8C%E8%AF%B4%E6%98%8E%E8%B6%8A%E6%9D%83%E8%A2%AB%E6%AD%A3%E7%A1%AE%E6%8B%A6%E4%BD%8F%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录成功之后再去访问管理员页面，服务器返回 403。这个状态码说明什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82403%20%E7%9A%84%E5%90%AB%E4%B9%89%E6%98%AF%E2%80%9C%E6%88%91%E7%9F%A5%E9%81%93%E4%BD%A0%E6%98%AF%E8%B0%81%EF%BC%8C%E4%BD%86%E4%BD%A0%E4%B8%8D%E8%83%BD%E8%BF%9B%E2%80%9D%EF%BC%8C%E5%85%B8%E5%9E%8B%E5%9C%BA%E6%99%AF%E6%98%AF%E6%99%AE%E9%80%9A%E8%B4%A6%E5%8F%B7%E5%8E%BB%E5%BC%80%E7%AE%A1%E7%90%86%E5%91%98%E9%A1%B5%E3%80%82">
+        <span class="k">A</span>
+        <span>身份已经确认，但这个账号没有访问该页面的权限</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%9C%B0%E5%9D%80%E4%B8%8D%E5%AD%98%E5%9C%A8%E6%98%AF%20404%EF%BC%8C%E5%92%8C%E6%9D%83%E9%99%90%E6%97%A0%E5%85%B3%EF%BC%9B%E6%8A%8A%20403%20%E5%BD%93%20404%20%E5%8E%BB%E6%94%B9%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%8F%AA%E4%BC%9A%E8%B6%8A%E6%94%B9%E8%B6%8A%E8%BF%9C%E3%80%82">
+        <span class="k">B</span>
+        <span>请求的地址不存在，可能是打错字了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%87%AA%E5%B7%B1%E5%87%BA%E9%97%AE%E9%A2%98%E6%98%AF%205%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%AF%94%E5%A6%82%20500%EF%BC%8C%E9%82%A3%E8%B7%9F%E4%BD%A0%E7%9A%84%E8%B4%A6%E5%8F%B7%E6%9D%83%E9%99%90%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">C</span>
+        <span>服务器内部处理时崩溃了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E7%99%BB%E5%BD%95%E6%98%AF%20401%EF%BC%8C%E5%AE%83%E9%97%AE%E7%9A%84%E6%98%AF%E2%80%9C%E4%BD%A0%E6%98%AF%E8%B0%81%E2%80%9D%EF%BC%9B403%20%E5%B7%B2%E7%BB%8F%E7%9F%A5%E9%81%93%E4%BD%A0%E6%98%AF%E8%B0%81%E4%BA%86%EF%BC%8C%E9%97%AE%E7%9A%84%E6%98%AF%E2%80%9C%E4%BD%A0%E8%83%BD%E4%B8%8D%E8%83%BD%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>还没登录，需要先提交身份凭证</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="case%20%E7%94%A8%E7%9A%84%E6%98%AF%E9%80%9A%E9%85%8D%E7%AC%A6%EF%BC%88glob%EF%BC%89%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%AD%A3%E5%88%99%E8%A1%A8%E8%BE%BE%E5%BC%8F%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%20x%20%E8%BF%99%E7%A7%8D%E2%80%9C%E4%BB%A3%E8%A1%A8%E4%BB%BB%E6%84%8F%E6%95%B0%E5%AD%97%E2%80%9D%E7%9A%84%E5%8D%A0%E4%BD%8D%E7%AC%A6%E3%80%824xx%20%E8%A6%81%E6%B1%82%E8%A2%AB%E5%8C%B9%E9%85%8D%E7%9A%84%E5%80%BC%E7%9C%9F%E7%9A%84%E9%95%BF%E6%88%90%E2%80%9C4%20%E5%90%8E%E9%9D%A2%E8%B7%9F%E4%B8%A4%E4%B8%AA%E5%AD%97%E6%AF%8D%20x%E2%80%9D%EF%BC%8C%E8%80%8C%20400%20%E6%98%AF%E6%95%B0%E5%AD%97%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%80%E6%9D%A1%E9%83%BD%E5%AF%B9%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E6%8A%A5%E9%94%99%E2%80%94%E2%80%94%E8%BF%99%E6%98%AF%E6%9C%80%E8%B4%B9%E6%97%B6%E9%97%B4%E7%9A%84%E9%82%A3%E7%A7%8D%E9%94%99%E8%AF%AF%EF%BC%9A%E8%84%9A%E6%9C%AC%E5%AE%89%E9%9D%99%E5%9C%B0%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E5%81%9A%E3%80%82%E6%8D%A2%E6%88%90%204%3F%3F%EF%BC%88%E6%AF%8F%E4%B8%AA%20%3F%20%E5%8C%B9%E9%85%8D%E4%B8%80%E4%B8%AA%E4%BB%BB%E6%84%8F%E5%AD%97%E7%AC%A6%EF%BC%89%E5%B0%B1%E5%AF%B9%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本想给 4 开头的状态码打上“客户端错”，运行时却一行都没打印。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>for code in 400 404; do
+  case $code in
+    4xx) printf '%s 客户端错\n' &quot;$code&quot; ;;
+  esac
+done</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>for code in 400 404; do
+  case $code in
+    4??) printf '%s 客户端错\n' &quot;$code&quot; ;;
+  esac
+done</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="27" data-explain="%E9%A6%96%E9%83%A8%E5%90%8D%E5%8C%B9%E9%85%8D%E4%B8%8A%E4%BB%A5%E5%90%8E%E6%89%93%E5%8D%B0%E7%AC%AC%E4%BA%8C%E6%AE%B5%EF%BC%8C%E5%BE%97%E5%88%B0%2027%E3%80%82%E7%94%A8%20'%3A%20'%EF%BC%88%E5%86%92%E5%8F%B7%E5%8A%A0%E7%A9%BA%E6%A0%BC%EF%BC%89%E5%BD%93%E5%88%86%E9%9A%94%E7%AC%A6%E6%AF%94%E5%8F%AA%E7%94%A8%E5%86%92%E5%8F%B7%E6%9B%B4%E7%A8%B3%EF%BC%9A%E5%80%BC%E9%87%8C%E5%B8%B8%E5%B8%A6%E5%86%92%E5%8F%B7%EF%BC%88%E6%AF%94%E5%A6%82%E6%97%B6%E9%97%B4%2012%3A30%3A00%20%E6%88%96%E7%BD%91%E5%9D%80%E9%87%8C%E7%9A%84%20http%3A%2F%2F%EF%BC%89%EF%BC%8C%E5%8F%AA%E6%8C%89%E5%86%92%E5%8F%B7%E5%88%87%E5%B0%B1%E4%BC%9A%E6%8A%8A%E5%80%BC%E5%88%87%E7%A2%8E%E3%80%82%E5%86%99%E9%A6%96%E9%83%A8%E8%A7%A3%E6%9E%90%E8%84%9A%E6%9C%AC%E6%97%B6%EF%BC%8C%E8%BF%99%E4%B8%AA%E7%BB%86%E8%8A%82%E5%BE%88%E5%AE%B9%E6%98%93%E8%B8%A9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本从响应首部里取出正文长度，打印什么？</div>
+  <pre class="ex-code"><code>printf 'Content-Length: 27\nContent-Type: application/json\n' | awk -F': ' '$1==&quot;Content-Length&quot;{print $2}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-F': ' 把每行按“冒号加空格”切成两段，$1 是首部名，$2 是值。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="403%E3%80%81404%E3%80%81405%20%E7%BB%8F%E5%B8%B8%E4%B8%80%E8%B5%B7%E5%87%BA%E7%8E%B0%EF%BC%8C%E5%8C%BA%E5%88%AB%E5%B0%B1%E5%9C%A8%E2%80%9C%E6%98%AF%E4%BB%80%E4%B9%88%E6%8C%A1%E4%BD%8F%E4%BA%86%E4%BD%A0%E2%80%9D%EF%BC%9A403%20%E6%98%AF%E6%9D%83%E9%99%90%EF%BC%8C404%20%E6%98%AF%E8%B5%84%E6%BA%90%E4%B8%8D%E5%AD%98%E5%9C%A8%EF%BC%8C405%20%E6%98%AF%E6%96%B9%E6%B3%95%E4%B8%8D%E5%AF%B9%E3%80%82%E6%8E%92%E6%9F%A5%E6%8E%A5%E5%8F%A3%E6%97%B6%E5%85%88%E7%A1%AE%E8%AE%A4%E6%96%B9%E6%B3%95%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E5%86%8D%E6%80%80%E7%96%91%E5%9C%B0%E5%9D%80%E5%92%8C%E6%9D%83%E9%99%90%EF%BC%8C%E9%A1%BA%E5%BA%8F%E5%8F%8D%E4%BA%86%E4%BC%9A%E7%99%BD%E6%8A%98%E8%85%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 GET 去访问一个只接受 POST 的接口，最可能收到哪个状态码？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82405%20Method%20Not%20Allowed%20%E6%98%8E%E8%AF%B4%E2%80%9C%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E4%B8%8D%E6%94%AF%E6%8C%81%E8%BF%99%E4%B8%AA%E6%96%B9%E6%B3%95%E2%80%9D%EF%BC%8C%E5%93%8D%E5%BA%94%E9%87%8C%E9%80%9A%E5%B8%B8%E8%BF%98%E4%BC%9A%E5%B8%A6%20Allow%3A%20POST%20%E5%91%8A%E8%AF%89%E4%BD%A0%E5%85%81%E8%AE%B8%E5%93%AA%E4%BA%9B%E3%80%82">
+        <span class="k">A</span>
+        <span>405</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82404%20%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E6%B2%A1%E6%9C%89%E8%B5%84%E6%BA%90%E2%80%9D%EF%BC%8C%E8%80%8C%E8%BF%99%E9%87%8C%E5%9C%B0%E5%9D%80%E6%98%AF%E5%AD%98%E5%9C%A8%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%98%AF%E6%96%B9%E6%B3%95%E4%B8%8D%E5%AF%B9%EF%BC%9B%E7%9C%8B%E5%93%8D%E5%BA%94%E9%87%8C%E7%9A%84%20Allow%20%E9%A6%96%E9%83%A8%E5%B0%B1%E8%83%BD%E5%8C%BA%E5%88%86%E3%80%82">
+        <span class="k">B</span>
+        <span>404</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%A6%82%E6%9E%9C%E7%9C%9F%E5%9B%9E%20200%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%A0%A1%E9%AA%8C%E6%96%B9%E6%B3%95%EF%BC%8C%E9%82%A3%E6%89%8D%E6%98%AF%E6%9B%B4%E5%80%BC%E5%BE%97%E6%B3%A8%E6%84%8F%E7%9A%84%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">C</span>
+        <span>200</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82500%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%87%AA%E5%B7%B1%E5%87%BA%E9%94%99%EF%BC%8C%E8%80%8C%E6%96%B9%E6%B3%95%E7%94%A8%E9%94%99%E5%B1%9E%E4%BA%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%AF%B7%E6%B1%82%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8C%89%E8%A7%84%E8%8C%83%E4%BC%9A%E5%9B%9E%204%20%E5%BC%80%E5%A4%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>500</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>curl：把一条请求原样发出去</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b01-03-curl-args.sh</span></div>
+    <pre class="code"><code>set -- -s -X POST -H 'Content-Type: application/json' -d '{&quot;name&quot;:&quot;alice&quot;}' 'http://127.0.0.1:8080/v1/users'
+method=GET; hdr=''; body=''; url=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    -X) method=$2; shift 2 ;;
+    -H) hdr=$2; shift 2 ;;
+    -d) body=$2; shift 2 ;;
+    -*) shift ;;
+    *)  url=$1; shift ;;
+  esac
+done
+printf '方法 %s\n' &quot;$method&quot;
+printf '地址 %s\n' &quot;$url&quot;
+printf '首部 %s\n' &quot;$hdr&quot;
+printf '正文 %s\n' &quot;$body&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>方法 POST
+地址 http://127.0.0.1:8080/v1/users
+首部 Content-Type: application/json
+正文 {&quot;name&quot;:&quot;alice&quot;}</code></div>
+  </div></div>
+  
+  <p class="prose">curl 是一个命令行工具，作用一句话说清：把 HTTP 请求拼出来发出去，再把响应打回屏幕。它没有界面，所以你发的每个字段都看得见、改得动，这正是手工测接口最需要的性质。浏览器替你做了太多事（自动加首部、自动跳转、自动带 Cookie），curl 基本不替你做，于是你能确认“到底是我发的什么让对方这么回”。</p>
+    <p class="prose">最常用的开关先记这一组。地址前什么都不写，默认就是 GET；-i 让响应首部也一起打印（不加就只看得到正文）；-v 打印完整过程，连连接细节和发出去的请求行都显示；-X 指定方法；-H 追加一个首部；-d 把后面的内容作为正文发出去，并且在你没指定方法时自动把方法变成 POST；-G 反过来，把 -d 的内容拼到地址后面当 query；-s 安静模式，关掉进度条之类的噪声；-o 文件名 把正文存进文件；-w '格式串' 在最后按你给的格式打印信息。</p>
+    <p class="prose">有一组组合特别值得背下来：curl -s -o /dev/null -w '%{http_code}' 地址。意思是“安静地发，正文丢进系统的黑洞文件，最后只把状态码打出来”。查一个接口是死是活，这一条就够，屏幕不会刷几百行 JSON。注意 -o /dev/null 是把收到的正文扔掉，不是让服务器不返回正文——服务器照样完整发过来了，只是你没看。</p>
+    <p class="prose">浏览器这边有开发者工具（DevTools，按 F12 或右键“检查”打开）。切到 Network（网络）面板，刷新页面，你会看到每个请求排队出现；点其中一条，Headers 里能看到方法、完整地址、状态码和首部，Payload 或 Request Body 是请求正文，Response 是服务器回来的内容。想知道页面到底偷偷发了什么，看这里最准，比照着页面猜可靠得多。</p>
+    <p class="prose">两边配合用效率最高：在 Network 面板对着某个请求右键，可以把它复制成 curl 命令，粘到终端就能原样重发，再逐个改参数看结果变化；反过来，用 curl 试通了，再把参数搬回代码或浏览器里复现。这一来一回就是手工测接口的日常。要提醒的是：这些动手练习只在你自己的实验环境、CTF 平台或明确授权的靶场里做，不要把别人的线上系统当练习对象。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>curl 只写地址就是 GET，-X 指定方法，-d 发正文并在没写方法时自动改成 POST</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-G 把 -d 的内容拼进 query，-H 追加首部，-i 看首部和状态行，-v 看完整过程</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>-s -o /dev/null -w '%{http_code}' 是“只要状态码”的标准写法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DevTools 的 Network 面板：Headers 看方法地址状态码和首部，Payload 看请求正文，Response 看响应内容</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>右键 Copy as cURL 能把浏览器里的一次真实请求搬到终端重放和改参数</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="PUT%20http%3A%2F%2F127.0.0.1%3A8080%2Fv1%2Fusers%2F7%0AAccept%3A%20application%2Fjson%0Aname%3Dbob" data-explain="%E5%BE%AA%E7%8E%AF%E6%8C%89%E9%A1%BA%E5%BA%8F%E5%90%83%E5%8F%82%E6%95%B0%EF%BC%9A-s%20%E8%A2%AB%20-*)%20%E5%88%86%E6%94%AF%E8%B7%B3%E8%BF%87%EF%BC%9B-X%20%E6%8A%8A%E6%96%B9%E6%B3%95%E6%94%B9%E6%88%90%20PUT%EF%BC%9B-H%20%E5%AD%98%E4%B8%8B%E9%A6%96%E9%83%A8%EF%BC%9B-d%20%E5%AD%98%E4%B8%8B%E6%AD%A3%E6%96%87%EF%BC%9B%E6%9C%80%E5%90%8E%E5%89%A9%E4%B8%8B%E7%9A%84%E8%AF%8D%E5%B0%B1%E6%98%AF%E5%9C%B0%E5%9D%80%E3%80%82%E8%BE%93%E5%87%BA%E9%87%8C%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E6%96%B9%E6%B3%95%E5%92%8C%E5%9C%B0%E5%9D%80%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%E9%A6%96%E9%83%A8%EF%BC%8C%E7%AC%AC%E4%B8%89%E8%A1%8C%E6%98%AF%E6%AD%A3%E6%96%87%E3%80%82%E8%BF%99%E4%B9%9F%E6%AD%A3%E5%A5%BD%E8%AF%B4%E6%98%8E%E4%B8%80%E6%9D%A1%20curl%20%E5%91%BD%E4%BB%A4%E9%87%8C%E6%AF%8F%E4%B8%AA%E5%BC%80%E5%85%B3%E5%90%84%E7%AE%A1%E4%B8%80%E4%B8%AA%E4%BD%8D%E7%BD%AE%EF%BC%8C%E4%B8%8D%E4%BC%9A%E4%BA%92%E7%9B%B8%E4%B8%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本把一条 curl 命令拆成四部分打印，输出是哪四行？</div>
+  <pre class="ex-code"><code>set -- -s -X PUT -H 'Accept: application/json' -d 'name=bob' 'http://127.0.0.1:8080/v1/users/7'
+method=GET; hdr=''; body=''; url=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    -X) method=$2; shift 2 ;;
+    -H) hdr=$2; shift 2 ;;
+    -d) body=$2; shift 2 ;;
+    -*) shift ;;
+    *)  url=$1; shift ;;
+  esac
+done
+printf '%s %s\n%s\n%s\n' &quot;$method&quot; &quot;$url&quot; &quot;$hdr&quot; &quot;$body&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-X、-H、-d 后面各跟一个值，所以要 shift 2 把这个开关和它的值一起跳过；格式串里有三个 %s 加两个换行，共四段被输出。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%89%E4%BB%B6%E5%A5%97%EF%BC%9A-s%20%E9%9D%99%E9%9F%B3%E3%80%81-o%20%2Fdev%2Fnull%20%E4%B8%A2%E6%AD%A3%E6%96%87%E3%80%81-w%20'%25%7Bhttp_code%7D'%20%E5%8F%AA%E6%89%93%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%82%E6%89%B9%E9%87%8F%E6%A3%80%E6%9F%A5%E4%B8%80%E5%A0%86%E5%9C%B0%E5%9D%80%E6%97%B6%EF%BC%8C%E5%AE%83%E6%AF%94%E6%8A%93%E6%AD%A3%E6%96%87%E5%86%8D%E6%AD%A3%E5%88%99%E5%8C%B9%E9%85%8D%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%EF%BC%8C%E4%B9%9F%E4%B8%8D%E5%8F%97%E5%93%8D%E5%BA%94%E6%A0%BC%E5%BC%8F%E5%8F%98%E5%8C%96%E5%BD%B1%E5%93%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想确认接口返回的状态码是不是 200，又不想被几百行正文刷屏。哪条命令最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82-s%20%E5%8E%BB%E6%8E%89%E5%99%AA%E5%A3%B0%EF%BC%8C-o%20%2Fdev%2Fnull%20%E6%8A%8A%E6%AD%A3%E6%96%87%E4%B8%A2%E6%8E%89%EF%BC%8C-w%20%E5%8F%AA%E8%BE%93%E5%87%BA%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E5%B9%B2%E5%B9%B2%E5%87%80%E5%87%80%E5%B0%B1%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%EF%BC%8C%E8%84%9A%E6%9C%AC%E9%87%8C%E4%B9%9F%E5%A5%BD%E5%88%A4%E6%96%AD%E3%80%82">
+        <span class="k">A</span>
+        <span>curl -s -o /dev/null -w '%{http_code}' 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-i%20%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%A6%96%E9%83%A8%E4%B9%9F%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%AD%A3%E6%96%87%E4%B8%80%E6%A0%B7%E5%88%B7%E6%BB%A1%E5%B1%8F%E5%B9%95%EF%BC%8C%E7%8A%B6%E6%80%81%E7%A0%81%E5%A4%B9%E5%9C%A8%E5%A4%A7%E9%87%8F%E8%BE%93%E5%87%BA%E9%87%8C%E8%BF%98%E5%BE%97%E8%82%89%E7%9C%BC%E6%89%BE%E3%80%82">
+        <span class="k">B</span>
+        <span>curl -i 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-v%20%E6%89%93%E5%8D%B0%E7%9A%84%E8%BF%9E%E6%8E%A5%E8%BF%87%E7%A8%8B%E6%AF%94%E6%AD%A3%E6%96%87%E8%BF%98%E9%95%BF%EF%BC%8C%E7%8A%B6%E6%80%81%E7%A0%81%E5%9F%8B%E5%9C%A8%E5%87%A0%E5%8D%81%E8%A1%8C%E8%B0%83%E8%AF%95%E4%BF%A1%E6%81%AF%E4%B8%AD%E9%97%B4%EF%BC%8C%E4%B8%8D%E9%80%82%E5%90%88%E6%89%B9%E9%87%8F%E6%A3%80%E6%9F%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>curl -v 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%AD%A3%E6%96%87%E7%A1%AE%E5%AE%9E%E8%A2%AB%E4%B8%A2%E6%8E%89%E4%BA%86%EF%BC%8C%E4%BD%86%E5%91%BD%E4%BB%A4%E4%B9%9F%E6%B2%A1%E8%A6%81%E6%B1%82%E6%89%93%E5%8D%B0%E4%BB%BB%E4%BD%95%E4%B8%9C%E8%A5%BF%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%B1%8F%E5%B9%95%E5%85%A8%E7%A9%BA%EF%BC%8C%E4%BD%A0%E4%BE%9D%E7%84%B6%E4%B8%8D%E7%9F%A5%E9%81%93%E7%8A%B6%E6%80%81%E7%A0%81%E6%98%AF%E5%A4%9A%E5%B0%91%E3%80%82">
+        <span class="k">D</span>
+        <span>curl -o /dev/null 地址</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="Copy%20as%20cURL%20%E6%98%AF%20DevTools%20%E6%9C%80%E5%AE%9E%E7%94%A8%E7%9A%84%E5%8A%9F%E8%83%BD%E4%B9%8B%E4%B8%80%EF%BC%9A%E5%AE%83%E6%8A%8A%E2%80%9C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AE%9E%E9%99%85%E5%8F%91%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%E5%8F%98%E6%88%90%E4%B8%80%E6%9D%A1%E5%8F%AF%E4%BB%A5%E9%80%90%E5%AD%97%E6%A3%80%E6%9F%A5%E7%9A%84%E5%91%BD%E4%BB%A4%E3%80%82%E6%8A%93%E5%88%B0%E4%B9%8B%E5%90%8E%E5%85%88%E5%8E%9F%E6%A0%B7%E8%B7%91%E4%B8%80%E6%AC%A1%E7%A1%AE%E8%AE%A4%E7%BB%93%E6%9E%9C%E4%B8%80%E8%87%B4%EF%BC%8C%E5%86%8D%E4%B8%80%E4%B8%AA%E4%B8%80%E4%B8%AA%E6%94%B9%E5%8F%82%E6%95%B0%EF%BC%8C%E8%BF%99%E6%A0%B7%E6%AF%8F%E6%AC%A1%E5%8F%98%E5%8C%96%E9%83%BD%E8%83%BD%E5%BD%92%E5%9B%A0%E5%88%B0%E5%85%B7%E4%BD%93%E9%82%A3%E4%B8%AA%E6%94%B9%E5%8A%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">你在 DevTools 的 Network 面板看到一条可疑请求，想拿到终端里原样重发并改参数。最直接的做法是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%A4%8D%E5%88%B6%E5%87%BA%E6%9D%A5%E7%9A%84%E5%91%BD%E4%BB%A4%E5%B8%A6%E7%9D%80%E5%BD%93%E6%97%B6%E7%9A%84%E6%96%B9%E6%B3%95%E3%80%81%E5%9C%B0%E5%9D%80%E3%80%81%E9%A6%96%E9%83%A8%E5%92%8C%20Cookie%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%BF%99%E6%AC%A1%E7%9C%9F%E5%AE%9E%E8%AF%B7%E6%B1%82%E5%AE%8C%E6%95%B4%E6%90%AC%E5%88%B0%E6%9C%AC%E5%9C%B0%EF%BC%8C%E6%94%B9%E5%93%AA%E4%B8%AA%E5%AD%97%E6%AE%B5%E9%83%BD%E6%B8%85%E6%A5%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>对着那条请求右键选 Copy as cURL，粘到终端里再改</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%9C%B0%E5%9D%80%E6%A0%8F%E5%8F%AA%E5%8F%8D%E6%98%A0%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%96%B9%E6%B3%95%E3%80%81%E6%AD%A3%E6%96%87%E3%80%81%E8%87%AA%E5%AE%9A%E4%B9%89%E9%A6%96%E9%83%A8%E5%92%8C%20Cookie%20%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%88%B0%EF%BC%8C%E7%85%A7%E5%AE%83%E9%87%8D%E5%8F%91%E5%BE%80%E5%BE%80%E5%92%8C%E5%8E%9F%E8%AF%B7%E6%B1%82%E5%B7%AE%E5%BE%88%E8%BF%9C%E3%80%82">
+        <span class="k">B</span>
+        <span>照着地址栏的 URL 手写一条 curl</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8F%A6%E5%AD%98%E4%B8%8B%E6%9D%A5%E7%9A%84%E6%98%AF%E6%B8%B2%E6%9F%93%E7%BB%93%E6%9E%9C%E5%92%8C%E9%9D%99%E6%80%81%E8%B5%84%E6%BA%90%EF%BC%8C%E8%AF%B7%E6%B1%82%E6%8A%A5%E6%96%87%E4%B8%8D%E5%9C%A8%E9%87%8C%E9%9D%A2%EF%BC%9B%E5%8F%82%E6%95%B0%E5%B8%B8%E6%9D%A5%E8%87%AA%E8%84%9A%E6%9C%AC%E6%8B%BC%E8%A3%85%EF%BC%8C%E6%90%9C%E4%B8%8D%E5%88%B0%E4%B9%9F%E6%90%9C%E4%B8%8D%E5%85%A8%E3%80%82">
+        <span class="k">C</span>
+        <span>把页面另存为 HTML，再在文件里搜参数</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E7%AD%89%E4%BA%8E%E7%8C%9C%EF%BC%8C%E8%80%8C%E4%B8%94%E9%A1%B5%E9%9D%A2%E8%A1%8C%E4%B8%BA%E5%8F%97%E7%BC%93%E5%AD%98%E3%80%81%E6%97%B6%E5%BA%8F%E5%BD%B1%E5%93%8D%EF%BC%8C%E5%8F%8D%E6%8E%A8%E5%87%BA%E6%9D%A5%E7%9A%84%E5%8F%82%E6%95%B0%E7%BB%8F%E5%B8%B8%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>刷新页面多试几次，凭现象反推参数</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-i%22%2C%22--include%22%5D" data-explain="-i%20%E8%AE%A9%E8%BE%93%E5%87%BA%E9%87%8C%E5%85%88%E5%87%BA%E7%8E%B0%E7%8A%B6%E6%80%81%E8%A1%8C%E5%92%8C%E9%A6%96%E9%83%A8%EF%BC%8C%E5%86%8D%E5%87%BA%E7%8E%B0%E6%AD%A3%E6%96%87%EF%BC%8C%E4%B8%AD%E9%97%B4%E6%98%AF%E9%82%A3%E4%B8%AA%E7%A9%BA%E8%A1%8C%E3%80%82%E7%9C%8B%E5%88%B0%20-i%20%E7%9A%84%E8%BE%93%E5%87%BA%EF%BC%8C%E4%BD%A0%E6%89%8D%E8%83%BD%E7%A1%AE%E8%AE%A4%20Content-Type%E3%80%81Content-Length%20%E5%92%8C%20Set-Cookie%20%E8%BF%99%E4%BA%9B%E9%A6%96%E9%83%A8%E5%88%B0%E5%BA%95%E6%98%AF%E4%BB%80%E4%B9%88%E3%80%82%E6%83%B3%E5%8F%AA%E8%A6%81%E9%A6%96%E9%83%A8%E3%80%81%E4%B8%8D%E8%A6%81%E6%AD%A3%E6%96%87%EF%BC%8C%E7%94%A8%20-I%EF%BC%88%E5%A4%A7%E5%86%99%EF%BC%89%E5%8F%91%20HEAD%20%E8%AF%B7%E6%B1%82%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全开关，让 curl 把响应首部和状态行也打印出来。</div>
+  <pre class="ex-code"><code>curl -s ____ http://127.0.0.1:8080/v1/users</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>短开关一个字母，长开关的名字表示“包含进来”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-G%22%2C%22--get%22%5D" data-explain="-G%20%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%20-d%20%E7%9A%84%E5%86%85%E5%AE%B9%E7%94%A8%20%26%20%E6%8B%BC%E8%B5%B7%E6%9D%A5%E6%8C%82%E5%88%B0%E5%9C%B0%E5%9D%80%E7%9A%84%20%3F%20%E5%90%8E%E9%9D%A2%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%AE%9E%E9%99%85%E8%AF%B7%E6%B1%82%E5%8F%98%E6%88%90%20GET%20%2Fv1%2Fusers%3Fpage%3D2%26size%3D10%E3%80%82%E7%94%A8%E4%B8%A4%E4%B8%AA%20-d%20%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E4%B8%AA%20'page%3D2%26size%3D10'%EF%BC%8C%E5%A5%BD%E5%A4%84%E6%98%AF%E4%B8%8D%E7%94%A8%E5%9C%A8%20shell%20%E9%87%8C%E8%B7%9F%20%26%20%E7%9A%84%E5%BC%95%E5%8F%B7%E9%97%AE%E9%A2%98%E8%BE%83%E5%8A%B2%EF%BC%8Ccurl%20%E4%BC%9A%E8%87%AA%E5%B7%B1%E6%8B%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全开关，把 -d 里的两个参数拼到地址后面当 query 发出去。</div>
+  <pre class="ex-code"><code>curl -s ____ -d 'page=2' -d 'size=10' http://127.0.0.1:8080/v1/users</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个开关的意思是“切换成 GET”，同时把 -d 的内容挪到地址里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%8A%8A%E6%95%B4%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E6%89%80%E4%BB%A5%E2%80%9C%E6%96%B9%E6%B3%95%E2%80%9D%E6%89%93%E5%87%BA%E6%9D%A5%E6%98%AF%E4%B8%80%E9%95%BF%E4%B8%B2%EF%BC%8C%E2%80%9C%E9%95%BF%E5%BA%A6%E2%80%9D%E7%AE%97%E7%9A%84%E6%98%AF%E6%95%B4%E4%B8%B2%E7%9A%84%E5%AD%97%E7%AC%A6%E6%95%B0%E3%80%82%E6%B5%8B%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%88%B0%E5%BA%95%E4%BC%9A%E5%8F%91%E4%BB%80%E4%B9%88%EF%BC%8C%E5%BE%97%E5%85%88%E6%8A%8A%E5%BC%80%E5%85%B3%E5%92%8C%E5%80%BC%E6%8B%86%E5%BC%80%EF%BC%9Aset%20--%20%E6%8C%89%E7%A9%BA%E6%A0%BC%E5%88%87%E8%AF%8D%EF%BC%8C%E5%BE%AA%E7%8E%AF%E9%87%8C%E9%81%87%E5%88%B0%20-X%20%E5%8F%96%E4%B8%8B%E4%B8%80%E4%B8%AA%E8%AF%8D%E5%BD%93%E6%96%B9%E6%B3%95%E3%80%81%E9%81%87%E5%88%B0%20-d%20%E5%8F%96%E4%B8%8B%E4%B8%80%E4%B8%AA%E8%AF%8D%E5%BD%93%E6%AD%A3%E6%96%87%EF%BC%8C%E6%9C%80%E5%90%8E%E5%86%8D%E5%88%86%E5%88%AB%E6%89%93%E5%8D%B0%E3%80%82%E6%8B%86%E5%BC%80%E4%B9%8B%E5%90%8E%E6%89%8D%E8%B0%88%E5%BE%97%E4%B8%8A%E2%80%9C%E6%AF%8F%E4%B8%AA%E5%8F%82%E6%95%B0%E6%94%BE%E5%93%AA%E4%B8%AA%E4%BD%8D%E7%BD%AE%E3%80%81%E5%80%BC%E6%98%AF%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想打印“这次用的是哪个方法、正文有多长”，结果方法那行打成了整条命令、长度也变成了整条命令的字符数。改好它。</div>
+  <pre class="ex-code"><code>cmd='-s -X POST -d name=alice http://127.0.0.1:8080/v1/users'
+printf '方法 %s\n' &quot;$cmd&quot;
+printf '长度 %d\n' &quot;${#cmd}&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cmd='-s -X POST -d name=alice http://127.0.0.1:8080/v1/users'
+set -- $cmd
+method=GET; body=''
+while [ $# -gt 0 ]; do
+  case $1 in
+    -X) method=$2; shift 2 ;;
+    -d) body=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf '方法 %s\n' &quot;$method&quot;
+printf '长度 %d\n' &quot;${#body}&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="GET%20%2Fv1%2Fusers%3Fpage%3D2%26size%3D10%20HTTP%2F1.1%0AHost%3A%20127.0.0.1%3A8080" data-explain="%E8%BF%99%E5%B0%B1%E6%98%AF%20-G%20%E5%B9%B2%E7%9A%84%E4%BA%8B%EF%BC%9A%E6%8A%8A%E5%8F%82%E6%95%B0%E7%94%A8%20%26%20%E6%8B%BC%E5%9C%A8%E8%B7%AF%E5%BE%84%E5%90%8E%E9%9D%A2%EF%BC%8C%E5%BD%A2%E6%88%90%E8%AF%B7%E6%B1%82%E8%A1%8C%E9%87%8C%E7%9A%84%E2%80%9C%E8%B7%AF%E5%BE%84%E2%80%9D%E9%82%A3%E4%B8%80%E6%AE%B5%E3%80%82%E6%9C%89%E4%BA%86%E8%BF%99%E4%B8%AA%E5%AF%B9%E7%85%A7%EF%BC%8C%E4%BD%A0%E5%86%8D%E7%9C%8B%20curl%20-v%20%E6%89%93%E5%87%BA%E6%9D%A5%E7%9A%84%20%3E%20%E5%BC%80%E5%A4%B4%E9%82%A3%E5%87%A0%E8%A1%8C%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E6%AF%8F%E4%B8%AA%E5%AD%97%E6%AE%B5%E6%98%AF%E6%80%8E%E4%B9%88%E6%8B%BC%E5%87%BA%E6%9D%A5%E7%9A%84%E3%80%82%E6%B3%A8%E6%84%8F%E6%9C%80%E5%90%8E%E7%9A%84%E7%A9%BA%E8%A1%8C%E6%9D%A5%E8%87%AA%E6%A0%BC%E5%BC%8F%E4%B8%B2%E6%9C%AB%E5%B0%BE%E7%9A%84%20%5Cn%5Cn%EF%BC%8C%E5%AE%83%E7%85%A7%E7%9D%80%E6%8A%A5%E6%96%87%E7%9A%84%E7%9C%9F%E5%AE%9E%E7%BB%93%E6%9E%84%E6%94%B6%E5%B0%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本模拟 -G 的效果，手工拼出请求行，会打印哪两行？</div>
+  <pre class="ex-code"><code>path='/v1/users'
+qs='page=2&amp;size=10'
+printf 'GET %s?%s HTTP/1.1\n' &quot;$path&quot; &quot;$qs&quot;
+printf 'Host: %s\n\n' '127.0.0.1:8080'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个 %s 分别填 path 和 qs，中间那个 ? 是格式串里的普通字符。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>参数放哪：query、正文、首部、路径</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b01-04-url-parts.sh</span></div>
+    <pre class="code"><code>url='http://lab.test:8080/v1/users?page=2&amp;size=10#top'
+rest=${url#*://}
+hostport=${rest%%/*}
+pathq=${rest#*/}
+path=${pathq%%\?*}
+query=${pathq#*\?}
+query=${query%%#*}
+fragment=${pathq#*#}
+printf 'hostport=%s\n' &quot;$hostport&quot;
+printf 'path=%s\n' &quot;$path&quot;
+printf 'query=%s\n' &quot;$query&quot;
+printf 'fragment=%s\n' &quot;$fragment&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>hostport=lab.test:8080
+path=v1/users
+query=page=2&amp;size=10
+fragment=top</code></div>
+  </div></div>
+  
+  <p class="prose">同一个参数可以放的位置不止一处，放错位置服务器就找不到它。先把地址拆开看：http:// 是协议，127.0.0.1 是主机，:8080 是端口（省略时 http 默认 80、https 默认 443），/v1/users 是路径，问号后面 page=2&amp;size=10 是查询串（query，用 &amp; 把多个“键=值”连起来），井号后面的 #top 是片段。片段只给浏览器自己用，用来跳到页面内某个位置，根本不会发到服务器上。</p>
+    <p class="prose">query 的特点是全都写在地址里，于是会落进浏览器历史记录、代理日志、服务器访问日志，以及从 A 页面跳到 B 页面时携带的 Referer 首部。所以它适合放筛选、排序、分页、搜索词这类不怕被看见的东西，不适合放密码和令牌。这条规则不是洁癖：把令牌放 query，等于把它抄在一张会被到处转抄的明信片上。</p>
+    <p class="prose">正文（body）是随请求一起发的那段数据，POST 和 PUT 最常用。它有两种常见格式：表单 name=alice&amp;age=18，和 JSON {&quot;name&quot;:&quot;alice&quot;,&quot;age&quot;:18}。关键规则是：服务器按 Content-Type 首部决定怎么解析正文。你发的是 JSON 却写着 application/x-www-form-urlencoded，服务器就会拿“键=值”的规则去切 JSON，切不出结构，通常直接回 400。正文和 Content-Type 必须配对，这是新手最容易踩的坑。</p>
+    <p class="prose">首部是第三个位置，既不适合塞正文、也不适合放进地址的信息就放这里。最常见的是 Authorization: Bearer &lt;令牌&gt;（Bearer 是一种“谁拿着这串令牌就代表谁”的认证方式），还有 X-Request-Id 这类给日志追踪用的编号。自定义首部习惯用 X- 开头，一眼能看出是业务自己加的。用 curl 写就是 -H 'X-Request-Id: req-001'，注意名字和值之间是冒号加空格。</p>
+    <p class="prose">第四个位置是路径参数，也就是把值嵌进路径里。/v1/users/7 表示“第 7 号用户”，/v1/users?id=7 表达同一件事。前者读起来像在指一个具体资源，后者更像在筛选一批资源。实际项目两种都有，测试时必须照接口文档指定的位置放：位置不对，服务器找不到资源，回的往往是 404 或 400。</p>
+    <p class="prose">顺手记一个 shell 层的陷阱：地址里有 &amp; 就必须加引号。&amp; 在 shell 里是控制符，意思是“把前面的命令放到后台”，不加引号时 curl 只拿到前半截地址，后半截会被当成一条新命令——而它长得像变量赋值，于是 shell 悄悄执行完，屏幕上不报错，请求里却真的少了参数。所有测试同样只对自有实验环境、CTF 或授权靶场进行。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>URL 分五段：协议、主机加端口、路径、问号后的 query、井号后的片段，片段不发给服务器</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>query 会留在历史记录、代理日志和 Referer 里，只放筛选分页这类不怕被看见的值</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>正文有表单与 JSON 两种格式，必须和 Content-Type 配对，否则服务器解析失败回 400</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>首部放认证令牌和追踪编号，自定义首部习惯用 X- 开头，curl 用 -H 写</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>路径参数 /users/7 和查询参数 /users?id=7 是同一件事的两种风格，按文档放</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="host%3D127.0.0.1%3A8080%0Apath%3Dv1%2Fusers%0Aquery%3Dpage%3D2%26size%3D10%23top" data-explain="%E7%AC%AC%E4%B8%80%E5%8F%A5%E5%8E%BB%E6%8E%89%20http%3A%2F%2F%20%E4%B9%8B%E5%90%8E%E5%89%A9%E4%B8%BB%E6%9C%BA%E5%8A%A0%E8%B7%AF%E5%BE%84%EF%BC%9B%24%7Brest%25%25%2F*%7D%20%E7%95%99%E4%B8%8B%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%96%9C%E6%9D%A0%E4%B9%8B%E5%89%8D%E7%9A%84%E9%83%A8%E5%88%86%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%BB%E6%9C%BA%E5%92%8C%E7%AB%AF%E5%8F%A3%E3%80%82%E5%86%8D%E5%8F%96%E8%B7%AF%E5%BE%84%EF%BC%8C%E6%8C%89%E9%97%AE%E5%8F%B7%E5%88%87%E5%87%BA%20query%E2%80%94%E2%80%94%E6%B3%A8%E6%84%8F%E8%BF%99%E4%B8%80%E5%8F%A5%E6%B2%A1%E9%A1%BA%E6%89%8B%E5%88%A0%E6%8E%89%20%23top%EF%BC%8C%E6%89%80%E4%BB%A5%20query%20%E9%87%8C%E5%B8%A6%E7%9D%80%E7%89%87%E6%AE%B5%E3%80%82%E8%BF%99%E6%AD%A3%E8%AF%B4%E6%98%8E%E6%89%8B%E5%86%99%E6%8B%86%E8%A7%A3%E5%AE%B9%E6%98%93%E6%BC%8F%E4%B8%80%E6%AD%A5%EF%BC%9A%E7%9C%9F%E5%AE%9E%E5%8F%91%E9%80%81%E6%97%B6%E7%89%87%E6%AE%B5%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E8%AF%B7%E6%B1%82%E8%A1%8C%E9%87%8C%EF%BC%8C%E6%83%B3%E6%8B%BF%E5%88%B0%E5%B9%B2%E5%87%80%E7%9A%84%E5%80%BC%E8%BF%98%E5%BE%97%E5%86%8D%E5%88%A0%E4%B8%80%E6%AE%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本拆一个带片段和查询串的地址，打印哪三行？</div>
+  <pre class="ex-code"><code>url='http://127.0.0.1:8080/v1/users?page=2&amp;size=10#top'
+rest=${url#*://}
+pathq=${rest#*/}
+printf 'host=%s\n' &quot;${rest%%/*}&quot;
+printf 'path=%s\n' &quot;${pathq%%\?*}&quot;
+printf 'query=%s\n' &quot;${pathq#*\?}&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>#*:// 删掉协议前的部分，%%/* 从右边删到最后一个斜杠前，\? 里的反斜杠让问号只当字面上的问号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E5%8F%A3%E8%AF%80%EF%BC%9A%E8%BF%99%E4%B8%AA%E5%80%BC%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%88%AB%E4%BA%BA%E7%9C%8B%E8%A7%81%E3%80%81%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%AE%B0%E4%B8%8B%E6%9D%A5%E3%80%82%E5%AF%86%E7%A0%81%E5%92%8C%E4%BB%A4%E7%89%8C%E8%B5%B0%E6%AD%A3%E6%96%87%E6%88%96%20Authorization%20%E9%A6%96%E9%83%A8%EF%BC%8C%E7%AD%9B%E9%80%89%E5%88%86%E9%A1%B5%E8%B5%B0%20query%EF%BC%8C%E7%BB%9D%E4%B8%8D%E8%83%BD%E5%8F%8D%E7%9D%80%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录时要把密码交给服务器，放在哪里最合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%AD%A3%E6%96%87%E4%B8%8D%E8%BF%9B%E5%9C%B0%E5%9D%80%E6%A0%8F%EF%BC%8C%E4%B9%9F%E5%B0%B1%E4%B8%8D%E8%BF%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%86%E5%8F%B2%E5%92%8C%20Referer%EF%BC%8C%E9%85%8D%E5%90%88%20https%20%E5%8A%A0%E5%AF%86%E6%98%AF%E5%B8%B8%E8%A7%84%E5%81%9A%E6%B3%95%E3%80%82">
+        <span class="k">A</span>
+        <span>放进正文，用 POST 发送</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%9C%B0%E5%9D%80%E4%BC%9A%E8%BF%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%86%E5%8F%B2%E3%80%81%E4%BB%A3%E7%90%86%E6%97%A5%E5%BF%97%E3%80%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%AE%BF%E9%97%AE%E6%97%A5%E5%BF%97%E5%92%8C%20Referer%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%AF%86%E7%A0%81%E5%86%99%E5%9C%A8%E4%B8%80%E5%BC%A0%E4%BC%9A%E8%A2%AB%E5%88%B0%E5%A4%84%E8%BD%AC%E6%8A%84%E7%9A%84%E6%98%8E%E4%BF%A1%E7%89%87%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>放进 query，地址里一眼能看到，调试方便</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E7%89%87%E6%AE%B5%E5%8F%AA%E7%BB%99%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%B7%B1%E8%B7%B3%E8%BD%AC%E7%94%A8%EF%BC%8C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%8F%91%E7%BB%99%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%94%B6%E4%B8%8D%E5%88%B0%E4%BD%A0%E7%9A%84%E5%AF%86%E7%A0%81%E3%80%82">
+        <span class="k">C</span>
+        <span>放进地址的片段，也就是 # 后面</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82UA%20%E6%98%AF%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%87%AA%E6%88%91%E4%BB%8B%E7%BB%8D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8D%E4%BC%9A%E5%8E%BB%E9%87%8C%E9%9D%A2%E6%89%BE%E5%AF%86%E7%A0%81%EF%BC%8C%E8%80%8C%E5%AE%83%E5%8F%8D%E8%80%8C%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E5%90%84%E7%A7%8D%E6%97%A5%E5%BF%97%E5%92%8C%E7%BB%9F%E8%AE%A1%E6%8A%A5%E8%A1%A8%E9%87%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>塞进 User-Agent 首部</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%9B%9B%E4%B8%AA%E5%BC%80%E5%85%B3%E5%90%84%E7%AE%A1%E4%B8%80%E5%A4%84%EF%BC%9A-X%20%E7%AE%A1%E6%96%B9%E6%B3%95%EF%BC%8C-H%20%E7%AE%A1%E9%A6%96%E9%83%A8%EF%BC%8C-d%20%E7%AE%A1%E6%AD%A3%E6%96%87%EF%BC%8C-o%20%E7%AE%A1%E8%BE%93%E5%87%BA%E5%88%B0%E5%93%AA%E4%B8%AA%E6%9C%AC%E5%9C%B0%E6%96%87%E4%BB%B6%E3%80%82%E6%B7%B7%E7%94%A8%E5%AE%83%E4%BB%AC%EF%BC%8C%E8%AF%B7%E6%B1%82%E5%B0%B1%E4%BC%9A%E7%BC%BA%E4%B8%9C%E8%A5%BF%E6%88%96%E8%80%85%E5%8F%98%E5%BD%A2%EF%BC%9B%E6%8A%8A%E4%BD%8D%E7%BD%AE%E5%92%8C%E5%BC%80%E5%85%B3%E4%B8%80%E4%B8%80%E5%AF%B9%E4%B8%8A%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%A1%8C%E5%B0%B1%E4%B8%8D%E4%BC%9A%E5%86%99%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想在每个请求上带一个给日志用的追踪编号 X-Request-Id: req-001，curl 该怎么写？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82-H%20%E5%B0%B1%E6%98%AF%E8%BF%BD%E5%8A%A0%E9%A6%96%E9%83%A8%E7%9A%84%E5%BC%80%E5%85%B3%EF%BC%8C%E5%90%8E%E9%9D%A2%E4%B8%80%E6%95%B4%E4%B8%B2%E2%80%9C%E5%90%8D%E5%AD%97%3A%20%E5%80%BC%E2%80%9D%E4%BC%9A%E8%A2%AB%E5%8E%9F%E6%A0%B7%E6%94%BE%E8%BF%9B%E8%AF%B7%E6%B1%82%E9%A6%96%E9%83%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>curl -H 'X-Request-Id: req-001' 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-d%20%E7%9A%84%E5%86%85%E5%AE%B9%E8%BF%9B%E7%9A%84%E6%98%AF%E6%AD%A3%E6%96%87%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9C%A8%E9%A6%96%E9%83%A8%E9%87%8C%E6%89%BE%E4%B8%8D%E5%88%B0%E5%AE%83%EF%BC%8C%E5%8F%8D%E8%80%8C%E4%BC%9A%E5%9C%A8%E6%AD%A3%E6%96%87%E9%87%8C%E7%9C%8B%E5%88%B0%E4%B8%80%E4%B8%B2%E6%80%AA%E4%B8%9C%E8%A5%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>curl -d 'X-Request-Id: req-001' 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-X%20%E5%90%8E%E9%9D%A2%E5%8F%AA%E8%83%BD%E8%B7%9F%E6%96%B9%E6%B3%95%E5%90%8D%EF%BC%8C%E5%A1%9E%E4%B8%80%E4%B8%AA%E9%A6%96%E9%83%A8%E8%BF%9B%E5%8E%BB%E4%BC%9A%E5%8F%91%E5%87%BA%E4%B8%8D%E5%90%88%E6%B3%95%E7%9A%84%E8%AF%B7%E6%B1%82%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>curl -X 'X-Request-Id: req-001' 地址</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-o%20%E5%90%8E%E9%9D%A2%E6%98%AF%E6%9C%AC%E5%9C%B0%E6%96%87%E4%BB%B6%E5%90%8D%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E6%8A%8A%E5%93%8D%E5%BA%94%E7%9A%84%E6%AD%A3%E6%96%87%E5%AD%98%E5%88%B0%E9%82%A3%E4%B8%AA%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E8%B7%9F%E9%A6%96%E9%83%A8%E6%B2%A1%E6%9C%89%E5%85%B3%E7%B3%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>curl -o 'X-Request-Id: req-001' 地址</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-d%22%2C%22--data%22%5D" data-explain="-d%20%E5%90%8E%E9%9D%A2%E9%82%A3%E4%B8%B2%E5%B0%B1%E6%98%AF%E6%AD%A3%E6%96%87%EF%BC%8C%E9%BB%98%E8%AE%A4%E6%8C%89%E8%A1%A8%E5%8D%95%E6%A0%BC%E5%BC%8F%E5%8F%91%E9%80%81%EF%BC%8CContent-Type%20%E8%87%AA%E5%8A%A8%E8%AE%BE%E6%88%90%20application%2Fx-www-form-urlencoded%EF%BC%8C%E8%80%8C%E4%B8%94%E5%9B%A0%E4%B8%BA%E6%B2%A1%E5%86%99%20-X%EF%BC%8C%E6%96%B9%E6%B3%95%E8%87%AA%E5%8A%A8%E5%8F%98%E6%88%90%20POST%E3%80%82%E6%83%B3%E5%8F%91%20JSON%EF%BC%8C%E5%B0%B1%E8%A6%81%E9%A2%9D%E5%A4%96%E5%8A%A0%20-H%20'Content-Type%3A%20application%2Fjson'%EF%BC%8C%E5%90%A6%E5%88%99%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E7%94%A8%E8%A1%A8%E5%8D%95%E8%A7%84%E5%88%99%E5%8E%BB%E8%A7%A3%E6%9E%90%20JSON%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全开关，把 name=alice 作为表单正文发出去。</div>
+  <pre class="ex-code"><code>curl -s ____ 'name=alice' http://127.0.0.1:8080/v1/users</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>发正文的短开关和长开关，两者都能用；它还会顺手把方法变成 POST。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-H%22%2C%22--header%22%5D" data-explain="-H%20%E6%8A%8A%E5%90%8E%E9%9D%A2%E8%BF%99%E4%B8%B2%E5%8E%9F%E6%A0%B7%E5%86%99%E8%BF%9B%E8%AF%B7%E6%B1%82%E9%A6%96%E9%83%A8%E3%80%82%E6%B3%A8%E6%84%8F%E2%80%9C%E5%90%8D%E5%AD%97%3A%20%E5%80%BC%E2%80%9D%E7%9A%84%E5%86%92%E5%8F%B7%E5%90%8E%E9%9D%A2%E5%BB%BA%E8%AE%AE%E7%95%99%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%EF%BC%8C%E8%BF%99%E6%98%AF%E9%80%9A%E8%A1%8C%E5%86%99%E6%B3%95%EF%BC%9B%E6%9C%89%E4%BA%9B%E8%A7%A3%E6%9E%90%E5%99%A8%E4%BC%9A%E6%8A%8A%E7%B4%A7%E8%B4%B4%E5%86%92%E5%8F%B7%E7%9A%84%E5%80%BC%E5%BD%93%E6%88%90%E4%BB%A5%E7%A9%BA%E6%A0%BC%E5%BC%80%E5%A4%B4%E6%88%96%E6%98%AF%E7%95%B8%E5%BD%A2%E9%A6%96%E9%83%A8%EF%BC%8C%E6%8E%92%E6%9F%A5%E8%B5%B7%E6%9D%A5%E5%BE%88%E7%83%A6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全开关，把 'X-Request-Id: req-001' 送进请求首部。</div>
+  <pre class="ex-code"><code>curl -s ____ 'X-Request-Id: req-001' http://127.0.0.1:8080/v1/users</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>首部的短开关是一个大写字母，长开关的名字就是“头”的英文。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%8F%82%E6%95%B0%203%20%E4%B8%AA" data-explain="%E4%B8%89%E6%AE%B5%20page%3D2%E3%80%81size%3D10%E3%80%81sort%3Ddesc%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%203%20%E4%B8%AA%E3%80%82%E8%BF%99%E9%87%8C%E4%B9%9F%E9%A1%BA%E5%B8%A6%E7%9C%8B%E5%88%B0%20%26%20%E7%9A%84%E5%8F%8C%E9%87%8D%E8%BA%AB%E4%BB%BD%EF%BC%9A%E5%9C%A8%20URL%20%E8%AF%AD%E4%B9%89%E9%87%8C%E5%AE%83%E6%98%AF%E5%8F%82%E6%95%B0%E5%88%86%E9%9A%94%E7%AC%A6%EF%BC%8C%E5%9C%A8%20shell%20%E9%87%8C%E5%AE%83%E6%98%AF%E5%90%8E%E5%8F%B0%E6%89%A7%E8%A1%8C%E6%8E%A7%E5%88%B6%E7%AC%A6%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E5%9C%A8%E4%B8%A4%E4%B8%AA%E5%B1%82%E9%87%8C%E5%90%84%E6%9C%89%E4%B8%80%E5%A5%97%E8%A7%84%E5%88%99%EF%BC%8C%E6%90%9E%E6%B7%B7%E4%BA%86%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%E2%80%9C%E8%AF%B7%E6%B1%82%E5%B0%91%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E4%BD%86%E8%84%9A%E6%9C%AC%E4%B8%8D%E6%8A%A5%E9%94%99%E2%80%9D%E7%9A%84%E7%BB%8F%E5%85%B8%E6%95%85%E9%9A%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本按 &amp; 数查询串里有几个参数，打印什么？</div>
+  <pre class="ex-code"><code>qs='page=2&amp;size=10&amp;sort=desc'
+n=0
+old=$IFS
+IFS='&amp;'
+for kv in $qs; do n=$((n+1)); done
+IFS=$old
+printf '参数 %d 个\n' &quot;$n&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把 IFS（字段分隔符）临时设成 &amp; 之后，未加引号的 $qs 会在每个 &amp; 处切一刀。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%26%20%E6%98%AF%20shell%20%E7%9A%84%E6%8E%A7%E5%88%B6%E7%AC%A6%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E2%80%9C%E6%8A%8A%E5%89%8D%E9%9D%A2%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E6%94%BE%E5%88%B0%E5%90%8E%E5%8F%B0%E6%89%A7%E8%A1%8C%E2%80%9D%E3%80%82%E6%B2%A1%E5%8A%A0%E5%BC%95%E5%8F%B7%E6%97%B6%EF%BC%8C%E5%91%BD%E4%BB%A4%E8%A1%8C%E8%A2%AB%E5%88%87%E6%88%90%E4%B8%A4%E6%AE%B5%EF%BC%9Ashow%20%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%20...%3Fpage%3D2%20%E8%BF%99%E5%8D%8A%E6%88%AA%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%20size%3D10%20%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%80%E6%9D%A1%E6%96%B0%E5%91%BD%E4%BB%A4%E3%80%82%E8%80%8C%E5%AE%83%E9%95%BF%E5%BE%97%E6%AD%A3%E5%A5%BD%E5%83%8F%E4%B8%80%E6%AC%A1%E5%8F%98%E9%87%8F%E8%B5%8B%E5%80%BC%EF%BC%8C%E4%BA%8E%E6%98%AF%20shell%20%E8%80%81%E8%80%81%E5%AE%9E%E5%AE%9E%E6%89%A7%E8%A1%8C%E4%BA%86%E8%B5%8B%E5%80%BC%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E4%BB%80%E4%B9%88%E9%94%99%E9%83%BD%E4%B8%8D%E6%8A%A5%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E4%B8%8D%E6%8A%A5%E9%94%99%E7%9A%84%E5%A4%B1%E8%B4%A5%E2%80%9D%E6%9C%80%E9%9A%BE%E6%9F%A5%EF%BC%8C%E6%89%80%E4%BB%A5%E5%9C%B0%E5%9D%80%E9%87%8C%E6%9C%89%20%26%20%E5%B0%B1%E6%95%B4%E6%9D%A1%E5%8A%A0%E5%BC%95%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想打印将要访问的完整地址，实际只打印了前半截，后半截悄悄消失了，而且没有任何报错。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>show() { printf '发往 %s\n' &quot;$1&quot;; }
+show http://127.0.0.1:8080/v1/users?page=2&amp;size=10</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>show() { printf '发往 %s\n' &quot;$1&quot;; }
+show 'http://127.0.0.1:8080/v1/users?page=2&amp;size=10'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>编码与转义：让字符只当内容，不当结构</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b01-05-encoding.sh</span></div>
+    <pre class="code"><code>raw='a b'
+enc='a%20b'
+double='a%2520b'
+printf '原值      %s\n' &quot;$raw&quot;
+printf '编码一次  %s\n' &quot;$enc&quot;
+printf '编码两次  %s\n' &quot;$double&quot;
+printf '原值字符数 %d\n' &quot;${#raw}&quot;
+printf '编码后字符数 %d\n' &quot;${#enc}&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>原值      a b
+编码一次  a%20b
+编码两次  a%2520b
+原值字符数 3
+编码后字符数 5</code></div>
+  </div></div>
+  
+  <p class="prose">前面反复出现一个坑：同一个字符，有时是内容，有时是结构。&amp; 在 query 里是分隔符，? 标志查询串开始，# 标志片段开始，% 是转义符本身。当你要传的内容里恰好包含这些字符，就必须告诉对方“这个符号只是内容的一部分”，这个动作叫转义（escaping）。转义就是给字符加一层保护，让解析器跳过它的结构含义。</p>
+    <p class="prose">URL 层用的转义方式叫百分号编码（percent-encoding）：把一个字符按它的编码字节写成“百分号加两位十六进制”。常客：空格是 %20，&amp; 是 %26，= 是 %3D，? 是 %3F，# 是 %23，% 自己是 %25，+ 是 %2B。中文没有例外：汉字“张”在 UTF-8 下是三个字节 E5 BC A0，编码后就是 %E5%BC%A0。查询串里空格也常被写成 +，但 + 只在查询串这个位置代表空格，放到别处就不是了，所以统一用 %20 最稳。</p>
+    <p class="prose">转义是分层做的，每一层只管自己那段。URL 层管百分号编码；页面显示内容时管 HTML 转义（&lt; 写成 &amp;lt;、&gt; 写成 &amp;gt;、&amp; 写成 &amp;amp;、双引号写成 &amp;quot;），否则浏览器会把内容里的 &lt; 当成标签开始；JSON 层管把双引号写成 \&quot;、反斜杠写成 \\；shell 层管引号，单引号里的内容原样不动，双引号里 $ 和反引号仍会被解释。写请求时先问自己：这个值最终要放进哪一层，只在这一层做它自己的转义。</p>
+    <p class="prose">最常犯的错是编错层或者编两次。编两次叫双重编码：服务器解一层之后拿到的是字符串 %20，而不是空格，再过一层才是真值。看到服务器回显自己输入的值，先数一下对方解了几层，就知道你是不是编多了。反过来，该编没编的情况更危险：值里的 &amp; 会被当成参数分隔符，一个参数凭空裂成两个。</p>
+    <p class="prose">把这件事练熟，后面判断“服务器收到的到底是什么”才不会靠猜，很多注入类问题的起点就是“输入在不同层被解释了一遍或多遍”。所有这类动手请求仅限自己的实验环境、CTF 平台或明确授权的靶场。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>转义就是让有结构含义的字符退化成普通内容，解析器不再拿它当分隔符</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>百分号编码常客：空格 %20、&amp; %26、= %3D、? %3F、# %23、% %25、+ %2B</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>中文按 UTF-8 字节编码，张 就是 %E5%BC%A0，少写一个字节就整体乱码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HTML 转义（&amp;lt; &amp;gt; &amp;amp; &amp;quot;）、JSON 转义（\&quot; \\）和 shell 引号是另外几层，不能混着用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>编两次就是双重编码，服务器解一层拿到的是字面量 %20，不是空格</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E7%BC%96%E7%A0%81%20a%2520b" data-explain="%E6%A0%BC%E5%BC%8F%E4%B8%B2%E9%87%8C%E4%B8%A4%E4%B8%AA%20%25s%20%E5%88%86%E5%88%AB%E5%A1%AB%20a%20%E5%92%8C%20b%EF%BC%8C%E4%B8%AD%E9%97%B4%E7%9A%84%20%25%2520%20%E8%A2%AB%20printf%20%E8%A7%A3%E9%87%8A%E6%88%90%E4%B8%80%E4%B8%AA%E5%AD%97%E9%9D%A2%E9%87%8F%20%25%20%E5%8A%A0%2020%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%BE%93%E5%87%BA%20a%2520b%E3%80%82%E5%9C%A8%20printf%20%E7%9A%84%E6%A0%BC%E5%BC%8F%E4%B8%B2%E9%87%8C%E6%83%B3%E6%89%93%E5%8D%B0%E7%99%BE%E5%88%86%E5%8F%B7%E5%BF%85%E9%A1%BB%E5%86%99%E4%B8%A4%E4%B8%AA%EF%BC%8C%E8%BF%99%E5%92%8C%20URL%20%E9%87%8C%E7%94%A8%20%25%20%E5%81%9A%E8%BD%AC%E4%B9%89%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%8C%E5%88%AB%E6%B7%B7%EF%BC%9A%E5%89%8D%E8%80%85%E6%98%AF%20shell%20%E6%A0%BC%E5%BC%8F%E4%B8%B2%E7%9A%84%E8%A7%84%E5%88%99%EF%BC%8C%E5%90%8E%E8%80%85%E6%98%AF%20URL%20%E7%9A%84%E8%A7%84%E5%88%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本用 printf 拼一个编码后的值，打印什么？</div>
+  <pre class="ex-code"><code>printf '编码 %s%%20%s\n' a b</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>%s 是“把一个参数填到这里”，%% 是“打印一个真正的百分号”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%5Bq%3Da%5D%0A%5Bb%3Dc%5D%0A%5Bpage%3D2%5D" data-explain="%E4%B8%89%E6%AE%B5%E5%88%86%E5%88%AB%E6%98%AF%20q%3Da%E3%80%81b%3Dc%E3%80%81page%3D2%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%AD%E9%97%B4%E9%82%A3%E6%AE%B5%20b%3Dc%20%E6%98%AF%E8%A2%AB%20%26%20%E7%A1%AC%E6%92%95%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%9A%E5%A6%82%E6%9E%9C%E6%9C%AC%E6%84%8F%E6%98%AF%E8%AE%A9%20q%20%E7%9A%84%E5%80%BC%E7%AD%89%E4%BA%8E%20a%26b%3Dc%20%E8%BF%99%E4%B8%80%E6%95%B4%E4%B8%B2%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%B0%B1%E4%BC%9A%E7%90%86%E8%A7%A3%E9%94%99%EF%BC%8C%E5%AE%83%E4%BC%9A%E8%AE%A4%E4%B8%BA%20q%20%E7%9A%84%E5%80%BC%E5%8F%AA%E6%98%AF%20a%EF%BC%8C%E5%8F%A6%E5%A4%96%E5%A4%9A%E5%87%BA%E4%B8%80%E4%B8%AA%E5%8F%AB%20b%20%E7%9A%84%E5%8F%82%E6%95%B0%E3%80%81%E5%80%BC%E6%98%AF%20c%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E5%80%BC%E9%87%8C%E5%87%BA%E7%8E%B0%20%26%20%E5%BF%85%E9%A1%BB%E5%85%88%E7%BC%96%E7%A0%81%E6%88%90%20%2526%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">脚本按 &amp; 切分查询串，输出哪几行？</div>
+  <pre class="ex-code"><code>q='q=a&amp;b=c&amp;page=2'
+old=$IFS
+IFS='&amp;'
+for part in $q; do printf '[%s]\n' &quot;$part&quot;; done
+IFS=$old</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>IFS 设成 &amp; 之后，for 会在每个 &amp; 处把字符串切开；方括号只是为了让每段的边界看得清。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E7%BC%96%E7%A0%81%E6%96%B9%E5%BC%8F%E4%BC%98%E5%85%88%E6%8C%91%E2%80%9C%E5%9C%A8%E4%BB%BB%E4%BD%95%E4%BD%8D%E7%BD%AE%E5%90%AB%E4%B9%89%E9%83%BD%E4%B8%80%E6%A0%B7%E2%80%9D%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%2520%20%E5%B0%B1%E6%98%AF%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%EF%BC%8C%2B%20%E5%8F%AA%E5%9C%A8%E6%9F%A5%E8%AF%A2%E4%B8%B2%E9%87%8C%E6%88%90%E7%AB%8B%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E5%86%99%E8%84%9A%E6%9C%AC%E6%97%B6%E5%AE%81%E5%8F%AF%E5%A4%9A%E6%89%93%E4%B8%89%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E4%B9%9F%E5%88%AB%E4%BE%9D%E8%B5%96%E6%9F%90%E4%B8%AA%E4%BD%8D%E7%BD%AE%E7%9A%84%E6%96%B9%E8%A8%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">查询值里要放一个空格，哪种写法最稳妥？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%2520%20%E6%98%AF%E7%A9%BA%E6%A0%BC%E5%AD%97%E8%8A%82%200x20%20%E7%9A%84%E7%99%BE%E5%88%86%E5%8F%B7%E7%BC%96%E7%A0%81%EF%BC%8C%E5%9C%A8%E5%9C%B0%E5%9D%80%E7%9A%84%E4%BB%BB%E4%BD%95%E4%BD%8D%E7%BD%AE%E5%90%AB%E4%B9%89%E9%83%BD%E4%B8%80%E8%87%B4%EF%BC%8C%E6%9C%80%E4%B8%8D%E5%AE%B9%E6%98%93%E5%87%BA%E5%81%8F%E5%B7%AE%E3%80%82">
+        <span class="k">A</span>
+        <span>写成 %20</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%9C%B0%E5%9D%80%E9%87%8C%E5%87%BA%E7%8E%B0%E8%A3%B8%E7%A9%BA%E6%A0%BC%EF%BC%8C%E4%B8%8D%E5%90%8C%E5%B7%A5%E5%85%B7%E5%A4%84%E7%90%86%E6%96%B9%E5%BC%8F%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%9A%E6%9C%89%E7%9A%84%E6%88%AA%E6%96%AD%EF%BC%8C%E6%9C%89%E7%9A%84%E6%82%84%E6%82%84%E5%B8%AE%E4%BD%A0%E7%BC%96%E7%A0%81%EF%BC%8C%E4%BD%A0%E6%97%A0%E6%B3%95%E7%A1%AE%E5%AE%9A%E5%AF%B9%E6%96%B9%E6%94%B6%E5%88%B0%E4%BB%80%E4%B9%88%E3%80%82">
+        <span class="k">B</span>
+        <span>直接在地址里写一个空格</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%8A%A0%E5%8F%B7%E5%9C%A8%E6%9F%A5%E8%AF%A2%E4%B8%B2%E9%87%8C%E5%B8%B8%E8%A2%AB%E5%BD%93%E7%A9%BA%E6%A0%BC%EF%BC%8C%E4%BD%86%E8%BF%99%E4%B8%AA%E7%BA%A6%E5%AE%9A%E5%8F%AA%E5%9C%A8%E8%BF%99%E4%B8%AA%E4%BD%8D%E7%BD%AE%E6%88%90%E7%AB%8B%EF%BC%8C%E6%8D%A2%E5%88%B0%E8%B7%AF%E5%BE%84%E6%88%96%E8%A1%A8%E5%8D%95%E4%BB%A5%E5%A4%96%E7%9A%84%E5%9C%BA%E6%99%AF%E5%B0%B1%E4%B8%8D%E4%BB%A3%E8%A1%A8%E7%A9%BA%E6%A0%BC%E3%80%82">
+        <span class="k">C</span>
+        <span>写成加号 +</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%E6%8A%8A%20%2520%20%E5%8F%88%E7%BC%96%E7%A0%81%E4%BA%86%E4%B8%80%E6%AC%A1%EF%BC%88%25%20%E7%BC%96%E6%88%90%E4%BA%86%20%2525%EF%BC%89%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A7%A3%E4%B8%80%E5%B1%82%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%20%2520%EF%BC%8C%E4%B8%8D%E6%98%AF%E7%A9%BA%E6%A0%BC%E3%80%82">
+        <span class="k">D</span>
+        <span>写成 %2520</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BC%96%E7%A0%81%E5%BF%85%E9%A1%BB%E6%8C%89%E6%95%B4%E5%AD%97%E8%8A%82%E5%AE%8C%E6%95%B4%E7%BC%96%E7%A0%81%E3%80%82%E4%B8%AD%E6%96%87%E5%9C%A8%20UTF-8%20%E4%B8%8B%E9%80%9A%E5%B8%B8%E5%8D%A0%E4%B8%89%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E5%B0%91%E4%B8%80%E4%B8%AA%E5%B0%B1%E6%95%B4%E4%BD%93%E4%B9%B1%E6%8E%89%EF%BC%9B%E8%BF%99%E4%B9%9F%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%89%8B%E5%86%99%E7%BC%96%E7%A0%81%E5%AE%B9%E6%98%93%E5%87%BA%E9%94%99%EF%BC%8C%E6%9C%80%E5%A5%BD%E8%AE%A9%E5%B7%A5%E5%85%B7%E7%AE%97%E5%AE%8C%E5%86%8D%E6%8A%8A%E7%BB%93%E6%9E%9C%E6%8A%84%E8%BF%9B%E8%AE%B0%E5%BD%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">汉字“张”在 URL 里应该写成什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82UTF-8%20%E4%B8%8B%E2%80%9C%E5%BC%A0%E2%80%9D%E6%98%AF%E4%B8%89%E4%B8%AA%E5%AD%97%E8%8A%82%20E5%20BC%20A0%EF%BC%8C%E7%99%BE%E5%88%86%E5%8F%B7%E7%BC%96%E7%A0%81%E5%90%8E%E6%AD%A3%E5%A5%BD%E6%98%AF%E8%BF%99%E4%B8%AA%E5%BD%A2%E5%BC%8F%EF%BC%8C%E7%8E%B0%E5%9C%A8%E7%BB%9D%E5%A4%A7%E5%A4%9A%E6%95%B0%E6%8E%A5%E5%8F%A3%E6%8C%89%20UTF-8%20%E8%A7%A3%E7%A0%81%E3%80%82">
+        <span class="k">A</span>
+        <span>%E5%BC%A0</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E6%98%AF%20GBK%20%E7%BC%96%E7%A0%81%E4%B8%8B%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E5%AF%B9%E6%96%B9%E6%8C%89%20UTF-8%20%E8%A7%A3%E7%A0%81%E4%BC%9A%E5%BE%97%E5%88%B0%E4%B9%B1%E7%A0%81%EF%BC%8C%E5%89%8D%E5%90%8E%E7%AB%AF%E5%AD%97%E7%AC%A6%E9%9B%86%E4%B8%8D%E4%B8%80%E8%87%B4%E6%97%B6%E5%B0%B1%E4%BC%9A%E5%87%BA%E8%BF%99%E7%A7%8D%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">B</span>
+        <span>%D5%C5</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E5%B7%A5%E5%85%B7%E5%8F%AF%E8%83%BD%E4%BC%9A%E5%B8%AE%E4%BD%A0%E8%87%AA%E5%8A%A8%E7%BC%96%E7%A0%81%EF%BC%8C%E4%BD%86%E4%BD%A0%E6%97%A0%E6%B3%95%E7%A1%AE%E8%AE%A4%E5%AE%83%E6%8C%89%E5%93%AA%E7%A7%8D%E5%AD%97%E7%AC%A6%E9%9B%86%E7%BC%96%EF%BC%9B%E6%98%BE%E5%BC%8F%E5%86%99%E5%87%BA%E7%BC%96%E7%A0%81%E7%BB%93%E6%9E%9C%E6%89%8D%E5%8F%AF%E6%8E%A7%E3%80%81%E5%8F%AF%E5%A4%8D%E7%8E%B0%E3%80%82">
+        <span class="k">C</span>
+        <span>直接写 张</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BF%99%E4%B8%A2%E4%BA%86%20UTF-8%20%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%AD%97%E8%8A%82%20E5%EF%BC%8C%E5%8F%AA%E5%89%A9%E5%90%8E%E4%B8%A4%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E8%A7%A3%E7%A0%81%E5%87%BA%E6%9D%A5%E6%98%AF%E4%B9%B1%E7%A0%81%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%BC%A0%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>%BC%A0</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2526%22%5D" data-explain="%E5%86%99%E6%88%90%20a%2526b%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A7%A3%E6%9E%90%20query%20%E6%97%B6%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E4%B8%89%E4%B8%AA%E5%AD%97%E7%AC%A6%20a%E3%80%81%26%E3%80%81b%20%E7%BB%84%E6%88%90%E7%9A%84%E5%80%BC%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%9C%A8%E8%BF%99%E9%87%8C%E6%96%AD%E5%8F%82%E6%95%B0%E3%80%82%E4%B8%8D%E7%BC%96%E7%A0%81%E7%9A%84%E8%AF%9D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%BC%9A%E8%AE%A4%E4%B8%BA%20q%20%E7%9A%84%E5%80%BC%E6%98%AF%20a%EF%BC%8C%E7%84%B6%E5%90%8E%E5%A4%9A%E5%87%BA%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E4%B8%BA%E7%A9%BA%E3%80%81%E5%80%BC%E4%B8%BA%20b%20%E7%9A%84%E5%8F%82%E6%95%B0%EF%BC%8C%E6%8E%92%E6%9F%A5%E6%97%B6%E4%BD%A0%E4%BC%9A%E5%8F%91%E7%8E%B0%E2%80%9C%E5%8F%82%E6%95%B0%E5%87%AD%E7%A9%BA%E5%A4%9A%E4%BA%86%E4%B8%80%E4%B8%AA%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全地址，让查询值 q 真正等于字符串 a&amp;b（这里的 &amp; 是内容，不是参数分隔符）。</div>
+  <pre class="ex-code"><code>curl -s 'http://127.0.0.1:8080/search?q=a____b&amp;page=2'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>&amp; 的百分号编码是三个字符：百分号加 ASCII 码的两位十六进制。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%252520%20%E6%98%AF%20%2520%20%E8%A2%AB%E5%86%8D%E7%BC%96%E7%A0%81%E4%B8%80%E6%AC%A1%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%9A%25%20%E6%9C%AC%E8%BA%AB%E6%98%AF%E7%89%B9%E6%AE%8A%E5%AD%97%E7%AC%A6%EF%BC%8C%E8%A2%AB%E7%BC%96%E6%88%90%E4%BA%86%20%2525%EF%BC%8C%E5%90%8E%E9%9D%A2%E8%B7%9F%E7%9D%80%2020%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%A7%A3%E4%B8%80%E5%B1%82%E5%BE%97%E5%88%B0%E5%AD%97%E7%AC%A6%E4%B8%B2%20%2520%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%AE%83%E6%94%B6%E5%88%B0%E7%9A%84%E5%80%BC%E9%87%8C%E7%9C%9F%E7%9A%84%E5%B8%A6%E7%9D%80%E8%BF%99%E4%B8%89%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%E3%80%82%E7%BC%96%E7%A0%81%E5%8F%AA%E5%81%9A%E4%B8%80%E5%B1%82%EF%BC%8C%E5%81%9A%E5%AE%8C%E5%B0%B1%E4%BA%A4%E7%BB%99%E5%AF%B9%E6%96%B9%EF%BC%8C%E4%B8%8D%E8%A6%81%E9%A1%BA%E6%89%8B%E5%86%8D%E7%BC%96%E4%B8%80%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想把查询值设成 a b（中间一个空格），服务器收到的却是字面量 %20。错在哪，怎么改？</div>
+  <pre class="ex-code"><code>printf '发给服务端的 q=%s\n' 'a%2520b'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '发给服务端的 q=%s\n' 'a%20b'</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E5%8E%9F%E5%80%BC%203%20%E5%AD%97%E7%AC%A6%0A%E7%BC%96%E7%A0%81%E5%90%8E%205%20%E5%AD%97%E7%AC%A6" data-explain="%E5%8E%9F%E5%80%BC%E4%B8%89%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%AA%E6%98%AF%E7%A9%BA%E6%A0%BC%EF%BC%9B%E7%BC%96%E7%A0%81%E5%90%8E%E7%A9%BA%E6%A0%BC%E5%8F%98%E6%88%90%20%2520%20%E4%B8%89%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%8C%E6%89%80%E4%BB%A5%E6%95%B4%E4%BD%93%E4%BB%8E%203%20%E5%8F%98%E6%88%90%205%E3%80%82%E8%BF%99%E4%B8%AA%E9%95%BF%E5%BA%A6%E5%8F%98%E5%8C%96%E6%9C%89%E5%AE%9E%E9%99%85%E6%84%8F%E4%B9%89%EF%BC%9A%E7%94%A8%20Content-Length%20%E6%88%96%E5%9C%B0%E5%9D%80%E9%95%BF%E5%BA%A6%E5%81%9A%E9%99%90%E5%88%B6%E7%9A%84%E7%B3%BB%E7%BB%9F%EF%BC%8C%E7%BC%96%E7%A0%81%E4%BC%9A%E8%AE%A9%E9%95%BF%E5%BA%A6%E8%86%A8%E8%83%80%EF%BC%8C%E6%89%80%E4%BB%A5%E9%99%90%E5%88%B6%E8%A6%81%E6%8C%89%E7%BC%96%E7%A0%81%E5%90%8E%E7%9A%84%E5%AD%97%E8%8A%82%E6%95%B0%E7%AE%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本对比原值和编码后的长度，打印哪两行？</div>
+  <pre class="ex-code"><code>raw='a b'
+enc='a%20b'
+printf '原值 %d 字符\n' &quot;${#raw}&quot;
+printf '编码后 %d 字符\n' &quot;${#enc}&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>${#变量} 取字符串长度；编码把 1 个字符换成了 3 个字符（% 加两位十六进制）。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="200%20%E6%88%90%E5%8A%9F%0A301%20%E9%87%8D%E5%AE%9A%E5%90%91%0A401%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%94%99%0A404%20%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%94%99%0A502%20%E6%9C%8D%E5%8A%A1%E7%AB%AF%E9%94%99" data-explain="%E6%8C%89%E7%AC%AC%E4%B8%80%E4%BD%8D%E8%AE%B0%E5%A4%A7%E7%B1%BB%EF%BC%8C%E6%AF%94%E6%AD%BB%E8%AE%B0%E5%87%A0%E5%8D%81%E4%B8%AA%E7%8A%B6%E6%80%81%E7%A0%81%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E3%80%82%E5%85%B7%E4%BD%93%E6%98%AF%20401%20%E8%BF%98%E6%98%AF%20404%EF%BC%8C%E5%86%8D%E7%9C%8B%E5%90%8E%E4%B8%A4%E4%BD%8D%E7%9A%84%E5%90%AB%E4%B9%89%EF%BC%9A401%20%E7%BC%BA%E8%BA%AB%E4%BB%BD%E3%80%81404%20%E7%BC%BA%E8%B5%84%E6%BA%90%E3%80%82%E5%86%99%E5%B7%A1%E6%A3%80%E8%84%9A%E6%9C%AC%E6%97%B6%E5%85%88%E6%8C%89%E5%A4%A7%E7%B1%BB%E5%88%86%E6%A1%B6%EF%BC%8C%E5%86%8D%E5%AF%B9%E6%A1%B6%E9%87%8C%E7%9A%84%E5%85%B7%E4%BD%93%E7%A0%81%E5%81%9A%E7%89%B9%E6%AE%8A%E5%A4%84%E7%90%86%EF%BC%8C%E4%BB%A3%E7%A0%81%E4%B8%8D%E5%AE%B9%E6%98%93%E5%86%99%E6%88%90%E4%B8%80%E5%A4%A7%E5%9B%A2%20if%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本按第一位给五个状态码归类，打印哪五行？</div>
+  <pre class="ex-code"><code>for code in 200 301 401 404 502; do
+  case $code in
+    2??) k='成功' ;;
+    3??) k='重定向' ;;
+    4??) k='客户端错' ;;
+    5??) k='服务端错' ;;
+  esac
+  printf '%s %s\n' &quot;$code&quot; &quot;$k&quot;
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>只看第一位，再到 case 里找对应分支；四个分支覆盖 2 到 5 开头。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%AD%A3%E6%96%87%E7%9A%84%E6%A0%BC%E5%BC%8F%E5%92%8C%20Content-Type%20%E5%BF%85%E9%A1%BB%E6%88%90%E5%AF%B9%E5%87%BA%E7%8E%B0%EF%BC%9A%E5%8F%91%20JSON%20%E5%B0%B1%E5%86%99%20application%2Fjson%EF%BC%8C%E5%8F%91%E8%A1%A8%E5%8D%95%E5%B0%B1%E7%94%A8%20curl%20-d%20%E7%9A%84%E9%BB%98%E8%AE%A4%E5%80%BC%20application%2Fx-www-form-urlencoded%E3%80%82%E6%94%B6%E5%88%B0%20400%20%E6%97%B6%E5%85%88%E7%9C%8B%20Content-Type%EF%BC%8C%E5%86%8D%E7%9C%8B%E6%AD%A3%E6%96%87%E6%9C%AC%E8%BA%AB%E6%98%AF%E4%B8%8D%E6%98%AF%E5%90%88%E6%B3%95%20JSON%EF%BC%8C%E9%A1%BA%E5%BA%8F%E5%88%AB%E5%8F%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用 curl -d '{&quot;name&quot;:&quot;alice&quot;}' 发一段 JSON 给服务器，却收到 400。最可能的原因是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82-d%20%E9%BB%98%E8%AE%A4%E5%A3%B0%E6%98%8E%E7%9A%84%E6%98%AF%E8%A1%A8%E5%8D%95%E6%A0%BC%E5%BC%8F%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%8B%BF%E2%80%9C%E9%94%AE%3D%E5%80%BC%26%E9%94%AE%3D%E5%80%BC%E2%80%9D%E7%9A%84%E8%A7%84%E5%88%99%E5%88%87%20JSON%EF%BC%8C%E5%88%87%E4%B8%8D%E5%87%BA%E7%BB%93%E6%9E%84%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%88%A4%E5%AE%9A%E8%AF%B7%E6%B1%82%E6%A0%BC%E5%BC%8F%E6%9C%89%E8%AF%AF%E3%80%82">
+        <span class="k">A</span>
+        <span>没加 -H 'Content-Type: application/json'，服务器按表单规则去解析这段 JSON，解析失败</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%87%AA%E5%B7%B1%E5%87%BA%E9%94%99%E6%98%AF%205%20%E5%BC%80%E5%A4%B4%EF%BC%9B400%20%E6%98%8E%E7%A1%AE%E5%9C%A8%E8%AF%B4%E2%80%9C%E4%BD%A0%E8%BF%99%E4%B8%AA%E8%AF%B7%E6%B1%82%E6%9C%AC%E8%BA%AB%E5%86%99%E5%BE%97%E4%B8%8D%E5%AF%B9%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>服务器坏了，这种问题只可能是服务器自己出错</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82-G%20%E6%98%AF%E6%8A%8A%20-d%20%E7%9A%84%E5%86%85%E5%AE%B9%E6%8B%BC%E5%88%B0%E5%9C%B0%E5%9D%80%E5%90%8E%E9%9D%A2%E5%BD%93%20query%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%8A%8A%E6%AD%A3%E6%96%87%E5%8F%98%E6%88%90%E5%9C%B0%E5%9D%80%EF%BC%8C%E6%96%B9%E5%90%91%E5%AE%8C%E5%85%A8%E7%9B%B8%E5%8F%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>JSON 不能用 -d 发送，必须换成 -G</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%96%B9%E6%B3%95%E4%B8%8D%E9%99%90%E5%88%B6%E6%AD%A3%E6%96%87%E6%A0%BC%E5%BC%8F%EF%BC%8CPOST%20%E5%B8%A6%20JSON%20%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E6%8E%A5%E5%8F%A3%E5%86%99%E6%B3%95%E4%B9%8B%E4%B8%80%E3%80%82">
+        <span class="k">D</span>
+        <span>只有 PUT 能带 JSON 正文，POST 不行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9C%8B%E5%88%B0%20401%20%E5%B0%B1%E5%8E%BB%E6%A3%80%E6%9F%A5%20Authorization%20%E9%A6%96%E9%83%A8%E6%9C%89%E6%B2%A1%E6%9C%89%E5%B8%A6%E3%80%81%E6%A0%BC%E5%BC%8F%E5%AF%B9%E4%B8%8D%E5%AF%B9%E3%80%81%E4%BB%A4%E7%89%8C%E8%BF%87%E6%9C%9F%E6%B2%A1%E6%9C%89%EF%BC%9B%E7%9C%8B%E5%88%B0%20403%20%E6%89%8D%E5%8E%BB%E6%A3%80%E6%9F%A5%E8%B4%A6%E5%8F%B7%E6%9D%83%E9%99%90%E5%92%8C%E8%B5%84%E6%BA%90%E5%BD%92%E5%B1%9E%E3%80%82%E4%B8%A4%E8%80%85%E6%90%9E%E5%8F%8D%EF%BC%8C%E4%BC%9A%E6%8A%8A%E2%80%9C%E6%B2%A1%E5%B8%A6%E4%BB%A4%E7%89%8C%E2%80%9D%E5%BD%93%E6%88%90%E2%80%9C%E6%9D%83%E9%99%90%E4%B8%8D%E8%B6%B3%E2%80%9D%E5%8E%BB%E7%94%B3%E8%AF%B7%E6%8F%90%E6%9D%83%EF%BC%8C%E6%96%B9%E5%90%91%E5%AE%8C%E5%85%A8%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务器返回 401，并且响应里带 WWW-Authenticate 首部。这组信息在说什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82401%20%E6%98%AF%E2%80%9C%E8%AF%B7%E5%85%88%E8%AF%81%E6%98%8E%E4%BD%A0%E6%98%AF%E8%B0%81%E2%80%9D%EF%BC%8CWWW-Authenticate%20%E5%91%8A%E8%AF%89%E4%BD%A0%E8%A6%81%E7%94%A8%E5%93%AA%E7%A7%8D%E8%AE%A4%E8%AF%81%E6%96%B9%E6%A1%88%EF%BC%8C%E6%AF%94%E5%A6%82%20Basic%20%E6%88%96%20Bearer%E3%80%82">
+        <span class="k">A</span>
+        <span>还没有提供有效的身份凭证，需要按首部里说明的方式认证</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9D%83%E9%99%90%E4%B8%8D%E5%A4%9F%E6%98%AF%20403%EF%BC%8C%E9%82%A3%E6%98%AF%E5%9C%A8%E4%BD%A0%E5%B7%B2%E7%BB%8F%E9%80%9A%E8%BF%87%E8%AE%A4%E8%AF%81%E4%B9%8B%E5%90%8E%E6%89%8D%E5%87%BA%E7%8E%B0%E7%9A%84%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>身份没问题，只是这个账号权限不够</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%89%BE%E4%B8%8D%E5%88%B0%E6%98%AF%20404%EF%BC%9B401%20%E5%92%8C%E5%9C%B0%E5%9D%80%E5%AF%B9%E4%B8%8D%E5%AF%B9%E6%B2%A1%E5%85%B3%E7%B3%BB%EF%BC%8C%E5%AE%83%E5%9C%A8%E9%97%AE%E8%BA%AB%E4%BB%BD%E3%80%82">
+        <span class="k">C</span>
+        <span>请求的地址写错了，服务器找不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%8D%E5%8A%A1%E5%99%A8%E8%87%AA%E8%BA%AB%E7%9A%84%E6%95%85%E9%9A%9C%E6%98%AF%205%20%E5%BC%80%E5%A4%B4%EF%BC%9B401%20%E5%B1%9E%E4%BA%8E%E5%AE%A2%E6%88%B7%E7%AB%AF%E9%9C%80%E8%A6%81%E8%A1%A5%E5%87%AD%E8%AF%81%E7%9A%84%E6%83%85%E5%86%B5%E3%80%82">
+        <span class="k">D</span>
+        <span>服务器内部报错，需要联系运维</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2523%22%5D" data-explain="%E4%B8%8D%E7%BC%96%E7%A0%81%E6%97%B6%EF%BC%8C%23%20%E4%BC%9A%E6%A0%87%E5%BF%97%E7%89%87%E6%AE%B5%E5%BC%80%E5%A7%8B%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%E5%86%85%E5%AE%B9%E6%A0%B9%E6%9C%AC%E4%B8%8D%E4%BC%9A%E5%8F%91%E7%BB%99%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%8C%E4%BD%A0%E4%BC%9A%E7%9C%8B%E5%88%B0%E8%AF%B7%E6%B1%82%E9%87%8C%20q%20%E7%9A%84%E5%80%BC%E8%A2%AB%E6%88%AA%E6%96%AD%E6%88%90%20a%E3%80%82%E5%86%99%E6%88%90%20%2523%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%94%B6%E5%88%B0%E7%9A%84%E6%98%AF%E7%9C%9F%E6%AD%A3%E7%9A%84%20%23%20%E5%AD%97%E7%AC%A6%E3%80%82%E8%BF%99%E7%B1%BB%E2%80%9C%E5%80%BC%E9%87%8C%E7%9A%84%E7%BB%93%E6%9E%84%E5%AD%97%E7%AC%A6%E2%80%9D%E6%98%AF%E6%8E%92%E6%9F%A5%E5%8F%82%E6%95%B0%E4%B8%A2%E5%A4%B1%E7%9A%84%E7%AC%AC%E4%B8%80%E5%AB%8C%E7%96%91%E5%AF%B9%E8%B1%A1%EF%BC%8C%26%20%3D%20%3F%20%23%20%E5%9B%9B%E4%B8%AA%E9%83%BD%E8%A6%81%E7%95%99%E6%84%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全编码，让查询值里的 # 只当内容，不当片段开始。</div>
+  <pre class="ex-code"><code>curl -s 'http://127.0.0.1:8080/search?q=a____b'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b># 的 ASCII 码是 35，十六进制写成两位就是 23。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="3" data-explain="%E4%B8%89%E6%9D%A1%E9%A6%96%E9%83%A8%E8%A1%8C%E9%83%BD%E5%90%AB%E3%80%8C%E5%86%92%E5%8F%B7%E5%8A%A0%E7%A9%BA%E6%A0%BC%E3%80%8D%EF%BC%8C%E7%8A%B6%E6%80%81%E8%A1%8C%E5%92%8C%E6%AD%A3%E6%96%87%E9%83%BD%E4%B8%8D%E5%90%AB%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%203%E3%80%82%E5%8C%B9%E9%85%8D%E6%9D%A1%E4%BB%B6%E5%86%99%E6%88%90%E5%86%92%E5%8F%B7%E5%8A%A0%E7%A9%BA%E6%A0%BC%E3%80%81%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8D%95%E7%8B%AC%E4%B8%80%E4%B8%AA%E5%86%92%E5%8F%B7%EF%BC%8C%E6%AD%A3%E6%98%AF%E4%B8%BA%E4%BA%86%E9%81%BF%E5%BC%80%E6%AD%A3%E6%96%87%E9%87%8C%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E7%9A%84%E5%86%92%E5%8F%B7%EF%BC%88%E6%97%B6%E9%97%B4%E3%80%81%E7%BD%91%E5%9D%80%E3%80%81JSON%20%E9%94%AE%E5%80%BC%EF%BC%89%EF%BC%8C%E8%BF%99%E4%B8%AA%E7%BB%86%E8%8A%82%E5%9C%A8%E5%86%99%E6%97%A5%E5%BF%97%E8%A7%A3%E6%9E%90%E8%84%9A%E6%9C%AC%E6%97%B6%E9%9D%9E%E5%B8%B8%E5%85%B3%E9%94%AE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本数响应里的首部行，打印什么数字？</div>
+  <pre class="ex-code"><code>printf 'HTTP/1.1 200 OK\nContent-Type: application/json\nContent-Length: 27\nServer: lab\n\n{&quot;ok&quot;:true}\n' | awk 'NR&gt;1 &amp;&amp; /: /{n++} END{print n}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>NR&gt;1 跳过状态行；正则 /: / 要求行里出现「冒号加空格」，正文那行 {&quot;ok&quot;:true} 里没有这个组合。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BB%83%E4%B9%A0%E8%BE%B9%E7%95%8C%E5%BE%88%E6%B8%85%E6%A5%9A%EF%BC%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E5%AE%9E%E9%AA%8C%E7%8E%AF%E5%A2%83%E3%80%81CTF%20%E5%B9%B3%E5%8F%B0%E3%80%81%E6%9C%89%E4%B9%A6%E9%9D%A2%E6%88%96%E6%98%8E%E7%A1%AE%E6%8E%88%E6%9D%83%E7%9A%84%E9%9D%B6%E5%9C%BA%E3%80%82%E8%BF%99%E6%9D%A1%E8%BE%B9%E7%95%8C%E4%B8%8D%E8%AF%A5%E4%B8%BA%E4%BA%86%E2%80%9C%E5%85%88%E8%B7%91%E9%80%9A%E5%86%8D%E8%AF%B4%E2%80%9D%E8%80%8C%E8%AE%A9%E6%AD%A5%EF%BC%9B%E6%9C%AC%E8%AF%BE%20lab%20%E9%87%8C%E7%9A%84%E6%9C%8D%E5%8A%A1%E5%B0%B1%E8%B5%B7%E5%9C%A8%20127.0.0.1%EF%BC%8C%E5%A4%9F%E7%94%A8%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">想练本课这些 curl 手工请求，下面哪种做法合适？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E6%A0%B7%E4%BD%A0%E5%8F%AF%E4%BB%A5%E9%9A%8F%E6%84%8F%E6%94%B9%E5%8F%82%E6%95%B0%E3%80%81%E7%9C%8B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%97%A5%E5%BF%97%E3%80%81%E9%80%A0%E5%90%84%E7%A7%8D%E9%94%99%E8%AF%AF%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E4%B9%9F%E4%B8%8D%E5%BD%B1%E5%93%8D%E5%88%AB%E4%BA%BA%EF%BC%8C%E5%AD%A6%E5%88%B0%E7%9A%84%E4%B8%9C%E8%A5%BF%E4%B8%80%E6%A0%B7%E5%AE%8C%E6%95%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>在自己电脑上起一个测试服务，或者用明确授权的靶场、CTF 平台</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%AA%E7%BB%8F%E6%8E%88%E6%9D%83%E5%AF%B9%E7%AC%AC%E4%B8%89%E6%96%B9%E7%B3%BB%E7%BB%9F%E5%8F%91%E6%B5%8B%E8%AF%95%E8%AF%B7%E6%B1%82%EF%BC%8C%E6%97%A2%E5%8F%AF%E8%83%BD%E5%BD%B1%E5%93%8D%E5%AF%B9%E6%96%B9%E6%9C%8D%E5%8A%A1%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%9E%84%E6%88%90%E8%BF%9D%E6%B3%95%E8%A1%8C%E4%B8%BA%EF%BC%8C%E7%BB%83%E6%89%8B%E4%B8%8D%E8%83%BD%E6%8B%BF%E5%88%AB%E4%BA%BA%E7%9A%84%E7%94%9F%E4%BA%A7%E7%B3%BB%E7%BB%9F%E5%BD%93%E9%9D%B6%E5%AD%90%E3%80%82">
+        <span class="k">B</span>
+        <span>挑一个公开的政府网站，用它的搜索参数试各种输入</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%9C%AA%E7%BB%8F%E6%8E%88%E6%9D%83%E7%9A%84%E6%89%AB%E6%8F%8F%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E6%8E%A2%E6%B5%8B%E8%A1%8C%E4%B8%BA%EF%BC%8C%E5%BE%88%E5%A4%9A%E5%8F%B8%E6%B3%95%E8%BE%96%E5%8C%BA%E6%8A%8A%E5%AE%83%E5%BD%93%E6%88%90%E6%94%BB%E5%87%BB%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%8F%AA%E6%98%AF%E7%9C%8B%E7%9C%8B%E2%80%9D%E3%80%82">
+        <span class="k">C</span>
+        <span>扫一遍公网某个公司的地址段，看看有哪些开放接口</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E6%B2%A1%E8%AF%B4%E4%B8%8D%E8%AE%A9%E4%B8%8D%E7%AD%89%E4%BA%8E%E6%8E%88%E6%9D%83%EF%BC%9B%E8%A6%81%E5%8A%A8%E5%88%AB%E4%BA%BA%E7%9A%84%E7%B3%BB%E7%BB%9F%EF%BC%8C%E9%9C%80%E8%A6%81%E6%98%8E%E7%A1%AE%E3%80%81%E5%8F%AF%E8%BF%BD%E6%BA%AF%E7%9A%84%E8%AE%B8%E5%8F%AF%EF%BC%8C%E5%8F%A3%E5%A4%B4%E9%BB%98%E8%AE%B8%E5%9C%A8%E5%87%BA%E9%97%AE%E9%A2%98%E6%97%B6%E4%BF%9D%E6%8A%A4%E4%B8%8D%E4%BA%86%E4%BB%BB%E4%BD%95%E4%BA%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>找朋友的网站随便试，反正他没说不让</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%A4%E5%A4%84%E9%83%BD%E9%94%99%EF%BC%9A%E4%B8%80%E6%98%AF%E6%96%B9%E6%B3%95%E5%90%8D%E5%BF%85%E9%A1%BB%E5%A4%A7%E5%86%99%EF%BC%8CHTTP%20%E6%96%B9%E6%B3%95%E5%8C%BA%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8CPOST%20%E4%B8%8D%E6%98%AF%20post%EF%BC%9B%E4%BA%8C%E6%98%AF%E5%BC%80%E5%85%B3%E8%A6%81%E7%94%A8%E5%A4%A7%E5%86%99%20-X%EF%BC%8C%E5%B0%8F%E5%86%99%20-x%20%E6%98%AF%E2%80%9C%E8%B5%B0%E5%93%AA%E4%B8%AA%E4%BB%A3%E7%90%86%E2%80%9D%E7%9A%84%E6%84%8F%E6%80%9D%EF%BC%8C%E5%86%99%E9%94%99%E4%BA%86%E5%91%BD%E4%BB%A4%E8%A1%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E5%9C%A8%E6%8C%87%E5%AE%9A%E6%96%B9%E6%B3%95%EF%BC%8C%E5%AE%9E%E9%99%85%E5%8D%B4%E5%AE%8C%E5%85%A8%E4%B8%8D%E6%98%AF%E9%82%A3%E5%9B%9E%E4%BA%8B%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E5%85%88%E7%94%A8%20tr%20%E6%8A%8A%E5%80%BC%E7%BF%BB%E6%88%90%E5%A4%A7%E5%86%99%EF%BC%8C%E5%86%8D%E6%8A%8A%E5%BC%80%E5%85%B3%E6%94%B9%E6%88%90%20-X%E3%80%82%E8%BF%99%E7%B1%BB%E9%94%99%E8%AF%AF%E4%BB%8E%E8%BE%93%E5%87%BA%E4%B8%8A%E5%B0%B1%E8%83%BD%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%EF%BC%9A%E5%91%BD%E4%BB%A4%E9%87%8C%E5%87%BA%E7%8E%B0%E4%BA%86%20x%20%E6%88%96%E5%B0%8F%E5%86%99%E6%96%B9%E6%B3%95%EF%BC%8C%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E4%B8%80%E8%A1%8C%E8%BF%98%E6%B2%A1%E5%86%99%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段脚本想打印将要执行的命令，要求方法一定是大写 POST，结果打印出来是小写 post，而且方法开关也写错了。改好它。</div>
+  <pre class="ex-code"><code>m=post
+printf 'curl -s -x %s -d name=alice http://127.0.0.1:8080/v1/users\n' &quot;$m&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>m=post
+m=$(printf '%s' &quot;$m&quot; | tr 'a-z' 'A-Z')
+printf 'curl -s -X %s -d name=alice http://127.0.0.1:8080/v1/users\n' &quot;$m&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="Network%20%E9%9D%A2%E6%9D%BF%E4%B8%89%E7%9C%8B%E6%B3%95%EF%BC%9AHeaders%20%E7%9C%8B%E6%96%B9%E6%B3%95%E3%80%81%E5%9C%B0%E5%9D%80%E3%80%81%E7%8A%B6%E6%80%81%E7%A0%81%E5%92%8C%E9%A6%96%E9%83%A8%EF%BC%8CPayload%20%E7%9C%8B%E8%AF%B7%E6%B1%82%E6%AD%A3%E6%96%87%EF%BC%8CResponse%20%E7%9C%8B%E5%93%8D%E5%BA%94%E5%86%85%E5%AE%B9%E3%80%82%E4%B8%89%E4%B8%AA%E9%83%BD%E5%AF%B9%E4%B8%8A%EF%BC%8C%E6%89%8D%E8%83%BD%E8%AF%B4%E6%B8%85%E2%80%9C%E6%88%91%E5%8F%91%E4%BA%86%E4%BB%80%E4%B9%88%E3%80%81%E5%AF%B9%E6%96%B9%E5%9B%9E%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在 DevTools 里想确认某个 POST 请求到底把什么数据发给了服务器，看哪里？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%BF%99%E4%B8%80%E6%A0%8F%E5%B0%B1%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E5%AE%9E%E9%99%85%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E6%AD%A3%E6%96%87%EF%BC%8C%E8%A1%A8%E5%8D%95%E5%92%8C%20JSON%20%E9%83%BD%E4%BC%9A%E6%8C%89%E5%AD%97%E6%AE%B5%E6%88%96%E5%8E%9F%E6%96%87%E5%B1%95%E5%BC%80%EF%BC%8C%E8%BF%98%E8%83%BD%E7%9C%8B%E5%88%B0%E5%BD%93%E6%97%B6%E7%9A%84%20Content-Type%E3%80%82">
+        <span class="k">A</span>
+        <span>点开该请求，在 Payload 或 Request Body 一栏看请求正文</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Response%20%E6%98%AF%E6%9C%8D%E5%8A%A1%E5%99%A8%E5%9B%9E%E6%9D%A5%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E5%8F%AA%E8%83%BD%E5%8F%8D%E6%8E%A8%EF%BC%8C%E6%AD%A3%E6%96%87%E9%87%8C%E5%8F%AF%E8%83%BD%E8%A2%AB%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8A%A0%E5%B7%A5%E8%BF%87%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%94%A8%E7%BB%93%E6%9E%9C%E7%8C%9C%E5%8E%9F%E5%9B%A0%E3%80%82">
+        <span class="k">B</span>
+        <span>看 Response 一栏就够了</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82%E8%BE%93%E5%85%A5%E6%A1%86%E9%87%8C%E7%9A%84%E5%80%BC%E5%8F%AA%E6%98%AF%E9%A1%B5%E9%9D%A2%E7%8A%B6%E6%80%81%EF%BC%8C%E8%84%9A%E6%9C%AC%E5%8F%AF%E8%83%BD%E6%94%B9%E5%86%99%E3%80%81%E8%A3%81%E5%89%AA%E3%80%81%E5%8A%A0%E5%AF%86%E4%B9%8B%E5%90%8E%E5%86%8D%E5%8F%91%EF%BC%8C%E5%92%8C%E7%9C%9F%E6%AD%A3%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E6%AD%A3%E6%96%87%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>看 Elements 面板里的输入框</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%99%E3%80%82Console%20%E5%8F%AA%E5%9C%A8%E8%84%9A%E6%9C%AC%E5%87%BA%E9%94%99%E6%88%96%E6%9C%89%E6%98%BE%E5%BC%8F%E6%97%A5%E5%BF%97%E6%97%B6%E6%89%8D%E6%9C%89%E5%86%85%E5%AE%B9%EF%BC%8C%E6%AD%A3%E5%B8%B8%E7%9A%84%E8%AF%B7%E6%B1%82%E6%AD%A3%E6%96%87%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E9%82%A3%E9%87%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>看 Console 里的报错信息</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22time_total%22%5D" data-explain="-w%20%E6%94%AF%E6%8C%81%E4%B8%80%E7%BB%84%E9%A2%84%E8%AE%BE%E5%8F%98%E9%87%8F%EF%BC%8C%E5%B8%B8%E7%94%A8%E7%9A%84%E6%98%AF%20http_code%EF%BC%88%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%89%E3%80%81time_total%EF%BC%88%E6%80%BB%E8%80%97%E6%97%B6%E7%A7%92%EF%BC%89%E3%80%81size_download%EF%BC%88%E4%B8%8B%E8%BD%BD%E5%AD%97%E8%8A%82%E6%95%B0%EF%BC%89%E3%80%81content_type%EF%BC%88%E5%93%8D%E5%BA%94%E6%A0%BC%E5%BC%8F%EF%BC%89%E3%80%82%E6%8A%8A%E5%AE%83%E4%BB%AC%E6%8B%BC%E8%BF%9B%E4%B8%80%E4%B8%AA%E6%A0%BC%E5%BC%8F%E4%B8%B2%EF%BC%8C%E5%B0%B1%E8%83%BD%E4%B8%80%E8%A1%8C%E6%89%93%E5%8D%B0%E4%B8%80%E6%9D%A1%E5%B7%A1%E6%A3%80%E7%BB%93%E6%9E%9C%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%AD%98%E6%88%90%E8%A1%A8%E6%A0%BC%EF%BC%8C%E4%B8%8D%E5%BF%85%E5%86%8D%E5%86%99%E9%A2%9D%E5%A4%96%E7%9A%84%E8%A7%A3%E6%9E%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 -w 格式串里的变量名，让 curl 最后打印“状态码 耗时秒数”。</div>
+  <pre class="ex-code"><code>curl -s -o /dev/null -w '%{http_code} %{____}\n' http://127.0.0.1:8080/v1/users</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>名字由 time 和 total 两个词用下划线连起来，表示整个请求总共花了多少秒。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%2Fv1%2Fusers%3Fpage%3D2" data-explain="%E5%85%88%E6%8A%8A%E5%8D%8F%E8%AE%AE%E5%8A%A0%E4%B8%BB%E6%9C%BA%E6%95%B4%E6%AE%B5%E5%88%87%E6%8E%89%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E4%BB%8E%E6%96%9C%E6%9D%A0%E5%BC%80%E5%A7%8B%E3%80%81%E5%B8%A6%E7%9D%80%E6%9F%A5%E8%AF%A2%E4%B8%B2%E5%92%8C%E7%89%87%E6%AE%B5%EF%BC%9B%E5%86%8D%E6%8A%8A%E4%BB%8E%20%23%20%E5%88%B0%E7%BB%93%E5%B0%BE%E7%9A%84%E5%86%85%E5%AE%B9%E6%95%B4%E6%AE%B5%E5%88%A0%E6%8E%89%EF%BC%8C%E5%BE%97%E5%88%B0%20%2Fv1%2Fusers%3Fpage%3D2%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9C%9F%E6%AD%A3%E5%86%99%E8%BF%9B%E8%AF%B7%E6%B1%82%E8%A1%8C%E7%9A%84%E9%82%A3%E9%83%A8%E5%88%86%EF%BC%9A%E7%89%87%E6%AE%B5%E6%B0%B8%E8%BF%9C%E4%B8%8D%E4%BC%9A%E5%87%BA%E7%8E%B0%E5%9C%A8%E8%AF%B7%E6%B1%82%E9%87%8C%E3%80%82%E7%90%86%E8%A7%A3%E8%BF%99%E4%B8%80%E7%82%B9%EF%BC%8C%E4%BD%A0%E6%89%8D%E8%83%BD%E8%A7%A3%E9%87%8A%E3%80%8C%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8A%8A%E5%8F%82%E6%95%B0%E5%86%99%E5%9C%A8%20%23%20%E5%90%8E%E9%9D%A2%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%94%B6%E4%B8%8D%E5%88%B0%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">地址里带片段 #top，脚本只去掉片段不删别的东西，打印什么？</div>
+  <pre class="ex-code"><code>url='http://127.0.0.1:8080/v1/users?page=2#top'
+host='127.0.0.1:8080'
+pathq=${url#*&quot;$host&quot;}
+printf '%s\n' &quot;${pathq%%#*}&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先用 ${url#*&quot;$host&quot;} 把协议加主机整段切掉，剩下的正好从斜杠开始；%% 再从右边删最长匹配，#* 表示井号加它后面的所有内容。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在只属于自己的本机环境里起一个会回显请求的测试服务，用 curl 完成一次 GET 和一次 POST，把服务端收到的 method、path、body、headers 逐项对回自己写的命令，最后为每个参数写出它在哪个位置、为什么放这里。</h2></div>
+  <p class="prose"><b>准备：</b>一台你能控制的 Linux 或装了 Git Bash 的 Windows；curl 和一个 python3（用来起 200 行的回显服务）。工作目录用 ~/lab-b01，服务只监听 127.0.0.1:8080，不要映射到公网。本实验全程只对 127.0.0.1 发请求，仅限自己的实验环境、CTF 或明确授权的靶场；要练别人的系统，先拿到明确许可。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>在 ~/lab-b01 里建好回显服务并后台启动，用 curl 先发一条最朴素的 GET，确认服务端回了一段 JSON，里面能看到 method、path 和 headers 三个键。</li><li>发一条带 query 的 GET：地址写 /v1/users?page=2&amp;size=10，注意整条地址加单引号。把回显里的 path 抄下来，确认参数出现在 path 里而不是 headers 或 body 里。</li><li>发两条 POST：一条用 -d 'name=alice&amp;age=18' 发表单，一条用 -H 'Content-Type: application/json' -d '{&quot;name&quot;:&quot;alice&quot;,&quot;age&quot;:18}' 发 JSON。对比回显里的 body 和 headers，写出 Content-Type 分别是什么。</li><li>发一条带自定义首部的 GET：-H 'X-Request-Id: req-001'，在回显的 headers 里找到它，确认位置是首部而不是 query。</li><li>把上面四条请求各跑一次只取状态码（-s -o /dev/null -w '%{http_code}'），再故意把 JSON 那条的 Content-Type 删掉发一次，记下状态码和回显内容，然后写一张六列记录表：序号、方法、地址、参数名、参数位置、一句话理由。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>四条请求的回显 JSON 里，GET 那条的 path 是 /v1/users?page=2&amp;size=10，方法字段是 GET；两条 POST 的方法字段是 POST，body 字段分别是对表单原文和 JSON 原文</span></li><li><input type="checkbox"><span>带 X-Request-Id 的那条，回显的 headers 里能找到 x-request-id（首部名大小写可能被规范化），而 path 里没有它，说明参数确实走在首部这个位置</span></li><li><input type="checkbox"><span>表单 POST 的 headers 里 Content-Type 是 application/x-www-form-urlencoded，JSON POST 的是 application/json，两条的 body 字段内容各自不同</span></li><li><input type="checkbox"><span>四条 -s -o /dev/null -w '%{http_code}' 都打印 200；删掉 Content-Type 那条是否报 400 取决于你的回显服务，记录下你实际看到的结果并解释原因</span></li><li><input type="checkbox"><span>记录表六列填满，每条参数都写了位置（query / 正文 / 首部），且至少有一句理由提到“query 会进历史和 Referer，所以不放密码”这类具体原因</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p ~/lab-b01 &amp;&amp; cd ~/lab-b01
+
+cat &gt; echo_server.py &lt;&lt;'PY'
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+
+class H(BaseHTTPRequestHandler):
+    def _echo(self, body=b&quot;&quot;):
+        payload = json.dumps({
+            &quot;method&quot;: self.command,
+            &quot;path&quot;: self.path,
+            &quot;headers&quot;: {k: v for k, v in self.headers.items()},
+            &quot;body&quot;: body.decode(&quot;utf-8&quot;, &quot;replace&quot;),
+        }, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header(&quot;Content-Type&quot;, &quot;application/json&quot;)
+        self.send_header(&quot;Content-Length&quot;, str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+    def do_GET(self):
+        self._echo()
+    def do_POST(self):
+        n = int(self.headers.get(&quot;Content-Length&quot;) or 0)
+        self._echo(self.rfile.read(n))
+    def do_PUT(self):
+        n = int(self.headers.get(&quot;Content-Length&quot;) or 0)
+        self._echo(self.rfile.read(n))
+    def log_message(self, fmt, *args):
+        print(&quot;%s %s&quot; % (self.command, self.path), flush=True)
+
+HTTPServer((&quot;127.0.0.1&quot;, 8080), H).serve_forever()
+PY
+
+python3 echo_server.py &amp;
+sleep 1
+
+curl -s 'http://127.0.0.1:8080/v1/users?page=2&amp;size=10'
+curl -s -X POST -d 'name=alice&amp;age=18' 'http://127.0.0.1:8080/v1/users'
+curl -s -X POST -H 'Content-Type: application/json' -d '{&quot;name&quot;:&quot;alice&quot;,&quot;age&quot;:18}' 'http://127.0.0.1:8080/v1/users'
+curl -s -H 'X-Request-Id: req-001' 'http://127.0.0.1:8080/v1/users/7'
+curl -s -o /dev/null -w 'GET %{http_code}\n' 'http://127.0.0.1:8080/v1/users?page=2'
+curl -s -X POST -d '{&quot;name&quot;:&quot;alice&quot;}' 'http://127.0.0.1:8080/v1/users'</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>服务没起来的常见原因：8080 端口被占（换 8081 并同步改所有命令）、python3 不在 PATH（试 python）、后台进程被上一条命令的超时杀掉。想看服务端那边收到什么，就看启动服务的那个终端窗口，log_message 会把每次请求打一行；想更细就把 curl 加 -v，注意 &gt; 开头的行是发出去的请求，&lt; 开头的是收到的响应。地址里有 &amp; 一定要整条加单引号，否则你会看到 curl 只发了半个地址、后半截变成了一次变量赋值。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>请求记录单：四条 curl 与一张参数位置表</h2></div>
+  <p class="brief">对你本机的实验服务发四条请求（query 的 GET、表单 POST、JSON POST、带自定义首部的 GET），把每条命令、每个参数的位置和理由整理成一张能交给同事复核的记录表，并写一个脚本在每次提交前自检这张表有没有漏项。全程只对 127.0.0.1 操作。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>四条请求分别覆盖参数的位置：query、正文（表单格式）、正文（JSON 格式）、首部，四种位置各有一条，正文那两条靠 Content-Type 区分</li><li>每条记录都写清方法、完整地址（含参数）、参数名、参数位置、一句话理由，JSON 那条必须在命令里出现 -H 'Content-Type: application/json'</li><li>记录表用竖线分隔的 tsv 存，字段顺序固定为 方法|地址|参数名|位置|理由|命令，方便脚本按字段检查</li><li>自检脚本要报出每种位置各有几条、有没有缺；缺任何一种位置就打印缺哪一种并以非零状态码退出</li><li>至少写一条“为什么这个值不能放 query”的理由，理由要落到历史记录、代理日志、服务器访问日志或 Referer 这些具体位置</li><li>所有命令只出现 127.0.0.1，脚本里如果有别的地址就判为不合格</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先建 lab-b01 工作目录，在 requests.tsv 里按“方法|地址|参数名|位置|理由|命令”的六列格式写下四条记录，先只写两列试跑通格式</li><li>补完六列，把每条命令原样抄进去（引号也要抄，地址含 &amp; 的必须带单引号），保存后用 wc -l 确认是 4 行</li><li>写自检脚本：用 while IFS='|' read 逐行拆字段，把位置不是 query/正文/首部 的行报出来，再统计每种位置各几条</li><li>用 awk 按位置分组计数，把结果打印成“query 1 条 / 正文 2 条 / 首部 1 条”的样子；缺哪种就打印缺失并以状态码 1 退出</li><li>用 grep -c '127.0.0.1' 确认每条命令都指向本机，再把 grep -v '127.0.0.1' 有输出的行单独报出来</li><li>最后对着本机服务把四条命令逐条跑一遍，把状态码补进记录表（或另存 status.tsv），并把这个过程写进报告末尾</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=lab-b01
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 四条记录, 六列: 方法|地址|参数名|位置|理由|命令
+#    位置只能用 query / 正文 / 首部 三个词
+printf '%s\n' \
+  &quot;GET|http://127.0.0.1:8080/v1/users?page=2&amp;size=10|page,size|query|TODO 理由|curl -s -o /dev/null -w 'GET %{http_code}\\n' 'http://127.0.0.1:8080/v1/users?page=2&amp;size=10'&quot; \
+  &quot;POST|http://127.0.0.1:8080/v1/users|name,age|正文|TODO 理由|curl -s -X POST -d 'name=alice&amp;age=18' 'http://127.0.0.1:8080/v1/users'&quot; \
+  &quot;TODO 第三条 JSON POST&quot; \
+  &quot;TODO 第四条 带首部的 GET&quot; &gt; requests.tsv
+
+echo &quot;== 记录条数 ==&quot;
+grep -c . requests.tsv
+
+echo &quot;== 逐条 ==&quot;
+while IFS='|' read -r method url params pos reason cmd; do
+  printf '%s %s 参数=%s 位置=%s\n' &quot;$method&quot; &quot;$url&quot; &quot;$params&quot; &quot;$pos&quot;
+done &lt; requests.tsv
+
+echo &quot;== 位置分组 ==&quot;
+# TODO 用 awk 统计每种位置各几条, 缺哪种就报缺失
+
+echo &quot;== 边界核对 ==&quot;
+# TODO 只允许 127.0.0.1, 出现别的地址就报出来</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=lab-b01
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 四条记录, 六列: 方法|地址|参数名|位置|理由|命令
+printf '%s\n' \
+  &quot;GET|http://127.0.0.1:8080/v1/users?page=2&amp;size=10|page,size|query|分页是同一批资源的不同视图, 放地址里方便整条复制复现, 它也不怕被日志看见|curl -s -o /dev/null -w 'GET %{http_code}\\n' 'http://127.0.0.1:8080/v1/users?page=2&amp;size=10'&quot; \
+  &quot;POST|http://127.0.0.1:8080/v1/users|name,age|正文|新建记录要把数据交给服务器, 放正文不进地址栏也不进 Referer|curl -s -X POST -d 'name=alice&amp;age=18' 'http://127.0.0.1:8080/v1/users'&quot; \
+  &quot;POST|http://127.0.0.1:8080/v1/users|name,age|正文|同样是正文但格式换成 JSON, 所以必须同时声明 Content-Type|curl -s -X POST -H 'Content-Type: application/json' -d '{\&quot;name\&quot;:\&quot;alice\&quot;,\&quot;age\&quot;:18}' 'http://127.0.0.1:8080/v1/users'&quot; \
+  &quot;GET|http://127.0.0.1:8080/v1/users/7|X-Request-Id|首部|追踪编号只给日志用, 它既不是资源标识也不是筛选条件|curl -s -H 'X-Request-Id: req-001' 'http://127.0.0.1:8080/v1/users/7'&quot; &gt; requests.tsv
+
+echo &quot;== 记录条数 ==&quot;
+grep -c . requests.tsv
+
+echo &quot;== 逐条 ==&quot;
+n=0
+while IFS='|' read -r method url params pos reason cmd; do
+  n=$((n+1))
+  printf '%d) %s %s\n' &quot;$n&quot; &quot;$method&quot; &quot;$url&quot;
+  printf '   参数 %s 位置 %s\n' &quot;$params&quot; &quot;$pos&quot;
+  printf '   理由 %s\n' &quot;$reason&quot;
+  printf '   命令 %s\n' &quot;$cmd&quot;
+done &lt; requests.tsv
+printf '共 %d 条\n' &quot;$n&quot;
+
+echo &quot;== 位置分组 ==&quot;
+bad=0
+for p in query 正文 首部; do
+  c=$(awk -F'|' -v want=&quot;$p&quot; '$4==want' requests.tsv | grep -c .)
+  printf '%s %d 条\n' &quot;$p&quot; &quot;$c&quot;
+  if [ &quot;$c&quot; -lt 1 ]; then printf '缺失位置 %s\n' &quot;$p&quot;; bad=1; fi
+done
+
+echo &quot;== 位置取值检查 ==&quot;
+while IFS='|' read -r method url params pos reason cmd; do
+  case $pos in
+    query|正文|首部) ;;
+    *) printf '位置写错: %s 用了 %s\n' &quot;$method&quot; &quot;$pos&quot;; bad=1 ;;
+  esac
+done &lt; requests.tsv
+
+echo &quot;== 边界核对 ==&quot;
+off=$(grep -v '127.0.0.1' requests.tsv | grep -c .)
+if [ &quot;$off&quot; -eq 0 ]; then
+  printf '全部指向本机 127.0.0.1, 共 %s 条\n' &quot;$(grep -c '127.0.0.1' requests.tsv)&quot;
+else
+  printf '有 %s 条不是本机地址, 拒绝提交\n' &quot;$off&quot;
+  bad=1
+fi
+
+echo &quot;== 为什么不能放 query ==&quot;
+printf '%s\n' '密码和令牌会落进浏览器历史, 代理日志, 服务器访问日志, 以及跨站跳转的 Referer, 所以走正文或 Authorization 首部'
+
+if [ &quot;$bad&quot; -ne 0 ]; then
+  echo '自检未通过, 按上面的提示补记录'
+  exit 1
+fi
+echo '自检通过: 四个位置齐全, 全部指向本机'</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>跑一遍脚本，最后一行是“自检通过: 四个位置齐全, 全部指向本机”，退出码 0；临时把某条记录的“首部”改成 query 再跑，脚本会报缺失位置并退出 1</span></li><li><input type="checkbox"><span>requests.tsv 确实是 4 行，每条都含方法、地址、参数名、位置、理由、命令六段，位置只用了 query / 正文 / 首部 三个词</span></li><li><input type="checkbox"><span>JSON 那条命令里能看到 -H 'Content-Type: application/json'，并且理由里说明了正文格式与 Content-Type 必须配对</span></li><li><input type="checkbox"><span>对着本机实验服务把四条命令跑过，记录里填了状态码，且能说出“删掉 Content-Type 之后那条为什么可能回 400”</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把记录表扩成 6 条：加上一条把同一批参数用 -G 拼进 query 的 GET，以及一条把值里带 &amp; 的参数编码成 %26 的 GET，再各写一句理由说明为什么选这个位置</li><li>给脚本加一个 --run 开关：只有传了才对 127.0.0.1 真正发请求，并把 http_code 和 time_total 追加写入 status.tsv；不传就只做静态自检，保证在没有实验服务的机器上也能跑通</li><li>用 DevTools 抓一次真实（自己实验环境里的）表单提交，Copy as cURL 之后把命令和你的 -d 写法并排贴出来，指出浏览器自动多加了哪些首部，并解释其中哪一个会影响服务端解析正文</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 45 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B02.html">第 2 课：会话、Cookie 与 JWT →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

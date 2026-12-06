@@ -1,0 +1,1126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>认证与会话缺陷：从弱口令到会话固定的五个坑 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="把一次登录拆成验口令、限次数、发会话、给令牌四步，用真实响应头把五个风险点逐个取证。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B05" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 5 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>认证与会话缺陷：从弱口令到会话固定的五个坑</h1>
+    <p class="tagline">把一次登录拆成验口令、限次数、发会话、给令牌四步，用真实响应头把五个风险点逐个取证。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：登录流程审查单 + audit.sh：把五个风险点变成可复核的判定</span>
+      <span class="pill">需要知道 HTTP 请求与响应长什么样、Cookie 用来记住登录状态（本模块前几课讲过），终端里会用 printf、grep、awk、curl（Linux 与网络课里练过）。本课所有实验都在自己搭的本地靶场上做，不需要任何真实站点。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能说清一次登录里“口令校验”与“会话签发”各负责什么，以及弱口令为什么等于没有口令</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能给登录接口写出限流的三个维度与递增退避，并说清只按账号锁定为什么会造成拒绝服务</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能识别会话固定与会话预测两种缺陷，并说出“登录后重新签发会话 ID”为什么能挡住前者</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能对一个登录流程走完五条取证，列出 5 个风险点并给每条写出可执行的修法</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>先把口令这道门看住：弱口令、字典与存储</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b05-01-pwcheck.sh</span></div>
+    <pre class="code"><code>pw=&quot;Passw0rd&quot;
+len=${#pw}
+sets=&quot;&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[a-z]' &amp;&amp; sets=&quot;$sets 小写&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[A-Z]' &amp;&amp; sets=&quot;$sets 大写&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[0-9]' &amp;&amp; sets=&quot;$sets 数字&quot;
+printf '%s\n' &quot;长度 $len 字符类别:$sets&quot;</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>长度 8 字符类别: 小写 大写 数字</code></div>
+  </div></div>
+  
+  <p class="prose">认证（authentication）就是回答“你是谁”；授权（authorization）是“你能做什么”。登录流程只做第一件事，本课也只讲这一步。</p>
+    <p class="prose">一次登录的形状是固定的：浏览器把账号和口令放进请求（通常是 POST）交给服务端 → 服务端比对 → 比对成功就发一张会话凭证（通常是 Cookie 里的会话 ID）→ 之后每次请求都带着它，服务端不必再问口令。所以“登录安全”其实是两段：口令这一段、会话这一段。</p>
+    <p class="prose">口令（password）是“只有你和服务器知道的共享秘密”。它强不强，只看两件事：够不够长、容不容易被猜到。符号多花哨不在这两项里。</p>
+    <p class="prose">弱口令指的是常见词、键盘序、生日、名字加数字这一类。它们的共同点是都躺在攻击者的字典（dictionary，把常见口令和常见变形整理成的词表）里。字典里有的口令等于没有口令——攻击者不是“猜中”的，是从表里查到的。</p>
+    <p class="prose">撞库（credential stuffing）和爆破不是一回事。爆破是盯着一个账号反复猜；撞库是拿别处泄露的账号口令对，批量往你的登录框里试，赌的是人会在多个站点复用同一个口令。防护的侧重点因此不同：爆破怕次数多，撞库怕“口令本身已经泄露”。</p>
+    <p class="prose">服务端也不该存明文口令。正确做法是慢哈希（slow hash，故意算得很慢的哈希函数）：bcrypt 或 argon2，每个用户再配一段独立的随机盐（salt），算出来的值不可逆。这样即使数据库被拿走，攻击者也要为每个口令单独付出很大代价。</p>
+    <p class="prose">MD5、SHA-1 这类快哈希不适合存口令：它们设计目标就是快，一秒能算上亿次，配上现成的口令库，几小时就能批量还原。加盐只能防“同一口令算出同一结果”，救不了“算得太快”。</p>
+    <p class="prose">口令策略也常被做错。强制“必须含大小写数字符号、90 天换一次”会把人逼出 Passw0rd! 和 P@ssw0rd2024 这种既难记又好猜的东西。更有效的是：要求足够长（例如最少 12 位）、拦住常见弱口令与已泄露口令、不强制无差别定期更换。</p>
+    <p class="prose">边界说清楚：本课所有现象验证、弱口令尝试、爆破实验，只在你自己的实验环境、CTF 靶场或拿到明确书面授权的系统里做。对真实站点发一次连续的失败登录，就已经是攻击行为，不是学习。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>登录分两段：先验口令，再签发会话；之后所有请求靠会话凭证证明已登录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>口令强度看长度与可猜性，不看符号多花哨；字典里有的口令等于没有口令</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>爆破是猜一个账号，撞库是拿别处泄露的账号口令对批量试，两者防护侧重点不同</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>口令要存慢哈希加盐（bcrypt/argon2），不能存明文，也不要用 MD5 这类快哈希</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>策略优先长度与“拦弱口令、拦已泄露口令”，别靠强制轮换复杂符号</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E9%95%BF%E5%BA%A6%206%20%E5%AD%97%E7%AC%A6%E7%B1%BB%E5%88%AB%3A%20%E5%B0%8F%E5%86%99%20%E6%95%B0%E5%AD%97" data-explain="abc123%20%E9%95%BF%206%20%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%9B%E5%90%AB%E5%B0%8F%E5%86%99%E5%AD%97%E6%AF%8D%20a%E3%80%81b%E3%80%81c%EF%BC%8C%E8%BF%BD%E5%8A%A0%E2%80%9C%E5%B0%8F%E5%86%99%E2%80%9D%EF%BC%9B%E4%B8%8D%E5%90%AB%E5%A4%A7%E5%86%99%EF%BC%8Cgrep%20%E8%BF%94%E5%9B%9E%E9%9D%9E%E9%9B%B6%EF%BC%8C%26%26%20%E5%90%8E%E9%9D%A2%E7%9A%84%E8%B5%8B%E5%80%BC%E4%B8%8D%E6%89%A7%E8%A1%8C%EF%BC%9B%E5%90%AB%E6%95%B0%E5%AD%97%EF%BC%8C%E8%BF%BD%E5%8A%A0%E2%80%9C%E6%95%B0%E5%AD%97%E2%80%9D%E3%80%82%E6%9C%80%E7%BB%88%E6%89%93%E5%8D%B0%E2%80%9C%E9%95%BF%E5%BA%A6%206%20%E5%AD%97%E7%AC%A6%E7%B1%BB%E5%88%AB%3A%20%E5%B0%8F%E5%86%99%20%E6%95%B0%E5%AD%97%E2%80%9D%E3%80%82%E8%BF%99%E7%B1%BB%E6%A3%80%E6%9F%A5%E5%8F%AA%E5%9B%9E%E7%AD%94%E2%80%9C%E5%AD%97%E7%AC%A6%E7%A7%8D%E7%B1%BB%E5%A4%9F%E4%B8%8D%E5%A4%9F%E2%80%9D%EF%BC%8C%E4%B8%8D%E5%9B%9E%E7%AD%94%E2%80%9C%E5%AE%B9%E4%B8%8D%E5%AE%B9%E6%98%93%E8%A2%AB%E7%8C%9C%E5%88%B0%E2%80%9D%E2%80%94%E2%80%94abc123%20%E7%A7%8D%E7%B1%BB%E9%BD%90%E5%85%A8%EF%BC%8C%E5%8D%B4%E6%8E%92%E5%9C%A8%E6%AF%8F%E4%B8%AA%E5%BC%B1%E5%8F%A3%E4%BB%A4%E5%AD%97%E5%85%B8%E7%9A%84%E5%89%8D%E5%87%A0%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段口令强度检查跑完打印什么？</div>
+  <pre class="ex-code"><code>pw=&quot;abc123&quot;
+len=${#pw}
+sets=&quot;&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[a-z]' &amp;&amp; sets=&quot;$sets 小写&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[A-Z]' &amp;&amp; sets=&quot;$sets 大写&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[0-9]' &amp;&amp; sets=&quot;$sets 数字&quot;
+printf '%s\n' &quot;长度 $len 字符类别:$sets&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三段 grep 依次判断有没有小写、大写、数字，命中才往 sets 里追加；这里没有大写字母，所以“大写”这一段不会出现。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E5%8F%AA%E6%9C%89%E4%B8%A4%E6%9D%A1%EF%BC%9A%E5%8F%AF%E9%80%86%E4%B8%8D%E5%8F%AF%E9%80%86%E3%80%81%E7%AE%97%E5%BE%97%E5%BF%AB%E4%B8%8D%E5%BF%AB%E3%80%82%E5%AD%98%E5%8F%A3%E4%BB%A4%E8%A6%81%E7%9A%84%E6%98%AF%E2%80%9C%E8%83%BD%E9%AA%8C%E8%AF%81%E3%80%81%E4%B8%8D%E8%83%BD%E8%BF%98%E5%8E%9F%E3%80%81%E8%BF%98%E5%8E%9F%E6%88%90%E6%9C%AC%E6%9E%81%E9%AB%98%E2%80%9D%EF%BC%8C%E6%85%A2%E5%93%88%E5%B8%8C%E5%8A%A0%E7%9B%90%E6%AD%A3%E5%A5%BD%E6%BB%A1%E8%B6%B3%E4%B8%89%E6%9D%A1%EF%BC%9B%E5%BF%AB%E5%93%88%E5%B8%8C%E5%8F%AA%E6%BB%A1%E8%B6%B3%E7%AC%AC%E4%B8%80%E6%9D%A1%EF%BC%8C%E5%8F%AF%E9%80%86%E5%AD%98%E5%82%A8%E4%B8%80%E6%9D%A1%E9%83%BD%E4%B8%8D%E6%BB%A1%E8%B6%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务端保存用户口令，下面哪种做法是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E6%85%A2%E5%93%88%E5%B8%8C%E6%8A%8A%E6%AF%8F%E6%AC%A1%E7%8C%9C%E6%B5%8B%E7%9A%84%E6%88%90%E6%9C%AC%E6%8A%AC%E9%AB%98%EF%BC%8C%E9%9A%8F%E6%9C%BA%E7%9B%90%E8%AE%A9%E5%90%8C%E4%B8%80%E5%8F%A3%E4%BB%A4%E5%9C%A8%E4%B8%8D%E5%90%8C%E7%94%A8%E6%88%B7%E9%82%A3%E9%87%8C%E7%AE%97%E5%87%BA%E4%B8%8D%E5%90%8C%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%AD%97%E5%85%B8%E5%92%8C%E5%BD%A9%E8%99%B9%E8%A1%A8%E9%83%BD%E7%94%A8%E4%B8%8D%E4%B8%8A%EF%BC%8C%E8%80%8C%E4%B8%94%E4%B8%8D%E5%8F%AF%E9%80%86%E3%80%82">
+        <span class="k">A</span>
+        <span>用 bcrypt 或 argon2 这类慢哈希，每个用户加独立的随机盐后再存</span>
+      </button><button class="opt" data-ok="0" data-why="MD5%20%E6%98%AF%E5%BF%AB%E5%93%88%E5%B8%8C%EF%BC%8C%E4%B8%80%E7%A7%92%E8%83%BD%E7%AE%97%E4%B8%8A%E4%BA%BF%E6%AC%A1%EF%BC%8C%E9%85%8D%E4%B8%8A%E6%B3%84%E9%9C%B2%E7%9A%84%E5%8F%A3%E4%BB%A4%E5%BA%93%E5%87%A0%E5%B0%8F%E6%97%B6%E5%B0%B1%E8%83%BD%E6%89%B9%E9%87%8F%E8%BF%98%E5%8E%9F%EF%BC%9B%E7%9B%90%E4%B9%9F%E6%95%91%E4%B8%8D%E4%BA%86%E2%80%9C%E7%AE%97%E5%BE%97%E5%BF%AB%E2%80%9D%E8%BF%99%E4%B8%80%E6%9D%A1%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">存 MD5(口令)，因为 MD5 也是哈希，同样不可逆</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AF%86%E9%92%A5%E4%B8%80%E6%97%A6%E9%9A%8F%E4%BB%A3%E7%A0%81%E6%88%96%E9%85%8D%E7%BD%AE%E6%B3%84%E9%9C%B2%EF%BC%8C%E5%85%A8%E9%83%A8%E5%8F%A3%E4%BB%A4%E7%AB%8B%E5%88%BB%E5%8F%98%E6%98%8E%E6%96%87%EF%BC%9B%E8%80%8C%E4%B8%94%E6%AF%94%E5%AF%B9%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E8%BF%98%E5%8E%9F%E6%98%8E%E6%96%87%EF%BC%8C%E5%8F%AF%E9%80%86%E5%AD%98%E5%82%A8%E7%AD%89%E4%BA%8E%E7%99%BD%E7%99%BD%E5%A4%9A%E4%BA%A4%E4%B8%80%E6%8A%8A%E9%92%A5%E5%8C%99%E3%80%82">
+        <span class="k">C</span>
+        <span>用对称加密存起来，需要时解密再比对</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%95%B0%E6%8D%AE%E5%BA%93%E8%A2%AB%E8%AF%BB%E5%88%B0%E7%9A%84%E9%80%94%E5%BE%84%E5%A4%AA%E5%A4%9A%EF%BC%88%E6%B3%A8%E5%85%A5%E3%80%81%E5%A4%87%E4%BB%BD%E6%B3%84%E9%9C%B2%E3%80%81%E8%AF%AF%E9%85%8D%E7%BD%AE%EF%BC%89%EF%BC%9B%E4%B8%80%E6%AC%A1%E6%B3%84%E9%9C%B2%EF%BC%8C%E6%89%80%E6%9C%89%E5%8F%A3%E4%BB%A4%E8%BF%9E%E5%90%8C%E7%94%A8%E6%88%B7%E5%9C%A8%E5%85%B6%E4%BB%96%E7%AB%99%E7%82%B9%E7%9A%84%E5%A4%8D%E7%94%A8%E5%8F%A3%E4%BB%A4%E4%B8%80%E8%B5%B7%E5%AE%8C%E8%9B%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>直接存明文，靠数据库不对外来保证安全</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-qx%22%2C%22-xq%22%2C%22-q%20-x%22%2C%22-x%20-q%22%5D" data-explain="%E5%A1%AB%20-qx%EF%BC%88%E9%A1%BA%E5%BA%8F%E6%97%A0%E6%89%80%E8%B0%93%EF%BC%89%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E5%91%BD%E4%B8%AD%E5%B8%B8%E8%A7%81%E5%BC%B1%E5%8F%A3%E4%BB%A4%E2%80%9D%E3%80%82-q%20%E5%8F%AA%E5%85%B3%E5%BF%83%E6%9C%89%E6%B2%A1%E6%9C%89%E5%91%BD%E4%B8%AD%EF%BC%8C%E7%94%A8%E9%80%80%E5%87%BA%E7%8A%B6%E6%80%81%E5%9B%9E%E7%AD%94%EF%BC%8C%E5%B1%8F%E5%B9%95%E4%B8%8A%E4%BB%80%E4%B9%88%E9%83%BD%E4%B8%8D%E6%89%93%EF%BC%9B-x%20%E8%A6%81%E6%B1%82%E6%95%B4%E8%A1%8C%E5%AE%8C%E5%85%A8%E7%9B%B8%E7%AD%89%E3%80%82%E5%B0%91%E4%BA%86%20-x%20%E5%B0%B1%E4%BC%9A%E8%AF%AF%E6%8A%A5%EF%BC%9A%E6%8B%BF%20pass%20%E5%8E%BB%E6%9F%A5%EF%BC%8Cpassword%20%E9%82%A3%E4%B8%80%E8%A1%8C%E4%B9%9F%E4%BC%9A%E5%91%BD%E4%B8%AD%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%80%E4%B8%AA%E4%B8%8D%E5%9C%A8%E5%AD%97%E5%85%B8%E9%87%8C%E7%9A%84%E5%8F%A3%E4%BB%A4%E8%A2%AB%E5%88%A4%E6%88%90%E5%BC%B1%E5%8F%A3%E4%BB%A4%E3%80%82%E7%9C%9F%E5%AE%9E%E7%B3%BB%E7%BB%9F%E9%87%8C%E8%BF%99%E4%B8%80%E6%AD%A5%E4%B8%80%E8%88%AC%E7%9B%B4%E6%8E%A5%E6%9F%A5%E2%80%9C%E5%B7%B2%E6%B3%84%E9%9C%B2%E5%8F%A3%E4%BB%A4%E5%BA%93%E2%80%9D%EF%BC%8C%E6%80%9D%E8%B7%AF%E4%B8%80%E6%A0%B7%E2%80%94%E2%80%94%E6%95%B4%E6%9D%A1%E7%9B%B8%E7%AD%89%E6%89%8D%E7%AE%97%E5%91%BD%E4%B8%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面要检查候选口令是否整行命中常见弱口令字典，横线上填 grep 的两个选项（安静模式 + 整行匹配）。</div>
+  <pre class="ex-code"><code>printf '%s\n' 123456 password qwerty &gt; common.txt
+grep ____ 'password' common.txt &gt;/dev/null &amp;&amp; echo 命中常见弱口令</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个选项让 grep 不打印内容、只看退出状态；另一个要求整行完全相同。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="8%E4%BD%8D%3A%2048%20%E4%BD%8D%0A12%E4%BD%8D%3A%2071%20%E4%BD%8D" data-explain="8%20%E4%BD%8D%20%C3%97%20log2(62)%20%E2%89%88%208%20%C3%97%205.95%20%E2%89%88%2047.6%EF%BC%8C%E5%9B%9B%E8%88%8D%E4%BA%94%E5%85%A5%2048%EF%BC%9B12%20%E4%BD%8D%E7%BA%A6%2071.4%EF%BC%8C%E5%8F%96%2071%E3%80%82%E8%BF%99%E7%BB%84%E6%95%B0%E5%AD%97%E6%9C%89%E5%AE%9E%E9%99%85%E5%90%AB%E4%B9%89%EF%BC%9A%E9%95%BF%E5%BA%A6%E4%BB%8E%208%20%E6%8F%90%E5%88%B0%2012%EF%BC%8C%E7%8C%9C%E6%B5%8B%E7%A9%BA%E9%97%B4%E6%B6%A8%E4%BA%86%E7%BA%A6%202%5E23%20%E5%80%8D%EF%BC%88%E5%85%AB%E7%99%BE%E5%A4%9A%E4%B8%87%E5%80%8D%EF%BC%89%EF%BC%8C%E8%80%8C%E5%A4%9A%E5%A1%9E%E4%B8%80%E4%B8%AA%E7%AC%A6%E5%8F%B7%E5%8F%AA%E6%B6%A8%E5%87%A0%E5%8D%81%E5%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E5%8F%A3%E4%BB%A4%E7%AD%96%E7%95%A5%E9%87%8C%E2%80%9C%E9%95%BF%E5%BA%A6%E2%80%9D%E7%9A%84%E6%94%B6%E7%9B%8A%E8%BF%9C%E5%A4%A7%E4%BA%8E%E2%80%9C%E5%A4%8D%E6%9D%82%E5%BA%A6%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段算两个口令的熵，打印什么？</div>
+  <pre class="ex-code"><code>awk 'BEGIN { printf &quot;8位: %.0f 位\n&quot;, log(62^8)/log(2); printf &quot;12位: %.0f 位\n&quot;, log(62^12)/log(2) }' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>62 是“大小写字母 + 数字”的字符集大小；熵 = log2(62 的长度次方)，%.0f 把结果四舍五入成整数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A5%BD%E7%AD%96%E7%95%A5%E7%9A%84%E5%88%A4%E6%8D%AE%E6%98%AF%E2%80%9C%E6%94%BB%E5%87%BB%E8%80%85%E8%A6%81%E5%A4%9A%E4%BB%98%E5%A4%9A%E5%B0%91%E4%BB%A3%E4%BB%B7%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E9%9A%BE%E4%B8%8D%E9%9A%BE%E8%AE%B0%E2%80%9D%E3%80%82%E9%95%BF%E5%BA%A6%E4%B8%8E%E5%B7%B2%E6%B3%84%E9%9C%B2%E5%8F%A3%E4%BB%A4%E6%8B%A6%E6%88%AA%E9%83%BD%E7%9B%B4%E6%8E%A5%E4%BD%9C%E7%94%A8%E5%9C%A8%E6%94%BB%E5%87%BB%E6%88%90%E6%9C%AC%E4%B8%8A%EF%BC%9B%E5%A4%8D%E6%9D%82%E5%BA%A6%E8%A7%84%E5%88%99%E5%8F%AA%E6%94%B9%E5%AD%97%E7%AC%A6%E6%9E%84%E6%88%90%EF%BC%8C%E4%B8%8D%E6%94%B9%E5%8F%98%E5%AD%97%E5%85%B8%E8%A6%86%E7%9B%96%E9%9D%A2%EF%BC%9B%E5%BC%BA%E5%88%B6%E8%BD%AE%E6%8D%A2%E8%BF%98%E5%B8%B8%E5%B8%B8%E8%AE%A9%E5%8F%A3%E4%BB%A4%E5%8F%98%E5%BE%97%E6%9B%B4%E5%A5%BD%E7%8C%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种口令策略更有效？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E9%95%BF%E5%BA%A6%E7%9B%B4%E6%8E%A5%E6%8A%AC%E7%8C%9C%E6%B5%8B%E7%A9%BA%E9%97%B4%EF%BC%8C%E6%8B%A6%E5%B7%B2%E6%B3%84%E9%9C%B2%E5%8F%A3%E4%BB%A4%E6%96%AD%E6%8E%89%E6%92%9E%E5%BA%93%EF%BC%8C%E4%B8%8D%E5%BC%BA%E5%88%B6%E8%BD%AE%E6%8D%A2%E5%B0%B1%E9%81%BF%E5%85%8D%E4%BA%86%E2%80%9CPassw0rd1%20%E2%86%92%20Passw0rd2%E2%80%9D%E8%BF%99%E7%A7%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%E7%9A%84%E6%8D%A2%E6%B3%95%E3%80%82">
+        <span class="k">A</span>
+        <span>最少 12 位，拦掉常见弱口令与已泄露口令，不强制定期更换</span>
+      </button><button class="opt" data-ok="0" data-why="8%20%E4%BD%8D%E5%8A%A0%E5%A4%8D%E6%9D%82%E5%BA%A6%E4%BB%8D%E7%84%B6%E8%83%BD%E8%A2%AB%E5%AD%97%E5%85%B8%E8%A6%86%E7%9B%96%EF%BC%8C%E8%80%8C%E4%B8%94%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E4%BC%9A%E6%8A%8A%E7%94%A8%E6%88%B7%E9%80%BC%E5%90%91%20Passw0rd!%20%E8%BF%99%E7%A7%8D%E2%80%9C%E6%BB%A1%E8%B6%B3%E8%A7%84%E5%88%99%E4%BD%86%E7%89%B9%E5%88%AB%E5%A5%BD%E7%8C%9C%E2%80%9D%E7%9A%84%E5%8F%A3%E4%BB%A4%E3%80%82">
+        <span class="k">B</span>
+        <span>必须含大小写、数字、符号各一个，最少 8 位</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BC%BA%E5%88%B6%E8%BD%AE%E6%8D%A2%E9%80%9A%E5%B8%B8%E6%8D%A2%E6%9D%A5%E5%8F%AF%E9%A2%84%E6%B5%8B%E7%9A%84%E5%A2%9E%E9%87%8F%EF%BC%88%E6%9C%AB%E5%B0%BE%E5%8A%A0%201%E3%80%81%E6%94%B9%E5%B9%B4%E4%BB%BD%EF%BC%89%EF%BC%9B%E6%96%B0%E7%89%88%20NIST%20%E6%8C%87%E5%8D%97%E5%B7%B2%E7%BB%8F%E4%B8%8D%E6%8E%A8%E8%8D%90%E6%97%A0%E5%B7%AE%E5%88%AB%E5%AE%9A%E6%9C%9F%E6%9B%B4%E6%8D%A2%EF%BC%8C%E5%8F%AA%E5%9C%A8%E6%80%80%E7%96%91%E6%B3%84%E9%9C%B2%E6%97%B6%E6%89%8D%E8%A6%81%E6%B1%82%E6%94%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>每 90 天强制改一次</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%9D%A1%E5%A4%AA%E5%BC%B1%EF%BC%8Cusername123%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E5%86%99%E6%B3%95%E7%85%A7%E6%A0%B7%E9%80%9A%E8%BF%87%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E8%AE%BE%E9%97%A8%E6%A7%9B%E3%80%82">
+        <span class="k">D</span>
+        <span>只要求口令不能和用户名相同</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%97%A5%E5%BF%97%E7%9A%84%E7%AC%AC%E4%B8%80%E8%AF%BB%E8%80%85%E5%B8%B8%E5%B8%B8%E6%98%AF%E8%BF%90%E7%BB%B4%E3%80%81%E5%BC%80%E5%8F%91%E3%80%81%E7%AC%AC%E4%B8%89%E6%96%B9%E6%97%A5%E5%BF%97%E5%B9%B3%E5%8F%B0%EF%BC%8C%E5%8F%A3%E4%BB%A4%E4%B8%80%E8%BF%9B%E5%8E%BB%E5%B0%B1%E5%A4%9A%E4%BA%86%E4%B8%80%E4%BB%BD%E6%98%8E%E6%96%87%E5%89%AF%E6%9C%AC%EF%BC%8C%E8%80%8C%E4%B8%94%E5%87%A0%E4%B9%8E%E6%B2%A1%E4%BA%BA%E4%BC%9A%E6%B8%85%E7%90%86%E5%AE%83%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E6%97%A5%E5%BF%97%E5%AD%97%E6%AE%B5%E9%99%90%E5%88%B6%E5%9C%A8%E2%80%9C%E8%B0%81%E3%80%81%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E3%80%81%E6%88%90%E5%8A%9F%E8%BF%98%E6%98%AF%E5%A4%B1%E8%B4%A5%E3%80%81%E6%9D%A5%E6%BA%90%20IP%E2%80%9D%EF%BC%8C%E5%8F%A3%E4%BB%A4%E4%B8%8E%E4%BB%A4%E7%89%8C%E4%B8%80%E5%BE%8B%E4%B8%8D%E8%AE%B0%EF%BC%9B%E5%8F%98%E9%87%8F%E7%94%A8%E5%AE%8C%E7%AB%8B%E5%88%BB%20unset%EF%BC%8C%E5%87%8F%E5%B0%91%E5%AE%83%E8%A2%AB%E9%A1%BA%E6%89%8B%E6%89%93%E5%8D%B0%E5%87%BA%E6%9D%A5%E7%9A%84%E6%9C%BA%E4%BC%9A%E3%80%82%E5%90%8C%E4%B8%80%E6%9D%A1%E8%A7%84%E7%9F%A9%E9%80%82%E7%94%A8%E4%BA%8E%E9%87%8D%E7%BD%AE%E4%BB%A4%E7%89%8C%E3%80%81Cookie%20%E5%92%8C%20Authorization%20%E5%A4%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段登录代码把用户口令原样写进了日志。改成不落口令的写法。</div>
+  <pre class="ex-code"><code>user=alice
+pass='Passw0rd'
+echo &quot;login user=$user pass=$pass result=fail&quot; &gt;&gt; /tmp/auth.log
+cat /tmp/auth.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>user=alice
+pass='Passw0rd'
+echo &quot;login user=$user result=fail&quot; &gt;&gt; /tmp/auth.log
+unset pass
+cat /tmp/auth.log</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>限流与退避：让攻击者在时间上付出代价</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b05-02-failcount.sh</span></div>
+    <pre class="code"><code>cat &gt; /tmp/auth.log &lt;&lt;'EOF'
+10.0.0.5 alice fail
+10.0.0.5 alice fail
+10.0.0.5 bob fail
+10.0.0.9 bob fail
+10.0.0.9 bob ok
+EOF
+awk '{c[$1]++} END {for (k in c) printf &quot;%s %d\n&quot;, k, c[k]}' /tmp/auth.log | sort -k2,2nr</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>10.0.0.5 3
+10.0.0.9 2</code></div>
+  </div></div>
+  
+  <p class="prose">限流（rate limiting）是给同一个账号、同一个来源 IP 在单位时间内允许的失败次数设一个上限，超了就拒绝。人话：不给任何人无限次“再试一次”的机会。</p>
+    <p class="prose">它为什么有效？在线爆破的时间成本 = 要试的次数 × 每次的耗时。限流不改变口令强度，只把“每次”的成本抬上去，于是原本几小时能跑完的字典，变成几个月也跑不完。</p>
+    <p class="prose">要同时看三个维度：账号（有人只盯着一个账号打）、来源 IP（有人用一台机器扫很多账号）、会话或设备指纹（有人换 IP 继续打）。只按 IP 计数，代理池一换就绕过去；只按账号计数，就会被人故意锁死别人的账号。</p>
+    <p class="prose">退避（backoff）是失败次数越多、下次允许尝试的间隔越长：第 1 次等 1 秒，第 2 次 2 秒，第 3 次 4 秒……攻击脚本靠并发和速度取胜，一旦每次都要等，优势立刻消失。</p>
+    <p class="prose">锁定（lockout）必须带自动解锁时间。永久锁定有两个麻烦：正常用户输错几次就再也进不来，运维成本全落在人工解锁；攻击者还能拿它当开关，把别人锁在门外。</p>
+    <p class="prose">超限时要给出明确信号：状态码 429（Too Many Requests）加 Retry-After 头，告诉对方多久后再试。同时页面提示不能泄露账号是否存在——“账号存在但被锁”和“账号不存在”要长得一样。</p>
+    <p class="prose">验证码不是根本解。它能抬高单次成本，但打码平台和 OCR 会把它拉回来；它应该和计数、退避、告警叠加，而不是替代它们。</p>
+    <p class="prose">最后是告警。限流是机器闸门，告警是让人知道闸门在响：按 IP 和账号分别统计失败次数，出现短时间大量失败、或同一账号来自大量不同 IP 的失败（撞库的典型形状）就通知人。</p>
+    <p class="prose">边界：限流的阈值、退避曲线都要在自己的靶场里测，别拿真实站点当实验场。对不属于你的登录接口连续发失败请求，本身就是攻击。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>限流 = 单位时间内失败次数的上限，把在线爆破的时间成本抬上去</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>账号、来源 IP、会话三处同时计数，只按一处都有现成的绕法</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>退避用递增延迟（1、2、4、8 秒），锁定必须带自动解锁时间</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>超限返回 429 并给 Retry-After，提示语不能泄露账号是否存在</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>日志按 IP 与账号双维度统计并告警，机器闸门要有人盯着</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="10.0.0.5%203%0A10.0.0.9%202" data-explain="10.0.0.5%20%E5%87%BA%E7%8E%B0%203%20%E6%AC%A1%E3%80%8110.0.0.9%20%E5%87%BA%E7%8E%B0%202%20%E6%AC%A1%EF%BC%8C%E8%BE%93%E5%87%BA%E4%B8%A4%E8%A1%8C%E5%B9%B6%E6%8C%89%E6%AC%A1%E6%95%B0%E4%BB%8E%E5%A4%A7%E5%88%B0%E5%B0%8F%E6%8E%92%E3%80%82%E8%BF%99%E4%BB%BD%E7%BB%9F%E8%AE%A1%E5%B0%B1%E6%98%AF%E9%99%90%E6%B5%81%E7%9A%84%E6%95%B0%E6%8D%AE%E6%9D%A5%E6%BA%90%EF%BC%9A%E9%98%88%E5%80%BC%E4%B8%80%E5%88%B0%E5%B0%B1%E8%AF%A5%E6%8B%92%E7%BB%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E7%BB%A7%E7%BB%AD%E8%AE%A9%E5%AF%B9%E6%96%B9%E6%85%A2%E6%85%A2%E8%AF%95%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E6%8C%89%20IP%20%E7%BB%9F%E8%AE%A1%EF%BC%8C%E5%90%8C%E4%B8%80%E5%8F%B0%E6%9C%BA%E5%99%A8%E6%8D%A2%E7%9D%80%E8%B4%A6%E5%8F%B7%E6%89%93%E6%97%B6%E7%9C%8B%E5%BE%97%E6%B8%85%E6%A5%9A%EF%BC%8C%E4%BD%86%E6%8D%A2%E4%BA%86%20IP%20%E5%B0%B1%E7%9C%8B%E4%B8%8D%E8%A7%81%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E8%BF%98%E8%A6%81%E5%86%8D%E6%8C%89%E8%B4%A6%E5%8F%B7%E7%BB%9F%E8%AE%A1%E4%B8%80%E4%BB%BD%EF%BC%8C%E4%B8%A4%E4%B8%AA%E7%BB%B4%E5%BA%A6%E7%BC%BA%E4%B8%80%E4%B8%8D%E5%8F%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段从登录日志里统计每个来源 IP 的失败次数，打印什么？</div>
+  <pre class="ex-code"><code>cat &gt; /tmp/auth.log &lt;&lt;'EOF'
+10.0.0.5 alice fail
+10.0.0.5 alice fail
+10.0.0.5 bob fail
+10.0.0.9 bob fail
+10.0.0.9 bob ok
+EOF
+awk '{c[$1]++} END {for (k in c) printf &quot;%s %d\n&quot;, k, c[k]}' /tmp/auth.log | sort -k2,2nr</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>c[$1] 以第一列（IP）为下标逐行累加；END 块把每个下标和次数打出来；sort -k2,2nr 按第二列的数字倒序。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%99%90%E6%B5%81%E8%A6%81%E5%90%8C%E6%97%B6%E7%85%A7%E9%A1%BE%E4%B8%A4%E4%B8%AA%E6%96%B9%E5%90%91%EF%BC%9A%E5%88%AB%E8%AE%A9%E4%BA%BA%E7%88%86%E7%A0%B4%E6%88%90%E5%8A%9F%EF%BC%88%E4%BF%9D%E5%AF%86%E6%80%A7%EF%BC%89%EF%BC%8C%E4%B9%9F%E5%88%AB%E8%AE%A9%E4%BA%BA%E6%8A%8A%E5%88%AB%E4%BA%BA%E9%94%81%E6%AD%BB%EF%BC%88%E5%8F%AF%E7%94%A8%E6%80%A7%EF%BC%89%E3%80%82%E8%90%BD%E5%9C%B0%E5%81%9A%E6%B3%95%E6%98%AF%E8%B4%A6%E5%8F%B7%20%2B%20%E6%9D%A5%E6%BA%90%20IP%20%E5%8F%8C%E7%BB%B4%E5%BA%A6%E8%AE%A1%E6%95%B0%E3%80%81%E9%94%81%E5%AE%9A%E6%97%B6%E9%95%BF%E9%80%92%E5%A2%9E%E4%B8%94%E8%87%AA%E5%8A%A8%E8%A7%A3%E9%94%81%E3%80%81%E5%AF%B9%E2%80%9C%E5%90%8C%E4%B8%80%E8%B4%A6%E5%8F%B7%E6%9D%A5%E8%87%AA%E5%A4%A7%E9%87%8F%E4%B8%8D%E5%90%8C%20IP%20%E7%9A%84%E5%A4%B1%E8%B4%A5%E2%80%9D%E5%91%8A%E8%AD%A6%EF%BC%8C%E5%9B%A0%E4%B8%BA%E9%82%A3%E6%98%AF%E6%92%9E%E5%BA%93%E7%9A%84%E5%BD%A2%E7%8A%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">限流只按“账号”计数，失败 5 次就锁定该账号 30 分钟，会带来什么问题？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E9%94%81%E5%AE%9A%E6%98%AF%E2%80%9C%E8%B0%81%E8%83%BD%E8%A7%A6%E5%8F%91%E2%80%9D%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%9A%E4%BB%BB%E4%BD%95%E7%9F%A5%E9%81%93%E8%B4%A6%E5%8F%B7%E5%90%8D%E7%9A%84%E4%BA%BA%E9%83%BD%E8%83%BD%E8%A7%A6%E5%8F%91%EF%BC%8C%E7%AD%89%E4%BA%8E%E7%BB%99%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%80%E4%B8%AA%E5%85%8D%E8%B4%B9%E7%9A%84%E6%95%B4%E4%BA%BA%E5%BC%80%E5%85%B3%E3%80%82">
+        <span class="k">A</span>
+        <span>攻击者用错口令连续打别人的账号，就能把对方锁在门外，造成拒绝服务</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B4%A6%E5%8F%B7%E7%BB%B4%E5%BA%A6%E5%BF%85%E9%A1%BB%E6%9C%89%EF%BC%8C%E4%BD%86%E5%8F%AA%E7%9C%8B%E5%AE%83%E4%BC%9A%E5%BC%95%E5%85%A5%E6%8B%92%E7%BB%9D%E6%9C%8D%E5%8A%A1%EF%BC%9B%E6%A0%87%E5%87%86%E5%81%9A%E6%B3%95%E6%98%AF%E5%A4%9A%E7%BB%B4%E5%BA%A6%E5%8F%A0%E5%8A%A0%EF%BC%8C%E5%B9%B6%E5%AF%B9%E9%94%81%E5%AE%9A%E8%A1%8C%E4%B8%BA%E6%9C%AC%E8%BA%AB%E5%91%8A%E8%AD%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>没有风险，账号锁定是标准做法</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%94%81%E5%AE%9A%E5%8F%AA%E4%BC%9A%E8%AE%A9%E6%94%BB%E5%87%BB%E6%9B%B4%E6%85%A2%EF%BC%8C%E4%B8%8D%E4%BC%9A%E8%AE%A9%E5%AE%83%E6%9B%B4%E5%AE%B9%E6%98%93%EF%BC%9B%E9%97%AE%E9%A2%98%E5%87%BA%E5%9C%A8%E5%8F%AF%E7%94%A8%E6%80%A7%EF%BC%8C%E4%B8%8D%E5%9C%A8%E5%8F%A3%E4%BB%A4%E4%BF%9D%E5%AF%86%E6%80%A7%E3%80%82">
+        <span class="k">C</span>
+        <span>会让攻击者更容易猜中口令</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E5%BD%B1%E5%93%8D%E7%9A%84%E6%AD%A3%E6%98%AF%E7%99%BB%E5%BD%95%EF%BC%8C%E5%8F%97%E5%AE%B3%E8%80%85%E6%98%AF%E7%9C%9F%E5%AE%9E%E7%94%A8%E6%88%B7%EF%BC%8C%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E6%84%9F%E5%8F%97%E5%B0%B1%E6%98%AF%E2%80%9C%E6%88%91%E4%BB%8A%E5%A4%A9%E6%98%8E%E6%98%8E%E6%B2%A1%E8%BE%93%E9%94%99%E5%87%A0%E6%AC%A1%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>只影响新用户注册，不影响登录</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22c%5Bk%5D%3E%3D5%22%2C%22c%5Bk%5D%20%3E%3D%205%22%2C%22c%5Bk%5D%3E4%22%2C%22c%5Bk%5D%20%3E%204%22%5D" data-explain="%E5%A1%AB%20c%5Bk%5D%3E%3D5%EF%BC%8C%E8%BE%93%E5%87%BA%E2%80%9C%E9%94%81%E5%AE%9A%20alice%E2%80%9D%E3%80%82%E5%89%8D%E9%9D%A2%20%243%3D%3D%22fail%22%20%E5%8F%AA%E5%AF%B9%E5%A4%B1%E8%B4%A5%E8%A1%8C%E7%B4%AF%E5%8A%A0%20c%5B%242%5D%EF%BC%88%242%20%E6%98%AF%E8%B4%A6%E5%8F%B7%EF%BC%89%EF%BC%8CEND%20%E5%9D%97%E5%9C%A8%E5%85%A8%E9%83%A8%E8%A1%8C%E8%AF%BB%E5%AE%8C%E5%90%8E%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%AD%A4%E6%97%B6%E7%9A%84%20c%5Bk%5D%20%E6%89%8D%E6%98%AF%E6%9C%80%E7%BB%88%E6%AC%A1%E6%95%B0%E3%80%82%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E9%87%8C%E8%BF%99%E4%B8%AA%E8%AE%A1%E6%95%B0%E6%94%BE%E5%9C%A8%E5%86%85%E5%AD%98%E7%BC%93%E5%AD%98%E6%88%96%E6%95%B0%E6%8D%AE%E5%BA%93%EF%BC%8C%E4%BD%86%E5%BD%A2%E7%8A%B6%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%EF%BC%9A%E5%85%88%E8%AE%A1%E6%95%B0%EF%BC%8C%E5%86%8D%E6%8C%89%E9%98%88%E5%80%BC%E5%86%B3%E5%AE%9A%E5%8A%A8%E4%BD%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面要从日志里找出失败达到 5 次的账号并打印锁定动作，横线上填 END 块里的判断条件（含次数的比较）。</div>
+  <pre class="ex-code"><code>cat &gt; auth.log &lt;&lt;'EOF'
+10.0.0.5 alice fail
+10.0.0.5 alice fail
+10.0.0.5 alice fail
+10.0.0.5 alice fail
+10.0.0.5 alice fail
+10.0.0.9 bob fail
+EOF
+awk '$3==&quot;fail&quot;{c[$2]++} END {for (k in c) if (____) print &quot;锁定&quot;, k}' auth.log</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>数组下标是账号（第二列），数组里存的是次数；条件要写在 END 块里，因为那时计数才算结束。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E7%AC%AC%201%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%20%E7%AD%89%201%20%E7%A7%92%0A%E7%AC%AC%202%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%20%E7%AD%89%202%20%E7%A7%92%0A%E7%AC%AC%203%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%20%E7%AD%89%204%20%E7%A7%92%0A%E7%AC%AC%204%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%20%E7%AD%89%208%20%E7%A7%92" data-explain="%E6%89%93%E5%8D%B0%E7%94%A8%E7%9A%84%E6%98%AF%E8%BF%98%E6%B2%A1%E7%BF%BB%E5%80%8D%E7%9A%84%20d%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%201%E3%80%812%E3%80%814%E3%80%818%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E9%80%80%E9%81%BF%E7%9A%84%E5%BD%A2%E7%8A%B6%EF%BC%9A%E7%AC%AC%20n%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%E7%AD%89%202%20%E7%9A%84%20n%20%E6%AC%A1%E6%96%B9%E7%A7%92%E3%80%82%E5%AE%83%E7%9A%84%E6%9D%80%E4%BC%A4%E5%8A%9B%E5%9C%A8%E4%BA%8E%E2%80%94%E2%80%94%E6%94%BB%E5%87%BB%E8%84%9A%E6%9C%AC%E9%9D%A0%E5%B9%B6%E5%8F%91%E5%92%8C%E9%80%9F%E5%BA%A6%E5%8F%96%E8%83%9C%EF%BC%8C%E4%B8%80%E6%97%A6%E6%AF%8F%E6%AC%A1%E5%B0%9D%E8%AF%95%E9%83%BD%E8%A6%81%E7%AD%89%EF%BC%8C%E5%8E%9F%E6%9C%AC%E4%B8%80%E5%88%86%E9%92%9F%E5%87%A0%E7%99%BE%E6%AC%A1%E8%A2%AB%E5%8E%8B%E5%88%B0%E5%87%A0%E6%AC%A1%EF%BC%8C%E6%88%90%E6%9C%AC%E7%9B%B4%E6%8E%A5%E7%BF%BB%E5%87%A0%E7%99%BE%E5%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段递增延迟打印什么？</div>
+  <pre class="ex-code"><code>d=1
+for i in 1 2 3 4; do echo &quot;第 $i 次失败 等 $d 秒&quot;; d=$((d*2)); done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>每轮先打印当前的 d，再让 d 翻倍；d=$((d*2)) 是 shell 的算术展开。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%99%90%E6%B5%81%E7%9A%84%E5%88%A4%E6%8D%AE%E6%98%AF%E2%80%9C%E6%94%BB%E5%87%BB%E8%80%85%E6%AF%8F%E5%A4%9A%E8%AF%95%E4%B8%80%E6%AC%A1%E7%9A%84%E4%BB%A3%E4%BB%B7%E2%80%9D%E3%80%82%E5%A4%9A%E7%BB%B4%E5%BA%A6%E8%AE%A1%E6%95%B0%E5%A0%B5%E4%BD%8F%E6%8D%A2%20IP%20%E5%92%8C%E5%B9%BF%E6%92%92%E7%BD%91%EF%BC%8C%E9%80%80%E9%81%BF%E4%B8%8E%20429%20%E6%8A%8A%E6%97%B6%E9%97%B4%E6%88%90%E6%9C%AC%E6%8A%AC%E4%B8%8A%E5%8E%BB%EF%BC%8C%E8%87%AA%E5%8A%A8%E8%A7%A3%E9%94%81%E4%BF%9D%E4%BD%8F%E5%8F%AF%E7%94%A8%E6%80%A7%EF%BC%8C%E5%91%8A%E8%AD%A6%E8%A1%A5%E4%B8%8A%E4%BA%BA%E8%BF%99%E4%B8%80%E7%8E%AF%E3%80%82%E5%9B%9B%E4%B8%AA%E9%83%BD%E5%9C%A8%E6%89%8D%E7%AE%97%E7%9C%9F%E7%9A%84%E9%99%90%E6%B5%81%EF%BC%9B%E5%8F%AA%E5%81%9A%E4%B8%80%E6%9D%A1%EF%BC%8C%E7%BB%95%E8%BF%87%E5%8E%BB%E7%9A%84%E5%8A%9E%E6%B3%95%E5%87%A0%E4%B9%8E%E9%83%BD%E6%98%AF%E7%8E%B0%E6%88%90%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给登录接口加限流，哪种组合最靠得住？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E4%B8%A4%E4%B8%AA%E7%BB%B4%E5%BA%A6%E4%BA%92%E7%9B%B8%E8%A1%A5%E4%BD%8D%EF%BC%88%E6%8D%A2%20IP%20%E4%B9%9F%E8%A2%AB%E8%B4%A6%E5%8F%B7%E6%8B%A6%E4%BD%8F%E3%80%81%E5%B9%BF%E6%92%92%E8%B4%A6%E5%8F%B7%E4%B9%9F%E8%A2%AB%20IP%20%E6%8B%A6%E4%BD%8F%EF%BC%89%EF%BC%8C429%20%E8%AE%A9%E6%AD%A3%E5%B8%B8%E5%AE%A2%E6%88%B7%E7%AB%AF%E7%9F%A5%E9%81%93%E9%80%80%E9%81%BF%EF%BC%8C%E8%87%AA%E5%8A%A8%E8%A7%A3%E9%94%81%E9%81%BF%E5%85%8D%E8%A2%AB%E7%94%A8%E6%9D%A5%E9%94%81%E6%AD%BB%E5%88%AB%E4%BA%BA%EF%BC%8C%E5%91%8A%E8%AD%A6%E8%AE%A9%E9%97%B8%E9%97%A8%E5%93%8D%E7%9A%84%E6%97%B6%E5%80%99%E6%9C%89%E4%BA%BA%E7%9F%A5%E9%81%93%E3%80%82">
+        <span class="k">A</span>
+        <span>按账号和来源 IP 分别计数，超阈值返回 429 并给 Retry-After，锁定时长递增且自动解锁，同时对短时间大量失败告警</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BB%A3%E7%90%86%E6%B1%A0%E3%80%81%E6%8B%A8%E5%8F%B7%E3%80%81%E4%BA%91%E4%B8%BB%E6%9C%BA%E9%83%BD%E8%83%BD%E6%8D%A2%20IP%EF%BC%9B%E8%80%8C%E4%B8%94%E5%85%B1%E4%BA%AB%E5%87%BA%E5%8F%A3%EF%BC%88%E5%85%AC%E5%8F%B8%E3%80%81%E6%A0%A1%E5%9B%AD%E7%BD%91%EF%BC%89%E4%BC%9A%E8%A2%AB%E4%B8%80%E5%B0%81%E4%B8%80%E5%A4%A7%E7%89%87%EF%BC%8C%E8%AF%AF%E4%BC%A4%E6%AF%94%E9%98%B2%E4%BD%8F%E7%9A%84%E5%A4%9A%E3%80%82">
+        <span class="k">B</span>
+        <span>只按来源 IP 计数，超阈值封 IP 一小时</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%AA%8C%E8%AF%81%E7%A0%81%E8%83%BD%E6%8F%90%E9%AB%98%E6%88%90%E6%9C%AC%EF%BC%8C%E4%BD%86%E6%89%93%E7%A0%81%E5%B9%B3%E5%8F%B0%E5%92%8C%20OCR%20%E4%BC%9A%E6%8A%8A%E5%AE%83%E5%8E%8B%E5%9B%9E%E5%BE%88%E4%BD%8E%E7%9A%84%E6%88%90%E6%9C%AC%EF%BC%9B%E5%AE%83%E8%AF%A5%E6%98%AF%E5%8F%A0%E5%8A%A0%E5%B1%82%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E8%AE%A1%E6%95%B0%E4%B8%8E%E9%80%80%E9%81%BF%E3%80%82">
+        <span class="k">C</span>
+        <span>加一个图形验证码就够，不用计数</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%A3%E4%BB%A4%E7%AD%96%E7%95%A5%E7%AE%A1%E2%80%9C%E7%8C%9C%E4%B8%AD%E7%9A%84%E6%A6%82%E7%8E%87%E2%80%9D%EF%BC%8C%E9%99%90%E6%B5%81%E7%AE%A1%E2%80%9C%E8%83%BD%E7%8C%9C%E5%A4%9A%E5%B0%91%E6%AC%A1%E2%80%9D%EF%BC%8C%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%9B%E5%86%8D%E9%95%BF%E7%9A%84%E5%8F%A3%E4%BB%A4%E4%B9%9F%E6%80%95%E6%8B%BF%E6%B3%84%E9%9C%B2%E5%BA%93%E6%9D%A5%E6%92%9E%E3%80%82">
+        <span class="k">D</span>
+        <span>把口令最小长度提到 20 位，就不需要限流</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%B0%B8%E4%B9%85%E9%94%81%E5%AE%9A%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E6%AD%A3%E5%B8%B8%E7%94%A8%E6%88%B7%E8%BE%93%E9%94%99%E5%87%A0%E6%AC%A1%E5%B0%B1%E5%86%8D%E4%B9%9F%E8%BF%9B%E4%B8%8D%E6%9D%A5%EF%BC%8C%E8%BF%90%E7%BB%B4%E6%88%90%E6%9C%AC%E5%85%A8%E8%90%BD%E5%9C%A8%E4%BA%BA%E5%B7%A5%E8%A7%A3%E9%94%81%EF%BC%9B%E6%94%BB%E5%87%BB%E8%80%85%E8%BF%98%E8%83%BD%E6%95%85%E6%84%8F%E8%A7%A6%E5%8F%91%E5%AE%83%E6%8A%8A%E5%88%AB%E4%BA%BA%E9%94%81%E6%AD%BB%E3%80%82%E5%B8%A6%E6%97%B6%E9%97%B4%E7%9A%84%E9%94%81%E5%AE%9A%E5%90%8C%E6%97%B6%E6%BB%A1%E8%B6%B3%E2%80%9C%E6%8C%A1%E4%BD%8F%E7%88%86%E7%A0%B4%E2%80%9D%E5%92%8C%E2%80%9C%E4%B8%8D%E5%9D%91%E6%AD%A3%E5%B8%B8%E7%94%A8%E6%88%B7%E2%80%9D%EF%BC%9A15%20%E5%88%86%E9%92%9F%E5%90%8E%E8%87%AA%E5%8A%A8%E6%94%BE%E5%BC%80%EF%BC%8C%E8%BF%9E%E7%BB%AD%E5%86%8D%E7%8A%AF%E5%B0%B1%E9%80%92%E5%A2%9E%EF%BC%8815%20%E5%88%86%E9%92%9F%20%E2%86%92%201%20%E5%B0%8F%E6%97%B6%20%E2%86%92%2024%20%E5%B0%8F%E6%97%B6%EF%BC%89%E3%80%82%E5%88%A4%E6%96%AD%E6%98%AF%E5%90%A6%E8%BF%98%E5%9C%A8%E9%94%81%E5%AE%9A%E5%86%85%EF%BC%8C%E5%8F%AA%E8%A6%81%E6%AF%94%E8%BE%83%E5%BD%93%E5%89%8D%E6%97%B6%E9%97%B4%E4%B8%8E%20locked_until%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把失败次数超限的账号永久锁死，用户只能找管理员。改成带自动解锁时间的锁定。</div>
+  <pre class="ex-code"><code>fails=5
+if [ &quot;$fails&quot; -ge 5 ]; then
+  lock_state=forever
+  echo &quot;账号锁定 状态=$lock_state&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>fails=5
+now=$(date +%s)
+if [ &quot;$fails&quot; -ge 5 ]; then
+  locked_until=$((now + 900))
+  echo &quot;账号锁定 到 $locked_until 自动解锁（15 分钟）&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>会话固定与会话预测：让那张门票无法伪造</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b05-03-entropy.sh</span></div>
+    <pre class="code"><code>awk 'BEGIN {
+  printf &quot;时间戳(10位数字): %.0f 位\n&quot;, log(10^10)/log(2)
+  printf &quot;6位数字验证码: %.0f 位\n&quot;, log(10^6)/log(2)
+  printf &quot;128位随机数: %.0f 位\n&quot;, log(2^128)/log(2)
+}'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>时间戳(10位数字): 33 位
+6位数字验证码: 20 位
+128位随机数: 128 位</code></div>
+  </div></div>
+  
+  <p class="prose">认证靠口令，但登录之后靠会话。会话（session）是服务端记住“这个浏览器已经登录过”的一条状态，对外只给一个随机的会话 ID（session id），通常放在 Cookie 里。</p>
+    <p class="prose">所以会话 ID 的地位等于口令：谁拿到它，谁就是那个用户。它必须满足两件事——不可预测，以及不可被替换成攻击者已经知道的某一个。</p>
+    <p class="prose">会话固定（session fixation）攻击的是第二件事：攻击者先自己访问站点拿到一个会话 ID，再想办法让受害者用这个 ID 登录（常见手段是 URL 里塞 ?sid=、或从子域写 Cookie）。如果服务端登录成功后没有换 ID，受害者登录的其实是攻击者手里那张票，攻击者随即共享登录态。</p>
+    <p class="prose">修法只有一条主线：登录成功后必须重新签发会话 ID，并在服务端把旧 ID 作废；同时不接受从 URL 或请求体里传进来的会话 ID。验收方法也简单：登录前后对比 Set-Cookie 里的 ID，不一样才对。</p>
+    <p class="prose">会话预测（predictable session id）攻击的是第一件事：ID 如果用时间戳、自增数、用户名哈希或弱随机数生成，就变成可以算出来的。</p>
+    <p class="prose">判断强弱用熵（entropy，这里指猜中它需要多少比特）。取值空间 N、长度 L 时，熵约等于 log2(N 的 L 次方)。32 个十六进制字符是 16^32 = 2^128，约 128 位，够用；10 位数字的时间戳只有约 33 位，几秒钟就能枚举完。</p>
+    <p class="prose">生成必须用操作系统的密码学随机源：/dev/urandom、Python 的 secrets、openssl rand -hex 32。不要用 rand()，也不要用 time() 拼出来的值。</p>
+    <p class="prose">Cookie 属性也是会话的一部分，它们不改 ID 本身，但决定 ID 会不会被顺手带走：HttpOnly 让 JavaScript 读不到（挡 XSS 偷 Cookie），Secure 只在 HTTPS 下发送，SameSite=Lax 或 Strict 减少跨站请求带上它，Path 限定发送范围，Expires 或 Max-Age 控制存活时间。</p>
+    <p class="prose">会话还要能死：注销时服务端作废旧 ID；长时间不动作自动过期；改口令或重置口令后，让该用户所有会话立即失效。</p>
+    <p class="prose">边界：会话相关的验证（比如对比登录前后的 Cookie）只在你自己搭的靶场上做。拿别人的站点试会话固定，同样是未授权访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>登录之后靠会话 ID 认人，谁有 ID 谁就是那个用户</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会话固定：登录成功必须换新 ID 并作废旧 ID，且不接受外部传入的 ID</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>会话预测：ID 要来自密码学随机源，时间戳、自增、用户名哈希都可算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>熵看 log2(取值空间^长度)：128 位够用，33 位的时间戳等于没有</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Cookie 属性 HttpOnly/Secure/SameSite 与注销、改密后失效，都属于会话这一环</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E9%9A%8F%E6%9C%BA16%E5%AD%97%E8%8A%82%3A%20128%20%E4%BD%8D%0A%E8%87%AA%E5%A2%9EID%20100%E4%B8%87%E5%86%85%3A%2020%20%E4%BD%8D" data-explain="16%20%E5%AD%97%E8%8A%82%20%3D%20128%20%E4%BD%8D%EF%BC%8C%E8%BF%99%E6%98%AF%E4%BC%9A%E8%AF%9D%20ID%20%E5%BA%94%E6%9C%89%E7%9A%84%E9%87%8F%E7%BA%A7%EF%BC%9B%E8%80%8C%E4%B8%80%E4%B8%AA%20100%20%E4%B8%87%E4%BB%A5%E5%86%85%E7%9A%84%E8%87%AA%E5%A2%9E%20ID%20%E5%8F%AA%E6%9C%89%E7%BA%A6%2020%20%E4%BD%8D%E7%86%B5%EF%BC%8C%E6%84%8F%E6%80%9D%E6%98%AF%E5%B9%B3%E5%9D%87%E8%AF%95%E5%87%A0%E5%8D%81%E4%B8%87%E6%AC%A1%E5%B0%B1%E8%83%BD%E6%92%9E%E4%B8%8A%E2%80%94%E2%80%94%E5%9C%A8%E7%BA%BF%E7%B3%BB%E7%BB%9F%E9%87%8C%E8%BF%99%E5%87%A0%E4%B9%8E%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%9C%89%E9%98%B2%E6%8A%A4%E3%80%82%E7%86%B5%E7%9A%84%E7%AE%97%E6%B3%95%E5%B0%B1%E6%98%AF%20log2(%E5%8F%96%E5%80%BC%E7%A9%BA%E9%97%B4)%EF%BC%9A%E7%A9%BA%E9%97%B4%E8%B6%8A%E5%A4%A7%E3%80%81%E9%9A%8F%E6%9C%BA%E6%BA%90%E8%B6%8A%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%EF%BC%8C%E7%86%B5%E8%B6%8A%E9%AB%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段打印两行熵，输出是什么？</div>
+  <pre class="ex-code"><code>awk 'BEGIN { printf &quot;随机16字节: %.0f 位\n&quot;, 16*8; printf &quot;自增ID 100万内: %.0f 位\n&quot;, log(10^6)/log(2) }' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字节 8 位，直接乘；log2(10 的 6 次方) 用 awk 的 log 换底算。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E7%9A%84%E5%9B%A0%E6%9E%9C%E9%93%BE%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E5%85%88%E6%8B%BF%E5%88%B0%E4%B8%80%E4%B8%AA%20ID%20%E2%86%92%20%E8%AF%B1%E5%AF%BC%E5%8F%97%E5%AE%B3%E8%80%85%E7%94%A8%E5%AE%83%E7%99%BB%E5%BD%95%20%E2%86%92%20%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%B2%A1%E6%8D%A2%20ID%20%E2%86%92%20%E6%94%BB%E5%87%BB%E8%80%85%E5%85%B1%E4%BA%AB%E7%99%BB%E5%BD%95%E6%80%81%E3%80%82%E9%93%BE%E6%9D%A1%E4%B8%8A%E6%9C%80%E5%B9%B2%E5%87%80%E7%9A%84%E4%B8%80%E5%88%80%E5%B0%B1%E6%98%AF%E2%80%9C%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E5%BF%85%E9%A1%BB%E6%8D%A2%E6%96%B0%20ID%20%E5%B9%B6%E4%BD%9C%E5%BA%9F%E6%97%A7%20ID%E2%80%9D%E3%80%82%E9%AA%8C%E6%94%B6%E4%B9%9F%E7%AE%80%E5%8D%95%EF%BC%9A%E7%99%BB%E5%BD%95%E5%89%8D%E5%90%8E%E5%AF%B9%E6%AF%94%20Set-Cookie%20%E9%87%8C%E7%9A%84%20ID%EF%BC%8C%E4%B8%8D%E4%B8%80%E6%A0%B7%E6%89%8D%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">防止会话固定（session fixation），最关键的一步是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E6%88%90%E7%AB%8B%E7%9A%84%E5%89%8D%E6%8F%90%E6%98%AF%E2%80%9C%E7%99%BB%E5%BD%95%E5%90%8E%E8%BF%98%E6%B2%BF%E7%94%A8%E6%94%BB%E5%87%BB%E8%80%85%E7%9F%A5%E9%81%93%E7%9A%84%E9%82%A3%E4%B8%AA%20ID%E2%80%9D%EF%BC%8C%E6%8A%8A%E8%BF%99%E4%B8%80%E6%AD%A5%E5%88%87%E6%96%AD%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%89%8B%E9%87%8C%E7%9A%84%20ID%20%E5%B0%B1%E5%8F%98%E6%88%90%E5%BA%9F%E7%A5%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>登录成功后重新签发会话 ID，并在服务端作废旧 ID；同时不接受从 URL 或请求体传来的会话 ID</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%B9%E5%90%8D%E5%AD%97%E5%8F%AA%E6%98%AF%E6%94%B9%E6%A0%87%E7%AD%BE%EF%BC%8CID%20%E8%AF%A5%E5%A4%8D%E7%94%A8%E8%BF%98%E6%98%AF%E5%A4%8D%E7%94%A8%EF%BC%9B%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E5%88%B0%E7%9A%84%E6%98%AF%20ID%20%E7%9A%84%E5%80%BC%EF%BC%8C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E7%9F%A5%E9%81%93%20Cookie%20%E5%8F%AB%E4%BB%80%E4%B9%88%E3%80%82">
+        <span class="k">B</span>
+        <span>把会话 Cookie 的名字改成不常见的名字</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E4%B8%8D%E9%9D%A0%E8%AF%BB%20Cookie%20%E5%86%85%E5%AE%B9%EF%BC%8C%E9%9D%A0%E2%80%9C%E8%AE%A9%E5%8F%97%E5%AE%B3%E8%80%85%E7%94%A8%E6%88%91%E5%B7%B2%E7%9F%A5%E7%9A%84%E9%82%A3%E4%B8%AA%20ID%E2%80%9D%EF%BC%9B%E5%8A%A0%E5%AF%86%E4%B8%8D%E6%94%B9%E5%8F%98%20ID%20%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E6%9B%B4%E6%8D%A2%E3%80%82">
+        <span class="k">C</span>
+        <span>给会话 Cookie 加密，让内容看不出来</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%EF%BC%9A%E6%9C%89%E6%95%88%E6%9C%9F%E8%B6%8A%E9%95%BF%EF%BC%8C%E4%B8%80%E5%BC%A0%E8%A2%AB%E5%85%B1%E4%BA%AB%E7%9A%84%E7%A5%A8%E8%83%BD%E7%94%A8%E8%B6%8A%E4%B9%85%EF%BC%8C%E9%A3%8E%E9%99%A9%E6%9B%B4%E5%A4%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>把会话有效期延长到 30 天，减少重新登录</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22HttpOnly%22%5D" data-explain="%E5%A1%AB%20HttpOnly%E3%80%82%E5%AE%83%E7%9A%84%E4%BD%9C%E7%94%A8%E8%8C%83%E5%9B%B4%E5%BE%88%E5%85%B7%E4%BD%93%EF%BC%9A%E9%98%BB%E6%AD%A2%20document.cookie%20%E8%AF%BB%E5%8F%96%E8%BF%99%E4%B8%AA%20Cookie%EF%BC%8C%E4%BA%8E%E6%98%AF%20XSS%20%E5%8D%B3%E4%BD%BF%E8%83%BD%E5%9C%A8%E9%A1%B5%E9%9D%A2%E9%87%8C%E8%B7%91%E8%84%9A%E6%9C%AC%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%B3%95%E6%8A%8A%E4%BC%9A%E8%AF%9D%20ID%20%E6%89%93%E5%8C%85%E5%B8%A6%E8%B5%B0%E3%80%82%E6%B3%A8%E6%84%8F%E5%AE%83%E6%8C%A1%E7%9A%84%E6%98%AF%E2%80%9C%E8%AF%BB%20Cookie%E2%80%9D%EF%BC%8C%E6%8C%A1%E4%B8%8D%E4%BD%8F%E5%B7%B2%E7%BB%8F%E6%89%A7%E8%A1%8C%E7%9A%84%E8%84%9A%E6%9C%AC%E5%8F%91%E8%AF%B7%E6%B1%82%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E5%AE%83%E5%92%8C%E9%98%B2%20XSS%20%E6%98%AF%E4%B8%A4%E4%BB%B6%E4%BA%8B%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%83%BD%E9%99%8D%E4%BD%8E%20XSS%20%E6%88%90%E5%8A%9F%E4%B9%8B%E5%90%8E%E7%9A%84%E5%90%8E%E6%9E%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这行 Set-Cookie 想让页面里的 JavaScript 读不到会话 Cookie，横线上填那个属性名。</div>
+  <pre class="ex-code"><code>printf 'Set-Cookie: sid=8f3a9c; Path=/; ____; Secure; SameSite=Lax\n' </code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个单词连写，意思是“只给 HTTP 用”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="HttpOnly%0ASecure%0ASameSite%3DLax" data-explain="grep%20-o%20%E6%8A%8A%E6%AF%8F%E4%B8%AA%E5%91%BD%E4%B8%AD%E5%8D%95%E7%8B%AC%E6%89%93%E4%B8%80%E8%A1%8C%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%80%E8%A1%8C%20Cookie%20%E8%A2%AB%E6%8B%86%E6%88%90%E4%B8%89%E6%9D%A1%E5%B1%9E%E6%80%A7%EF%BC%9BSameSite%3D%5BA-Za-z%5D%2B%20%E8%BF%98%E6%8A%8A%E5%AE%83%E7%9A%84%E5%80%BC%E4%B8%80%E8%B5%B7%E5%B8%A6%E5%87%BA%E6%9D%A5%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E5%AE%A1%E6%9F%A5%20Cookie%20%E5%B1%9E%E6%80%A7%E7%9A%84%E6%9C%80%E5%B0%8F%E5%B7%A5%E5%85%B7%EF%BC%9A%E6%9C%89%20HttpOnly%20%E8%AF%B4%E6%98%8E%20JS%20%E8%AF%BB%E4%B8%8D%E5%88%B0%EF%BC%8C%E6%9C%89%20Secure%20%E8%AF%B4%E6%98%8E%E5%8F%AA%E5%9C%A8%20HTTPS%20%E4%B8%8A%E4%BC%A0%EF%BC%8CSameSite%3DLax%20%E8%AF%B4%E6%98%8E%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E9%BB%98%E8%AE%A4%E4%B8%8D%E5%B8%A6%E5%AE%83%E3%80%82%E4%B8%89%E4%B8%AA%E9%87%8C%E7%BC%BA%E4%B8%80%E4%B8%AA%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E5%B0%B1%E8%AF%A5%E8%AE%B0%E4%B8%80%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段从 Set-Cookie 行里抽出三个属性，打印哪几行？</div>
+  <pre class="ex-code"><code>printf 'Set-Cookie: sid=8f3a; Path=/; HttpOnly; Secure; SameSite=Lax\n' | grep -oE 'HttpOnly|Secure|SameSite=[A-Za-z]+' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -o 只打印命中的那一段而不是整行；-E 让 | 表示“或”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%A0%87%E5%87%86%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E8%83%BD%E4%B8%8D%E8%83%BD%E7%AE%97%E5%87%BA%E6%9D%A5%E3%80%82%E5%AF%86%E7%A0%81%E5%AD%A6%E9%9A%8F%E6%9C%BA%E6%BA%90%EF%BC%88%2Fdev%2Furandom%E3%80%81secrets.token_hex%E3%80%81openssl%20rand%20-hex%2032%EF%BC%89%E7%9A%84%E7%AD%94%E6%A1%88%E6%98%AF%E4%B8%8D%E8%83%BD%EF%BC%9B%E6%97%B6%E9%97%B4%E6%88%B3%E3%80%81%E8%87%AA%E5%A2%9E%E6%95%B0%E3%80%81%E7%94%A8%E6%88%B7%E5%90%8D%E5%93%88%E5%B8%8C%E3%80%81%E6%99%AE%E9%80%9A%20rand()%20%E7%9A%84%E7%AD%94%E6%A1%88%E9%83%BD%E6%98%AF%E8%83%BD%E3%80%82%E9%95%BF%E5%BA%A6%E4%B8%8D%E6%98%AF%E9%87%8D%E7%82%B9%EF%BC%8C%E7%86%B5%E6%89%8D%E6%98%AF%E9%87%8D%E7%82%B9%E2%80%94%E2%80%9432%20%E4%B8%AA%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%AD%97%E7%AC%A6%E6%AD%A3%E5%A5%BD%20128%20%E4%BD%8D%EF%BC%8C%E6%98%AF%E5%B8%B8%E8%A7%81%E8%B5%B7%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种会话 ID 生成方式可以接受？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E5%86%85%E6%A0%B8%E7%9A%84%E5%AF%86%E7%A0%81%E5%AD%A6%E9%9A%8F%E6%9C%BA%E6%BA%90%EF%BC%8C%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%E3%80%81%E6%97%A0%E8%A7%84%E5%BE%8B%EF%BC%8C128%20%E4%BD%8D%E7%86%B5%E8%BF%9C%E8%B6%85%E6%9A%B4%E5%8A%9B%E6%9E%9A%E4%B8%BE%E7%9A%84%E8%83%BD%E5%8A%9B%E3%80%82">
+        <span class="k">A</span>
+        <span>从 /dev/urandom 读 16 字节再转成十六进制（约 128 位熵）</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%97%B6%E9%97%B4%E6%88%B3%E5%8F%AF%E4%BC%B0%E7%AE%97%EF%BC%8C%E7%94%A8%E6%88%B7%20ID%20%E5%B8%B8%E5%B8%B8%E5%8F%AF%E6%9E%9A%E4%B8%BE%EF%BC%8C%E4%B8%A4%E8%80%85%E6%8B%BC%E8%B5%B7%E6%9D%A5%E5%B9%B6%E6%B2%A1%E6%9C%89%E5%A2%9E%E5%8A%A0%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%E6%80%A7%EF%BC%9B%E5%88%AB%E4%BA%BA%E8%83%BD%E6%8A%8A%E4%BD%A0%E9%82%A3%E4%B8%80%E7%A7%92%E5%86%85%E7%9A%84%E5%8F%96%E5%80%BC%E5%85%A8%E8%AF%95%E4%B8%80%E9%81%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>用当前时间戳的毫秒值拼上用户 ID</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%BA%BF%E6%80%A7%E5%90%8C%E4%BD%99%E8%BF%99%E7%B1%BB%E4%BC%AA%E9%9A%8F%E6%9C%BA%E6%95%B0%E5%8F%AF%E4%BB%A5%E8%A2%AB%E5%8F%8D%E6%8E%A8%EF%BC%9B%E6%AF%8F%E7%A7%92%E9%87%8D%E7%BD%AE%E6%9B%B4%E7%B3%9F%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%8F%96%E5%80%BC%E7%A9%BA%E9%97%B4%E5%8E%8B%E5%88%B0%E6%AF%8F%E7%A7%92%E5%87%A0%E5%8D%81%E4%B8%AA%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">用一个固定初始值的伪随机函数 rand()，每秒重置一次</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%E6%88%B7%E5%90%8D%E6%98%AF%E5%85%AC%E5%BC%80%E6%88%96%E5%8F%AF%E6%9E%9A%E4%B8%BE%E7%9A%84%EF%BC%8CMD5%20%E8%B0%81%E9%83%BD%E8%83%BD%E7%AE%97%EF%BC%9B%E8%BF%99%E6%98%AF%E2%80%9C%E5%8F%AF%E9%A2%84%E6%B5%8B%E2%80%9D%E7%9A%84%E5%85%B8%E5%9E%8B%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%9A%8F%E6%9C%BA%E3%80%82">
+        <span class="k">D</span>
+        <span class="mono">用 MD5(用户名) 当会话 ID</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%8A%8A%E2%80%9C%E8%AF%B7%E6%B1%82%E5%B8%A6%E6%9D%A5%E7%9A%84%20ID%E2%80%9D%E7%9B%B4%E6%8E%A5%E5%BD%93%E6%88%90%E7%99%BB%E5%BD%95%E5%90%8E%E7%9A%84%20ID%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E8%AE%A9%E5%8F%97%E5%AE%B3%E8%80%85%E7%94%A8%E4%BB%96%E5%B7%B2%E7%9F%A5%E7%9A%84%20ID%20%E7%99%BB%E5%BD%95%EF%BC%8C%E5%B0%B1%E5%85%B1%E4%BA%AB%E4%BA%86%E7%99%BB%E5%BD%95%E6%80%81%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E4%B8%A4%E4%BB%B6%E4%BA%8B%E5%86%99%E8%BF%9B%E5%90%8C%E4%B8%80%E6%AD%A5%EF%BC%9A%E5%85%88%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8A%8A%E6%97%A7%20ID%20%E6%A0%87%E8%AE%B0%E4%B8%BA%E5%A4%B1%E6%95%88%EF%BC%88%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E6%98%AF%E5%88%A0%E9%99%A4%E6%88%96%E7%BD%AE%E4%B8%BA%E8%BF%87%E6%9C%9F%EF%BC%89%EF%BC%8C%E5%86%8D%E7%94%A8%E5%AF%86%E7%A0%81%E5%AD%A6%E9%9A%8F%E6%9C%BA%E6%BA%90%E7%94%9F%E6%88%90%E6%96%B0%20ID%20%E8%BF%94%E5%9B%9E%E7%BB%99%E6%B5%8F%E8%A7%88%E5%99%A8%E3%80%82openssl%20rand%20-hex%2016%20%E7%BB%99%E5%87%BA%2032%20%E4%B8%AA%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%AD%97%E7%AC%A6%EF%BC%9B%E6%B2%A1%E6%9C%89%20openssl%20%E6%97%B6%E7%94%A8%20head%20-c%2016%20%2Fdev%2Furandom%20%7C%20od%20-An%20-tx1%20%E4%B9%9F%E8%83%BD%E5%BE%97%E5%88%B0%E7%AD%89%E4%BB%B7%E7%9A%84%E9%9A%8F%E6%9C%BA%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段登录成功后直接沿用了请求里带来的会话 ID，属于会话固定。改成登录成功后重新签发并作废旧 ID。</div>
+  <pre class="ex-code"><code># 登录校验通过 直接沿用请求带来的会话 ID
+old_sid=$(cat /tmp/req_sid)
+printf '登录成功 sid=%s\n' &quot;$old_sid&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 登录校验通过 作废旧 ID 并签发新 ID
+old_sid=$(cat /tmp/req_sid 2&gt;/dev/null || echo none)
+new_sid=$(openssl rand -hex 16)
+printf '注销旧会话 %s\n' &quot;$old_sid&quot;
+printf '登录成功 新 sid=%s\n' &quot;$new_sid&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>密码重置：一条链接里的四个坑</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b05-04-resettoken.sh</span></div>
+    <pre class="code"><code>u=alice
+# 弱令牌 用户名拼秒级时间戳 拿一个就能推下一个
+for ts in 1700000000 1700000001; do printf '%s-%s\n' &quot;$u&quot; &quot;$ts&quot;; done
+
+# 6 位数字令牌的取值空间与枚举速度
+awk 'BEGIN { printf &quot;取值空间 %d 个\n&quot;, 10^6; printf &quot;每秒 50 次 约 %.0f 分钟试完\n&quot;, 10^6/50/60 }'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>alice-1700000000
+alice-1700000001
+取值空间 1000000 个
+每秒 50 次 约 333 分钟试完</code></div>
+  </div></div>
+  
+  <p class="prose">重置流程的形状是：用户填邮箱 → 服务端生成一个令牌（token，一段只能用一次的凭证）发到邮箱 → 用户点链接带着令牌回来 → 服务端校验令牌 → 允许设置新口令。</p>
+    <p class="prose">令牌是这个流程里唯一的凭证，所以它必须同时满足四件事：不可预测、一次性、短有效期、与具体用户绑定。少一条就是一个坑。</p>
+    <p class="prose">坑一：令牌可预测。用用户名拼时间戳、自增 ID、MD5(用户名) 这类方式生成，攻击者拿到自己的一次就能推算出别人的。</p>
+    <p class="prose">坑二：令牌不绑定用户，或者校验时不看归属。服务端只检查“这个令牌存在”而不检查“它是发给谁的”，于是一个令牌能改所有人的口令。</p>
+    <p class="prose">坑三：令牌长期有效或可重复使用。链接在邮箱里躺一周、用过还能再用一次，等于把后门留在收件箱里。正确做法是设完新口令立刻把令牌置空（置 NULL）。</p>
+    <p class="prose">坑四：Host 头注入。重置链接里的域名如果取自请求头 Host，攻击者改一下 Host，受害者收到的邮件里就是 https://evil.example/reset?token=...，一点就把令牌交给攻击者。域名必须写死在配置里。</p>
+    <p class="prose">还有两个常一起出现的：响应差异导致账号枚举（“邮箱不存在”和“已发送”两种提示）；重置成功后旧会话不失效（攻击者已有的登录态还在）。</p>
+    <p class="prose">实现细节上：令牌在服务端只存哈希，比对用固定时间比较；不要把令牌写进日志；不要让它长期留在 URL 与浏览器历史里；申请重置的接口本身也要限流，否则它会变成新的入口——既能枚举账号，也能刷别人的邮箱。</p>
+    <p class="prose">边界：重置流程的每一个坑都只在你自己搭的靶场里验证。对别人的站点反复触发重置请求、或尝试猜令牌，都是未授权行为。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>重置令牌必须同时满足：不可预测、一次性、短有效期、与用户绑定</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>只校验“令牌存在”而不校验归属，一个令牌就能改所有人的口令</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用完立刻置空（置 NULL），否则同一条链接可以被重放</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>链接域名从配置读，不能取自 Host 头，否则 Host 注入把令牌送给攻击者</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>重置成功后让该用户所有旧会话失效，并给申请接口本身加限流</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="alice-1700000005%0Aalice-1700000006" data-explain="%E6%89%93%E5%8D%B0%20alice-1700000005%20%E5%92%8C%20alice-1700000006%EF%BC%8C%E4%B8%A4%E4%B8%AA%E4%BB%A4%E7%89%8C%E5%8F%AA%E5%B7%AE%E6%9C%80%E5%90%8E%E4%B8%80%E4%BD%8D%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E6%8B%BF%E5%88%B0%E8%87%AA%E5%B7%B1%E7%9A%84%E4%B8%80%E6%AC%A1%E9%87%8D%E7%BD%AE%E9%93%BE%E6%8E%A5%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E5%88%AB%E4%BA%BA%E5%9C%A8%E5%90%8C%E4%B8%80%E7%A7%92%E5%89%8D%E5%90%8E%E7%9A%84%E4%BB%A4%E7%89%8C%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%E2%80%94%E2%80%94%E7%94%A8%E2%80%9C%E7%94%A8%E6%88%B7%E5%90%8D%20%2B%20%E6%97%B6%E9%97%B4%E6%88%B3%E2%80%9D%E7%94%9F%E6%88%90%E4%BB%A4%E7%89%8C%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E2%80%9C%E4%B8%8D%E5%8F%AF%E9%A2%84%E6%B5%8B%E2%80%9D%E8%BF%99%E4%B8%80%E6%9D%A1%E7%9B%B4%E6%8E%A5%E6%94%BE%E5%BC%83%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E6%95%B4%E6%AE%B5%E7%94%A8%E9%9A%8F%E6%9C%BA%E6%BA%90%E7%94%9F%E6%88%90%E3%80%81%E4%B8%8E%E7%94%A8%E6%88%B7%E5%90%8D%E6%97%A0%E5%85%B3%EF%BC%8C%E7%BB%91%E5%AE%9A%E5%85%B3%E7%B3%BB%E6%94%BE%E8%BF%9B%E6%95%B0%E6%8D%AE%E5%BA%93%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8B%BC%E5%9C%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务端的重置令牌是“用户名-时间戳”，下面这段打印什么？</div>
+  <pre class="ex-code"><code>u=alice
+for ts in 1700000005 1700000006; do printf '%s-%s\n' &quot;$u&quot; &quot;$ts&quot;; done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两次循环只换了时间戳，用户名不变。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BB%A4%E7%89%8C%E6%98%AF%E9%87%8D%E7%BD%AE%E6%B5%81%E7%A8%8B%E9%87%8C%E5%94%AF%E4%B8%80%E7%9A%84%E5%87%AD%E8%AF%81%EF%BC%8C%E6%89%80%E4%BB%A5%E8%A6%81%E5%83%8F%E5%8F%A3%E4%BB%A4%E4%B8%80%E6%A0%B7%E5%BD%93%E7%A7%98%E5%AF%86%EF%BC%8C%E5%8F%88%E8%A6%81%E5%83%8F%E4%B8%80%E6%AC%A1%E6%80%A7%E7%A5%A8%E6%8D%AE%E4%B8%80%E6%A0%B7%E7%AE%A1%E4%BD%8F%E3%80%82%E4%BA%94%E6%9D%A1%E5%B1%9E%E6%80%A7%E5%AF%B9%E5%BA%94%E4%BA%94%E7%A7%8D%E5%A4%B1%E8%B4%A5%E6%A8%A1%E5%BC%8F%EF%BC%9A%E7%86%B5%E4%B8%8D%E8%B6%B3%E8%A2%AB%E7%8C%9C%E5%88%B0%E3%80%81%E4%B8%8D%E7%BB%91%E5%AE%9A%E8%A2%AB%E6%8C%AA%E7%94%A8%E3%80%81%E6%9C%89%E6%95%88%E6%9C%9F%E8%BF%87%E9%95%BF%E8%A2%AB%E7%BF%BB%E6%97%A7%E9%82%AE%E4%BB%B6%E3%80%81%E5%8F%AF%E9%87%8D%E6%94%BE%E8%A2%AB%E5%A4%8D%E7%94%A8%E3%80%81%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%AD%98%E6%98%8E%E6%96%87%E5%9C%A8%E5%BA%93%E6%B3%84%E9%9C%B2%E5%90%8E%E7%9B%B4%E6%8E%A5%E8%A2%AB%E4%BD%BF%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">重置令牌要实现成什么样才算安全？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E8%BF%99%E4%BA%94%E6%9D%A1%E5%88%86%E5%88%AB%E6%8C%A1%E4%BD%8F%E2%80%9C%E7%8C%9C%E5%88%B0%E2%80%9D%E2%80%9C%E6%8B%BF%E5%8E%BB%E6%94%B9%E5%88%AB%E4%BA%BA%E2%80%9D%E2%80%9C%E9%95%BF%E6%9C%9F%E6%9C%89%E6%95%88%E2%80%9D%E2%80%9C%E9%87%8D%E6%94%BE%E2%80%9D%E2%80%9C%E6%95%B0%E6%8D%AE%E5%BA%93%E6%B3%84%E9%9C%B2%E5%90%8E%E8%A2%AB%E7%9B%B4%E6%8E%A5%E4%BD%BF%E7%94%A8%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>用密码学随机源生成、绑定到具体用户、15 分钟内有效、用过一次立刻作废、服务端只存它的哈希</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AF%E9%A2%84%E6%B5%8B%E5%8A%A0%E4%B8%8A%E6%9C%89%E6%95%88%E6%9C%9F%E8%BF%87%E9%95%BF%EF%BC%8C%E4%B8%A4%E6%9D%A1%E5%90%8C%E6%97%B6%E8%B8%A9%EF%BC%9B%E6%8B%BF%E5%88%B0%E4%B8%80%E4%B8%AA%E5%B0%B1%E8%83%BD%E6%8E%A8%E5%88%AB%E4%BA%BA%E7%9A%84%EF%BC%8C%E8%BF%98%E8%83%BD%E5%8F%8D%E5%A4%8D%E7%94%A8%E3%80%82">
+        <span class="k">B</span>
+        <span>用用户名加时间戳生成，7 天内有效</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B0%B8%E4%B9%85%E6%9C%89%E6%95%88%E7%AD%89%E4%BA%8E%E6%8A%8A%E5%90%8E%E9%97%A8%E9%95%BF%E6%9C%9F%E7%95%99%E5%9C%A8%E9%82%AE%E7%AE%B1%E9%87%8C%EF%BC%9B%E9%82%AE%E4%BB%B6%E8%A2%AB%E8%BD%AC%E5%8F%91%E3%80%81%E8%A2%AB%E5%A4%87%E4%BB%BD%E3%80%81%E8%A2%AB%E6%90%9C%E5%87%BA%E6%9D%A5%E6%97%B6%E4%BE%9D%E7%84%B6%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span>随机生成、永久有效，方便用户随时点</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%8D%E6%A0%A1%E9%AA%8C%E5%BD%92%E5%B1%9E%EF%BC%8C%E4%B8%80%E4%B8%AA%E4%BB%A4%E7%89%8C%E8%83%BD%E6%94%B9%E6%89%80%E6%9C%89%E4%BA%BA%E7%9A%84%E5%8F%A3%E4%BB%A4%EF%BC%8C%E9%A3%8E%E9%99%A9%E6%AF%94%E5%8F%AF%E9%A2%84%E6%B5%8B%E6%9B%B4%E5%A4%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>随机生成、与用户无关，任何账号都能用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22NULL%22%2C%22null%22%2C%22Null%22%5D" data-explain="%E5%A1%AB%20NULL%E3%80%82%E4%BB%A4%E7%89%8C%E5%AD%97%E6%AE%B5%E7%BD%AE%E7%A9%BA%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E9%93%BE%E6%8E%A5%E5%86%8D%E6%9D%A5%E5%B0%B1%E6%B2%A1%E6%9C%89%E4%B8%9C%E8%A5%BF%E5%8F%AF%E6%AF%94%E5%AF%B9%EF%BC%8C%E9%87%8D%E6%94%BE%E8%87%AA%E7%84%B6%E5%A4%B1%E6%95%88%EF%BC%9B%E8%BF%87%E6%9C%9F%E6%97%B6%E9%97%B4%E4%B9%9F%E4%B8%80%E8%B5%B7%E6%B8%85%E6%8E%89%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%AD%97%E6%AE%B5%E4%BF%9D%E6%8C%81%E4%B8%80%E8%87%B4%E3%80%82%E6%AF%94%E2%80%9C%E5%88%A0%E4%B8%80%E8%A1%8C%E8%AE%B0%E5%BD%95%E2%80%9D%E6%9B%B4%E5%A5%BD%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E6%8A%8A%20reset_token%20%E5%AD%98%E6%88%90%E5%93%88%E5%B8%8C%EF%BC%8C%E5%91%BD%E4%B8%AD%E5%90%8E%E7%BD%AE%20NULL%E2%80%94%E2%80%94%E8%BF%99%E6%A0%B7%E5%8D%B3%E4%BD%BF%E6%95%B0%E6%8D%AE%E5%BA%93%E8%A2%AB%E8%AF%BB%E8%B5%B0%EF%BC%8C%E5%8E%86%E5%8F%B2%E5%80%BC%E4%B9%9F%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%BD%93%E4%BB%A4%E7%89%8C%E7%94%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">重置流程要求“设完新口令立刻让令牌失效”，横线上填把它作废的 SQL 值关键字。</div>
+  <pre class="ex-code"><code># 设完新口令之后 立刻把该用户的令牌清空
+sql=&quot;UPDATE users SET reset_token = ____, reset_expires = NULL WHERE id = ?&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>表示“没有值”的那个 SQL 关键字，四个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%87%8D%E7%BD%AE%E9%93%BE%E6%8E%A5%3A%20https%3A%2F%2Fevil.example%2Freset%3Ftoken%3Dalice-1700000000" data-explain="%E6%89%93%E5%8D%B0%20https%3A%2F%2Fevil.example%2Freset%3Ftoken%3Dalice-1700000000%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20Host%20%E5%A4%B4%E6%B3%A8%E5%85%A5%E7%9A%84%E6%A0%B7%E5%AD%90%EF%BC%9A%E5%8F%97%E5%AE%B3%E8%80%85%E6%94%B6%E5%88%B0%E7%9A%84%E9%82%AE%E4%BB%B6%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%9D%A5%E8%87%AA%E6%AD%A3%E5%B8%B8%E7%AB%99%E7%82%B9%EF%BC%8C%E7%82%B9%E5%BC%80%E5%8D%B4%E6%8A%8A%E4%BB%A4%E7%89%8C%E4%BA%A4%E7%BB%99%E4%BA%86%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E5%9F%9F%E5%90%8D%E3%80%82%E4%BF%AE%E6%B3%95%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%E2%80%94%E2%80%94%E9%93%BE%E6%8E%A5%E9%87%8C%E7%9A%84%E5%9F%9F%E5%90%8D%E4%BB%8E%E9%85%8D%E7%BD%AE%E8%AF%BB%EF%BC%88%E5%86%99%E6%AD%BB%20https%3A%2F%2Fapp.example.com%EF%BC%89%EF%BC%8C%E6%B0%B8%E8%BF%9C%E4%B8%8D%E8%A6%81%E7%94%A8%E8%AF%B7%E6%B1%82%E5%A4%B4%E6%8B%BC%EF%BC%9B%E5%86%8D%E6%8A%8A%E4%BB%A4%E7%89%8C%E5%81%9A%E6%88%90%E4%B8%80%E6%AC%A1%E6%80%A7%E7%9A%84%EF%BC%8C%E5%8D%B3%E4%BD%BF%E8%A2%AB%E6%8B%BF%E5%88%B0%E4%B9%9F%E5%8F%AA%E8%83%BD%E7%94%A8%E4%B8%80%E6%AC%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">重置链接的域名取自请求头，攻击者把 Host 换成 evil.example。下面这段打印什么？</div>
+  <pre class="ex-code"><code>host=evil.example
+printf '重置链接: https://%s/reset?token=%s\n' &quot;$host&quot; &quot;alice-1700000000&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>printf 里两个 %s 按顺序被后面两个参数填上。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%87%8D%E7%BD%AE%E5%8F%A3%E4%BB%A4%E7%9A%84%E8%AF%AD%E4%B9%89%E4%B8%8D%E5%8F%AA%E6%98%AF%E2%80%9C%E6%8D%A2%E4%B8%AA%E5%AF%86%E7%A0%81%E2%80%9D%EF%BC%8C%E8%80%8C%E6%98%AF%E2%80%9C%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E7%9A%84%E5%87%AD%E6%8D%AE%E6%B3%84%E9%9C%B2%E8%BF%87%E4%B8%80%E6%AC%A1%E2%80%9D%E3%80%82%E6%97%A2%E7%84%B6%E6%B3%84%E9%9C%B2%E8%BF%87%EF%BC%8C%E6%89%80%E6%9C%89%E5%9F%BA%E4%BA%8E%E6%97%A7%E5%87%AD%E6%8D%AE%E5%BB%BA%E7%AB%8B%E7%9A%84%E4%BC%9A%E8%AF%9D%E9%83%BD%E4%B8%8D%E5%8F%AF%E4%BF%A1%EF%BC%9A%E5%85%A8%E9%83%A8%E4%BD%9C%E5%BA%9F%E3%80%81%E8%A6%81%E6%B1%82%E9%87%8D%E6%96%B0%E7%99%BB%E5%BD%95%EF%BC%8C%E5%B9%B6%E7%BB%99%E7%94%A8%E6%88%B7%E5%8F%91%E9%80%9A%E7%9F%A5%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E5%88%A4%E6%96%AD%E9%87%8D%E7%BD%AE%E6%B5%81%E7%A8%8B%E5%81%9A%E6%B2%A1%E5%81%9A%E5%AF%B9%E7%9A%84%E4%B8%80%E6%9D%A1%E7%A1%AC%E6%A0%87%E5%87%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户重置口令成功之后，服务端还应该做什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E9%87%8D%E7%BD%AE%E5%B8%B8%E5%B8%B8%E6%84%8F%E5%91%B3%E7%9D%80%E2%80%9C%E8%B4%A6%E5%8F%B7%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E8%A2%AB%E5%88%AB%E4%BA%BA%E8%BF%9B%E5%8E%BB%E8%BF%87%E2%80%9D%EF%BC%8C%E6%8A%8A%E6%97%A7%E4%BC%9A%E8%AF%9D%E5%85%A8%E6%B8%85%E6%8E%89%E6%89%8D%E8%83%BD%E6%8A%8A%E5%85%A5%E4%BE%B5%E8%80%85%E8%B8%A2%E5%87%BA%E5%8E%BB%EF%BC%9B%E5%90%A6%E5%88%99%E6%94%BB%E5%87%BB%E8%80%85%E6%89%8B%E9%87%8C%E7%9A%84%E7%99%BB%E5%BD%95%E6%80%81%E7%85%A7%E6%A0%B7%E8%83%BD%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>让该用户所有已存在的会话立即失效，并要求重新登录</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%BB%E5%87%BB%E8%80%85%E5%A6%82%E6%9E%9C%E5%B7%B2%E7%BB%8F%E7%99%BB%E5%BD%95%EF%BC%8C%E6%94%B9%E5%8F%A3%E4%BB%A4%E5%8F%AA%E6%94%B9%E6%8E%89%E4%BA%86%E4%BB%96%E4%B8%8B%E6%AC%A1%E7%99%BB%E5%BD%95%E7%9A%84%E5%87%AD%E6%8D%AE%EF%BC%8C%E8%BF%99%E6%AC%A1%E4%BC%9A%E8%AF%9D%E4%BE%9D%E6%97%A7%E6%9C%89%E6%95%88%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E6%8A%8A%E9%97%A8%E5%85%B3%E4%B8%8A%E3%80%82">
+        <span class="k">B</span>
+        <span>只让这次重置请求返回成功，其它都不用动</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%AE%E4%BB%B6%E6%98%AF%E9%80%9A%E7%9F%A5%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8B%A6%E6%88%AA%EF%BC%9B%E9%80%9A%E7%9F%A5%E6%9C%89%E4%BB%B7%E5%80%BC%EF%BC%88%E7%94%A8%E6%88%B7%E8%83%BD%E5%8F%91%E7%8E%B0%E5%BC%82%E5%B8%B8%EF%BC%89%EF%BC%8C%E4%BD%86%E4%B8%8D%E8%83%BD%E6%9B%BF%E4%BB%A3%E8%AE%A9%E6%97%A7%E4%BC%9A%E8%AF%9D%E5%A4%B1%E6%95%88%E3%80%82">
+        <span class="k">C</span>
+        <span>给用户发一封“口令已修改”的邮件就够了</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%8B%BF%E5%8F%AF%E7%94%A8%E6%80%A7%E5%BD%93%E5%AE%89%E5%85%A8%EF%BC%9A%E6%AD%A3%E5%B8%B8%E7%94%A8%E6%88%B7%E8%A2%AB%E6%8C%A1%E5%9C%A8%E9%97%A8%E5%A4%96%EF%BC%8C%E8%80%8C%E6%94%BB%E5%87%BB%E8%80%85%E6%89%8B%E9%87%8C%E7%9A%84%E6%97%A7%E4%BC%9A%E8%AF%9D%E5%9C%A8%E9%94%81%E5%AE%9A%E6%9C%9F%E9%97%B4%E5%BE%80%E5%BE%80%E4%BB%8D%E7%84%B6%E6%9C%89%E6%95%88%E3%80%82">
+        <span class="k">D</span>
+        <span>把账号锁定 24 小时，让所有人都进不去</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E4%BB%A4%E7%89%8C%E6%98%AF%E5%8F%AF%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%EF%BC%88%E7%94%A8%E6%88%B7%E5%90%8D%20%2B%20%E7%A7%92%E7%BA%A7%E6%97%B6%E9%97%B4%E6%88%B3%E5%8F%96%E6%A8%A1%EF%BC%8C%E5%8F%96%E5%80%BC%E7%A9%BA%E9%97%B4%E5%8F%AA%E6%9C%89%2010%20%E4%B8%87%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%94%E6%97%A5%E5%BF%97%E9%87%8C%E7%95%99%E4%BA%86%E6%98%8E%E6%96%87%EF%BC%8C%E8%83%BD%E8%AF%BB%E6%97%A5%E5%BF%97%E7%9A%84%E4%BA%BA%E5%B0%B1%E8%83%BD%E6%94%B9%E5%88%AB%E4%BA%BA%E5%8F%A3%E4%BB%A4%E3%80%82%E6%94%B9%E6%B3%95%E5%88%86%E4%B8%89%E5%B1%82%EF%BC%9A%E4%BB%A4%E7%89%8C%E7%94%A8%20openssl%20rand%20-hex%2032%20%E7%94%9F%E6%88%90%EF%BC%88256%20%E4%BD%8D%E7%86%B5%EF%BC%89%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E5%8F%AA%E5%AD%98%E5%AE%83%E7%9A%84%20sha256%20%E5%93%88%E5%B8%8C%EF%BC%88%E6%AF%94%E5%AF%B9%E6%97%B6%E7%AE%97%E5%93%88%E5%B8%8C%E5%86%8D%E6%AF%94%EF%BC%89%EF%BC%8C%E6%97%A5%E5%BF%97%E5%8F%AA%E8%AE%B0%E2%80%9C%E8%B0%81%E3%80%81%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E7%94%B3%E8%AF%B7%E4%BA%86%E2%80%9D%E3%80%82%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E9%87%8C%E7%9A%84%E5%93%88%E5%B8%8C%E6%AF%94%E5%AF%B9%E8%A6%81%E7%94%A8%E5%9B%BA%E5%AE%9A%E6%97%B6%E9%97%B4%E6%AF%94%E8%BE%83%EF%BC%88%E9%81%BF%E5%85%8D%E6%97%B6%E9%97%B4%E4%BE%A7%E4%BF%A1%E9%81%93%EF%BC%89%EF%BC%8C%E5%9C%A8%20Python%20%E9%87%8C%E5%B0%B1%E6%98%AF%20hmac.compare_digest%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段重置流程用可预测的令牌，还把令牌明文写进日志。改成随机令牌、只存哈希、日志不落令牌。</div>
+  <pre class="ex-code"><code>user=alice
+token=&quot;$user-$(( $(date +%s) % 100000 ))&quot;
+echo &quot;重置链接 token=$token&quot; &gt;&gt; /tmp/reset.log</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>user=alice
+token=$(openssl rand -hex 32)
+hash=$(printf '%s' &quot;$token&quot; | sha256sum | cut -d' ' -f1)
+printf '已给 %s 发重置令牌 服务端只存哈希前 8 位 %s\n' &quot;$user&quot; &quot;$(printf '%s' &quot;$hash&quot; | cut -c1-8)&quot;
+printf '日志只记申请时间与用户 不记令牌值\n' </code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>把登录流程审一遍：五个风险点的取证清单</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b05-05-risklist.sh</span></div>
+    <pre class="code"><code>printf '%s\n' \
+  &quot;R01|登录接口无失败次数限制|5|4&quot; \
+  &quot;R02|登录成功后会话ID未更换|4|4&quot; \
+  &quot;R03|会话Cookie缺HttpOnly与SameSite|3|4&quot; \
+  &quot;R04|重置令牌可重复使用且7天有效|4|3&quot; \
+  &quot;R05|错误提示区分账号是否存在|2|5&quot; &gt; risks.tsv
+
+awk -F'|' '{print $1&quot;|&quot;$2&quot;|&quot;$3*$4}' risks.tsv | sort -t'|' -k3,3nr -k1,1</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>R01|登录接口无失败次数限制|20
+R02|登录成功后会话ID未更换|16
+R03|会话Cookie缺HttpOnly与SameSite|12
+R04|重置令牌可重复使用且7天有效|12
+R05|错误提示区分账号是否存在|10</code></div>
+  </div></div>
+  
+  <p class="prose">审查不是猜，是取证：每个风险点都要配一条能重复跑的请求，和一个看得见的判定信号。没有原始输出的“已确认”，等于没做。</p>
+    <p class="prose">本课把风险点固定成五条，实验也按这五条走：R01 登录无限流、R02 登录后会话 ID 未更换、R03 会话 Cookie 缺属性、R04 重置令牌可重放或有效期过长、R05 失败提示区分账号是否存在。</p>
+    <p class="prose">R01 的取证信号：在靶场上连续发 6 次错误登录，看状态码会不会从 401 变成 429、响应时间有没有拉长、有没有 Retry-After 头。三样都不变，就是没有限流。</p>
+    <p class="prose">R02 的取证信号：先请求登录页，记下 Set-Cookie 里的会话 ID；登录成功后再看新的 Set-Cookie。两次一样，就是会话固定风险。中间不要刷新页面，有些站点每次访问都发新 ID，一刷新证据就被洗掉了。</p>
+    <p class="prose">R03 的取证信号：看登录响应里 Set-Cookie 那一行带了哪些属性。缺 HttpOnly、缺 SameSite、在 HTTPS 站点上缺 Secure，都算缺陷。</p>
+    <p class="prose">R04 的取证信号：拿同一个令牌提交两次设置新口令的请求，第二次如果还能成功，就是可重放；再看过期时间是不是远长于十几分钟。</p>
+    <p class="prose">R05 的取证信号：用不存在的账号和存在的账号各错一次，比较状态码、提示文字、响应时间。三者里有任何一项不同，就是可以枚举账号。</p>
+    <p class="prose">每条风险在报告里要写三样：判定信号（看到什么算有）、证据（原始响应或日志片段）、修法（改哪一处，怎么改）。只写结论的审查单，别人没法复核。</p>
+    <p class="prose">排优先级用“影响 × 可能性”。登录无限流通常是第一（影响 5 × 可能性 4 = 20），因为它是撞库的入口；Cookie 属性、提示措辞属于纵深防御和体验层，该修但排在后面。</p>
+    <p class="prose">边界：这套取证只对你自己的靶场做。对真实站点连续发失败登录、反复触发口令重置，本身就是攻击行为，不能拿“我在学习”解释。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>审查 = 可重复的请求 + 看得见的判定信号，不是凭经验下结论</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>五个固定风险点：无限流、登录后不换会话 ID、Cookie 缺属性、令牌可重放、提示可枚举</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判定“有没有限流”看 401 会不会变 429、耗时是否拉长、有没有 Retry-After</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判定会话固定只看一件事：登录前后的会话 ID 是否不同</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>每条风险写判定信号 + 证据 + 修法，优先级按影响乘可能性排</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="R01%7C%E7%99%BB%E5%BD%95%E6%8E%A5%E5%8F%A3%E6%97%A0%E5%A4%B1%E8%B4%A5%E6%AC%A1%E6%95%B0%E9%99%90%E5%88%B6%7C20%0AR03%7C%E4%BC%9A%E8%AF%9DCookie%E7%BC%BAHttpOnly%7C12%0AR05%7C%E9%94%99%E8%AF%AF%E6%8F%90%E7%A4%BA%E5%8C%BA%E5%88%86%E8%B4%A6%E5%8F%B7%E6%98%AF%E5%90%A6%E5%AD%98%E5%9C%A8%7C10" data-explain="5%C3%974%3D20%E3%80%813%C3%974%3D12%E3%80%812%C3%975%3D10%EF%BC%8C%E6%8C%89%E4%B9%98%E7%A7%AF%E4%BB%8E%E5%A4%A7%E5%88%B0%E5%B0%8F%E6%8E%92%E5%B0%B1%E6%98%AF%20R01%E3%80%81R03%E3%80%81R05%E3%80%82%E8%BF%99%E5%BC%A0%E8%A1%A8%E7%9A%84%E6%84%8F%E4%B9%89%E6%98%AF%E7%BB%99%E5%AE%A1%E6%9F%A5%E6%8E%92%E9%A1%BA%E5%BA%8F%EF%BC%9A%E7%99%BB%E5%BD%95%E6%97%A0%E9%99%90%E6%B5%81%E6%8E%92%E7%AC%AC%E4%B8%80%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E6%98%AF%E6%92%9E%E5%BA%93%E7%9A%84%E5%85%A5%E5%8F%A3%E3%80%82%E6%B3%A8%E6%84%8F%20sort%20%E4%B8%80%E5%AE%9A%E8%A6%81%E5%B8%A6%20n%EF%BC%8C%E5%90%A6%E5%88%99%2020%20%E5%92%8C%2012%20%E4%BC%9A%E6%8C%89%E5%AD%97%E7%AC%A6%E6%AF%94%EF%BC%8C%E2%80%9C12%E2%80%9D%E5%8F%8D%E8%80%8C%E6%8E%92%E5%9C%A8%E2%80%9C20%E2%80%9D%E5%89%8D%E9%9D%A2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三行风险按“影响乘可能性”从高到低排，下面这段打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;R01|登录接口无失败次数限制|5|4&quot; &quot;R03|会话Cookie缺HttpOnly|3|4&quot; &quot;R05|错误提示区分账号是否存在|2|5&quot; &gt; risks.tsv
+awk -F'|' '{print $1&quot;|&quot;$2&quot;|&quot;$3*$4}' risks.tsv | sort -t'|' -k3,3nr</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先算乘积放在第三列，再按第三列的数字倒序（nr）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AE%A1%E6%9F%A5%E7%9A%84%E7%AC%AC%E4%B8%80%E5%8E%9F%E5%88%99%E6%98%AF%E7%94%A8%E6%9C%80%E5%B0%91%E7%9A%84%E8%AF%B7%E6%B1%82%E6%8B%BF%E5%88%B0%E6%9C%80%E7%A1%AE%E5%AE%9A%E7%9A%84%E4%BF%A1%E5%8F%B7%E3%80%82%E9%99%90%E6%B5%81%E5%AD%98%E5%9C%A8%E4%B8%8E%E5%90%A6%E6%9C%89%E4%B8%AA%E5%87%A0%E8%AF%B7%E6%B1%82%E5%B0%B1%E8%83%BD%E6%B5%8B%E5%87%BA%E7%9A%84%E7%89%B9%E5%BE%81%EF%BC%9A%E5%A4%B1%E8%B4%A5%E5%88%B0%E4%B8%80%E5%AE%9A%E6%AC%A1%E6%95%B0%E5%90%8E%E8%A1%8C%E4%B8%BA%E5%8F%91%E7%94%9F%E7%AA%81%E5%8F%98%E3%80%82%E8%A7%82%E6%B5%8B%E7%82%B9%E5%9B%BA%E5%AE%9A%E4%B8%BA%E7%8A%B6%E6%80%81%E7%A0%81%E3%80%81%E8%80%97%E6%97%B6%E3%80%81%E5%93%8D%E5%BA%94%E5%A4%B4%E4%B8%89%E9%A1%B9%EF%BC%8C%E5%86%99%E6%8A%A5%E5%91%8A%E6%97%B6%E6%8A%8A%E5%8E%9F%E5%A7%8B%E8%BE%93%E5%87%BA%E8%B4%B4%E4%B8%8A%EF%BC%8C%E5%88%AB%E4%BA%BA%E7%85%A7%E7%9D%80%E8%83%BD%E5%A4%8D%E7%8E%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要判断一个登录接口有没有失败次数限制，哪一步是有效取证？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E9%99%90%E6%B5%81%E7%9A%84%E5%8F%AF%E8%A7%81%E4%BF%A1%E5%8F%B7%E5%B0%B1%E6%98%AF%E8%BF%99%E4%B8%89%E6%A0%B7%EF%BC%9A%E7%8A%B6%E6%80%81%E7%A0%81%E5%8F%98%E5%8C%96%E3%80%81%E8%80%97%E6%97%B6%E5%8F%98%E5%8C%96%E3%80%81%E6%98%8E%E7%A1%AE%E7%9A%84%E9%80%80%E9%81%BF%E6%8F%90%E7%A4%BA%EF%BC%9B%E9%87%8D%E5%A4%8D%E5%81%9A%E5%87%A0%E6%AC%A1%E5%B0%B1%E8%83%BD%E6%8E%92%E9%99%A4%E5%B7%A7%E5%90%88%E3%80%82">
+        <span class="k">A</span>
+        <span>在靶场上连续发 6 次错误登录，观察状态码是否从 401 变成 429、响应时间是否拉长、有没有 Retry-After</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%99%90%E6%B5%81%E5%87%A0%E4%B9%8E%E9%83%BD%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%81%9A%EF%BC%8C%E5%89%8D%E7%AB%AF%E4%BB%A3%E7%A0%81%E9%87%8C%E4%BB%80%E4%B9%88%E9%83%BD%E7%9C%8B%E4%B8%8D%E5%88%B0%EF%BC%9B%E5%89%8D%E7%AB%AF%E5%B0%B1%E7%AE%97%E5%86%99%E4%BA%86%E6%8F%90%E7%A4%BA%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E6%98%AF%E5%81%87%E7%9A%84%E3%80%82">
+        <span class="k">B</span>
+        <span>读一遍前端页面源码，看有没有写“失败次数”字样</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%B7%B2%E7%BB%8F%E4%BB%8E%E2%80%9C%E5%8F%96%E8%AF%81%E2%80%9D%E8%B6%8A%E7%95%8C%E6%88%90%E2%80%9C%E7%88%86%E7%A0%B4%E2%80%9D%E4%BA%86%EF%BC%9B%E5%88%A4%E5%AE%9A%E6%9C%89%E6%B2%A1%E6%9C%89%E9%99%90%E6%B5%81%E5%8F%AA%E8%A6%81%E5%87%A0%E6%AC%A1%E8%AF%B7%E6%B1%82%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E7%9C%9F%E6%8A%8A%E5%8F%A3%E4%BB%A4%E8%AF%95%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">C</span>
+        <span>用 30 组常见口令对着账号连续试，看能不能登进去</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%AA%E5%A4%B4%E5%8F%AA%E8%AF%B4%E6%8A%80%E6%9C%AF%E6%A0%88%EF%BC%8C%E8%B7%9F%E9%99%90%E6%B5%81%E6%97%A0%E5%85%B3%EF%BC%9B%E6%8B%BF%E5%AE%83%E5%BD%93%E5%88%A4%E6%8D%AE%E5%B1%9E%E4%BA%8E%E5%BC%A0%E5%86%A0%E6%9D%8E%E6%88%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>看响应头里有没有 X-Powered-By</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-vc%22%2C%22-cv%22%2C%22-v%20-c%22%2C%22-c%20-v%22%5D" data-explain="%E5%A1%AB%20-vc%EF%BC%88%E9%A1%BA%E5%BA%8F%E6%97%A0%E6%89%80%E8%B0%93%EF%BC%89%EF%BC%8C%E8%BE%93%E5%87%BA%202%E3%80%82-v%20%E6%98%AF%E2%80%9C%E7%95%99%E4%B8%8B%E4%B8%8D%E5%8C%B9%E9%85%8D%E7%9A%84%E8%A1%8C%E2%80%9D%EF%BC%8C-c%20%E6%98%AF%E2%80%9C%E6%95%B0%E7%95%99%E4%B8%8B%E7%9A%84%E8%A1%8C%E6%95%B0%E2%80%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%83%E6%95%B0%E7%9A%84%E6%98%AF%E2%80%9C%E7%BC%BA%20HttpOnly%20%E7%9A%84%E6%9D%A1%E6%95%B0%E2%80%9D%EF%BC%8C%E6%AD%A3%E5%A5%BD%E6%98%AF%E7%BC%BA%E9%99%B7%E6%95%B0%E9%87%8F%E3%80%82%E8%BF%99%E4%B8%AA%E6%96%B9%E5%90%91%E5%BE%88%E5%AE%B9%E6%98%93%E6%90%9E%E5%8F%8D%EF%BC%9A%E6%83%B3%E6%95%B0%E7%BC%BA%E9%99%B7%E5%8D%B4%E6%95%B0%E6%88%90%E4%BA%86%E5%91%BD%E4%B8%AD%EF%BC%8C%E6%8A%A5%E5%87%BA%E6%9D%A5%E7%9A%84%E6%95%B0%E5%AD%97%E5%B7%AE%E4%B8%80%E4%B8%AA%E7%AC%A6%E5%8F%B7%EF%BC%8C%E7%BB%93%E8%AE%BA%E5%B0%B1%E5%8F%8D%E4%BA%86%EF%BC%8C%E6%89%80%E4%BB%A5%E7%BB%93%E6%9E%9C%E4%B8%80%E5%AE%9A%E8%A6%81%E5%9B%9E%E5%8E%BB%E5%AF%B9%E7%9D%80%E5%8E%9F%E6%96%87%E4%BB%B6%E6%95%B0%E4%B8%80%E9%81%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面要数出 h.txt 里“没有 HttpOnly”的 Set-Cookie 有几行，横线上填 grep 的选项组合（反向匹配 + 计数）。</div>
+  <pre class="ex-code"><code>printf 'Set-Cookie: sid=8f3a; Path=/\nSet-Cookie: csrf=91b2; Path=/; SameSite=Lax\nSet-Cookie: tok=77c1; Path=/; HttpOnly\n' &gt; h.txt
+grep ____ 'HttpOnly' h.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个选项把匹配行排除掉，另一个只输出行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="401%203%0A429%201" data-explain="401%20%E5%87%BA%E7%8E%B0%203%20%E6%AC%A1%E3%80%81429%20%E5%87%BA%E7%8E%B0%201%20%E6%AC%A1%EF%BC%8C%E8%BE%93%E5%87%BA%E6%8C%89%E5%AD%97%E5%85%B8%E5%BA%8F%E6%8E%92%E6%88%90%E4%B8%A4%E8%A1%8C%E3%80%82%E8%BF%99%E7%BB%84%E6%95%B0%E6%8D%AE%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E7%BB%93%E8%AE%BA%EF%BC%9A%E7%AC%AC%204%20%E6%AC%A1%E5%BC%80%E5%A7%8B%E5%87%BA%E7%8E%B0%20429%EF%BC%8C%E8%AF%B4%E6%98%8E%E9%99%90%E6%B5%81%E5%9C%A8%E5%A4%B1%E8%B4%A5%203%20%E6%AC%A1%E5%90%8E%E7%94%9F%E6%95%88%E3%80%82%E6%8A%A5%E5%91%8A%E5%BA%94%E8%AF%A5%E5%86%99%E6%88%90%E2%80%9C%E8%BF%9E%E7%BB%AD%206%20%E6%AC%A1%E5%A4%B1%E8%B4%A5%EF%BC%8C%E7%AC%AC%204%20%E6%AC%A1%E8%B5%B7%E8%BF%94%E5%9B%9E%20429%EF%BC%8CRetry-After%3A%2060%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E5%86%99%E4%B8%80%E5%8F%A5%E2%80%9C%E6%9C%89%E9%99%90%E6%B5%81%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把连续失败登录的状态码记进文件后统计，下面这段打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;00:01 fail 401&quot; &quot;00:02 fail 401&quot; &quot;00:03 fail 401&quot; &quot;00:04 fail 429&quot; &gt; r.txt
+awk '{c[$3]++} END {for (k in c) print k, c[k]}' r.txt | sort</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三列是状态码；END 块遍历下标打印“状态码 次数”；sort 让输出顺序稳定。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E7%9A%84%E6%A3%80%E6%9F%A5%E5%87%A0%E4%B9%8E%E5%B0%B1%E6%98%AF%E2%80%9C%E4%B8%80%E8%A1%8C%E5%AF%B9%E6%AF%94%E2%80%9D%EF%BC%9A%E7%99%BB%E5%BD%95%E5%89%8D%E7%9A%84%20ID%20%E4%B8%8E%E7%99%BB%E5%BD%95%E5%90%8E%E7%9A%84%20ID%E3%80%82%E4%B8%89%E4%B8%AA%E7%BB%86%E8%8A%82%E6%9C%80%E5%AE%B9%E6%98%93%E6%AF%81%E6%8E%89%E8%AF%81%E6%8D%AE%EF%BC%9A%E4%B8%AD%E9%97%B4%E5%88%B7%E6%96%B0%E9%A1%B5%E9%9D%A2%E3%80%81%E7%94%A8%E6%97%A0%E7%97%95%E7%AA%97%E5%8F%A3%E9%87%8D%E5%BC%80%EF%BC%88%E6%96%B0%E4%BC%9A%E8%AF%9D%E6%9C%AC%E6%9D%A5%E5%B0%B1%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%89%E3%80%81%E5%8F%AA%E6%88%AA%E6%AD%A3%E6%96%87%E4%B8%8D%E6%88%AA%E5%93%8D%E5%BA%94%E5%A4%B4%E3%80%82%E6%8A%8A%E4%B8%A4%E6%AC%A1%20Set-Cookie%20%E7%9A%84%E5%8E%9F%E6%96%87%E8%B4%B4%E8%BF%9B%E6%8A%A5%E5%91%8A%EF%BC%8C%E5%88%A4%E6%8D%AE%E5%B0%B1%E6%98%AF%E2%80%9C%E7%9B%B8%E5%90%8C%20%3D%20%E7%BC%BA%E9%99%B7%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">判定“登录后是否更换了会话 ID”，正确的取证方式是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E7%9A%84%E5%88%A4%E5%AE%9A%E4%BF%A1%E5%8F%B7%E5%8F%AA%E6%9C%89%E8%BF%99%E4%B8%80%E4%B8%AA%EF%BC%9A%E7%99%BB%E5%BD%95%E5%89%8D%E5%90%8E%20ID%20%E4%B8%80%E6%A0%B7%E5%B0%B1%E6%98%AF%E6%B2%A1%E6%8D%A2%E3%80%82%E5%85%B3%E9%94%AE%E7%BB%86%E8%8A%82%E6%98%AF%E5%88%AB%E5%88%B7%E6%96%B0%E2%80%94%E2%80%94%E6%9C%89%E4%BA%9B%E7%AB%99%E7%82%B9%E6%AF%8F%E6%AC%A1%E8%AE%BF%E9%97%AE%E9%83%BD%E5%8F%91%E6%96%B0%20ID%EF%BC%8C%E4%B8%80%E5%88%B7%E6%96%B0%E8%AF%81%E6%8D%AE%E5%B0%B1%E8%A2%AB%E6%B4%97%E6%8E%89%E3%80%82">
+        <span class="k">A</span>
+        <span>先请求登录页记下 Set-Cookie 里的会话 ID，登录成功后再看新的 Set-Cookie，比较两个值是否相同（中间不要刷新页面）</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%B5%8B%E7%9A%84%E6%98%AF%20Cookie%20%E6%98%AF%E5%90%A6%E6%8C%81%E4%B9%85%E5%8C%96%EF%BC%8C%E8%B7%9F%E2%80%9C%E7%99%BB%E5%BD%95%E6%97%B6%E6%9C%89%E6%B2%A1%E6%9C%89%E6%8D%A2%20ID%E2%80%9D%E6%97%A0%E5%85%B3%EF%BC%9B%E6%8C%81%E4%B9%85%E5%8C%96%20Cookie%20%E4%B8%80%E6%A0%B7%E5%8F%AF%E4%BB%A5%E5%9B%BA%E5%AE%9A%E4%B8%8D%E5%8F%98%E3%80%82">
+        <span class="k">B</span>
+        <span>把浏览器关掉再打开，看还要不要重新登录</span>
+      </button><button class="opt" data-ok="0" data-why="CSRF%20token%20%E9%98%B2%E7%9A%84%E6%98%AF%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E4%BC%AA%E9%80%A0%EF%BC%8C%E4%B8%8E%E4%BC%9A%E8%AF%9D%20ID%20%E6%98%AF%E5%90%A6%E8%BD%AE%E6%8D%A2%E6%98%AF%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E6%9C%BA%E5%88%B6%EF%BC%9B%E6%9C%89%20CSRF%20token%20%E4%B8%8D%E4%BB%A3%E8%A1%A8%20ID%20%E6%8D%A2%E8%BF%87%E3%80%82">
+        <span class="k">C</span>
+        <span>看登录请求里有没有 CSRF token</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E6%96%87%E5%8F%98%E5%8C%96%E5%8F%AA%E8%AF%B4%E6%98%8E%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%EF%BC%8C%E7%9C%8B%E4%B8%8D%E5%87%BA%20ID%20%E6%98%AF%E5%90%A6%E5%8F%98%E5%8C%96%EF%BC%9B%E8%A6%81%E7%9C%8B%E7%9A%84%E6%98%AF%E5%93%8D%E5%BA%94%E5%A4%B4%E9%87%8C%E7%9A%84%20Set-Cookie%E3%80%82">
+        <span class="k">D</span>
+        <span>比较登录前后响应正文的文字有没有变化</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%9C%89%E4%B8%A4%E4%B8%AA%E5%BF%85%E9%A1%BB%E6%94%B9%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82%E7%AC%AC%E4%B8%80%E6%98%AF%E8%BE%B9%E7%95%8C%EF%BC%9A%E5%AF%B9%20shop.example.com%20%E5%8F%91%E8%AF%B7%E6%B1%82%EF%BC%8C%E4%B8%8D%E7%AE%A1%E7%BB%93%E6%9E%9C%E5%A6%82%E4%BD%95%E9%83%BD%E5%B7%B2%E7%BB%8F%E8%B6%8A%E7%95%8C%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A4%B1%E8%B4%A5%E7%99%BB%E5%BD%95%E8%AF%B7%E6%B1%82%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E6%94%BB%E5%87%BB%E8%A1%8C%E4%B8%BA%EF%BC%9B%E6%94%B9%E6%B3%95%E6%98%AF%E5%9C%B0%E5%9D%80%E5%86%99%E8%BF%9B%E5%8F%98%E9%87%8F%E3%80%81%E5%BC%80%E8%B7%91%E5%89%8D%E7%94%A8%20case%20%E6%A0%B8%E5%AF%B9%EF%BC%8C%E5%8F%AA%E5%85%81%E8%AE%B8%20127.0.0.1%20%E4%B8%8E%20localhost%E3%80%82%E7%AC%AC%E4%BA%8C%E6%98%AF%E5%88%A4%E5%AE%9A%EF%BC%9A%E7%BB%93%E8%AE%BA%E4%B8%8D%E8%83%BD%E9%A2%84%E5%85%88%E5%86%99%E5%A5%BD%EF%BC%8C%E5%8F%AA%E8%83%BD%E7%94%B1%E8%A7%82%E6%B5%8B%E7%BB%93%E6%9E%9C%E6%8E%A8%E5%87%BA%E6%9D%A5%E2%80%94%E2%80%94%E5%85%88%E8%AE%B0%E5%BD%95%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8C%E8%BF%9E%E5%8F%91%E8%8B%A5%E5%B9%B2%E6%AC%A1%E5%86%8D%E7%9C%8B%E6%9C%89%E6%B2%A1%E6%9C%89%20429%EF%BC%8C%E6%89%8D%E6%9C%89%E4%BE%9D%E6%8D%AE%E5%86%99%E2%80%9C%E6%9C%89%E6%97%A0%E9%99%90%E5%88%B6%E2%80%9D%E3%80%82%E5%AE%A1%E6%9F%A5%E6%8A%A5%E5%91%8A%E9%87%8C%E5%87%BA%E7%8E%B0%E2%80%9C%E5%B7%B2%E7%A1%AE%E8%AE%A4%E2%80%9D%E4%B8%89%E4%B8%AA%E5%AD%97%EF%BC%8C%E8%83%8C%E5%90%8E%E5%BF%85%E9%A1%BB%E6%9C%89%E4%B8%80%E8%A1%8C%E5%8E%9F%E5%A7%8B%E8%BE%93%E5%87%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段审查脚本把结论先写好，还直接对着一个外部域名发请求。改成先核对边界、再按实测结果判定。</div>
+  <pre class="ex-code"><code># 结论先写好 直接对着外部站点发请求
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -d 'user=alice&amp;pass=wrong' https://shop.example.com/login
+echo &quot;R01 登录接口无失败次数限制 已确认&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>LAB=http://127.0.0.1:8080
+case &quot;$LAB&quot; in
+  http://127.0.0.1:*|http://localhost:*) ;;
+  *) echo &quot;边界核对失败: 只审本机靶场&quot;; exit 1 ;;
+esac
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST -d 'user=alice&amp;pass=wrong' &quot;$LAB/login&quot;)
+echo &quot;第 1 次失败登录 状态码 $code&quot;
+echo &quot;R01 待判定: 连发 6 次再看会不会出现 429&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E9%95%BF%E5%BA%A6%203%20%E5%AD%97%E7%AC%A6%E7%B1%BB%E5%88%AB%3A%20%E5%B0%8F%E5%86%99" data-explain="abc%20%E9%95%BF%203%20%E4%B8%AA%E5%AD%97%E7%AC%A6%EF%BC%9B%E5%90%AB%E5%B0%8F%E5%86%99%E6%89%80%E4%BB%A5%E8%BF%BD%E5%8A%A0%E2%80%9C%E5%B0%8F%E5%86%99%E2%80%9D%EF%BC%9B%E4%B8%8D%E5%90%AB%E5%A4%A7%E5%86%99%E5%92%8C%E6%95%B0%E5%AD%97%EF%BC%8C%E9%82%A3%E4%B8%A4%E4%B8%AA%20%26%26%20%E5%90%8E%E9%9D%A2%E7%9A%84%E8%B5%8B%E5%80%BC%E4%B8%8D%E6%89%A7%E8%A1%8C%E3%80%82%E8%BE%93%E5%87%BA%E2%80%9C%E9%95%BF%E5%BA%A6%203%20%E5%AD%97%E7%AC%A6%E7%B1%BB%E5%88%AB%3A%20%E5%B0%8F%E5%86%99%E2%80%9D%E3%80%82%E8%BF%99%E6%9D%A1%E6%A3%80%E6%9F%A5%E8%B7%9F%E2%80%9C%E5%8F%A3%E4%BB%A4%E5%BC%BA%E4%B8%8D%E5%BC%BA%E2%80%9D%E5%8F%AA%E6%B2%BE%E4%B8%80%E7%82%B9%E8%BE%B9%EF%BC%9A%E5%AE%83%E6%95%B0%E7%9A%84%E6%98%AF%E5%AD%97%E7%AC%A6%E7%A7%8D%E7%B1%BB%EF%BC%8C%E8%80%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%AD%97%E5%85%B8%E9%87%8C%E6%8E%92%E5%9C%A8%E6%9C%80%E5%89%8D%E9%9D%A2%E7%9A%84%EF%BC%8C%E6%81%B0%E6%81%B0%E5%B0%B1%E6%98%AF%E8%BF%99%E7%A7%8D%E2%80%9C%E7%9F%AD%E3%80%81%E6%9C%89%E5%AD%97%E6%AF%8D%E3%80%81%E6%B2%A1%E6%95%B0%E5%AD%97%E2%80%9D%E7%9A%84%E5%8F%A3%E4%BB%A4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把口令换成更短的 abc，这段检查打印什么？</div>
+  <pre class="ex-code"><code>pw=&quot;abc&quot;
+len=${#pw}
+sets=&quot;&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[a-z]' &amp;&amp; sets=&quot;$sets 小写&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[A-Z]' &amp;&amp; sets=&quot;$sets 大写&quot;
+printf '%s' &quot;$pw&quot; | grep -q '[0-9]' &amp;&amp; sets=&quot;$sets 数字&quot;
+printf '%s\n' &quot;长度 $len 字符类别:$sets&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>没有数字、也没有大写，后两段的 &amp;&amp; 都不会执行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F%EF%BC%9A%E7%88%86%E7%A0%B4%E6%98%AF%E2%80%9C%E7%8C%9C%E2%80%9D%EF%BC%8C%E6%92%9E%E5%BA%93%E6%98%AF%E2%80%9C%E5%A4%8D%E7%94%A8%E2%80%9D%E3%80%82%E7%8C%9C%E8%A6%81%E5%AF%B9%E4%BB%98%E7%8C%9C%E6%B5%8B%E7%A9%BA%E9%97%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E9%9D%A0%E9%99%90%E6%B5%81%E5%92%8C%E5%8F%A3%E4%BB%A4%E9%95%BF%E5%BA%A6%EF%BC%9B%E5%A4%8D%E7%94%A8%E8%A6%81%E5%AF%B9%E4%BB%98%E5%B7%B2%E6%B3%84%E9%9C%B2%E5%87%AD%E6%8D%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E9%9D%A0%E2%80%9C%E6%8B%A6%E5%B7%B2%E6%B3%84%E9%9C%B2%E5%8F%A3%E4%BB%A4%E2%80%9D%E5%92%8C%E5%BC%82%E5%B8%B8%E7%99%BB%E5%BD%95%E6%A3%80%E6%B5%8B%E3%80%82%E4%B8%A4%E6%9D%A1%E9%98%B2%E7%BA%BF%E4%B8%8D%E8%83%BD%E4%BA%92%E7%9B%B8%E6%9B%BF%E4%BB%A3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">爆破和撞库的区别，下面哪种说法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E4%B8%80%E4%B8%AA%E8%80%83%E7%9A%84%E6%98%AF%E7%8C%9C%E6%B5%8B%E7%A9%BA%E9%97%B4%EF%BC%8C%E4%B8%80%E4%B8%AA%E8%80%83%E7%9A%84%E6%98%AF%E5%87%AD%E6%8D%AE%E5%A4%8D%E7%94%A8%EF%BC%8C%E9%98%B2%E6%8A%A4%E4%BE%A7%E9%87%8D%E7%82%B9%E4%B9%9F%E5%9B%A0%E6%AD%A4%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>爆破是对一个账号反复猜口令；撞库是拿别处泄露的账号口令对，在多个站点批量试，靠的是用户重复使用口令</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%B4%E5%8F%8D%E4%BA%86%EF%BC%9A%E5%AD%97%E5%85%B8%E7%8C%9C%E5%8D%95%E8%B4%A6%E5%8F%B7%E6%98%AF%E7%88%86%E7%A0%B4%EF%BC%8C%E7%94%A8%E6%B3%84%E9%9C%B2%E7%9A%84%E8%B4%A6%E5%8F%B7%E5%8F%A3%E4%BB%A4%E5%AF%B9%E6%89%B9%E9%87%8F%E8%AF%95%E6%89%8D%E6%98%AF%E6%92%9E%E5%BA%93%E3%80%82">
+        <span class="k">B</span>
+        <span>撞库是用字典猜单个账号的口令，爆破是拿泄露库批量试</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BE%93%E5%85%A5%E4%B8%8D%E5%90%8C%EF%BC%88%E7%8C%9C%E5%87%BA%E6%9D%A5%E7%9A%84%20vs%20%E5%88%AB%E5%A4%84%E6%B3%84%E9%9C%B2%E7%9A%84%EF%BC%89%E3%80%81%E8%A7%84%E6%A8%A1%E4%B8%8D%E5%90%8C%E3%80%81%E9%98%B2%E6%8A%A4%E9%87%8D%E7%82%B9%E4%B9%9F%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%B7%B7%E4%B8%BA%E4%B8%80%E8%B0%88%E4%BC%9A%E5%AF%BC%E8%87%B4%E9%98%B2%E9%94%99%E6%96%B9%E5%90%91%E3%80%82">
+        <span class="k">C</span>
+        <span>两者是一回事，只是叫法不同</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%92%9E%E5%BA%93%E6%81%B0%E6%81%B0%E6%9C%80%E7%88%B1%E6%8C%91%E9%98%B2%E6%8A%A4%E5%BC%B1%E7%9A%84%E5%B0%8F%E7%AB%99%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%90%8C%E6%A0%B7%E7%9A%84%E5%8F%A3%E4%BB%A4%E5%AF%B9%E5%9C%A8%E5%AE%83%E4%BB%AC%E8%BA%AB%E4%B8%8A%E6%9B%B4%E5%AE%B9%E6%98%93%E8%BF%9B%E5%8E%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>撞库只影响大公司，小站不用管</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0" data-explain="%E8%BE%93%E5%87%BA%200%E3%80%82%E8%BF%99%E8%A1%8C%20Cookie%20%E6%9C%89%20Secure%E3%80%81%E6%9C%89%20SameSite%3DStrict%EF%BC%8C%E4%BD%86%E7%BC%BA%20HttpOnly%EF%BC%8C%E4%B9%9F%E6%B2%A1%E6%9C%89%20__Host-%20%E5%89%8D%E7%BC%80%EF%BC%8C%E6%89%80%E4%BB%A5%E8%AE%A1%E6%95%B0%E6%98%AF%200%E3%80%82%E8%A6%81%E7%95%99%E6%84%8F%E7%9A%84%E6%98%AF%EF%BC%9Agrep%20-c%20%E6%B2%A1%E5%91%BD%E4%B8%AD%E6%97%B6%E5%B1%8F%E5%B9%95%E4%B8%8A%E6%89%93%E5%8D%B0%200%EF%BC%8C%E8%80%8C%E9%80%80%E5%87%BA%E7%8A%B6%E6%80%81%E6%98%AF%E9%9D%9E%E9%9B%B6%E2%80%94%E2%80%94%E8%84%9A%E6%9C%AC%E9%87%8C%E5%A6%82%E6%9E%9C%E7%94%A8%20if%20grep%20%E5%88%A4%E6%96%AD%EF%BC%8C%E8%BF%99%E4%B8%A4%E7%A7%8D%E4%BF%A1%E5%8F%B7%E7%9A%84%E8%AF%BB%E6%B3%95%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E5%88%AB%E6%B7%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段数“同时带 HttpOnly 或 __Host- 前缀”的 Cookie 行，打印什么？</div>
+  <pre class="ex-code"><code>printf 'Set-Cookie: sid=9f2c; Path=/; Secure; SameSite=Strict\n' | grep -cE 'HttpOnly|__Host-' </code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这一行里既没有 HttpOnly 也没有 __Host-；grep -c 没命中时照样打印 0。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E4%B8%A4%E4%BB%B6%E4%BA%8B%E6%8B%86%E5%BC%80%E8%AE%B0%EF%BC%9A%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E9%97%AE%E2%80%9C%E7%99%BB%E5%BD%95%E5%90%8E%E8%BF%98%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%20ID%20%E5%90%97%E2%80%9D%EF%BC%8C%E4%BC%9A%E8%AF%9D%E9%A2%84%E6%B5%8B%E9%97%AE%E2%80%9CID%20%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E7%AE%97%E5%87%BA%E6%9D%A5%E2%80%9D%E3%80%82%E5%AF%B9%E5%BA%94%E7%9A%84%E4%BF%AE%E6%B3%95%E4%B9%9F%E4%B8%8D%E5%90%8C%E2%80%94%E2%80%94%E5%89%8D%E8%80%85%E6%98%AF%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E5%90%8E%E8%BD%AE%E6%8D%A2%20ID%EF%BC%8C%E5%90%8E%E8%80%85%E6%98%AF%E6%8D%A2%E7%94%A8%E5%AF%86%E7%A0%81%E5%AD%A6%E9%9A%8F%E6%9C%BA%E6%BA%90%E3%80%82%E4%B8%A4%E8%80%85%E5%8F%AF%E4%BB%A5%E5%90%8C%E6%97%B6%E5%AD%98%E5%9C%A8%EF%BC%8C%E4%BF%AE%E5%A5%BD%E4%B8%80%E4%B8%AA%E4%B8%8D%E4%BB%A3%E8%A1%A8%E5%8F%A6%E4%B8%80%E4%B8%AA%E6%B2%A1%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">会话固定和会话预测，区别在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E5%89%8D%E8%80%85%E6%94%BB%E5%87%BB%E2%80%9CID%20%E7%9A%84%E4%BC%A0%E9%80%92%E4%B8%8E%E8%BD%AE%E6%8D%A2%E2%80%9D%EF%BC%8C%E5%90%8E%E8%80%85%E6%94%BB%E5%87%BB%E2%80%9CID%20%E7%9A%84%E9%9A%8F%E6%9C%BA%E6%80%A7%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>会话固定是让受害者用攻击者已知的 ID 登录；会话预测是 ID 生成得太可算，攻击者能算出别人的 ID</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8A%A0%E9%95%BF%E5%8F%AA%E6%8A%AC%E9%AB%98%E9%A2%84%E6%B5%8B%E6%88%90%E6%9C%AC%EF%BC%8C%E5%AF%B9%E4%BC%9A%E8%AF%9D%E5%9B%BA%E5%AE%9A%E6%AF%AB%E6%97%A0%E4%BD%9C%E7%94%A8%E2%80%94%E2%80%94%E5%9B%BA%E5%AE%9A%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%20ID%20%E8%A2%AB%E5%A4%8D%E7%94%A8%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%95%BF%E5%BA%A6%E4%B8%8D%E5%A4%9F%E3%80%82">
+        <span class="k">B</span>
+        <span>两者都是 ID 太短造成的，加长就好</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BF%AE%E6%B3%95%E6%81%B0%E6%81%B0%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%EF%BC%9A%E7%99%BB%E5%BD%95%E6%88%90%E5%8A%9F%E5%90%8E%E9%87%8D%E6%96%B0%E7%AD%BE%E5%8F%91%20ID%20%E5%B9%B6%E4%BD%9C%E5%BA%9F%E6%97%A7%20ID%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%B8%8D%E9%9C%80%E8%A6%81%E9%85%8D%E5%90%88%E3%80%82">
+        <span class="k">C</span>
+        <span>会话固定是客户端问题，服务端改不了</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%94%A8%20URL%20%E4%BC%A0%20ID%20%E6%9B%B4%E7%B3%9F%EF%BC%9AID%20%E4%BC%9A%E8%BF%9B%E6%97%A5%E5%BF%97%E3%80%81%E8%BF%9B%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8E%86%E5%8F%B2%E3%80%81%E8%BF%9B%20Referer%EF%BC%8C%E8%A2%AB%E7%9C%8B%E5%88%B0%E5%92%8C%E8%A2%AB%E5%88%86%E4%BA%AB%E7%9A%84%E6%A6%82%E7%8E%87%E6%9B%B4%E9%AB%98%E3%80%82">
+        <span class="k">D</span>
+        <span>会话预测只发生在用 Cookie 的站点，用 URL 传 ID 就没问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BB%A4%E7%89%8C%E5%BF%85%E9%A1%BB%E5%9B%9E%E7%AD%94%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E5%AE%83%E6%98%AF%E4%B8%8D%E6%98%AF%E7%9C%9F%E7%9A%84%EF%BC%88%E7%86%B5%E4%B8%8E%E7%AD%BE%E5%90%8D%EF%BC%89%E3%80%81%E5%AE%83%E5%B1%9E%E4%BA%8E%E8%B0%81%EF%BC%88%E7%BB%91%E5%AE%9A%E4%B8%8E%E6%A0%A1%E9%AA%8C%EF%BC%89%E3%80%82%E5%8F%AA%E7%AD%94%E7%AC%AC%E4%B8%80%E4%B8%AA%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E2%80%9C%E9%9A%8F%E6%9C%BA%E2%80%9D%E5%BD%93%E6%88%90%E4%BA%86%E2%80%9C%E6%8E%88%E6%9D%83%E2%80%9D%E3%80%82%E8%90%BD%E5%9C%B0%E5%86%99%E6%B3%95%E6%98%AF%E6%A0%A1%E9%AA%8C%E6%97%B6%E5%90%8C%E6%97%B6%E6%AF%94%E5%AF%B9%20user_id%EF%BC%8C%E6%94%B9%E5%8F%A3%E4%BB%A4%E7%9A%84%E8%AF%AD%E5%8F%A5%E4%B9%9F%E8%A6%81%E5%B8%A6%20WHERE%20id%20%3D%20%3F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">服务端校验重置令牌时只检查“这个令牌存在”，不检查它发给了谁。后果是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E5%BD%92%E5%B1%9E%E4%B8%8D%E6%A0%A1%E9%AA%8C%EF%BC%8C%E4%BB%A4%E7%89%8C%E4%B8%8E%E8%B4%A6%E5%8F%B7%E4%B9%8B%E9%97%B4%E7%9A%84%E7%BB%91%E5%AE%9A%E5%B0%B1%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>任意一个有效令牌都能改任何账号的口令，一个令牌等于万能钥匙</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%B9%E6%9C%AC%E4%B8%8D%E7%94%A8%E7%8C%9C%EF%BC%9A%E6%94%BB%E5%87%BB%E8%80%85%E7%94%A8%E8%87%AA%E5%B7%B1%E7%9A%84%E8%B4%A6%E5%8F%B7%E7%94%B3%E8%AF%B7%E4%B8%80%E4%B8%AA%E4%BB%A4%E7%89%8C%EF%BC%8C%E5%86%8D%E6%8B%BF%E5%AE%83%E5%8E%BB%E6%94%B9%E5%88%AB%E4%BA%BA%E7%9A%84%E5%8F%A3%E4%BB%A4%E5%8D%B3%E5%8F%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>没有后果，令牌本来就是随机的，别人猜不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%89%E6%95%88%E6%9C%9F%E6%98%AF%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AE%B5%E7%9A%84%E4%BA%8B%EF%BC%8C%E8%B7%9F%E5%BD%92%E5%B1%9E%E6%A0%A1%E9%AA%8C%E5%AE%8C%E5%85%A8%E6%97%A0%E5%85%B3%E3%80%82">
+        <span class="k">C</span>
+        <span>只会影响令牌的有效期</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%AE%89%E5%85%A8%E7%BC%BA%E9%99%B7%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%80%A7%E8%83%BD%E9%97%AE%E9%A2%98%EF%BC%9B%E5%A4%9A%E4%B8%80%E6%9D%A1%E5%BD%92%E5%B1%9E%E6%9D%A1%E4%BB%B6%E5%87%A0%E4%B9%8E%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%9F%A5%E8%AF%A2%E9%80%9F%E5%BA%A6%E3%80%82">
+        <span class="k">D</span>
+        <span>会让数据库变慢</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22429%22%5D" data-explain="%E5%A1%AB%20429%E3%80%82%E5%AE%83%E5%92%8C%20401%EF%BC%88%E5%87%AD%E6%8D%AE%E4%B8%8D%E5%AF%B9%EF%BC%89%E3%80%81403%EF%BC%88%E6%B2%A1%E6%9D%83%E9%99%90%EF%BC%89%E5%88%86%E5%BC%80%EF%BC%8C%E5%AE%A2%E6%88%B7%E7%AB%AF%E5%92%8C%E7%9B%91%E6%8E%A7%E6%89%8D%E8%83%BD%E5%8C%BA%E5%88%86%E2%80%9C%E4%BD%A0%E8%A2%AB%E9%99%90%E6%B5%81%E4%BA%86%E2%80%9D%E5%92%8C%E2%80%9C%E4%BD%A0%E5%8F%A3%E4%BB%A4%E9%94%99%E4%BA%86%E2%80%9D%E3%80%82%E9%85%8D%E5%A5%97%E8%BF%98%E8%A6%81%E7%BB%99%20Retry-After%20%E5%A4%B4%E5%91%8A%E8%AF%89%E5%AF%B9%E6%96%B9%E5%A4%9A%E4%B9%85%E5%90%8E%E5%86%8D%E8%AF%95%EF%BC%8C%E8%BF%99%E6%A0%B7%E6%AD%A3%E5%B8%B8%E5%AE%A2%E6%88%B7%E7%AB%AF%E4%BC%9A%E8%87%AA%E5%8A%A8%E9%80%80%E9%81%BF%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E7%9B%B4%E6%92%9E%E9%97%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">限流触发时，HTTP 状态码应该返回哪个？填三位数字。</div>
+  <pre class="ex-code"><code># 超过失败次数上限 服务端返回的状态码
+printf 'HTTP/1.1 ____ Too Many Requests\n' </code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三位数字，含义就是“请求太多”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%2Fdev%2Furandom%22%5D" data-explain="%E5%A1%AB%20%2Fdev%2Furandom%E3%80%82head%20-c%2016%20%E8%AF%BB%2016%20%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8Cod%20-An%20-tx1%20%E6%8A%8A%E5%AE%83%E4%BB%AC%E6%89%93%E6%88%90%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E3%80%82%E9%80%89%20urandom%20%E8%80%8C%E4%B8%8D%E6%98%AF%20random%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%9C%A8%E5%88%9D%E5%A7%8B%E5%8C%96%E4%B9%8B%E5%90%8E%E4%B8%8D%E5%86%8D%E9%98%BB%E5%A1%9E%EF%BC%8C%E5%AF%B9%E4%BC%9A%E8%AF%9D%20ID%20%E8%BF%99%E4%B8%AA%E7%94%A8%E9%80%94%E5%B7%B2%E7%BB%8F%E8%B6%B3%E5%A4%9F%E3%80%82%E7%A8%8B%E5%BA%8F%E9%87%8C%E6%9B%B4%E5%B8%B8%E8%A7%81%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%20Python%20%E7%9A%84%20secrets.token_hex(16)%20%E6%88%96%20openssl%20rand%20-hex%2016%EF%BC%8C%E6%9C%AC%E8%B4%A8%E6%98%AF%E5%90%8C%E4%B8%80%E7%B1%BB%E5%AF%86%E7%A0%81%E5%AD%A6%E9%9A%8F%E6%9C%BA%E6%BA%90%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用内核随机源生成 16 字节随机值当会话密钥，横线上填设备文件路径。</div>
+  <pre class="ex-code"><code>head -c 16 ____ | od -An -tx1</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>Linux 下提供随机字节的字符设备，名字里带 random。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E4%B8%A4%E7%A7%8D%E6%8F%90%E7%A4%BA%E6%8A%8A%E2%80%9C%E8%BF%99%E4%B8%AA%E8%B4%A6%E5%8F%B7%E5%AD%98%E5%9C%A8%E2%80%9D%E8%BF%99%E6%9D%A1%E4%BF%A1%E6%81%AF%E5%85%8D%E8%B4%B9%E9%80%81%E4%BA%86%E5%87%BA%E5%8E%BB%EF%BC%9A%E6%8B%BF%E5%88%B0%E4%B8%80%E4%BB%BD%E9%82%AE%E7%AE%B1%E5%88%97%E8%A1%A8%EF%BC%8C%E5%85%88%E7%94%A8%E2%80%9C%E7%94%A8%E6%88%B7%E4%B8%8D%E5%AD%98%E5%9C%A8%E2%80%9D%E7%AD%9B%E5%87%BA%E7%9C%9F%E5%AE%9E%E8%B4%A6%E5%8F%B7%EF%BC%8C%E5%86%8D%E5%AF%B9%E8%BF%99%E6%89%B9%E8%B4%A6%E5%8F%B7%E9%9B%86%E4%B8%AD%E7%88%86%E7%A0%B4%E6%88%96%E6%92%9E%E5%BA%93%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%97%A0%E8%AE%BA%E5%93%AA%E4%B8%80%E6%AD%A5%E5%A4%B1%E8%B4%A5%E9%83%BD%E5%9B%9E%E5%90%8C%E4%B8%80%E5%8F%A5%E8%AF%9D%E3%80%81%E5%90%8C%E4%B8%80%E4%B8%AA%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%8C%E5%B9%B6%E8%AE%A9%E4%B8%A4%E6%9D%A1%E5%88%86%E6%94%AF%E7%9A%84%E8%80%97%E6%97%B6%E6%8E%A5%E8%BF%91%EF%BC%88%E4%B8%8D%E5%AD%98%E5%9C%A8%E8%B4%A6%E5%8F%B7%E6%97%B6%E4%B9%9F%E5%81%9A%E4%B8%80%E6%AC%A1%E5%81%87%E5%93%88%E5%B8%8C%EF%BC%89%EF%BC%8C%E5%90%A6%E5%88%99%E5%93%8D%E5%BA%94%E6%97%B6%E9%97%B4%E5%8F%88%E4%BC%9A%E6%8A%8A%E7%AD%94%E6%A1%88%E6%BC%8F%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段登录失败时区分了“用户不存在”和“口令错误”，可被用来枚举账号。改成统一提示。</div>
+  <pre class="ex-code"><code>if [ &quot;$user_ok&quot; = &quot;0&quot; ]; then
+  echo &quot;用户不存在&quot;
+elif [ &quot;$pass_ok&quot; = &quot;0&quot; ]; then
+  echo &quot;口令错误&quot;
+fi</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>if [ &quot;$user_ok&quot; = &quot;0&quot; ] || [ &quot;$pass_ok&quot; = &quot;0&quot; ]; then
+  echo &quot;账号或口令不正确&quot;
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="604800%20%E5%B0%B1%E6%98%AF%207%20%E5%A4%A9%E7%9A%84%E7%A7%92%E6%95%B0%EF%BC%887%C3%9724%C3%973600%EF%BC%89%EF%BC%8C900%20%E6%98%AF%2015%20%E5%88%86%E9%92%9F%E3%80%82%E6%9C%89%E6%95%88%E6%9C%9F%E8%B6%8A%E9%95%BF%EF%BC%8C%E9%82%AE%E4%BB%B6%E8%A2%AB%E8%BD%AC%E5%8F%91%E3%80%81%E8%A2%AB%E5%A4%87%E4%BB%BD%E3%80%81%E8%A2%AB%E7%BF%BB%E5%87%BA%E6%9D%A5%E7%9A%84%E7%AA%97%E5%8F%A3%E8%B6%8A%E5%A4%A7%EF%BC%9B%E9%87%8D%E7%BD%AE%E7%B1%BB%E4%BB%A4%E7%89%8C%E9%80%9A%E5%B8%B8%E7%BB%99%2015%20%E5%88%B0%2030%20%E5%88%86%E9%92%9F%E5%B0%B1%E5%A4%9F%E7%82%B9%E5%BC%80%E3%80%82%E6%94%B9%E5%AE%8C%E8%BF%98%E8%A6%81%E9%85%8D%E4%B8%8A%E2%80%9C%E7%94%A8%E8%BF%87%E5%8D%B3%E4%BD%9C%E5%BA%9F%E2%80%9D%E5%92%8C%E2%80%9C%E7%94%B3%E8%AF%B7%E6%8E%A5%E5%8F%A3%E9%99%90%E6%B5%81%E2%80%9D%EF%BC%8C%E5%90%A6%E5%88%99%E7%BC%A9%E7%9F%AD%E6%9C%89%E6%95%88%E6%9C%9F%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%87%8D%E6%94%BE%E7%AA%97%E5%8F%A3%E7%BC%A9%E5%B0%8F%EF%BC%8C%E5%B9%B6%E6%B2%A1%E6%9C%89%E5%85%B3%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把重置令牌设成 7 天有效。改成 15 分钟。</div>
+  <pre class="ex-code"><code>now=$(date +%s)
+exp=$((now + 604800))
+echo &quot;重置令牌过期时间 $exp&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>now=$(date +%s)
+exp=$((now + 900))
+echo &quot;重置令牌过期时间 $exp&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E4%BC%98%E5%85%88%E7%BA%A7%E7%94%A8%E2%80%9C%E5%BD%B1%E5%93%8D%20%C3%97%20%E5%8F%AF%E8%83%BD%E6%80%A7%E2%80%9D%EF%BC%8C%E5%86%8D%E9%97%AE%E4%B8%80%E5%8F%A5%E2%80%9C%E8%BF%99%E6%9D%A1%E8%83%BD%E4%B8%8D%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%AE%A9%E6%94%BB%E5%87%BB%E8%80%85%E8%BF%9B%E6%9D%A5%E2%80%9D%E3%80%82%E7%99%BB%E5%BD%95%E6%97%A0%E9%99%90%E6%B5%81%E6%98%AF%E5%85%B8%E5%9E%8B%E7%9A%84%E5%85%A5%E5%8F%A3%E7%BA%A7%E7%BC%BA%E9%99%B7%EF%BC%9A%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BB%BB%E4%BD%95%E5%89%8D%E7%BD%AE%E6%9D%A1%E4%BB%B6%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E7%9B%B4%E6%8E%A5%E5%B0%B1%E8%83%BD%E6%89%B9%E9%87%8F%E8%AF%95%E3%80%82Cookie%20%E5%B1%9E%E6%80%A7%E3%80%81CSRF%E3%80%81%E6%96%87%E6%A1%88%E5%B1%9E%E4%BA%8E%E7%BA%B5%E6%B7%B1%E9%98%B2%E5%BE%A1%E4%B8%8E%E4%BD%93%E9%AA%8C%E5%B1%82%EF%BC%8C%E8%AF%A5%E4%BF%AE%EF%BC%8C%E4%BD%86%E6%8E%92%E5%9C%A8%E5%85%A5%E5%8F%A3%E4%B9%8B%E5%90%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份登录流程审查里同时发现这四条，先修哪一条？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E8%A7%A3%E3%80%82%E5%AE%83%E6%98%AF%E6%94%BB%E5%87%BB%E5%85%A5%E5%8F%A3%EF%BC%8C%E5%BD%B1%E5%93%8D%E5%92%8C%E5%8F%AF%E8%83%BD%E6%80%A7%E9%83%BD%E6%9C%80%E9%AB%98%EF%BC%9B%E5%88%AB%E7%9A%84%E7%BC%BA%E9%99%B7%E5%A4%9A%E5%8D%8A%E8%A6%81%E5%85%88%E8%83%BD%E8%BF%9B%E5%BE%97%E5%8E%BB%E6%89%8D%E8%B0%88%E5%BE%97%E4%B8%8A%E5%88%A9%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>登录接口没有任何失败次数限制，撞库可以无限试</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E4%BD%93%E9%AA%8C%E5%92%8C%E4%BF%A1%E4%BB%BB%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E6%9E%84%E6%88%90%E6%94%BB%E5%87%BB%E8%B7%AF%E5%BE%84%EF%BC%9B%E6%8E%92%E5%9C%A8%E7%9C%9F%E6%AD%A3%E8%83%BD%E8%AE%A9%E6%94%BB%E5%87%BB%E8%80%85%E8%BF%9B%E6%9D%A5%E7%9A%84%E9%97%AE%E9%A2%98%E5%90%8E%E9%9D%A2%E3%80%82">
+        <span class="k">B</span>
+        <span>登录页的 Logo 用了过期的证书链</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%89%20CSRF%20token%20%E5%85%9C%E5%BA%95%E6%97%B6%E8%BF%99%E6%9D%A1%E9%A3%8E%E9%99%A9%E6%98%BE%E8%91%97%E4%B8%8B%E9%99%8D%EF%BC%8C%E5%B1%9E%E4%BA%8E%E8%AF%A5%E4%BF%AE%E4%BD%86%E4%B8%8D%E8%AF%A5%E6%8E%92%E7%AC%AC%E4%B8%80%E3%80%82">
+        <span class="k">C</span>
+        <span>会话 Cookie 缺少 SameSite，但站点已有 CSRF token</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8E%AA%E8%BE%9E%E5%BD%B1%E5%93%8D%E8%A7%82%E6%84%9F%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E6%94%BB%E5%87%BB%E9%9D%A2%EF%BC%9B%E6%8A%A5%E5%91%8A%E9%87%8C%E5%8F%AF%E4%BB%A5%E6%8F%90%EF%BC%8C%E4%BD%86%E4%BC%98%E5%85%88%E7%BA%A7%E6%9C%80%E4%BD%8E%E3%80%82">
+        <span class="k">D</span>
+        <span>错误页面的措辞不够专业</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在你自己的本地靶场上，用一个登录流程走完五条取证，产出一张写着“判定信号 / 证据 / 修法”的审查单，并列出 5 个风险点。</h2></div>
+  <p class="prose"><b>准备：</b>一个只听 127.0.0.1 的登录靶场：自己写的最小 Flask 或 FastAPI 登录应用，或本地容器里的 DVWA / OWASP Juice Shop（例如 docker run --rm -p 127.0.0.1:8080:3000 镜像名）。要求三条：只映射到 127.0.0.1、不映射公网端口；靶场里有一个能登录的账号（如 alice）和一个故意存在的弱口令；准备好口令重置接口与一个“不存在账号”的对照。工具：curl（看响应头与耗时）、grep、awk、cut、sed，可选 openssl rand 用来对照随机令牌。整份实验只在你自己的机器和你自己起的靶场上做，禁止对任何真实第三方站点发失败登录或重置请求。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 b05_lab 目录，写 lab.env 记靶场地址（http://127.0.0.1:8080），写 boundary.txt 三行：审查目标 / 允许动作 / 禁止动作。</li><li>边界核对：写一条判断，lab.env 里不是 127.0.0.1 或 localhost 就打印拒绝并以非零状态退出；用外部地址试一次，确认它真的拒绝了、没有发出请求。</li><li>基线：curl -s -D - -o /dev/null http://127.0.0.1:8080/login，把响应头原样存进 evidence/login_page.txt，看清登录页发了几个 Set-Cookie。</li><li>R01 取证：连续发 6 次错误登录，每次记下状态码与耗时，存进 evidence/login_status.txt，然后判断有没有 429 或明显延迟。</li><li>R02 取证：先请求登录页，把响应头存成 evidence/sid_before.txt；再用同一份 Cookie 登录成功，把新响应头存成 evidence/sid_after.txt；比较两个会话 ID。</li><li>R03 取证：检查登录响应里 Set-Cookie 的属性，把 HttpOnly、Secure、SameSite 三项逐项勾出“有”或“没有”，缺的写成一行结论。</li><li>R04 取证：对它触发一次忘记口令请求，用拿到的令牌连续提交两次设置新口令，把两次状态码写进 evidence/reset_replay.txt，并记录令牌声明的有效期。</li><li>R05 取证：用不存在的账号与存在的账号各发一次错误登录，把状态码、提示文字、耗时记进 evidence/account_enum.txt，比较三者有无差异。</li><li>写 audit.sh：把五条判定写成 if 判断，逐条输出“R0x 风险/通过 + 一句依据”，最后统计风险数；每条的依据必须能指回 evidence/ 里的某个文件。</li><li>写 report.md：五条风险各写判定信号、证据文件、修法，末尾补一句安全边界声明；再把 audit.sh 的输出贴进“结论”一节。</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>boundary.txt 三行齐全；把 lab.env 改成外部地址再跑审查脚本，输出“不是本机靶场”并以非零状态退出，而且没有任何请求发出去——这一步过了，边界那道闸才算合格。</span></li><li><input type="checkbox"><span>evidence/login_status.txt 里有 6 行“状态码 耗时”；你能指着其中一行说“从这里开始出现 429”，或者明确说“6 次都没有 429”，并在报告里写出这个结论。</span></li><li><input type="checkbox"><span>evidence/sid_before.txt 与 evidence/sid_after.txt 各有一行 Set-Cookie；你能直接比较两个会话 ID 是否相同，并在报告里写下“相同（缺陷）”或“不同（通过）”。</span></li><li><input type="checkbox"><span>R03 的三项属性你能逐项说出有还是没有，报告里记下的缺失项与响应头原文一字不差。</span></li><li><input type="checkbox"><span>evidence/reset_replay.txt 里有两次提交同一令牌的响应码；报告里写明“第二次成功 = 可重放”或“第二次失败 = 一次性”，并给出令牌声明的有效期。</span></li><li><input type="checkbox"><span>evidence/account_enum.txt 里有不存在账号与存在账号两组数据（状态码 + 提示 + 耗时），你能指出三者中哪一项不同。</span></li><li><input type="checkbox"><span>audit.sh 一次跑完不报错，输出 R01 到 R05 五行加一行风险合计；合计数字与 report.md 里标“风险”的条数一致。</span></li><li><input type="checkbox"><span>report.md 的五条风险每条都有“判定信号 / 证据文件 / 修法”三样，末尾有一句安全边界声明。</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>LAB=http://127.0.0.1:8080
+
+# 0 边界核对 只对本机靶场动手
+case &quot;$LAB&quot; in
+  http://127.0.0.1:*|http://localhost:*) echo &quot;边界核对: $LAB 是本机靶场&quot; ;;
+  *) echo &quot;边界核对: $LAB 不是本机靶场 停止&quot;; exit 1 ;;
+esac
+mkdir -p evidence
+
+# 1 基线 登录页响应头
+curl -s -D - -o /dev/null &quot;$LAB/login&quot; | tee evidence/login_page.txt
+
+# 2 R01 连续 6 次错误登录 看状态码与耗时
+for i in 1 2 3 4 5 6; do
+  curl -s -o /dev/null -w &quot;%{http_code} %{time_total}\n&quot; -X POST -d 'user=alice&amp;pass=wrong' &quot;$LAB/login&quot;
+done | tee evidence/login_status.txt
+
+# 3 R02 登录前后会话 ID 对比
+curl -s -D evidence/sid_before.txt -o /dev/null &quot;$LAB/login&quot;
+grep -i '^set-cookie' evidence/sid_before.txt
+curl -s -c cookie.jar -D evidence/sid_after.txt -o /dev/null -X POST -d 'user=alice&amp;pass=correct' &quot;$LAB/login&quot;
+grep -i '^set-cookie' evidence/sid_after.txt
+
+# 4 R03 Cookie 属性
+curl -s -D - -o /dev/null &quot;$LAB/login&quot; | grep -i '^set-cookie'
+
+# 5 R04 重置令牌能否重用
+curl -s -X POST -d 'email=alice@lab.local' &quot;$LAB/forgot&quot; | tee evidence/forgot.txt
+curl -s -o /dev/null -w '第1次 %{http_code}\n' -X POST -d 'token=把令牌填这里&amp;newpw=Newpass123' &quot;$LAB/reset&quot;
+curl -s -o /dev/null -w '第2次 %{http_code}\n' -X POST -d 'token=把令牌填这里&amp;newpw=Newpass456' &quot;$LAB/reset&quot;
+
+# 6 R05 失败提示是否区分账号
+curl -s -o /dev/null -w '不存在账号 %{http_code} %{time_total}\n' -X POST -d 'user=nobody&amp;pass=x' &quot;$LAB/login&quot;
+curl -s -o /dev/null -w '存在账号错口令 %{http_code} %{time_total}\n' -X POST -d 'user=alice&amp;pass=x' &quot;$LAB/login&quot;</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>四个常见卡点：一，curl -I 发的是 HEAD 请求，不少应用对 HEAD 返回空头，改用 curl -s -D - -o /dev/null 拿 GET 的响应头；二，有些站点每次访问都发新会话 ID，所以 R02 必须先取一个再登录、中间别刷新，否则证据被洗掉；三，429 是可选的，有的实现只做延迟不换状态码，这时判定信号是耗时拉长，报告里要写清你看的是哪一个；四，会话 Cookie 不一定叫 sid（可能是 session、PHPSESSID、JSESSIONID），脚本里的 grep 模式要按靶场实际名字改。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>登录流程审查单 + audit.sh：把五个风险点变成可复核的判定</h2></div>
+  <p class="brief">在你自己搭的本地登录靶场上抓一轮证据，再用一个脚本把五条判定写死成规则：每条要么输出“风险 + 依据”，要么输出“通过 + 依据”，最后自动生成带边界、判定、修法、结论四节的报告。做完你手里会有一份能直接给评审看的审查单。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>建 b05_lab 目录，含 lab.env（靶场地址）、boundary.txt（目标 / 允许动作 / 禁止动作三行）、evidence/（五类取证文件）、audit.sh、report.md</li><li>audit.sh 开跑前先核对地址：只允许 http://127.0.0.1:端口 或 http://localhost:端口，否则打印拒绝并以非零状态退出，一个请求都不许发</li><li>五条判定全部由 evidence/ 里的原始数据算出来，不许把结论预先写死；每条输出格式为 R0x|风险或通过|一句依据</li><li>脚本要统计风险条数并打印“风险点合计: N”，同时生成 report.md，含边界、五条判定、五条修法、结论四节</li><li>五条修法各写一句具体动作（例如“登录成功后重新签发会话 ID 并作废旧 ID”），不接受“加强安全性”这类空话</li><li>全部实验只在你自己的机器与你自己的靶场上做，报告末尾必须有一句安全边界声明</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先建目录和三份输入：lab.env 写 http://127.0.0.1:8080，boundary.txt 写三行边界，evidence/ 里先放好五类取证文件名（login_status.txt、sid_before.txt、sid_after.txt、reset_replay.txt、account_enum.txt）</li><li>跑一次边界核对：把 lab.env 临时改成外部地址，确认脚本打印拒绝并以非零状态退出；改回本机地址再继续</li><li>在靶场上按 lab 里的命令抓证据，把真实输出覆盖进 evidence/；抓完先手工看一眼，确认每个文件里都有你要判断的那一行</li><li>写 audit.sh 的 R01 与 R02 两段：R01 查 login_status.txt 里有没有 429，R02 用 grep -o '[Ss]id=[^;]*' 抽两次的 ID 并比较</li><li>写 R03、R04、R05 三段：R03 逐项查 HttpOnly/Secure/SameSite，R04 数 reset_replay.txt 里 200 出现几次，R05 比较 account_enum.txt 两行的提示字段</li><li>拼报告：用花括号把“边界 / 五条判定 / 五条修法 / 结论”四节写进 report.md，最后打印风险合计与章节数，再通读一遍确认每条结论都能在 evidence/ 里找到出处</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>#!/bin/sh
+# audit.sh 登录流程审查 只审 lab.env 里登记的本机靶场
+ROOT=b05_lab
+cd &quot;$ROOT&quot; || { echo &quot;找不到 $ROOT 目录 先建目录再跑&quot;; exit 1; }
+
+# 1) 边界核对: TODO 读 lab.env, 只允许 127.0.0.1 与 localhost, 否则打印拒绝并 exit 1
+
+# 2) 五条判定: TODO 每条用一个 if, 依据全部来自 evidence/ 下的原始数据
+#    R01 登录限流      evidence/login_status.txt 里有没有 429
+#    R02 会话固定      evidence/sid_before.txt 与 evidence/sid_after.txt 的会话 ID 是否不同
+#    R03 Cookie 属性   evidence/sid_after.txt 里有没有 HttpOnly Secure SameSite
+#    R04 令牌重放      evidence/reset_replay.txt 里 200 出现几次
+#    R05 账号枚举      evidence/account_enum.txt 两行的提示字段是否相同
+#    每条形如: note &quot;R01|风险|连续 6 次失败都没有 429&quot; 并让 risks 加一
+
+# 3) 写 report.md: 边界 / 五条判定 / 修法 / 结论 四节
+
+# 4) 收尾: echo &quot;风险点合计: $risks&quot; 与报告章节数</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>#!/bin/sh
+# audit.sh 登录流程审查 只审 lab.env 里登记的本机靶场
+ROOT=b05_lab
+cd &quot;$ROOT&quot; || { echo &quot;找不到 $ROOT 目录 先建目录再跑&quot;; exit 1; }
+
+LAB=$(cat lab.env)
+case &quot;$LAB&quot; in
+  http://127.0.0.1:*|http://localhost:*) echo &quot;边界核对: $LAB 是本机靶场&quot; ;;
+  *) echo &quot;边界核对: $LAB 不是本机靶场 停止审查&quot;; exit 1 ;;
+esac
+
+risks=0
+: &gt; findings.txt
+note() { printf '%s\n' &quot;$1&quot;; printf '%s\n' &quot;$1&quot; &gt;&gt; findings.txt; }
+
+# R01 登录限流 连续失败后应出现 429
+n=$(grep -c . evidence/login_status.txt)
+if grep -q '^429' evidence/login_status.txt; then
+  note &quot;R01|通过|$n 次失败后出现 429&quot;
+else
+  note &quot;R01|风险|连续 $n 次失败都没有 429 也没有明显延迟&quot;
+  risks=$((risks + 1))
+fi
+
+# R02 会话固定 登录前后会话 ID 应不同
+get_sid() { grep -o '[Ss]id=[^;]*' &quot;$1&quot; | head -n 1 | cut -d= -f2; }
+before=$(get_sid evidence/sid_before.txt)
+after=$(get_sid evidence/sid_after.txt)
+if [ -n &quot;$before&quot; ] &amp;&amp; [ &quot;$before&quot; != &quot;$after&quot; ]; then
+  note &quot;R02|通过|会话 ID 已更换 $before -&gt; $after&quot;
+else
+  note &quot;R02|风险|登录前后都是 $before&quot;
+  risks=$((risks + 1))
+fi
+
+# R03 会话 Cookie 属性
+miss=&quot;&quot;
+for attr in HttpOnly Secure SameSite; do
+  grep -q &quot;$attr&quot; evidence/sid_after.txt || miss=&quot;$miss $attr&quot;
+done
+if [ -z &quot;$miss&quot; ]; then
+  note &quot;R03|通过|Set-Cookie 属性齐全&quot;
+else
+  note &quot;R03|风险|Set-Cookie 缺少$miss&quot;
+  risks=$((risks + 1))
+fi
+
+# R04 重置令牌是否可重放
+ok=$(grep -c ' 200$' evidence/reset_replay.txt)
+if [ &quot;$ok&quot; -gt 1 ]; then
+  note &quot;R04|风险|同一个令牌被用成功了 $ok 次&quot;
+  risks=$((risks + 1))
+else
+  note &quot;R04|通过|令牌用一次就失效&quot;
+fi
+
+# R05 失败提示是否区分账号
+abody=$(cut -d'|' -f3 evidence/account_enum.txt | sed -n '1p')
+bbody=$(cut -d'|' -f3 evidence/account_enum.txt | sed -n '2p')
+if [ &quot;$abody&quot; = &quot;$bbody&quot; ]; then
+  note &quot;R05|通过|两种失败提示一致&quot;
+else
+  note &quot;R05|风险|提示不同 [$abody] vs [$bbody]&quot;
+  risks=$((risks + 1))
+fi
+
+fix_of() {
+  case &quot;$1&quot; in
+    R01) echo &quot;失败计数加递增延迟，超限返回 429 并带 Retry-After，账号与来源 IP 双维度计数&quot; ;;
+    R02) echo &quot;登录成功后重新签发会话 ID，并在服务端作废旧 ID&quot; ;;
+    R03) echo &quot;Set-Cookie 补齐 HttpOnly; Secure; SameSite=Lax&quot; ;;
+    R04) echo &quot;令牌一次性、15 分钟内有效、用完置 NULL、服务端只存哈希&quot; ;;
+    R05) echo &quot;两种失败统一提示与统一状态码，响应时间也要对齐&quot; ;;
+  esac
+}
+
+{
+  echo &quot;# 登录流程审查单&quot;
+  echo
+  echo &quot;## 一 边界&quot;
+  cat boundary.txt
+  echo
+  echo &quot;## 二 五条判定&quot;
+  cat findings.txt
+  echo
+  echo &quot;## 三 修法&quot;
+  for id in R01 R02 R03 R04 R05; do
+    echo &quot;- $id $(fix_of &quot;$id&quot;)&quot;
+  done
+  echo
+  echo &quot;## 四 结论&quot;
+  echo &quot;确认存在 $risks 条风险，其余通过；有风险的条目按第三节修法改完再跑一次本脚本。&quot;
+  echo &quot;安全边界: 全部取证只针对本机 127.0.0.1 上的自建靶场，未对任何真实站点发起请求。&quot;
+} &gt; report.md
+
+echo &quot;风险点合计: $risks&quot;
+echo &quot;报告章节数: $(grep -c '^## ' report.md)&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>sh audit.sh 打印五行 R01 到 R05 加一行“风险点合计: 5”，最后一行“报告章节数: 4”，全程不报错</span></li><li><input type="checkbox"><span>把 lab.env 改成 http://shop.example.com 再跑，输出“不是本机靶场 停止审查”并以非零状态退出，且没有任何请求发出</span></li><li><input type="checkbox"><span>report.md 四节齐全，五条判定每一行都能在 evidence/ 里找到对应原始文件；修法一节五条都是具体动作，不是空话</span></li><li><input type="checkbox"><span>把 evidence/sid_after.txt 的会话 ID 改成与 sid_before.txt 不同的值、并补齐 HttpOnly 与 SameSite 三个属性，重跑后 R02 与 R03 从“风险”变成“通过”，风险合计从 5 降到 3——说明判定真的来自数据，不是写死的</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 audit.sh 加一列风险分：把五条按“影响 × 可能性”算分，先输出未通过条目并按分数从高到低排序，让报告的第一节直接变成修复顺序</li><li>增加 R06 口令策略检查：读 evidence/register.txt（注册接口对“8 位纯数字”和“已泄露弱口令”的两次响应），判定它有没有拦住，并把结论接进同一张表</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B04.html">← 第 4 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B06.html">第 6 课：访问控制与越权 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

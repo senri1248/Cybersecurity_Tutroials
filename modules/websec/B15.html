@@ -1,0 +1,1425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安全编码与代码审计 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能把「白名单校验、按上下文编码、锁死依赖、污点清单审计、补丁加复测」串成一条线，对一段 30 行代码完成评审，交出一份能 git apply 干净、复测全过的修复补丁。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B15" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 15 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>安全编码与代码审计</h1>
+    <p class="tagline">学完你能把「白名单校验、按上下文编码、锁死依赖、污点清单审计、补丁加复测」串成一条线，对一段 30 行代码完成评审，交出一份能 git apply 干净、复测全过的修复补丁。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：安全审计与修复补丁交付</span>
+      <span class="pill">先完成第 14 课，会用 git 提交和查看 git diff，会用 grep/awk 处理文本</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用白名单正则（整串锚定 + 长度上下限）判断输入是否合法，并说清为什么白名单比黑名单可靠</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按输出上下文分别选编码函数：HTML 正文用 html.escape，URL 参数用 urllib.parse.quote，SQL 用参数化而不是拼接</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能用锁文件钉死依赖版本、只审 diff 新增行，区分过期组件、近似名抢注、依赖混淆三类供应链风险</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>能按「污点源 → 传播 → 危险汇」写审计清单定位到文件:行号，并给出含复测的最小修复补丁</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>输入验证：先说清什么是合法，再谈拦截</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code>valid_user() {
+  printf '%s' &quot;$1&quot; | grep -Eq '^[a-z0-9_]{3,16}$'
+}
+for u in alice user_01 &quot;Bob&quot; &quot;a b&quot; &quot;../etc&quot; &quot;ab&quot;; do
+  if valid_user &quot;$u&quot;; then
+    echo &quot;接受 $u&quot;
+  else
+    echo &quot;拒绝 $u&quot;
+  fi
+done</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>接受 alice
+接受 user_01
+拒绝 Bob
+拒绝 a b
+拒绝 ../etc
+拒绝 ab</code></div>
+  </div></div>
+  
+  <p class="prose">输入验证（input validation）指数据进入业务逻辑之前，先判断它是不是我们期待的那个形状。这一步的产物只有两个：放行，或者拒绝。没有第三种“看着差不多就过”。</p>
+    <p class="prose">白名单（allowlist）是只允许名单里出现过的形式通过，名单之外一律拒绝；黑名单（denylist）是列举已知的坏写法并挡掉。新手最容易选错的就是后者，因为它写起来特别顺手：把见过的 ../、分号、竖线一挡，测试就过了。</p>
+    <p class="prose">为什么黑名单必然漏？因为坏写法不是有限的字符集合。同一个 ../ 可以写成 ....//、a/../../、%2e%2e%2f、甚至用换行和空格切分；你补一条，攻击者换一种编码。而白名单只描述“好长什么样”，比如用户名只能是 3 到 16 位小写字母、数字、下划线，剩下的一切自然不合法。</p>
+    <p class="prose">两种做法的失败方向完全不同，这是判断依据：白名单漏写规则时，结果是“把合法输入也拒了”（fail closed，宁可拒绝），方向上安全，用户会来报 bug；黑名单漏写规则时，结果是“把危险输入放进去了”（fail open，默认放行），可能你一年都不知道。选哪种，等于选漏了之后往哪边歪。</p>
+    <p class="prose">一条完整的校验要管四件事，缺一项都会留缝：类型（到底是数字还是字符串）、格式（用正则描述形状）、长度上下限（只写下限等于没写，超长输入能撑爆存储、拖慢匹配、撞穿下游字段）、取值范围（端口这种有界整数要判 1 到 65535，不是只判是数字）。</p>
+    <p class="prose">还有两个常被跳过的点。第一，前端校验只改善体验，服务端必须再校验一次，因为请求可以完全绕过页面直接发。第二，校验失败要默认拒绝并留下一条不含原始输入的拒绝日志，方便看谁在试探。本节所有命令都只读本机文件或标准输入，边界内操作；任何注入或越权实验只允许在你自己的实验环境、CTF 靶场或拿到明确授权的目标上做。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>输入验证的产物只有两个：放行或拒绝，不存在“差不多就过”</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>白名单描述“好长什么样”，黑名单列举“坏长什么样”，后者永远列不完</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判断依据是失败方向：白名单漏写→拒绝（安全），黑名单漏写→放行（危险）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>一条校验四项齐全：类型、格式正则、长度上下限、取值范围</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>前端校验只改善体验，服务端必须再校验；校验失败默认拒绝并留拒绝日志</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="42%20%E5%92%8C%20007%20%E6%95%B4%E8%A1%8C%E9%83%BD%E6%98%AF%201%20%E5%88%B0%203%20%E4%BD%8D%E6%95%B0%E5%AD%97%EF%BC%8C%E5%8C%B9%E9%85%8D%EF%BC%9B7abc%20%E5%B0%BE%E9%83%A8%E6%9C%89%E5%AD%97%E6%AF%8D%E3%80%81-1%20%E6%9C%89%E8%B4%9F%E5%8F%B7%E3%80%813.5%20%E6%9C%89%E5%B0%8F%E6%95%B0%E7%82%B9%EF%BC%8C%E6%95%B4%E4%B8%B2%E9%83%BD%E4%B8%8D%E7%AC%A6%E5%90%88%E3%80%82%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E8%BF%99%E9%87%8C%E7%9A%84%E9%87%8D%E7%82%B9%E6%98%AF%E9%94%9A%E5%AE%9A%EF%BC%9A%E5%8E%BB%E6%8E%89%20%5E%20%E5%92%8C%20%24%20%E4%BB%A5%E5%90%8E%EF%BC%8C7abc%20%E9%87%8C%E7%9A%84%207%20%E5%92%8C%20-1%20%E9%87%8C%E7%9A%84%201%20%E9%83%BD%E4%BC%9A%E8%A2%AB%E7%AE%97%E6%88%90%E5%8C%B9%E9%85%8D%EF%BC%8C%E5%90%8C%E4%B8%80%E4%B8%AA%E8%BE%93%E5%85%A5%E4%BC%9A%E6%95%B0%E5%87%BA%205%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%9C%AC%E8%AF%A5%E6%8B%A6%E4%BD%8F%E8%84%8F%E6%95%B0%E6%8D%AE%E7%9A%84%E6%A0%A1%E9%AA%8C%E5%B0%B1%E5%8F%98%E6%88%90%E4%BA%86%E4%BB%80%E4%B9%88%E9%83%BD%E6%8B%A6%E4%B8%8D%E4%BD%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令从标准输入挑出符合「1 到 3 位数字」的行并计数。屏幕打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;42&quot; &quot;007&quot; &quot;7abc&quot; &quot;-1&quot; &quot;3.5&quot; | grep -Ec '^[0-9]{1,3}$'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>^ 和 $ 把整行锚住，-c 数的是匹配行数；输入来自管道，所以只输出数字，不带文件名。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E4%B8%80%E4%B8%AA%E8%87%AA%E9%97%AE%E5%8F%A5%EF%BC%9A%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E6%88%91%E6%BC%8F%E5%86%99%E4%BA%86%E4%BC%9A%E6%80%8E%E6%A0%B7%EF%BC%9F%E6%BC%8F%E4%BA%86%E5%AF%BC%E8%87%B4%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%96%B9%E5%90%91%E5%AE%89%E5%85%A8%EF%BC%9B%E6%BC%8F%E4%BA%86%E5%AF%BC%E8%87%B4%E6%94%BE%E8%A1%8C%EF%BC%8C%E5%B0%B1%E5%BE%97%E5%9B%9E%E5%A4%B4%E8%A1%A5%E8%A7%84%E5%88%99%EF%BC%8C%E8%80%8C%E8%A7%84%E5%88%99%E6%B0%B8%E8%BF%9C%E8%A1%A5%E4%B8%8D%E5%AE%8C%E3%80%82%E6%8A%8A%E8%BF%99%E5%8F%A5%E8%AF%9D%E5%BD%93%E4%B9%A0%E6%83%AF%EF%BC%8C%E6%AF%8F%E6%AC%A1%E5%86%99%E6%A0%A1%E9%AA%8C%E5%85%88%E6%83%B3%E6%B8%85%E6%A5%9A%E8%87%AA%E5%B7%B1%E7%9A%84%E9%BB%98%E8%AE%A4%E5%80%BC%E6%98%AF%E6%94%BE%E8%A1%8C%E8%BF%98%E6%98%AF%E6%8B%92%E7%BB%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">写输入校验时，为什么说白名单比黑名单可靠？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%A4%B1%E8%B4%A5%E6%96%B9%E5%90%91%E5%86%B3%E5%AE%9A%E9%A3%8E%E9%99%A9%E3%80%82%E5%AE%89%E5%85%A8%E8%AE%BE%E8%AE%A1%E9%87%8C%E5%AE%81%E5%8F%AF%E8%AF%AF%E6%8B%92%E4%B9%9F%E4%B8%8D%E8%83%BD%E8%AF%AF%E6%94%BE%EF%BC%8C%E7%99%BD%E5%90%8D%E5%8D%95%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%EF%BC%8C%E6%BC%8F%E5%86%99%E5%8F%AA%E4%BC%9A%E8%AE%A9%E5%90%88%E6%B3%95%E7%94%A8%E6%88%B7%E6%8A%A5%20bug%EF%BC%9B%E9%BB%91%E5%90%8D%E5%8D%95%E9%BB%98%E8%AE%A4%E6%94%BE%E8%A1%8C%EF%BC%8C%E6%BC%8F%E5%86%99%E5%B0%B1%E6%98%AF%E7%95%99%E4%BA%86%E4%B8%AA%E6%B4%9E%E8%80%8C%E6%B2%A1%E4%BA%BA%E7%9F%A5%E9%81%93%E3%80%82">
+        <span class="k">A</span>
+        <span>白名单漏写规则的结果是拒绝，黑名单漏写的结果是放行；前者只是少收，后者会把危险输入放进来</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%80%A7%E8%83%BD%E6%98%AF%E6%AC%A1%E8%A6%81%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%A4%E8%80%85%E9%83%BD%E6%98%AF%E5%87%A0%E8%A1%8C%E6%AD%A3%E5%88%99%E5%9C%A8%E8%B7%91%EF%BC%8C%E5%B7%AE%E5%88%AB%E5%9C%A8%E5%BE%AE%E7%A7%92%E7%BA%A7%E3%80%82%E6%8B%BF%E6%80%A7%E8%83%BD%E8%A7%A3%E9%87%8A%E5%AE%89%E5%85%A8%E6%80%A7%EF%BC%8C%E4%BC%9A%E6%8A%8A%E2%80%9C%E6%9B%B4%E5%AE%89%E5%85%A8%E2%80%9D%E9%94%99%E5%BD%93%E6%88%90%E2%80%9C%E6%9B%B4%E5%BF%AB%E2%80%9D%EF%BC%8C%E4%B8%8B%E6%AC%A1%E9%81%87%E5%88%B0%E6%80%A7%E8%83%BD%E7%9B%B8%E5%90%8C%E6%97%B6%E5%B0%B1%E5%88%86%E4%B8%8D%E6%B8%85%E8%AF%A5%E9%80%89%E5%93%AA%E4%B8%AA%E4%BA%86%E3%80%82">
+        <span class="k">B</span>
+        <span>黑名单的正则跑得慢，白名单快，所以更安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%99%BD%E5%90%8D%E5%8D%95%E4%B9%9F%E4%B8%8D%E6%8C%A1%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%BB%A5%E7%94%A8%EF%BC%8C%E6%AF%94%E5%A6%82%E5%90%88%E6%B3%95%E7%94%A8%E6%88%B7%E7%94%A8%E5%90%88%E6%B3%95%E6%A0%BC%E5%BC%8F%E7%9A%84%E5%8F%82%E6%95%B0%E6%8A%8A%E5%88%AB%E4%BA%BA%E7%9A%84%E8%AE%A2%E5%8D%95%E5%8F%B7%E4%B8%80%E4%B8%AA%E4%B8%AA%E8%AF%95%E5%87%BA%E6%9D%A5%E3%80%82%E5%AE%83%E6%8C%A1%E7%9A%84%E6%98%AF%E2%80%9C%E6%A0%BC%E5%BC%8F%E4%B8%8D%E5%AF%B9%E7%9A%84%E8%BE%93%E5%85%A5%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%89%80%E6%9C%89%E6%94%BB%E5%87%BB%EF%BC%8C%E8%BF%99%E8%AF%9D%E8%AF%B4%E8%BF%87%E5%A4%B4%E4%BA%86%E3%80%82">
+        <span class="k">C</span>
+        <span>白名单能挡住所有攻击，黑名单只能挡住一部分</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E5%9C%A8%E6%BC%8F%E5%86%99%E8%A7%84%E5%88%99%E6%97%B6%E7%9A%84%E5%90%8E%E6%9E%9C%E5%AE%8C%E5%85%A8%E7%9B%B8%E5%8F%8D%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%BE%80%E5%AE%89%E5%85%A8%E6%96%B9%E5%90%91%E6%AD%AA%E3%80%81%E4%B8%80%E4%B8%AA%E5%BE%80%E5%8D%B1%E9%99%A9%E6%96%B9%E5%90%91%E6%AD%AA%EF%BC%8C%E8%BF%99%E4%B8%8D%E6%98%AF%E4%BB%A3%E7%A0%81%E9%A3%8E%E6%A0%BC%E9%97%AE%E9%A2%98%EF%BC%8C%E6%98%AF%E5%AE%89%E5%85%A8%E6%A8%A1%E5%9E%8B%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">D</span>
+        <span>两者等价，只是写法不同，看团队习惯</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%5E%5BA-Z0-9%5D%7B8%7D%24%22%2C%22%5E(%5BA-Z0-9%5D)%7B8%7D%24%22%5D" data-explain="%E5%AD%97%E7%AC%A6%E7%B1%BB%20%5BA-Z0-9%5D%20%E5%8F%AA%E6%94%B6%E5%A4%A7%E5%86%99%E5%AD%97%E6%AF%8D%E5%92%8C%E6%95%B0%E5%AD%97%EF%BC%8C%7B8%7D%20%E8%A7%84%E5%AE%9A%E9%95%BF%E5%BA%A6%E5%BF%85%E9%A1%BB%E6%AD%A3%E5%A5%BD%208%EF%BC%8C%E4%B8%A4%E5%A4%B4%E7%9A%84%20%5E%20%E5%92%8C%20%24%20%E6%8A%8A%E6%95%B4%E8%A1%8C%E9%94%81%E4%BD%8F%E3%80%82%E4%BA%8E%E6%98%AF%20AB12CD34%20%E9%80%9A%E8%BF%87%E3%80%81ab12cd34%20%E5%9B%A0%E4%B8%BA%E6%9C%89%E5%B0%8F%E5%86%99%E5%AD%97%E6%AF%8D%E8%A2%AB%E6%8B%92%EF%BC%8C%E8%AE%A1%E6%95%B0%E6%98%AF%201%E3%80%82%E5%A6%82%E6%9E%9C%E7%9C%81%E6%8E%89%20%5E%20%E5%92%8C%20%24%EF%BC%8C%E5%83%8F%20xy-ab12cd34-zz%20%E8%BF%99%E7%A7%8D%E6%9B%B4%E9%95%BF%E7%9A%84%E4%B8%B2%E4%B9%9F%E8%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8A%E4%B8%80%E6%AE%B5%EF%BC%8C%E6%A0%A1%E9%AA%8C%E5%B0%B1%E7%99%BD%E5%86%99%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">订单号规则是「8 位，只允许大写字母和数字」。把正则补全，让命令只数出 1 行。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;AB12CD34&quot; &quot;ab12cd34&quot; &gt; ids.txt
+grep -Ec '____' ids.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个字符类写在方括号里，A-Z 表示大写字母范围，{8} 表示正好 8 次，两头都要锚定。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%80%80%E5%87%BA%E7%A0%81%200" data-explain="200%20%E4%B8%AA%20a%20%E5%AE%8C%E5%85%A8%E7%AC%A6%E5%90%88%E3%80%8C3%20%E4%BD%8D%E4%BB%A5%E4%B8%8A%E5%B0%8F%E5%86%99%E5%AD%97%E6%AF%8D%E3%80%8D%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8C%B9%E9%85%8D%E6%88%90%E5%8A%9F%EF%BC%8Cgrep%20-q%20%E8%BF%94%E5%9B%9E%200%EF%BC%8C%E6%89%93%E5%8D%B0%E3%80%8C%E9%80%80%E5%87%BA%E7%A0%81%200%E3%80%8D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E5%8F%AA%E5%86%99%E4%B8%8B%E9%99%90%E7%9A%84%E5%90%8E%E6%9E%9C%EF%BC%9A%E9%95%BF%E5%BA%A6%E4%B8%8D%E8%AE%BE%E4%B8%8A%E9%99%90%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E7%94%A8%E8%B6%85%E9%95%BF%E8%BE%93%E5%85%A5%E6%92%91%E7%88%86%E5%AD%98%E5%82%A8%E3%80%81%E6%8B%96%E6%85%A2%E6%AD%A3%E5%88%99%E5%8C%B9%E9%85%8D%EF%BC%8C%E6%88%96%E8%80%85%E6%92%9E%E7%A9%BF%E4%B8%8B%E6%B8%B8%E6%95%B0%E6%8D%AE%E5%BA%93%E7%9A%84%E5%AD%97%E6%AE%B5%E9%95%BF%E5%BA%A6%E3%80%82%E6%AD%A3%E7%A1%AE%E7%9A%84%E5%86%99%E6%B3%95%E6%98%AF%20%7B3%2C16%7D%20%E8%BF%99%E7%A7%8D%E4%B8%8A%E4%B8%8B%E9%99%90%E9%83%BD%E7%BB%99%E7%9A%84%E8%8C%83%E5%9B%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个白名单只写了「至少 3 位小写字母」，没写上限。下面用一个 200 字符的输入去试探，最后打印的退出码是多少？</div>
+  <pre class="ex-code"><code>printf '%s' &quot;$(python3 -c 'print(&quot;a&quot;*200)')&quot; | grep -Eq '^[a-z]{3,}$'
+echo &quot;退出码 $?&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>{3,} 只规定下限、不规定上限；grep -q 匹配成功返回 0，失败返回 1。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E5%8F%AA%E6%8C%A1%E4%BA%86%20..%2F%20%E4%B8%AD%E9%97%B4%E3%80%81%E5%88%86%E5%8F%B7%E3%80%81%E7%AB%96%E7%BA%BF%E4%B8%89%E7%A7%8D%E5%BD%A2%E7%8A%B6%EF%BC%9Aa%2F..%2F..%2Fetc%2Fpasswd%20%E9%87%8C%E7%AC%AC%E4%B8%80%E4%B8%AA%20..%2F%20%E5%89%8D%E9%9D%A2%E8%BF%98%E6%9C%89%20a%2F%EF%BC%8C....%2F%2F%20%E9%87%8C%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%20..%2F%EF%BC%8C%252e%252e%252f%20%E6%98%AF%E7%BC%96%E7%A0%81%E5%90%8E%E7%9A%84%E7%82%B9%E6%96%9C%E7%BA%BF%EF%BC%8C%E5%85%A8%E9%83%BD%E8%BF%87%E5%BE%97%E5%8E%BB%E3%80%82%E6%94%B9%E6%B3%95%E7%9A%84%E6%80%9D%E8%B7%AF%E5%8F%8D%E8%BF%87%E6%9D%A5%EF%BC%9A%E5%85%88%E8%A7%84%E5%AE%9A%E6%96%87%E4%BB%B6%E5%90%8D%E9%95%BF%E4%BB%80%E4%B9%88%E6%A0%B7%EF%BC%8C%E5%8F%AA%E5%85%81%E8%AE%B8%E5%AD%97%E6%AF%8D%E6%95%B0%E5%AD%97%E5%8A%A0%20.%20_%20-%20%EF%BC%8C%E9%A6%96%E5%AD%97%E7%AC%A6%E4%B8%8D%E8%83%BD%E6%98%AF%E7%82%B9%EF%BC%8C%E9%95%BF%E5%BA%A6%E4%B8%8A%E9%99%90%2064%EF%BC%8C%E5%86%8D%E9%A2%9D%E5%A4%96%E6%8E%92%E9%99%A4%E5%8C%85%E5%90%AB%E8%BF%9E%E7%BB%AD%E4%B8%A4%E4%B8%AA%E7%82%B9%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E4%B8%A4%E6%9D%A1%E9%83%BD%E6%BB%A1%E8%B6%B3%E6%89%8D%E5%A4%8D%E5%88%B6%E3%80%82%E6%83%B3%E6%9B%B4%E4%B8%A5%E4%B8%80%E7%82%B9%EF%BC%8C%E8%BF%98%E5%8F%AF%E4%BB%A5%E6%8A%8A%E5%90%8D%E5%AD%97%E6%8B%BC%E6%88%90%E7%BB%9D%E5%AF%B9%E8%B7%AF%E5%BE%84%E5%86%8D%E7%94%A8%20realpath%20%E6%A0%A1%E9%AA%8C%E5%AE%83%E4%BB%8D%E8%90%BD%E5%9C%A8%E5%A4%87%E4%BB%BD%E7%9B%AE%E5%BD%95%E9%87%8C%EF%BC%8C%E8%BF%99%E6%A0%B7%E8%BF%9E%E7%AC%A6%E5%8F%B7%E9%93%BE%E6%8E%A5%E9%83%BD%E8%A2%AB%E7%AE%97%E8%BF%9B%E5%8E%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段用黑名单挡文件名里的危险字符再复制到备份目录，可 a/../../etc/passwd、....//、%2e%2e%2f 这些写法都能过去。改成白名单。</div>
+  <pre class="ex-code"><code>name=$1
+case &quot;$name&quot; in
+  *../*|*\;*|*\|*) echo &quot;拒绝 $name&quot;; exit 1 ;;
+esac
+cp &quot;$name&quot; /srv/backup/</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>name=$1
+if printf '%s' &quot;$name&quot; | grep -Eq '^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$' &amp;&amp; \
+   ! printf '%s' &quot;$name&quot; | grep -q '\.\.'; then
+  cp -- &quot;$name&quot; /srv/backup/
+else
+  echo &quot;拒绝 $name&quot;
+  exit 1
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%A0%A1%E9%AA%8C%E5%A4%B1%E8%B4%A5%E4%B8%8D%E6%98%AF%E4%B8%80%E4%B8%AA%E5%BC%82%E5%B8%B8%E5%88%86%E6%94%AF%EF%BC%8C%E8%80%8C%E6%98%AF%E5%AE%89%E5%85%A8%E6%A8%A1%E5%9E%8B%E7%9C%9F%E6%AD%A3%E7%94%9F%E6%95%88%E7%9A%84%E6%97%B6%E5%88%BB%E3%80%82%E6%89%80%E4%BB%A5%E5%AE%83%E8%A6%81%E6%9C%89%E4%B8%89%E4%B8%AA%E5%9B%BA%E5%AE%9A%E5%8A%A8%E4%BD%9C%EF%BC%9A%E6%8B%92%E7%BB%9D%E3%80%81%E8%BF%94%E5%9B%9E%E6%98%8E%E7%A1%AE%E7%9A%84%204xx%E3%80%81%E8%AE%B0%E4%B8%80%E6%9D%A1%E5%8F%AF%E7%94%A8%E4%BA%8E%E8%BF%BD%E6%BA%AF%E4%BD%86%E4%B8%8D%E5%90%AB%E5%8E%9F%E5%A7%8B%E8%BE%93%E5%85%A5%E7%9A%84%E6%97%A5%E5%BF%97%E3%80%82%E4%B8%89%E8%80%85%E7%BC%BA%E4%B8%80%EF%BC%8C%E8%A6%81%E4%B9%88%E6%94%BE%E8%A1%8C%E4%BA%86%EF%BC%8C%E8%A6%81%E4%B9%88%E4%BB%A5%E5%90%8E%E6%9F%A5%E4%B8%8D%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个接口的参数没通过校验时，正确的处理是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E9%BB%98%E8%AE%A4%E6%8B%92%E7%BB%9D%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%E6%A8%A1%E5%9E%8B%E7%9A%84%E8%90%BD%E5%9C%B0%E7%82%B9%E3%80%82%E6%97%A5%E5%BF%97%E8%AE%B0%E4%B8%8B%E6%97%B6%E9%97%B4%E3%80%81%E6%8E%A5%E5%8F%A3%E3%80%81%E6%9D%A5%E6%BA%90%E5%92%8C%E8%A7%84%E5%88%99%E5%90%8D%E5%B0%B1%E5%A4%9F%E5%AE%9A%E4%BD%8D%E8%AF%95%E6%8E%A2%EF%BC%8C%E6%8A%8A%E5%8E%9F%E5%A7%8B%E8%BE%93%E5%85%A5%E6%95%B4%E6%AE%B5%E5%86%99%E8%BF%9B%E6%97%A5%E5%BF%97%E5%8F%8D%E8%80%8C%E4%BC%9A%E5%BC%95%E5%85%A5%E6%97%A5%E5%BF%97%E6%B3%A8%E5%85%A5%E5%92%8C%E6%95%8F%E6%84%9F%E6%95%B0%E6%8D%AE%E7%95%99%E5%AD%98%E9%97%AE%E9%A2%98%E3%80%82">
+        <span class="k">A</span>
+        <span>直接拒绝并返回 400，同时记一条不含原始输入内容的拒绝日志</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%94%BE%E8%A1%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%A0%A1%E9%AA%8C%E5%BD%93%E8%A3%85%E9%A5%B0%E3%80%82%E6%B3%A8%E9%87%8A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%8F%AF%E7%96%91%E8%BE%93%E5%85%A5%E7%85%A7%E6%A0%B7%E8%BF%9B%E5%85%A5%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%86%99%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>先放行，保证接口可用，把可疑情况记在注释里</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%89%8D%E7%AB%AF%E4%BB%A3%E7%A0%81%E5%9C%A8%E7%94%A8%E6%88%B7%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%EF%BC%8C%E8%AF%B7%E6%B1%82%E5%8F%AF%E4%BB%A5%E5%AE%8C%E5%85%A8%E7%BB%95%E8%BF%87%E9%A1%B5%E9%9D%A2%E7%9B%B4%E6%8E%A5%E5%8F%91%E3%80%82%E5%89%8D%E7%AB%AF%E6%A0%A1%E9%AA%8C%E6%94%B9%E5%96%84%E4%BD%93%E9%AA%8C%EF%BC%8C%E5%90%8E%E7%AB%AF%E6%A0%A1%E9%AA%8C%E6%89%8D%E6%98%AF%E9%98%B2%E7%BA%BF%E3%80%82">
+        <span class="k">C</span>
+        <span>只在前端用 JavaScript 拦，后端不再校验</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%BC%9A%E6%8A%8A%E4%B8%80%E4%B8%AA%E6%A0%A1%E9%AA%8C%E9%97%AE%E9%A2%98%E5%8F%98%E6%88%90%E5%8F%8D%E5%B0%84%E5%9E%8B%E8%B7%A8%E7%AB%99%E8%84%9A%E6%9C%AC%E9%97%AE%E9%A2%98%EF%BC%9A%E5%8E%9F%E5%A7%8B%E8%BE%93%E5%85%A5%E8%BF%9B%E4%BA%86%20HTML%EF%BC%8C%E6%A0%87%E7%AD%BE%E5%B0%B1%E4%BC%9A%E8%A2%AB%E6%B5%8F%E8%A7%88%E5%99%A8%E5%BD%93%E4%BB%A3%E7%A0%81%E6%89%A7%E8%A1%8C%E3%80%82%E9%94%99%E8%AF%AF%E9%A1%B5%E5%8F%AA%E8%83%BD%E6%98%BE%E7%A4%BA%E5%9B%BA%E5%AE%9A%E7%9A%84%E6%8F%90%E7%A4%BA%E6%96%87%E6%A1%88%E5%92%8C%E5%AD%97%E6%AE%B5%E5%90%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>把用户原始输入原样拼进错误提示页面，方便对方改参数</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>输出编码：同一份数据，进 HTML 和进 URL 要用两套编码</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code>python3 - &lt;&lt;'PY'
+import html, urllib.parse
+raw = '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+print(&quot;原文:&quot;, raw)
+print(&quot;HTML:&quot;, html.escape(raw, quote=True))
+print(&quot;URL :&quot;, urllib.parse.quote(raw, safe=''))
+PY</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>原文: &quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;
+HTML: &amp;quot;&amp;gt;&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;
+URL : %22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E</code></div>
+  </div></div>
+  
+  <p class="prose">输出编码（output encoding）指的是在把数据写进某个位置之前，先按那个位置的语法把“特殊字符”转成它不特殊的形式。一句口诀：数据永远只当数据用，不能变成代码的一部分。</p>
+    <p class="prose">为什么必须按上下文分开做？因为 HTML、URL、JavaScript、SQL、命令行各有各的语法，同一个字符在不同语法里危险程度不一样。在 HTML 正文里最危险的是 &lt; 和 &amp;，在 href 属性里还要防 javascript: 这种协议，在 URL 参数里最危险的是 &amp; 和 =，在 SQL 里根本不该靠编码而应该用参数化。</p>
+    <p class="prose">HTML 场景用 html.escape(x, quote=True)：它把 &amp; &lt; &gt; 以及引号都转成实体，例如 &lt; 变 &amp;lt;。注意参数 quote=True 很关键，它连引号一起转，因为属性值必须用引号包起来；如果属性没加引号，&lt;div class=____&gt; 这种写法即使转了尖括号，也能用空格把属性切断再补一个你没想到的属性。</p>
+    <p class="prose">URL 场景用 urllib.parse.quote(x, safe='')：safe 传空串表示连 / 也编码，只留下字母数字和 - . _ ~。拼接查询串时这一步不能省，否则用户输入的 &amp; 会把一个参数切成两个，用户输入的 # 会让后面的内容变成片段标识而不发给服务器。</p>
+    <p class="prose">编码的时机也要注意：应该在数据即将输出到那个位置的那一刻编码，而不是“入库时统一编码一次”。入库就编码有三个后果：数据被污染（以后要在别的位置输出时拿到的是 HTML 实体）、双重编码（&amp; 变 &amp;amp;amp;）、以及非 HTML 场景下根本编码错了。</p>
+    <p class="prose">最后一条底线：编码不能代替校验。编码解决的是“这段数据会不会被当成代码执行”，校验解决的是“这段数据是不是我们要的东西”。两者是互补关系，一个都不能省。本节所有示例都在本机跑，不针对任何真实站点；如果你要动手试注入，只能在自己搭的实验环境、CTF 靶场或明确授权的目标上试。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>输出编码是按上下文把特殊字符变成不特殊形式的动作，口诀是数据永远当数据用</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HTML 正文和属性用 html.escape(x, quote=True)，属性值必须加引号</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>URL 参数用 urllib.parse.quote(x, safe='')，否则 &amp; 和 # 会截断参数</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SQL 不靠编码而靠参数化，命令行不靠转义而靠参数列表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>在即将输出的位置编码，别在入库时统一编码；编码不能代替校验</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%26lt%3Bb%26gt%3B%26quot%3Bx%26quot%3B%26lt%3B%2Fb%26gt%3B" data-explain="%3C%20%E5%8F%98%20%26lt%3B%EF%BC%8C%3E%20%E5%8F%98%20%26gt%3B%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%90%84%E5%8F%98%20%26quot%3B%EF%BC%8C%E6%89%80%E4%BB%A5%E6%95%B4%E4%B8%B2%E6%98%AF%20%26lt%3Bb%26gt%3B%26quot%3Bx%26quot%3B%26lt%3B%2Fb%26gt%3B%E3%80%82%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9C%8B%E5%88%B0%20%26lt%3B%20%E5%8F%AA%E4%BC%9A%E6%98%BE%E7%A4%BA%E4%B8%80%E4%B8%AA%E5%B0%8F%E4%BA%8E%E5%8F%B7%E5%AD%97%E7%AC%A6%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%BC%80%E5%A7%8B%E4%B8%80%E4%B8%AA%E6%A0%87%E7%AD%BE%EF%BC%8C%E4%BB%A3%E7%A0%81%E5%B0%B1%E8%BF%99%E6%A0%B7%E8%A2%AB%E9%99%8D%E7%BA%A7%E6%88%90%E4%BA%86%E6%96%87%E6%9C%AC%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E2%80%9C%E6%95%B0%E6%8D%AE%E5%8F%AA%E5%BD%93%E6%95%B0%E6%8D%AE%E2%80%9D%E7%9A%84%E5%85%B7%E4%BD%93%E6%A0%B7%E5%AD%90%EF%BC%9A%E8%BD%AC%E4%B9%89%E4%B9%8B%E5%90%8E%EF%BC%8C%E8%BF%99%E6%AE%B5%E5%86%85%E5%AE%B9%E6%B2%A1%E6%B3%95%E5%86%8D%E5%8F%98%E6%88%90%20HTML%20%E7%BB%93%E6%9E%84%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把一段带尖括号和引号的文本做 HTML 转义后打印，屏幕输出什么？</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import html
+print(html.escape('&lt;b&gt;&quot;x&quot;&lt;/b&gt;'))
+PY</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>html.escape 默认就会转义引号；&lt; 变 &amp;lt;，&gt; 变 &amp;gt;，双引号变 &amp;quot;。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E6%96%B9%E6%B3%95%E5%BE%88%E7%AE%80%E5%8D%95%EF%BC%9A%E9%97%AE%E2%80%9C%E8%BF%99%E6%AE%B5%E6%95%B0%E6%8D%AE%E4%BC%9A%E8%90%BD%E5%9C%A8%E5%93%AA%E7%A7%8D%E8%AF%AD%E6%B3%95%E9%87%8C%E2%80%9D%E3%80%82HTML%20%E8%AF%AD%E6%B3%95%E7%94%A8%20HTML%20%E5%AE%9E%E4%BD%93%EF%BC%8CURL%20%E8%AF%AD%E6%B3%95%E7%94%A8%E7%99%BE%E5%88%86%E5%8F%B7%E7%BC%96%E7%A0%81%EF%BC%8C%E6%97%A5%E5%BF%97%E8%BF%99%E7%A7%8D%E6%8C%89%E8%A1%8C%E5%88%87%E5%88%86%E7%9A%84%E6%A0%BC%E5%BC%8F%E8%A6%81%E6%8A%8A%E6%8D%A2%E8%A1%8C%E5%B9%B2%E6%8E%89%EF%BC%8CSQL%20%E7%94%A8%E5%8F%82%E6%95%B0%E5%8C%96%E3%80%82%E5%90%8C%E4%B8%80%E4%B8%AA%E6%95%B0%E6%8D%AE%E5%9C%A8%E4%B8%8D%E5%90%8C%E4%BD%8D%E7%BD%AE%E5%8F%AF%E8%83%BD%E8%A6%81%E7%BC%96%E7%A0%81%E4%B8%89%E6%AC%A1%EF%BC%8C%E8%BF%99%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%87%8D%E5%A4%8D%E5%8A%B3%E5%8A%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个用户昵称要放进三个位置：页面正文、超链接的查询参数、日志文件。下面哪种做法对？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AF%8F%E4%B8%AA%E4%BD%8D%E7%BD%AE%E6%9C%89%E5%90%84%E8%87%AA%E7%9A%84%E8%AF%AD%E6%B3%95%EF%BC%8C%E8%BD%AC%E4%B9%89%E5%87%BD%E6%95%B0%E5%BF%85%E9%A1%BB%E5%8C%B9%E9%85%8D%E8%AF%AD%E6%B3%95%E3%80%82%E6%97%A5%E5%BF%97%E9%82%A3%E6%9D%A1%E5%AE%B9%E6%98%93%E6%BC%8F%EF%BC%9A%E6%98%B5%E7%A7%B0%E9%87%8C%E5%B8%A6%E6%8D%A2%E8%A1%8C%E8%83%BD%E6%8A%8A%E4%B8%80%E6%9D%A1%E6%97%A5%E5%BF%97%E4%BC%AA%E9%80%A0%E6%88%90%E4%B8%A4%E6%9D%A1%EF%BC%8C%E6%9B%BF%E6%8D%A2%E6%8E%89%E6%8D%A2%E8%A1%8C%E5%92%8C%E6%8E%A7%E5%88%B6%E5%AD%97%E7%AC%A6%E6%89%8D%E5%AE%89%E5%85%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>正文用 html.escape 转义，查询参数用 urllib.parse.quote 编码，日志记录时把换行替换掉再写</span>
+      </button><button class="opt" data-ok="0" data-why="HTML%20%E5%AE%9E%E4%BD%93%E5%9C%A8%20URL%20%E9%87%8C%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E8%BD%AC%E4%B9%89%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E6%8A%8A%20%26amp%3B%20%E5%8E%9F%E6%A0%B7%E5%BD%93%E5%8F%82%E6%95%B0%E5%80%BC%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E5%8F%82%E6%95%B0%E5%B0%B1%E9%94%99%E4%BA%86%EF%BC%9B%E8%80%8C%E4%B8%94%E5%AE%83%E5%AF%B9%E6%97%A5%E5%BF%97%E4%BC%AA%E9%80%A0%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%9C%89%E4%BD%9C%E7%94%A8%E3%80%82%E4%B8%80%E5%A5%97%E7%BC%96%E7%A0%81%E5%A5%97%E6%89%80%E6%9C%89%E4%BD%8D%E7%BD%AE%E6%98%AF%E6%96%B0%E6%89%8B%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E9%94%99%E3%80%82">
+        <span class="k">B</span>
+        <span>统一用 html.escape 处理一遍，三个位置都安全</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%99%BE%E5%88%86%E5%8F%B7%E7%BC%96%E7%A0%81%E6%8A%8A%E4%B8%AD%E6%96%87%E5%92%8C%E7%A9%BA%E6%A0%BC%E9%83%BD%E5%8F%98%E6%88%90%20%25XX%EF%BC%8C%E6%94%BE%E8%BF%9B%20HTML%20%E6%AD%A3%E6%96%87%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%88%90%E4%B8%80%E5%A0%86%E4%B9%B1%E7%A0%81%EF%BC%8C%E5%8A%9F%E8%83%BD%E7%9B%B4%E6%8E%A5%E5%9D%8F%E6%8E%89%EF%BC%9B%E8%80%8C%E4%B8%94%E5%9C%A8%20HTML%20%E5%B1%9E%E6%80%A7%E9%87%8C%20%253C%20%E4%BB%8D%E7%84%B6%E6%98%AF%E5%90%88%E6%B3%95%E6%96%87%E6%9C%AC%EF%BC%8C%E4%B8%8D%E8%83%BD%E9%98%BB%E6%AD%A2%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A7%A3%E6%9E%90%E5%87%BA%E7%BB%93%E6%9E%84%E3%80%82">
+        <span class="k">C</span>
+        <span>统一用 urllib.parse.quote 处理，反正百分号编码最保守</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E5%AD%97%E7%AC%A6%E6%94%B9%E5%8F%98%E4%BA%86%E7%94%A8%E6%88%B7%E6%95%B0%E6%8D%AE%E6%9C%AC%E8%BA%AB%EF%BC%8C%E6%98%B5%E7%A7%B0%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%98%AF%E5%90%88%E6%B3%95%E5%86%85%E5%AE%B9%EF%BC%9B%E8%80%8C%E4%B8%94%E5%88%A0%E9%99%A4%E4%B9%9F%E6%98%AF%E9%BB%91%E5%90%8D%E5%8D%95%E6%80%9D%E8%B7%AF%EF%BC%8C%E6%80%BB%E6%9C%89%E6%B2%A1%E6%83%B3%E5%88%B0%E7%9A%84%E5%AD%97%E7%AC%A6%E7%95%99%E4%B8%8B%E3%80%82%E8%A6%81%E7%9A%84%E6%98%AF%E2%80%9C%E6%98%BE%E7%A4%BA%E6%88%90%E6%96%87%E6%9C%AC%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E5%88%A0%E6%8E%89%E2%80%9D%E3%80%82">
+        <span class="k">D</span>
+        <span>先把危险字符删掉再输出，比转义更彻底</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22safe%3D''%22%2C%22safe%3D%5C%22%5C%22%22%2C%22safe%3D''%2F%22%2C%22safe%3D%20''%22%5D" data-explain="quote%20%E9%BB%98%E8%AE%A4%E8%AE%A4%E4%B8%BA%20%2F%20%E6%98%AF%E5%AE%89%E5%85%A8%E5%AD%97%E7%AC%A6%EF%BC%88%E5%9B%A0%E4%B8%BA%20URL%20%E9%87%8C%E8%B7%AF%E5%BE%84%E5%88%86%E9%9A%94%E7%AC%A6%E7%A1%AE%E5%AE%9E%E8%A6%81%E4%BF%9D%E7%95%99%EF%BC%89%EF%BC%8C%E8%80%8C%E6%8B%BC%E6%9F%A5%E8%AF%A2%E5%8F%82%E6%95%B0%E6%97%B6%E6%88%91%E4%BB%AC%E8%A6%81%E7%9A%84%E6%98%AF%E2%80%9C%E4%B8%80%E4%B8%AA%E5%AD%97%E9%9D%A2%E5%80%BC%E9%83%BD%E4%B8%8D%E8%83%BD%E7%89%B9%E6%AE%8A%E2%80%9D%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8A%8A%20safe%20%E4%BC%A0%E7%A9%BA%E4%B8%B2%E3%80%82%E5%A1%AB%E5%AF%B9%E4%B9%8B%E5%90%8E%E8%BE%93%E5%87%BA%20a%2520b%2526c%253Dd%EF%BC%9A%E7%A9%BA%E6%A0%BC%E5%8F%98%20%2520%EF%BC%8C%26%20%E5%8F%98%20%2526%EF%BC%8C%3D%20%E5%8F%98%20%253D%E3%80%82%E5%B0%91%E4%BA%86%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E7%9A%84%20%26%20%E4%BC%9A%E6%8A%8A%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%E5%88%87%E6%88%90%E4%B8%A4%E4%B8%AA%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AF%BB%E5%88%B0%E7%9A%84%E5%8F%82%E6%95%B0%E5%B0%B1%E5%8F%98%E6%88%90%E5%88%AB%E4%BA%BA%E6%9E%84%E9%80%A0%E7%9A%84%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全第二个参数，让 quote 连 / 也一起编码，只保留字母数字和 - . _ ~。</div>
+  <pre class="ex-code"><code>python3 -c &quot;import urllib.parse;print(urllib.parse.quote('a b&amp;c=d', ____))&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>参数名叫 safe，取值是一个空的字符串，表示“这些字符不用编码”的名单是空的。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a" data-explain="%E8%A7%A3%E6%9E%90%E5%99%A8%E7%9C%8B%E5%88%B0%20q%3Da%20%E4%B9%8B%E5%90%8E%E9%81%87%E5%88%B0%20%26%EF%BC%8C%E5%B0%B1%E8%AE%A4%E4%B8%BA%20q%20%E7%9A%84%E5%80%BC%E5%88%B0%20a%20%E4%B8%BA%E6%AD%A2%EF%BC%8C%E6%8E%A5%E7%9D%80%E8%A7%A3%E6%9E%90%E4%B8%8B%E4%B8%80%E4%B8%AA%E5%8F%82%E6%95%B0%20b%3Dc%E3%80%82%E6%89%80%E4%BB%A5%20q%20%E7%9A%84%E5%80%BC%E6%98%AF%20a%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E6%83%B3%E8%BF%99%E4%BB%B6%E4%BA%8B%EF%BC%9A%E5%A6%82%E6%9E%9C%E7%94%A8%E6%88%B7%E7%9A%84%E8%BE%93%E5%85%A5%E9%87%8C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E6%9C%89%20%26%EF%BC%88%E6%AF%94%E5%A6%82%E6%90%9C%E7%B4%A2%E2%80%9C%E8%BE%A3%E6%A4%92%26%E8%8A%B1%E6%A4%92%E2%80%9D%EF%BC%89%EF%BC%8C%E6%8B%BC%E6%8E%A5%E6%97%B6%E6%B2%A1%E5%81%9A%20quote%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%94%B6%E5%88%B0%E7%9A%84%E6%9F%A5%E8%AF%A2%E5%B0%B1%E5%8F%98%E6%88%90%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%EF%BC%8C%E6%90%9C%E7%B4%A2%E8%AF%8D%E8%A2%AB%E6%88%AA%E6%88%90%E2%80%9C%E8%BE%A3%E6%A4%92%E2%80%9D%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E6%8B%BC%E6%8E%A5%20URL%20%E5%8F%82%E6%95%B0%E5%BF%85%E9%A1%BB%E9%80%90%E4%B8%AA%E7%BC%96%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段解析一个查询串，只取 q 的值。屏幕打印什么？</div>
+  <pre class="ex-code"><code>python3 -c &quot;import urllib.parse;print(urllib.parse.parse_qs('q=a&amp;b=c')['q'][0])&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>查询串按 &amp; 切参数、按 = 分键值；q 的值是 a 就结束了，后面的 b=c 属于另一个参数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%8A%8A%E6%98%B5%E7%A7%B0%E5%BD%93%E6%88%90%20HTML%20%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%E6%8B%BC%E6%8E%A5%EF%BC%8C%E6%98%B5%E7%A7%B0%E9%87%8C%E5%8F%AA%E8%A6%81%E6%9C%89%20%3Cimg%20src%3Dx%20onerror%3D...%3E%20%E8%BF%99%E6%A0%B7%E7%9A%84%E5%86%85%E5%AE%B9%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E4%BC%9A%E6%89%A7%E8%A1%8C%E5%AE%83%E3%80%82%E6%94%B9%E6%88%90%20escape%20%E4%B9%8B%E5%90%8E%E6%89%80%E6%9C%89%E5%B0%96%E6%8B%AC%E5%8F%B7%E5%BC%95%E5%8F%B7%E9%83%BD%E5%8F%98%E6%88%90%E5%AE%9E%E4%BD%93%EF%BC%8C%E6%98%B5%E7%A7%B0%E5%8F%AA%E8%83%BD%E6%98%BE%E7%A4%BA%E6%88%90%E6%96%87%E5%AD%97%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AF%B4%E4%B8%80%E5%8F%A5%EF%BC%9A%E7%94%A8%20Jinja2%20%E8%BF%99%E7%B1%BB%E6%A8%A1%E6%9D%BF%E6%97%B6%E5%AE%83%E9%BB%98%E8%AE%A4%E5%B0%B1%E5%BC%80%E7%9D%80%E8%87%AA%E5%8A%A8%E8%BD%AC%E4%B9%89%EF%BC%88autoescape%EF%BC%89%EF%BC%8C%E7%9C%9F%E6%AD%A3%E5%8D%B1%E9%99%A9%E7%9A%84%E5%BE%80%E5%BE%80%E6%98%AF%E4%BA%BA%E4%B8%BA%E4%BA%86%E2%80%9C%E8%AE%A9%E6%A0%B7%E5%BC%8F%E7%94%9F%E6%95%88%E2%80%9D%E8%80%8C%E5%8A%A0%E7%9A%84%20%7Csafe%EF%BC%8C%E6%88%96%E8%80%85%E6%8A%8A%20HTML%20%E6%8B%BC%E5%A5%BD%E5%86%8D%E5%A1%9E%E8%BF%9B%E6%A8%A1%E6%9D%BF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把用户昵称直接拼进 HTML 标题。改成安全写法。</div>
+  <pre class="ex-code"><code>def page(name):
+    return &quot;&lt;h1&gt;&quot; + name + &quot;&lt;/h1&gt;&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>import html
+
+def page(name):
+    return &quot;&lt;h1&gt;&quot; + html.escape(name, quote=True) + &quot;&lt;/h1&gt;&quot;
+
+# 用模板时交给自动转义兜底, 不要随手关掉
+# return render_template(&quot;page.html&quot;, name=name)</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%BC%96%E7%A0%81%E7%9A%84%E6%AD%A3%E7%A1%AE%E4%BD%8D%E7%BD%AE%E6%98%AF%E2%80%9C%E5%8D%B3%E5%B0%86%E8%BE%93%E5%87%BA%E5%88%B0%E5%85%B7%E4%BD%93%E4%B8%8A%E4%B8%8B%E6%96%87%E2%80%9D%E7%9A%84%E9%82%A3%E4%B8%80%E5%88%BB%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%8F%AA%E6%9C%89%E9%82%A3%E4%B8%80%E5%88%BB%E6%89%8D%E7%9F%A5%E9%81%93%E4%B8%8A%E4%B8%8B%E6%96%87%E6%98%AF%E4%BB%80%E4%B9%88%E3%80%82%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%E5%BA%94%E8%AF%A5%E5%AD%98%E5%8E%9F%E5%A7%8B%E6%95%B0%E6%8D%AE%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B1%82%E8%B4%9F%E8%B4%A3%E6%8C%89%E4%BD%8D%E7%BD%AE%E7%BC%96%E7%A0%81%E3%80%82%E8%BF%99%E4%B8%A4%E4%BB%B6%E4%BA%8B%E5%88%86%E5%BC%80%EF%BC%8C%E7%B3%BB%E7%BB%9F%E6%89%8D%E6%97%A2%E8%83%BD%E6%AD%A3%E7%A1%AE%E6%98%BE%E7%A4%BA%EF%BC%8C%E5%8F%88%E8%83%BD%E5%9C%A8%E9%9C%80%E8%A6%81%E6%97%B6%E5%AF%BC%E5%87%BA%E5%8E%9F%E5%A7%8B%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">有人主张「用户输入入库前统一做一次 HTML 转义，以后哪里输出都安全」。这种做法的主要问题是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AD%98%E8%BF%9B%E5%8E%BB%E7%9A%84%E6%98%AF%E8%BD%AC%E4%B9%89%E5%90%8E%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E5%8E%9F%E5%A7%8B%E5%86%85%E5%AE%B9%E5%B7%B2%E7%BB%8F%E4%B8%A2%E4%BA%86%EF%BC%9B%E5%90%8C%E4%B8%80%E4%BB%BD%E6%95%B0%E6%8D%AE%E8%BF%98%E8%A6%81%E8%BF%9B%20JSON%20%E6%8E%A5%E5%8F%A3%E3%80%81%E5%8F%91%E7%9F%AD%E4%BF%A1%E3%80%81%E5%AF%BC%E5%87%BA%20CSV%EF%BC%8C%E9%82%A3%E4%BA%9B%E5%9C%BA%E6%99%AF%E9%87%8C%20HTML%20%E5%AE%9E%E4%BD%93%E5%B0%B1%E6%98%AF%E9%94%99%E7%9A%84%E3%80%82">
+        <span class="k">A</span>
+        <span>入库时不知道将来输出到哪里，编码错了位置；而且再输出 HTML 时会二次编码，数据本身也被污染</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BD%AC%E4%B9%89%E6%98%AF%E9%80%90%E5%AD%97%E7%AC%A6%E6%9B%BF%E6%8D%A2%EF%BC%8C%E5%BC%80%E9%94%80%E5%8F%AF%E4%BB%A5%E5%BF%BD%E7%95%A5%E3%80%82%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E7%BC%96%E7%A0%81%E4%BD%8D%E7%BD%AE%E9%94%99%E4%BA%86%EF%BC%8C%E4%B8%8D%E6%98%AF%E9%80%9F%E5%BA%A6%E3%80%82">
+        <span class="k">B</span>
+        <span>转义函数太慢，会拖慢写入性能</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9C%81%E4%BA%8B%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%A3%8E%E9%99%A9%E6%8E%A8%E5%90%8E%EF%BC%9A%E4%B8%80%E6%97%A6%E6%9F%90%E4%B8%AA%E8%BE%93%E5%87%BA%E7%82%B9%E4%B8%8D%E6%98%AF%E5%9C%A8%20HTML%20%E6%AD%A3%E6%96%87%E9%87%8C%EF%BC%8C%E6%88%96%E8%80%85%E5%9C%A8%E6%A8%A1%E6%9D%BF%E9%87%8C%E8%A2%AB%E5%86%8D%E6%AC%A1%E8%BD%AC%E4%B9%89%EF%BC%8C%E5%B0%B1%E4%BC%9A%E5%87%BA%E7%8E%B0%20%26amp%3Bamp%3B%20%E8%BF%99%E7%A7%8D%E4%B9%B1%E7%A0%81%EF%BC%8C%E5%90%8C%E6%97%B6%E6%95%B0%E6%8D%AE%E5%86%8D%E4%B9%9F%E5%9B%9E%E4%B8%8D%E5%88%B0%E5%8E%9F%E5%A7%8B%E5%BD%A2%E6%80%81%E3%80%82">
+        <span class="k">C</span>
+        <span>没有任何问题，这是最省事的做法</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%BB%8D%E7%84%B6%E6%98%AF%E9%BB%91%E5%90%8D%E5%8D%95%E6%80%9D%E8%B7%AF%EF%BC%8C%E4%BC%9A%E8%AF%AF%E5%88%A0%E5%90%88%E6%B3%95%E5%86%85%E5%AE%B9%EF%BC%88%E6%AF%94%E5%A6%82%E6%98%B5%E7%A7%B0%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%EF%BC%89%EF%BC%8C%E8%BF%98%E6%BC%8F%E6%8E%89%E7%BC%96%E7%A0%81%E5%9C%BA%E6%99%AF%E7%9A%84%E5%B7%AE%E5%BC%82%EF%BC%8C%E6%AF%94%E7%BB%9F%E4%B8%80%E8%BD%AC%E4%B9%89%E6%9B%B4%E7%B3%9F%E3%80%82">
+        <span class="k">D</span>
+        <span>应该改成入库前用黑名单删掉所有危险字符</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>依赖与供应链：你引入的每个包都是别人写的代码</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code>printf '%s\n' &quot;requests==2.31.0&quot; &quot;flask==3.0.3&quot; &quot;jinja2&gt;=3.1&quot; &gt; requirements.txt
+
+echo &quot;== 依赖总数与未钉死版本数 ==&quot;
+total=$(grep -c . requirements.txt)
+loose=$(grep -cE '&gt;=' requirements.txt)
+echo &quot;总数 $total 未钉死 $loose&quot;
+
+echo &quot;== 未钉死的行 ==&quot;
+grep -nE '&gt;=' requirements.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 依赖总数与未钉死版本数 ==
+总数 3 未钉死 1
+== 未钉死的行 ==
+3:jinja2&gt;=3.1</code></div>
+  </div></div>
+  
+  <p class="prose">供应链（supply chain）在这里指你项目之外、但被你装进来的那些代码：基础镜像、系统包、语言生态里的第三方库，以及它们的依赖的依赖。你跑起来的服务里，自己写的代码通常只占很小一部分，剩下都是别人写的。</p>
+    <p class="prose">风险主要有三种形态，认清它们才知道该查什么。第一种是过期组件：版本停在两年前，那个版本里已经公布的漏洞一直没修。第二种是近似名抢注（typosquatting）：requests 被抢注成 reqeusts、urllib3 被写成 urllib，靠手抖装错。第三种是依赖混淆与恶意安装脚本：包名和内部私有包同名，从公共源装到了别人上传的版本，或者安装时执行了 setup.py 里的脚本。</p>
+    <p class="prose">对付这三类风险的第一道工序是钉死版本（pin）。依赖清单里写 flask==3.0.3，而不是 flask 或 flask&gt;=3.0，因为后两种写法每次安装都可能拿到新版本，你今天验证过的行为明天就变了。python 生态里可以直接写 ==，也可以用 pip freeze 生成完整清单；更严的做法是加哈希校验（--require-hashes），让清单里除了版本还有每个包的摘要，包内容被换掉就装不上。</p>
+    <p class="prose">第二道工序是审计工具。Python 用 pip-audit，命令是 pip-audit -r requirements.txt；Node 用 npm audit；跨语言的可以用 osv-scanner。它们做的事是拿你的清单去比对公开的漏洞库，输出“哪个包、哪个版本、哪个漏洞编号、修到哪个版本”。这些工具要联网查库，所以只在本地或测试环境跑，别在生产机上临时装一堆扫描工具。</p>
+    <p class="prose">第三道工序是看 diff 而不是看全量。升级依赖的合并请求里，真正需要你逐行看的是新增那几行：是不是你认识的包、名字有没有差一个字母、来源是不是官方源、版本号跳了几个大版本。老包的名字出现在清单里很正常，新增的才需要解释。</p>
+    <p class="prose">最后一条是来源可信：pip 的 --index-url、npm 的 registry 一旦被换成一个镜像或私有源，等于把“安装什么代码”的决定权交给了那个源。镜像可以加速，但要确认它同步自官方且没人能往里推包。本课所有安装与审计都只在你自己的实验环境做，不要把带已知漏洞的旧版本部署到任何真实环境做验证。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>供应链指你项目之外装进来的所有代码，包括依赖的依赖</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三类风险：过期组件、近似名抢注、依赖混淆与恶意安装脚本</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>钉死版本用 == 精确版本，更严再加哈希校验（--require-hashes）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>审计工具：pip-audit -r requirements.txt、npm audit、osv-scanner</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>升级只审 diff 新增行；确认包名、来源、版本跨度，镜像源要可信</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%E6%80%BB%E6%95%B0%203%20%E6%9C%AA%E9%92%89%E6%AD%BB%201%0A3%3Ajinja2%3E%3D3.1" data-explain="%E4%B8%89%E8%A1%8C%E9%83%BD%E4%B8%8D%E4%B8%BA%E7%A9%BA%EF%BC%8C%E6%80%BB%E6%95%B0%203%EF%BC%9B%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%B8%89%E8%A1%8C%E5%90%AB%20%3E%3D%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9C%AA%E9%92%89%E6%AD%BB%201%E3%80%82%E7%AC%AC%E4%BA%8C%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%B8%A6%20-n%EF%BC%8C%E4%BA%8E%E6%98%AF%E8%BE%93%E5%87%BA%E3%80%8C3%3Ajinja2%3E%3D3.1%E3%80%8D%EF%BC%8C%E8%A1%8C%E5%8F%B7%E8%AE%A9%E4%BD%A0%E8%83%BD%E7%9B%B4%E6%8E%A5%E8%B7%B3%E5%88%B0%E6%B8%85%E5%8D%95%E7%AC%AC%E4%B8%89%E8%A1%8C%E5%8E%BB%E6%94%B9%E3%80%82%E8%BF%99%E4%B8%AA%E7%BB%84%E5%90%88%E5%BE%88%E5%AE%9E%E7%94%A8%EF%BC%9A%E5%85%88%E6%95%B0%E5%87%BA%E6%9C%AA%E9%92%89%E6%AD%BB%E5%87%A0%E6%9D%A1%EF%BC%88%E5%88%A4%E6%96%AD%E8%BF%99%E4%B8%80%E7%89%88%E8%83%BD%E4%B8%8D%E8%83%BD%E4%BA%A4%E4%BB%98%EF%BC%89%EF%BC%8C%E5%86%8D%E5%88%97%E5%87%BA%E5%85%B7%E4%BD%93%E5%93%AA%E5%87%A0%E8%A1%8C%E8%A6%81%E6%94%B9%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%87%AD%E5%8D%B0%E8%B1%A1%E8%AF%B4%E2%80%9C%E5%BA%94%E8%AF%A5%E9%83%BD%E9%94%81%E4%BA%86%E5%90%A7%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三行依赖里有一行没钉死版本。这段命令打印两行，第二行会带上行号。屏幕输出什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;requests==2.31.0&quot; &quot;flask==3.0.3&quot; &quot;jinja2&gt;=3.1&quot; &gt; requirements.txt
+echo &quot;总数 $(grep -c . requirements.txt) 未钉死 $(grep -cE '&gt;=' requirements.txt)&quot;
+grep -nE '&gt;=' requirements.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c . 数非空行；grep -cE '&gt;=' 只数含大于等于号的行；grep -n 会输出行号加冒号再加内容。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%8F%AF%E5%A4%8D%E7%8E%B0%20%2B%20%E5%86%85%E5%AE%B9%E5%8F%AF%E4%BF%A1%20%2B%20%E5%8F%98%E5%8A%A8%E5%8F%AF%E8%A7%81%EF%BC%8C%E8%BF%99%E4%B8%89%E6%9D%A1%E6%98%AF%E4%BE%9B%E5%BA%94%E9%93%BE%E9%98%B2%E7%BA%BF%E7%9A%84%E9%AA%A8%E6%9E%B6%E3%80%82%E9%92%89%E6%AD%BB%E7%89%88%E6%9C%AC%E8%A7%A3%E5%86%B3%E5%8F%AF%E5%A4%8D%E7%8E%B0%EF%BC%8C%E5%93%88%E5%B8%8C%E4%B8%8E%E5%8F%AF%E4%BF%A1%E6%BA%90%E8%A7%A3%E5%86%B3%E5%86%85%E5%AE%B9%E5%8F%AF%E4%BF%A1%EF%BC%8C%E5%8F%AA%E5%AE%A1%E6%96%B0%E5%A2%9E%E8%A1%8C%E8%A7%A3%E5%86%B3%E5%8F%98%E5%8A%A8%E5%8F%AF%E8%A7%81%E3%80%82%E4%BB%BB%E4%BD%95%E4%B8%80%E6%9D%A1%E6%9D%BE%E4%BA%86%EF%BC%8C%E5%87%BA%E9%97%AE%E9%A2%98%E6%97%B6%E4%BD%A0%E9%83%BD%E8%AF%B4%E4%B8%8D%E6%B8%85%E2%80%9C%E5%88%B0%E5%BA%95%E8%A3%85%E4%BA%86%E4%BB%80%E4%B9%88%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种做法能真正降低依赖供应链风险？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E7%B2%BE%E7%A1%AE%E7%89%88%E6%9C%AC%E4%BF%9D%E8%AF%81%E8%A3%85%E5%88%B0%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%8F%AF%E5%A4%8D%E7%8E%B0%EF%BC%8C%E5%93%88%E5%B8%8C%E4%BF%9D%E8%AF%81%E5%86%85%E5%AE%B9%E6%B2%A1%E8%A2%AB%E6%9B%BF%E6%8D%A2%EF%BC%8C%E5%8F%AA%E5%AE%A1%E6%96%B0%E5%A2%9E%E8%A1%8C%E6%8A%8A%E6%B3%A8%E6%84%8F%E5%8A%9B%E9%9B%86%E4%B8%AD%E5%9C%A8%E7%9C%9F%E6%AD%A3%E5%8F%98%E5%8C%96%E7%9A%84%E9%83%A8%E5%88%86%E3%80%82%E4%B8%89%E4%BB%B6%E4%BA%8B%E9%85%8D%E5%A5%97%EF%BC%8C%E7%BC%BA%E4%B8%80%E4%BB%B6%E9%83%BD%E4%BC%9A%E7%95%99%E4%B8%8B%E2%80%9C%E8%A3%85%E5%88%B0%E4%BA%86%E5%88%AB%E7%9A%84%E4%B8%9C%E8%A5%BF%E2%80%9D%E7%9A%84%E7%A9%BA%E9%97%B4%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">依赖写 == 精确版本，加锁文件与哈希校验，升级时只审 diff 里新增的那几行</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%80%E6%96%B0%E7%89%88%E4%B9%9F%E4%BC%9A%E5%BC%95%E5%85%A5%E6%96%B0%E6%BC%8F%E6%B4%9E%E5%92%8C%E6%96%B0%E8%A1%8C%E4%B8%BA%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A4%A7%E7%89%88%E6%9C%AC%E8%B7%B3%E8%B7%83%E7%BB%8F%E5%B8%B8%E7%A0%B4%E5%9D%8F%E5%85%BC%E5%AE%B9%E6%80%A7%E3%80%82%E6%9B%B4%E8%A6%81%E7%B4%A7%E7%9A%84%E6%98%AF%EF%BC%9A%E8%87%AA%E5%8A%A8%E8%B7%9F%E7%9D%80%E6%9C%80%E6%96%B0%EF%BC%8C%E4%BD%A0%E5%B0%B1%E5%A4%B1%E5%8E%BB%E4%BA%86%E2%80%9C%E8%BF%99%E5%A5%97%E7%BB%84%E5%90%88%E9%AA%8C%E8%AF%81%E8%BF%87%E2%80%9D%E7%9A%84%E5%8F%AF%E5%A4%8D%E7%8E%B0%E6%80%A7%E3%80%82">
+        <span class="k">B</span>
+        <span>每次安装都用最新版本，最新的一定修好了所有漏洞</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%AC%E5%85%B1%E6%BA%90%E9%87%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E9%83%BD%E8%83%BD%E4%B8%8A%E4%BC%A0%E5%8C%85%EF%BC%8C%E5%90%8C%E5%90%8D%E4%B8%8D%E5%90%8C%E6%BA%90%E3%80%81%E8%BF%91%E4%BC%BC%E5%90%8D%E6%8A%A2%E6%B3%A8%E9%83%BD%E6%98%AF%E5%B8%B8%E8%A7%81%E6%89%8B%E6%B3%95%E3%80%82%E5%90%8D%E5%AD%97%E5%AF%B9%E4%B8%8D%E4%BB%A3%E8%A1%A8%E6%9D%A5%E6%BA%90%E5%AF%B9%E3%80%81%E5%86%85%E5%AE%B9%E5%AF%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>只要包名没错就直接装，反正公共源里的包都是审核过的</span>
+      </button><button class="opt" data-ok="0" data-why="%E2%80%9C%E5%A4%A7%E5%A4%9A%E6%95%B0%E8%A7%A6%E5%8F%91%E4%B8%8D%E4%BA%86%E2%80%9D%E8%BF%99%E4%B8%AA%E5%88%A4%E6%96%AD%E9%9C%80%E8%A6%81%E4%B8%80%E6%9D%A1%E6%9D%A1%E7%9C%8B%E8%BF%87%E6%89%8D%E6%88%90%E7%AB%8B%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%BF%BD%E7%95%A5%E7%AD%89%E4%BA%8E%E6%94%BE%E5%BC%83%E5%88%A4%E6%96%AD%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E6%8C%89%E5%8F%AF%E8%A7%A6%E5%8F%91%E6%80%A7%E4%B8%8E%E5%BD%B1%E5%93%8D%E6%8E%92%E4%BC%98%E5%85%88%E7%BA%A7%EF%BC%8C%E6%8A%8A%E7%9C%9F%E8%83%BD%E8%A2%AB%E6%89%93%E5%88%B0%E7%9A%84%E5%85%88%E4%BF%AE%E6%8E%89%E3%80%82">
+        <span class="k">D</span>
+        <span>把审计工具的告警全部忽略，反正大多数漏洞触发不了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-r%22%2C%22-r%20%22%2C%22--requirement%22%5D" data-explain="-r%20%E6%98%AF%20--requirement%20%E7%9A%84%E7%9F%AD%E5%86%99%E6%B3%95%EF%BC%8C%E5%92%8C%20pip%20install%20-r%20%E5%AE%8C%E5%85%A8%E4%B8%80%E8%87%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%B9%E6%98%93%E8%AE%B0%E3%80%82%E5%B8%A6%20-r%20%E6%89%8D%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%9A%E5%AE%83%E8%AE%A9%E5%B7%A5%E5%85%B7%E6%8C%89%E6%B8%85%E5%8D%95%E9%87%8C%E9%92%89%E6%AD%BB%E7%9A%84%E7%89%88%E6%9C%AC%E5%8E%BB%E6%AF%94%E5%AF%B9%E6%BC%8F%E6%B4%9E%E5%BA%93%EF%BC%8C%E5%BE%97%E5%87%BA%E7%9A%84%E7%BB%93%E8%AE%BA%E5%92%8C%E4%BD%A0%E5%AE%9E%E9%99%85%E9%83%A8%E7%BD%B2%E7%9A%84%E7%89%88%E6%9C%AC%E5%AF%B9%E5%BE%97%E4%B8%8A%EF%BC%9B%E4%B8%8D%E5%B8%A6%20-r%20%E6%97%B6%E5%AE%83%E6%89%AB%E7%9A%84%E6%98%AF%E5%BD%93%E5%89%8D%E7%8E%AF%E5%A2%83%E9%87%8C%E8%A3%85%E4%BA%86%E4%BB%80%E4%B9%88%EF%BC%8C%E7%8E%AF%E5%A2%83%E9%87%8C%E5%A4%9A%E8%A3%85%E7%9A%84%E6%B5%8B%E8%AF%95%E5%8C%85%E3%80%81%E5%B0%91%E8%A3%85%E7%9A%84%E4%BE%9D%E8%B5%96%E9%83%BD%E4%BC%9A%E6%B1%A1%E6%9F%93%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这个参数，让 pip-audit 读取依赖清单文件而不是扫描已安装环境。</div>
+  <pre class="ex-code"><code>pip-audit ____ requirements.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字母的参数，在 pip 生态里一直是「读清单文件」的意思。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E5%8D%87%E7%BA%A7%E5%90%8E%E7%9A%84%E6%B8%85%E5%8D%95%E6%AF%94%E5%8E%9F%E6%9D%A5%E5%A4%9A%E4%B8%80%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%20%3E%20%E5%BC%80%E5%A4%B4%E7%9A%84%E6%96%B0%E5%A2%9E%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%201%E3%80%82%E6%B3%A8%E6%84%8F%E6%96%B0%E5%A2%9E%E7%9A%84%E9%82%A3%E8%A1%8C%E6%98%AF%20reqeusts%EF%BC%8C%E6%8A%8A%20requests%20%E7%9A%84%20e%20%E5%92%8C%20u%20%E6%8D%A2%E4%BA%86%E4%BD%8D%E7%BD%AE%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E8%BF%91%E4%BC%BC%E5%90%8D%E6%8A%A2%E6%B3%A8%E7%9A%84%E5%85%B8%E5%9E%8B%E6%A0%B7%E5%AD%90%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E6%89%93%E5%AD%97%E9%94%99%E8%AF%AF%EF%BC%8C%E5%AE%9E%E9%99%85%E6%98%AF%E5%88%AB%E4%BA%BA%E4%B8%8A%E4%BC%A0%E7%9A%84%E5%8C%85%E3%80%82%E5%A6%82%E6%9E%9C%E5%8F%AA%E8%B7%91%E2%80%9C%E5%8D%87%E7%BA%A7%E6%88%90%E5%8A%9F%E2%80%9D%E5%B0%B1%E6%94%B6%E5%B7%A5%EF%BC%8C%E8%BF%99%E8%A1%8C%E4%BC%9A%E8%A2%AB%E5%BD%93%E4%BD%9C%E6%AD%A3%E5%B8%B8%E4%BE%9D%E8%B5%96%E8%A3%85%E8%BF%9B%E5%8E%BB%E3%80%82%E6%89%80%E4%BB%A5%E5%AE%A1%E4%BE%9D%E8%B5%96%E5%8F%AA%E7%9C%8B%E6%96%B0%E5%A2%9E%E8%A1%8C%EF%BC%8C%E8%80%8C%E4%B8%94%E8%A6%81%E9%80%90%E5%AD%97%E7%9C%8B%E5%8C%85%E5%90%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段比较升级前后的依赖清单，只数新增的行。屏幕打印什么？</div>
+  <pre class="ex-code"><code>diff &lt;(printf '%s\n' &quot;requests==2.31.0&quot; &quot;flask==3.0.3&quot;) &lt;(printf '%s\n' &quot;requests==2.31.0&quot; &quot;flask==3.0.3&quot; &quot;reqeusts==2.31.0&quot;) | grep -c '^&gt;'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>diff 里 &gt; 开头的行表示只在右边（新清单）出现；&lt; 是只在左边；grep -c 数行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%E5%8F%A0%E5%8A%A0%EF%BC%9A%E4%B8%8D%E5%B8%A6%E7%89%88%E6%9C%AC%E5%8F%B7%EF%BC%8C%E5%90%8C%E4%B8%80%E4%BB%BD%E8%84%9A%E6%9C%AC%E4%BB%8A%E5%A4%A9%E5%92%8C%E6%98%8E%E5%A4%A9%E8%A3%85%E5%88%B0%E7%9A%84%E4%B8%9C%E8%A5%BF%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%9B%E8%A3%85%E5%AE%8C%E4%B8%8D%E5%AE%A1%E8%AE%A1%EF%BC%8C%E5%B7%B2%E7%9F%A5%E6%BC%8F%E6%B4%9E%E4%B8%8D%E4%BC%9A%E8%A2%AB%E5%8F%91%E7%8E%B0%E3%80%82%E6%94%B9%E6%B3%95%E6%8A%8A%E7%89%88%E6%9C%AC%E5%86%99%E8%BF%9B%E6%B8%85%E5%8D%95%E6%96%87%E4%BB%B6%EF%BC%8C%E5%AE%89%E8%A3%85%E6%97%B6%E8%AF%BB%E6%B8%85%E5%8D%95%EF%BC%8C%E8%A3%85%E5%AE%8C%E7%AB%8B%E5%88%BB%E7%94%A8%20pip-audit%20%E5%AF%B9%E7%9D%80%E6%B8%85%E5%8D%95%E6%9F%A5%E4%B8%80%E9%81%8D%EF%BC%8C%E6%9C%89%E9%AB%98%E5%8D%B1%E5%B0%B1%E5%85%88%E4%BF%AE%E5%86%8D%E5%90%AF%E5%8A%A8%E5%BA%94%E7%94%A8%E3%80%82%E6%B8%85%E5%8D%95%E6%96%87%E4%BB%B6%E8%BF%98%E6%9C%89%E4%B8%AA%E9%A2%9D%E5%A4%96%E5%A5%BD%E5%A4%84%EF%BC%9A%E5%AE%83%E8%BF%9B%E4%BA%86%20git%EF%BC%8C%E8%B0%81%E5%9C%A8%E4%BB%80%E4%B9%88%E6%97%B6%E5%80%99%E5%BC%95%E5%85%A5%E4%BA%86%E5%93%AA%E4%B8%AA%E7%89%88%E6%9C%AC%E4%B8%80%E7%9B%AE%E4%BA%86%E7%84%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份安装脚本直接按包名装最新版，装完也不审计。改成可复现且能查漏洞的写法。</div>
+  <pre class="ex-code"><code>pip install flask requests
+python app.py</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' &quot;flask==3.0.3&quot; &quot;requests==2.31.0&quot; &gt; requirements.txt
+python3 -m pip install -r requirements.txt
+python3 -m pip install pip-audit
+pip-audit -r requirements.txt
+python3 app.py</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8E%92%E4%BC%98%E5%85%88%E7%BA%A7%E7%9A%84%E4%BE%9D%E6%8D%AE%E5%A7%8B%E7%BB%88%E6%98%AF%E2%80%9C%E5%8F%AF%E8%A7%A6%E5%8F%91%E6%80%A7%20%C3%97%20%E5%BD%B1%E5%93%8D%E2%80%9D%EF%BC%8C%E5%92%8C%E6%9C%AC%E8%AF%BE%E5%89%8D%E9%9D%A2%E6%8C%89%E9%A3%8E%E9%99%A9%E5%88%86%E6%8E%92%E5%BA%8F%E6%98%AF%E5%90%8C%E4%B8%80%E5%A5%97%E6%80%9D%E8%B7%AF%E3%80%82%E5%86%99%E6%B8%85%E6%AF%8F%E6%9D%A1%E5%91%8A%E8%AD%A6%E7%9A%84%E5%A4%84%E7%90%86%E7%BB%93%E8%AE%BA%EF%BC%88%E5%8D%87%E7%BA%A7%E3%80%81%E6%9B%BF%E4%BB%A3%E3%80%81%E6%8E%A5%E5%8F%97%E9%A3%8E%E9%99%A9%EF%BC%89%E6%AF%94%E4%BF%AE%E4%BA%86%E5%87%A0%E6%9D%A1%E6%9B%B4%E9%87%8D%E8%A6%81%EF%BC%8C%E5%9B%A0%E4%B8%BA%E4%B8%8B%E4%B8%80%E4%B8%AA%E7%BB%B4%E6%8A%A4%E7%9A%84%E4%BA%BA%E9%9C%80%E8%A6%81%E7%9F%A5%E9%81%93%E4%BD%A0%E4%B8%BA%E4%BB%80%E4%B9%88%E6%94%BE%E8%BF%87%E4%BA%86%E6%9F%90%E4%B8%80%E6%9D%A1%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">审计工具报出二十多条依赖告警，时间只够处理几条。该怎么排优先级？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E6%89%93%E5%88%B0%E5%86%B3%E5%AE%9A%E4%BA%86%E9%A3%8E%E9%99%A9%E5%A4%A7%E5%B0%8F%E3%80%82%E4%B8%80%E4%B8%AA%E5%8F%AA%E5%9C%A8%E6%9E%84%E5%BB%BA%E6%9C%9F%E7%94%A8%E7%9A%84%E5%8C%85%E5%8D%B3%E4%BD%BF%E6%9C%89%E6%BC%8F%E6%B4%9E%EF%BC%8C%E6%94%BB%E5%87%BB%E9%9D%A2%E4%B9%9F%E5%B0%8F%E5%BE%97%E5%A4%9A%EF%BC%9B%E8%80%8C%E8%A7%A3%E6%9E%90%E4%B8%8A%E4%BC%A0%E6%96%87%E4%BB%B6%E7%9A%84%E5%BA%93%E6%98%AF%E5%A4%96%E9%83%A8%E8%BE%93%E5%85%A5%E7%9B%B4%E6%8E%A5%E8%BF%9B%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E5%90%8C%E6%A0%B7%E7%AD%89%E7%BA%A7%E7%9A%84%E6%BC%8F%E6%B4%9E%E8%A6%81%E4%BC%98%E5%85%88%E5%A4%84%E7%90%86%E3%80%82">
+        <span class="k">A</span>
+        <span>先看能被外部输入触发的（例如解析用户上传文件的库），再看只在本地工具链里用的；先修高危且官方有补丁版本的</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%BC%8F%E6%B4%9E%E7%BC%96%E5%8F%B7%E6%98%AF%E7%99%BB%E8%AE%B0%E9%A1%BA%E5%BA%8F%EF%BC%8C%E8%B7%9F%E4%B8%A5%E9%87%8D%E7%A8%8B%E5%BA%A6%E5%92%8C%E4%BD%BF%E7%94%A8%E4%BD%8D%E7%BD%AE%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%E3%80%82%E6%8C%89%E7%BC%96%E5%8F%B7%E6%8E%92%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%8E%92%E5%BA%8F%E5%B7%A5%E4%BD%9C%E4%BA%A4%E7%BB%99%E4%BA%86%E9%9A%8F%E6%9C%BA%E6%95%B0%E3%80%82">
+        <span class="k">B</span>
+        <span>按告警编号从小到大处理，编号小的更严重</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%80%E6%AC%A1%E6%80%A7%E5%85%A8%E5%8D%87%E4%BC%9A%E5%BC%95%E5%85%A5%E5%A4%A7%E9%87%8F%E6%96%B0%E8%A1%8C%E4%B8%BA%EF%BC%8C%E4%B8%80%E6%97%A6%E5%87%BA%E9%97%AE%E9%A2%98%E4%BD%A0%E6%A0%B9%E6%9C%AC%E5%88%86%E4%B8%8D%E6%B8%85%E6%98%AF%E5%93%AA%E4%B8%AA%E5%8C%85%E5%AF%BC%E8%87%B4%E7%9A%84%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%B3%95%E5%A4%8D%E6%B5%8B%E3%80%82%E5%B0%91%E9%87%8F%E3%80%81%E5%8F%AF%E5%9B%9E%E9%80%80%E7%9A%84%E5%8D%87%E7%BA%A7%E6%89%8D%E8%83%BD%E9%AA%8C%E8%AF%81%E3%80%82">
+        <span class="k">C</span>
+        <span>一次性把所有依赖升到最新，省得一条条看</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%BE%88%E5%A4%9A%E6%BC%8F%E6%B4%9E%E7%9A%84%E2%80%9C%E8%A7%A6%E5%8F%91%E4%B8%8D%E4%BA%86%E2%80%9D%E6%98%AF%E6%B2%A1%E9%AA%8C%E8%AF%81%E8%BF%87%E7%9A%84%E7%8C%9C%E6%B5%8B%E3%80%82%E8%87%B3%E5%B0%91%E8%A6%81%E6%8A%8A%E5%88%A4%E6%96%AD%E4%BE%9D%E6%8D%AE%E5%86%99%E4%B8%8B%E6%9D%A5%EF%BC%9A%E8%BF%99%E4%B8%AA%E5%8C%85%E7%94%A8%E5%9C%A8%E5%93%AA%E3%80%81%E5%A4%96%E9%83%A8%E8%83%BD%E4%B8%8D%E8%83%BD%E8%BF%9B%E3%80%81%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A1%A5%E4%B8%81%EF%BC%8C%E7%84%B6%E5%90%8E%E6%89%8D%E5%86%B3%E5%AE%9A%E6%98%AF%E5%90%A6%E6%8E%A5%E5%8F%97%E9%A3%8E%E9%99%A9%E3%80%82">
+        <span class="k">D</span>
+        <span>既然触发不了就先全部忽略，等被打到再说</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>代码审计清单：从污点源走到危险汇</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code>mkdir -p audit &amp;&amp; cd audit || exit 1
+cat &gt; report.py &lt;&lt;'PY'
+import os
+def render(name):
+    return &quot;&lt;h1&gt;&quot; + name + &quot;&lt;/h1&gt;&quot;
+def run(cmd):
+    return os.system(&quot;ping -c 1 &quot; + cmd)
+PY
+echo &quot;== 危险汇定位（文件:行号:内容）==&quot;
+grep -nE 'os\.system|subprocess|eval\(|execute\(|open\(|&lt;h1&gt;' report.py</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 危险汇定位（文件:行号:内容）==
+3:    return &quot;&lt;h1&gt;&quot; + name + &quot;&lt;/h1&gt;&quot;
+5:    return os.system(&quot;ping -c 1 &quot; + cmd)</code></div>
+  </div></div>
+  
+  <p class="prose">代码审计（code audit）是逐段读代码，找出“外部能影响到、又不该被影响”的行为。它和跑扫描器的区别在于方向：扫描器从规则出发找代码，审计从数据出发找路径。</p>
+    <p class="prose">审计的核心方法是污点分析（taint analysis），三步走。第一步找污点源（source），也就是外部可控的输入：HTTP 参数、请求头、上传文件、消息队列内容、第三方接口返回。第二步看数据怎么传播，被拼接、格式化、切片、拼成 SQL 或命令行都算传播，这一步决定它会不会变形后仍然危险。第三步看它有没有到达危险汇（sink），也就是真正执行、输出、落盘的位置。</p>
+    <p class="prose">汇的清单要背下来，常见六类：命令执行（os.system、subprocess 里 shell=True、eval、exec）、数据库查询（把输入拼进 execute 的语句里）、文件操作（open 配 os.path.join 拼用户给的名字）、HTML 输出（拼进页面）、反序列化（pickle.loads、yaml.load 不安全的加载器）、以及外部请求（用用户给的地址发请求，会变成服务端请求伪造）。</p>
+    <p class="prose">审计记录要能落地。每一条写五列：编号、位置（文件:行号）、类别、严重度、修复建议。位置必须精确到行，因为“搜索功能有注入”这种描述，开发看完还得自己再找一遍，而找的过程就可能找错。行号是审计报告最有用的一列。</p>
+    <p class="prose">做法上先用 grep -nE 批量定位候选行，再逐条人工判断“这条输入是不是外部可控、这个汇是不是真的拿到了它”。命中不等于漏洞：一个 execute 里写的是常量字符串，它就不构成注入。工具负责别漏，人负责别误报，两步都不能省。</p>
+    <p class="prose">边界说明：审计他人代码需要有明确授权，本课只审自己写的或在实验环境里的示例代码。读到真实项目里别人提交的代码时，发现的漏洞要走内部流程报告，别自己动手验证到能被外部触发的程度。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>审计从数据出发找路径，扫描器从规则出发找代码，方向相反、作用互补</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>污点分析三步：源（外部可控输入）→ 传播（拼接/格式化）→ 汇（执行/输出/落盘）</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>六类常见汇：命令、SQL、文件、HTML 输出、反序列化、外部请求</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>审计记录五列：编号、位置（文件:行号）、类别、严重度、修复建议</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>grep 负责别漏、人负责别误报；命中不等于漏洞，常量入参就不是注入</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3%3A%20%20%20%20return%20%22%3Ch1%3E%22%20%2B%20name%20%2B%20%22%3C%2Fh1%3E%22%0A5%3A%20%20%20%20return%20os.system(%22ping%20-c%201%20%22%20%2B%20cmd)" data-explain="%E6%96%87%E4%BB%B6%E7%AC%AC%201%20%E8%A1%8C%20import%20os%EF%BC%8C%E7%AC%AC%202%20%E8%A1%8C%20def%20render%EF%BC%8C%E7%AC%AC%203%20%E8%A1%8C%20return%20%E6%8B%BC%20HTML%EF%BC%8C%E7%AC%AC%204%20%E8%A1%8C%20def%20run%EF%BC%8C%E7%AC%AC%205%20%E8%A1%8C%20os.system%20%E6%8B%BC%E5%91%BD%E4%BB%A4%E3%80%82%E6%89%80%E4%BB%A5%E5%91%BD%E4%B8%AD%203%20%E5%92%8C%205%E3%80%82%E8%BF%99%E4%B8%A4%E8%A1%8C%E5%B0%B1%E6%98%AF%E4%B8%A4%E4%B8%AA%E6%B1%87%EF%BC%9A%E4%B8%80%E4%B8%AA%E6%98%AF%20HTML%20%E8%BE%93%E5%87%BA%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%98%AF%E5%91%BD%E4%BB%A4%E6%89%A7%E8%A1%8C%EF%BC%9B%E5%AE%83%E4%BB%AC%E7%9A%84%E5%85%A5%E5%8F%82%20name%20%E5%92%8C%20cmd%20%E9%83%BD%E6%9D%A5%E8%87%AA%E5%87%BD%E6%95%B0%E5%8F%82%E6%95%B0%EF%BC%8C%E8%BF%98%E6%B2%A1%E6%9C%89%E6%A0%A1%E9%AA%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%E5%80%99%E9%80%89%E6%BC%8F%E6%B4%9E%E7%82%B9%EF%BC%8C%E8%A6%81%E5%9B%9E%E5%8E%BB%E7%9C%8B%E8%B0%83%E7%94%A8%E6%96%B9%E6%98%AF%E4%B8%8D%E6%98%AF%E6%8A%8A%E5%A4%96%E9%83%A8%E8%BE%93%E5%85%A5%E4%BC%A0%E8%BF%9B%E6%9D%A5%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">对这个小文件跑危险汇定位，屏幕打印的第一行是标题，后面还有两行。这两行分别是什么？</div>
+  <pre class="ex-code"><code>cat &gt; report.py &lt;&lt;'PY'
+import os
+def render(name):
+    return &quot;&lt;h1&gt;&quot; + name + &quot;&lt;/h1&gt;&quot;
+def run(cmd):
+    return os.system(&quot;ping -c 1 &quot; + cmd)
+PY
+grep -nE 'os\.system|&lt;h1&gt;' report.py</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-n 让 grep 输出行号，格式是 行号:内容；第 2 行是 import，第 3 行是第一个函数体，第 5 行是第二个函数体。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E6%9D%A1%E9%93%BE%E7%9A%84%E6%A0%B7%E5%AD%90%EF%BC%9A%E5%A4%96%E9%83%A8%E5%8F%96%E5%80%BC%20%E2%86%92%20%E6%8B%BC%E6%8E%A5%E6%88%96%E6%A0%BC%E5%BC%8F%E5%8C%96%20%E2%86%92%20%E7%9B%B4%E6%8E%A5%E6%89%A7%E8%A1%8C%2F%E8%BE%93%E5%87%BA%E3%80%82%E4%B8%AD%E9%97%B4%E5%8F%AA%E8%A6%81%E6%9C%89%E4%B8%80%E7%8E%AF%E8%A2%AB%E5%88%87%E6%96%AD%EF%BC%88%E6%94%B9%E6%88%90%E5%8F%82%E6%95%B0%E5%8C%96%E3%80%81%E5%8A%A0%E4%BA%86%E7%99%BD%E5%90%8D%E5%8D%95%E6%A0%A1%E9%AA%8C%E3%80%81%E5%81%9A%E4%BA%86%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%EF%BC%89%EF%BC%8C%E8%BF%99%E6%9D%A1%E9%93%BE%E5%B0%B1%E6%96%AD%E4%BA%86%E3%80%82%E5%AE%A1%E8%AE%A1%E6%8A%A5%E5%91%8A%E5%86%99%E7%9A%84%E5%B0%B1%E6%98%AF%E2%80%9C%E9%93%BE%E8%B7%AF%E5%9C%A8%E5%93%AA%E6%96%AD%E3%80%81%E8%AF%A5%E5%9C%A8%E5%93%AA%E6%96%AD%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">在污点分析里，下面哪一组配对是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%8F%82%E6%95%B0%E5%8F%96%E5%80%BC%E6%98%AF%E5%A4%96%E9%83%A8%E5%8F%AF%E6%8E%A7%E7%9A%84%E8%B5%B7%E7%82%B9%EF%BC%8C%E6%8B%BC%E8%BF%9B%20execute%20%E7%9A%84%E8%AF%AD%E5%8F%A5%E6%98%AF%E7%9C%9F%E6%AD%A3%E6%89%A7%E8%A1%8C%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82%E6%BA%90%E5%92%8C%E6%B1%87%E9%85%8D%E6%88%90%E4%B8%80%E5%AF%B9%EF%BC%8C%E4%B8%AD%E9%97%B4%E7%94%A8%E5%8A%A0%E5%8F%B7%E6%8B%BC%E6%8E%A5%E5%B0%B1%E6%98%AF%E4%BC%A0%E6%92%AD%EF%BC%8C%E4%B8%89%E8%A6%81%E7%B4%A0%E9%BD%90%E5%85%A8%EF%BC%8C%E6%9E%84%E6%88%90%E4%B8%80%E6%9D%A1%E5%8F%AF%E7%96%91%E6%95%B0%E6%8D%AE%E6%B5%81%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">源：request.args.get(&quot;id&quot;)；汇：conn.execute(&quot;SELECT ... WHERE id = &quot; + vid)</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%96%B9%E5%90%91%E5%8F%8D%E4%BA%86%E3%80%82execute%20%E6%98%AF%E6%89%A7%E8%A1%8C%E5%8A%A8%E4%BD%9C%EF%BC%8C%E5%B1%9E%E4%BA%8E%E6%B1%87%EF%BC%9B%E5%8F%96%E5%8F%82%E6%95%B0%E6%89%8D%E6%98%AF%E6%95%B0%E6%8D%AE%E7%9A%84%E5%85%A5%E5%8F%A3%E3%80%82%E5%86%99%E5%8F%8D%E4%BA%86%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E6%9F%A5%E8%AF%A2%E9%83%BD%E5%BD%93%E8%B5%B7%E7%82%B9%EF%BC%8C%E5%AE%A1%E8%AE%A1%E5%B0%B1%E6%B2%A1%E4%BA%86%E7%84%A6%E7%82%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>源：conn.execute；汇：request.args.get</span>
+      </button><button class="opt" data-ok="0" data-why="escape%20%E5%B7%B2%E7%BB%8F%E5%81%9A%E4%BA%86%E7%BC%96%E7%A0%81%EF%BC%8C%E5%AE%83%E6%98%AF%E2%80%9C%E4%BF%AE%E5%A4%8D%E5%8A%A8%E4%BD%9C%E2%80%9D%E8%80%8C%E4%B8%8D%E6%98%AF%E6%B1%A1%E6%9F%93%E6%BA%90%EF%BC%9B%E6%8A%8A%E8%A2%AB%E5%A4%84%E7%90%86%E8%BF%87%E7%9A%84%E6%95%B0%E6%8D%AE%E5%BD%93%E6%BA%90%EF%BC%8C%E4%BC%9A%E8%AE%A9%E4%BD%A0%E6%8A%8A%E5%AE%89%E5%85%A8%E7%9A%84%E4%BB%A3%E7%A0%81%E4%B9%9F%E6%A0%87%E6%88%90%E5%8F%AF%E7%96%91%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">源：html.escape(name)；汇：return 语句</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%85%8D%E7%BD%AE%E5%B8%B8%E9%87%8F%E4%B8%8D%E5%8F%AF%E8%A2%AB%E5%A4%96%E9%83%A8%E7%9B%B4%E6%8E%A5%E6%8E%A7%E5%88%B6%EF%BC%8C%E4%B8%8D%E6%9E%84%E6%88%90%E6%B1%A1%E7%82%B9%EF%BC%9B%E6%97%A5%E5%BF%97%E5%86%99%E5%85%A5%E8%99%BD%E7%84%B6%E4%B9%9F%E6%98%AF%E8%BE%93%E5%87%BA%E7%82%B9%EF%BC%8C%E4%BD%86%E8%A6%81%E5%85%88%E6%9C%89%E5%8F%AF%E6%B1%A1%E6%9F%93%E7%9A%84%E6%BA%90%E6%89%8D%E6%88%90%E9%93%BE%E3%80%82">
+        <span class="k">D</span>
+        <span>源：配置文件里的常量；汇：日志写入</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22-n%22%2C%22-n%20%22%5D" data-explain="-n%20%E8%AE%A9%20grep%20%E5%9C%A8%E6%AF%8F%E8%A1%8C%E5%89%8D%E9%9D%A2%E5%8A%A0%E4%B8%8A%E8%A1%8C%E5%8F%B7%EF%BC%8C%E8%BE%93%E5%87%BA%E6%88%90%E3%80%8C22%3A%20%20%20%20out%20%3D%20subprocess.check_output(...)%E3%80%8D%E8%BF%99%E7%A7%8D%E5%BD%A2%E5%BC%8F%E3%80%82%E5%AE%A1%E8%AE%A1%E6%8A%A5%E5%91%8A%E8%A6%81%E6%B1%82%E4%BD%8D%E7%BD%AE%E5%8F%AF%E7%82%B9%E5%BC%80%EF%BC%8C%E8%A1%8C%E5%8F%B7%E6%98%AF%E5%94%AF%E4%B8%80%E4%B8%8D%E4%BC%9A%E4%BA%A7%E7%94%9F%E6%AD%A7%E4%B9%89%E7%9A%84%E5%AE%9A%E4%BD%8D%E6%96%B9%E5%BC%8F%EF%BC%9A%E5%90%8C%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E9%87%8C%E5%8F%AF%E8%83%BD%E6%9C%89%E4%BA%94%E4%B8%AA%20shell%3DTrue%EF%BC%8C%E6%B2%A1%E6%9C%89%E8%A1%8C%E5%8F%B7%E5%B0%B1%E8%AF%B4%E4%B8%8D%E6%B8%85%E4%BF%AE%E5%93%AA%E4%B8%AA%E3%80%82%E9%85%8D%E5%90%88%20-E%20%E8%BF%98%E8%83%BD%E4%B8%80%E6%AC%A1%E6%90%9C%E5%A4%9A%E4%B8%AA%E6%A8%A1%E5%BC%8F%EF%BC%8C%E7%94%A8%E7%AB%96%E7%BA%BF%E5%88%86%E9%9A%94%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 grep 的参数，让输出带上行号，这样审计记录才能写出文件:行号。</div>
+  <pre class="ex-code"><code>grep ____ 'shell=True' voucher.py</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>一个字母的参数，意思是 number，输出行号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="V01%20%E5%92%8C%20V03%20%E7%9A%84%E7%AD%89%E7%BA%A7%E6%98%AF%E2%80%9C%E9%AB%98%E2%80%9D%EF%BC%8CV02%20%E6%98%AF%E2%80%9C%E4%B8%AD%E2%80%9D%E8%A2%AB%E6%BB%A4%E6%8E%89%EF%BC%8C%E6%89%80%E4%BB%A5%E9%80%81%E8%BF%9B%20grep%20-c%20.%20%E7%9A%84%E6%98%AF%E4%B8%A4%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%202%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%E5%88%97%E6%AF%94%E8%BE%83%E8%80%8C%E4%B8%8D%E6%98%AF%20grep%20%E6%90%9C%E2%80%9C%E9%AB%98%E2%80%9D%E8%BF%99%E4%B8%AA%E5%AD%97%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E6%8F%8F%E8%BF%B0%E6%96%87%E5%AD%97%E9%87%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E8%BF%99%E4%B8%AA%E5%AD%97%EF%BC%88%E6%AF%94%E5%A6%82%E2%80%9C%E5%87%8F%E5%B0%91%E9%AB%98%E9%A3%8E%E9%99%A9%E6%8E%A5%E5%8F%A3%E2%80%9D%EF%BC%89%EF%BC%8C%E6%95%B4%E8%A1%8C%E6%90%9C%E5%B0%B1%E4%BC%9A%E6%8A%8A%E8%BF%99%E7%A7%8D%E8%A1%8C%E4%B9%9F%E6%95%B0%E8%BF%9B%E6%9D%A5%EF%BC%8C%E6%95%B0%E5%AD%97%E8%99%9A%E9%AB%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三行审计记录里两条严重度是高。这段只数高风险条数，屏幕打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;V01|命令注入|高&quot; &quot;V02|缺日志|中&quot; &quot;V03|SQL 注拼|高&quot; &gt; a.tsv
+awk -F'|' '$2==&quot;高&quot;' a.tsv | grep -c .</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>先按竖线切列，只留下第三列（等级列）等于“高”的行，再数这些非空行的条数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%AE%B0%E5%BD%95%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E6%B2%A1%E6%B3%95%E6%89%A7%E8%A1%8C%EF%BC%9A%E4%B8%8D%E7%9F%A5%E9%81%93%E5%9C%A8%E5%93%AA%E4%B8%AA%E6%96%87%E4%BB%B6%E3%80%81%E5%93%AA%E4%B8%80%E8%A1%8C%E3%80%81%E4%BB%80%E4%B9%88%E7%B1%BB%E5%88%AB%E3%80%81%E5%A4%9A%E4%B8%A5%E9%87%8D%E3%80%81%E6%80%8E%E4%B9%88%E6%94%B9%EF%BC%8C%E5%BC%80%E5%8F%91%E6%8B%BF%E5%88%B0%E5%8F%AA%E8%83%BD%E9%87%8D%E6%96%B0%E6%89%BE%E4%B8%80%E9%81%8D%EF%BC%8C%E8%80%8C%E8%BF%99%E4%B8%AA%E8%BF%87%E7%A8%8B%E4%B8%AD%E5%BE%88%E5%AE%B9%E6%98%93%E6%94%B9%E9%94%99%E4%BD%8D%E7%BD%AE%E6%88%96%E6%BC%8F%E6%94%B9%E3%80%82%E4%BA%94%E5%88%97%E5%86%99%E6%B3%95%E6%8A%8A%E6%AF%8F%E6%9D%A1%E7%BB%93%E8%AE%BA%E5%8F%98%E6%88%90%E5%8F%AF%E6%A0%B8%E5%AF%B9%E7%9A%84%E5%B7%A5%E4%BD%9C%E9%A1%B9%EF%BC%8C%E6%9C%80%E5%90%8E%E5%86%8D%E7%94%A8%20awk%20%E6%95%B0%E5%87%BA%E9%AB%98%E9%A3%8E%E9%99%A9%E6%9D%A1%E6%95%B0%EF%BC%8C%E7%BB%99%E7%BB%93%E8%AE%BA%E4%B8%80%E4%B8%AA%E6%95%B0%E5%AD%97%E3%80%82%E6%B3%A8%E6%84%8F%E4%B8%A5%E9%87%8D%E5%BA%A6%E7%94%A8%E7%9A%84%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%E5%87%A0%E4%B8%AA%E8%AF%8D%EF%BC%8C%E8%BF%99%E6%A0%B7%E7%BB%9F%E8%AE%A1%E6%89%8D%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E2%80%9C%E9%AB%98%E2%80%9D%E2%80%9C%E9%AB%98%E5%8D%B1%E2%80%9D%E2%80%9C%E4%B8%A5%E9%87%8D%E2%80%9D%E6%B7%B7%E7%94%A8%E8%80%8C%E7%AE%97%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份审计记录只写了结论，开发照着改不了。改成能落地的五列。</div>
+  <pre class="ex-code"><code>echo &quot;搜索功能有 SQL 注入&quot; &gt; audit.txt
+echo &quot;上传功能有路径穿越&quot; &gt;&gt; audit.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' \
+  &quot;V01|voucher.py:27|路径穿越|高|白名单文件名 + realpath 前缀校验&quot; \
+  &quot;V02|voucher.py:6|硬编码密钥|中|从环境变量读取, 不写进仓库&quot; \
+  &quot;V03|voucher.py:30|调试模式对公网开放|中|debug=False, 只监听 127.0.0.1&quot; &gt; audit.tsv
+
+echo &quot;共 $(grep -c . audit.tsv) 条, 高风险 $(awk -F'|' '$4==&quot;高&quot;' audit.tsv | grep -c .) 条&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%8C%83%E5%9B%B4%E8%A6%81%E6%8C%89%E2%80%9C%E6%94%BB%E5%87%BB%E9%9D%A2%E2%80%9D%E5%88%92%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E2%80%9C%E8%B0%81%E8%B4%9F%E8%B4%A3%E7%9A%84%E4%BB%A3%E7%A0%81%E2%80%9D%E5%88%92%E3%80%82%E4%B8%9A%E5%8A%A1%E4%BB%A3%E7%A0%81%E3%80%81%E4%BE%9D%E8%B5%96%E3%80%81%E9%85%8D%E7%BD%AE%E3%80%81%E9%83%A8%E7%BD%B2%E8%84%9A%E6%9C%AC%E5%9B%9B%E5%9D%97%E9%83%BD%E5%9C%A8%E6%94%BB%E5%87%BB%E9%9D%A2%E4%B8%8A%EF%BC%8C%E6%94%B9%E5%8A%A8%E6%88%90%E6%9C%AC%E5%8D%B4%E5%B7%AE%E5%BE%88%E5%A4%9A%EF%BC%9A%E6%94%B9%E4%B8%80%E4%B8%AA%20debug%3DTrue%20%E5%BE%80%E5%BE%80%E6%AF%94%E6%94%B9%E5%8D%81%E5%A4%84%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%E6%9B%B4%E5%BF%AB%E8%A7%81%E6%95%88%EF%BC%8C%E6%89%80%E4%BB%A5%E6%9B%B4%E4%B8%8D%E8%AF%A5%E6%94%BE%E8%BF%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">审计一个 Web 项目时，范围应该包含什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%BC%8F%E6%B4%9E%E4%B8%8D%E5%8F%AA%E5%9C%A8%E4%B8%9A%E5%8A%A1%E4%BB%A3%E7%A0%81%E9%87%8C%EF%BC%9A%E4%BE%9D%E8%B5%96%E9%87%8C%E6%9C%89%E5%B7%B2%E7%9F%A5%E6%BC%8F%E6%B4%9E%E3%80%81%E9%85%8D%E7%BD%AE%E9%87%8C%E6%9C%89%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E5%92%8C%E8%B0%83%E8%AF%95%E5%BC%80%E5%85%B3%E3%80%81%E9%83%A8%E7%BD%B2%E8%84%9A%E6%9C%AC%E9%87%8C%E6%9C%89%E5%AF%B9%E5%A4%96%E6%9A%B4%E9%9C%B2%E7%9A%84%E7%AB%AF%E5%8F%A3%E5%92%8C%E6%9D%83%E9%99%90%EF%BC%8C%E8%BF%99%E4%BA%9B%E9%83%BD%E6%98%AF%E7%9C%9F%E5%AE%9E%E5%85%A5%E5%8F%A3%EF%BC%8C%E5%8F%AA%E8%AF%BB%E4%B8%9A%E5%8A%A1%E4%BB%A3%E7%A0%81%E4%BC%9A%E6%BC%8F%E6%8E%89%E4%B8%80%E5%A4%A7%E7%89%87%E3%80%82">
+        <span class="k">A</span>
+        <span>业务代码、依赖清单、配置与启动参数、部署脚本，都要看</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%B0%83%E8%AF%95%E6%A8%A1%E5%BC%8F%E5%BC%80%E7%9D%80%E3%80%81%E6%95%B0%E6%8D%AE%E5%BA%93%E7%9B%91%E5%90%AC%200.0.0.0%E3%80%81%E9%BB%98%E8%AE%A4%E5%8F%A3%E4%BB%A4%E6%B2%A1%E6%94%B9%EF%BC%8C%E8%BF%99%E4%BA%9B%E9%83%BD%E6%98%AF%E7%9C%9F%E5%AE%9E%E5%8F%91%E7%94%9F%E8%BF%87%E7%9A%84%E5%85%A5%E4%BE%B5%E5%85%A5%E5%8F%A3%E3%80%82%E6%8A%8A%E5%AE%83%E4%BB%AC%E6%8E%92%E9%99%A4%E5%9C%A8%E8%8C%83%E5%9B%B4%E5%A4%96%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%9C%80%E5%AE%B9%E6%98%93%E6%94%B9%E7%9A%84%E9%82%A3%E5%87%A0%E6%9D%A1%E6%8B%B1%E6%89%8B%E8%AE%A9%E4%BA%BA%E3%80%82">
+        <span class="k">B</span>
+        <span>只看业务代码，配置和部署是运维的事</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%86%85%E9%83%A8%E5%87%BD%E6%95%B0%E6%98%AF%E5%A4%96%E9%83%A8%E8%BE%93%E5%85%A5%E6%9C%80%E7%BB%88%E5%88%B0%E8%BE%BE%E7%9A%84%E5%9C%B0%E6%96%B9%EF%BC%8C%E6%AF%94%E5%A6%82%E4%B8%AD%E9%97%B4%E9%82%A3%E5%B1%82%E6%8B%BC%20SQL%20%E7%9A%84%20query%20%E5%87%BD%E6%95%B0%E3%80%82%E5%8F%AA%E7%9C%8B%E5%85%A5%E5%8F%A3%E4%BC%9A%E7%9C%8B%E5%88%B0%E4%B8%80%E5%A0%86%E5%8F%82%E6%95%B0%E5%8F%96%E5%80%BC%E7%82%B9%EF%BC%8C%E5%8D%B4%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%AE%83%E4%BB%AC%E6%9C%80%E5%90%8E%E6%92%9E%E5%88%B0%E4%BB%80%E4%B9%88%E3%80%82">
+        <span class="k">C</span>
+        <span>只看有网络访问入口的代码，内部函数不用看</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E4%BC%98%E5%85%88%E7%BA%A7%E5%9C%B0%E9%80%9A%E8%AF%BB%E4%BC%9A%E5%9C%A8%E4%B8%8D%E7%9B%B8%E5%85%B3%E4%BB%A3%E7%A0%81%E4%B8%8A%E8%80%97%E5%B0%BD%E6%97%B6%E9%97%B4%E3%80%82%E6%AD%A3%E7%A1%AE%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%85%88%E6%8C%89%E6%BA%90%E4%B8%8E%E6%B1%87%E5%AE%9A%E4%BD%8D%E7%83%AD%E7%82%B9%EF%BC%8C%E5%86%8D%E5%9B%9E%E5%88%B0%E4%B8%8A%E4%B8%8B%E6%96%87%E7%BB%86%E8%AF%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>先把所有函数都读一遍再决定看什么</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>工具与补丁：改一处、加复测、通过验证才算修完</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code>rm -rf fixlab &amp;&amp; mkdir -p fixlab &amp;&amp; cd fixlab || exit 1
+git init -q .
+printf '%s\n' 'import os' 'def run(host):' '    os.system(&quot;ping -c 1 &quot; + host)' &gt; app.py
+git add app.py
+git -c user.name=lab -c user.email=lab@example.com commit -qm base
+
+# 最小改动: 白名单校验 + 参数列表 + shell=False
+printf '%s\n' \
+  'import re, subprocess' \
+  'def run(host):' \
+  '    if not re.fullmatch(r&quot;[A-Za-z0-9.-]{1,64}&quot;, host):' \
+  '        raise ValueError(&quot;invalid host&quot;)' \
+  '    subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, host], check=True, timeout=5)' &gt; app.py
+
+git diff &gt; fix.patch
+echo &quot;== 补丁统计 ==&quot;
+git diff --stat
+
+echo &quot;== 回滚后重放补丁 ==&quot;
+git checkout -- app.py
+echo &quot;回滚后 os.system 行数: $(grep -c 'os.system' app.py)&quot;
+git apply --check fix.patch &amp;&amp; echo &quot;补丁可以干净应用&quot;
+git apply fix.patch
+echo &quot;打上补丁后:&quot;
+grep -n 're.fullmatch\|subprocess.run' app.py</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 补丁统计 ==
+ app.py | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+== 回滚后重放补丁 ==
+回滚后 os.system 行数: 1
+补丁可以干净应用
+打上补丁后:
+3:    if not re.fullmatch(r&quot;[A-Za-z0-9.-]{1,64}&quot;, host):
+5:    subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, host], check=True, timeout=5)</code></div>
+  </div></div>
+  
+  <p class="prose">审计找到问题之后，真正决定成败的是修复这一步。修复要交的不是“我改好了”这句话，而是三样东西：一个能干净应用的补丁文件、一组能反复跑的复测用例、一份记录了期望与实测的复测结果。</p>
+    <p class="prose">工具能帮的部分先说清楚。Python 项目常用 bandit -r .（按规则扫常见危险写法）和 semgrep（用可写的规则做模式匹配），它们擅长把“这个文件里有 shell=True”这类事实批量列出来。工具不擅长的是判断这条路径是否真的可达、输入的来源是否外部可控。所以工具的价值是降低漏检，不是给出结论。</p>
+    <p class="prose">补丁（patch）就是 diff 格式的改动文件。生成方式是 git diff &gt; fix.patch，应用是 git apply fix.patch，应用前先跑 git apply --check fix.patch 做预检——它只检查能不能对上，不真的改文件。对不上时会报 patch does not apply 并以非零状态退出，这通常说明目标文件已经被别人改过，需要重新生成冲突更小的补丁。</p>
+    <p class="prose">修复的原则是最小改动：只动出问题的那几行，别顺手重构整个模块。原因很实际——重构引入的新问题往往比原漏洞更难发现，而且会让 diff 大到你没法一眼看完。把校验抽成小函数可以，但不要在同一次提交里既改安全又改结构。</p>
+    <p class="prose">补丁必须带复测，而且复测要成对：正向用例证明合法输入仍然能用，反向用例证明攻击写法被拒绝。只测反向会做出一个什么都拒绝的函数，功能其实废了；只测正向更糟，漏洞根本没验证过。复测结果写两列：期望值、实测值，两者相等才记“已修复”。</p>
+    <p class="prose">最后提醒一句判断标准：工具不报警不等于安全，复测全过也不等于没漏洞——它只证明“你列出的那些路径被堵住了”。老实记录实际覆盖范围和没做到的部分，比给一个漂亮的百分数有用。本节的补丁操作都在自己建的临时目录里做；任何对真实系统的验证都必须落在自己的实验环境、CTF 靶场或明确授权的靶场上。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>修复要交三样：能干净应用的补丁、可重复运行的复测、期望与实测的记录</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>bandit -r . 与 semgrep 擅长批量列事实，判断可达性还是靠人</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>git diff &gt; fix.patch 生成补丁，git apply --check 预检，确认后再 apply</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>最小改动：只改出问题的那几行，别在同一次提交里顺手重构</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>复测要成对：正向证明还能用、反向证明被拒绝；工具零告警不等于安全</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2%2B2" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%20import%20os%20%E6%8D%A2%E6%88%90%20import%20subprocess%EF%BC%8C%E7%AC%AC%E4%B8%89%E8%A1%8C%20os.system%20%E6%8D%A2%E6%88%90%20subprocess.run%EF%BC%8C%E4%B8%AD%E9%97%B4%E9%82%A3%E8%A1%8C%20def%20%E6%B2%A1%E5%8F%98%E3%80%82%E6%89%80%E4%BB%A5%E6%96%B0%E5%A2%9E%202%20%E8%A1%8C%E3%80%81%E5%88%A0%E9%99%A4%202%20%E8%A1%8C%EF%BC%8C%E6%8B%BC%E6%88%90%202%2B2%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E7%94%A8%E6%9D%A5%E7%9C%8B%E2%80%9C%E6%94%B9%E5%8A%A8%E6%9C%89%E5%A4%9A%E5%A4%A7%E2%80%9D%EF%BC%9A%E5%8F%AA%E5%8A%A8%E4%B8%A4%E8%A1%8C%E8%AF%B4%E6%98%8E%E4%BF%AE%E5%A4%8D%E6%98%AF%E6%9C%80%E5%B0%8F%E6%94%B9%E5%8A%A8%EF%BC%8C%E5%AE%A1%E9%98%85%E7%9A%84%E4%BA%BA%E5%87%A0%E5%8D%81%E7%A7%92%E8%83%BD%E7%9C%8B%E5%AE%8C%EF%BC%9B%E5%A6%82%E6%9E%9C%E8%BF%99%E9%87%8C%E5%87%BA%E7%8E%B0%2040%2B60%EF%BC%8C%E5%B0%B1%E8%AF%A5%E9%97%AE%E4%B8%80%E5%8F%A5%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BF%AE%E4%B8%80%E4%B8%AA%E6%B3%A8%E5%85%A5%E8%A6%81%E5%8A%A8%E5%87%A0%E5%8D%81%E8%A1%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段把「拼命令」改成「白名单 + 参数列表」，然后统计改动的增删行数。屏幕打印什么？</div>
+  <pre class="ex-code"><code>rm -rf pl &amp;&amp; mkdir pl &amp;&amp; cd pl || exit 1
+git init -q .
+printf '%s\n' 'import os' 'def run(h):' '    os.system(&quot;ping &quot; + h)' &gt; app.py
+git add app.py
+git -c user.name=lab -c user.email=lab@example.com commit -qm base
+printf '%s\n' 'import subprocess' 'def run(h):' '    subprocess.run([&quot;ping&quot;, h], check=True)' &gt; app.py
+git diff --numstat | awk '{print $1&quot;+&quot;$2}'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>numstat 每行三列：新增行数、删除行数、文件名；awk 把前两列用加号连起来。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B7%A5%E5%85%B7%E3%80%81%E4%BA%BA%E5%B7%A5%E3%80%81%E5%A4%8D%E6%B5%8B%E6%98%AF%E4%B8%89%E5%B1%82%E7%9A%84%E9%85%8D%E5%90%88%EF%BC%9A%E5%B7%A5%E5%85%B7%E4%BF%9D%E8%AF%81%E4%B8%8D%E6%BC%8F%E6%8E%89%E5%B7%B2%E7%9F%A5%E6%A8%A1%E5%BC%8F%EF%BC%8C%E4%BA%BA%E5%B7%A5%E5%88%A4%E6%96%AD%E8%B7%AF%E5%BE%84%E5%8F%AF%E8%BE%BE%E6%80%A7%E4%B8%8E%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%EF%BC%8C%E5%A4%8D%E6%B5%8B%E8%AF%81%E6%98%8E%E4%BF%AE%E5%A5%BD%E7%9A%84%E9%82%A3%E5%87%A0%E6%9D%A1%E7%9C%9F%E7%9A%84%E5%A0%B5%E4%BD%8F%E4%BA%86%E3%80%82%E4%BB%BB%E4%BD%95%E4%B8%80%E5%B1%82%E5%8D%95%E7%8B%AC%E6%8B%BF%E5%87%BA%E6%9D%A5%E9%83%BD%E4%B8%8D%E8%83%BD%E5%BD%93%E7%BB%93%E8%AE%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">bandit 和 semgrep 跑完一条告警都没有。下面哪种理解是对的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A7%84%E5%88%99%E5%BA%93%E6%98%AF%E6%8C%89%E5%B7%B2%E7%9F%A5%E6%A8%A1%E5%BC%8F%E5%86%99%E7%9A%84%EF%BC%8C%E9%80%BB%E8%BE%91%E5%B1%82%E9%9D%A2%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%88%E6%AF%94%E5%A6%82%E5%90%88%E6%B3%95%E5%8F%82%E6%95%B0%E8%83%BD%E6%9F%A5%E5%88%B0%E5%88%AB%E4%BA%BA%E7%9A%84%E5%8D%95%E5%AD%90%EF%BC%89%E4%B8%8D%E5%9C%A8%E6%A8%A1%E5%BC%8F%E9%87%8C%E3%80%82%E9%9B%B6%E5%91%8A%E8%AD%A6%E7%9A%84%E5%87%86%E7%A1%AE%E5%90%AB%E4%B9%89%E6%98%AF%E2%80%9C%E8%BF%99%E6%89%B9%E8%A7%84%E5%88%99%E6%B2%A1%E5%91%BD%E4%B8%AD%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E6%B2%A1%E6%9C%89%E6%BC%8F%E6%B4%9E%E2%80%9D%E3%80%82">
+        <span class="k">A</span>
+        <span>只说明没有命中这些工具的规则，业务逻辑被滥用、工具没覆盖的写法仍然可能存在</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%8A%8A%E5%B7%A5%E5%85%B7%E7%9A%84%E6%B2%89%E9%BB%98%E5%BD%93%E6%88%90%E7%BB%93%E8%AE%BA%EF%BC%8C%E6%98%AF%E5%AE%A1%E8%AE%A1%E9%87%8C%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E8%AF%AF%E5%88%A4%E3%80%82%E5%B7%A5%E5%85%B7%E8%83%BD%E8%A6%86%E7%9B%96%E7%9A%84%E6%AF%94%E4%BE%8B%E6%9C%89%E9%99%90%EF%BC%8C%E8%80%8C%E4%B8%94%E9%85%8D%E7%BD%AE%E4%B8%8D%E5%BD%93%E8%BF%98%E4%BC%9A%E6%BC%8F%E6%89%AB%E6%95%B4%E4%B8%AA%E7%9B%AE%E5%BD%95%E3%80%82">
+        <span class="k">B</span>
+        <span>说明代码已经安全，可以直接上线</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9B%B6%E5%91%8A%E8%AD%A6%E5%9C%A8%E5%B9%B2%E5%87%80%E4%BB%A3%E7%A0%81%E4%B8%8A%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%BB%93%E6%9E%9C%EF%BC%8C%E5%85%88%E6%80%80%E7%96%91%E5%B7%A5%E5%85%B7%E4%BC%9A%E6%B5%AA%E8%B4%B9%E6%97%B6%E9%97%B4%E3%80%82%E8%A6%81%E7%A1%AE%E8%AE%A4%E7%9A%84%E6%98%AF%E6%89%AB%E6%8F%8F%E8%8C%83%E5%9B%B4%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%B7%A5%E5%85%B7%E5%9D%8F%E6%B2%A1%E5%9D%8F%E3%80%82">
+        <span class="k">C</span>
+        <span>说明工具坏了，应该换个工具再扫</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%B3%E8%A7%84%E5%88%99%E4%BC%9A%E8%AE%A9%E8%A6%86%E7%9B%96%E7%8E%87%E6%9B%B4%E4%BD%8E%E3%80%82%E6%AD%A3%E7%A1%AE%E5%81%9A%E6%B3%95%E6%98%AF%E4%BF%9D%E7%95%99%E8%A7%84%E5%88%99%E3%80%81%E5%AF%B9%E8%AF%AF%E6%8A%A5%E9%80%90%E6%9D%A1%E6%A0%87%E6%B3%A8%E5%8E%9F%E5%9B%A0%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%95%B4%E4%BD%93%E9%99%8D%E7%BA%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>说明规则太严，应该把所有规则关掉只看高危</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22apply%22%2C%22apply%20%22%5D" data-explain="git%20apply%20--check%20%E4%BC%9A%E5%AE%8C%E6%95%B4%E8%B5%B0%E4%B8%80%E9%81%8D%E5%8C%B9%E9%85%8D%E8%BF%87%E7%A8%8B%E4%BD%86%E4%B8%8D%E5%86%99%E6%96%87%E4%BB%B6%EF%BC%8C%E8%83%BD%E5%BA%94%E7%94%A8%E5%B0%B1%E5%AE%89%E9%9D%99%E9%80%80%E5%87%BA%EF%BC%88%E7%8A%B6%E6%80%81%200%EF%BC%89%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%BA%94%E7%94%A8%E5%B0%B1%E6%8A%A5%20patch%20does%20not%20apply%20%E5%B9%B6%E4%BB%A5%E9%9D%9E%E9%9B%B6%E7%8A%B6%E6%80%81%E9%80%80%E5%87%BA%E3%80%82%E5%85%88%E9%A2%84%E6%A3%80%E7%9A%84%E6%84%8F%E4%B9%89%E5%9C%A8%E4%BA%8E%EF%BC%9A%E7%9B%B4%E6%8E%A5%20apply%20%E5%A4%B1%E8%B4%A5%E6%97%B6%EF%BC%8Cgit%20%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E6%94%B9%E4%BA%86%E4%B8%80%E9%83%A8%E5%88%86%E6%96%87%E4%BB%B6%EF%BC%8C%E5%B7%A5%E4%BD%9C%E5%8C%BA%E5%A4%84%E4%BA%8E%E5%8D%8A%E6%94%B9%E7%8A%B6%E6%80%81%EF%BC%8C%E5%A4%84%E7%90%86%E8%B5%B7%E6%9D%A5%E5%BE%88%E9%BA%BB%E7%83%A6%E3%80%82%E9%A2%84%E6%A3%80%E6%8A%8A%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E5%BA%94%E7%94%A8%E2%80%9D%E5%92%8C%E2%80%9C%E6%94%B9%E6%96%87%E4%BB%B6%E2%80%9D%E5%88%86%E5%BC%80%EF%BC%8C%E5%A4%B1%E8%B4%A5%E6%97%B6%E5%B7%A5%E4%BD%9C%E5%8C%BA%E6%98%AF%E5%B9%B2%E5%87%80%E7%9A%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全子命令，让 git 只检查补丁能不能应用、不真的改文件。</div>
+  <pre class="ex-code"><code>git ____ --check fix.patch</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>应用补丁的子命令是四个字母，--check 是它的预检开关。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%E9%80%9A%E8%BF%87%202%2F3%20%3D%2067%25" data-explain="%E4%B8%89%E8%A1%8C%E9%87%8C%E4%B8%A4%E6%9D%A1%20PASS%EF%BC%8Cn%3D3%E3%80%81p%3D2%EF%BC%8C2%20%E4%B9%98%20100%20%E9%99%A4%203%20%E7%AD%89%E4%BA%8E%2066.67%EF%BC%8C%25.0f%20%E5%9B%9B%E8%88%8D%E4%BA%94%E5%85%A5%E6%88%90%2067%EF%BC%8C%25%25%20%E8%BE%93%E5%87%BA%E4%B8%80%E4%B8%AA%E7%99%BE%E5%88%86%E5%8F%B7%E3%80%82%E5%92%8C%E5%89%8D%E5%87%A0%E8%AF%BE%E4%B8%80%E6%A0%B7%EF%BC%8C%E8%BF%99%E7%A7%8D%E2%80%9C%E9%80%90%E8%A1%8C%E7%B4%AF%E7%A7%AF%E3%80%81%E6%9C%80%E5%90%8E%E6%B1%87%E6%80%BB%E2%80%9D%E7%9A%84%E5%86%99%E6%B3%95%E5%9C%A8%E8%BF%9B%E5%BA%A6%E3%80%81%E8%A6%86%E7%9B%96%E7%8E%87%E3%80%81%E9%80%9A%E8%BF%87%E7%8E%87%E4%B8%8A%E9%83%BD%E6%98%AF%E5%90%8C%E4%B8%80%E5%A5%97%E8%B7%AF%E3%80%82%E6%B3%A8%E6%84%8F%E5%88%86%E6%AF%8D%E8%A6%81%E6%95%B0%E2%80%9C%E8%AF%A5%E6%B5%8B%E7%9A%84%E6%9D%A1%E6%95%B0%E2%80%9D%EF%BC%8C%E4%B8%8D%E8%83%BD%E6%8A%8A%E8%B7%B3%E8%BF%87%E7%9A%84%E4%B9%9F%E5%A1%9E%E8%BF%9B%E5%8E%BB%EF%BC%8C%E5%90%A6%E5%88%99%E6%AF%94%E4%BE%8B%E4%BC%9A%E8%99%9A%E9%AB%98%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">复测文件里三条，两条通过。这段统计通过比例，屏幕打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;A|PASS&quot; &quot;B|PASS&quot; &quot;C|FAIL&quot; &gt; g.tsv
+awk -F'|' '{n++; if ($2==&quot;PASS&quot;) p++} END {printf &quot;通过 %d/%d = %.0f%%\n&quot;, p, n, p*100/n}' g.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>n 数总行数，p 数通过条数；%.0f 四舍五入到整数，%% 打印一个字面的百分号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8F%AA%E6%8F%90%E4%BA%A4%E4%BB%A3%E7%A0%81%E7%9A%84%E4%BF%AE%E5%A4%8D%EF%BC%8C%E8%BF%87%E4%B8%A4%E5%91%A8%E8%B0%81%E4%B9%9F%E8%AF%B4%E4%B8%8D%E6%B8%85%E2%80%9C%E8%BF%99%E6%9D%A1%E5%88%B0%E5%BA%95%E9%AA%8C%E8%AF%81%E8%BF%87%E6%B2%A1%E6%9C%89%E2%80%9D%EF%BC%8C%E6%96%B0%E4%BA%BA%E6%8E%A5%E6%89%8B%E4%B9%9F%E4%B8%8D%E6%95%A2%E6%94%B9%E3%80%82%E8%A1%A5%E4%B8%8A%E7%9A%84%E5%A4%8D%E6%B5%8B%E8%A6%81%E6%88%90%E5%AF%B9%EF%BC%9A%E4%B8%80%E4%B8%AA%E5%90%88%E6%B3%95%20host%20%E5%BF%85%E9%A1%BB%E9%80%9A%E8%BF%87%EF%BC%88%E8%AF%81%E6%98%8E%E5%8A%9F%E8%83%BD%E8%BF%98%E5%9C%A8%EF%BC%89%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%B8%A6%E6%B3%A8%E5%85%A5%E7%9A%84%E5%BF%85%E9%A1%BB%E6%8B%92%E7%BB%9D%EF%BC%88%E8%AF%81%E6%98%8E%E6%BC%8F%E6%B4%9E%E5%A0%B5%E4%BD%8F%EF%BC%89%E3%80%82%E5%86%99%E6%B3%95%E4%B8%8A%E8%AE%A9%E8%84%9A%E6%9C%AC%E8%87%AA%E5%B7%B1%E7%AE%97%E7%BB%93%E8%AE%BA%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E6%89%8B%E5%86%99%E2%80%9C%E5%B7%B2%E4%BF%AE%E5%A4%8D%E2%80%9D%E4%B8%89%E4%B8%AA%E5%AD%97%E2%80%94%E2%80%94%E6%89%8B%E5%86%99%E7%9A%84%E7%BB%93%E8%AE%BA%E4%B8%8D%E4%BC%9A%E5%9B%A0%E4%B8%BA%E4%BB%A3%E7%A0%81%E8%A2%AB%E6%94%B9%E5%9B%9E%E6%97%A7%E5%86%99%E6%B3%95%E8%80%8C%E5%8F%98%E7%BA%A2%EF%BC%8C%E7%AE%97%E5%87%BA%E6%9D%A5%E7%9A%84%E4%BC%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个修复提交只改了代码，没留任何能复跑的东西。补上复测，并让复测结果自己算出来。</div>
+  <pre class="ex-code"><code># 修好了, 提交吧
+git commit -am &quot;fix command injection&quot;
+echo &quot;已修复命令注入&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>git commit -am &quot;fix command injection&quot;
+
+# 复测: 输入 -&gt; 期望结果
+printf '%s\n' \
+  &quot;F01|127.0.0.1|通过&quot; \
+  &quot;F02|127.0.0.1;id|拒绝&quot; \
+  &quot;F03|;cat /etc/passwd|拒绝&quot; &gt; retest_raw.tsv
+
+cat &gt; test_guard.py &lt;&lt;'PY'
+import re
+HOST = re.compile(r&quot;[A-Za-z0-9.-]{1,64}&quot;)
+def ok(v):
+    return bool(HOST.fullmatch(v))
+cases = [(&quot;127.0.0.1&quot;, True), (&quot;127.0.0.1;id&quot;, False), (&quot;;cat /etc/passwd&quot;, False)]
+for i, (v, want) in enumerate(cases, 1):
+    got = ok(v)
+    print(f&quot;F0{i}|{'通过' if got == want else '未通过'}&quot;)
+PY
+python3 test_guard.py</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%BA%A4%E4%BB%98%E6%A0%87%E5%87%86%E5%8F%AF%E4%BB%A5%E6%A6%82%E6%8B%AC%E6%88%90%E4%B8%89%E5%8F%A5%E8%AF%9D%EF%BC%9A%E8%83%BD%E6%89%93%E4%B8%8A%E3%80%81%E8%83%BD%E9%AA%8C%E8%AF%81%E3%80%81%E8%AF%B4%E6%B8%85%E6%A5%9A%E3%80%82%E8%83%BD%E6%89%93%E4%B8%8A%E9%9D%A0%E5%B9%B2%E5%87%80%E6%A3%80%E5%87%BA%E5%8A%A0%E9%A2%84%E6%A3%80%EF%BC%8C%E8%83%BD%E9%AA%8C%E8%AF%81%E9%9D%A0%E5%8F%AF%E9%87%8D%E5%A4%8D%E7%9A%84%E5%A4%8D%E6%B5%8B%EF%BC%8C%E8%AF%B4%E6%B8%85%E6%A5%9A%E9%9D%A0%E5%86%99%E6%98%8E%E8%A6%86%E7%9B%96%E8%8C%83%E5%9B%B4%E4%B8%8E%E5%B7%B2%E7%9F%A5%E9%99%90%E5%88%B6%E3%80%82%E8%BF%99%E4%B8%89%E6%9D%A1%E5%81%9A%E5%88%B0%EF%BC%8C%E8%BF%99%E4%BB%BD%E4%BF%AE%E5%A4%8D%E6%89%8D%E7%AE%97%E7%9C%9F%E6%AD%A3%E9%97%AD%E7%8E%AF%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">把补丁交给开发前，最后该做的是哪件事？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E8%A1%A5%E4%B8%81%E6%9C%80%E5%AE%B9%E6%98%93%E5%A4%B1%E8%B4%A5%E7%9A%84%E5%9C%B0%E6%96%B9%E6%98%AF%E2%80%9C%E5%9C%A8%E6%88%91%E8%BF%99%E8%83%BD%E6%89%93%E4%B8%8A%E2%80%9D%E3%80%82%E5%B9%B2%E5%87%80%E6%A3%80%E5%87%BA%20%2B%20%E9%A2%84%E6%A3%80%E7%A1%AE%E8%AE%A4%E4%BA%86%E5%8F%AF%E5%BA%94%E7%94%A8%E6%80%A7%EF%BC%8C%E5%A4%8D%E6%B5%8B%E7%A1%AE%E8%AE%A4%E4%BA%86%E6%9C%89%E6%95%88%E6%80%A7%EF%BC%8C%E5%86%99%E6%B8%85%E8%A6%86%E7%9B%96%E8%8C%83%E5%9B%B4%E8%AE%A9%E6%8E%A5%E6%89%8B%E7%9A%84%E4%BA%BA%E7%9F%A5%E9%81%93%E5%93%AA%E4%BA%9B%E8%B7%AF%E5%BE%84%E6%B2%A1%E9%AA%8C%E8%AF%81%E8%BF%87%E3%80%82">
+        <span class="k">A</span>
+        <span>在一个干净的检出上跑 git apply --check 与应用，再跑一遍复测，确认全部通过并把覆盖范围写进说明</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%A3%E5%A4%B4%E8%AF%B4%E6%98%8E%E4%BC%9A%E5%92%8C%E5%AE%9E%E9%99%85%E8%A1%A5%E4%B8%81%E4%BA%A7%E7%94%9F%E5%81%8F%E5%B7%AE%EF%BC%8C%E8%80%8C%E4%B8%94%E6%B2%A1%E6%9C%89%E7%89%88%E6%9C%AC%E8%AE%B0%E5%BD%95%E3%80%82%E8%A1%A5%E4%B8%81%E6%96%87%E4%BB%B6%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BA%86%E6%9B%BF%E4%BB%A3%E2%80%9C%E4%BD%A0%E6%89%8B%E5%8A%A8%E6%94%B9%E8%BF%99%E5%87%A0%E8%A1%8C%E2%80%9D%E8%BF%99%E7%A7%8D%E4%B8%8D%E5%8F%AF%E6%A0%B8%E5%AF%B9%E7%9A%84%E6%96%B9%E5%BC%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>把补丁文件用聊天工具发过去，说明哪几行要改</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%A4%A7%E6%94%B9%E5%8A%A8%E8%AE%A9%E5%AE%A1%E9%98%85%E6%88%90%E6%9C%AC%E6%9A%B4%E6%B6%A8%EF%BC%8C%E4%B9%9F%E6%9B%B4%E5%AE%B9%E6%98%93%E5%BC%95%E5%85%A5%E6%96%B0%E9%97%AE%E9%A2%98%EF%BC%8C%E8%BF%98%E4%BC%9A%E8%AE%A9%E2%80%9C%E5%93%AA%E4%B8%80%E8%A1%8C%E4%BF%AE%E7%9A%84%E6%98%AF%E5%93%AA%E4%B8%AA%E6%BC%8F%E6%B4%9E%E2%80%9D%E5%8F%98%E5%BE%97%E6%97%A0%E6%B3%95%E8%BF%BD%E6%BA%AF%E3%80%82%E6%9C%80%E5%B0%8F%E6%94%B9%E5%8A%A8%E6%89%8D%E5%8F%AF%E6%A0%B8%E5%AF%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>在补丁里顺便把整个模块重写一遍，一次改干净</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A1%A5%E4%B8%81%E6%89%93%E4%B8%8D%E4%B8%8A%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E4%BA%A4%E4%BB%98%E3%80%82%E6%8A%8A%E5%85%BC%E5%AE%B9%E6%80%A7%E6%88%90%E6%9C%AC%E6%8E%A8%E7%BB%99%E5%AF%B9%E6%96%B9%EF%BC%8C%E5%BE%80%E5%BE%80%E5%AF%BC%E8%87%B4%E5%BC%80%E5%8F%91%E5%87%AD%E5%8D%B0%E8%B1%A1%E6%89%8B%E6%94%B9%EF%BC%8C%E6%94%B9%E5%87%BA%E6%9D%A5%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%92%8C%E5%A4%8D%E6%B5%8B%E8%BF%87%E7%9A%84%E7%89%88%E6%9C%AC%E4%B8%8D%E4%B8%80%E8%87%B4%E3%80%82">
+        <span class="k">D</span>
+        <span>只要复测全过就不必再检查补丁能否应用，反正开发会自己调</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%90%88%E6%B3%95%201%20%E6%9D%A1" data-explain="alice%7C3%20%E7%AC%A6%E5%90%88%EF%BC%9A2%20%E5%88%B0%208%20%E4%BD%8D%E5%B0%8F%E5%86%99%E5%AD%97%E6%AF%8D%E3%80%81%E7%AB%96%E7%BA%BF%E3%80%811%20%E5%88%B0%202%20%E4%BD%8D%E6%95%B0%E5%AD%97%E3%80%82Bob%7C5%20%E9%A6%96%E5%AD%97%E6%AF%8D%E5%A4%A7%E5%86%99%E4%B8%8D%E5%8C%B9%E9%85%8D%EF%BC%8C..%2Fx%7C9%20%E9%87%8C%E6%9C%89%E6%96%9C%E7%BA%BF%E5%92%8C%E7%82%B9%E4%B9%9F%E4%B8%8D%E5%8C%B9%E9%85%8D%E3%80%82%E6%89%80%E4%BB%A5%E5%90%88%E6%B3%95%201%20%E6%9D%A1%E3%80%82%E8%BF%99%E9%87%8C%E6%9C%80%E5%AE%B9%E6%98%93%E9%94%99%E7%9A%84%E5%9C%B0%E6%96%B9%E6%98%AF%E7%AB%96%E7%BA%BF%EF%BC%9Agrep%20-E%20%E9%87%8C%20%7C%20%E6%98%AF%E2%80%9C%E6%88%96%E2%80%9D%EF%BC%8C%E7%9B%B4%E6%8E%A5%E5%9C%A8%E6%A8%A1%E5%BC%8F%E9%87%8C%E5%86%99%E5%AE%83%E4%BC%9A%E5%8F%98%E6%88%90%E2%80%9C%E5%8C%B9%E9%85%8D%E5%B7%A6%E8%BE%B9%E6%88%96%E8%80%85%E5%8F%B3%E8%BE%B9%E2%80%9D%EF%BC%8C%E7%BB%93%E6%9E%9C%E5%87%A0%E4%B9%8E%E6%AF%8F%E4%B8%80%E8%A1%8C%E9%83%BD%E8%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8A%EF%BC%8C%E8%AE%A1%E6%95%B0%E7%AB%8B%E5%88%BB%E8%99%9A%E9%AB%98%EF%BC%9B%E8%A6%81%E5%8C%B9%E9%85%8D%E5%AD%97%E9%9D%A2%E7%9A%84%E7%AB%96%E7%BA%BF%E5%BF%85%E9%A1%BB%E8%BD%AC%E4%B9%89%E6%88%90%20%5C%7C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段用一条正则同时校验「用户名|次数」两段格式，然后打印合法条数。屏幕输出什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'alice|3' 'Bob|5' '../x|9' &gt; users.tsv
+echo &quot;合法 $(grep -Ec '^[a-z]{2,8}\|[0-9]{1,2}$' users.tsv) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>竖线在扩展正则里是“或”的意思，要匹配字面的竖线得写成 \| ；整行必须完全符合才匹配。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a%20b%26amp%3Bc%0Aa%2520b%2526c" data-explain="html.escape%20%E5%8F%AA%E6%8A%8A%20%26%20%E5%8F%98%E6%88%90%20%26amp%3B%EF%BC%8C%E7%A9%BA%E6%A0%BC%E5%92%8C%E5%AD%97%E6%AF%8D%E4%B8%8D%E5%8A%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%20a%20b%26amp%3Bc%E3%80%82quote%20%E6%8A%8A%E7%A9%BA%E6%A0%BC%E5%8F%98%E6%88%90%20%2520%E3%80%81%26%20%E5%8F%98%E6%88%90%20%2526%EF%BC%8C%E5%AD%97%E6%AF%8D%E4%B8%8D%E5%8A%A8%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%20a%2520b%2526c%E3%80%82%E4%B8%A4%E8%A1%8C%E5%B7%AE%E5%BC%82%E6%AD%A3%E5%A5%BD%E8%AF%B4%E6%98%8E%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E6%8C%89%E4%B8%8A%E4%B8%8B%E6%96%87%E5%88%86%E5%BC%80%E7%BC%96%E7%A0%81%EF%BC%9A%E5%90%8C%E4%B8%80%E4%BB%BD%E6%95%B0%E6%8D%AE%EF%BC%8C%E8%BF%9B%20HTML%20%E8%A6%81%E9%98%B2%E7%9A%84%E6%98%AF%E2%80%9C%E8%A2%AB%E5%BD%93%E6%88%90%E6%A0%87%E7%AD%BE%E2%80%9D%EF%BC%8C%E8%BF%9B%20URL%20%E8%A6%81%E9%98%B2%E7%9A%84%E6%98%AF%E2%80%9C%E8%A2%AB%E5%BD%93%E6%88%90%E5%8F%82%E6%95%B0%E5%88%86%E9%9A%94%E7%AC%A6%E2%80%9D%EF%BC%8C%E5%85%B3%E5%BF%83%E7%9A%84%E5%AD%97%E7%AC%A6%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%E5%90%8C%E4%B8%80%E6%89%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一段用户输入分别做 HTML 转义和 URL 编码后打印。屏幕输出两行，分别是什么？</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import html, urllib.parse
+raw = 'a b&amp;c'
+print(html.escape(raw, quote=True))
+print(urllib.parse.quote(raw, safe=''))
+PY</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>HTML 转义只动 &amp; 引号尖括号，空格原样保留；URL 编码把空格换成 %20、&amp; 换成 %26。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E7%9A%84%E8%AE%BE%E8%AE%A1%E9%80%BB%E8%BE%91%E6%98%AF%E2%80%9C%E6%AF%8F%E4%B8%80%E6%AD%A5%E9%83%BD%E7%95%99%E4%B8%8B%E5%8F%AF%E6%A0%B8%E5%AF%B9%E7%9A%84%E8%AF%81%E6%8D%AE%E2%80%9D%EF%BC%9A%E8%A1%8C%E5%8F%B7%E6%98%AF%E4%BD%8D%E7%BD%AE%E8%AF%81%E6%8D%AE%EF%BC%8C%E8%A1%A5%E4%B8%81%E6%98%AF%E6%94%B9%E5%8A%A8%E8%AF%81%E6%8D%AE%EF%BC%8C%E5%A4%8D%E6%B5%8B%E6%98%AF%E7%94%A8%E4%BE%8B%E8%AF%81%E6%8D%AE%EF%BC%8C%E5%B9%B2%E5%87%80%E6%A3%80%E5%87%BA%E9%87%8D%E6%94%BE%E6%98%AF%E5%8F%AF%E5%A4%8D%E7%8E%B0%E8%AF%81%E6%8D%AE%E3%80%82%E5%B0%91%E4%BB%BB%E4%BD%95%E4%B8%80%E6%A0%B7%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E7%9A%84%E2%80%9C%E5%B7%B2%E4%BF%AE%E5%A4%8D%E2%80%9D%E9%83%BD%E5%8F%AA%E6%98%AF%E8%BD%AC%E8%BF%B0%E5%88%AB%E4%BA%BA%E7%9A%84%E8%AF%B4%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一次完整的安全修复闭环，顺序应该是怎样的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%85%88%E5%AE%9A%E4%BD%8D%E6%89%8D%E6%9C%89%E6%9C%80%E5%B0%8F%E6%94%B9%E5%8A%A8%EF%BC%8C%E5%85%88%E5%86%99%E8%A1%A5%E4%B8%81%E6%89%8D%E8%83%BD%E9%92%88%E5%AF%B9%E5%AE%83%E5%86%99%E5%A4%8D%E6%B5%8B%EF%BC%8C%E6%9C%80%E5%90%8E%E5%9C%A8%E5%B9%B2%E5%87%80%E7%8E%AF%E5%A2%83%E9%87%8D%E6%94%BE%E6%89%8D%E8%83%BD%E8%AF%81%E6%98%8E%E2%80%9C%E5%88%AB%E4%BA%BA%E6%8B%BF%E5%88%B0%E4%B9%9F%E8%83%BD%E5%BA%94%E7%94%A8%E2%80%9D%E3%80%82%E5%9B%9B%E6%AD%A5%E9%83%BD%E6%9C%89%E5%8F%AF%E4%BA%A4%E4%BB%98%E7%89%A9%EF%BC%8C%E7%BC%BA%E4%B8%80%E6%AD%A5%E5%B0%B1%E8%AF%B4%E4%B8%8D%E6%B8%85%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>定位到文件:行号 → 写最小补丁 → 加正向与反向复测 → 在干净检出上重放补丁并跑复测</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%87%BA%E4%BA%8B%E6%97%B6%E5%BE%80%E5%BE%80%E5%B7%B2%E7%BB%8F%E7%BC%BA%E5%B0%91%E6%97%A5%E5%BF%97%E5%92%8C%E5%8E%9F%E5%A7%8B%E4%BB%A3%E7%A0%81%E7%89%88%E6%9C%AC%EF%BC%8C%E5%9B%9E%E5%A4%B4%E6%9F%A5%E7%9A%84%E6%88%90%E6%9C%AC%E8%BF%9C%E9%AB%98%E4%BA%8E%E7%8E%B0%E5%9C%A8%E6%94%B9%E3%80%82%E6%8A%8A%E5%AE%9A%E4%BD%8D%E6%94%BE%E5%9C%A8%E6%9C%80%E5%89%8D%E9%9D%A2%EF%BC%8C%E6%98%AF%E8%AE%A9%E6%88%90%E6%9C%AC%E6%9C%80%E4%BD%8E%E7%9A%84%E9%A1%BA%E5%BA%8F%E3%80%82">
+        <span class="k">B</span>
+        <span>先上线再说，等出了事再回头查是哪一行</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%89%AB%E6%8F%8F%E5%99%A8%E5%91%8A%E8%AD%A6%E9%87%8C%E6%97%A2%E6%9C%89%E7%9C%9F%E9%97%AE%E9%A2%98%E4%B9%9F%E6%9C%89%E8%AF%AF%E6%8A%A5%EF%BC%8C%E4%B8%8D%E7%9C%8B%E8%B7%AF%E5%BE%84%E5%B0%B1%E5%85%A8%E6%94%B9%EF%BC%8C%E5%AE%B9%E6%98%93%E6%94%B9%E5%9D%8F%E5%8A%9F%E8%83%BD%EF%BC%8C%E4%B9%9F%E5%AE%B9%E6%98%93%E6%BC%8F%E6%8E%89%E5%B7%A5%E5%85%B7%E6%B2%A1%E8%A6%86%E7%9B%96%E7%9A%84%E9%80%BB%E8%BE%91%E6%BC%8F%E6%B4%9E%E3%80%82">
+        <span class="k">C</span>
+        <span>先跑一遍扫描器，把告警全改掉，不用看具体路径</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E6%9C%AC%E8%BA%AB%E4%B8%8D%E9%94%99%EF%BC%88%E6%B5%8B%E8%AF%95%E9%A9%B1%E5%8A%A8%EF%BC%89%EF%BC%8C%E4%BD%86%E5%A4%8D%E6%B5%8B%E5%AF%B9%E8%B1%A1%E8%BF%98%E6%B2%A1%E5%AE%9A%E4%BD%8D%E6%B8%85%E6%A5%9A%EF%BC%8C%E7%94%A8%E4%BE%8B%E5%AE%B9%E6%98%93%E5%86%99%E6%88%90%E7%8C%9C%E7%9A%84%E3%80%82%E5%85%88%E5%AE%9A%E4%BD%8D%E5%87%BA%E5%85%B7%E4%BD%93%E9%82%A3%E4%B8%80%E8%A1%8C%EF%BC%8C%E5%86%8D%E7%94%A8%E4%BE%8B%E6%89%8D%E5%AF%B9%E5%BE%97%E4%B8%8A%E3%80%82">
+        <span class="k">D</span>
+        <span>先写复测用例，跑失败，再改代码让它通过</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%89%E7%B1%BB%E9%A3%8E%E9%99%A9%E8%A6%81%E8%83%8C%E6%88%90%E4%B8%89%E5%8F%A5%E7%9F%AD%E8%AF%9D%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E5%86%B3%E5%AE%9A%E4%BA%86%E4%B8%89%E5%A5%97%E5%8A%A8%E4%BD%9C%EF%BC%9A%E8%BF%87%E6%9C%9F%E7%BB%84%E4%BB%B6%E9%9D%A0%E5%AE%A1%E8%AE%A1%E6%8A%A5%E5%91%8A%E5%92%8C%E5%8D%87%E7%BA%A7%EF%BC%8C%E6%8A%A2%E6%B3%A8%E9%9D%A0%E9%80%90%E5%AD%97%E5%AE%A1%E5%8C%85%E5%90%8D%EF%BC%8C%E6%B7%B7%E6%B7%86%E9%9D%A0%E5%9B%BA%E5%AE%9A%E5%8F%AF%E4%BF%A1%E6%BA%90%E4%B8%8E%E7%A7%81%E6%9C%89%E7%B4%A2%E5%BC%95%E9%85%8D%E7%BD%AE%E3%80%82%E6%8A%8A%E9%A3%8E%E9%99%A9%E5%BD%92%E9%94%99%E7%B1%BB%EF%BC%8C%E5%8A%A8%E4%BD%9C%E5%B0%B1%E4%BC%9A%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面三种供应链风险分别指什么？选正确的配对。</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E4%B8%89%E8%80%85%E6%88%90%E5%9B%A0%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%9F%A5%E6%B3%95%E4%B9%9F%E4%B8%8D%E5%90%8C%EF%BC%9A%E8%BF%87%E6%9C%9F%E7%BB%84%E4%BB%B6%E7%9C%8B%E5%AE%A1%E8%AE%A1%E6%8A%A5%E5%91%8A%EF%BC%8C%E6%8A%A2%E6%B3%A8%E7%9C%8B%E5%8C%85%E5%90%8D%E9%80%90%E5%AD%97%E6%AF%94%E5%AF%B9%EF%BC%8C%E4%BE%9D%E8%B5%96%E6%B7%B7%E6%B7%86%E8%A6%81%E7%9C%8B%E6%BA%90%E7%9A%84%E9%85%8D%E7%BD%AE%E5%92%8C%E5%8C%85%E7%9A%84%E5%91%BD%E5%90%8D%E7%A9%BA%E9%97%B4%E3%80%82">
+        <span class="k">A</span>
+        <span>过期组件＝版本旧且有已知漏洞；近似名抢注＝包名和你常用包差一两个字母；依赖混淆＝从公共源装到了与内部包同名的他人版本</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%87%E6%9C%9F%E7%BB%84%E4%BB%B6%E7%9A%84%E6%88%90%E5%9B%A0%E6%98%AF%E6%B2%A1%E5%8D%87%E7%BA%A7%EF%BC%8C%E6%8A%A2%E6%B3%A8%E5%92%8C%E6%B7%B7%E6%B7%86%E7%9A%84%E6%88%90%E5%9B%A0%E6%98%AF%E8%A3%85%E9%94%99%E4%BA%86%E6%9D%A5%E6%BA%90%E3%80%82%E6%B7%B7%E6%88%90%E4%B8%80%E7%B1%BB%E4%BC%9A%E5%AF%BC%E8%87%B4%E5%8F%AA%E7%9B%AF%E7%9D%80%E5%8D%87%E7%BA%A7%EF%BC%8C%E6%B0%B8%E8%BF%9C%E5%8F%91%E7%8E%B0%E4%B8%8D%E4%BA%86%E8%A3%85%E9%94%99%E5%8C%85%E8%BF%99%E4%BB%B6%E4%BA%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>三者是一回事，都是依赖有漏洞</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%89%88%E6%9C%AC%E5%8F%B7%E5%92%8C%E6%B8%85%E5%8D%95%E9%81%97%E6%BC%8F%E5%B1%9E%E4%BA%8E%E9%85%8D%E7%BD%AE%E9%94%99%E8%AF%AF%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%AF%BC%E8%87%B4%E2%80%9C%E8%A3%85%E5%88%B0%E6%94%BB%E5%87%BB%E8%80%85%E4%B8%8A%E4%BC%A0%E7%9A%84%E5%8C%85%E2%80%9D%E3%80%82%E6%8A%8A%E6%88%90%E5%9B%A0%E8%AF%B4%E9%94%99%EF%BC%8C%E5%A4%84%E7%90%86%E6%89%8B%E6%AE%B5%E5%B0%B1%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%82">
+        <span class="k">C</span>
+        <span>近似名抢注＝包版本号写错；依赖混淆＝清单里漏了某个包</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%A2%AB%E5%A4%9A%E4%B8%AA%E9%A1%B9%E7%9B%AE%E5%85%B1%E7%94%A8%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%8E%B0%E8%B1%A1%EF%BC%9B%E4%B8%8D%E5%86%8D%E7%BB%B4%E6%8A%A4%E4%B9%9F%E4%B8%8D%E5%BF%85%E7%84%B6%E7%AD%89%E4%BA%8E%E6%9C%89%E5%B7%B2%E7%9F%A5%E6%BC%8F%E6%B4%9E%EF%BC%88%E8%99%BD%E7%84%B6%E9%A3%8E%E9%99%A9%E6%9B%B4%E9%AB%98%EF%BC%89%E3%80%82%E5%AE%9A%E4%B9%89%E8%A6%81%E5%87%86%E7%A1%AE%EF%BC%8C%E5%88%A4%E6%96%AD%E6%89%8D%E7%AB%99%E5%BE%97%E4%BD%8F%E3%80%82">
+        <span class="k">D</span>
+        <span>依赖混淆＝同一个包被两个项目同时使用；过期组件＝包不再维护</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22n%22%2C%22n%2B0%22%5D" data-explain="G01%20%E5%92%8C%20G03%20%E5%90%8C%E6%97%B6%E6%BB%A1%E8%B6%B3%E2%80%9C%E9%AB%98%E9%A3%8E%E9%99%A9%E2%80%9D%E5%92%8C%E2%80%9C%E5%B7%B2%E4%BF%AE%E5%A4%8D%E2%80%9D%EF%BC%8Cn%20%E7%B4%AF%E5%8A%A0%E5%88%B0%202%EF%BC%8C%E6%89%93%E5%8D%B0%202%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%E7%9A%84%E6%98%AF%EF%BC%9A%E5%A6%82%E6%9E%9C%E4%B8%80%E8%A1%8C%E9%83%BD%E4%B8%8D%E5%8C%B9%E9%85%8D%EF%BC%8Cawk%20%E9%87%8C%20n%20%E4%BB%8E%E6%9C%AA%E8%A2%AB%E8%B5%8B%E5%80%BC%EF%BC%8C%E7%9B%B4%E6%8E%A5%20print%20n%20%E4%BC%9A%E6%89%93%E5%8D%B0%E7%A9%BA%E8%A1%8C%E8%80%8C%E4%B8%8D%E6%98%AF%200%E3%80%82%E5%86%99%E6%8A%A5%E8%A1%A8%E6%97%B6%E5%A6%82%E6%9E%9C%E8%A6%81%E7%BB%99%E6%95%B0%E5%AD%97%EF%BC%8C%E5%BA%94%E8%AF%A5%E7%94%A8%20n%2B0%EF%BC%8C%E8%AE%A9%E7%A9%BA%E5%80%BC%E5%BD%93%200%20%E5%A4%84%E7%90%86%EF%BC%8C%E5%90%A6%E5%88%99%E7%99%BE%E5%88%86%E6%AF%94%E8%AE%A1%E7%AE%97%E9%87%8C%E4%BC%9A%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%E6%88%96%E8%80%85%E7%AE%97%E5%87%BA%E5%A5%87%E6%80%AA%E7%9A%84%E7%BB%93%E6%9E%9C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 END 块里要打印的变量，让这段算出「高风险且已修复」的条数。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;G01|高|已修复&quot; &quot;G02|中|未修复&quot; &quot;G03|高|已修复&quot; &gt; r.tsv
+awk -F'|' '$2==&quot;高&quot; &amp;&amp; $3==&quot;已修复&quot; {n++} END {print ____}' r.tsv</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>循环里只出现了一个计数器，名字是一个字母；如果没有任何行匹配，这个变量会没有值。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3E%22%2C%22%3E%20%22%5D" data-explain="git%20diff%20%E6%8A%8A%E6%94%B9%E5%8A%A8%E6%89%93%E5%8D%B0%E5%88%B0%E6%A0%87%E5%87%86%E8%BE%93%E5%87%BA%EF%BC%8C%E7%94%A8%20%3E%20%E9%87%8D%E5%AE%9A%E5%90%91%E5%86%99%E8%BF%9B%20fix.patch%20%E5%B0%B1%E6%88%90%E4%BA%86%E8%A1%A5%E4%B8%81%E6%96%87%E4%BB%B6%EF%BC%8C%E5%89%8D%E4%B8%89%E8%A1%8C%E4%BC%9A%E6%98%AF%20diff%20--git%20a%2F...%20b%2F...%E3%80%81index%20...%E3%80%81---%20a%2F...%20%E8%BF%99%E6%A0%B7%E7%9A%84%E5%A4%B4%E3%80%82%E6%B3%A8%E6%84%8F%20%3E%20%E4%BC%9A%E8%A6%86%E7%9B%96%E5%90%8C%E5%90%8D%E6%96%87%E4%BB%B6%EF%BC%8C%E8%BF%BD%E5%8A%A0%E8%A6%81%E7%94%A8%20%3E%3E%EF%BC%9B%E8%A1%A5%E4%B8%81%E6%96%87%E4%BB%B6%E5%BF%85%E9%A1%BB%E5%AD%98%E6%88%90%E6%96%B0%E6%96%87%E4%BB%B6%E8%A6%86%E7%9B%96%E6%97%A7%E7%9A%84%EF%BC%8C%E5%90%A6%E5%88%99%E4%B8%8A%E4%B8%80%E6%AC%A1%E7%9A%84%E8%A1%A5%E4%B8%81%E5%86%85%E5%AE%B9%E4%BC%9A%E5%92%8C%E8%BF%99%E4%B8%80%E6%AC%A1%E6%B7%B7%E5%9C%A8%E4%B8%80%E8%B5%B7%EF%BC%8Cgit%20apply%20%E6%97%B6%E4%BC%9A%E6%8A%A5%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全重定向符号，把当前所有改动导出成一个补丁文件。</div>
+  <pre class="ex-code"><code>git diff ____ fix.patch
+head -n 3 fix.patch</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>把命令输出写进文件，用的是重定向符号，一个字符。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E8%BF%99%E9%87%8C%E6%9C%89%E4%B8%A4%E4%B8%AA%E7%8B%AC%E7%AB%8B%E7%9A%84%E6%B1%87%EF%BC%8C%E8%A6%81%E5%88%86%E5%88%AB%E4%BF%AE%E3%80%82SQL%20%E9%82%A3%E4%B8%80%E5%A4%84%E4%B8%8D%E8%83%BD%E9%9D%A0%E8%BD%AC%E4%B9%89%EF%BC%8C%E5%BF%85%E9%A1%BB%E6%94%B9%E6%88%90%E5%8F%82%E6%95%B0%E5%8C%96%EF%BC%9A%E8%AF%AD%E5%8F%A5%E9%87%8C%E7%9A%84%20%3F%20%E6%98%AF%E5%8D%A0%E4%BD%8D%E7%AC%A6%EF%BC%8C%E5%80%BC%E5%8D%95%E7%8B%AC%E4%BD%9C%E4%B8%BA%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8F%82%E6%95%B0%E4%BC%A0%E8%BF%9B%E5%8E%BB%EF%BC%8C%E6%95%B0%E6%8D%AE%E5%BA%93%E4%BC%9A%E6%8A%8A%E5%80%BC%E5%BD%93%E6%95%B0%E6%8D%AE%E8%80%8C%E4%B8%8D%E6%98%AF%E8%AF%AD%E5%8F%A5%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E6%89%80%E4%BB%A5%201%20OR%201%3D1%20%E5%8F%AA%E4%BC%9A%E8%A2%AB%E5%BD%93%E6%88%90%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%8E%BB%E6%AF%94%E5%AF%B9%E3%80%82HTML%20%E9%82%A3%E4%B8%80%E5%A4%84%E8%A6%81%E5%81%9A%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%EF%BC%8C%E5%90%A6%E5%88%99%E7%BB%93%E6%9E%9C%E9%87%8C%E7%9A%84%E5%B0%96%E6%8B%AC%E5%8F%B7%E4%BC%9A%E5%8F%98%E6%88%90%E6%A0%87%E7%AD%BE%E3%80%82%E5%8F%A6%E5%A4%96%E8%A1%A5%E4%BA%86%20id%20%E7%9A%84%E7%99%BD%E5%90%8D%E5%8D%95%E6%A0%A1%E9%AA%8C%EF%BC%8C%E5%AE%83%E6%98%AF%E9%98%B2%E7%BA%BF%E6%9C%80%E5%89%8D%E9%9D%A2%E7%9A%84%E4%B8%80%E5%B1%82%EF%BC%8C%E8%83%BD%E5%9C%A8%E6%95%B0%E6%8D%AE%E8%BF%9B%E6%9F%A5%E8%AF%A2%E4%B9%8B%E5%89%8D%E5%B0%B1%E6%8A%8A%E6%98%8E%E6%98%BE%E4%B8%8D%E5%AF%B9%E7%9A%84%E8%BE%93%E5%85%A5%E6%8B%92%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段接口既把参数拼进 SQL，又把结果直接拼进页面。改成安全写法。</div>
+  <pre class="ex-code"><code>def get_user(uid):
+    rows = conn.execute(&quot;SELECT name FROM users WHERE id = &quot; + uid).fetchall()
+    return &quot;&lt;div&gt;&quot; + str(rows) + &quot;&lt;/div&gt;&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>import html
+
+def get_user(uid):
+    if not (uid.isdigit() and 1 &lt;= len(uid) &lt;= 9):
+        raise ValueError(&quot;id 必须是 1 到 9 位数字&quot;)
+    rows = conn.execute(&quot;SELECT name FROM users WHERE id = ?&quot;, (uid,)).fetchall()
+    return &quot;&lt;div&gt;&quot; + html.escape(str(rows), quote=True) + &quot;&lt;/div&gt;&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E8%84%9A%E6%9C%AC%E6%8A%8A%E7%BB%93%E8%AE%BA%E5%86%99%E6%AD%BB%EF%BC%8CF02%20%E5%AE%9E%E6%B5%8B%E6%98%AF%20unlocked%E3%80%81%E6%9C%AC%E8%AF%A5%E5%88%A4%E6%9C%AA%E4%BF%AE%E5%A4%8D%EF%BC%8C%E5%8D%B4%E8%A2%AB%E8%AE%B0%E6%88%90%E5%B7%B2%E4%BF%AE%E5%A4%8D%EF%BC%8C%E6%95%B4%E4%BB%BD%E6%8A%A5%E5%91%8A%E7%9A%84%E5%8F%AF%E4%BF%A1%E5%BA%A6%E5%B0%B1%E6%B2%A1%E4%BA%86%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E8%AE%A9%E7%BB%93%E8%AE%BA%E7%94%B1%E6%95%B0%E6%8D%AE%E7%AE%97%EF%BC%9A%E9%80%90%E8%A1%8C%E6%AF%94%E8%BE%83%E6%9C%9F%E6%9C%9B%E4%B8%8E%E5%AE%9E%E6%B5%8B%EF%BC%8C%E7%9B%B8%E7%AD%89%E6%89%8D%E5%86%99%E5%B7%B2%E4%BF%AE%E5%A4%8D%EF%BC%8C%E4%B8%8D%E7%9B%B8%E7%AD%89%E8%A6%81%E6%8A%8A%E4%B8%A4%E8%BE%B9%E7%9A%84%E5%80%BC%E9%83%BD%E5%86%99%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%96%B9%E4%BE%BF%E5%BC%80%E5%8F%91%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E5%B7%AE%E5%9C%A8%E5%93%AA%E3%80%82%E5%8F%A6%E5%A4%96%E8%BE%93%E5%85%A5%E5%92%8C%E8%BE%93%E5%87%BA%E5%BF%85%E9%A1%BB%E6%98%AF%E4%B8%A4%E4%B8%AA%E6%96%87%E4%BB%B6%EF%BC%88retest_raw%20%E4%B8%8E%20retest_result%EF%BC%89%EF%BC%8C%E8%BE%B9%E8%AF%BB%E8%BE%B9%E5%BE%80%E5%90%8C%E4%B8%80%E4%B8%AA%E6%96%87%E4%BB%B6%E8%BF%BD%E5%8A%A0%E4%BC%9A%E8%AE%A9%E5%BE%AA%E7%8E%AF%E6%B0%B8%E8%BF%9C%E8%AF%BB%E4%B8%8D%E5%AE%8C%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个复测脚本不管实测结果是什么都写“已修复”。改成按期望与实测判定。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;F01|403|403&quot; &quot;F02|locks|unlocked&quot; &gt; retest_raw.tsv
+while IFS='|' read -r id want got; do
+  printf '%s\n' &quot;$id|已修复&quot; &gt;&gt; retest_result.tsv
+done &lt; retest_raw.tsv
+cat retest_result.tsv</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' &quot;F01|403|403&quot; &quot;F02|locks|unlocked&quot; &gt; retest_raw.tsv
+: &gt; retest_result.tsv
+while IFS='|' read -r id want got; do
+  if [ &quot;$want&quot; = &quot;$got&quot; ]; then
+    printf '%s\n' &quot;$id|已修复&quot; &gt;&gt; retest_result.tsv
+  else
+    printf '%s\n' &quot;$id|未修复 期望 $want 实际 $got&quot; &gt;&gt; retest_result.tsv
+  fi
+done &lt; retest_raw.tsv
+cat retest_result.tsv
+echo &quot;已修复 $(grep -c '已修复' retest_result.tsv) 条, 未修复 $(grep -c '未修复' retest_result.tsv) 条&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E4%BB%A5%20%23%20%E5%BC%80%E5%A4%B4%E3%80%81%E7%AC%AC%E4%B8%89%E8%A1%8C%E6%98%AF%E7%A9%BA%E8%A1%8C%EF%BC%8C%E9%83%BD%E4%B8%8D%E5%8C%B9%E9%85%8D%20%5E%5Ba-zA-Z%5D%EF%BC%9B%E5%8F%AA%E6%9C%89%20flask%3D%3D3.0.3%20%E4%BB%A5%E5%AD%97%E6%AF%8D%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%201%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%AD%97%E6%AF%94%20grep%20-c%20.%20%E6%9B%B4%E6%9C%89%E6%84%8F%E4%B9%89%EF%BC%9A%E6%B8%85%E5%8D%95%E9%87%8C%E9%80%9A%E5%B8%B8%E4%BC%9A%E5%86%99%E6%B3%A8%E9%87%8A%E5%92%8C%E7%A9%BA%E8%A1%8C%E6%9D%A5%E5%88%86%E7%BB%84%EF%BC%8C%E7%9B%B4%E6%8E%A5%E7%94%A8%20grep%20-c%20.%20%E6%95%B0%E8%A1%8C%E6%95%B0%E4%BC%9A%E6%8A%8A%E5%AE%83%E4%BB%AC%E7%AE%97%E6%88%90%E4%BE%9D%E8%B5%96%EF%BC%8C%E6%8A%A5%E5%87%BA%E6%9D%A5%E7%9A%84%E2%80%9C%E5%85%B1%2012%20%E4%B8%AA%E4%BE%9D%E8%B5%96%E2%80%9D%E5%AE%9E%E9%99%85%E5%8F%AA%E6%9C%89%209%20%E4%B8%AA%EF%BC%8C%E8%AF%84%E5%AE%A1%E6%97%B6%E5%AF%B9%E4%B8%8D%E4%B8%8A%E3%80%82%E6%95%B0%E4%BE%9D%E8%B5%96%E3%80%81%E6%95%B0%E5%91%8A%E8%AD%A6%E3%80%81%E6%95%B0%E9%80%9A%E8%BF%87%E6%9D%A1%E6%95%B0%EF%BC%8C%E9%83%BD%E8%A6%81%E5%85%88%E6%83%B3%E6%B8%85%E6%A5%9A%E2%80%9C%E8%BF%99%E8%A1%8C%E7%AE%97%E4%B8%8D%E7%AE%97%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段统计依赖清单里“真正算依赖”的行数。屏幕打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;# 生产依赖&quot; &quot;flask==3.0.3&quot; &quot;&quot; &gt; req.txt
+grep -cE '^[a-zA-Z]' req.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>注释行以井号开头，空行没有内容；正则要求行首是一个字母。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%80%E4%BB%BD%E8%83%BD%E7%94%A8%E7%9A%84%E5%AE%A1%E8%AE%A1%E6%8A%A5%E5%91%8A%E8%A6%81%E5%90%8C%E6%97%B6%E5%9B%9E%E7%AD%94%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E6%9C%89%E5%93%AA%E4%BA%9B%E9%97%AE%E9%A2%98%EF%BC%88%E6%B8%85%E5%8D%95%EF%BC%89%E3%80%81%E6%80%8E%E4%B9%88%E6%94%B9%EF%BC%88%E5%BB%BA%E8%AE%AE%EF%BC%89%E3%80%81%E6%94%B9%E5%88%B0%E4%BB%80%E4%B9%88%E7%A8%8B%E5%BA%A6%EF%BC%88%E5%A4%8D%E6%B5%8B%EF%BC%89%EF%BC%8C%E5%86%8D%E5%8A%A0%E4%B8%80%E5%8F%A5%E2%80%9C%E5%93%AA%E4%BA%9B%E6%B2%A1%E7%9C%8B%E2%80%9D%E3%80%82%E5%89%8D%E4%B8%89%E4%B8%AA%E8%AE%A9%E4%BA%BA%E5%8A%A8%E6%89%8B%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E4%B8%AA%E8%AE%A9%E4%BA%BA%E5%88%AB%E9%AB%98%E4%BC%B0%E7%BB%93%E8%AE%BA%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E6%9C%AC%E8%AF%BE%E5%8F%8D%E5%A4%8D%E5%BC%BA%E8%B0%83%E7%9A%84%EF%BC%9A%E8%AF%B4%E6%B8%85%E9%99%90%E5%88%B6%E6%AF%94%E7%BB%99%E5%87%BA%E6%BC%82%E4%BA%AE%E5%88%86%E6%95%B0%E6%9B%B4%E9%87%8D%E8%A6%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这节课的审计结果要写成报告交给团队，下面哪条最该写进去？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%89%8D%E4%BA%94%E5%88%97%E8%AE%A9%E4%BA%BA%E8%83%BD%E6%89%A7%E8%A1%8C%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E8%8A%82%E8%AE%A9%E4%BA%BA%E8%83%BD%E5%88%A4%E6%96%AD%E8%BF%99%E4%BB%BD%E6%8A%A5%E5%91%8A%E7%9A%84%E8%BE%B9%E7%95%8C%E3%80%82%E4%B8%8D%E5%86%99%E8%A6%86%E7%9B%96%E8%8C%83%E5%9B%B4%E7%9A%84%E6%8A%A5%E5%91%8A%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BD%93%E6%88%90%E2%80%9C%E5%85%A8%E9%A1%B9%E7%9B%AE%E5%B7%B2%E4%BD%93%E6%A3%80%E2%80%9D%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%87%BA%E4%BA%86%E6%8A%A5%E5%91%8A%E5%A4%96%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%8C%E8%B4%A3%E4%BB%BB%E5%8F%8D%E8%80%8C%E8%90%BD%E5%88%B0%E5%86%99%E6%8A%A5%E5%91%8A%E7%9A%84%E4%BA%BA%E8%BA%AB%E4%B8%8A%E3%80%82">
+        <span class="k">A</span>
+        <span>每条问题写清 位置、类别、严重度、修复建议、复测结果，另加一节写清本次没覆盖的范围和原因</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%8F%A5%E8%AF%9D%E6%B2%A1%E6%9C%89%E4%BD%8D%E7%BD%AE%E3%80%81%E6%B2%A1%E6%9C%89%E5%88%A4%E6%8D%AE%E3%80%81%E6%B2%A1%E6%9C%89%E5%A4%8D%E6%B5%8B%EF%BC%8C%E4%BB%BB%E4%BD%95%E4%BA%BA%E9%83%BD%E6%B2%A1%E6%B3%95%E6%8D%AE%E6%AD%A4%E8%A1%8C%E5%8A%A8%EF%BC%8C%E4%B9%9F%E6%97%A0%E6%B3%95%E6%A0%B8%E5%AF%B9%E3%80%82%E6%8A%A5%E5%91%8A%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E5%8F%AF%E6%89%A7%E8%A1%8C%E5%92%8C%E5%8F%AF%E6%A0%B8%E5%AF%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>只写一句“整体安全性良好，建议持续关注”</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8E%9F%E5%A7%8B%E8%BE%93%E5%87%BA%E9%87%8C%E6%9C%89%E5%A4%A7%E9%87%8F%E8%AF%AF%E6%8A%A5%E5%92%8C%E9%87%8D%E5%A4%8D%E9%A1%B9%EF%BC%8C%E8%AF%BB%E8%80%85%E6%97%A0%E6%B3%95%E5%8C%BA%E5%88%86%E4%BC%98%E5%85%88%E7%BA%A7%E3%80%82%E5%B7%A5%E5%85%B7%E8%BE%93%E5%87%BA%E6%98%AF%E7%B4%A0%E6%9D%90%EF%BC%8C%E7%BB%93%E8%AE%BA%E8%A6%81%E4%BA%BA%E6%9D%A5%E4%B8%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>把所有工具的原始输出直接贴上去，不做筛选</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8F%AA%E6%8A%A5%E5%96%9C%E7%9A%84%E6%8A%A5%E5%91%8A%E4%BC%9A%E8%AE%A9%E5%9B%A2%E9%98%9F%E8%AF%AF%E4%BB%A5%E4%B8%BA%E9%A3%8E%E9%99%A9%E5%B7%B2%E6%B8%85%E9%9B%B6%E3%80%82%E6%9C%AA%E4%BF%AE%E5%A4%8D%E7%9A%84%E9%A1%B9%E5%92%8C%E6%8E%A5%E5%8F%97%E9%A3%8E%E9%99%A9%E7%9A%84%E7%90%86%E7%94%B1%EF%BC%8C%E6%81%B0%E6%81%B0%E6%98%AF%E5%90%8E%E7%BB%AD%E5%AE%89%E6%8E%92%E5%B7%A5%E4%BD%9C%E7%9A%84%E4%BE%9D%E6%8D%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>重点写已经修好的部分，没修的按下不表</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>对一段 30 行服务端代码做静态安全评审：先定位危险汇并登记成审计清单，再写出修复补丁与复测脚本，最后用 git apply 重放补丁，跑通 7 条纯函数复测和 6 条静态复测。</h2></div>
+  <p class="prose"><b>准备：</b>需要 bash、git、python3，全部在自己电脑的临时目录里做，全程不发任何网络请求。只在实验环境操作；如果要拿这段代码对着真实服务验证，必须是你自己搭的靶场或拿到明确授权的目标。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 b15_lab 目录，写 boundary.txt 写清演练目标、允许动作、禁止动作三行</li><li>写入 30 行待审代码 voucher.py 和依赖清单 requirements.txt，git 提交一次基线</li><li>先 wc -l 确认待审代码正好 30 行，再用 grep -nE 一次定位全部源与汇，记下行号</li><li>按五列写 audit.tsv：编号、位置（文件:行号）、类别、严重度、修复建议，至少 7 条</li><li>写修复代码并用 git diff &gt; fix.patch 生成补丁，先 git apply --check 预检、再 apply 重放</li><li>写 test_guard.py 做 7 条纯函数复测、retest.sh 做 6 条静态复测，结果写进 retest_result.tsv 并统计通过条数</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>wc -l &lt; voucher.py 打印 30，说明待审代码正好 30 行</span></li><li><input type="checkbox"><span>源与汇定位打出 8 到 9 行带行号的结果，其中包含第 6 行 SECRET_KEY、第 22 行 shell=True、第 27 行 os.path.join、第 30 行 debug=True</span></li><li><input type="checkbox"><span>git apply --check fix.patch 通过并打印「补丁可以干净应用」，随后 git apply 不报错；回滚后 shell=True 出现次数为 1，重放后为 0</span></li><li><input type="checkbox"><span>python3 test_guard.py 的 7 条全是 PASS，最后一行打印「通过 7 / 共 7 条」</span></li><li><input type="checkbox"><span>retest_result.tsv 里 G01 到 G06 全部是「已修复」，脚本最后打印「静态复测: 6/6 通过」</span></li><li><input type="checkbox"><span>结论行打印「纯函数 7/7, 静态 6/6」，并且 audit.tsv 里每条问题都能对上 grep 打出的真实行号</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>set -u
+# A. 建实验目录, 写待审代码与依赖清单, 打基线提交
+ROOT=b15_lab
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT&quot;; cd &quot;$ROOT&quot; || exit 1
+
+printf '%s\n' \
+  &quot;演练目标: 本机目录里 30 行示例代码, 不做任何网络探测&quot; \
+  &quot;允许动作: 静态审计 + 本地运行复测脚本&quot; \
+  &quot;禁止动作: 对真实站点发请求, 打生产环境, 上传恶意文件&quot; &gt; boundary.txt
+
+cat &gt; voucher.py &lt;&lt;'PY'
+import os, sqlite3, subprocess
+from flask import Flask, request
+
+app = Flask(__name__)
+BASE = &quot;/srv/vouchers&quot;
+SECRET_KEY = &quot;dev-secret-2024&quot;
+DB = &quot;/srv/app.db&quot;
+
+def query(sql):
+    conn = sqlite3.connect(DB)
+    return conn.execute(sql).fetchall()
+
+@app.route(&quot;/voucher&quot;)
+def voucher():
+    vid = request.args.get(&quot;id&quot;, &quot;&quot;)
+    rows = query(&quot;SELECT code FROM vouchers WHERE id = &quot; + vid)
+    return &quot;&lt;h1&gt;&quot; + str(rows) + &quot;&lt;/h1&gt;&quot;
+
+@app.route(&quot;/net&quot;)
+def net():
+    host = request.args.get(&quot;host&quot;, &quot;&quot;)
+    out = subprocess.check_output(&quot;ping -c 1 &quot; + host, shell=True)
+    return &quot;&lt;pre&gt;&quot; + out.decode() + &quot;&lt;/pre&gt;&quot;
+@app.route(&quot;/file&quot;)
+def read_file():
+    name = request.args.get(&quot;name&quot;, &quot;&quot;)
+    with open(os.path.join(BASE, name)) as f:
+        return &quot;&lt;pre&gt;&quot; + f.read() + &quot;&lt;/pre&gt;&quot;
+if __name__ == &quot;__main__&quot;:
+    app.run(host=&quot;0.0.0.0&quot;, debug=True)
+PY
+
+printf '%s\n' &quot;flask&gt;=3.0&quot; &quot;requests&quot; &gt; requirements.txt
+git init -q .
+git add -A
+git -c user.name=lab -c user.email=lab@example.com commit -qm base
+
+echo &quot;== 待审代码行数 ==&quot;
+wc -l &lt; voucher.py
+echo &quot;== 源与汇定位 ==&quot;
+grep -nE 'request\.args\.get|execute\(|shell=True|os\.path\.join|&quot;&lt;h1&gt;&quot;|SECRET_KEY|debug=True|0\.0\.0\.0' voucher.py
+
+# B. 生成修复补丁并用 git apply 重放
+cat &gt; guard.py &lt;&lt;'PY'
+import html, os, re
+
+HOST = re.compile(r&quot;[A-Za-z0-9.-]{1,64}&quot;)
+NAME = re.compile(r&quot;[a-z0-9_]{1,32}\.txt&quot;)
+
+def check_id(v):
+    if not (v.isdigit() and 1 &lt;= len(v) &lt;= 9):
+        raise ValueError(&quot;id 必须是 1 到 9 位数字&quot;)
+    return v
+
+def check_host(v):
+    if not HOST.fullmatch(v):
+        raise ValueError(&quot;host 只能含字母数字点和横线&quot;)
+    return v
+
+def check_name(v, base=&quot;/srv/vouchers&quot;):
+    if not NAME.fullmatch(v):
+        raise ValueError(&quot;文件名只能是小写字母数字下划线加 .txt&quot;)
+    root = os.path.realpath(base)
+    path = os.path.realpath(os.path.join(root, v))
+    if os.path.dirname(path) != root:
+        raise ValueError(&quot;路径越界&quot;)
+    return path
+
+def esc(v):
+    return html.escape(str(v), quote=True)
+PY
+
+cat &gt; voucher.py &lt;&lt;'PY'
+import os, sqlite3, subprocess
+from flask import Flask, request
+
+import guard
+
+app = Flask(__name__)
+BASE = &quot;/srv/vouchers&quot;
+SECRET_KEY = os.environ[&quot;APP_SECRET&quot;]
+DB = &quot;/srv/app.db&quot;
+
+def query(sql, args=()):
+    conn = sqlite3.connect(DB)
+    return conn.execute(sql, args).fetchall()
+
+@app.route(&quot;/voucher&quot;)
+def voucher():
+    vid = guard.check_id(request.args.get(&quot;id&quot;, &quot;&quot;))
+    rows = query(&quot;SELECT code FROM vouchers WHERE id = ?&quot;, (vid,))
+    return &quot;&lt;h1&gt;&quot; + guard.esc(rows) + &quot;&lt;/h1&gt;&quot;
+
+@app.route(&quot;/net&quot;)
+def net():
+    host = guard.check_host(request.args.get(&quot;host&quot;, &quot;&quot;))
+    out = subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, host], capture_output=True, check=True, timeout=5)
+    return &quot;&lt;pre&gt;&quot; + guard.esc(out.stdout.decode()) + &quot;&lt;/pre&gt;&quot;
+@app.route(&quot;/file&quot;)
+def read_file():
+    path = guard.check_name(request.args.get(&quot;name&quot;, &quot;&quot;), BASE)
+    with open(path) as f:
+        return &quot;&lt;pre&gt;&quot; + guard.esc(f.read()) + &quot;&lt;/pre&gt;&quot;
+if __name__ == &quot;__main__&quot;:
+    app.run(debug=False)
+PY
+
+printf '%s\n' &quot;flask==3.0.3&quot; &quot;requests==2.31.0&quot; &gt; requirements.txt
+
+git diff &gt; fix.patch
+echo &quot;== 补丁统计 ==&quot;
+git diff --stat
+git checkout -- voucher.py requirements.txt
+echo &quot;回滚后 shell=True 出现次数: $(grep -c 'shell=True' voucher.py)&quot;
+git apply --check fix.patch &amp;&amp; echo &quot;补丁可以干净应用&quot;
+git apply fix.patch
+
+# C. 复测: 7 条纯函数 + 6 条静态
+cat &gt; test_guard.py &lt;&lt;'PY'
+import tempfile
+import guard
+
+def reject(fn):
+    try:
+        fn()
+        return &quot;FAIL&quot;
+    except ValueError:
+        return &quot;PASS&quot;
+
+def accept(fn):
+    try:
+        fn()
+        return &quot;PASS&quot;
+    except ValueError:
+        return &quot;FAIL&quot;
+
+tmp = tempfile.mkdtemp()
+rows = [
+    (&quot;F01&quot;, &quot;拒绝 1 OR 1=1&quot;, reject(lambda: guard.check_id(&quot;1 OR 1=1&quot;))),
+    (&quot;F02&quot;, &quot;拒绝超长 id&quot;, reject(lambda: guard.check_id(&quot;1234567890&quot;))),
+    (&quot;F03&quot;, &quot;拒绝分号 host&quot;, reject(lambda: guard.check_host(&quot;127.0.0.1;id&quot;))),
+    (&quot;F04&quot;, &quot;拒绝穿越路径&quot;, reject(lambda: guard.check_name(&quot;../etc/passwd&quot;))),
+    (&quot;F05&quot;, &quot;拒绝大写后缀名&quot;, reject(lambda: guard.check_name(&quot;A.TXT&quot;))),
+    (&quot;F06&quot;, &quot;接受合法文件名&quot;, accept(lambda: guard.check_name(&quot;v01.txt&quot;, tmp))),
+    (&quot;F07&quot;, &quot;转义尖括号&quot;, &quot;PASS&quot; if &quot;&lt;&quot; not in guard.esc(&quot;&lt;script&gt;&quot;) else &quot;FAIL&quot;),
+]
+for r in rows:
+    print(&quot;|&quot;.join(r))
+PY
+
+python3 test_guard.py &gt; guard_result.tsv
+echo &quot;== 纯函数复测 ==&quot;
+cat guard_result.tsv
+echo &quot;通过 $(grep -c 'PASS$' guard_result.tsv) / 共 $(grep -c . guard_result.tsv) 条&quot;
+
+cat &gt; retest.sh &lt;&lt;'SH'
+set -u
+pass=0; total=0
+check() {
+  total=$((total + 1))
+  if [ &quot;$2&quot; = &quot;$3&quot; ]; then
+    pass=$((pass + 1))
+    printf '%s|%s|已修复\n' &quot;$1&quot; &quot;$4&quot;
+  else
+    printf '%s|%s|未修复\n' &quot;$1&quot; &quot;$4&quot;
+  fi
+}
+check G01 &quot;$(grep -c 'execute(sql, args)' voucher.py)&quot; &quot;1&quot; &quot;SQL 改成参数化&quot;
+check G02 &quot;$(grep -c 'shell=True' voucher.py)&quot; &quot;0&quot; &quot;去掉 shell=True&quot;
+check G03 &quot;$(grep -c 'os.environ\[&quot;APP_SECRET&quot;\]' voucher.py)&quot; &quot;1&quot; &quot;密钥取自环境变量&quot;
+check G04 &quot;$(grep -c 'debug=True' voucher.py)&quot; &quot;0&quot; &quot;关闭调试模式&quot;
+check G05 &quot;$(grep -c 'guard.esc(' voucher.py)&quot; &quot;3&quot; &quot;输出全部转义&quot;
+check G06 &quot;$(grep -c '==' requirements.txt)&quot; &quot;2&quot; &quot;依赖钉死版本&quot;
+echo &quot;静态复测: $pass/$total 通过&quot;
+SH
+
+bash retest.sh &gt; retest_result.tsv
+cat retest_result.tsv
+echo &quot;== 结论: 纯函数 $(grep -c 'PASS$' guard_result.tsv)/7, 静态 $(grep -c '已修复' retest_result.tsv)/6 ==&quot;</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>如果 git commit 报缺少身份，就在命令前面加 -c user.name=lab -c user.email=lab@example.com。复测里 grep -c 在没有匹配时也会输出 0，所以用 $() 捕获数字来比是安全的。audit.tsv 的行号必须对着 grep -n 的真实输出写，写错了 verify 会立刻暴露；git apply 失败时先看是不是回滚没干净，用 git status 确认工作区。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>安全审计与修复补丁交付</h2></div>
+  <p class="brief">选一段你自己写的或实验环境里的 30 到 60 行服务端代码（没有就拿本课 lab 的 30 行示例改两处再上），完成一次完整审计：登记问题清单、写最小修复补丁、补正向与反向复测，最后在干净检出上重放补丁并生成一份含边界、清单、补测、结论、限制五节的报告。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>代码与依赖清单都要钉在 git 基线里，先提交原始版本再改，保证 git diff 只包含修复</li><li>审计清单用五列：编号、位置（文件:行号）、类别、严重度、修复建议，至少 6 条，类别要覆盖输入验证、输出编码、依赖三类</li><li>修复必须是最小改动，每条改动都能对上清单里的一条编号；补丁用 git diff &gt; fix.patch 生成</li><li>复测成对：每条修复至少一个正向用例和一个反向用例，结果写两列（期望、实测），由脚本比对后判「已修复/未修复」</li><li>报告写五节：审计边界、问题清单、补丁说明、复测结果、已知限制，结论里给出已修复与未修复条数</li><li>整个流程一条命令能跑完，最后打印补丁能否应用、复测通过数与报告章节数</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只做第一步：建目录、写 boundary.txt（三行）、把代码和依赖清单提交成基线，然后 git status 确认工作区干净。</li><li>用 grep -nE 把源与汇的候选行全部列出来，逐条人工判断是否外部可控，命中但不构成问题的要写下理由，别直接删掉。</li><li>按清单逐条改：先改最痛的（命令注入、SQL、路径穿越），每改一条就 git diff 看一眼，确认只动了那一处。</li><li>补丁生成后立刻 git checkout 回滚再用 git apply --check 预检，确认能干净应用，这一步在提交之前做。</li><li>写复测脚本并让它自己算结论，用 grep -c 统计通过条数；最后拼报告，五节各写一次，限制一节必须写清哪些路径没验证。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=b15_project
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT&quot;; cd &quot;$ROOT&quot; || exit 1
+git init -q .
+
+# 1) 边界: TODO 写 boundary.txt, 至少三行
+#    演练目标 / 允许动作 / 禁止动作, 并写清只在本机实验环境做
+
+# 2) 基线: TODO 写 target.py(30 到 60 行, 至少含 3 类问题) 和 requirements.txt
+#    3 类可以是: 输入验证缺失、输出编码缺失、依赖未钉版本
+#    然后 git add -A 并提交基线
+
+# 3) 审计: TODO 用 grep -nE 定位源与汇, 写出 audit.tsv 五列, 至少 6 条
+#    列: 编号|位置|类别|严重度|修复建议
+
+# 4) 补丁: TODO 改代码(最小改动), 生成 fix.patch
+#    然后 git checkout 回滚, git apply --check 预检, git apply 重放
+
+# 5) 复测: TODO 写 test_*.py 正向+反向用例 和 retest.sh 静态检查
+#    结果写 retest_result.tsv, 由脚本比对期望与实测后判已修复/未修复
+
+# 6) 报告: TODO 生成 report.md 五节
+#    审计边界 / 问题清单 / 补丁说明 / 复测结果 / 已知限制
+
+# 7) 收尾: TODO 打印补丁可否应用、复测通过数、报告章节数
+grep -c '^## ' report.md 2&gt;/dev/null || echo &quot;report.md 还没写&quot;</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=b15_project
+rm -rf &quot;$ROOT&quot;; mkdir -p &quot;$ROOT&quot;; cd &quot;$ROOT&quot; || exit 1
+git init -q .
+
+# 1) 边界
+printf '%s\n' \
+  &quot;审计目标: 本机目录里自写的 30 行示例服务端代码&quot; \
+  &quot;允许动作: 静态审计、本地运行复测脚本、git 操作&quot; \
+  &quot;禁止动作: 对任何真实站点发请求、打生产环境、上传恶意文件&quot; &gt; boundary.txt
+
+# 2) 基线: 待审代码 + 依赖清单
+cat &gt; target.py &lt;&lt;'PY'
+import os, sqlite3, subprocess
+from flask import Flask, request
+
+app = Flask(__name__)
+BASE = &quot;/srv/files&quot;
+SECRET_KEY = &quot;dev-secret-2024&quot;
+DB = &quot;/srv/app.db&quot;
+
+def query(sql):
+    conn = sqlite3.connect(DB)
+    return conn.execute(sql).fetchall()
+
+@app.route(&quot;/item&quot;)
+def item():
+    iid = request.args.get(&quot;id&quot;, &quot;&quot;)
+    rows = query(&quot;SELECT name FROM items WHERE id = &quot; + iid)
+    return &quot;&lt;h1&gt;&quot; + str(rows) + &quot;&lt;/h1&gt;&quot;
+
+@app.route(&quot;/net&quot;)
+def net():
+    host = request.args.get(&quot;host&quot;, &quot;&quot;)
+    out = subprocess.check_output(&quot;ping -c 1 &quot; + host, shell=True)
+    return &quot;&lt;pre&gt;&quot; + out.decode() + &quot;&lt;/pre&gt;&quot;
+@app.route(&quot;/file&quot;)
+def read_file():
+    name = request.args.get(&quot;name&quot;, &quot;&quot;)
+    with open(os.path.join(BASE, name)) as f:
+        return &quot;&lt;pre&gt;&quot; + f.read() + &quot;&lt;/pre&gt;&quot;
+if __name__ == &quot;__main__&quot;:
+    app.run(host=&quot;0.0.0.0&quot;, debug=True)
+PY
+printf '%s\n' &quot;flask&gt;=3.0&quot; &quot;requests&quot; &gt; requirements.txt
+git add -A
+git -c user.name=lab -c user.email=lab@example.com commit -qm base
+
+# 3) 审计: 先定位再登记
+echo &quot;== 源与汇候选行 ==&quot;
+grep -nE 'request\.args\.get|execute\(|query\(|shell=True|os\.path\.join|&quot;&lt;h1&gt;&quot;|&quot;&lt;pre&gt;&quot;|SECRET_KEY|debug=True|0\.0\.0\.0' target.py
+
+printf '%s\n' \
+  &quot;A01|target.py:16|SQL 拼接注入|高|改参数化 execute(sql, (iid,)) + id 白名单&quot; \
+  &quot;A02|target.py:22|命令注入 shell=True|高|白名单 host + 参数列表 shell=False&quot; \
+  &quot;A03|target.py:27|路径穿越|高|白名单文件名 + realpath 前缀校验&quot; \
+  &quot;A04|target.py:17,23,28|输出未编码 XSS|中|html.escape(quote=True)&quot; \
+  &quot;A05|target.py:6|硬编码密钥|中|从环境变量读取&quot; \
+  &quot;A06|target.py:30|debug 且监听 0.0.0.0|中|debug=False, 只监听 127.0.0.1&quot; \
+  &quot;A07|requirements.txt|依赖未钉死版本|中|写 == 精确版本&quot; &gt; audit.tsv
+echo &quot;== 审计清单 ==&quot;
+cat audit.tsv
+echo &quot;共 $(grep -c . audit.tsv) 条, 高风险 $(awk -F'|' '$4==&quot;高&quot;' audit.tsv | grep -c .) 条&quot;
+
+# 4) 补丁: 最小改动
+cat &gt; guard.py &lt;&lt;'PY'
+import html, os, re
+
+HOST = re.compile(r&quot;[A-Za-z0-9.-]{1,64}&quot;)
+NAME = re.compile(r&quot;[a-z0-9_]{1,32}\.txt&quot;)
+
+def check_id(v):
+    if not (v.isdigit() and 1 &lt;= len(v) &lt;= 9):
+        raise ValueError(&quot;id 必须是 1 到 9 位数字&quot;)
+    return v
+
+def check_host(v):
+    if not HOST.fullmatch(v):
+        raise ValueError(&quot;host 只能含字母数字点和横线&quot;)
+    return v
+
+def check_name(v, base=&quot;/srv/files&quot;):
+    if not NAME.fullmatch(v):
+        raise ValueError(&quot;文件名只能是小写字母数字下划线加 .txt&quot;)
+    root = os.path.realpath(base)
+    path = os.path.realpath(os.path.join(root, v))
+    if os.path.dirname(path) != root:
+        raise ValueError(&quot;路径越界&quot;)
+    return path
+
+def esc(v):
+    return html.escape(str(v), quote=True)
+PY
+
+cat &gt; target.py &lt;&lt;'PY'
+import os, sqlite3, subprocess
+from flask import Flask, request
+
+import guard
+
+app = Flask(__name__)
+BASE = &quot;/srv/files&quot;
+SECRET_KEY = os.environ[&quot;APP_SECRET&quot;]
+DB = &quot;/srv/app.db&quot;
+
+def query(sql, args=()):
+    conn = sqlite3.connect(DB)
+    return conn.execute(sql, args).fetchall()
+
+@app.route(&quot;/item&quot;)
+def item():
+    iid = guard.check_id(request.args.get(&quot;id&quot;, &quot;&quot;))
+    rows = query(&quot;SELECT name FROM items WHERE id = ?&quot;, (iid,))
+    return &quot;&lt;h1&gt;&quot; + guard.esc(rows) + &quot;&lt;/h1&gt;&quot;
+
+@app.route(&quot;/net&quot;)
+def net():
+    host = guard.check_host(request.args.get(&quot;host&quot;, &quot;&quot;))
+    out = subprocess.run([&quot;ping&quot;, &quot;-c&quot;, &quot;1&quot;, host], capture_output=True, check=True, timeout=5)
+    return &quot;&lt;pre&gt;&quot; + guard.esc(out.stdout.decode()) + &quot;&lt;/pre&gt;&quot;
+@app.route(&quot;/file&quot;)
+def read_file():
+    path = guard.check_name(request.args.get(&quot;name&quot;, &quot;&quot;), BASE)
+    with open(path) as f:
+        return &quot;&lt;pre&gt;&quot; + guard.esc(f.read()) + &quot;&lt;/pre&gt;&quot;
+if __name__ == &quot;__main__&quot;:
+    app.run(debug=False)
+PY
+printf '%s\n' &quot;flask==3.0.3&quot; &quot;requests==2.31.0&quot; &gt; requirements.txt
+
+git diff &gt; fix.patch
+git checkout -- target.py requirements.txt
+if git apply --check fix.patch; then APPLY=&quot;可以干净应用&quot;; else APPLY=&quot;不可应用&quot;; fi
+echo &quot;补丁预检: $APPLY&quot;
+git apply fix.patch
+
+# 5) 复测: 正向 + 反向
+cat &gt; test_guard.py &lt;&lt;'PY'
+import tempfile
+import guard
+
+def reject(fn):
+    try:
+        fn()
+        return &quot;FAIL&quot;
+    except ValueError:
+        return &quot;PASS&quot;
+
+def accept(fn):
+    try:
+        fn()
+        return &quot;PASS&quot;
+    except ValueError:
+        return &quot;FAIL&quot;
+
+rows = [
+    (&quot;R01&quot;, &quot;id 正常通过&quot;, accept(lambda: guard.check_id(&quot;42&quot;))),
+    (&quot;R02&quot;, &quot;id 注入被拒&quot;, reject(lambda: guard.check_id(&quot;1 OR 1=1&quot;))),
+    (&quot;R03&quot;, &quot;host 正常通过&quot;, accept(lambda: guard.check_host(&quot;127.0.0.1&quot;))),
+    (&quot;R04&quot;, &quot;host 注入被拒&quot;, reject(lambda: guard.check_host(&quot;127.0.0.1;id&quot;))),
+    (&quot;R05&quot;, &quot;穿越路径被拒&quot;, reject(lambda: guard.check_name(&quot;../etc/passwd&quot;))),
+    (&quot;R06&quot;, &quot;合法文件名通过&quot;, accept(lambda: guard.check_name(&quot;v01.txt&quot;, tempfile.mkdtemp()))),
+    (&quot;R07&quot;, &quot;输出被转义&quot;, &quot;PASS&quot; if &quot;&lt;&quot; not in guard.esc(&quot;&lt;b&gt;&quot;) else &quot;FAIL&quot;),
+]
+for r in rows:
+    print(&quot;|&quot;.join(r))
+PY
+python3 test_guard.py &gt; retest_result.tsv
+cat retest_result.tsv
+fixed=$(grep -c 'PASS$' retest_result.tsv)
+total=$(grep -c . retest_result.tsv)
+echo &quot;复测通过 $fixed/$total&quot;
+
+# 6) 报告: 五节
+{
+  printf '%s\n' &quot;# 审计与修复报告&quot;
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 一、审计边界&quot;
+  cat boundary.txt
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 二、问题清单&quot;
+  while IFS='|' read -r id pos kind sev fix; do
+    echo &quot;- $id $pos $kind 严重度 $sev 建议 $fix&quot;
+  done &lt; audit.tsv
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 三、补丁说明&quot;
+  echo &quot;补丁文件 fix.patch, 覆盖问题 A01 到 A07&quot;
+  echo &quot;预检结果: $APPLY&quot;
+  git diff --stat HEAD
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 四、复测结果&quot;
+  while IFS='|' read -r id name st; do echo &quot;- $id $name $st&quot;; done &lt; retest_result.tsv
+  echo &quot;通过 $fixed/$total&quot;
+  printf '%s\n' &quot;&quot;
+  printf '%s\n' &quot;## 五、已知限制&quot;
+  echo &quot;复测只覆盖纯函数层, Flask 路由需在装了 flask 的环境里再跑一遍&quot;
+  echo &quot;依赖审计只做版本钉死, 未联网跑 pip-audit, 漏洞库比对留待联网环境&quot;
+} &gt; report.md
+
+# 7) 收尾
+echo &quot;== 报告章节 ==&quot;
+grep -c '^## ' report.md
+echo &quot;== 复测 ==&quot;
+echo &quot;通过 $fixed/$total 条&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>一条命令跑完不报错，审计清单打印「共 7 条, 高风险 3 条」，且除依赖那条外，每条位置的行号都能在 grep 打出的候选行里找到</span></li><li><input type="checkbox"><span>git apply --check fix.patch 通过并打印「补丁可以干净应用」，回滚前后 diff 只涉及 target.py 与 requirements.txt 两个文件</span></li><li><input type="checkbox"><span>test_guard.py 输出 7 行且全部是 PASS，包含三个正向用例（R01、R03、R06）和四个反向用例（R02、R04、R05、R07）</span></li><li><input type="checkbox"><span>report.md 有五个二级标题，第四节写出通过条数，第五节至少两条限制，且限制描述与实际做法一致</span></li><li><input type="checkbox"><span>把 requirements.txt 改回 flask&gt;=3.0 再跑一次，静态复测的依赖那条变成未修复，说明判据真的在检查内容而不是写死的结论</span></li><li><input type="checkbox"><span>报告里的问题清单每条都写了修复建议，且补丁里能找到对应改动；没有出现「已修复」但补丁未改的条目</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>把 audit.tsv 加第六列「复测编号」，让每条问题都能追到具体复测用例，报告里用 join 的方式把两表拼起来输出</li><li>给 retest.sh 加退出码：只要有任意一条未修复就 exit 1，方便接进 CI；再写一个全通过的场景确认返回 0</li><li>在联网环境加一步 pip-audit -r requirements.txt，把输出里的漏洞编号与修复版本整理进报告第五节，标注哪些是本次处理、哪些接受风险</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B14.html">← 第 14 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B16.html">第 16 课：靶场实战与漏洞报告 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

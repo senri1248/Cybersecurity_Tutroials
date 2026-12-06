@@ -1,0 +1,1353 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSRF 与 XXE · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能看出一个“帮我抓张图”的接口为什么会变成内网代理，会用固定用例验证服务端到底能摸到哪些内部资源，再把白名单、DNS 解析与 XML 解析器配置改到位，最后复测到每个危险用例都被拒绝。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B10" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 10 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">40</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>SSRF 与 XXE</h1>
+    <p class="tagline">学完你能看出一个“帮我抓张图”的接口为什么会变成内网代理，会用固定用例验证服务端到底能摸到哪些内部资源，再把白名单、DNS 解析与 XML 解析器配置改到位，最后复测到每个危险用例都被拒绝。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">40 道练习</span>
+      <span class="pill green">项目：图片抓取接口安全审查：SSRF 与 XXE 的离线复测工具</span>
+      <span class="pill">先完成第 9 课；会写 shell 循环、会用 curl 发基本请求</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用人话讲清 SSRF 与 XXE 的成因：都是服务端替别人去发请求或读文件，危险动作发生在业务代码之前</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把“能不能连上”变成可判断的信号，写出 目标|预期|实测|结论 四列的内网探测表</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>说出白名单为什么必须解析后按 IP 再校验一次，并解释 DNS 重绑与重定向是怎么绕过字符串校验的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>给一个图片抓取接口写出四层修复方案，并用一组固定用例复测到全部 400</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>SSRF 是怎么发生的：服务端替你把请求发了出去</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo1.sh</span></div>
+    <pre class="code"><code># 抓图接口访问日志: 时间|客户端IP|被抓取的URL
+printf '%s\n' \
+  &quot;10:00:01|203.0.113.9|https://cdn.example.com/a.jpg&quot; \
+  &quot;10:00:05|203.0.113.9|http://127.0.0.1:8080/admin&quot; \
+  &quot;10:00:09|203.0.113.9|http://169.254.169.254/latest/meta-data/&quot; \
+  &quot;10:00:14|198.51.100.7|http://10.0.0.5:6379/&quot; &gt; fetch.log
+
+# 取出每行第三列, 再抽出主机名, 最后标出它是不是内网或本机地址
+cut -d'|' -f3 fetch.log | sed -E 's#^[a-z]+://([^/:]+).*#\1#' | \
+  awk '{
+    if ($0 ~ /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)/) print $0&quot; 内网&quot;
+    else print $0&quot; 外部&quot;
+  }'</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>cdn.example.com 外部
+127.0.0.1 内网
+169.254.169.254 内网
+10.0.0.5 内网</code></div>
+  </div></div>
+  
+  <p class="prose">SSRF 的全名是服务端请求伪造（server-side request forgery）。这里的“伪造”不是伪造身份，指的是让别人的服务器去发一个请求：这个请求本该由攻击者自己发，但他从外面发不到那个地址，于是借服务端的手发出去，再把结果带回来。</p>
+    <p class="prose">成因只有一个形状：出现“用户给一个地址，服务端拿着这个地址去取东西”的功能。远程图片抓取（把外站图片存到自己服务器）、网页缩略图、头像 URL、RSS 订阅、webhook 回调测试、在线 PDF 渲染、OCR 取图，只要有一处把它做成了“传 URL 就抓”，入口就有了。</p>
+    <p class="prose">要真的出问题需要三件事同时成立：一是有可控的地址入口；二是服务端真的会去请求这个地址；三是目标那一头有值得看的东西，比如只监听 127.0.0.1 的管理端口、云元数据、内网另一台机器上的服务。三件事缺一件，SSRF 就落不了地，所以修复可以从任何一环下手，这也是它好修的地方。</p>
+    <p class="prose">为什么服务端比你摸得深？因为它自己的网络位置不一样。它常在 DMZ 或内网里，能访问 127.0.0.1（永远指向它自己）、10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 这些私有网段，还有 169.254.0.0/16 这个链路本地段（云上的元数据服务通常就在 169.254.169.254）。你的浏览器在用户侧，这些地址一律够不着。</p>
+    <p class="prose">按能不能看到结果，SSRF 分三档，名字先记住：全回显是把对方返回的内容原样带回来；半回显只看得到状态码、返回长度或者报错信息；盲 SSRF 什么都看不到，只能靠响应时间差或者让目标替你发起一次出网请求来间接判断。档位不同，探测手法完全不同，后面第 2 节专门讲。</p>
+    <p class="prose">很多人第一次遇到会觉得“不就是抓个图吗”。危险恰恰在这里：功能本身很无辜，做的人只想着图片能不能显示，没想过这个 URL 里可以填 http://127.0.0.1:8080/admin。判断入口的办法很简单，把所有“地址来自用户”的地方列出来，再问一句“服务端会不会真的去访问它”。</p>
+    <p class="prose">本课所有演练动作（探测、绕过、构造 XML）只在自己的实验环境、CTF 靶场或明确写进授权书的目标上做。对没有授权的地址发探测请求，哪怕只发一个 HEAD、哪怕什么也没读到，性质上都属于未经允许访问，这条线不能越。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SSRF 是让服务端替外部去发请求，借的是服务端的网络位置，不是伪造身份</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>成因统一成一句形状：用户给地址、服务端去取；抓图、缩略图、webhook、PDF 渲染都算</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>成立要三件事：可控地址入口、服务端真发请求、目标处有内部资源；断任何一环都能修</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>服务端能到 127.0.0.1 与三个私有网段，还有 169.254.169.254 元数据，浏览器一个都够不着</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按可见度分全回显、半回显、盲三档，档位决定探测手法，也决定你能证明什么</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3" data-explain="%E5%9B%9B%E8%A1%8C%E9%87%8C%20127.0.0.1%E3%80%8110.0.0.5%E3%80%81169.254.169.254%20%E5%88%86%E5%88%AB%E5%91%BD%E4%B8%AD%20127.%E3%80%8110.%E3%80%81169.254.%20%E4%B8%89%E4%B8%AA%E5%89%8D%E7%BC%80%EF%BC%8Ccdn.example.com%20%E4%B8%80%E4%B8%AA%E9%83%BD%E4%B8%8D%E5%91%BD%E4%B8%AD%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%203%E3%80%82%E6%B3%A8%E6%84%8F%2010%5C.%20%E8%BF%99%E4%B8%AA%E5%89%8D%E7%BC%80%E4%BC%9A%E6%8A%8A%2010.0.0.5%20%E5%92%8C%20100.64.1.1%20%E8%BF%99%E7%B1%BB%E5%9C%B0%E5%9D%80%E5%88%86%E5%BC%80%EF%BC%9A100%20%E7%9A%84%E7%AC%AC%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E6%98%AF%201%EF%BC%8C%E7%AC%AC%E4%BA%8C%E4%B8%AA%E6%98%AF%200%EF%BC%8C%E4%BD%86%E6%AD%A3%E5%88%99%E8%A6%81%E6%B1%82%E2%80%9C10%20%E5%90%8E%E9%9D%A2%E7%B4%A7%E8%B7%9F%E4%B8%80%E4%B8%AA%E7%82%B9%E2%80%9D%EF%BC%8C100.64.1.1%20%E5%9C%A8%2010%20%E4%B9%8B%E5%90%8E%E6%98%AF%200%20%E4%B8%8D%E6%98%AF%E7%82%B9%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%8D%E4%BC%9A%E8%AF%AF%E5%88%A4%E3%80%82%E8%BF%99%E7%B1%BB%E8%BE%B9%E7%95%8C%E5%B0%B1%E6%98%AF%E5%86%99%E6%A0%A1%E9%AA%8C%E8%A7%84%E5%88%99%E6%97%B6%E6%9C%80%E8%8A%B1%E6%97%B6%E9%97%B4%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份“被请求过的主机”清单里，有几行是明显的内网或本机地址？这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;127.0.0.1&quot; &quot;10.0.0.5&quot; &quot;cdn.example.com&quot; &quot;169.254.169.254&quot; &gt; hosts.txt
+grep -cE '^(127\.|10\.|169\.254\.)' hosts.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-c 数的是匹配的行数，-E 让竖线表示“任选一个”，每个点都写成 \. 才是字面上的点。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="127.0.0.1%20-%3E%20http%3A%2F%2F127.0.0.1%3A8080%2Fadmin%0Acdn.example.com%20-%3E%20https%3A%2F%2Fcdn.example.com%2Fa.jpg" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E5%89%A5%E6%8E%89%20http%3A%2F%2F%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E6%8B%AC%E5%8F%B7%E9%87%8C%E7%9A%84%20%5B%5E%2F%3A%5D%2B%20%E4%BB%8E%201%20%E5%BC%80%E5%A7%8B%E5%8F%96%E5%88%B0%E5%86%92%E5%8F%B7%E5%89%8D%EF%BC%8C%E5%BE%97%E5%88%B0%20127.0.0.1%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%A1%8C%E5%89%A5%E6%8E%89%20https%3A%2F%2F%20%E4%B9%8B%E5%90%8E%E5%8F%96%E5%88%B0%E6%96%9C%E6%9D%A0%E5%89%8D%EF%BC%8C%E5%BE%97%E5%88%B0%20cdn.example.com%E3%80%82%E8%BF%99%E9%87%8C%E7%94%A8%E7%9A%84%E6%98%AF%20%5B%5E%2F%3A%5D%2B%20%E8%80%8C%E4%B8%8D%E6%98%AF%20%5B%5E%2F%5D%2B%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%B8%A6%E7%AB%AF%E5%8F%A3%E7%9A%84%E5%9C%B0%E5%9D%80%E5%A6%82%E6%9E%9C%E5%8F%AA%E6%88%AA%E5%88%B0%E6%96%9C%E6%9D%A0%EF%BC%8C%E4%BC%9A%E6%8A%8A%20%3A8080%20%E4%B8%80%E8%B5%B7%E5%B8%A6%E8%BF%9B%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%8C%E5%90%8E%E9%9D%A2%E6%8C%89%E4%B8%BB%E6%9C%BA%E5%90%8D%E5%81%9A%E7%99%BD%E5%90%8D%E5%8D%95%E6%AF%94%E5%AF%B9%E5%B0%B1%E5%BE%88%E9%9A%BE%E5%86%99%E5%AF%B9%E3%80%82%E7%9C%8B%E5%88%B0%20127.0.0.1%20%E5%87%BA%E7%8E%B0%E5%9C%A8%E6%97%A5%E5%BF%97%E9%87%8C%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%A2%AB%E6%8C%87%E5%8E%BB%E8%AE%BF%E9%97%AE%E5%AE%83%E8%87%AA%E5%B7%B1%E4%BA%86%EF%BC%8C%E8%BF%99%E6%AD%A3%E6%98%AF%20SSRF%20%E6%9C%80%E5%85%B8%E5%9E%8B%E7%9A%84%E4%B8%80%E6%AD%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令把每个 URL 的主机名抽出来拼在前面打印。屏幕上四步的输出是什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;http://127.0.0.1:8080/admin&quot; &quot;https://cdn.example.com/a.jpg&quot; &gt; urls.txt
+while read -r u; do
+  h=$(printf '%s\n' &quot;$u&quot; | sed -E 's#^[a-z]+://([^/:]+).*#\1#')
+  printf '%s -&gt; %s\n' &quot;$h&quot; &quot;$u&quot;
+done &lt; urls.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>sed 的替换靠括号分组，反斜杠 1 表示“第一个括号里匹配到的内容”；[^/:]+ 表示一路取到斜杠或冒号为止。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%20SSRF%20%E5%85%A5%E5%8F%A3%E5%8F%AA%E8%A6%81%E4%B8%89%E9%97%AE%EF%BC%9A%E5%9C%B0%E5%9D%80%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E7%94%A8%E6%88%B7%E6%8E%A7%E5%88%B6%E3%80%81%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%BC%9A%E4%B8%8D%E4%BC%9A%E7%9C%9F%E5%8E%BB%E8%AF%B7%E6%B1%82%E3%80%81%E8%AF%B7%E6%B1%82%E7%9B%AE%E6%A0%87%E6%9C%89%E6%B2%A1%E6%9C%89%E5%86%85%E9%83%A8%E8%B5%84%E6%BA%90%E3%80%82%E6%9C%89%E2%80%9C%E8%BF%9C%E7%A8%8B%E6%8A%93%E5%8F%96%E2%80%9D%E5%AD%97%E6%A0%B7%E7%9A%84%E5%8A%9F%E8%83%BD%E4%B8%89%E9%97%AE%E5%87%A0%E4%B9%8E%E5%85%A8%E4%B8%AD%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AE%A1%E6%9F%A5%E6%97%B6%E5%85%88%E7%9C%8B%E8%BF%99%E7%B1%BB%E6%8E%A5%E5%8F%A3%EF%BC%8C%E6%8A%8A%E5%AE%83%E4%BB%AC%E7%9A%84%E5%85%A5%E5%8F%82%E5%92%8C%E5%87%BA%E7%AB%99%E8%A1%8C%E4%B8%BA%E4%B8%80%E6%9D%A1%E6%9D%A1%E5%88%97%E5%87%BA%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个功能最可能变成 SSRF 入口？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%99%BB%E5%BD%95%E9%A1%B5%E6%94%B6%E7%9A%84%E6%98%AF%E7%94%A8%E6%88%B7%E5%90%8D%E5%92%8C%E5%8F%A3%E4%BB%A4%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B8%8D%E4%BC%9A%E6%8B%BF%E5%AE%83%E5%8E%BB%E5%8F%91%E8%AF%B7%E6%B1%82%EF%BC%9B%E5%AE%83%E5%AF%B9%E5%BA%94%E7%9A%84%E6%98%AF%E5%8F%A6%E4%B8%80%E7%B1%BB%E9%97%AE%E9%A2%98%EF%BC%88%E5%BC%B1%E5%8F%A3%E4%BB%A4%E3%80%81%E7%88%86%E7%A0%B4%E3%80%81%E4%BC%9A%E8%AF%9D%E7%AE%A1%E7%90%86%EF%BC%89%E3%80%82">
+        <span class="k">A</span>
+        <span>账号密码登录页</span>
+      </button><button class="opt" data-ok="1" data-why="%E8%BF%99%E6%AD%A3%E6%98%AF%E2%80%9C%E7%94%A8%E6%88%B7%E7%BB%99%E5%9C%B0%E5%9D%80%E3%80%81%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8E%BB%E5%8F%96%E2%80%9D%E7%9A%84%E5%BD%A2%E7%8A%B6%EF%BC%9A%E5%9C%B0%E5%9D%80%E5%AE%8C%E5%85%A8%E5%8F%AF%E6%8E%A7%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9C%9F%E7%9A%84%E4%BC%9A%E5%8F%91%E8%B5%B7%E8%AF%B7%E6%B1%82%EF%BC%8C%E7%9B%AE%E6%A0%87%E9%82%A3%E5%A4%B4%E5%8F%AF%E8%83%BD%E6%98%AF%E5%86%85%E7%BD%91%E6%88%96%E5%85%83%E6%95%B0%E6%8D%AE%E6%9C%8D%E5%8A%A1%EF%BC%8C%E4%B8%89%E4%BB%B6%E4%BA%8B%E5%85%A8%E9%BD%90%E3%80%82">
+        <span class="k">B</span>
+        <span>用户填一个图片 URL、由服务端下载并保存的接口</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BD%AE%E6%92%AD%E5%9B%BE%E7%9A%84%E5%9C%B0%E5%9D%80%E5%86%99%E5%9C%A8%E5%89%8D%E7%AB%AF%E4%BB%A3%E7%A0%81%E6%88%96%E6%95%B0%E6%8D%AE%E5%BA%93%E9%87%8C%EF%BC%8C%E7%94%A8%E6%88%B7%E6%B2%A1%E6%B3%95%E6%94%B9%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E4%B9%9F%E4%B8%8D%E6%8C%89%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E5%8E%BB%E5%8F%96%EF%BC%8C%E7%BC%BA%E4%BA%86%E2%80%9C%E5%8F%AF%E6%8E%A7%E5%85%A5%E5%8F%A3%E2%80%9D%E8%BF%99%E4%B8%80%E7%8E%AF%E3%80%82">
+        <span class="k">C</span>
+        <span>首页的静态图片轮播</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%82%B9%E8%B5%9E%E5%8F%AA%E6%94%B9%E4%B8%80%E4%B8%AA%E8%AE%A1%E6%95%B0%EF%BC%8C%E4%B8%8D%E4%BA%A7%E7%94%9F%E5%87%BA%E7%AB%99%E8%AF%B7%E6%B1%82%EF%BC%9B%E5%AE%83%E6%9B%B4%E5%8F%AF%E8%83%BD%E5%87%BA%E7%9A%84%E6%98%AF%E8%B6%8A%E6%9D%83%E6%88%96%E5%88%B7%E9%87%8F%E9%97%AE%E9%A2%98%EF%BC%8C%E4%B8%8D%E6%98%AF%20SSRF%E3%80%82">
+        <span class="k">D</span>
+        <span>文章页的点赞按钮</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E5%8F%A5%E8%AF%9D%E8%AE%B0%E4%BD%8F%EF%BC%9ASSRF%20%E7%9A%84%E7%A0%B4%E5%9D%8F%E5%8A%9B%E6%9D%A5%E8%87%AA%E2%80%9C%E7%BD%91%E7%BB%9C%E4%BD%8D%E7%BD%AE%E5%B7%AE%E2%80%9D%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E7%AB%99%E5%9C%A8%E5%A4%96%E9%9D%A2%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%AB%99%E5%9C%A8%E9%87%8C%E9%9D%A2%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%94%BB%E5%87%BB%E8%80%85%E5%80%9F%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%BF%99%E4%B8%AA%E2%80%9C%E9%87%8C%E9%9D%A2%E7%9A%84%E8%BA%AB%E4%BB%BD%E2%80%9D%E5%8E%BB%E7%9C%8B%E9%87%8C%E9%9D%A2%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%82%E8%BF%99%E4%B9%9F%E8%A7%A3%E9%87%8A%E4%BA%86%E4%B8%BA%E4%BB%80%E4%B9%88%E4%BF%AE%E5%A4%8D%E8%A6%81%E5%9C%A8%E5%87%BA%E7%AB%99%E8%BF%99%E4%B8%80%E5%B1%82%E5%81%9A%E6%96%87%E7%AB%A0%E2%80%94%E2%80%94%E8%AE%A9%E6%8A%93%E5%9B%BE%E4%BB%BB%E5%8A%A1%E6%9C%AC%E8%BA%AB%E4%B8%8D%E5%9C%A8%E5%86%85%E7%BD%91%E7%BD%91%E6%AE%B5%E9%87%8C%E5%BE%85%E7%9D%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么服务端发出的请求能摸到浏览器摸不到的地方？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%B8%A6%E5%AE%BD%E5%8F%AA%E5%BD%B1%E5%93%8D%E9%80%9F%E5%BA%A6%EF%BC%8C%E4%B8%8D%E5%BD%B1%E5%93%8D%E2%80%9C%E8%83%BD%E4%B8%8D%E8%83%BD%E5%88%B0%E8%BE%BE%E2%80%9D%E3%80%82%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%E5%9C%A8%E7%94%A8%E6%88%B7%E4%BE%A7%E6%A0%B9%E6%9C%AC%E4%B8%8D%E6%98%AF%E5%B8%A6%E5%AE%BD%E9%97%AE%E9%A2%98%EF%BC%8C%E8%80%8C%E6%98%AF%E8%B7%AF%E7%94%B1%E5%92%8C%E6%9D%83%E9%99%90%E4%B8%8A%E5%B0%B1%E5%88%B0%E4%B8%8D%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>因为服务端带宽更大，能连得更远</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%B3%E4%B8%8D%E5%85%B3%20TLS%20%E6%98%AF%E5%8A%A0%E5%AF%86%E9%97%AE%E9%A2%98%EF%BC%8C%E5%92%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AE%BF%E9%97%AE%20127.0.0.1%20%E5%AE%8C%E5%85%A8%E6%97%A0%E5%85%B3%EF%BC%9B%E5%8D%B3%E4%BD%BF%E5%85%A8%E8%B5%B0%E6%98%8E%E6%96%87%EF%BC%8C%E7%94%A8%E6%88%B7%E4%BE%A7%E7%9A%84%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BE%9D%E7%84%B6%E8%BF%9E%E4%B8%8D%E5%88%B0%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%9A%84%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E3%80%82">
+        <span class="k">B</span>
+        <span>因为服务端把 HTTPS 关掉了</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82127.0.0.1%20%E6%8C%87%E5%90%91%E2%80%9C%E5%8F%91%E8%B5%B7%E8%AF%B7%E6%B1%82%E7%9A%84%E9%82%A3%E5%8F%B0%E6%9C%BA%E5%99%A8%E8%87%AA%E5%B7%B1%E2%80%9D%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%AE%BF%E9%97%AE%E5%AE%83%E5%B0%B1%E6%98%AF%E5%9C%A8%E8%AE%BF%E9%97%AE%E8%87%AA%E5%B7%B1%EF%BC%9B%E7%A7%81%E6%9C%89%E7%BD%91%E6%AE%B5%E4%B9%9F%E5%9C%A8%E5%AE%83%E7%9A%84%E8%B7%AF%E7%94%B1%E8%A1%A8%E9%87%8C%EF%BC%8C%E6%89%80%E4%BB%A5%E5%86%85%E7%BD%91%E6%9C%8D%E5%8A%A1%E5%AF%B9%E5%AE%83%E5%8F%AF%E8%A7%81%E3%80%81%E5%AF%B9%E5%A4%96%E4%B8%8D%E5%8F%AF%E8%A7%81%E3%80%82">
+        <span class="k">C</span>
+        <span>因为服务端本来就待在内网里，它的网络位置能访问自己的回环地址和私有网段</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E6%B2%A1%E6%9C%89%E8%BF%99%E6%9D%A1%E8%A7%84%E5%AE%9A%E3%80%82%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%8E%9F%E5%9B%A0%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E8%B7%91%E5%9C%A8%E7%94%A8%E6%88%B7%E6%9C%BA%E5%99%A8%E4%B8%8A%EF%BC%8C%E7%94%A8%E6%88%B7%E6%9C%BA%E5%99%A8%E5%88%B0%E5%AF%B9%E6%96%B9%E5%86%85%E7%BD%91%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E8%B7%AF%E7%94%B1%E3%80%82">
+        <span class="k">D</span>
+        <span>因为浏览器规定不许访问 80 端口</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22http%22%5D" data-explain="%5Ehttp%3A%2F%2F%20%E5%8F%AA%E5%8C%B9%E9%85%8D%E4%BB%A5%20http%3A%2F%2F%20%E5%BC%80%E5%A4%B4%E7%9A%84%E8%A1%8C%EF%BC%8C%E6%89%80%E4%BB%A5%20http%20%E9%82%A3%E4%B8%80%E8%A1%8C%E8%A2%AB%E6%95%B0%E5%88%B0%E3%80%81file%20%E9%82%A3%E4%B8%80%E8%A1%8C%E8%A2%AB%E6%BB%A4%E6%8E%89%EF%BC%8C%E8%BE%93%E5%87%BA%201%E3%80%82%E8%BF%99%E4%B8%AA%E7%A9%BA%E7%9C%8B%E8%B5%B7%E6%9D%A5%E7%AE%80%E5%8D%95%EF%BC%8C%E4%BD%86%E5%AE%83%E5%AF%B9%E5%BA%94%E7%9A%84%E6%98%AF%E4%B8%80%E4%B8%AA%E7%9C%9F%E5%AE%9E%E6%A3%80%E6%9F%A5%E9%A1%B9%EF%BC%9A%E6%8E%A5%E5%8F%A3%E5%BA%94%E8%AF%A5%E5%8F%AA%E6%8E%A5%E5%8F%97%E4%B8%80%E7%A7%8D%E5%8D%8F%E8%AE%AE%EF%BC%8C%E6%94%B6%E5%88%B0%20file%3A%2F%2F%E3%80%81gopher%3A%2F%2F%E3%80%81dict%3A%2F%2F%E3%80%81ftp%3A%2F%2F%20%E4%B8%80%E5%BE%8B%E6%8B%92%E7%BB%9D%E3%80%82%E5%BE%88%E5%A4%9A%20SSRF%20%E7%BB%95%E8%BF%87%E4%B8%8D%E6%98%AF%E6%8D%A2%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E6%8D%A2%E5%8D%8F%E8%AE%AE%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%8D%A2%E4%B8%AA%E5%8D%8F%E8%AE%AE%E5%B0%B1%E8%83%BD%E8%AE%A9%E2%80%9C%E6%8A%93%E5%9B%BE%E7%89%87%E2%80%9D%E5%8F%98%E6%88%90%E2%80%9C%E8%AF%BB%E6%9C%AC%E5%9C%B0%E6%96%87%E4%BB%B6%E2%80%9D%E6%88%96%E8%80%85%E2%80%9C%E6%9E%84%E9%80%A0%E4%BB%BB%E6%84%8F%20TCP%20%E6%95%B0%E6%8D%AE%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这段命令里的协议名，让它只数出 http 开头的地址。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;http://127.0.0.1/a.jpg&quot; &quot;file:///etc/passwd&quot; &gt; u.txt
+grep -c '^____://' u.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>抓图接口正常只该收到一种协议，名字是四个字母；另一种是本地文件协议。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%88%A4%E6%96%AD%E5%8F%AA%E6%AF%94%E4%B8%80%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%E7%AD%89%E4%BA%8E%E5%8F%AA%E8%AE%A4%20127.0.0.1%20%E8%BF%99%E4%B8%80%E7%A7%8D%E6%83%85%E5%86%B5%EF%BC%9A10.0.0.5%E3%80%81192.168.1.9%E3%80%81169.254.169.254%20%E9%83%BD%E4%BC%9A%E8%A2%AB%E5%88%A4%E6%88%90%E5%A4%96%E9%83%A8%E5%9C%B0%E5%9D%80%E6%94%BE%E8%BF%87%E5%8E%BB%EF%BC%8C%E8%80%8C%E5%AE%83%E4%BB%AC%E6%81%B0%E5%A5%BD%E6%98%AF%E5%86%85%E7%BD%91%E6%A8%AA%E5%90%91%E7%A7%BB%E5%8A%A8%E5%92%8C%E4%BA%91%E5%85%83%E6%95%B0%E6%8D%AE%E6%9C%80%E5%B8%B8%E8%90%BD%E8%84%9A%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E5%9B%9B%E4%B8%AA%E7%BD%91%E6%AE%B5%E4%B8%80%E8%B5%B7%E5%86%99%E8%BF%9B%E6%AD%A3%E5%88%99%EF%BC%9A127.%20%E6%98%AF%E6%9C%AC%E6%9C%BA%E5%9B%9E%E7%8E%AF%EF%BC%8C10.%20%E6%98%AF%2010.0.0.0%2F8%EF%BC%8C192.168.%20%E6%98%AF%20192.168.0.0%2F16%EF%BC%8C169.254.%20%E6%98%AF%E9%93%BE%E8%B7%AF%E6%9C%AC%E5%9C%B0%EF%BC%8C172.16%20%E5%88%B0%20172.31%20%E7%94%A8%20172%5C.(1%5B6-9%5D%7C2%5B0-9%5D%7C3%5B01%5D)%5C.%20%E8%A6%86%E7%9B%96%E3%80%82%E6%B3%A8%E6%84%8F%20172.%20%E4%B8%8D%E8%83%BD%E5%8F%AA%E7%94%A8%E5%89%8D%E7%BC%80%E5%8C%B9%E9%85%8D%E2%80%94%E2%80%94172.32.x%20%E5%92%8C%20172.15.x%20%E6%98%AF%E5%85%AC%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8C%E4%B8%80%E8%B5%B7%E6%8B%A6%E6%8E%89%E4%BC%9A%E8%AF%AF%E4%BC%A4%E6%AD%A3%E5%B8%B8%E5%9B%BE%E7%89%87%E3%80%82%E8%BF%99%E4%B9%9F%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%E6%AF%94%E9%BB%91%E5%90%8D%E5%8D%95%E5%A5%BD%E5%86%99%E7%9A%84%E5%8E%9F%E5%9B%A0%EF%BC%9A%E7%99%BD%E5%90%8D%E5%8D%95%E5%8F%AA%E5%88%97%E5%85%81%E8%AE%B8%E7%9A%84%E5%9F%9F%E5%90%8D%EF%BC%8C%E4%B8%8D%E7%94%A8%E6%8A%8A%E8%BF%99%E4%BA%9B%E8%BE%B9%E7%95%8C%E4%B8%80%E4%B8%AA%E4%B8%AA%E8%AF%95%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段判断只把 127.0.0.1 当内网，10.x、192.168.x、172.16-31.x 和 169.254.x 全被当成外部地址。改好它，让五个私有段都能被认出来。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;127.0.0.1&quot; &quot;10.0.0.5&quot; &quot;192.168.1.9&quot; &quot;169.254.169.254&quot; &gt; h.txt
+while read -r ip; do
+  if [ &quot;$ip&quot; = &quot;127.0.0.1&quot; ]; then
+    echo &quot;$ip 内网&quot;
+  else
+    echo &quot;$ip 外部&quot;
+  fi
+done &lt; h.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>printf '%s\n' &quot;127.0.0.1&quot; &quot;10.0.0.5&quot; &quot;192.168.1.9&quot; &quot;172.20.3.4&quot; &quot;169.254.169.254&quot; &quot;cdn.example.com&quot; &gt; h.txt
+awk '{
+  if ($0 ~ /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.)/) print $0&quot; 内网&quot;
+  else print $0&quot; 外部&quot;
+}' h.txt</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>内网探测：把“连不上”和“连上了”变成能判断的信号</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo2.sh</span></div>
+    <pre class="code"><code># 本地靶场上的端口探测结果: 端口|HTTP状态码|耗时毫秒  (- 表示没拿到状态码)
+printf '%s\n' \
+  &quot;8080|200|12&quot; \
+  &quot;6379|-|1001&quot; \
+  &quot;9200|200|35&quot; \
+  &quot;2375|403|8&quot; &gt; probe.tsv
+
+# 判定: 有状态码 = 端口开放; 没状态码且耗时贴着上限 = 被丢包或没开
+awk -F'|' '{
+  if ($2 != &quot;-&quot;) print $1&quot; 开放 (&quot;$2&quot;)&quot;
+  else if ($3 &gt;= 1000) print $1&quot; 无响应 (耗时 &quot;$3&quot;ms, 可能被防火墙丢包)&quot;
+  else print $1&quot; 关闭&quot;
+}' probe.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>8080 开放 (200)
+6379 无响应 (耗时 1001ms, 可能被防火墙丢包)
+9200 开放 (200)
+2375 开放 (403)</code></div>
+  </div></div>
+  
+  <p class="prose">探测（probe）在这里的意思很朴素：让服务端去访问一个地址，再根据它返回什么、多久返回，判断那个地址后面有没有东西、是什么东西。它不是猜，是把结果整理成一张能给别人复现的表。</p>
+    <p class="prose">信号分三种。全回显时最省事：让对方去读 http://127.0.0.1:8080/admin，返回的 HTML 直接出现在“图片预览”或者报错里，读到什么就是什么。半回显时只看得到状态码、返回长度、或者一条报错，比如 200 说明端口开了并且这条路通、403 说明有服务但不让看、连接被拒说明端口没开。</p>
+    <p class="prose">盲 SSRF 最麻烦，因为响应体里什么都没有。这时候要用时间：同一个目标测五次，和一条“明确不存在”的基线地址对比，看中位数是不是稳定地高出几百毫秒。只看一次慢不慢完全不可靠——网络抖动、对方 GC、你本机的负载都会让某一次变慢，所以要取多次、看中位数、比基线，三个都做到才勉强算信号。</p>
+    <p class="prose">内网里值得看的端口就那么几个，先记清单再动手：8080 与 8443（各种管理页）、6379（Redis）、9200（Elasticsearch）、2375（Docker API，不用认证时等于给了一把 root）、3306 与 5432（数据库）、11211（memcached）、6443 与 10250（Kubernetes）、169.254.169.254（云元数据，阿里云是 100.100.100.200）。这些不是“猜得到”，它们默认端口就长这样。</p>
+    <p class="prose">扫端口必须带超时上限。每个请求加 --max-time 1 或 2，一行代码的差别在于：没有上限时，一个被防火墙丢包的网段会让每一个请求都挂到默认超时，几十个地址就能把你堵在那里几十分钟，而且你还以为“正在扫”。有了上限，慢就是慢，能当成信号读。</p>
+    <p class="prose">协议也能换。除了 http，还有 file://（读本地文件）、gopher://（构造任意 TCP 流量，常用来打未授权的 Redis）、dict://、ftp://。这意味着“抓图片”可以被改造成“读 /etc/passwd”或者“往 Redis 里写一条命令”，所以协议白名单是硬要求，不是加分项。</p>
+    <p class="prose">探测的产物必须是一张表：目标、预期（应该被拒还是应该可达）、实测、结论。表的好处是别人能照着重做。这里再强调一次边界：端口扫描、探测、写数据这些动作，只在自己搭的实验室网段、CTF 靶场或书面授权的范围内做；扫描别人的网段，动作本身就带着法律风险，与你有没有搞坏东西无关。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>探测是把“服务端去访问后返回什么”整理成可复现的表，不是凭感觉猜</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>全回显读内容、半回显看状态码与长度、盲 SSRF 靠多次时间对比与基线</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>内网常看端口：8080/8443、6379、9200、2375、3306/5432、11211、6443/10250、169.254.169.254</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>扫端口必须给每个请求加超时上限，否则被丢包的网段会把你堵到超时</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>换协议能把“抓图”变成读文件或构造 TCP 流量，所以协议白名单是硬要求</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="8080%20%E5%92%8C%209200%20%E7%9A%84%E7%AC%AC%E4%BA%8C%E5%88%97%E6%98%AF%20200%EF%BC%8C%E8%A2%AB%E7%95%99%E4%B8%8B%EF%BC%9B6379%20%E7%9A%84%E7%AC%AC%E4%BA%8C%E5%88%97%E6%98%AF%E7%9F%AD%E6%A8%AA%E7%BA%BF%EF%BC%8C%E8%A2%AB%E6%BB%A4%E6%8E%89%E3%80%82%E8%BF%9B%E5%88%B0%20grep%20-c%20.%20%E7%9A%84%E6%98%AF%E4%B8%A4%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%202%E3%80%82%E8%BF%99%E4%B8%AA%E6%95%B0%E5%8F%AA%E6%98%AF%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%BC%80%E6%94%BE%E2%80%9D%E7%9A%84%E7%AB%AF%E5%8F%A3%E6%95%B0%E9%87%8F%EF%BC%8C%E4%B8%8D%E4%BB%A3%E8%A1%A8%E4%B8%80%E5%AE%9A%E6%98%AF%E4%BD%A0%E8%A6%81%E6%89%BE%E7%9A%84%E6%9C%8D%E5%8A%A1%EF%BC%9A403%20%E4%B9%9F%E8%AF%B4%E6%98%8E%E7%AB%AF%E5%8F%A3%E5%BC%80%E7%9D%80%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%B8%8D%E8%AE%A9%E7%9C%8B%EF%BC%9B%E6%89%80%E4%BB%A5%E7%BB%9F%E8%AE%A1%E6%97%B6%E6%8A%8A%E2%80%9C%E6%8B%BF%E5%88%B0%E7%8A%B6%E6%80%81%E7%A0%81%E2%80%9D%E5%92%8C%E2%80%9C%E6%8B%BF%E5%88%B0%20200%E2%80%9D%E5%88%86%E5%BC%80%E6%95%B0%EF%BC%8C%E6%8A%A5%E5%91%8A%E9%87%8C%E6%89%8D%E4%B8%8D%E4%BC%9A%E5%90%AB%E7%B3%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份探测结果里有几个端口拿到了状态码（也就是看起来是开的）？打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;8080|200|12&quot; &quot;6379|-|1001&quot; &quot;9200|200|35&quot; &gt; p.tsv
+awk -F'|' '$2 != &quot;-&quot;' p.tsv | grep -c .</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 只留第二列不是短横线的行，grep -c . 数这些非空行；用 grep -c . 而不是 wc -l，空输入时会得到 0 而不是让它报错。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="6379" data-explain="%E4%B8%89%E8%A1%8C%E7%9A%84%E8%80%97%E6%97%B6%E6%98%AF%2012%E3%80%811001%E3%80%8135%EF%BC%8C%E5%8F%AA%E6%9C%89%206379%20%E9%82%A3%E4%B8%80%E8%A1%8C%E6%BB%A1%E8%B6%B3%20%3E%3D%201000%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E6%89%93%E5%8D%B0%206379%E3%80%82%E8%BF%99%E6%9D%A1%E8%A7%84%E5%88%99%E7%9A%84%E7%94%A8%E5%A4%84%E6%98%AF%E6%8A%8A%E2%80%9C%E8%B6%85%E6%97%B6%E2%80%9D%E5%92%8C%E2%80%9C%E6%8B%92%E7%BB%9D%E2%80%9D%E5%88%86%E5%BC%80%EF%BC%9A%E7%9C%9F%E6%AD%A3%E7%9A%84%E6%8B%92%E7%BB%9D%E9%80%9A%E5%B8%B8%E5%9C%A8%E6%AF%AB%E7%A7%92%E7%BA%A7%E5%B0%B1%E8%BF%94%E5%9B%9E%EF%BC%88%E5%AF%B9%E6%96%B9%E6%98%8E%E7%A1%AE%E5%9B%9E%E4%BA%86%E4%B8%80%E4%B8%AA%20RST%EF%BC%89%EF%BC%8C%E8%80%8C%E8%B4%B4%E7%9D%80%E4%B8%8A%E9%99%90%E7%9A%84%201000%20%E6%AF%AB%E7%A7%92%E8%AF%B4%E6%98%8E%E5%8C%85%E8%A2%AB%E9%98%B2%E7%81%AB%E5%A2%99%E9%9D%99%E9%BB%98%E4%B8%A2%E6%8E%89%E4%BA%86%E3%80%82%E4%B8%A4%E8%80%85%E5%AF%B9%E9%98%B2%E5%AE%88%E6%96%B9%E5%90%AB%E4%B9%89%E4%B8%8D%E5%90%8C%E2%80%94%E2%80%94%E5%89%8D%E8%80%85%E6%98%AF%E2%80%9C%E6%9C%BA%E5%99%A8%E5%9C%A8%E4%BD%86%E7%AB%AF%E5%8F%A3%E6%B2%A1%E5%BC%80%E2%80%9D%EF%BC%8C%E5%90%8E%E8%80%85%E6%98%AF%E2%80%9C%E5%8F%AF%E8%83%BD%E6%9C%89%E8%BF%87%E6%BB%A4%E8%A7%84%E5%88%99%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令想挑出“耗时贴着超时上限”的那一个端口。打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;8080|200|12&quot; &quot;6379|-|1001&quot; &quot;9200|200|35&quot; &gt; p.tsv
+awk -F'|' '$3 &gt;= 1000 {print $1}' p.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 的条件写在花括号前面，只有第三列大于等于 1000 的行才会执行打印；打印的是第一列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E7%9B%B2%20SSRF%20%E7%9A%84%E5%88%A4%E5%AE%9A%E6%9C%AC%E8%B4%A8%E6%98%AF%E7%BB%9F%E8%AE%A1%EF%BC%9A%E6%8A%8A%E2%80%9C%E6%97%B6%E9%97%B4%E2%80%9D%E5%BD%93%E6%88%90%E5%94%AF%E4%B8%80%E7%9A%84%E8%A7%82%E6%B5%8B%E6%B8%A0%E9%81%93%EF%BC%8C%E5%B0%B1%E5%BF%85%E9%A1%BB%E6%8E%A5%E5%8F%97%E5%AE%83%E5%99%AA%E5%A3%B0%E5%A4%A7%EF%BC%8C%E7%94%A8%E5%A4%9A%E6%AC%A1%E9%87%87%E6%A0%B7%E5%92%8C%E4%B8%AD%E4%BD%8D%E6%95%B0%E6%8A%8A%E5%99%AA%E5%A3%B0%E5%8E%8B%E4%B8%8B%E5%8E%BB%EF%BC%8C%E5%86%8D%E7%94%A8%E5%9F%BA%E7%BA%BF%E6%8E%92%E9%99%A4%E7%B3%BB%E7%BB%9F%E6%80%A7%E5%81%8F%E5%B7%AE%E3%80%82%E6%8A%A5%E5%91%8A%E9%87%8C%E5%86%99%E2%80%9C%E7%9B%AE%E6%A0%87%E6%AF%94%E5%9F%BA%E7%BA%BF%E6%85%A2%20800ms%EF%BC%8C%E4%BA%94%E6%AC%A1%E9%87%87%E6%A0%B7%E4%B8%AD%E4%BD%8D%E6%95%B0%E4%B8%80%E8%87%B4%E2%80%9D%EF%BC%8C%E5%88%AB%E4%BA%BA%E6%89%8D%E5%8F%AF%E8%83%BD%E5%A4%8D%E7%8E%B0%EF%BC%9B%E5%86%99%E2%80%9C%E6%84%9F%E8%A7%89%E5%AE%83%E9%80%9A%E4%BA%86%E2%80%9D%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%86%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">盲 SSRF 什么都看不到，怎么判断某一个地址后面是不是有服务？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%9B%B2%20SSRF%20%E7%9A%84%E5%AE%9A%E4%B9%89%E5%B0%B1%E6%98%AF%E5%93%8D%E5%BA%94%E4%BD%93%E4%B8%8D%E5%9B%9E%E6%9D%A5%EF%BC%8C%E6%B2%A1%E6%9C%89%E5%85%B3%E9%94%AE%E5%AD%97%E6%98%AF%E5%B8%B8%E6%80%81%E3%80%82%E7%94%A8%E2%80%9C%E6%B2%A1%E6%9C%89%E5%85%B3%E9%94%AE%E5%AD%97%E2%80%9D%E5%BD%93%E5%88%A4%E6%8D%AE%EF%BC%8C%E4%BC%9A%E6%8A%8A%E6%89%80%E6%9C%89%E6%89%93%E9%80%9A%E7%9A%84%E5%9C%B0%E5%9D%80%E9%83%BD%E5%88%A4%E6%88%90%E6%B2%A1%E6%89%93%E9%80%9A%E3%80%82">
+        <span class="k">A</span>
+        <span>只要响应体里没有出现关键字，就说明没打通</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8D%95%E6%AC%A1%E5%8F%98%E6%85%A2%E7%9A%84%E5%8E%9F%E5%9B%A0%E5%A4%AA%E5%A4%9A%EF%BC%9A%E7%BD%91%E7%BB%9C%E6%8A%96%E5%8A%A8%E3%80%81%E5%AF%B9%E6%96%B9%20GC%E3%80%81%E6%9C%AC%E6%9C%BA%E8%B4%9F%E8%BD%BD%E3%80%82%E7%94%A8%E4%B8%80%E6%AC%A1%E9%87%87%E6%A0%B7%E4%B8%8B%E7%BB%93%E8%AE%BA%EF%BC%8C%E8%AF%AF%E6%8A%A5%E7%8E%87%E6%9E%81%E9%AB%98%E3%80%82">
+        <span class="k">B</span>
+        <span>看页面有没有变慢，只要慢过一次就说明通了</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%A4%9A%E6%AC%A1%E9%87%87%E6%A0%B7%E5%8E%8B%E6%8E%89%E5%81%B6%E5%8F%91%E6%8A%96%E5%8A%A8%EF%BC%8C%E5%9F%BA%E7%BA%BF%E5%9C%88%E6%8E%89%E2%80%9C%E6%9C%AC%E6%9D%A5%E5%B0%B1%E8%BF%99%E4%B9%88%E6%85%A2%E2%80%9D%E7%9A%84%E5%B9%B2%E6%89%B0%EF%BC%8C%E4%B8%AD%E4%BD%8D%E6%95%B0%E6%8A%97%E7%A6%BB%E7%BE%A4%E5%80%BC%E3%80%82%E4%B8%89%E4%B8%AA%E5%81%9A%E6%B3%95%E5%90%88%E8%B5%B7%E6%9D%A5%E6%89%8D%E5%8B%89%E5%BC%BA%E7%AE%97%E4%B8%80%E4%B8%AA%E5%8F%AF%E5%86%99%E8%BF%9B%E6%8A%A5%E5%91%8A%E7%9A%84%E4%BF%A1%E5%8F%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>对同一目标多次采样并与“确定不存在”的基线比较，看中位数是不是稳定地高出几百毫秒</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%9B%B2%20SSRF%20%E7%9A%84%E7%8E%B0%E8%B1%A1%E5%8F%91%E7%94%9F%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9A%84%E5%87%BA%E7%AB%99%E8%AF%B7%E6%B1%82%E4%B8%8A%EF%BC%8C%E5%89%8D%E7%AB%AF%E9%A1%B5%E9%9D%A2%E4%B8%8D%E4%BC%9A%E6%9C%89%E4%BB%BB%E4%BD%95%E5%8F%8D%E5%BA%94%EF%BC%9B%E4%BA%BA%E5%B7%A5%E7%82%B9%E7%82%B9%E7%9C%8B%E5%8F%AA%E4%BC%9A%E5%BE%97%E5%88%B0%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%AD%A3%E5%B8%B8%E2%80%9D%E8%BF%99%E4%B8%AA%E6%97%A0%E6%95%88%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">D</span>
+        <span>让同事手工点一下页面看看有没有反应</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E6%9D%A1%E9%93%BE%EF%BC%9A%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%83%BD%E5%8F%91%E8%AF%B7%E6%B1%82%20%E2%86%92%20%E8%AF%B7%E6%B1%82%20169.254.169.254%20%E2%86%92%20%E6%8B%BF%E5%88%B0%E4%B8%B4%E6%97%B6%E5%87%AD%E8%AF%81%20%E2%86%92%20%E7%94%A8%E5%87%AD%E8%AF%81%E8%AE%BF%E9%97%AE%E4%BA%91%20API%E3%80%82%E6%89%80%E4%BB%A5%E4%BF%AE%E5%A4%8D%E6%97%B6%E5%AE%83%E5%BF%85%E9%A1%BB%E5%87%BA%E7%8E%B0%E5%9C%A8%E6%8B%92%E7%BB%9D%E6%B8%85%E5%8D%95%E5%92%8C%E6%B5%8B%E8%AF%95%E7%94%A8%E4%BE%8B%E9%87%8C%EF%BC%8C%E8%80%8C%E4%B8%94%E8%A6%81%E6%94%BE%E5%9C%A8%E2%80%9C%E8%A7%A3%E6%9E%90%E5%90%8E%E7%9A%84%20IP%20%E6%A0%A1%E9%AA%8C%E2%80%9D%E8%BF%99%E4%B8%80%E5%B1%82%E6%8B%A6%EF%BC%8C%E5%85%89%E5%9C%A8%20URL%20%E9%87%8C%E6%90%9C%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%90%9C%E4%B8%8D%E5%88%B0%20100.100.100.200%E3%80%81fd00%3Aec2%3A%3A254%20%E8%BF%99%E7%B1%BB%E5%8F%98%E4%BD%93%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么 169.254.169.254 这个地址在 SSRF 里特别值得盯？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%85%AC%E5%85%B1%20DNS%20%E6%98%AF%208.8.8.8%E3%80%811.1.1.1%20%E8%BF%99%E7%B1%BB%EF%BC%9B169.254.169.254%20%E6%98%AF%E9%93%BE%E8%B7%AF%E6%9C%AC%E5%9C%B0%E5%9C%B0%E5%9D%80%EF%BC%8C%E5%8F%AA%E5%9C%A8%E5%AE%9E%E4%BE%8B%E5%86%85%E9%83%A8%E5%8F%AF%E8%BE%BE%EF%BC%8C%E5%85%AC%E7%BD%91%E4%B8%8A%E6%A0%B9%E6%9C%AC%E8%B7%AF%E7%94%B1%E4%B8%8D%E5%88%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>它是公网上的一个公共 DNS，谁都能查</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82AWS%E3%80%81GCP%E3%80%81Azure%20%E7%AD%89%E9%83%BD%E7%94%A8%E8%BF%99%E4%B8%AA%E5%9C%B0%E5%9D%80%E6%8F%90%E4%BE%9B%E5%AE%9E%E4%BE%8B%E5%85%83%E6%95%B0%E6%8D%AE%EF%BC%8C%E9%87%8C%E9%9D%A2%E5%B8%B8%E6%9C%89%E4%B8%B4%E6%97%B6%E8%AE%BF%E9%97%AE%E5%AF%86%E9%92%A5%E3%80%81%E5%AE%9E%E4%BE%8B%E8%A7%92%E8%89%B2%E3%80%81%E7%94%A8%E6%88%B7%E6%95%B0%E6%8D%AE%E8%84%9A%E6%9C%AC%EF%BC%8C%E6%8B%BF%E5%88%B0%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%8B%BF%E5%88%B0%E4%BA%86%E8%BF%99%E5%8F%B0%E6%9C%BA%E5%99%A8%E5%9C%A8%E4%BA%91%E4%B8%8A%E7%9A%84%E8%BA%AB%E4%BB%BD%E3%80%82">
+        <span class="k">B</span>
+        <span>它是云厂商的元数据服务地址，实例内部免认证访问，能拿到临时凭证与实例配置</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%81%B0%E5%A5%BD%E7%9B%B8%E5%8F%8D%EF%BC%9A%E5%AE%B6%E5%BA%AD%E7%BD%91%E7%BB%9C%E9%87%8C%E5%AE%83%E9%80%9A%E5%B8%B8%E6%B2%A1%E4%BA%BA%E5%BA%94%E7%AD%94%EF%BC%8C%E6%9C%8D%E5%8A%A1%E5%99%A8%EF%BC%88%E5%B0%A4%E5%85%B6%E4%BA%91%E4%B8%BB%E6%9C%BA%EF%BC%89%E4%B8%8A%E5%AE%83%E6%89%8D%E6%98%AF%E6%B4%BB%E7%9A%84%E3%80%82">
+        <span class="k">C</span>
+        <span>它只在家庭路由器里有效，服务器上访问不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%83%E6%95%B0%E6%8D%AE%E6%9C%8D%E5%8A%A1%E7%9A%84%E8%AE%BE%E8%AE%A1%E5%89%8D%E6%8F%90%E5%B0%B1%E6%98%AF%E2%80%9C%E5%AE%9E%E4%BE%8B%E5%86%85%E9%83%A8%E5%85%8D%E8%AE%A4%E8%AF%81%E5%8D%B3%E5%8F%AF%E8%AE%BF%E9%97%AE%E2%80%9D%EF%BC%8C%E6%AD%A3%E5%9B%A0%E4%B8%BA%E5%85%8D%E8%AE%A4%E8%AF%81%EF%BC%8C%E4%B8%80%E4%B8%AA%E8%83%BD%E5%8F%91%E8%AF%B7%E6%B1%82%E7%9A%84%20SSRF%20%E5%B0%B1%E8%B6%B3%E5%A4%9F%E6%8A%8A%E5%AE%83%E8%AF%BB%E5%87%BA%E6%9D%A5%E3%80%82">
+        <span class="k">D</span>
+        <span>它必须登录之后才能访问，所以威胁不大</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--max-time%22%2C%22-m%22%5D" data-explain="--max-time%201%20%E8%A1%A8%E7%A4%BA%E6%95%B4%E6%AC%A1%E8%AF%B7%E6%B1%82%EF%BC%88%E8%BF%9E%E6%8E%A5%E5%8A%A0%E4%BC%A0%E8%BE%93%EF%BC%89%E6%9C%80%E5%A4%9A%201%20%E7%A7%92%EF%BC%8C%E8%B6%85%E6%97%B6%E5%B0%B1%E9%80%80%E5%87%BA%EF%BC%9B%E7%9F%AD%E5%86%99%E6%B3%95%20-m%201%20%E7%AD%89%E4%BB%B7%E3%80%82%E6%8E%A2%E6%B5%8B%E9%87%8C%E8%BF%98%E5%8F%AF%E4%BB%A5%E7%94%A8%20--connect-timeout%20%E5%8D%95%E7%8B%AC%E9%99%90%E5%88%B6%E5%BB%BA%E8%BF%9E%E9%98%B6%E6%AE%B5%E3%80%82%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%8F%82%E6%95%B0%E7%9A%84%E6%84%8F%E4%B9%89%E5%9C%A8%E4%BA%8E%E6%8A%8A%E2%80%9C%E8%A6%81%E4%B8%8D%E8%A6%81%E7%BB%A7%E7%BB%AD%E7%AD%89%E2%80%9D%E7%9A%84%E5%86%B3%E5%AE%9A%E6%9D%83%E6%8B%BF%E5%9B%9E%E8%87%AA%E5%B7%B1%E6%89%8B%E9%87%8C%EF%BC%9A%E4%B8%8D%E5%8A%A0%E7%9A%84%E8%AF%9D%EF%BC%8C%E4%B8%80%E4%B8%AA%E8%A2%AB%E9%9D%99%E9%BB%98%E4%B8%A2%E5%8C%85%E7%9A%84%E5%9C%B0%E5%9D%80%E4%BC%9A%E4%B8%80%E7%9B%B4%E6%8C%82%E5%88%B0%E9%BB%98%E8%AE%A4%E8%B6%85%E6%97%B6%EF%BC%8C%E5%87%A0%E5%8D%81%E4%B8%AA%E7%AB%AF%E5%8F%A3%E5%B0%B1%E8%83%BD%E6%8A%8A%E4%B8%80%E6%95%B4%E8%BD%AE%E6%8E%A2%E6%B5%8B%E6%8B%96%E6%88%90%E5%87%A0%E5%8D%81%E5%88%86%E9%92%9F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 curl 的参数，让这个探测请求最多只等 1 秒就返回。</div>
+  <pre class="ex-code"><code># 对本地靶场的一个端口做限时探测
+curl -s -o /dev/null -w '%{http_code}\n' ____ 1 http://127.0.0.1:8080/</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>curl 里管“整次请求最长多久”的长参数是 --max-time，短参数是一个字母 m；后面紧跟秒数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%9C%89%E4%B8%89%E4%B8%AA%E9%97%AE%E9%A2%98%E3%80%82%E4%B8%80%E6%98%AF%E6%B2%A1%E6%9C%89%E8%B6%85%E6%97%B6%EF%BC%8C%E9%81%87%E5%88%B0%E8%A2%AB%E9%9D%99%E9%BB%98%E4%B8%A2%E5%8C%85%E7%9A%84%E7%AB%AF%E5%8F%A3%E4%BC%9A%E4%B8%80%E7%9B%B4%E7%AD%89%EF%BC%8C%E6%95%B4%E8%BD%AE%E6%8E%A2%E6%B5%8B%E5%8F%AF%E8%83%BD%E6%8B%96%E5%88%B0%E5%87%A0%E5%8D%81%E5%88%86%E9%92%9F%EF%BC%9B%E4%BA%8C%E6%98%AF%E6%8A%8A%E5%93%8D%E5%BA%94%E4%BD%93%E7%9B%B4%E6%8E%A5%E6%89%93%E5%88%B0%E7%BB%88%E7%AB%AF%EF%BC%8C%E5%A4%9A%E7%AB%AF%E5%8F%A3%E4%B8%80%E8%B5%B7%E6%89%AB%E6%97%B6%E8%BE%93%E5%87%BA%E7%B3%8A%E6%88%90%E4%B8%80%E5%9B%A2%EF%BC%8C%E5%88%86%E4%B8%8D%E6%B8%85%E5%93%AA%E6%AE%B5%E5%B1%9E%E4%BA%8E%E5%93%AA%E4%B8%AA%E7%AB%AF%E5%8F%A3%EF%BC%9B%E4%B8%89%E6%98%AF%E6%B2%A1%E6%9C%89%E6%8A%8A%E2%80%9C%E8%BF%9E%E4%B8%8D%E4%B8%8A%E2%80%9D%E8%A1%A8%E8%BE%BE%E5%87%BA%E6%9D%A5%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%83%8F%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E5%8F%91%E7%94%9F%E3%80%82%E6%94%B9%E6%B3%95%EF%BC%9A%E5%8A%A0%20--max-time%201%EF%BC%9B%E7%94%A8%20-o%20%2Fdev%2Fnull%20%E4%B8%A2%E6%8E%89%E5%93%8D%E5%BA%94%E4%BD%93%E3%80%81%E7%94%A8%20-w%20'%25%7Bhttp_code%7D'%20%E5%8F%AA%E5%8F%96%E7%8A%B6%E6%80%81%E7%A0%81%EF%BC%9B%E6%8A%8A%E7%AB%AF%E5%8F%A3%E5%92%8C%E7%BB%93%E6%9E%9C%E7%94%A8%20printf%20%E5%B9%B6%E6%8E%92%E6%89%93%E5%8D%B0%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%20curl%20%E8%BF%9E%E4%B8%8D%E4%B8%8A%E6%97%B6%20http_code%20%E4%BC%9A%E8%BE%93%E5%87%BA%20000%20%E8%80%8C%E4%B8%8D%E6%98%AF%E7%A9%BA%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%8B%E5%88%B0%20000%20%E5%B0%B1%E6%8C%89%E2%80%9C%E6%B2%A1%E8%BF%9E%E9%80%9A%E2%80%9D%E8%A7%A3%E8%AF%BB%EF%BC%8C%E4%B8%8D%E9%9C%80%E8%A6%81%E5%86%8D%E8%A1%A5%E9%BB%98%E8%AE%A4%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段探测脚本没有任何超时，也没有把端口和结果一起打印出来，跑到一个被丢包的端口就卡住。改好它。</div>
+  <pre class="ex-code"><code># 探测本地靶场上的几个端口
+for p in 8080 6379 9200; do
+  curl -s &quot;http://127.0.0.1:$p/&quot;
+done</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 探测本地靶场上的几个端口: 限时 1 秒, 端口和结果一起打印
+for p in 8080 6379 9200; do
+  code=$(curl -s -o /dev/null --max-time 1 -w '%{http_code}' &quot;http://127.0.0.1:$p/&quot;)
+  printf '%s %s\n' &quot;$p&quot; &quot;${code}&quot;
+done</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>白名单、重定向与 DNS 重绑：为什么校验一个字符串不够</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo3.sh</span></div>
+    <pre class="code"><code># 一堆用户提交的图片 URL（示例数据, 不联网）
+printf '%s\n' \
+  &quot;https://img.example.com/a.jpg&quot; \
+  &quot;https://img.example.com@127.0.0.1/a.jpg&quot; \
+  &quot;http://2130706433/a.jpg&quot; \
+  &quot;http://169.254.169.254/latest/meta-data/&quot; &gt; urls.txt
+
+echo &quot;== 初版: 只要 URL 里出现白名单域名就放行 ==&quot;
+while read -r u; do
+  case &quot;$u&quot; in
+    *img.example.com*) echo &quot;PASS  $u&quot; ;;
+    *)                 echo &quot;BLOCK $u&quot; ;;
+  esac
+done &lt; urls.txt
+
+echo &quot;== 修正: 先剥掉 userinfo, 再取主机名, 然后精确比对 ==&quot;
+while read -r u; do
+  rest=${u#*://}
+  host=${rest%%/*}
+  host=${host##*@}
+  host=${host%%:*}
+  case &quot;$host&quot; in
+    img.example.com|cdn.example.com) echo &quot;PASS  $u&quot; ;;
+    *) echo &quot;BLOCK $u ($host)&quot; ;;
+  esac
+done &lt; urls.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>== 初版: 只要 URL 里出现白名单域名就放行 ==
+PASS  https://img.example.com/a.jpg
+PASS  https://img.example.com@127.0.0.1/a.jpg
+BLOCK http://2130706433/a.jpg
+BLOCK http://169.254.169.254/latest/meta-data/
+== 修正: 先剥掉 userinfo, 再取主机名, 然后精确比对 ==
+PASS  https://img.example.com/a.jpg
+BLOCK https://img.example.com@127.0.0.1/a.jpg (127.0.0.1)
+BLOCK http://2130706433/a.jpg (2130706433)
+BLOCK http://169.254.169.254/latest/meta-data/ (169.254.169.254)</code></div>
+  </div></div>
+  
+  <p class="prose">防 SSRF 的第一反应是校验 URL。校验要问清楚三件事：在什么位置校验、校验的是字符串还是解析结果、校验完到真正发请求之间有没有空档。三个问题里任何一个没想清楚，绕过就出现了。</p>
+    <p class="prose">先看最朴素的写法：URL 里出现 img.example.com 就放行。这种“包含匹配”会同时放过两件事。第一，img.example.com.evil.net 也包含这串字符，攻击者注册一个这样的域名就行。第二，https://img.example.com@127.0.0.1/a.jpg 里，@ 前面那段是用户名（userinfo），真正的主机是 @ 后面的 127.0.0.1，字符串里照样包含白名单域名。</p>
+    <p class="prose">同一台机器还有很多种写法：0x7f000001 是 127.0.0.1 的十六进制，2130706433 是十进制，0177.0.0.1 是八进制，127.1 是省略写法，[::1] 是 IPv6 回环。如果校验只是“字符串里有没有 127.0.0.1”，这些一个都拦不住；如果校验是“解析出来的 IP 是不是内网”，它们会一视同仁地被拦下。这就是为什么校验必须落在解析结果上。</p>
+    <p class="prose">重定向是另一条岔路。你的代码校验完 https://img.example.com/a.jpg 觉得没问题，但对方服务器回了一个 302，Location 指向 http://127.0.0.1:8080/admin；如果客户端默认跟随跳转，第二跳就没人再校验了。curl 默认不跟随（要加 -L 才跟），而 Python 的 requests 默认 allow_redirects=True。所以要么显式关掉跟随，要么每一跳都重新校验。</p>
+    <p class="prose">DNS 重绑（DNS rebinding）更绕一点，但原理一句话：攻击者控制一个域名，第一次解析返回一个公网 IP，让你的校验通过；等真正建立连接时再解析一次，这次返回 127.0.0.1。中间那段时间窗口由他把 TTL 设得很短来保证。这说明“校验用的那次解析”和“连接用的那次解析”是两次解析，攻击者能改变的就是这两次之间的状态。</p>
+    <p class="prose">对应的修法也就清楚了：只解析一次，把解析出来的 IP 直接用于连接，同时把域名放回 Host 头（或者在底层把连接目标钉死在这个 IP 上）。再加两层保险——禁止跟随重定向（或者每跳重校验），以及把抓取任务放到一个访问不到内网的网段或容器里跑。出口策略是这几层里最硬的一层，因为它不依赖代码写得对。</p>
+    <p class="prose">最后把结论收成一句：白名单不是“字符串比对”，而是“明确允许谁、允许连到哪个 IP、允许几次解析、允不允许跳转”。四个问题都答完，才算把这一层做对。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>校验要问清三件事：在哪校验、校验字符串还是解析结果、校验到发请求之间有没有空档</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>包含匹配会放过 img.example.com.evil.net；userinfo 会把 https://img.example.com@127.0.0.1 拼进来</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同一个地址有十六进制、十进制、八进制、省略、IPv6 等写法，只有按解析后的 IP 校验才统一</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>requests 默认跟随重定向、curl 要 -L 才跟，跟随了就等于第二跳不再校验</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>DNS 重绑利用两次解析之间的空档，所以要么只解析一次并钉住 IP，要么用出口策略兜底</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="127.0.0.1" data-explain="%E7%AC%AC%E4%B8%80%E6%AD%A5%20%24%7Bu%23*%3A%2F%2F%7D%20%E5%8E%BB%E6%8E%89%E5%8D%8F%E8%AE%AE%EF%BC%8C%E5%BE%97%E5%88%B0%20img.example.com%40127.0.0.1%3A8080%2Fa.jpg%EF%BC%9B%E7%AC%AC%E4%BA%8C%E6%AD%A5%20%24%7Brest%25%25%2F*%7D%20%E5%8E%BB%E6%8E%89%E8%B7%AF%E5%BE%84%EF%BC%8C%E5%BE%97%E5%88%B0%20img.example.com%40127.0.0.1%3A8080%EF%BC%9B%E7%AC%AC%E4%B8%89%E6%AD%A5%20%24%7Bhost%23%23*%40%7D%20%E5%8E%BB%E6%8E%89%20userinfo%EF%BC%8C%E5%BE%97%E5%88%B0%20127.0.0.1%3A8080%EF%BC%9B%E7%AC%AC%E5%9B%9B%E6%AD%A5%20%24%7Bhost%25%25%3A*%7D%20%E5%8E%BB%E6%8E%89%E7%AB%AF%E5%8F%A3%EF%BC%8C%E5%BE%97%E5%88%B0%20127.0.0.1%E3%80%82%E5%9B%9B%E6%AD%A5%E7%9A%84%E5%85%88%E5%90%8E%E9%A1%BA%E5%BA%8F%E4%B8%8D%E8%83%BD%E6%8D%A2%EF%BC%9A%E5%85%88%E5%88%87%E7%AB%AF%E5%8F%A3%E5%86%8D%E5%88%87%20%40%20%E4%B9%9F%E5%8B%89%E5%BC%BA%E8%83%BD%E5%AF%B9%EF%BC%8C%E4%BD%86%E5%85%88%E5%88%87%20%40%20%E5%86%8D%E5%88%87%E8%B7%AF%E5%BE%84%E5%B0%B1%E4%BC%9A%E5%9B%A0%E4%B8%BA%E8%B7%AF%E5%BE%84%E9%87%8C%E5%8F%AF%E8%83%BD%E5%B8%A6%20%40%20%E8%80%8C%E5%88%87%E9%94%99%E3%80%82%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E5%AF%B9%E5%BA%94%E7%9A%84%E6%AD%A3%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A7%A3%E6%9E%90%20URL%20%E7%9A%84%E9%A1%BA%E5%BA%8F%EF%BC%8C%E5%86%99%E7%99%BD%E5%90%8D%E5%8D%95%E6%A0%A1%E9%AA%8C%E6%97%B6%E7%85%A7%E7%9D%80%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E8%B5%B0%E6%89%8D%E4%B8%8D%E4%BC%9A%E6%BC%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令从一个带 userinfo 的 URL 里取主机名。打印什么？</div>
+  <pre class="ex-code"><code>u=&quot;https://img.example.com@127.0.0.1:8080/a.jpg&quot;
+rest=${u#*://}
+host=${rest%%/*}
+host=${host##*@}
+host=${host%%:*}
+echo &quot;$host&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>##*@ 删掉最后一个 @ 及其左边的一切，%%:* 删掉第一个冒号及其右边的一切；两步的顺序和符号方向都要看清。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="127.0.0.1%3A8080" data-explain="%E5%8E%BB%E5%8D%8F%E8%AE%AE%E5%BE%97%E5%88%B0%20127.0.0.1%3A8080%2Fa.jpg%EF%BC%8C%E5%86%8D%E6%88%AA%E5%88%B0%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%96%9C%E6%9D%A0%E5%BE%97%E5%88%B0%20127.0.0.1%3A8080%EF%BC%8C%E7%AB%AF%E5%8F%A3%E7%95%99%E5%9C%A8%E9%87%8C%E9%9D%A2%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E7%99%BD%E5%90%8D%E5%8D%95%E5%BF%85%E9%A1%BB%E2%80%9C%E7%B2%BE%E7%A1%AE%E7%9B%B8%E7%AD%89%E2%80%9D%E8%80%8C%E4%B8%8D%E8%83%BD%E2%80%9C%E5%8C%85%E5%90%AB%E2%80%9D%EF%BC%9A%E5%A6%82%E6%9E%9C%E6%8B%BF%20127.0.0.1%3A8080%20%E5%8E%BB%E5%92%8C%20127.0.0.1%20%E6%AF%94%EF%BC%8C%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8D%E7%AD%89%EF%BC%8C%E5%8F%AF%E8%83%BD%E8%A2%AB%E5%88%A4%E6%88%90%E4%B8%8D%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%E5%8C%85%E5%90%AB%E5%8C%B9%E9%85%8D%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%8F%AB%20127.0.0.1.evil.net%20%E7%9A%84%E5%9F%9F%E5%90%8D%E4%B9%9F%E8%83%BD%E5%8C%B9%E9%85%8D%E4%B8%8A%E3%80%82%E6%8A%8A%E4%B8%BB%E6%9C%BA%E5%90%8D%E5%92%8C%E7%AB%AF%E5%8F%A3%E5%88%86%E5%BC%80%E5%8F%96%E3%80%81%E5%88%86%E5%88%AB%E6%AF%94%E5%AF%B9%EF%BC%8C%E6%AF%94%E5%9C%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8A%E5%81%9A%E8%8A%B1%E6%A0%B7%E5%8F%AF%E9%9D%A0%E5%BE%97%E5%A4%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段只做两步：去协议、去路径。打印什么？</div>
+  <pre class="ex-code"><code>u=&quot;http://127.0.0.1:8080/a.jpg&quot;
+rest=${u#*://}
+echo &quot;${rest%%/*}&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这一步只截到第一个斜杠，冒号后面的端口会留在结果里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%B2%E5%AE%83%E7%9A%84%E5%85%B3%E9%94%AE%E4%B8%8D%E5%9C%A8%E2%80%9C%E6%8A%8A%E6%A0%A1%E9%AA%8C%E5%86%99%E5%BE%97%E6%9B%B4%E4%B8%A5%E2%80%9D%EF%BC%8C%E8%80%8C%E5%9C%A8%E6%B6%88%E9%99%A4%E4%B8%A4%E6%AC%A1%E8%A7%A3%E6%9E%90%E4%B9%8B%E9%97%B4%E7%9A%84%E7%A9%BA%E6%A1%A3%EF%BC%9A%E8%A7%A3%E6%9E%90%E4%B8%80%E6%AC%A1%EF%BC%8C%E6%8A%8A%E8%BF%99%E4%B8%AA%20IP%20%E7%9B%B4%E6%8E%A5%E7%94%A8%E4%BA%8E%E8%BF%9E%E6%8E%A5%EF%BC%88Host%20%E5%A4%B4%E4%BB%8D%E7%84%B6%E5%86%99%E5%9F%9F%E5%90%8D%EF%BC%89%EF%BC%8C%E6%88%96%E8%80%85%E5%B9%B2%E8%84%86%E7%A6%81%E6%AD%A2%E4%B8%9A%E5%8A%A1%E8%87%AA%E5%B7%B1%E5%81%9A%E8%A7%A3%E6%9E%90%E3%80%81%E7%BB%9F%E4%B8%80%E7%94%B1%E5%8F%97%E6%8E%A7%E5%87%BA%E5%8F%A3%E4%BB%A3%E5%8F%91%E3%80%82%E5%8F%AA%E8%A6%81%E8%BF%9E%E6%8E%A5%E7%9B%AE%E6%A0%87%E7%94%B1%E5%B7%B2%E7%BB%8F%E6%A0%A1%E9%AA%8C%E8%BF%87%E7%9A%84%E9%82%A3%E4%B8%AA%20IP%20%E5%86%B3%E5%AE%9A%EF%BC%8CDNS%20%E5%86%8D%E6%80%8E%E4%B9%88%E5%8F%98%E4%B9%9F%E6%8D%A2%E4%B8%8D%E6%8E%89%E4%BD%A0%E7%9A%84%E7%9B%AE%E6%A0%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">DNS 重绑是怎么绕过一次“解析后检查 IP”的校验的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%94%B9%20hosts%20%E9%9C%80%E8%A6%81%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E7%9A%84%E5%86%99%E6%9D%83%E9%99%90%EF%BC%8C%E8%83%BD%E5%81%9A%E5%88%B0%E9%82%A3%E4%B8%80%E6%AD%A5%E5%B0%B1%E4%B8%8D%E9%9C%80%E8%A6%81%E7%BB%95%20SSRF%20%E4%BA%86%EF%BC%9BDNS%20%E9%87%8D%E7%BB%91%E7%9A%84%E5%89%8D%E6%8F%90%E6%81%B0%E6%81%B0%E6%98%AF%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BB%BB%E4%BD%95%E6%9C%8D%E5%8A%A1%E5%99%A8%E6%9D%83%E9%99%90%E3%80%82">
+        <span class="k">A</span>
+        <span>攻击者去改受害者服务器上的 /etc/hosts</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E6%A0%A1%E9%AA%8C%E5%92%8C%E8%BF%9E%E6%8E%A5%E6%98%AF%E4%B8%A4%E6%AC%A1%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AA%E8%A6%81%E4%BF%9D%E8%AF%81%E7%AC%AC%E4%B8%80%E6%AC%A1%E7%BB%99%E2%80%9C%E5%A5%BD%E2%80%9D%E7%AD%94%E6%A1%88%E3%80%81%E7%AC%AC%E4%BA%8C%E6%AC%A1%E7%BB%99%E2%80%9C%E5%9D%8F%E2%80%9D%E7%AD%94%E6%A1%88%EF%BC%8C%E4%B8%AD%E9%97%B4%E7%94%A8%E6%9E%81%E7%9F%AD%20TTL%20%E4%BF%9D%E8%AF%81%E7%BC%93%E5%AD%98%E4%B8%8D%E6%8C%A1%E4%BD%8F%EF%BC%8C%E5%B0%B1%E8%83%BD%E7%A9%BF%E8%BF%87%E6%A0%A1%E9%AA%8C%E3%80%82">
+        <span class="k">B</span>
+        <span>攻击者控制该域名的 DNS，第一次解析返回公网 IP 让校验通过，连接时再解析返回 127.0.0.1</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%A0%A1%E9%AA%8C%E8%B6%85%E6%97%B6%E7%9A%84%E6%AD%A3%E5%B8%B8%E5%A4%84%E7%90%86%E6%98%AF%E6%8B%92%E7%BB%9D%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%94%BE%E8%A1%8C%EF%BC%9B%E8%80%8C%E4%B8%94%E9%95%BF%E5%9F%9F%E5%90%8D%E6%97%A2%E4%B8%8D%E6%94%B9%E5%8F%98%E8%A7%A3%E6%9E%90%E7%BB%93%E6%9E%9C%EF%BC%8C%E4%B9%9F%E4%B8%8D%E8%A7%A6%E5%8F%91%E8%B7%B3%E8%BF%87%E9%80%BB%E8%BE%91%E3%80%82">
+        <span class="k">C</span>
+        <span>把域名写成特别长的字符串，让校验程序超时跳过</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E5%8F%A6%E4%B8%80%E7%B1%BB%E7%BB%95%E8%BF%87%EF%BC%88%E5%9C%B0%E5%9D%80%E6%97%8F%E8%A6%86%E7%9B%96%E4%B8%8D%E5%85%A8%EF%BC%89%EF%BC%8C%E5%92%8C%20DNS%20%E9%87%8D%E7%BB%91%E4%B8%8D%E6%98%AF%E4%B8%80%E5%9B%9E%E4%BA%8B%E3%80%82%E5%AE%83%E5%90%8C%E6%A0%B7%E8%AF%B4%E6%98%8E%E6%A0%A1%E9%AA%8C%E8%A6%81%E6%8C%89%E8%A7%A3%E6%9E%90%E5%90%8E%E7%9A%84%20IP%20%E5%81%9A%EF%BC%8C%E4%BD%86%E6%9C%BA%E5%88%B6%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">D</span>
+        <span>用 IPv6 地址代替域名，因为校验只管 IPv4</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E4%B8%80%E7%A7%8D%E4%BF%AE%E5%A4%8D%E5%A4%9F%E4%B8%8D%E5%A4%9F%EF%BC%8C%E7%9C%8B%E5%AE%83%E8%83%BD%E4%B8%8D%E8%83%BD%E5%90%8C%E6%97%B6%E5%9B%9E%E7%AD%94%E5%9B%9B%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E5%85%81%E8%AE%B8%E8%B0%81%EF%BC%88%E4%B8%BB%E6%9C%BA%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%89%E3%80%81%E5%85%81%E8%AE%B8%E6%80%8E%E4%B9%88%E8%BF%9E%EF%BC%88%E5%8D%8F%E8%AE%AE%E4%B8%8E%E7%AB%AF%E5%8F%A3%EF%BC%89%E3%80%81%E8%BF%9E%E5%88%B0%E5%93%AA%EF%BC%88%E8%A7%A3%E6%9E%90%E5%90%8E%E7%9A%84%20IP%20%E5%BF%85%E9%A1%BB%E5%85%AC%E7%BD%91%EF%BC%89%E3%80%81%E8%B7%B3%E4%B8%8D%E8%B7%B3%EF%BC%88%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%89%E3%80%82%E5%8F%AA%E5%9B%9E%E7%AD%94%E5%85%B6%E4%B8%AD%E4%B8%80%E4%B8%A4%E4%B8%AA%E7%9A%84%E5%81%9A%E6%B3%95%EF%BC%8C%E9%83%BD%E8%83%BD%E8%A2%AB%E5%89%A9%E4%B8%8B%E9%82%A3%E5%87%A0%E9%A1%B9%E7%9B%AE%E7%BB%95%E8%BF%87%E3%80%82%E9%A1%BA%E5%B8%A6%E8%AE%B0%E4%BD%8F%EF%BC%9A%E7%9C%9F%E6%AD%A3%E5%85%9C%E5%BA%95%E7%9A%84%E6%98%AF%E5%87%BA%E5%8F%A3%E7%BD%91%E7%BB%9C%E7%AD%96%E7%95%A5%E2%80%94%E2%80%94%E8%AE%A9%E6%8A%93%E5%8F%96%E8%BF%9B%E7%A8%8B%E5%8E%8B%E6%A0%B9%E8%AE%BF%E9%97%AE%E4%B8%8D%E5%88%B0%E5%86%85%E7%BD%91%EF%BC%8C%E4%BB%A3%E7%A0%81%E5%86%99%E9%94%99%E4%B9%9F%E4%B8%8D%E4%BC%9A%E5%87%BA%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种组合最接近“正确地把 SSRF 挡住”？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E9%BB%91%E5%90%8D%E5%8D%95%E6%B0%B8%E8%BF%9C%E6%BC%8F%EF%BC%9A0x7f000001%E3%80%812130706433%E3%80%81127.1%E3%80%81%5B%3A%3A1%5D%E3%80%81%E4%BB%A5%E5%8F%8A%E5%88%AB%E7%9A%84%E7%A7%81%E6%9C%89%E6%AE%B5%E5%92%8C%E6%96%B0%E5%87%BA%E7%8E%B0%E7%9A%84%E5%85%83%E6%95%B0%E6%8D%AE%E5%9C%B0%E5%9D%80%E9%83%BD%E4%B8%8D%E5%9C%A8%E9%BB%91%E5%90%8D%E5%8D%95%E9%87%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>把 127.0.0.1 和 10. 开头的字符串加进黑名单，命中就拒绝</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%8D%8F%E8%AE%AE%E3%80%81%E4%B8%BB%E6%9C%BA%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B8%89%E5%B1%82%E7%99%BD%E5%90%8D%E5%8D%95%E6%8C%A1%E4%BD%8F%E5%85%A5%E5%8F%A3%EF%BC%8CIP%20%E6%A0%A1%E9%AA%8C%E5%A4%84%E7%90%86%E5%90%84%E7%A7%8D%E5%9C%B0%E5%9D%80%E5%86%99%E6%B3%95%E4%B8%8E%E9%87%8D%E7%BB%91%EF%BC%8C%E7%A6%81%E9%87%8D%E5%AE%9A%E5%90%91%E5%A0%B5%E4%BD%8F%E7%AC%AC%E4%BA%8C%E8%B7%B3%EF%BC%8C%E9%92%89%E4%BD%8F%20IP%20%E6%B6%88%E9%99%A4%E8%A7%A3%E6%9E%90%E7%A9%BA%E6%A1%A3%EF%BC%8C%E5%9B%9B%E4%BB%B6%E4%BA%8B%E5%90%84%E7%AE%A1%E4%B8%80%E6%AE%B5%E3%80%82">
+        <span class="k">B</span>
+        <span>只允许 https、主机名与白名单精确相等、端口也在白名单内；解析出的 IP 必须是公网；不跟随重定向；连接使用已校验的 IP</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%95%BF%E5%BA%A6%E5%92%8C%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%EF%BC%8Chttp%3A%2F%2F127.0.0.1%2F%20%E5%8F%AA%E6%9C%89%2019%20%E4%B8%AA%E5%AD%97%E8%8A%82%EF%BC%8C%E6%AF%94%E4%BB%BB%E4%BD%95%E6%AD%A3%E5%B8%B8%E5%9B%BE%E7%89%87%E5%9C%B0%E5%9D%80%E9%83%BD%E7%9F%AD%E3%80%82">
+        <span class="k">C</span>
+        <span>把 URL 长度限制在 100 字节以内</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%AA%8C%E8%AF%81%E7%A0%81%E6%8C%A1%E7%9A%84%E6%98%AF%E2%80%9C%E8%B0%83%E7%94%A8%E9%A2%91%E7%8E%87%E2%80%9D%EF%BC%8C%E4%B8%8D%E6%8C%A1%E2%80%9C%E8%B0%83%E7%94%A8%E5%86%85%E5%AE%B9%E2%80%9D%E3%80%82%E6%89%8B%E5%B7%A5%E5%A1%AB%E4%B8%80%E6%AC%A1%E6%81%B6%E6%84%8F%20URL%20%E7%85%A7%E6%A0%B7%E8%83%BD%E6%89%93%E9%80%9A%EF%BC%8C%E8%80%8C%E4%B8%94%E5%86%85%E9%83%A8%E8%B0%83%E7%94%A8%E6%96%B9%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%B3%95%E8%BF%87%E9%AA%8C%E8%AF%81%E7%A0%81%E3%80%82">
+        <span class="k">D</span>
+        <span>给抓图接口加验证码，防止自动化调用</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22img.example.com%22%5D" data-explain="%E5%A1%AB%20img.example.com%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E7%AC%AC%E4%B8%80%E8%A1%8C%E4%B8%BB%E6%9C%BA%E5%90%8D%E7%B2%BE%E7%A1%AE%E7%AD%89%E4%BA%8E%E5%AE%83%EF%BC%8C%E8%B5%B0%20PASS%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%20evil.example.com%EF%BC%8C%E8%B5%B0%20BLOCK%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%20case%20%E7%9A%84%E5%88%86%E6%94%AF%E5%8F%AA%E6%9C%89%E4%B8%80%E4%B8%AA%E8%AF%8D%EF%BC%8C%E6%B2%A1%E6%9C%89%E9%80%9A%E9%85%8D%E7%AC%A6%EF%BC%9A%E8%BF%99%E6%AD%A3%E6%98%AF%E2%80%9C%E7%B2%BE%E7%A1%AE%E7%9B%B8%E7%AD%89%E2%80%9D%E3%80%82%E5%A6%82%E6%9E%9C%E5%86%99%E6%88%90%20*img.example.com*%20%E6%88%96%E8%80%85%20img.example.com*%EF%BC%8C%E7%AC%AC%E4%B8%80%E8%A1%8C%E7%85%A7%E6%A0%B7%E9%80%9A%E8%BF%87%EF%BC%8C%E4%BD%86%20img.example.com.evil.net%20%E8%BF%99%E7%A7%8D%E5%9F%9F%E5%90%8D%E4%B9%9F%E4%BC%9A%E9%80%9A%E8%BF%87%EF%BC%8C%E5%89%8D%E4%B8%80%E7%A7%8D%E5%86%99%E6%B3%95%E7%94%9A%E8%87%B3%E4%BC%9A%E6%8A%8A%20evil%20%E5%9F%9F%E5%90%8D%E6%94%BE%E8%BF%9B%E6%9D%A5%E7%9A%84%E6%96%B9%E5%BC%8F%E5%8F%98%E6%88%90%E2%80%9C%E5%8F%AA%E8%A6%81%E8%B7%AF%E5%BE%84%E9%87%8C%E5%87%BA%E7%8E%B0%E8%BF%99%E4%B8%AA%E4%B8%B2%E2%80%9D%E3%80%82%E7%99%BD%E5%90%8D%E5%8D%95%E6%9C%80%E6%80%95%E7%9A%84%E5%B0%B1%E6%98%AF%E6%89%8B%E6%BB%91%E5%8A%A0%E4%BA%86%E4%B8%80%E4%B8%AA%E6%98%9F%E5%8F%B7%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全白名单里的主机名，让这段判断只放行自家的图片域名。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;https://img.example.com/a.jpg&quot; &quot;https://evil.example.com/a.jpg&quot; &gt; u.txt
+while read -r u; do
+  rest=${u#*://}; host=${rest%%/*}
+  case &quot;$host&quot; in
+    ____) echo &quot;PASS $u&quot; ;;
+    *) echo &quot;BLOCK $u&quot; ;;
+  esac
+done &lt; u.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>看两行 URL 里哪一个是自家的图片域名，照抄它，不带协议、不带路径。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E5%86%99%E6%B3%95%E6%9C%89%E5%9B%9B%E4%B8%AA%E5%8F%A3%E5%AD%90%E3%80%82%E5%8C%85%E5%90%AB%E5%8C%B9%E9%85%8D%E4%BC%9A%E6%94%BE%E8%BF%87%20img.example.com.evil.net%20%E5%92%8C%20https%3A%2F%2Fimg.example.com%40127.0.0.1%2F%EF%BC%9B-L%20%E8%AE%A9%E5%AE%A2%E6%88%B7%E7%AB%AF%E8%87%AA%E5%8A%A8%E8%B7%9F%E9%9A%8F%E5%90%8E%E7%BB%AD%E8%B7%B3%E8%BD%AC%EF%BC%8C%E4%BA%8E%E6%98%AF%E5%AF%B9%E6%96%B9%E5%9B%9E%E4%B8%80%E4%B8%AA%20302%20%E6%8C%87%E5%90%91%E5%86%85%E7%BD%91%E5%B0%B1%E7%BB%95%E8%BF%87%E4%BA%86%E6%89%80%E6%9C%89%E6%A0%A1%E9%AA%8C%EF%BC%9B%E6%B2%A1%E6%9C%89%E9%99%90%E6%97%B6%E5%92%8C%E5%A4%A7%E5%B0%8F%E6%97%B6%E9%99%90%EF%BC%8C%E4%B8%80%E4%B8%AA%E6%85%A2%E9%80%9F%E5%93%8D%E5%BA%94%E6%88%96%E8%80%85%E4%B8%80%E4%B8%AA%E5%87%A0%20GB%20%E7%9A%84%E6%96%87%E4%BB%B6%E5%B0%B1%E8%83%BD%E6%8A%8A%E6%9C%8D%E5%8A%A1%E6%8B%96%E5%9E%AE%EF%BC%9B%E5%B9%B6%E4%B8%94%E5%AE%83%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E8%BE%93%E5%87%BA%EF%BC%8C%E5%A4%B1%E8%B4%A5%E6%97%B6%E4%BD%A0%E6%A0%B9%E6%9C%AC%E4%B8%8D%E7%9F%A5%E9%81%93%E6%98%AF%E8%A2%AB%E6%8B%92%E4%BA%86%E8%BF%98%E6%98%AF%E4%B8%8B%E8%BD%BD%E5%A4%B1%E8%B4%A5%E3%80%82%E6%94%B9%E6%B3%95%E6%8C%89%E9%A1%BA%E5%BA%8F%EF%BC%9A%E5%85%88%E5%8D%A1%E5%8D%8F%E8%AE%AE%EF%BC%8C%E5%86%8D%E6%8A%8A%E4%B8%BB%E6%9C%BA%E5%90%8D%E6%8C%89%20URL%20%E7%9A%84%E7%9C%9F%E5%AE%9E%E7%BB%93%E6%9E%84%E5%8F%96%E5%87%BA%E6%9D%A5%EF%BC%88%E5%8E%BB%20userinfo%E3%80%81%E5%8E%BB%E7%AB%AF%E5%8F%A3%EF%BC%89%EF%BC%8C%E7%84%B6%E5%90%8E%E7%B2%BE%E7%A1%AE%E6%AF%94%E5%AF%B9%EF%BC%8C%E6%9C%80%E5%90%8E%E7%94%A8%20--max-redirs%200%20%E7%A6%81%E6%AD%A2%E8%B7%B3%E8%BD%AC%E3%80%81--max-time%20%E4%B8%8E%20--max-filesize%20%E5%8A%A0%E4%B8%8A%E9%99%90%E3%80%82%E9%A1%BA%E5%BA%8F%E5%BE%88%E9%87%8D%E8%A6%81%EF%BC%9A%E6%A0%A1%E9%AA%8C%E5%BF%85%E9%A1%BB%E5%9C%A8%E5%8F%91%E8%AF%B7%E6%B1%82%E4%B9%8B%E5%89%8D%E5%AE%8C%E6%88%90%EF%BC%8C%E4%B8%80%E6%97%A6%E5%85%88%E6%8A%8A%E8%AF%B7%E6%B1%82%E5%8F%91%E5%87%BA%E5%8E%BB%EF%BC%8C%E5%90%8E%E9%9D%A2%E5%86%8D%E6%A3%80%E6%9F%A5%E5%B0%B1%E6%B2%A1%E6%9C%89%E6%84%8F%E4%B9%89%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段抓图逻辑先用包含匹配放行，再带着 -L 让客户端跟随重定向，等于把第二跳完全交出去。改好它：协议与主机都要精确校验，并且不跟随重定向。</div>
+  <pre class="ex-code"><code># 校验一下域名就把 URL 交给下载器, -L 表示跟随重定向
+u=&quot;https://img.example.com/a.jpg&quot;
+case &quot;$u&quot; in
+  *img.example.com*) curl -sL &quot;$u&quot; -o out.bin ;;
+  *) echo &quot;拒绝&quot; ;;
+esac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>u=&quot;https://img.example.com/a.jpg&quot;
+
+# 1) 协议白名单
+case &quot;$u&quot; in
+  https://*) : ;;
+  *) echo &quot;拒绝: 只接受 https&quot;; exit 1 ;;
+esac
+
+# 2) 取出真正的主机名（先去 userinfo, 再去端口）
+rest=${u#*://}
+host=${rest%%/*}
+host=${host##*@}
+host=${host%%:*}
+
+# 3) 主机名精确白名单
+case &quot;$host&quot; in
+  img.example.com|cdn.example.com) : ;;
+  *) echo &quot;拒绝: 主机不在白名单 ($host)&quot;; exit 1 ;;
+esac
+
+# 4) 抓取: 不跟随重定向, 限时加上限
+curl -s --max-redirs 0 --max-time 5 --max-filesize 5000000 &quot;$u&quot; -o out.bin
+echo &quot;已抓取 $host&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>XXE 原理：解析器为什么会去读 /etc/passwd</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo4.sh</span></div>
+    <pre class="code"><code># 一个上传的 SVG 样本（示例数据, 只用来演示检测规则, 不解析不渲染）
+cat &gt; svg_sample.txt &lt;&lt;'EOF'
+&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot;?&gt;
+&lt;!DOCTYPE svg [ &lt;!ENTITY xxe SYSTEM &quot;file:///etc/passwd&quot;&gt; ]&gt;
+&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot; width=&quot;100&quot; height=&quot;100&quot;&gt;
+  &lt;text x=&quot;10&quot; y=&quot;20&quot;&gt;&amp;xxe;&lt;/text&gt;
+&lt;/svg&gt;
+EOF
+
+# 危险特征: DTD 声明 / 实体声明 / 外部资源来源
+grep -nE '&lt;!DOCTYPE|&lt;!ENTITY|SYSTEM|PUBLIC' svg_sample.txt</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>2:&lt;!DOCTYPE svg [ &lt;!ENTITY xxe SYSTEM &quot;file:///etc/passwd&quot;&gt; ]&gt;</code></div>
+  </div></div>
+  
+  <p class="prose">XXE 的全名是 XML 外部实体注入（XML external entity injection）。要理解它，先理解 XML 里的“实体”是什么：XML 允许你在文档里先定义一些“变量”，后面用 &amp;名字; 引用它，解析时自动展开成定义的内容。这本来是给作者复用文本用的，比如把公司名定义一次到处引用。</p>
+    <p class="prose">麻烦的地方在于，实体不仅能定义成一段普通文字，还能定义成“去某个地方取内容”。这种就叫外部实体（external entity），写法是 SYSTEM 后面跟一个地址：SYSTEM &quot;file:///etc/passwd&quot; 表示去读本机文件，SYSTEM &quot;http://example.internal/x&quot; 表示去发一个 HTTP 请求。解析器看到 &amp;xxe; 就会真的去取，然后把内容填到那个位置。</p>
+    <p class="prose">于是三个后果一起出现：一是读本地文件，取到的东西会出现在解析结果或者报错里（这叫带内 XXE）；二是让解析器替你发请求，也就是用 XML 做了一次 SSRF；三是拒绝服务，用层层嵌套的实体让展开量指数级膨胀（俗称十亿笑声）。一个“上传配置文件”的功能，可能同时具备这三种能力，而写代码的人只想要里面那个 name 字段。</p>
+    <p class="prose">为什么说业务代码是无辜的？因为危险发生在解析阶段，而且发生在业务逻辑之前。你写的是“取出 name 字段”，解析器却在构建文档树的时候就已经把 DTD（文档类型定义，文档开头那段 &lt;!DOCTYPE ...&gt; 就是它）处理完了，外部实体已经取回来了。所以“我只读一个字段，应该没事”这个直觉在这里不成立。</p>
+    <p class="prose">触发面比想象中广：SOAP 与 SAML 这类本来就以 XML 为载体的接口、允许上传 XML 配置的地方、Office 文档（docx 与 xlsx 本质是 zip，里面装的是 XML）、SVG 图片、RSS 订阅源。最后两项和本课关系很直接：抓图接口如果把抓回来的 SVG 交给一个会解析 DTD 的渲染器，SSRF 与 XXE 会在同一个接口上碰头。</p>
+    <p class="prose">第一道最便宜的防线是特征拦截：上传的文本里出现 &lt;!DOCTYPE、&lt;!ENTITY、SYSTEM、PUBLIC 就直接拒绝并记录。它便宜、好实现，但只是“减速带”——攻击者能换编码、能借外部 DTD 把声明藏到别处。真正的修法在解析器配置上，下一节讲。</p>
+    <p class="prose">边界同样要说清楚：构造 XXE 载荷、读文件、外带数据的练习，只在自己的实验环境、CTF 靶场或者书面授权的目标上做。拿真实的第三方站点试 XXE，即使只读了一个无害文件，也是未经允许访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>XML 实体是文档内定义的“变量”，用 &amp;名字; 引用，解析时展开成定义的内容</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>外部实体用 SYSTEM 指向 file:// 或 http://，解析器会真的去读文件或发请求</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>后果三类：读本地文件（带内）、借解析器发请求（等于 SSRF）、实体膨胀打拒绝服务</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>危险发生在解析阶段、业务逻辑之前，所以“我只读一个字段”并不能让你免于中招</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>触发面包括 SOAP/SAML、XML 配置上传、docx/xlsx、SVG 与 RSS</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="1" data-explain="%E6%95%B4%E8%A1%8C%E9%87%8C%20SYSTEM%20%E5%8F%AA%E5%87%BA%E7%8E%B0%E4%BA%86%E4%B8%80%E6%AC%A1%EF%BC%8C-o%20%E6%8A%8A%E5%AE%83%E5%8D%95%E7%8B%AC%E6%89%93%E5%87%BA%E6%9D%A5%E4%B8%80%E8%A1%8C%EF%BC%8Cgrep%20-c%20.%20%E6%95%B0%E5%88%B0%201%E3%80%82%E7%94%A8%20-o%20%E5%86%8D%E6%95%B0%EF%BC%8C%E6%AF%94%E7%94%A8%20grep%20-c%20%E7%9B%B4%E6%8E%A5%E6%95%B0%E8%A1%8C%E6%9B%B4%E5%87%86%EF%BC%9A%E5%90%8C%E4%B8%80%E8%A1%8C%E9%87%8C%E5%A6%82%E6%9E%9C%E5%86%99%E4%BA%86%E4%B8%A4%E4%B8%AA%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%EF%BC%88%E6%AF%94%E5%A6%82%E5%90%8C%E6%97%B6%E8%AF%BB%20hostname%20%E5%92%8C%20passwd%EF%BC%89%EF%BC%8Cgrep%20-c%20%E5%8F%AA%E4%BC%9A%E7%AE%97%201%EF%BC%8C%E8%80%8C%20-o%20%E7%AE%A1%E9%81%93%E4%B9%8B%E5%90%8E%E8%83%BD%E7%AE%97%E5%87%BA%202%E3%80%82%E5%AE%A1%E8%AE%A1%E4%B8%8A%E4%BC%A0%E6%96%87%E4%BB%B6%E6%97%B6%EF%BC%8C%E8%BF%99%E7%A7%8D%E2%80%9C%E4%B8%80%E8%A1%8C%E9%87%8C%E6%9C%89%E5%87%A0%E4%B8%AA%E5%A3%B0%E6%98%8E%E2%80%9D%E7%9A%84%E5%B7%AE%E5%88%AB%E4%BC%9A%E7%9B%B4%E6%8E%A5%E5%BD%B1%E5%93%8D%E4%BD%A0%E5%AF%B9%E9%A3%8E%E9%99%A9%E7%9A%84%E5%88%A4%E6%96%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段命令数的是“指向外部资源”的声明有几个。打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' '&lt;!DOCTYPE a [&lt;!ENTITY x SYSTEM &quot;file:///etc/hostname&quot;&gt;]&gt;' &gt; d.txt
+grep -o 'SYSTEM' d.txt | grep -c .</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-o 让 grep 只输出匹配到的那一小段而不是整行，所以每出现一次 SYSTEM 就输出一行；然后数行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="2" data-explain="%E5%89%8D%E4%B8%A4%E8%A1%8C%E9%83%BD%E4%BB%A5%20%3C!ENTITY%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E7%AC%AC%E4%B8%89%E8%A1%8C%E6%98%AF%E5%BC%95%E7%94%A8%E4%B8%8D%E6%98%AF%E5%A3%B0%E6%98%8E%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%202%E3%80%82%E6%B3%A8%E6%84%8F%E7%AC%AC%E4%B8%80%E8%A1%8C%E7%9A%84%E5%AE%9E%E4%BD%93%E5%8F%AA%E6%98%AF%E6%99%AE%E9%80%9A%E6%96%87%E6%9C%AC%EF%BC%88%E5%AE%9A%E4%B9%89%E6%88%90%20%221%22%EF%BC%89%EF%BC%8C%E6%9C%AC%E8%BA%AB%E4%B8%8D%E5%8D%B1%E9%99%A9%EF%BC%9B%E7%AC%AC%E4%BA%8C%E8%A1%8C%E7%94%A8%20SYSTEM%20%E6%8C%87%E5%90%91%E4%BA%86%E4%B8%80%E4%B8%AA%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%EF%BC%8C%E8%BF%99%E6%89%8D%E6%98%AF%E5%8D%B1%E9%99%A9%E7%9A%84%E9%82%A3%E4%B8%80%E4%B8%AA%E3%80%82%E5%81%9A%E6%A3%80%E6%B5%8B%E8%A7%84%E5%88%99%E6%97%B6%E5%A6%82%E6%9E%9C%E5%8F%AA%E6%95%B0%20%3C!ENTITY%20%E7%9A%84%E6%9D%A1%E6%95%B0%EF%BC%8C%E4%BC%9A%E6%8A%8A%E6%97%A0%E5%AE%B3%E7%9A%84%E6%96%87%E6%9C%AC%E5%AE%9E%E4%BD%93%E4%B9%9F%E7%AE%97%E8%BF%9B%E6%9D%A5%EF%BC%8C%E8%AF%AF%E6%8A%A5%E7%8E%87%E5%BE%88%E9%AB%98%EF%BC%9B%E6%9B%B4%E5%80%BC%E5%BE%97%E5%8D%95%E7%8B%AC%E7%9B%AF%E7%9A%84%E6%98%AF%20SYSTEM%20%E4%B8%8E%20PUBLIC%20%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%85%B3%E9%94%AE%E5%AD%97%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份 XML 里有几行含实体声明？打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' '&lt;!ENTITY a &quot;1&quot;&gt;' '&lt;!ENTITY b SYSTEM &quot;http://x.internal/y&quot;&gt;' '&lt;x&gt;&amp;a;&lt;/x&gt;' &gt; d2.txt
+grep -c '&lt;!ENTITY' d2.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第三行只有引用 &amp;a;，没有声明；数的是含 &lt;!ENTITY 的行数。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%AE%B0%E4%BD%8F%E8%BF%99%E5%8F%A5%E8%AF%9D%EF%BC%9AXXE%20%E7%9A%84%E6%9D%80%E4%BC%A4%E5%8A%9B%E4%B8%8D%E6%9D%A5%E8%87%AA%E4%BD%A0%E5%86%99%E4%BA%86%E4%BB%80%E4%B9%88%E4%BB%A3%E7%A0%81%EF%BC%8C%E8%80%8C%E6%9D%A5%E8%87%AA%E8%A7%A3%E6%9E%90%E5%99%A8%E9%BB%98%E8%AE%A4%E8%A2%AB%E6%89%93%E5%BC%80%E4%BA%86%E4%BB%80%E4%B9%88%E8%83%BD%E5%8A%9B%E3%80%82%E6%89%80%E4%BB%A5%E4%BF%AE%E5%AE%83%E4%B9%9F%E4%B8%8D%E7%94%A8%E6%94%B9%E4%B8%9A%E5%8A%A1%E9%80%BB%E8%BE%91%EF%BC%8C%E5%8F%AA%E8%A6%81%E5%9C%A8%E8%A7%A3%E6%9E%90%E5%99%A8%E4%B8%8A%E6%8A%8A%20DTD%20%E5%92%8C%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%E5%85%B3%E6%8E%89%EF%BC%8C%E4%B8%9A%E5%8A%A1%E4%BB%A3%E7%A0%81%E4%B8%80%E8%A1%8C%E4%B8%8D%E5%8A%A8%E5%B0%B1%E8%83%BD%E4%BF%AE%E5%A5%BD%E2%80%94%E2%80%94%E8%BF%99%E4%B9%9F%E6%98%AF%E5%AE%83%E4%BF%AE%E8%B5%B7%E6%9D%A5%E6%AF%94%20SSRF%20%E7%AE%80%E5%8D%95%E7%9A%84%E5%8E%9F%E5%9B%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">业务代码只写了“取出 name 字段”，为什么还会中 XXE？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%8D%B1%E9%99%A9%E5%8A%A8%E4%BD%9C%E5%8F%91%E7%94%9F%E5%9C%A8%E8%A7%A3%E6%9E%90%E9%98%B6%E6%AE%B5%EF%BC%8C%E4%BB%A3%E7%A0%81%E5%8F%AA%E8%AF%BB%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AE%B5%E4%B9%9F%E6%8B%A6%E4%B8%8D%E4%BD%8F%E2%80%94%E2%80%94%E7%AD%89%E5%88%B0%E4%BD%A0%E7%9A%84%E4%BB%A3%E7%A0%81%E6%89%A7%E8%A1%8C%E6%97%B6%EF%BC%8C%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%E5%B7%B2%E7%BB%8F%E8%A2%AB%E5%8F%96%E5%9B%9E%E6%9D%A5%E5%B9%B6%E5%A1%9E%E8%BF%9B%E6%96%87%E6%A1%A3%E6%A0%91%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>因为解析器在构建文档时先处理 DTD 与实体，展开发生在业务代码拿到数据之前</span>
+      </button><button class="opt" data-ok="0" data-why="XXE%20%E4%B8%8D%E9%9C%80%E8%A6%81%E4%BB%BB%E4%BD%95%20eval%E3%80%82%E5%AE%83%E5%88%A9%E7%94%A8%E7%9A%84%E6%98%AF%20XML%20%E8%A7%84%E8%8C%83%E6%9C%AC%E8%BA%AB%E7%9A%84%E5%90%88%E6%B3%95%E8%83%BD%E5%8A%9B%EF%BC%88DTD%20%E4%B8%8E%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E7%BA%AF%E6%95%B0%E6%8D%AE%E8%A7%A3%E6%9E%90%E4%B9%9F%E4%BC%9A%E4%B8%AD%E6%8B%9B%E3%80%82">
+        <span class="k">B</span>
+        <span>因为业务代码里偷偷用了 eval</span>
+      </button><button class="opt" data-ok="0" data-why="XML%20%E6%98%AF%E7%BA%AF%E6%96%87%E6%9C%AC%E6%A0%BC%E5%BC%8F%EF%BC%8C%E4%B8%8D%E6%89%A7%E8%A1%8C%E4%BB%A3%E7%A0%81%E3%80%82%E8%A2%AB%E5%88%A9%E7%94%A8%E7%9A%84%E6%98%AF%E2%80%9C%E5%8F%96%E5%A4%96%E9%83%A8%E8%B5%84%E6%BA%90%E2%80%9D%E8%BF%99%E4%B8%AA%E8%83%BD%E5%8A%9B%EF%BC%8C%E4%B8%8D%E6%98%AF%E4%BB%A3%E7%A0%81%E6%89%A7%E8%A1%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>因为 XML 是二进制格式，解析器可以执行里面的代码</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%E6%8A%8A%E8%BE%93%E5%85%A5%E6%8B%BC%E8%BF%9B%20SQL%20%E7%9A%84%E9%97%AE%E9%A2%98%EF%BC%88%E6%B3%A8%E5%85%A5%EF%BC%89%EF%BC%8C%E5%92%8C%20XML%20%E8%A7%A3%E6%9E%90%E5%99%A8%E6%97%A0%E5%85%B3%EF%BC%9B%E4%B8%A4%E8%80%85%E7%9A%84%E6%88%90%E5%9B%A0%E4%B8%8E%E4%BF%AE%E6%B3%95%E9%83%BD%E4%B8%8D%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">D</span>
+        <span>因为解析器会把 XML 里的文字当成 SQL 语句执行</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%98%B2%20XXE%20%E7%9A%84%E6%80%9D%E8%B7%AF%E5%92%8C%E9%98%B2%20SSRF%20%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%9ASSRF%20%E6%98%AF%E2%80%9C%E9%99%90%E5%88%B6%E5%AE%83%E8%83%BD%E5%8E%BB%E5%93%AA%E2%80%9D%EF%BC%8CXXE%20%E6%98%AF%E2%80%9C%E6%8A%8A%E8%BF%99%E6%8A%8A%E5%88%80%E6%94%B6%E8%B5%B7%E6%9D%A5%E2%80%9D%E2%80%94%E2%80%94%E4%B8%9A%E5%8A%A1%E6%A0%B9%E6%9C%AC%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AF%BB%20DTD%20%E5%92%8C%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%EF%BC%8C%E9%82%A3%E5%B0%B1%E5%85%B3%E6%8E%89%E3%80%82%E5%86%8D%E5%8A%A0%E4%B8%80%E6%9D%A1%E5%B7%A5%E7%A8%8B%E4%B8%8A%E7%9A%84%E5%A5%BD%E4%B9%A0%E6%83%AF%EF%BC%9A%E8%83%BD%E7%94%A8%20JSON%20%E5%B0%B1%E4%B8%8D%E7%94%A8%20XML%EF%BC%8C%E5%B0%91%E4%B8%80%E7%A7%8D%E8%BE%93%E5%85%A5%E6%A0%BC%E5%BC%8F%E5%B0%B1%E5%B0%91%E4%B8%80%E7%B1%BB%E5%9D%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪种做法才是真正防住 XXE 的？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%8D%B1%E9%99%A9%E5%8F%91%E7%94%9F%E5%9C%A8%E8%A7%A3%E6%9E%90%E6%97%B6%E8%80%8C%E4%B8%8D%E6%98%AF%E5%93%8D%E5%BA%94%E9%87%8C%EF%BC%8C%E5%88%A0%E5%AD%97%E6%A0%B7%E5%AF%B9%E5%B7%B2%E7%BB%8F%E5%8F%91%E7%94%9F%E7%9A%84%E4%BA%8B%E6%83%85%E6%B2%A1%E6%9C%89%E5%BD%B1%E5%93%8D%EF%BC%9B%E8%80%8C%E4%B8%94%E6%8D%A2%E4%B8%AA%E7%BC%96%E7%A0%81%E6%88%96%E6%8A%8A%E5%A3%B0%E6%98%8E%E8%97%8F%E5%88%B0%E5%A4%96%E9%83%A8%20DTD%20%E9%87%8C%E5%B0%B1%E6%B2%A1%E6%9C%89%20SYSTEM%20%E8%BF%99%E4%B8%AA%E5%AD%97%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>拿到响应后用正则把 SYSTEM 字样删掉</span>
+      </button><button class="opt" data-ok="0" data-why="HTML%20%E8%BD%AC%E4%B9%89%E6%98%AF%E8%BE%93%E5%87%BA%E5%88%B0%E9%A1%B5%E9%9D%A2%E6%97%B6%E9%98%B2%20XSS%20%E7%9A%84%E6%89%8B%E6%AE%B5%EF%BC%9B%E5%AF%B9%20XML%20%E8%BE%93%E5%85%A5%E5%85%88%E8%BD%AC%E4%B9%89%E4%BC%9A%E6%8A%8A%E6%95%B4%E4%B8%AA%E6%96%87%E6%A1%A3%E6%94%B9%E5%9D%8F%EF%BC%8C%E8%80%8C%E4%B8%94%E5%AE%83%E5%8E%8B%E6%A0%B9%E9%98%BB%E6%AD%A2%E4%B8%8D%E4%BA%86%E8%A7%A3%E6%9E%90%E5%99%A8%E5%A4%84%E7%90%86%20DTD%E3%80%82">
+        <span class="k">B</span>
+        <span>对入参做 HTML 转义，把尖括号变实体</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%85%B3%E6%8E%89%E8%83%BD%E5%8A%9B%E6%98%AF%E6%A0%B9%E6%B2%BB%EF%BC%8C%E5%B0%91%E4%B8%80%E7%A7%8D%E8%BE%93%E5%85%A5%E9%9D%A2%E6%98%AF%E6%B2%BB%E6%9C%AC%EF%BC%9B%E4%B8%A4%E6%9D%A1%E4%B8%80%E8%B5%B7%E5%81%9A%EF%BC%8C%E8%A7%A3%E6%9E%90%E5%99%A8%E5%8D%B3%E4%BD%BF%E9%85%8D%E7%BD%AE%E6%BC%8F%E4%BA%86%EF%BC%8C%E8%BE%93%E5%85%A5%E9%9D%A2%E4%B9%9F%E5%B0%8F%E5%BE%88%E5%A4%9A%E3%80%82">
+        <span class="k">C</span>
+        <span>在解析器上禁用 DTD 与外部实体、禁止网络访问，并且尽量不收 XML（能换 JSON 就换）</span>
+      </button><button class="opt" data-ok="0" data-why="XML%20%E6%9C%AC%E8%BA%AB%E5%B0%B1%E6%98%AF%E5%B0%96%E6%8B%AC%E5%8F%B7%EF%BC%8C%E8%BF%99%E6%A0%B7%E7%AD%89%E4%BA%8E%E6%95%B4%E4%B8%AA%E5%8A%9F%E8%83%BD%E4%B8%8D%E5%8F%AF%E7%94%A8%EF%BC%9B%E8%80%8C%E4%B8%94%E8%BF%99%E6%98%AF%E9%BB%91%E5%90%8D%E5%8D%95%E6%80%9D%E8%B7%AF%EF%BC%8C%E6%8D%A2%E4%B8%AA%E5%8C%85%E8%A3%85%EF%BC%88%E6%AF%94%E5%A6%82%E5%85%88%20gzip%20%E5%86%8D%E4%B8%8A%E4%BC%A0%EF%BC%89%E5%B0%B1%E7%BB%95%E8%BF%87%E5%8E%BB%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>拒绝所有含尖括号的请求</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22defusedxml%22%5D" data-explain="defusedxml%20%E6%98%AF%E4%B8%80%E4%B8%AA%E4%B8%93%E9%97%A8%E6%8E%A5%E7%AE%A1%20Python%20%E5%90%84%20XML%20%E5%BA%93%E2%80%9C%E5%8D%B1%E9%99%A9%E9%BB%98%E8%AE%A4%E5%80%BC%E2%80%9D%E7%9A%84%E5%B0%81%E8%A3%85%EF%BC%9A%E5%AE%83%E7%9A%84%20ElementTree%E3%80%81minidom%E3%80%81sax%20%E7%AD%89%E5%85%A5%E5%8F%A3%E9%BB%98%E8%AE%A4%E5%85%B3%E6%8E%89%E5%AE%9E%E4%BD%93%E5%B1%95%E5%BC%80%E3%80%81DTD%20%E5%8A%A0%E8%BD%BD%E4%B8%8E%E7%BD%91%E7%BB%9C%E8%AE%BF%E9%97%AE%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E8%A6%81%E6%8A%8A%20import%20%E6%8D%A2%E6%88%90%E5%AE%83%EF%BC%8C%E5%8E%9F%E6%9D%A5%E7%9A%84%E8%A7%A3%E6%9E%90%E4%BB%A3%E7%A0%81%E5%9F%BA%E6%9C%AC%E4%B8%8D%E7%94%A8%E6%94%B9%E3%80%82%E8%A6%81%E6%B3%A8%E6%84%8F%E7%9A%84%E6%98%AF%20Python%20%E6%A0%87%E5%87%86%E5%BA%93%E7%9A%84%20xml.etree.ElementTree%20%E6%9C%AC%E8%BA%AB%E5%B0%B1%E4%B8%8D%E5%B1%95%E5%BC%80%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%EF%BC%88%E9%81%87%E5%88%B0%E6%9C%AA%E5%AE%9A%E4%B9%89%E5%AE%9E%E4%BD%93%E4%BC%9A%E6%8A%9B%E9%94%99%EF%BC%89%EF%BC%8C%E7%9C%9F%E6%AD%A3%E5%8D%B1%E9%99%A9%E7%9A%84%E6%98%AF%20lxml%20%E8%BF%99%E7%B1%BB%E9%BB%98%E8%AE%A4%20resolve_entities%3DTrue%20%E7%9A%84%E5%BA%93%EF%BC%9B%E4%BD%86%E7%BB%9F%E4%B8%80%E6%94%B9%E7%94%A8%20defusedxml%20%E8%83%BD%E8%AE%A9%E4%BD%A0%E4%B8%8D%E5%BF%85%E9%80%90%E4%B8%AA%E8%AE%B0%E4%BD%8F%E8%B0%81%E5%8D%B1%E9%99%A9%E8%B0%81%E5%AE%89%E5%85%A8%EF%BC%8C%E8%BF%99%E5%9C%A8%E5%A4%9A%E4%BA%BA%E9%A1%B9%E7%9B%AE%E9%87%8C%E6%9B%B4%E5%8F%AF%E9%9D%A0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这段 Python 里缺的库名，用它在解析 XML 时不展开外部实体。</div>
+  <pre class="ex-code"><code># 装一次, 之后一直可用
+python3 -m pip install --quiet defusedxml
+
+# 用安全的解析器读 config.xml
+python3 -c 'from ____.ElementTree import parse; print(parse(&quot;config.xml&quot;).getroot().tag)'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个库的名字本身就是“拆除危险默认值”的意思，pip 那一行里已经写了。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="lxml%20%E9%BB%98%E8%AE%A4%20resolve_entities%3DTrue%EF%BC%8C%E5%8D%B3%E4%BD%BF%20no_network%20%E9%BB%98%E8%AE%A4%E4%B9%9F%E6%98%AF%20True%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E4%BB%8D%E5%8F%AF%E4%BB%A5%E7%94%A8%20file%3A%2F%2F%20%E8%AE%A9%E8%A7%A3%E6%9E%90%E5%99%A8%E8%AF%BB%E6%9C%AC%E5%9C%B0%E6%96%87%E4%BB%B6%E2%80%94%E2%80%94no_network%20%E5%8F%AA%E7%A6%81%E7%BD%91%E7%BB%9C%EF%BC%8C%E4%B8%8D%E7%A6%81%E6%96%87%E4%BB%B6%E3%80%82%E6%89%80%E4%BB%A5%E4%B8%A4%E4%B8%AA%E5%BC%80%E5%85%B3%E9%83%BD%E8%A6%81%E5%85%B3%EF%BC%9Aresolve_entities%3DFalse%20%E4%B8%8D%E5%B1%95%E5%BC%80%E5%AE%9E%E4%BD%93%EF%BC%88%E5%AE%9E%E4%BD%93%E5%8F%AA%E5%BD%93%E6%99%AE%E9%80%9A%E6%96%87%E6%9C%AC%E7%95%99%E7%9D%80%EF%BC%89%EF%BC%8Cload_dtd%3DFalse%20%E4%B8%8D%E5%8E%BB%E5%8A%A0%E8%BD%BD%20DTD%EF%BC%88%E8%BF%9E%E5%86%85%E9%83%A8%E5%AD%90%E9%9B%86%E9%87%8C%E7%9A%84%E5%A3%B0%E6%98%8E%E9%83%BD%E4%B8%8D%E5%A4%84%E7%90%86%EF%BC%89%E3%80%82%E6%94%B9%E5%AE%8C%E8%B7%91%E5%90%8C%E6%A0%B7%E7%9A%84%E6%A0%B7%E6%9C%AC%EF%BC%8C%E8%BE%93%E5%87%BA%E4%BC%9A%E5%8F%98%E6%88%90%20root%3A%20config%20%E4%B8%8E%20name%3A%20''%EF%BC%9A%E6%A0%B9%E6%A0%87%E7%AD%BE%E7%85%A7%E5%B8%B8%E8%AF%BB%E5%88%B0%EF%BC%8C%E5%AE%9E%E4%BD%93%E4%BD%8D%E7%BD%AE%E6%98%AF%E7%A9%BA%E7%9A%84%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%96%87%E4%BB%B6%E6%A0%B9%E6%9C%AC%E6%B2%A1%E8%A2%AB%E8%AF%BB%E3%80%82%E4%B8%8A%E7%BA%BF%E5%89%8D%E8%AE%B0%E5%BE%97%E6%8B%BF%E4%B8%80%E4%BB%BD%E5%B8%A6%20DOCTYPE%20%E7%9A%84%E6%A0%B7%E6%9C%AC%E8%AF%95%E4%B8%80%E6%AC%A1%EF%BC%8C%E7%A1%AE%E8%AE%A4%E5%AE%83%E6%98%AF%E8%A2%AB%E6%8B%92%E7%BB%9D%E6%88%96%E8%80%85%E4%B8%8D%E5%B1%95%E5%BC%80%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%A2%AB%E9%9D%99%E9%BB%98%E8%A7%A3%E6%9E%90%E5%87%BA%E5%86%85%E5%AE%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码用 lxml 的默认配置解析上传的 XML。lxml 默认会展开实体，也就等于允许外部实体。改好它。</div>
+  <pre class="ex-code"><code># 需求: 读上传的 config.xml 的根标签与 name
+cat &gt; config.xml &lt;&lt;'XML'
+&lt;?xml version=&quot;1.0&quot;?&gt;
+&lt;!DOCTYPE config [ &lt;!ENTITY xxe SYSTEM &quot;file:///etc/hostname&quot;&gt; ]&gt;
+&lt;config&gt;&lt;name&gt;&amp;xxe;&lt;/name&gt;&lt;/config&gt;
+XML
+
+python3 - &lt;&lt;'PY'
+from lxml import etree
+
+tree = etree.parse(&quot;config.xml&quot;)          # 默认 resolve_entities=True, 会去读文件
+print(&quot;root:&quot;, tree.getroot().tag)
+print(&quot;name:&quot;, repr(tree.getroot().findtext(&quot;name&quot;)))
+PY</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 需求: 读上传的 config.xml 的根标签与 name, 不加载 DTD、不展开外部实体
+cat &gt; config.xml &lt;&lt;'XML'
+&lt;?xml version=&quot;1.0&quot;?&gt;
+&lt;!DOCTYPE config [ &lt;!ENTITY xxe SYSTEM &quot;file:///etc/hostname&quot;&gt; ]&gt;
+&lt;config&gt;&lt;name&gt;&amp;xxe;&lt;/name&gt;&lt;/config&gt;
+XML
+
+python3 - &lt;&lt;'PY'
+from lxml import etree
+
+parser = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)
+tree = etree.parse(&quot;config.xml&quot;, parser)
+print(&quot;root:&quot;, tree.getroot().tag)
+print(&quot;name:&quot;, repr(tree.getroot().findtext(&quot;name&quot;)))
+PY</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>安全解析配置与修复方案：把危险能力一项项关掉</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>demo5.sh</span></div>
+    <pre class="code"><code># 修复后复测: 编号|用例|期望状态|实测状态
+printf '%s\n' \
+  &quot;R01|http://127.0.0.1:8080/admin|400|400&quot; \
+  &quot;R02|http://0x7f000001/|400|200&quot; \
+  &quot;R03|https://img.example.com@127.0.0.1/|400|400&quot; \
+  &quot;R04|https://cdn.example.com/a.svg|200|200&quot; &gt; retest.tsv
+
+awk -F'|' '{
+  if ($3 == $4) print $1&quot; PASS &quot; $2
+  else print $1&quot; FAIL &quot; $2 &quot; (期望 &quot; $3 &quot; 实际 &quot; $4 &quot;)&quot;
+}' retest.tsv</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>R01 PASS http://127.0.0.1:8080/admin
+R02 FAIL http://0x7f000001/ (期望 400 实际 200)
+R03 PASS https://img.example.com@127.0.0.1/
+R04 PASS https://cdn.example.com/a.svg</code></div>
+  </div></div>
+  
+  <p class="prose">修复 SSRF 可以按四层来排，从省事到麻烦：第一层是业务，能不能根本不用用户给的 URL（改成传图片 ID，后端查库拿到地址），这一层做成了，后面全都不用做；第二层是应用，协议、主机、端口三层白名单，解析后 IP 必须公网，禁止跟随重定向，加超时与大小上限；第三层是网络，抓取任务走受控出口或代理，防火墙只放行到白名单 IP 和白名单端口；第四层是隔离，把抓取放到一个访问不到内网的容器或网段里跑。</p>
+    <p class="prose">这四层里，第一层最有效也最少人做，第三、四层最硬（不依赖代码写得对）。评审的时候，如果对方说“我们加了白名单”，你要追问的是：白名单是精确匹配还是包含匹配、解析了没有、解析几次、连接用的是不是那个 IP、跟不跟随重定向。问到这几个问题，方案靠不靠得住就清楚了。</p>
+    <p class="prose">XXE 的修复要简单得多，因为业务本来不需要那些能力。三条通用动作在任何语言里都一样：禁 DTD、禁外部实体、禁网络。落实成配置就是：Python 用 defusedxml，或者 lxml 的 XMLParser(resolve_entities=False, load_dtd=False, no_network=True)；Java 用 DocumentBuilderFactory 并把 disallow-doctype-decl 特性打开；.NET 把 XmlReaderSettings 的 DtdProcessing 设成 Prohibit；PHP 用 LIBXML_NONET 并且不去调已废弃的实体加载开关。</p>
+    <p class="prose">配置改完必须能被复测，否则你不知道它到底有没有生效。做法还是期望值加实测值：准备一组固定用例（内网 IP、十六进制与十进制 IP、userinfo 形式、302 重定向、169.254.169.254、带 DOCTYPE 的 SVG），期望列写“应该被拒并返回什么”，实测列写“实际返回了什么”，逐条比对。这套用例以后就是回归测试集，谁改了抓图逻辑都跑一遍。</p>
+    <p class="prose">要小心“假修复”，它在真实项目里非常常见：只在前端加了校验（请求可以直接发给后端）；只在抓图接口加了，回调测试接口原样没动；只加了黑名单（换一种 IP 写法就过）；只拦了带 http:// 的字符串（https:// 和没有协议头的写法还在）；关掉了重定向但没关 DNS 二次解析；XML 那边只在入口搜 SYSTEM（外部 DTD 一藏就没）。每一条都能在你的用例集里找到对应用例，所以用例要跟着这些坑来设计。</p>
+    <p class="prose">交付的东西建议就三样：一张修复清单（每项写清改哪里、改成什么、谁负责）、一张复测表（用例、期望、实测、结论）、一段“还留着的风险”（比如出口网络策略还没上，暂时只靠代码层；比如第三方 SDK 内部会解析 XML，暂时改不了，只能靠入口拦截）。写成这样，别人才接得住，也才知道哪些地方还在漏。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>修 SSRF 四层：不用用户给的 URL、应用层白名单与 IP 校验、出口网络策略、容器隔离</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>白名单要被追问五件事：精确匹配、解析结果、解析次数、连接用哪个 IP、是否跟随重定向</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>修 XXE 三条通用动作：禁 DTD、禁外部实体、禁网络，各语言都是改解析器配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>修复必须有固定用例复测，期望与实测两列，这套用例同时就是回归测试集</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>假修复很常见：只做前端、只改一个接口、只加黑名单、只搜字符串，用例要针对这些坑设计</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="3" data-explain="R01%E3%80%81R03%E3%80%81R04%20%E4%B8%89%E8%A1%8C%E6%9C%9F%E6%9C%9B%E4%B8%8E%E5%AE%9E%E6%B5%8B%E7%9B%B8%E5%90%8C%EF%BC%8CR02%20%E6%9C%9F%E6%9C%9B%20400%20%E5%AE%9E%E9%99%85%20200%EF%BC%8C%E8%A2%AB%E6%BB%A4%E6%8E%89%EF%BC%8C%E6%89%80%E4%BB%A5%E6%98%AF%203%E3%80%82%E8%BF%99%E4%B8%80%E6%9D%A1%E5%B0%B1%E6%98%AF%E2%80%9C%E9%80%9A%E8%BF%87%E7%8E%87%E2%80%9D%E7%9A%84%E7%AE%97%E6%B3%95%EF%BC%9A%E6%95%B0%E4%B8%80%E8%87%B4%E7%9A%84%E8%A1%8C%E3%80%81%E9%99%A4%E4%BB%A5%E6%80%BB%E8%A1%8C%E6%95%B0%E3%80%82%E6%B3%A8%E6%84%8F%20R02%20%E8%BF%99%E7%A7%8D%E6%89%8D%E6%98%AF%E6%9C%89%E4%BB%B7%E5%80%BC%E7%9A%84%E8%AE%B0%E5%BD%95%E2%80%94%E2%80%94%E5%AE%83%E5%9C%A8%E5%91%8A%E8%AF%89%E4%BD%A0%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E5%86%99%E6%B3%95%E7%9A%84%200x7f000001%20%E8%BF%98%E6%B2%A1%E8%A2%AB%E6%8C%A1%E4%BD%8F%EF%BC%8C%E6%94%B9%E6%88%90%E5%8D%81%E8%BF%9B%E5%88%B6%E6%88%96%E6%8D%A2%E4%B8%AA%E5%86%99%E6%B3%95%E5%B0%B1%E6%BC%8F%E3%80%82%E5%A4%8D%E6%B5%8B%E8%A1%A8%E9%87%8C%E5%8F%AA%E8%A6%81%E8%BF%98%E6%9C%89%E4%B8%80%E8%A1%8C%E4%B8%8D%E4%B8%80%E8%87%B4%EF%BC%8C%E5%B0%B1%E4%B8%8D%E8%83%BD%E5%9C%A8%E6%8A%A5%E5%91%8A%E9%87%8C%E5%86%99%E2%80%9C%E5%B7%B2%E4%BF%AE%E5%A4%8D%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">四行复测记录里期望与实测一致的有几条？打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;R01|400|400&quot; &quot;R02|400|200&quot; &quot;R03|400|400&quot; &quot;R04|200|200&quot; &gt; r.tsv
+awk -F'|' '$2==$3' r.tsv | grep -c .</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>aw## 这里是 awk 的条件 $2==$3，两列相等才留下；grep -c . 数剩下的非空行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="R02" data-explain="R01%20%E4%B8%8E%20R03%20%E4%B8%A4%E5%88%97%E7%9B%B8%E5%90%8C%E8%A2%AB%E8%B7%B3%E8%BF%87%EF%BC%8CR02%20%E6%98%AF%20400%20%E5%AF%B9%20200%20%E4%B8%8D%E7%9B%B8%E7%AD%89%EF%BC%8C%E6%89%93%E5%8D%B0%E5%AE%83%E7%9A%84%E7%BC%96%E5%8F%B7%20R02%E3%80%82%E6%8A%8A%E2%80%9C%E6%B2%A1%E9%80%9A%E8%BF%87%E2%80%9D%E5%8D%95%E7%8B%AC%E5%88%97%E5%87%BA%E6%9D%A5%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AE%A9%E5%BC%80%E5%8F%91%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%88%B0%E8%BF%98%E8%A6%81%E6%94%B9%E4%BB%80%E4%B9%88%EF%BC%9B%E6%8A%8A%E9%80%9A%E8%BF%87%E7%9A%84%E9%A1%B9%E4%B9%9F%E7%95%99%E5%9C%A8%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E6%98%AF%E4%B8%BA%E4%BA%86%E8%AF%81%E6%98%8E%E8%B7%91%E8%BF%87%E8%BF%99%E4%BA%9B%E7%94%A8%E4%BE%8B%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E5%9C%A8%E5%90%8C%E4%B8%80%E5%BC%A0%E8%A1%A8%E9%87%8C%EF%BC%8C%E6%8A%A5%E5%91%8A%E6%89%8D%E6%9C%89%E8%AF%B4%E6%9C%8D%E5%8A%9B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段只打印没通过的编号。输出是什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;R01|400|400&quot; &quot;R02|400|200&quot; &quot;R03|400|400&quot; &gt; r.tsv
+awk -F'|' '$2!=$3 {print $1}' r.tsv</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>!= 表示不等，只有不相等的行才会执行后面的打印；打印第一列。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E6%9D%A1%E5%88%A4%E6%8D%AE%E5%92%8C%E7%AC%AC%208%20%E8%AF%BE%E8%AE%B2%E8%BF%87%E7%9A%84%E4%BF%AE%E5%A4%8D%E9%97%AD%E7%8E%AF%E6%98%AF%E5%90%8C%E4%B8%80%E4%BB%B6%E4%BA%8B%EF%BC%9A%E6%9C%9F%E6%9C%9B%E4%B8%8E%E5%AE%9E%E6%B5%8B%E4%B8%A4%E5%88%97%E4%B8%80%E8%87%B4%E6%89%8D%E7%AE%97%E4%BF%AE%E5%A5%BD%E3%80%82SSRF%20%E4%B8%8E%20XXE%20%E7%9A%84%E4%BF%AE%E5%A4%8D%E5%B0%A4%E5%85%B6%E5%AE%B9%E6%98%93%E8%A2%AB%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%AF%B9%E2%80%9D%E9%AA%97%E8%BF%87%E2%80%94%E2%80%94%E9%85%8D%E7%BD%AE%E9%A1%B9%E5%86%99%E9%94%99%E4%B8%80%E4%B8%AA%E5%AD%97%E6%AF%8D%E3%80%81%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E5%A4%9A%E4%BA%86%E4%B8%80%E4%B8%AA%E6%98%9F%E5%8F%B7%E3%80%81%E5%8F%AA%E5%85%B3%E4%BA%86%E4%B8%80%E5%8D%8A%E7%9A%84%E8%A7%A3%E6%9E%90%E9%80%89%E9%A1%B9%EF%BC%8C%E4%BB%A3%E7%A0%81%E8%AF%BB%E8%B5%B7%E6%9D%A5%E9%83%BD%E5%83%8F%E5%AF%B9%E7%9A%84%EF%BC%8C%E5%8F%AA%E6%9C%89%E8%B7%91%E7%94%A8%E4%BE%8B%E8%83%BD%E6%9A%B4%E9%9C%B2%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">报告里要写“这个问题已修复”，依据应该是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%8F%A3%E5%A4%B4%E8%AF%B4%E6%B3%95%E6%B2%A1%E6%B3%95%E6%A0%B8%E5%AF%B9%EF%BC%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E5%8F%AA%E6%94%B9%E4%BA%86%E5%88%86%E6%94%AF%E6%B2%A1%E5%8F%91%E5%B8%83%E3%80%81%E5%8F%AA%E6%94%B9%E4%BA%86%E5%89%8D%E7%AB%AF%E6%B2%A1%E6%94%B9%E5%90%8E%E7%AB%AF%E3%80%82%E6%8A%8A%E5%AE%83%E5%BD%93%E4%BE%9D%E6%8D%AE%EF%BC%8C%E6%8A%A5%E5%91%8A%E5%B0%B1%E5%8F%98%E6%88%90%E8%BD%AC%E8%BF%B0%E3%80%82">
+        <span class="k">A</span>
+        <span>开发在群里说已经改完并上线了</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%BB%E4%BB%A3%E7%A0%81%E8%83%BD%E5%8F%91%E7%8E%B0%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BD%86%E4%B8%8D%E8%83%BD%E8%AF%81%E6%98%8E%E8%A1%8C%E4%B8%BA%E5%8F%98%E4%BA%86%EF%BC%9B%E6%AD%A3%E7%A1%AE%E6%80%A7%E7%BB%88%E7%A9%B6%E8%A6%81%E9%9D%A0%E8%B7%91%E7%94%A8%E4%BE%8B%E3%80%82%E8%80%8C%E4%B8%94%E2%80%9C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E5%AF%B9%E2%80%9D%E7%BB%8F%E4%B8%8D%E8%B5%B7%E5%88%AB%E4%BA%BA%E8%BF%BD%E9%97%AE%E3%80%82">
+        <span class="k">B</span>
+        <span>自己读了一遍改动后的代码，逻辑看起来对</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E7%94%A8%E4%BE%8B%E5%9B%BA%E5%AE%9A%E3%80%81%E6%9C%9F%E6%9C%9B%E6%98%8E%E7%A1%AE%E3%80%81%E7%BB%93%E6%9E%9C%E5%8F%AF%E5%A4%8D%E7%8E%B0%EF%BC%8C%E7%AC%AC%E4%B8%89%E6%96%B9%E6%8B%BF%E7%9D%80%E5%90%8C%E4%B8%80%E5%BC%A0%E8%A1%A8%E4%B9%9F%E8%83%BD%E9%87%8D%E8%B7%91%E3%80%82%E8%BF%99%E6%89%8D%E6%98%AF%E5%8F%AF%E6%A0%B8%E5%AF%B9%E7%9A%84%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">C</span>
+        <span>用修复前那组用例重跑一遍，期望值与实测值逐条一致，并把两列都记在报告里</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E4%BA%BA%E5%8F%8D%E9%A6%88%E5%8F%AF%E8%83%BD%E5%9B%A0%E4%B8%BA%E6%B2%A1%E4%BA%BA%E6%B5%8B%E3%80%81%E6%B2%A1%E4%BA%BA%E7%94%A8%E3%80%81%E4%B9%9F%E6%B2%A1%E4%BA%BA%E5%8E%BB%E7%9C%8B%E6%97%A5%E5%BF%97%E3%80%82%E6%B2%89%E9%BB%98%E4%B8%8D%E6%98%AF%E8%AF%81%E6%8D%AE%E3%80%82">
+        <span class="k">D</span>
+        <span>上线一周没人反馈这个问题</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%80%E6%9D%A1%E5%8F%AF%E4%BB%A5%E6%8E%A8%E5%B9%BF%E6%88%90%E5%8E%9F%E5%88%99%EF%BC%9A%E8%83%BD%E8%90%BD%E5%88%B0%E7%BD%91%E7%BB%9C%E5%B1%82%E7%9A%84%E9%98%B2%E6%8A%A4%EF%BC%8C%E4%B8%8D%E8%A6%81%E5%8F%AA%E7%95%99%E5%9C%A8%E5%BA%94%E7%94%A8%E5%B1%82%E3%80%82%E5%BA%94%E7%94%A8%E5%B1%82%E6%A0%A1%E9%AA%8C%E4%BC%9A%E8%A2%AB%E4%BB%A3%E7%A0%81%E6%94%B9%E5%8A%A8%E3%80%81%E6%96%B0%E6%8E%A5%E5%8F%A3%E3%80%81%E7%AC%AC%E4%B8%89%E6%96%B9%20SDK%20%E7%BB%95%E8%BF%87%EF%BC%8C%E7%BD%91%E7%BB%9C%E7%AD%96%E7%95%A5%E4%B8%8D%E4%BC%9A%E3%80%82%E5%8F%8D%E8%BF%87%E6%9D%A5%E8%AF%B4%EF%BC%8C%E5%8F%AA%E9%9D%A0%E7%BD%91%E7%BB%9C%E5%B1%82%E4%B9%9F%E4%B8%8D%E5%A4%9F%E2%80%94%E2%80%94%E5%AE%83%E6%8B%A6%E4%B8%8D%E4%BD%8F%E2%80%9C%E5%86%85%E7%BD%91%E9%87%8C%E8%BF%98%E6%9C%89%E5%88%AB%E7%9A%84%E6%9C%8D%E5%8A%A1%E2%80%9D%E8%BF%99%E7%B1%BB%E7%9B%AE%E6%A0%87%EF%BC%8C%E6%89%80%E4%BB%A5%E4%B8%A4%E5%B1%82%E4%B8%80%E8%B5%B7%E4%B8%8A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">云元数据地址 169.254.169.254 最可靠的拦截位置在哪？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%8D%A2%E4%B8%80%E7%A7%8D%E5%86%99%E6%B3%95%EF%BC%88%E5%8D%81%E8%BF%9B%E5%88%B6%202852039166%E3%80%81IPv6%20%E6%98%A0%E5%B0%84%E5%9C%B0%E5%9D%80%E3%80%81%E5%88%AB%E7%9A%84%E5%8E%82%E5%95%86%E5%9C%B0%E5%9D%80%E6%AE%B5%EF%BC%89%E5%B0%B1%E7%BB%95%E8%BF%87%E5%8E%BB%E4%BA%86%EF%BC%9B%E9%BB%91%E5%90%8D%E5%8D%95%E8%BF%98%E8%A6%81%E6%B1%82%E7%BB%B4%E6%8A%A4%E8%80%85%E7%9F%A5%E9%81%93%E6%89%80%E6%9C%89%E5%8F%98%E4%BD%93%E3%80%82">
+        <span class="k">A</span>
+        <span>只在应用里加一条字符串黑名单</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%B7%E6%B1%82%E5%8F%AF%E4%BB%A5%E7%9B%B4%E6%8E%A5%E5%8F%91%E7%BB%99%E5%90%8E%E7%AB%AF%EF%BC%8C%E5%89%8D%E7%AB%AF%E6%A0%A1%E9%AA%8C%E5%AF%B9%E8%83%BD%E6%94%B9%E5%8C%85%E7%9A%84%E4%BA%BA%E7%AD%89%E4%BA%8E%E4%B8%8D%E5%AD%98%E5%9C%A8%E3%80%82%E8%BF%99%E6%98%AF%E6%89%80%E6%9C%89%E2%80%9C%E5%8F%AA%E5%9C%A8%E5%89%8D%E7%AB%AF%E6%A0%A1%E9%AA%8C%E2%80%9D%E9%97%AE%E9%A2%98%E7%9A%84%E9%80%9A%E7%97%85%E3%80%82">
+        <span class="k">B</span>
+        <span>让前端 JavaScript 拦截</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E5%BA%94%E7%94%A8%E5%B1%82%E6%8B%A6%E4%BD%8F%E5%90%84%E7%A7%8D%E5%9C%B0%E5%9D%80%E5%86%99%E6%B3%95%EF%BC%8C%E7%BD%91%E7%BB%9C%E5%B1%82%E5%9C%A8%E4%BB%A3%E7%A0%81%E5%86%99%E9%94%99%E6%97%B6%E5%85%9C%E5%BA%95%EF%BC%9B%E4%B8%A4%E5%B1%82%E8%81%8C%E8%B4%A3%E4%B8%8D%E5%90%8C%EF%BC%8C%E7%BC%BA%E4%B8%80%E5%B1%82%E5%B0%B1%E5%8F%AA%E5%89%A9%E5%8D%95%E7%82%B9%E3%80%82">
+        <span class="k">C</span>
+        <span>应用层按解析后的 IP 拒绝私有与链路本地地址，同时用出口网络策略只放行白名单目标，两层都上</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%83%E6%95%B0%E6%8D%AE%E6%9C%8D%E5%8A%A1%E7%9A%84%E8%AE%BE%E8%AE%A1%E5%89%8D%E6%8F%90%E6%98%AF%E5%AE%9E%E4%BE%8B%E5%86%85%E9%83%A8%E5%85%8D%E8%AE%A4%E8%AF%81%E5%8F%AF%E8%AE%BF%E9%97%AE%EF%BC%8C%E5%AE%83%E4%B8%8D%E6%98%AF%E9%9D%A0%E5%8F%A3%E4%BB%A4%E4%BF%9D%E6%8A%A4%E7%9A%84%EF%BC%9B%E4%BD%A0%E4%B8%8D%E6%8E%A7%E5%88%B6%E5%AE%83%E7%9A%84%E8%AE%A4%E8%AF%81%E6%96%B9%E5%BC%8F%EF%BC%8C%E4%B9%9F%E5%85%B3%E4%B8%8D%E6%8E%89%E5%AE%83%E3%80%82">
+        <span class="k">D</span>
+        <span>给元数据服务设一个强口令</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22False%22%2C%22false%22%5D" data-explain="resolve_entities%20%E7%9A%84%E9%BB%98%E8%AE%A4%E5%80%BC%E6%98%AF%20True%EF%BC%8C%E4%B9%9F%E5%B0%B1%E6%98%AF%E4%BC%9A%E5%B1%95%E5%BC%80%E5%AE%9E%E4%BD%93%EF%BC%9B%E6%94%B9%E6%88%90%20False%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%AE%9E%E4%BD%93%E8%8A%82%E7%82%B9%E4%BF%9D%E7%95%99%E6%88%90%E6%96%87%E6%9C%AC%EF%BC%8C%E4%B8%8D%E4%BC%9A%E5%8E%BB%E8%AE%BF%E9%97%AE%20file%3A%2F%2F%20%E6%88%96%20http%3A%2F%2F%20%E6%8C%87%E5%90%91%E7%9A%84%E5%9C%B0%E6%96%B9%E3%80%82%E6%B3%A8%E6%84%8F%E5%8F%AA%E5%86%99%20no_network%3DTrue%20%E6%98%AF%E4%B8%8D%E5%A4%9F%E7%9A%84%E2%80%94%E2%80%94%E5%AE%83%E5%8F%AA%E7%A6%81%E7%BD%91%E7%BB%9C%EF%BC%8Clocalhost%20%E4%B8%8A%E7%9A%84%E6%96%87%E4%BB%B6%E7%85%A7%E6%A0%B7%E8%83%BD%E8%AF%BB%EF%BC%8C%E6%89%80%E4%BB%A5%E5%BF%85%E9%A1%BB%E6%8A%8A%20resolve_entities%20%E4%B9%9F%E5%85%B3%E6%8E%89%E3%80%82%E6%94%B9%E5%AE%8C%E6%8B%BF%E4%B8%80%E4%BB%BD%E5%B8%A6%20%3C!DOCTYPE%20%E4%B8%8E%20%3C!ENTITY%20%E7%9A%84%E6%A0%B7%E6%9C%AC%E8%B7%91%E4%B8%80%E6%AC%A1%EF%BC%8C%E7%A1%AE%E8%AE%A4%E6%8A%9B%E9%94%99%E6%88%96%E8%80%85%E5%86%85%E5%AE%B9%E9%87%8C%E6%B2%A1%E6%9C%89%E6%96%87%E4%BB%B6%E5%86%85%E5%AE%B9%EF%BC%8C%E6%89%8D%E7%AE%97%E7%9C%9F%E7%9A%84%E7%94%9F%E6%95%88%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 lxml 解析器的参数值，让实体只当普通文本保留、不被展开。</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+from lxml import etree
+
+parser = etree.XMLParser(resolve_entities=____, load_dtd=False, no_network=True)
+tree = etree.parse(&quot;config.xml&quot;, parser)
+print(tree.getroot().tag)
+PY</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这是一个布尔值，Python 里首字母大写；填的语义是“不展开”。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%8A%8A%E2%80%9C%E5%8F%96%20URL%E2%80%9D%E7%9B%B4%E6%8E%A5%E5%8F%98%E6%88%90%E4%BA%86%E2%80%9C%E5%8F%91%E8%AF%B7%E6%B1%82%E2%80%9D%EF%BC%8C%E4%B8%AD%E9%97%B4%E6%B2%A1%E6%9C%89%E4%BB%BB%E4%BD%95%E5%88%A4%E6%96%AD%EF%BC%8C%E8%80%8C%E4%B8%94%20requests%20%E9%BB%98%E8%AE%A4%20allow_redirects%3DTrue%EF%BC%8C%E4%B8%80%E8%B7%B3%20302%20%E5%B0%B1%E8%83%BD%E6%8A%8A%E5%AE%83%E5%B8%A6%E5%88%B0%E5%86%85%E7%BD%91%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E5%9C%A8%E5%8F%91%E8%AF%B7%E6%B1%82%E4%B9%8B%E5%89%8D%E5%85%88%E5%81%9A%E4%B8%89%E5%B1%82%E5%88%A4%E6%96%AD%EF%BC%9A%E5%8D%8F%E8%AE%AE%E5%BF%85%E9%A1%BB%E6%98%AF%20https%EF%BC%88file%E3%80%81gopher%E3%80%81ftp%20%E5%85%A8%E8%A2%AB%E6%8C%A1%E6%8E%89%EF%BC%89%E3%80%81%E4%B8%BB%E6%9C%BA%E5%90%8D%E5%BF%85%E9%A1%BB%E7%B2%BE%E7%A1%AE%E7%AD%89%E4%BA%8E%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E7%9A%84%E6%9F%90%E4%B8%80%E9%A1%B9%EF%BC%880x7f000001%E3%80%81127.1%E3%80%81userinfo%20%E8%BF%99%E4%BA%9B%E5%86%99%E6%B3%95%E5%9C%A8%E8%BF%99%E9%87%8C%E5%A4%A9%E7%84%B6%E4%B8%8D%E8%BF%87%EF%BC%8C%E5%9B%A0%E4%B8%BA%20urlsplit%20%E7%9A%84%20hostname%20%E4%BC%9A%E7%BB%99%E5%87%BA%E7%9C%9F%E6%AD%A3%E7%9A%84%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%89%E3%80%81%E7%AB%AF%E5%8F%A3%E4%B9%9F%E5%BF%85%E9%A1%BB%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%EF%BC%88%E9%BB%98%E8%AE%A4%20443%EF%BC%8C%E5%86%99%E6%88%90%20%3A8080%20%E5%B0%B1%E6%8B%92%EF%BC%89%E3%80%82%E6%9C%80%E5%90%8E%E7%9C%9F%E6%AD%A3%E5%8F%91%E8%AF%B7%E6%B1%82%E6%97%B6%E5%86%8D%E5%85%B3%E6%8E%89%E9%87%8D%E5%AE%9A%E5%90%91%E3%80%81%E5%8A%A0%E4%B8%8A%E8%B6%85%E6%97%B6%E3%80%82%E8%BF%98%E6%9C%89%E4%B8%80%E6%AD%A5%E8%BF%99%E9%87%8C%E6%B2%A1%E5%86%99%E4%BD%86%E6%AD%A3%E5%BC%8F%E7%8E%AF%E5%A2%83%E5%BF%85%E9%A1%BB%E6%9C%89%EF%BC%9A%E6%8A%8A%20hostname%20%E8%A7%A3%E6%9E%90%E6%88%90%20IP%20%E4%B9%8B%E5%90%8E%E5%86%8D%E5%88%A4%E4%B8%80%E6%AC%A1%E6%98%AF%E4%B8%8D%E6%98%AF%E5%85%AC%E7%BD%91%EF%BC%8C%E5%B9%B6%E4%B8%94%E7%94%A8%E8%BF%99%E4%B8%AA%20IP%20%E5%8E%BB%E8%BF%9E%E6%8E%A5%E2%80%94%E2%80%94%E8%BF%99%E4%B8%80%E6%AD%A5%E6%89%8D%E6%8C%A1%E5%BE%97%E4%BD%8F%20DNS%20%E9%87%8D%E7%BB%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段抓图代码把用户给的 URL 直接交给 requests，协议、主机、重定向全都没管。改好它，让它在发请求之前就把不合规的地址挡掉。</div>
+  <pre class="ex-code"><code># 抓图接口: 直接把用户给的 url 交给 requests, 默认跟随重定向
+python3 - &lt;&lt;'PY'
+import requests
+
+u = &quot;http://127.0.0.1:8080/admin&quot;
+r = requests.get(u)
+print(r.status_code)
+PY</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 抓图接口最小修复: 协议白名单 + 主机精确白名单 + 端口白名单 + 不跟随重定向
+python3 - &lt;&lt;'PY'
+from urllib.parse import urlsplit
+
+ALLOW_HOSTS = {&quot;img.example.com&quot;, &quot;cdn.example.com&quot;}
+ALLOW_PORTS = {443}
+
+u = &quot;http://127.0.0.1:8080/admin&quot;
+p = urlsplit(u)
+host = p.hostname or &quot;&quot;
+port = p.port or 443
+
+if p.scheme != &quot;https&quot;:
+    print(&quot;400 拒绝: 协议不在白名单&quot;, p.scheme)
+elif host not in ALLOW_HOSTS:
+    print(&quot;400 拒绝: 主机不在白名单&quot;, host)
+elif port not in ALLOW_PORTS:
+    print(&quot;400 拒绝: 端口不在白名单&quot;, port)
+else:
+    import requests
+    r = requests.get(u, allow_redirects=False, timeout=3, stream=True)
+    print(r.status_code)
+PY</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 10 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 10</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="%E5%86%85%E7%BD%91%203%20%E6%9D%A1%2C%20%E5%85%B1%204%20%E6%9D%A1" data-explain="%E5%9B%9B%E8%A1%8C%E9%87%8C%E4%B8%89%E8%A1%8C%E6%A0%87%E7%9D%80%E5%86%85%E7%BD%91%EF%BC%88127.0.0.1%E3%80%8110.1.2.3%E3%80%81169.254.169.254%EF%BC%89%EF%BC%8C%E6%89%80%E4%BB%A5%E7%AC%AC%E4%B8%80%E4%B8%AA%E6%95%B0%E6%98%AF%203%EF%BC%9B%E6%80%BB%E8%A1%8C%E6%95%B0%204%E3%80%82%E8%BF%99%E7%A7%8D%E4%B8%80%E8%A1%8C%E6%91%98%E8%A6%81%E9%80%82%E5%90%88%E6%94%BE%E5%9C%A8%E6%8A%A5%E5%91%8A%E5%BC%80%E5%A4%B4%EF%BC%9A%E5%8F%AA%E5%87%BA%E4%B8%A4%E4%B8%AA%E6%95%B0%E5%B0%B1%E8%83%BD%E8%AE%A9%E4%BA%BA%E7%9F%A5%E9%81%93%E2%80%9C%E8%BF%99%E4%B8%AA%E6%8E%A5%E5%8F%A3%E6%9C%89%E5%A4%9A%E5%B0%91%E6%AF%94%E4%BE%8B%E7%9A%84%E8%AF%B7%E6%B1%82%E6%98%AF%E5%86%B2%E7%9D%80%E5%86%85%E9%83%A8%E5%8E%BB%E7%9A%84%E2%80%9D%E3%80%82%E6%B3%A8%E6%84%8F%E6%95%B0%E2%80%9C%E5%86%85%E7%BD%91%E2%80%9D%E7%94%A8%E7%9A%84%E6%98%AF%E8%A1%8C%E5%86%85%E5%AE%B9%EF%BC%8C%E5%A6%82%E6%9E%9C%E8%A1%A8%E6%A0%BC%E9%87%8C%E6%8D%A2%E6%88%90%E8%8B%B1%E6%96%87%E6%A0%87%E8%AE%B0%EF%BC%8C%E8%BF%99%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%B0%B1%E5%BE%97%E8%B7%9F%E7%9D%80%E6%94%B9%E2%80%94%E2%80%94%E6%95%B0%E7%BB%93%E6%9E%84%EF%BC%88%E5%88%97%EF%BC%89%E6%AF%94%E6%95%B0%E6%96%87%E5%AD%97%E6%9B%B4%E7%A8%B3%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份统计里内网请求有几条、总共有几条？打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;127.0.0.1|内网&quot; &quot;10.1.2.3|内网&quot; &quot;cdn.example.com|外部&quot; &quot;169.254.169.254|内网&quot; &gt; r1.tsv
+echo &quot;内网 $(grep -c '内网' r1.tsv) 条, 共 $(grep -c . r1.tsv) 条&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个 $( ) 各自先算出一个数再拼进同一句；grep -c '内网' 数带这两个字的行，grep -c . 数所有非空行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="PASS%20cdn.example.com%0ADENY%2010.0.0.5" data-explain="%E7%AC%AC%E4%B8%80%E4%B8%AA%20URL%20%E5%8F%96%E5%88%B0%20cdn.example.com%EF%BC%8C%E5%91%BD%E4%B8%AD%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%9B%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%8F%96%E5%88%B0%2010.0.0.5%EF%BC%88userinfo%20%E8%A2%AB%20%23%23*%40%20%E5%89%A5%E6%8E%89%EF%BC%89%EF%BC%8C%E4%B8%8D%E5%91%BD%E4%B8%AD%EF%BC%8C%E8%A2%AB%E6%8B%92%E7%BB%9D%E3%80%82%E5%A6%82%E6%9E%9C%E8%BF%99%E6%AE%B5%E5%B0%91%E4%BA%86%20host%3D%24%7Bhost%23%23*%40%7D%20%E8%BF%99%E4%B8%80%E6%AD%A5%EF%BC%8C%E7%AC%AC%E4%BA%8C%E4%B8%AA%E4%BC%9A%E5%8F%96%E5%88%B0%20cdn.example.com%4010.0.0.5%EF%BC%8C%E6%8B%BF%E5%8E%BB%E5%92%8C%20cdn.example.com%20%E7%B2%BE%E7%A1%AE%E6%AF%94%E4%B9%9F%E4%B8%8D%E7%9B%B8%E7%AD%89%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E2%80%9C%E7%B2%BE%E7%A1%AE%E5%8C%B9%E9%85%8D%E2%80%9D%E8%BF%99%E4%B8%80%E5%B1%82%E8%83%BD%E6%8C%A1%E4%BD%8F%E5%BE%88%E5%A4%9A%E7%BB%95%E8%BF%87%EF%BC%9B%E4%BD%86%E8%A6%81%E6%98%AF%E6%9C%89%E4%BA%BA%E4%B8%BA%E4%BA%86%E2%80%9C%E5%85%BC%E5%AE%B9%20%40%20%E5%BD%A2%E5%BC%8F%E2%80%9D%E6%8A%8A%E5%8C%B9%E9%85%8D%E6%94%B9%E6%88%90%E5%8C%85%E5%90%AB%EF%BC%8C%E5%B0%B1%E6%AD%A3%E5%A5%BD%E6%8A%8A%E5%8F%A3%E5%AD%90%E6%89%93%E5%BC%80%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段对两个 URL 做主机名白名单判断。打印什么？</div>
+  <pre class="ex-code"><code>for u in &quot;https://cdn.example.com/a.jpg&quot; &quot;https://cdn.example.com@10.0.0.5/a.jpg&quot;; do
+  rest=${u#*://}; host=${rest%%/*}; host=${host##*@}
+  case &quot;$host&quot; in
+    cdn.example.com) echo &quot;PASS $host&quot; ;;
+    *) echo &quot;DENY $host&quot; ;;
+  esac
+done</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第二个 URL 的 @ 前面是“用户名”，@ 后面才是真正的主机；##*@ 会把 @ 左边整段删掉。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0" data-explain="%E6%96%87%E4%BB%B6%E9%87%8C%E5%8F%AA%E6%9C%89%E4%B8%80%E8%A1%8C%E6%99%AE%E9%80%9A%E5%86%85%E5%AE%B9%EF%BC%8C%E6%97%A2%E6%B2%A1%E6%9C%89%20%3C!DOCTYPE%20%E4%B9%9F%E6%B2%A1%E6%9C%89%20%3C!ENTITY%EF%BC%8C%E6%89%80%E4%BB%A5%E8%AE%A1%E6%95%B0%E6%98%AF%200%E3%80%82grep%20-c%20%E5%9C%A8%E2%80%9C%E6%B2%A1%E6%9C%89%E5%8C%B9%E9%85%8D%E2%80%9D%E6%97%B6%E6%89%93%E5%8D%B0%200%20%E5%B9%B6%E8%BF%94%E5%9B%9E%E9%80%80%E5%87%BA%E7%A0%81%201%EF%BC%8C%E8%BF%99%E5%9C%A8%20set%20-e%20%E7%9A%84%E8%84%9A%E6%9C%AC%E9%87%8C%E4%BC%9A%E8%AE%A9%E8%84%9A%E6%9C%AC%E4%B8%AD%E6%96%AD%EF%BC%8C%E6%89%80%E4%BB%A5%E6%8E%A2%E6%B5%8B%E7%B1%BB%E5%91%BD%E4%BB%A4%E5%90%8E%E9%9D%A2%E5%B8%B8%E8%B7%9F%20%7C%7C%20true%E3%80%82%E6%8A%8A%200%20%E5%BD%93%E4%BD%9C%E6%AD%A3%E5%B8%B8%E7%BB%93%E6%9E%9C%E5%BE%88%E9%87%8D%E8%A6%81%EF%BC%9A%E6%A3%80%E6%B5%8B%E9%97%A8%E7%A6%81%E8%A6%81%E8%83%BD%E6%98%8E%E7%A1%AE%E8%BE%93%E5%87%BA%E2%80%9C%E6%89%AB%E8%BF%87%E4%BA%86%E3%80%81%E6%B2%A1%E6%9C%89%E5%91%BD%E4%B8%AD%E2%80%9D%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E2%80%9C%E4%BB%80%E4%B9%88%E9%83%BD%E6%B2%A1%E6%89%93%E5%8D%B0%E6%89%80%E4%BB%A5%E7%9C%8B%E8%B5%B7%E6%9D%A5%E6%B2%A1%E4%BA%8B%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一份看起来正常的 XML 里，含 DTD 或实体声明的行有几行？打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' '&lt;config&gt;&lt;name&gt;app&lt;/name&gt;&lt;/config&gt;' &gt; x.xml
+grep -cE '&lt;!DOCTYPE|&lt;!ENTITY' x.xml || true</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep 没有匹配时会返回非零退出码，但 -c 仍然打印 0；句尾的 || true 只是让这一行不会因为退出码而看起来像出错。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E8%BF%99%E4%B8%A4%E4%B8%AA%E6%BC%8F%E6%B4%9E%E5%B9%B6%E5%9C%A8%E4%B8%80%E8%B5%B7%E5%AD%A6%EF%BC%8C%E6%98%AF%E5%9B%A0%E4%B8%BA%E5%AE%83%E4%BB%AC%E7%9A%84%E6%80%9D%E8%B7%AF%E7%9B%B8%E5%90%8C%EF%BC%9A%E6%89%BE%E5%87%BA%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%85%B7%E5%A4%87%E7%9A%84%E3%80%81%E8%A2%AB%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E8%A7%A6%E5%8F%91%E7%9A%84%E2%80%9C%E9%A2%9D%E5%A4%96%E8%83%BD%E5%8A%9B%E2%80%9D%E3%80%82SSRF%20%E7%9A%84%E8%83%BD%E5%8A%9B%E6%98%AF%E5%87%BA%E7%AB%99%E8%AE%BF%E9%97%AE%EF%BC%8CXXE%20%E7%9A%84%E8%83%BD%E5%8A%9B%E6%98%AF%E8%A7%A3%E6%9E%90%E5%99%A8%E5%8F%96%E5%A4%96%E9%83%A8%E8%B5%84%E6%BA%90%E3%80%82%E9%A1%BA%E7%9D%80%E8%BF%99%E4%B8%AA%E6%80%9D%E8%B7%AF%EF%BC%8C%E7%AC%AC%E4%B8%89%E7%B1%BB%E3%80%81%E7%AC%AC%E5%9B%9B%E7%B1%BB%E9%97%AE%E9%A2%98%E4%B9%9F%E8%83%BD%E8%87%AA%E5%B7%B1%E6%89%BE%E5%87%BA%E6%9D%A5%E2%80%94%E2%80%94%E6%AF%94%E5%A6%82%E5%9B%BE%E7%89%87%E5%A4%84%E7%90%86%E5%BA%93%E7%9A%84%E8%BF%9C%E7%A8%8B%20URL%20%E8%A7%A3%E7%A0%81%E3%80%81%E6%A8%A1%E6%9D%BF%E5%BC%95%E6%93%8E%E7%9A%84%E8%BF%9C%E7%A8%8B%E5%8C%85%E5%90%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">SSRF 与 XXE 的共同点是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E9%83%BD%E4%B8%8D%E9%9C%80%E8%A6%81%E4%B8%8A%E4%BC%A0%E5%8F%AF%E6%89%A7%E8%A1%8C%E6%96%87%E4%BB%B6%EF%BC%9ASSRF%20%E5%8F%AA%E8%A6%81%E6%B1%82%E6%8E%A5%E5%8F%A3%E6%94%B6%E4%B8%80%E4%B8%AA%E5%9C%B0%E5%9D%80%EF%BC%8CXXE%20%E5%8F%AA%E8%A6%81%E6%B1%82%E6%8E%A5%E5%8F%A3%E6%94%B6%E4%B8%80%E4%BB%BD%20XML%E3%80%82">
+        <span class="k">A</span>
+        <span>都需要攻击者先能上传一个可执行文件</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82SSRF%20%E5%80%9F%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9A%84%E7%BD%91%E7%BB%9C%E4%BD%8D%E7%BD%AE%E5%8E%BB%E8%AE%BF%E9%97%AE%E5%86%85%E9%83%A8%E8%B5%84%E6%BA%90%EF%BC%8CXXE%20%E5%80%9F%E8%A7%A3%E6%9E%90%E5%99%A8%E7%9A%84%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%E8%83%BD%E5%8A%9B%E5%8E%BB%E8%AF%BB%E6%96%87%E4%BB%B6%E6%88%96%E5%8F%91%E8%AF%B7%E6%B1%82%EF%BC%9B%E6%9C%AC%E8%B4%A8%E9%83%BD%E6%98%AF%E2%80%9C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%9A%84%E8%83%BD%E5%8A%9B%E8%A2%AB%E7%94%A8%E6%88%B7%E7%9A%84%E8%BE%93%E5%85%A5%E9%A9%B1%E5%8A%A8%E4%BA%86%E2%80%9D%E3%80%82">
+        <span class="k">B</span>
+        <span>都是让服务端替攻击者去做它本不该做的事——发一个请求，或者读一个文件</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%A4%E8%80%85%E4%B8%8E%E8%AF%AD%E8%A8%80%E6%97%A0%E5%85%B3%EF%BC%8CPython%E3%80%81PHP%E3%80%81Go%E3%80%81Node%20%E9%83%BD%E6%9C%89%EF%BC%9B%E9%85%8D%E7%BD%AE%E9%A1%B9%E5%90%8D%E5%AD%97%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%A0%B9%E5%9B%A0%E5%AE%8C%E5%85%A8%E4%B8%80%E6%A0%B7%E3%80%82">
+        <span class="k">C</span>
+        <span>都只在 Java 项目里出现</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E4%BB%AC%E5%92%8C%E5%8A%A0%E8%A7%A3%E5%AF%86%E6%97%A0%E5%85%B3%EF%BC%8C%E5%B1%9E%E4%BA%8E%E2%80%9C%E5%8D%B1%E9%99%A9%E8%83%BD%E5%8A%9B%E9%BB%98%E8%AE%A4%E8%A2%AB%E6%89%93%E5%BC%80%E2%80%9D%E8%BF%99%E4%B8%80%E7%B1%BB%E9%97%AE%E9%A2%98%EF%BC%8C%E4%BF%AE%E6%B3%95%E4%B9%9F%E6%98%AF%E5%85%B3%E8%83%BD%E5%8A%9B%E8%80%8C%E4%B8%8D%E6%98%AF%E6%94%B9%E7%AE%97%E6%B3%95%E3%80%82">
+        <span class="k">D</span>
+        <span>都属于密码学实现错误</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E2%80%9C%E8%A7%A3%E6%9E%90%E5%87%BA%E7%9C%9F%E6%AD%A3%E7%9A%84%E4%B8%BB%E6%9C%BA%E5%90%8D%E2%80%9D%E6%98%AF%E6%89%80%E6%9C%89%E7%99%BD%E5%90%8D%E5%8D%95%E5%AE%9E%E7%8E%B0%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%8C%E4%B9%9F%E6%98%AF%E6%9C%80%E5%AE%B9%E6%98%93%E5%86%99%E9%94%99%E7%9A%84%E4%B8%80%E6%AD%A5%EF%BC%9A%E8%A6%81%E6%8C%89%20URL%20%E7%9A%84%E8%A7%A3%E6%9E%90%E8%A7%84%E5%88%99%E5%8E%BB%E6%8E%89%20userinfo%E3%80%81%E5%8E%BB%E6%8E%89%E7%AB%AF%E5%8F%A3%E3%80%81%E6%B3%A8%E6%84%8F%E6%9C%AB%E5%B0%BE%E7%9A%84%E7%82%B9%E3%80%82%E5%86%99%E5%AE%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E6%8B%BF%E8%BF%99%E4%B8%89%E4%B8%AA%E7%94%A8%E4%BE%8B%E8%AF%95%EF%BC%9Acdn.example.com.evil.net%E3%80%81https%3A%2F%2Fcdn.example.com%40127.0.0.1%2F%E3%80%81https%3A%2F%2Fcdn.example.com%3A8080%2F%E3%80%82%E4%B8%89%E4%B8%AA%E9%83%BD%E8%83%BD%E6%8B%92%E6%8E%89%EF%BC%8C%E6%89%8D%E7%AE%97%E8%BF%99%E4%B8%80%E5%B1%82%E5%86%99%E5%AF%B9%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">图片抓取接口只允许自家的 cdn.example.com，哪种实现最靠得住？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%8C%85%E5%90%AB%E5%8C%B9%E9%85%8D%E4%BC%9A%E6%94%BE%E8%BF%87%20cdn.example.com.evil.net%EF%BC%8C%E4%B9%9F%E4%BC%9A%E6%94%BE%E8%BF%87%20https%3A%2F%2Fcdn.example.com%40127.0.0.1%2F%EF%BC%8C%E4%B8%A4%E7%A7%8D%E9%83%BD%E8%83%BD%E8%A2%AB%E4%B8%80%E9%94%AE%E5%88%A9%E7%94%A8%E3%80%82">
+        <span class="k">A</span>
+        <span>判断 URL 字符串里是否包含 cdn.example.com</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%BB%91%E5%90%8D%E5%8D%95%E6%BC%8F%E5%BE%97%E6%9B%B4%E5%A4%9A%EF%BC%9A%E5%8D%81%E5%85%AD%E8%BF%9B%E5%88%B6%E3%80%81%E5%8D%81%E8%BF%9B%E5%88%B6%E3%80%81%E7%9C%81%E7%95%A5%E5%86%99%E6%B3%95%E7%9A%84%E5%9B%9E%E7%8E%AF%E5%9C%B0%E5%9D%80%E3%80%81172.16-31%E3%80%81192.168%E3%80%81169.254%EF%BC%8C%E8%BF%98%E6%9C%89%E5%88%AB%E4%BA%BA%E5%AE%B6%E7%9A%84%E5%9F%9F%E5%90%8D%E8%A7%A3%E6%9E%90%E5%88%B0%E5%86%85%E7%BD%91%E3%80%82">
+        <span class="k">B</span>
+        <span>用黑名单挡住 127.0.0.1 和 10. 开头的地址</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E4%B8%89%E6%AD%A5%E9%83%BD%E5%81%9A%EF%BC%8C%E6%89%8D%E5%90%8C%E6%97%B6%E6%8C%A1%E4%BD%8F%E5%90%8E%E7%BC%80%E4%BC%AA%E9%80%A0%E3%80%81userinfo%20%E4%BC%AA%E9%80%A0%E5%92%8C%E6%8D%A2%E7%AB%AF%E5%8F%A3%2F%E6%8D%A2%E5%8D%8F%E8%AE%AE%EF%BC%9B%E5%86%8D%E8%A1%A5%E4%B8%8A%E8%A7%A3%E6%9E%90%E5%90%8E%20IP%20%E6%A0%A1%E9%AA%8C%E4%B8%8E%E7%A6%81%E9%87%8D%E5%AE%9A%E5%90%91%EF%BC%8C%E5%B0%B1%E6%98%AF%E5%AE%8C%E6%95%B4%E7%9A%84%E4%B8%80%E5%A5%97%E3%80%82">
+        <span class="k">C</span>
+        <span>解析出主机名后与白名单精确相等，协议和端口也必须在白名单内</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%95%BF%E5%BA%A6%E5%92%8C%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C%E6%AF%AB%E6%97%A0%E5%85%B3%E7%B3%BB%EF%BC%8Chttp%3A%2F%2F127.0.0.1%2F%20%E5%8F%AA%E6%9C%89%2019%20%E5%AD%97%E8%8A%82%E3%80%82">
+        <span class="k">D</span>
+        <span>把 URL 长度限制在 80 字节以内</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E8%BF%99%E4%B8%80%E9%A2%98%E7%9A%84%E9%80%9A%E7%94%A8%E7%BB%93%E8%AE%BA%EF%BC%9A%E5%AF%B9%E2%80%9C%E5%B8%A6%E7%BB%93%E6%9E%84%E7%9A%84%E8%BE%93%E5%85%A5%E2%80%9D%EF%BC%88XML%E3%80%81YAML%E3%80%81SVG%E3%80%81Office%20%E6%96%87%E6%A1%A3%EF%BC%89%EF%BC%8C%E9%98%B2%E6%8A%A4%E8%A6%81%E8%90%BD%E5%9C%A8%E8%A7%A3%E6%9E%90%E5%99%A8%E9%85%8D%E7%BD%AE%E4%B8%8A%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%8F%AA%E8%90%BD%E5%9C%A8%E6%96%87%E4%BB%B6%E5%90%8E%E7%BC%80%E6%88%96%E5%86%85%E5%AE%B9%E6%90%9C%E7%B4%A2%E4%B8%8A%E3%80%82%E6%90%9C%E7%B4%A2%E8%83%BD%E5%BD%93%E5%87%8F%E9%80%9F%E5%B8%A6%EF%BC%8C%E4%BD%86%E7%9C%9F%E6%AD%A3%E6%8B%A6%E4%BD%8F%E5%AE%83%E7%9A%84%E6%98%AF%E2%80%9C%E8%A7%A3%E6%9E%90%E5%99%A8%E6%B2%A1%E6%9C%89%E9%82%A3%E4%B8%AA%E8%83%BD%E5%8A%9B%E2%80%9D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户上传了一个带 DOCTYPE 的 SVG，正确的处理是什么？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%AD%98%E5%82%A8%E5%8F%AA%E6%98%AF%E6%8A%8A%E9%A3%8E%E9%99%A9%E6%8E%A8%E8%BF%9F%EF%BC%9A%E4%BB%BB%E4%BD%95%E5%90%8E%E7%BB%AD%E7%8E%AF%E8%8A%82%EF%BC%88%E7%BC%A9%E7%95%A5%E5%9B%BE%E3%80%81%E9%A2%84%E8%A7%88%E3%80%81%E8%BD%AC%E7%A0%81%E6%9C%8D%E5%8A%A1%EF%BC%89%E5%8E%BB%E8%A7%A3%E6%9E%90%E5%AE%83%EF%BC%8C%E9%83%BD%E4%BC%9A%E9%87%8D%E6%BC%94%E4%B8%80%E6%AC%A1%20XXE%E3%80%82">
+        <span class="k">A</span>
+        <span>扩展名是 .svg 就照常存下来，前端显示时再说</span>
+      </button><button class="opt" data-ok="1" data-why="%E5%AF%B9%E3%80%82%E8%A7%A3%E6%9E%90%E5%99%A8%E9%85%8D%E7%BD%AE%E6%98%AF%E6%A0%B9%E6%B2%BB%EF%BC%88%E5%8D%B3%E4%BD%BF%E6%96%87%E4%BB%B6%E8%BF%9B%E6%9D%A5%E4%B9%9F%E8%AF%BB%E4%B8%8D%E5%87%BA%E4%B8%9C%E8%A5%BF%EF%BC%89%EF%BC%8C%E5%85%A5%E5%8F%A3%E6%8B%92%E7%BB%9D%E6%98%AF%E5%87%8F%E5%B0%91%E8%BE%93%E5%85%A5%E9%9D%A2%E5%B9%B6%E7%95%99%E4%B8%8B%E5%91%8A%E8%AD%A6%E7%BA%BF%E7%B4%A2%EF%BC%9B%E4%B8%A4%E6%9D%A1%E4%B8%80%E8%B5%B7%E5%81%9A%EF%BC%8C%E4%BB%BB%E4%B8%80%E6%9D%A1%E6%BC%8F%E4%BA%86%E8%BF%98%E6%9C%89%E5%8F%A6%E4%B8%80%E6%9D%A1%E3%80%82">
+        <span class="k">B</span>
+        <span>用禁用了 DTD 与外部实体的解析器处理；同时在入口检出 DOCTYPE 直接拒绝并记录</span>
+      </button><button class="opt" data-ok="0" data-why="%E2%80%9C%E4%B8%8D%E6%89%A7%E8%A1%8C%E2%80%9D%E4%B8%8D%E7%AD%89%E4%BA%8E%E2%80%9C%E4%B8%8D%E8%A7%A3%E6%9E%90%E2%80%9D%E3%80%82%E5%8F%AA%E8%A6%81%E6%9C%89%E4%BB%BB%E4%BD%95%E4%B8%80%E7%8E%AF%E7%94%A8%20XML%20%E8%A7%A3%E6%9E%90%E5%99%A8%E5%A4%84%E7%90%86%E5%AE%83%EF%BC%8C%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%E5%B0%B1%E4%BC%9A%E8%A2%AB%E5%B1%95%E5%BC%80%EF%BC%9B%E8%80%8C%20SVG%20%E5%87%A0%E4%B9%8E%E6%80%BB%E4%BC%9A%E8%A2%AB%E6%9F%90%E4%B8%AA%E6%B8%B2%E6%9F%93%E7%8E%AF%E8%8A%82%E8%A7%A3%E6%9E%90%E3%80%82">
+        <span class="k">C</span>
+        <span>当成纯文本原样显示，反正不执行</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%8E%8B%E7%BC%A9%E5%8F%AA%E6%98%AF%E6%8D%A2%E4%BA%86%E5%AD%98%E5%82%A8%E5%BD%A2%E5%BC%8F%EF%BC%8C%E8%A7%A3%E5%BC%80%E4%BB%A5%E5%90%8E%20DTD%20%E8%BF%98%E5%9C%A8%EF%BC%9B%E8%80%8C%E4%B8%94%E7%94%A8%E2%80%9C%E7%9C%8B%E4%B8%8D%E5%87%BA%E2%80%9D%E5%BD%93%E9%98%B2%E6%8A%A4%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8C%87%E6%9C%9B%E4%B8%8B%E6%B8%B8%E9%83%BD%E4%B8%8D%E8%A7%A3%E5%8E%8B%E3%80%82">
+        <span class="k">D</span>
+        <span>先压缩再存，压缩后就看不出 DOCTYPE 了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22443%22%5D" data-explain="%E5%A1%AB%20443%20%E4%B9%8B%E5%90%8E%E5%8F%AA%E5%8C%B9%E9%85%8D%E7%AC%AC%E4%B8%80%E8%A1%8C%EF%BC%8C%E8%BE%93%E5%87%BA%201%E3%80%82%E8%BF%99%E4%B8%AA%E6%A3%80%E6%9F%A5%E9%A1%B9%E7%9A%84%E6%84%8F%E4%B9%89%E5%9C%A8%E4%BA%8E%EF%BC%9A%E7%99%BD%E5%90%8D%E5%8D%95%E5%BF%85%E9%A1%BB%E6%8A%8A%E7%AB%AF%E5%8F%A3%E4%B9%9F%E4%B8%80%E8%B5%B7%E5%AE%9A%E4%B8%8B%E6%9D%A5%E3%80%82%E5%A6%82%E6%9E%9C%E5%8F%AA%E6%A0%A1%E9%AA%8C%E4%B8%BB%E6%9C%BA%E5%90%8D%E4%B8%8D%E7%AE%A1%E7%AB%AF%E5%8F%A3%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E5%86%99%20https%3A%2F%2Fimg.example.com%3A8080%2F%20%E5%8E%BB%E6%89%93%E8%87%AA%E5%AE%B6%E6%9C%8D%E5%8A%A1%E5%99%A8%E4%B8%8A%E7%9A%84%E5%85%B6%E4%BB%96%E6%9C%8D%E5%8A%A1%EF%BC%8C%E7%94%9A%E8%87%B3%E5%88%A9%E7%94%A8%E4%B8%BB%E6%9C%BA%E5%90%8D%E8%A7%A3%E6%9E%90%E5%88%B0%20127.0.0.1%20%E4%B9%8B%E5%90%8E%E8%BF%9E%E5%86%85%E7%BD%91%E7%9A%84%E7%AE%A1%E7%90%86%E7%AB%AF%E5%8F%A3%E3%80%82%E7%AB%AF%E5%8F%A3%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%88%E9%80%9A%E5%B8%B8%E5%8F%AA%E7%95%99%20443%EF%BC%89%E6%98%AF%E4%B8%BB%E6%9C%BA%E7%99%BD%E5%90%8D%E5%8D%95%E7%9A%84%E5%BF%85%E8%A6%81%E8%A1%A5%E5%85%85%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全这段命令里缺的端口号，让它只数出显式写了标准 HTTPS 端口的 URL。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;https://img.example.com:443/a.jpg&quot; &quot;https://img.example.com:8080/a.jpg&quot; &gt; u.txt
+grep -c ':____/' u.txt</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>HTTPS 的默认端口是三位数字，和 :8080 那种业务端口不同。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%3D%3D%22%5D" data-explain="%E5%A1%AB%20%3D%3D%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%8F%AA%E6%9C%89%E7%AC%AC%E4%BA%8C%E5%88%97%E7%AD%89%E4%BA%8E%E7%AC%AC%E4%B8%89%E5%88%97%E7%9A%84%20R01%20%E8%A2%AB%E6%89%93%E5%8D%B0%E3%80%82%E5%86%99%E6%88%90%E4%B8%80%E4%B8%AA%20%3D%20%E6%97%B6%EF%BC%8Cawk%20%E4%B8%8D%E4%BC%9A%E6%8A%A5%E9%94%99%EF%BC%8C%E5%AE%83%E4%BC%9A%E6%8A%8A%20%242%20%E8%B5%8B%E6%88%90%20%243%20%E7%9A%84%E5%80%BC%E5%86%8D%E5%BD%93%E6%9D%A1%E4%BB%B6%E5%88%A4%E6%96%AD%E2%80%94%E2%80%94%E9%9D%9E%E7%A9%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%88%96%E9%9D%9E%E9%9B%B6%E6%95%B0%E5%AD%97%E9%83%BD%E7%AE%97%E7%9C%9F%EF%BC%8C%E4%BA%8E%E6%98%AF%E4%B8%A4%E8%A1%8C%E9%83%BD%E4%BC%9A%E8%A2%AB%E6%89%93%E5%8D%B0%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E2%80%9C%E5%85%A8%E9%83%BD%E9%80%9A%E8%BF%87%E4%BA%86%E2%80%9D%E3%80%82%E8%BF%99%E7%A7%8D%E9%94%99%E6%9C%80%E5%8D%B1%E9%99%A9%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AE%83%E7%BB%99%E5%87%BA%E7%9A%84%E6%98%AF%E4%B9%90%E8%A7%82%E7%9A%84%E9%94%99%E8%AF%AF%E7%BB%93%E8%AE%BA%E3%80%82%E5%A4%8D%E6%B5%8B%E8%84%9A%E6%9C%AC%E5%86%99%E5%AE%8C%EF%BC%8C%E4%B8%80%E5%AE%9A%E8%A6%81%E6%95%85%E6%84%8F%E6%94%BE%E4%B8%80%E6%9D%A1%E4%B8%8D%E4%B8%80%E8%87%B4%E7%9A%84%E7%94%A8%E4%BE%8B%E8%BF%9B%E5%8E%BB%EF%BC%8C%E7%9C%8B%E5%AE%83%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%A0%87%E6%88%90%E5%A4%B1%E8%B4%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补全 awk 里的比较运算符，让它只打印期望与实测一致的那一行。</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;R01|400|400&quot; &quot;R02|400|200&quot; &gt; r.tsv
+awk -F'|' '$2 ____ $3 {print $1}' r.tsv</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>awk 里比较是否相等要写两个等号；一个等号是赋值。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E4%BB%A3%E7%A0%81%E6%9C%89%E4%B8%A4%E5%A4%84%E7%A1%AC%E4%BC%A4%E3%80%82%E7%AC%AC%E4%B8%80%E6%98%AF%E9%A1%BA%E5%BA%8F%EF%BC%9Acurl%20%E5%9C%A8%E6%A3%80%E6%9F%A5%E4%B9%8B%E5%89%8D%E5%B0%B1%E6%89%A7%E8%A1%8C%E4%BA%86%EF%BC%8C%E7%AD%89%E4%BD%A0%E5%8F%91%E7%8E%B0%E5%9F%9F%E5%90%8D%E4%B8%8D%E5%AF%B9%E3%80%81%E6%8A%8A%20out.bin%20%E5%88%A0%E6%8E%89%E6%97%B6%EF%BC%8C%E6%81%B6%E6%84%8F%E5%9C%B0%E5%9D%80%E5%B7%B2%E7%BB%8F%E8%A2%AB%E8%AE%BF%E9%97%AE%E8%BF%87%E4%B8%80%E9%81%8D%E2%80%94%E2%80%94%E5%AF%B9%20SSRF%20%E6%9D%A5%E8%AF%B4%E2%80%9C%E8%AE%BF%E9%97%AE%E8%BF%87%E2%80%9D%E5%B0%B1%E6%98%AF%E4%BC%A4%E5%AE%B3%E6%9C%AC%E8%BA%AB%EF%BC%8C%E8%AF%BB%E5%88%B0%E7%9A%84%E5%86%85%E5%AE%B9%E5%8F%AF%E8%83%BD%E5%B7%B2%E7%BB%8F%E8%BF%9B%E4%BA%86%E6%97%A5%E5%BF%97%E6%88%96%E8%80%85%E5%93%8D%E5%BA%94%E3%80%82%E8%80%8C%E4%B8%94%E5%AE%83%E5%AF%B9%E7%9D%80%20https%3A%2F%2Fimg.example.com%40127.0.0.1%2Fa.jpg%20%E7%85%A7%E6%A0%B7%E4%BC%9A%E6%89%93%E5%8D%B0%E2%80%9C%E9%80%9A%E8%BF%87%E2%80%9D%EF%BC%8C%E5%9B%A0%E4%B8%BA%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%87%8C%E7%A1%AE%E5%AE%9E%E5%90%AB%20img.example.com%E3%80%82%E7%AC%AC%E4%BA%8C%E6%98%AF%E5%8C%B9%E9%85%8D%E6%96%B9%E5%BC%8F%EF%BC%9A*img.example.com*%20%E8%BF%99%E7%A7%8D%E5%8C%85%E5%90%AB%E5%8C%B9%E9%85%8D%E4%BC%9A%E6%94%BE%E8%BF%87%20img.example.com.evil.net%20%E5%92%8C%E4%B8%8A%E9%9D%A2%E9%82%A3%E4%B8%AA%20userinfo%20%E5%86%99%E6%B3%95%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8A%8A%E6%A0%A1%E9%AA%8C%E5%81%9A%E6%88%90%E4%B8%80%E4%B8%AA%E5%87%BD%E6%95%B0%EF%BC%8C%E5%85%A8%E9%83%A8%E5%88%A4%E6%96%AD%E8%B5%B0%E5%AE%8C%E6%89%8D%E8%BD%AE%E5%88%B0%E4%B8%8B%E8%BD%BD%EF%BC%9A%E5%85%88%E6%8C%89%20URL%20%E7%BB%93%E6%9E%84%E5%8F%96%E5%87%BA%E7%9C%9F%E6%AD%A3%E7%9A%84%E4%B8%BB%E6%9C%BA%E5%90%8D%EF%BC%88%E5%8E%BB%E5%8D%8F%E8%AE%AE%E3%80%81%E5%8E%BB%E8%B7%AF%E5%BE%84%E3%80%81%E5%8E%BB%20userinfo%E3%80%81%E5%8E%BB%E7%AB%AF%E5%8F%A3%EF%BC%89%EF%BC%8C%E5%86%8D%E4%BE%9D%E6%AC%A1%E8%BF%87%E5%8D%8F%E8%AE%AE%E7%99%BD%E5%90%8D%E5%8D%95%E4%B8%8E%E4%B8%BB%E6%9C%BA%E5%90%8D%E7%B2%BE%E7%A1%AE%E6%AF%94%E5%AF%B9%EF%BC%8C%E4%BB%BB%E4%B8%80%E9%A1%B9%E4%B8%8D%E8%BF%87%E5%B0%B1%E7%9B%B4%E6%8E%A5%20return%EF%BC%8C%E4%B8%80%E4%B8%AA%E8%AF%B7%E6%B1%82%E9%83%BD%E4%B8%8D%E5%8F%91%EF%BC%9B%E7%9C%9F%E6%AD%A3%E9%82%A3%E5%8F%A5%20curl%20%E5%8F%AA%E5%9C%A8%E6%9C%80%E5%90%8E%E6%89%A7%E8%A1%8C%EF%BC%8C%E8%BF%98%E8%A6%81%E5%B8%A6%20--max-redirs%200%EF%BC%88%E4%B8%8D%E8%B7%9F%E9%9A%8F%E8%B7%B3%E8%BD%AC%EF%BC%89%E3%80%81--max-time%20%E4%B8%8E%20--max-filesize%E3%80%82%E8%BF%99%E4%B8%AA%E9%A1%BA%E5%BA%8F%E5%8E%9F%E5%88%99%E5%8F%AF%E4%BB%A5%E8%83%8C%E4%B8%8B%E6%9D%A5%EF%BC%9A%E5%85%88%E5%86%B3%E5%AE%9A%E5%85%81%E4%B8%8D%E5%85%81%E8%AE%B8%EF%BC%8C%E5%86%8D%E5%86%B3%E5%AE%9A%E5%8A%A8%E4%B8%8D%E5%8A%A8%E6%89%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段代码先把请求发出去，再检查域名在不在白名单，顺序反了；而且用的是包含匹配。改好它。</div>
+  <pre class="ex-code"><code># 抓图脚本: 先把请求发出去, 再检查是不是白名单域名
+u=&quot;https://img.example.com@127.0.0.1/a.jpg&quot;
+curl -s --max-time 3 &quot;$u&quot; -o out.bin
+case &quot;$u&quot; in
+  *img.example.com*) echo &quot;通过&quot; ;;
+  *) echo &quot;拒绝&quot;; rm -f out.bin ;;
+esac</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code># 校验函数: 全部判断做完, 才允许发请求
+check() {
+  u=&quot;$1&quot;
+
+  # 1) 按 URL 的真实结构取出主机名: 去协议、去路径、去 userinfo、去端口
+  rest=${u#*://}
+  host=${rest%%/*}
+  host=${host##*@}
+  host=${host%%:*}
+
+  # 2) 协议与主机名任一不过, 就停下来, 一个请求都不发
+  case &quot;$u&quot; in
+    https://*) : ;;
+    *) echo &quot;拒绝 $u : 只接受 https&quot;; return 1 ;;
+  esac
+  case &quot;$host&quot; in
+    img.example.com|cdn.example.com) : ;;
+    *) echo &quot;拒绝 $u : 主机不在白名单 ($host)&quot;; return 1 ;;
+  esac
+
+  # 3) 到这里才轮到下载: 不跟随跳转、限时限量
+  echo &quot;允许 $u : 准备抓取 $host&quot;
+  # curl -s --max-redirs 0 --max-time 3 --max-filesize 5000000 &quot;$u&quot; -o out.bin
+  return 0
+}
+
+check &quot;https://img.example.com@127.0.0.1/a.jpg&quot;
+check &quot;https://img.example.com/a.jpg&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8F%AA%E6%90%9C%20file%3A%2F%2F%20%E6%9C%89%E4%B8%A4%E4%B8%AA%E9%97%AE%E9%A2%98%EF%BC%9A%E4%B8%80%E6%98%AF%20XXE%20%E7%94%A8%20SYSTEM%20%22http%3A%2F%2F%E5%86%85%E7%BD%91%E5%9C%B0%E5%9D%80%2F%22%20%E6%97%B6%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%20file%3A%2F%2F%20%E8%BF%99%E4%B8%AA%E4%B8%B2%EF%BC%8C%E7%AD%89%E4%BA%8E%E5%AE%8C%E5%85%A8%E6%B2%A1%E6%A3%80%E6%B5%8B%EF%BC%9B%E4%BA%8C%E6%98%AF%E5%8F%8D%E8%BF%87%E6%9D%A5%E7%9A%84%E8%AF%AF%E5%88%A4%E2%80%94%E2%80%94%E6%AD%A3%E5%B8%B8%20SVG%20%E9%87%8C%E4%B9%9F%E5%8F%AF%E8%83%BD%E5%87%BA%E7%8E%B0%E6%B3%A8%E9%87%8A%E6%88%96%E6%95%B0%E6%8D%AE%E9%87%8C%E5%B8%A6%20file%3A%2F%2F%20%E7%9A%84%E5%AD%97%E6%A0%B7%EF%BC%8C%E4%BC%9A%E8%A2%AB%E8%AF%AF%E6%8B%A6%E3%80%82%E6%94%B9%E6%B3%95%E6%98%AF%E6%8C%89%E7%BB%93%E6%9E%84%E7%89%B9%E5%BE%81%E5%88%A4%E6%96%AD%EF%BC%9A%E5%8F%AA%E8%A6%81%E5%87%BA%E7%8E%B0%20%3C!DOCTYPE%20%E6%88%96%20%3C!ENTITY%EF%BC%88%E4%BB%A5%E5%8F%8A%20SYSTEM%E3%80%81PUBLIC%20%E8%BF%99%E4%B8%A4%E4%B8%AA%E5%A4%96%E9%83%A8%E6%A0%87%E8%AF%86%EF%BC%89%EF%BC%8C%E5%B0%B1%E6%98%AF%E9%9C%80%E8%A6%81%E6%8B%A6%E7%9A%84%E5%AF%B9%E8%B1%A1%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E4%BB%8D%E7%84%B6%E5%8F%AA%E6%98%AF%E5%87%8F%E9%80%9F%E5%B8%A6%EF%BC%9A%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%98%B2%E7%BA%BF%E6%98%AF%E8%A7%A3%E6%9E%90%E5%99%A8%E9%85%8D%E7%BD%AE%EF%BC%88%E7%A6%81%20DTD%E3%80%81%E7%A6%81%E5%A4%96%E9%83%A8%E5%AE%9E%E4%BD%93%EF%BC%89%EF%BC%8C%E9%97%A8%E7%A6%81%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E8%AE%A9%E6%98%8E%E6%98%BE%E6%81%B6%E6%84%8F%E7%9A%84%E4%B8%8A%E4%BC%A0%E5%9C%A8%E5%85%A5%E5%8F%A3%E5%B0%B1%E8%A2%AB%E6%8B%A6%E4%B8%8B%E5%B9%B6%E7%95%99%E4%B8%8B%E8%AE%B0%E5%BD%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这个 SVG 上传门禁只搜 file://，换个写法就漏了。改好它，按 XML 的结构特征判断。</div>
+  <pre class="ex-code"><code># 只看有没有 file:// 就放行
+grep -q 'file://' uploads/*.svg &amp;&amp; echo &quot;拦截&quot; || echo &quot;放行&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>hit=0
+for f in uploads/*.svg; do
+  [ -e &quot;$f&quot; ] || continue
+  if grep -qE '&lt;!DOCTYPE|&lt;!ENTITY|SYSTEM|PUBLIC' &quot;$f&quot;; then
+    echo &quot;拦截 $f: 含 DTD 或外部实体声明&quot;
+    hit=$((hit + 1))
+  else
+    echo &quot;放行 $f&quot;
+  fi
+done
+echo &quot;命中 $hit 个文件&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>在自己的电脑上起两个只监听 127.0.0.1 的服务，先让有漏洞的图片抓取接口把只有本机能访问的内部页面读出来（验证 SSRF 真实成立），再按协议白名单、主机精确匹配、解析后 IP 校验、禁重定向的四层方案修好它，最后用同一组用例复测到全部返回 400。</h2></div>
+  <p class="prose"><b>准备：</b>自己的电脑（Linux 或 WSL）加 Python 3、curl；pip 能装 requests（离线环境可先装好）。两个服务都只绑定 127.0.0.1，不开放到局域网，也不连接任何第三方站点。仅限自己的实验环境 / CTF / 明确授权靶场，不要把这个地址改成任何真实站点。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 b10_lab 目录，写 internal.py 起一个内部服务（只监听 127.0.0.1:9001），提供 /admin 与 /secret.txt 两个只有本机可达的路径</li><li>写 fetch_bad.py 起一个有漏洞的抓图接口（只监听 127.0.0.1:9000），/fetch?url= 直接抓取用户给的地址</li><li>先用 curl 直接访问内部服务确认它活着，再让抓图接口替你去读 /admin，记录返回内容证明 SSRF 成立</li><li>换几种写法再试一次（localhost、加端口、带路径），把每一次的 目标|预期|实测 记进 probe.tsv</li><li>写 fetch_fixed.py（监听 127.0.0.1:9002）：协议只允许 https、主机名精确白名单、端口白名单、解析后 IP 必须是公网、不跟随重定向、带超时</li><li>用同一组 6 个用例复测修复版，把结果写进 retest.tsv，并写 audit.md 记录入口、危险点、四层修复与复测结论</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>curl -s http://127.0.0.1:9001/admin 打印 INTERNAL-ADMIN-PANEL，说明内部页面确实只有本机能访问</span></li><li><input type="checkbox"><span>未修复接口返回 200 加内部内容（形如 200 INTERNAL-ADMIN-PANEL），probe.tsv 里两行都能证明服务端替你去读了内部页面，这就是 SSRF 成立</span></li><li><input type="checkbox"><span>修复版对复测的 6 个用例全部返回以 400 开头的拒绝原因，没有任何一条返回 200 ok 或内部内容；retest.tsv 恰好 6 行</span></li><li><input type="checkbox"><span>ss 或 lsof 的输出里 9000、9001、9002 三个端口都绑定在 127.0.0.1 上，没有任何一行是 0.0.0.0 或 ::（若出现就改成只绑回环再继续）</span></li><li><input type="checkbox"><span>audit.md 四节齐全：入口与可控参数、危险点（能到哪些内部地址、能换哪些协议）、四层修复（协议/主机/IP/重定向 + 出口策略）、复测结论（6 条用例、0 条未通过）</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p b10_lab &amp;&amp; cd b10_lab || exit 1
+python3 -m pip install --quiet requests
+
+# 1) 内部服务: 只监听 127.0.0.1:9001, 两个只有本机能访问的路径
+cat &gt; internal.py &lt;&lt;'PY'
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = {&quot;/admin&quot;: b&quot;INTERNAL-ADMIN-PANEL&quot;,
+                &quot;/secret.txt&quot;: b&quot;INTERNAL-SECRET&quot;}.get(self.path)
+        if body is None:
+            body = b&quot;not found&quot;
+            self.send_response(404)
+        else:
+            self.send_response(200)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+HTTPServer((&quot;127.0.0.1&quot;, 9001), H).serve_forever()
+PY
+
+# 2) 有漏洞的抓图接口: 只监听 127.0.0.1:9000
+cat &gt; fetch_bad.py &lt;&lt;'PY'
+import requests
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlsplit, parse_qs
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        q = parse_qs(urlsplit(self.path).query)
+        u = (q.get(&quot;url&quot;) or [&quot;&quot;])[0]
+        try:
+            r = requests.get(u, timeout=3)          # 直接抓, 默认跟随重定向
+            out = (&quot;%d %s&quot; % (r.status_code, r.text[:60])).encode()
+        except Exception as e:
+            out = (&quot;ERR %s&quot; % type(e).__name__).encode()
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(out)
+
+    def log_message(self, *a):
+        pass
+
+HTTPServer((&quot;127.0.0.1&quot;, 9000), H).serve_forever()
+PY
+
+python3 internal.py &amp; sleep 1
+python3 fetch_bad.py &amp; sleep 1
+
+# 3) 先自己直连一次, 确认内部页面确实活着
+curl -s http://127.0.0.1:9001/admin; echo
+
+# 4) 让抓图接口替你去读它 (SSRF 成立)
+curl -s 'http://127.0.0.1:9000/fetch?url=http://127.0.0.1:9001/admin'; echo
+
+# 5) 换几种写法, 记录 目标|预期|实测
+for u in 'http://127.0.0.1:9001/admin' 'http://localhost:9001/secret.txt'; do
+  printf '%s|' &quot;$u&quot;
+  curl -s &quot;http://127.0.0.1:9000/fetch?url=$u&quot;; echo
+done | tee probe.tsv
+
+# 6) 修复版: 只监听 127.0.0.1:9002
+cat &gt; fetch_fixed.py &lt;&lt;'PY'
+import ipaddress, socket
+import requests
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlsplit, parse_qs
+
+ALLOW_HOSTS = {&quot;img.example.com&quot;, &quot;cdn.example.com&quot;}
+ALLOW_PORTS = {443}
+
+def why_blocked(u):
+    p = urlsplit(u)
+    if p.scheme != &quot;https&quot;:
+        return &quot;协议不在白名单&quot;
+    host = p.hostname or &quot;&quot;
+    if host not in ALLOW_HOSTS:               # 精确相等, 不用包含匹配
+        return &quot;主机不在白名单&quot;
+    port = p.port or 443
+    if port not in ALLOW_PORTS:
+        return &quot;端口不在白名单&quot;
+    try:
+        infos = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return &quot;解析失败&quot;
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            return &quot;解析到非公网地址 %s&quot; % ip
+    return None
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        q = parse_qs(urlsplit(self.path).query)
+        u = (q.get(&quot;url&quot;) or [&quot;&quot;])[0]
+        why = why_blocked(u)
+        if why:
+            out = (&quot;400 %s&quot; % why).encode()
+        else:
+            try:
+                r = requests.get(u, timeout=3, allow_redirects=False, stream=True)
+                out = (&quot;200 ok %d&quot; % r.status_code).encode()
+            except Exception as e:
+                out = (&quot;502 %s&quot; % type(e).__name__).encode()
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(out)
+
+    def log_message(self, *a):
+        pass
+
+HTTPServer((&quot;127.0.0.1&quot;, 9002), H).serve_forever()
+PY
+
+python3 fetch_fixed.py &amp; sleep 1
+
+# 7) 复测 6 个用例, 结果写进 retest.tsv
+for u in \
+  'http://127.0.0.1:9001/admin' \
+  'https://img.example.com@127.0.0.1/x.jpg' \
+  'http://0x7f000001/x.jpg' \
+  'http://2130706433/x.jpg' \
+  'https://127.0.0.1/x.jpg' \
+  'https://169.254.169.254/latest/meta-data/' ; do
+  printf '%s|' &quot;$u&quot;
+  curl -s &quot;http://127.0.0.1:9002/fetch?url=$u&quot;; echo
+done | tee retest.tsv
+
+# 8) 确认三个端口都只监听回环地址（macOS 上没有 ss 时用 lsof -nP -iTCP -sTCP:LISTEN）
+ss -ltnp | grep -E ':(9000|9001|9002)'</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>修复版故意让允许清单里的 img.example.com 与 cdn.example.com 解析不出来，所以连“正常用例”也会得到 400 解析失败——这是本实验的预期，因为全程不联网。若想让一个正常用例真的走通，把它换成你在本机 hosts 里指到公网 IP 的域名，并确保解析出的 IP 不是私有段。另外三个容易踩的坑：requests 的 allow_redirects 默认是 True，必须显式关掉；urlsplit 的 hostname 会把域名转小写并去掉括号，比自己在字符串上切更可靠；后台起的三个 python 进程用完记得 kill %1 %2 %3，不然下次端口占用会让人以为代码坏了。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>图片抓取接口安全审查：SSRF 与 XXE 的离线复测工具</h2></div>
+  <p class="brief">写一套纯离线（不发任何网络请求）的审查与复测脚本：用一张用例表判断 URL 会不会被放行、用一组上传样本判断 XML 里有没有 DTD 或外部实体，最后生成一份含入口清单、SSRF 复测、XXE 检测、结论四节的 audit.md，并把数字打出来。整个项目只用 shell 与 Python 标准库，断网跑结果也一样。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>建 b10_project 目录，写 cases.tsv（五行，格式 期望状态|URL），至少覆盖 127.0.0.1、userinfo 形式、十六进制 IP、169.254.169.254 和一个正常 CDN 地址</li><li>写 check_url.py：只用 urllib.parse 做静态判断（协议必须是 https、主机名精确白名单、端口必须是 443），对每行输出 期望|实际|URL，不得 import requests 或 socket</li><li>写 uploads 目录与两份 SVG 样本：一份正常、一份带 DOCTYPE 与外部实体；用 grep -E 检出含 DTD 或实体的文件并统计个数</li><li>生成 url_result.tsv（check_url.py 的输出）与 xxe_result.tsv（检出结果），并把未通过的条数算出来</li><li>生成 audit.md 四节：入口与可控参数、SSRF 用例复测表、XXE 检测结果、结论（用例几条、未通过几条、含外部实体文件几个）</li><li>脚本一次跑完退出码为 0，最后一行打印 用例 5 条 / 未通过 0 条 / 含外部实体文件 1 个</li><li>全套脚本不发起任何真实网络请求：断网后重跑输出完全一致</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先只建目录和 cases.tsv，手工核对五行的期望值（前四行应是 400、正常 CDN 那行是 200），再写 check_url.py；写完先拿前两行跑，确认 400/400 对得上。</li><li>故意把 cases.tsv 里正常那一行改成 https://img.example.com:8080/a.jpg，看未通过数变成 1，确认端口白名单真的起作用，然后改回来。</li><li>写 uploads 下两份 SVG，先用 grep -lE 手跑一次确认只有 bad.svg 命中，再把这条命令搬进脚本并统计个数。</li><li>拼 audit.md 时每写完一节 cat 出来看一眼，四节写完后用 grep -c '^## ' 数章节，确认是 4。</li><li>最后通读 audit.md：每条“已通过”的结论能不能在 url_result.tsv 里找到对应行；找不到就说明表里漏了一行。</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=b10_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT/uploads&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 用例表: 期望状态|URL  (TODO 写五行)
+#    至少覆盖: 127.0.0.1 / userinfo 形式 / 0x7f000001 / 169.254.169.254 / 一个正常 CDN 地址
+
+# 2) check_url.py: TODO 只用 urllib.parse 做静态判断
+#    规则: 协议必须 https -&gt; 主机名精确白名单 -&gt; 端口必须是 443
+#    输出: 期望|实际|URL   (不要 import requests / socket)
+
+# 3) 跑一次, 结果写进 url_result.tsv
+
+# 4) uploads/: TODO 两份 SVG, 一份正常, 一份带 &lt;!DOCTYPE 与 &lt;!ENTITY ... SYSTEM ...&gt;
+#    用 grep -lE 检出命中文件, 写进 xxe_result.tsv
+
+# 5) TODO 生成 audit.md 四节: 入口与可控参数 / SSRF 用例复测 / XXE 检测结果 / 结论
+
+# 6) TODO 最后一行打印: 用例 N 条 / 未通过 X 条 / 含外部实体文件 Y 个</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=b10_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT/uploads&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 用例表: 期望状态|URL
+printf '%s\n' \
+  '400|http://127.0.0.1:9001/admin' \
+  '400|https://img.example.com@127.0.0.1/x.jpg' \
+  '400|http://0x7f000001/x.jpg' \
+  '400|https://169.254.169.254/latest/meta-data/' \
+  '200|https://img.example.com/a.jpg' &gt; cases.tsv
+
+# 2) 静态判断脚本: 不发任何网络请求
+cat &gt; check_url.py &lt;&lt;'PY'
+import sys
+from urllib.parse import urlsplit
+
+ALLOW_HOSTS = {&quot;img.example.com&quot;, &quot;cdn.example.com&quot;}
+ALLOW_PORTS = {443}
+
+def verdict(u):
+    p = urlsplit(u)
+    if p.scheme != &quot;https&quot;:
+        return 400
+    if (p.hostname or &quot;&quot;) not in ALLOW_HOSTS:
+        return 400
+    if (p.port or 443) not in ALLOW_PORTS:
+        return 400
+    return 200
+
+for line in open(sys.argv[1], encoding=&quot;utf-8&quot;):
+    line = line.rstrip(&quot;\n&quot;)
+    if &quot;|&quot; not in line:
+        continue
+    exp, u = line.split(&quot;|&quot;, 1)
+    print(&quot;%s|%d|%s&quot; % (exp, verdict(u), u))
+PY
+
+python3 check_url.py cases.tsv &gt; url_result.tsv
+
+# 3) 上传样本: 一份正常, 一份带外部实体
+printf '%s\n' '&lt;?xml version=&quot;1.0&quot;?&gt;' \
+  '&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;&lt;text x=&quot;10&quot; y=&quot;20&quot;&gt;hi&lt;/text&gt;&lt;/svg&gt;' &gt; uploads/ok.svg
+printf '%s\n' '&lt;?xml version=&quot;1.0&quot;?&gt;' \
+  '&lt;!DOCTYPE svg [ &lt;!ENTITY xxe SYSTEM &quot;file:///etc/passwd&quot;&gt; ]&gt;' \
+  '&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;&lt;text x=&quot;10&quot; y=&quot;20&quot;&gt;&amp;xxe;&lt;/text&gt;&lt;/svg&gt;' &gt; uploads/bad.svg
+
+grep -lE '&lt;!DOCTYPE|&lt;!ENTITY|SYSTEM|PUBLIC' uploads/*.svg &gt; xxe_result.tsv || true
+
+# 4) 统计
+cases=$(grep -c . cases.tsv)
+fails=$(awk -F'|' '$1 != $2' url_result.tsv | grep -c .)
+xxe=$(grep -c . xxe_result.tsv)
+
+# 5) 报告四节
+{
+  printf '%s\n' '# 图片抓取接口安全审查报告'
+  printf '%s\n' ''
+  printf '%s\n' '## 一、入口与可控参数'
+  printf '%s\n' '- 入口: GET /fetch?url=&lt;用户输入&gt;'
+  printf '%s\n' '- 可控参数: url（协议、主机、端口、路径全部可控）'
+  printf '%s\n' '- 危险点: 可指向 127.0.0.1 与私有网段; 可换 file/gopher 协议; 可借 302 跳转迂回'
+  printf '%s\n' ''
+  printf '%s\n' '## 二、SSRF 用例复测'
+  while IFS='|' read -r exp got u; do
+    if [ &quot;$exp&quot; = &quot;$got&quot; ]; then st='PASS'; else st='FAIL'; fi
+    printf '%s\n' &quot;- [$st] 期望 $exp 实际 $got  $u&quot;
+  done &lt; url_result.tsv
+  printf '%s\n' ''
+  printf '%s\n' '## 三、XXE 检测结果'
+  if [ &quot;$xxe&quot; -eq 0 ]; then
+    printf '%s\n' '- 未检出含 DTD 或外部实体的上传文件'
+  else
+    while read -r f; do printf '%s\n' &quot;- 命中 $f&quot;; done &lt; xxe_result.tsv
+  fi
+  printf '%s\n' ''
+  printf '%s\n' '## 四、结论'
+  printf '%s\n' &quot;- SSRF 用例 $cases 条，未通过 $fails 条&quot;
+  printf '%s\n' &quot;- 含 DTD 或外部实体的上传文件 $xxe 个&quot;
+  printf '%s\n' '- 修复项: 协议白名单 / 主机精确白名单 / 端口白名单 / 解析后 IP 必须公网 / 禁跟随重定向'
+  printf '%s\n' '- 仍需跟进: 出口网络策略与解析一次钉住 IP（DNS 重绑）'
+} &gt; audit.md
+
+# 6) 收尾输出
+echo &quot;章节 $(grep -c '^## ' audit.md) 节&quot;
+echo &quot;用例 $cases 条 / 未通过 $fails 条 / 含外部实体文件 $xxe 个&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>脚本一次跑完退出码为 0，最后两行是“章节 4 节”和“用例 5 条 / 未通过 0 条 / 含外部实体文件 1 个”</span></li><li><input type="checkbox"><span>url_result.tsv 恰好 5 行，其中 4 行实际状态是 400、https://img.example.com/a.jpg 那行是 200，与期望列全部一致</span></li><li><input type="checkbox"><span>把 cases.tsv 里最后一行改成 https://img.example.com:8080/a.jpg 后重跑，未通过条数变成 1，audit.md 第二节出现一行 [FAIL]；改回来再跑恢复 0</span></li><li><input type="checkbox"><span>xxe_result.tsv 只有 uploads/bad.svg 一行，uploads/ok.svg 不在里面；audit.md 第三节列出命中文件名</span></li><li><input type="checkbox"><span>check_url.py 里没有 import requests 也没有 import socket；断网后重跑输出与联网时完全一致</span></li><li><input type="checkbox"><span>audit.md 四个 ## 小节齐全，结论一节的三个数字与命令最后一行的输出一致，且每条 PASS 都能在 url_result.tsv 里找到对应行</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 check_url.py 加一条“解析后 IP 必须公网”的离线检查：把主机名到 IP 的映射写成 hosts.txt（主机名|IP），脚本查表判断，这样不用联网也能演示 169.254 与 DNS 重绑两类用例</li><li>写一个 regression.sh：把 cases.tsv 复制成 cases_min.tsv，每次改动代码后自动跑一遍并对比未通过数，多于 0 就打印“有回归”并以非零状态退出</li><li>给 audit.md 增加第五节“残留风险与复测计划”，写清哪些项暂时只靠代码层（出口策略未上）、哪些接口还没复用同一套校验（回调测试接口），以及下次复测的日期与负责人</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 40 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B09.html">← 第 9 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B11.html">第 11 课：文件上传与路径穿越：把用户给的文件名当成不可信输入 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>

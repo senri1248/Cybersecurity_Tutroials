@@ -1,0 +1,1211 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XSS 三类与防御 · Web 安全 · 璃月实验室</title>
+<meta name="description" content="学完你能三句话判出一个弹窗属于反射、存储还是 DOM 型，为页面上的每一处输出点挑对编码函数，再让 CSP 与 HttpOnly 兜住漏网的那一条。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;900&family=Playfair+Display:wght@400;700;900&family=Cinzel:wght@400;700&family=EB+Garamond:wght@400;600&family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/themes.css">
+<link rel="stylesheet" href="../../assets/themes2.css">
+<link rel="stylesheet" href="../../assets/ui-extra.css">
+
+</head>
+<body data-lesson="B08" data-module="websec" data-lesson-xp="30">
+<header class="nav"><div class="nav-in">
+  <a class="brand" href="../../index.html" aria-label="璃月实验室 首页"><svg viewBox="0 0 40 40" aria-hidden="true">
+  <ellipse cx="20" cy="30" rx="13" ry="7" fill="#58cc02"/>
+  <ellipse cx="20" cy="29" rx="10" ry="5" fill="#89e219"/>
+  <circle cx="20" cy="15" r="11" fill="#58cc02"/>
+  <circle cx="16" cy="13" r="3.6" fill="#fff"/><circle cx="24" cy="13" r="3.6" fill="#fff"/>
+  <circle cx="16.6" cy="13.4" r="1.9" fill="#3c3c3c"/><circle cx="23.4" cy="13.4" r="1.9" fill="#3c3c3c"/>
+  <path d="M17 19.5c1.8 1.8 4.2 1.8 6 0" stroke="#2f6b00" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+  <path d="M20 23v3m0 0l-2 2m2-2l2 2" stroke="#ff4b4b" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+</svg><span>璃月<b>实验室</b></span></a>
+  <nav class="nav-links" aria-label="主导航">
+    <a href="../../roadmap.html" aria-current="page">学习路线</a>
+    <a href="../../courses.html">Python</a>
+    <a href="../../shop.html">经验商店</a>
+  </nav>
+  <div class="nav-right">
+    <label class="mod-switch" title="切换到其他课程">
+      <select onchange="if(this.value)location.href=this.value" aria-label="切换课程"><option value="../../courses.html#basic">1. Python 基础启航</option><option value="../../courses.html#inter">2. Python 中级启航</option><option value="../../modules/sql/index.html">3. SQL 启航</option><option value="../../modules/network/index.html">4. 网络启航</option><option value="../../modules/linux/index.html">5. Linux 启航</option><option value="../../modules/security/index.html">6. 安全启航</option><option value="../../modules/websec/index.html" selected>7. Web 安全启航</option></select>
+    </label>
+    <a class="xp-chip" href="../../shop.html" title="我的经验与皮肤">
+      <span class="lv">Lv.<b data-level>1</b></span>
+      <span class="xpp"><b data-xp>0</b> XP</span>
+      <i class="xpbar"><b data-xpbar></b></i>
+    </a>
+  </div>
+</div></header>
+<div class="lesson-bar"><div class="wrap">
+  <div class="crumb"><a href="../../roadmap.html">学习路线</a><span>/</span><a href="../../modules/websec/index.html">Web 安全</a><span>/</span><span>第 8 课</span></div>
+  <div class="bar-right">
+    <div class="progress" role="progressbar" aria-label="本课练习进度"><i class="js-bar"></i></div>
+    <span class="n"><span class="js-done">0</span> / <span class="js-total">45</span> 题</span>
+  </div>
+</div></div>
+
+<main class="wrap">
+  <div class="lesson-head">
+    <div class="mod-line"><span class="mod-pill" style="--c:#00b8a9">Web 安全启航</span><a class="back-link" href="../../roadmap.html">← 返回学习路线</a></div>
+    <h1>XSS 三类与防御</h1>
+    <p class="tagline">学完你能三句话判出一个弹窗属于反射、存储还是 DOM 型，为页面上的每一处输出点挑对编码函数，再让 CSP 与 HttpOnly 兜住漏网的那一条。</p>
+    <div class="meta-row">
+      <span class="pill">30 分钟</span>
+      <span class="pill xp">30 XP</span>
+      <span class="pill blue">45 道练习</span>
+      <span class="pill green">项目：三个输出点的编码方案与回归测试表</span>
+      <span class="pill">上过 B01～B07：知道 HTTP 请求与响应长什么样、状态码是什么意思、Cookie 与会话是什么，也在实验环境里见过一次 XSS 的样子。shell 会 printf、curl、grep 和管道就够了，另外会用 python3 -c 跑一行代码。</span>
+    </div>
+    <div class="goals"><h2>学完这一课，你会</h2><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>用三句话判型：payload 进过服务端吗、落到存储了吗、是不是前端脚本自己拼的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>按上下文选编码：HTML 文本、属性、URL、JS、CSS 各有各的规则，用错一种等于没做</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#58cc02"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>为 3 个输出点写出可跑的编码方案，并用 CSP 与 HttpOnly 作为编码之外的第二道闸</span></li></ul></div>
+  </div>
+  <section class="sec" id="s1">
+  <div class="sec-head"><span class="sec-no">1</span><span class="sec-kind">知识点</span><h2>三种 XSS：payload 从哪进来，就在哪被执行</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b08-01-stored.sh</span></div>
+    <pre class="code"><code>mkdir -p b08_s1 &amp;&amp; cd b08_s1
+printf '%s\n' '&lt;div class=&quot;c&quot;&gt;alice: 你好&lt;/div&gt;' &gt; comments.html
+payload='&lt;img src=x onerror=alert(1)&gt;'
+printf '&lt;div class=&quot;c&quot;&gt;bob: %s&lt;/div&gt;\n' &quot;$payload&quot; &gt;&gt; comments.html
+grep -c '&lt;img' comments.html
+grep -o 'onerror=alert(1)' comments.html</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>1
+onerror=alert(1)</code></div>
+  </div></div>
+  
+  <p class="prose">XSS（Cross-Site Scripting，跨站脚本）指的是：攻击者把自己写的 JavaScript 塞进你信任的页面，让它在别人的浏览器里、以你这个站的身份执行。一句人话：有人把一张假告示贴进你店里，顾客以为是你贴的，于是照着做了。脚本能读页面上的数据、代用户发请求、把登录框换成钓鱼框，所以它的危害不是「弹个窗」，而是「这个人在你这站上的一切都可能被接管」。</p>
+    <p class="prose">要理解它，先理解浏览器怎么干活：它把响应体当 HTML 解析，遇到 &lt;script&gt; 就执行，遇到属性里 on 开头的写法（onclick、onerror、onload）也执行。所以只要用户提供的数据进了 HTML 上下文而没被改写，浏览器就会把它当代码。同源策略（浏览器限制一个源的脚本去读另一个源的数据）在这里帮不上忙：执行的脚本本来就是你这个源自己的脚本，读自己的页面天经地义。</p>
+    <p class="prose">按 payload 的到达方式，XSS 分三类。反射型（reflected）：payload 写在请求里（查询串、表单），服务端原样写回响应，只影响点开这条链接的人。人话：你把一句话递进柜台，店员原样念给下一位顾客听。它需要诱导点击，常见载体是短链、邮件、站内私信。</p>
+    <p class="prose">存储型（stored）：payload 先被存进数据库或文件（评论、昵称、文章、日志），之后任何访问该页面的用户都会中招。人话：把假告示真贴在墙上，谁进门都看得见。它不需要诱导，危害最大，也是三类里最该优先修的一种。</p>
+    <p class="prose">DOM 型（DOM-based）：payload 完全不经过服务端，是前端 JavaScript 自己把数据当 HTML 用了，典型是 location.hash、location.search 或接口返回的 JSON 被塞进 innerHTML、document.write。人话：柜台没问题，是店里的装修工把顾客随手写的字直接画到了墙上。判据很干脆：看服务端的响应体里有没有 payload——没有，但页面照样执行，那就是 DOM 型。</p>
+    <p class="prose">判型问三句就够：payload 进过服务端吗（看响应体）？落到存储了吗（刷新、换浏览器还在不在）？是前端脚本自己拼进去的吗（查 innerHTML、document.write、eval）？三类的修复位置不一样：前两类修服务端的输出编码，DOM 型修前端的渲染方式，改错了地方，漏洞会原地复活。</p>
+    <p class="prose">命令行的作用在这儿：curl 拿响应体，grep 找 payload 有没有原样出现。注意 payload 里含 &lt; &gt; &amp; 这些字符时必须让 curl 自己去做 URL 编码，否则 shell 和 HTTP 会各按自己的规则解释一遍，你测的就不是你想测的东西。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>XSS = 用户数据进了 HTML 上下文且没被改写，浏览器把它当代码执行</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>反射型靠诱导点击、存储型谁看谁中招、DOM 型根本不过服务端</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>判型三问：进过服务端吗、落存储了吗、是不是前端脚本自己拼的</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>同源策略挡不住 XSS：执行的就是本站自己的脚本</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>测反射点用 curl -G --data-urlencode，别在 shell 里手拼特殊字符</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="2" data-explain="%E7%AC%AC%E4%B8%80%E8%A1%8C%E6%98%AF%E6%AD%A3%E5%B8%B8%E7%9A%84%20HTML%EF%BC%8C%E7%AC%AC%E4%BA%8C%E8%A1%8C%E6%98%AF%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E6%8B%BC%E8%BF%9B%E5%8E%BB%E7%9A%84%E7%BB%93%E6%9E%9C%EF%BC%8C%E4%B8%A4%E8%A1%8C%E7%9A%84%E6%96%87%E6%9C%AC%E9%87%8C%E9%83%BD%E5%90%AB%E6%9C%89%20%3Cb%3Ealice%3C%2Fb%3E%EF%BC%8C%E6%89%80%E4%BB%A5%E6%95%B0%E5%87%BA%202%20%E8%A1%8C%E3%80%82%E8%A6%81%E7%9C%8B%E7%9A%84%E5%85%B3%E9%94%AE%E7%82%B9%E6%98%AF%EF%BC%9Aprintf%20%E7%9A%84%20%25s%20%E5%8F%AA%E8%B4%9F%E8%B4%A3%E6%8A%8A%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%8E%9F%E6%A0%B7%E6%94%BE%E8%BF%9B%E5%8E%BB%EF%BC%8C%E5%AE%83%E4%B8%8D%E8%AE%A4%E8%AF%86%20HTML%EF%BC%8C%E4%B9%9F%E4%B8%8D%E5%81%9A%E4%BB%BB%E4%BD%95%E8%BD%AC%E4%B9%89%E2%80%94%E2%80%94%E7%94%A8%E6%88%B7%E8%BE%93%E5%85%A5%E9%87%8C%E7%9A%84%20%3Cb%3E%20%E5%88%B0%E4%BA%86%E9%A1%B5%E9%9D%A2%E4%B8%8A%E5%B0%B1%E6%98%AF%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%8A%A0%E7%B2%97%E6%A0%87%E7%AD%BE%E3%80%82%E6%8A%8A%20%3Cb%3E%20%E6%8D%A2%E6%88%90%20%3Cscript%3E%20%E5%B0%B1%E5%BE%97%E5%88%B0%20XSS%20%E7%9A%84%E6%9C%80%E5%B0%8F%E5%BD%A2%E7%8A%B6%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 1</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">先写一行正常的评论，再把用户提交的内容按 %s 拼进同样结构的标签里。最后那条 grep 数出几行？</div>
+  <pre class="ex-code"><code>printf '%s\n' '&lt;p&gt;你好，&lt;b&gt;alice&lt;/b&gt;&lt;/p&gt;' &gt; page.html
+name='&lt;b&gt;alice&lt;/b&gt;'
+printf '&lt;p&gt;你好，%s&lt;/p&gt;\n' &quot;$name&quot; &gt;&gt; page.html
+grep -c '&lt;b&gt;alice&lt;/b&gt;' page.html</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -c 数的是「包含这个模式的行数」，不是出现次数；两行里都有这个片段。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E4%B8%89%E7%B1%BB%E6%98%AF%E6%8C%89%20payload%20%E7%9A%84%E5%88%B0%E8%BE%BE%E8%B7%AF%E5%BE%84%E5%88%86%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%8C%89%E5%8D%B1%E9%99%A9%E7%A8%8B%E5%BA%A6%E5%88%86%E3%80%82%E5%88%A4%E5%9E%8B%E5%86%B3%E5%AE%9A%E4%BA%86%E4%BF%AE%E5%A4%8D%E4%BD%8D%E7%BD%AE%EF%BC%9A%E5%8F%8D%E5%B0%84%E5%9E%8B%E4%B8%8E%E5%AD%98%E5%82%A8%E5%9E%8B%E4%BF%AE%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%EF%BC%8CDOM%20%E5%9E%8B%E4%BF%AE%E5%89%8D%E7%AB%AF%E7%9A%84%20innerHTML%E3%80%81document.write%20%E8%BF%99%E7%B1%BB%E6%B8%B2%E6%9F%93%E6%96%B9%E5%BC%8F%E3%80%82%E4%BD%8D%E7%BD%AE%E4%BF%AE%E9%94%99%E4%BA%86%EF%BC%8C%E5%90%8C%E4%B8%80%E6%89%B9%E6%B5%8B%E8%AF%95%E7%94%A8%E4%BE%8B%E8%BF%98%E8%83%BD%E5%86%8D%E6%89%93%E5%9B%9E%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 2</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于三类 XSS 的区别，下面哪个说法正确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E8%AF%B4%E5%8F%8D%E4%BA%86%E3%80%82%E5%8F%8D%E5%B0%84%E5%9E%8B%E4%B8%8D%E8%90%BD%E5%AD%98%E5%82%A8%EF%BC%8C%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E6%98%AF%E6%8A%8A%E8%AF%B7%E6%B1%82%E9%87%8C%E7%9A%84%E5%86%85%E5%AE%B9%E5%8E%9F%E6%A0%B7%E5%86%99%E5%9B%9E%E8%BF%99%E4%B8%80%E6%AC%A1%E5%93%8D%E5%BA%94%EF%BC%9B%E5%AD%98%E5%82%A8%E5%9E%8B%E6%89%8D%E6%8A%8A%20payload%20%E7%95%99%E5%9C%A8%E6%95%B0%E6%8D%AE%E5%BA%93%E6%88%96%E6%96%87%E4%BB%B6%E9%87%8C%EF%BC%8C%E5%8F%8D%E5%A4%8D%E8%A2%AB%E8%AF%BB%E5%8F%96%E3%80%82">
+        <span class="k">A</span>
+        <span>反射型的 payload 存在服务端数据库里，存储型的 payload 只出现在链接里</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%BF%99%E4%B8%A4%E5%8F%A5%E5%88%86%E5%88%AB%E6%98%AF%E5%AD%98%E5%82%A8%E5%9E%8B%E4%B8%8E%20DOM%20%E5%9E%8B%E7%9A%84%E5%88%A4%E6%8D%AE%EF%BC%8C%E4%B9%9F%E6%98%AF%E3%80%8C%E8%AF%A5%E4%BF%AE%E6%9C%8D%E5%8A%A1%E7%AB%AF%E7%BC%96%E7%A0%81%E8%BF%98%E6%98%AF%E4%BF%AE%E5%89%8D%E7%AB%AF%E6%B8%B2%E6%9F%93%E3%80%8D%E7%9A%84%E5%88%86%E7%95%8C%E7%BA%BF%E3%80%82">
+        <span class="k">B</span>
+        <span>存储型的 payload 留在服务端，任何访问该页面的用户都可能执行；DOM 型的 payload 不经过服务端，是前端脚本把它当 HTML 用了</span>
+      </button><button class="opt" data-ok="0" data-why="HTTPS%20%E4%BF%9D%E6%8A%A4%E7%9A%84%E6%98%AF%E4%BC%A0%E8%BE%93%E8%BF%87%E7%A8%8B%E4%B8%8D%E8%A2%AB%E6%97%81%E8%A7%82%EF%BC%8C%E5%AF%B9%E5%B7%B2%E7%BB%8F%E5%88%B0%E8%BE%BE%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%20payload%20%E6%AF%AB%E6%97%A0%E4%BD%9C%E7%94%A8%E3%80%82%E4%B8%89%E7%B1%BB%E9%83%BD%E8%A6%81%E6%8C%89%E4%B8%8A%E4%B8%8B%E6%96%87%E5%A4%84%E7%90%86%EF%BC%8C%E5%8F%AA%E6%98%AF%E4%BF%AE%E7%9A%84%E4%BD%8D%E7%BD%AE%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>三类里只有 DOM 型需要输出编码，另两类上了 HTTPS 就够了</span>
+      </button><button class="opt" data-ok="0" data-why="HttpOnly%20%E5%8F%AA%E6%98%AF%E8%AE%A9%20JS%20%E8%AF%BB%E4%B8%8D%E5%88%B0%20Cookie%EF%BC%8C%E9%A1%B5%E9%9D%A2%E9%87%8C%E7%85%A7%E6%A0%B7%E8%83%BD%E6%89%A7%E8%A1%8C%E8%84%9A%E6%9C%AC%E3%80%81%E6%94%B9%E5%86%85%E5%AE%B9%E3%80%81%E4%BB%A3%E7%94%A8%E6%88%B7%E5%8F%91%E8%AF%B7%E6%B1%82%EF%BC%8C%E8%BF%99%E4%B8%89%E4%BB%B6%E4%BA%8B%E6%89%8D%E6%98%AF%20XSS%20%E7%9A%84%E4%B8%BB%E8%A6%81%E5%8D%B1%E5%AE%B3%E3%80%82">
+        <span class="k">D</span>
+        <span>只要 Cookie 加了 HttpOnly，三类 XSS 都不成立了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E5%90%8C%E6%BA%90%E7%AD%96%E7%95%A5%E7%90%86%E8%A7%A3%E6%88%90%E3%80%8C%E9%98%B2%E5%A4%96%E4%BA%BA%E3%80%8D%E7%9A%84%E6%9C%BA%E5%88%B6%E5%B0%B1%E6%B8%85%E6%A5%9A%E4%BA%86%EF%BC%9A%E5%AE%83%E9%98%B2%E7%9A%84%E6%98%AF%E5%88%AB%E7%9A%84%E7%AB%99%E7%9A%84%E8%84%9A%E6%9C%AC%E8%AF%BB%E4%BD%A0%E7%9A%84%E6%95%B0%E6%8D%AE%EF%BC%8C%E8%80%8C%20XSS%20%E6%98%AF%E3%80%8C%E5%A4%96%E4%BA%BA%E5%B7%B2%E7%BB%8F%E8%BF%9B%E4%BA%86%E4%BD%A0%E5%AE%B6%E3%80%81%E7%94%A8%E7%9A%84%E6%98%AF%E4%BD%A0%E5%AE%B6%E7%9A%84%E8%BA%AB%E4%BB%BD%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E9%98%B2%20XSS%20%E5%8F%AA%E8%83%BD%E9%9D%A0%E4%B8%8D%E8%AE%A9%E4%BB%96%E8%BF%9B%E6%9D%A5%EF%BC%88%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%E3%80%81%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%89%EF%BC%8C%E4%BB%A5%E5%8F%8A%E8%BF%9B%E6%9D%A5%E4%B9%8B%E5%90%8E%E5%B0%91%E6%8D%9F%E5%A4%B1%EF%BC%88CSP%E3%80%81HttpOnly%EF%BC%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 3</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">浏览器自带同源策略，为什么它挡不住 XSS？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%E8%84%9A%E6%9C%AC%E8%A2%AB%E6%B3%A8%E5%85%A5%E5%88%B0%E4%BA%86%E4%BD%A0%E7%9A%84%E9%A1%B5%E9%9D%A2%E9%87%8C%EF%BC%8C%E4%BB%8E%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9A%84%E8%A7%92%E5%BA%A6%E7%9C%8B%E5%AE%83%E5%B0%B1%E6%98%AF%E6%9C%AC%E7%AB%99%E7%9A%84%E8%84%9A%E6%9C%AC%EF%BC%8C%E5%90%8C%E6%BA%90%E7%AD%96%E7%95%A5%E6%A0%B9%E6%9C%AC%E6%B2%A1%E6%9C%89%E7%90%86%E7%94%B1%E6%8B%A6%E5%AE%83%E3%80%82">
+        <span class="k">A</span>
+        <span>同源策略只管「不同源之间读数据」，而 XSS 执行的是本站自己的脚本，读本站数据完全合规</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%90%8C%E6%BA%90%E7%AD%96%E7%95%A5%E4%B8%8E%E5%8D%8F%E8%AE%AE%E6%98%AF%E5%90%A6%E5%8A%A0%E5%AF%86%E6%97%A0%E5%85%B3%EF%BC%8Chttp%20%E9%A1%B5%E9%9D%A2%E9%87%8C%E7%85%A7%E6%A0%B7%E7%94%9F%E6%95%88%EF%BC%8C%E5%AE%83%E5%88%A4%E6%96%AD%E7%9A%84%E6%98%AF%E5%8D%8F%E8%AE%AE%E3%80%81%E5%9F%9F%E5%90%8D%E3%80%81%E7%AB%AF%E5%8F%A3%E6%98%AF%E5%90%A6%E4%B8%80%E8%87%B4%E3%80%82">
+        <span class="k">B</span>
+        <span>因为同源策略只在 HTTPS 页面里生效</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B2%A1%E6%9C%89%E8%BF%99%E5%9B%9E%E4%BA%8B%E3%80%82%E5%90%8C%E6%BA%90%E7%AD%96%E7%95%A5%E4%B8%80%E7%9B%B4%E5%BC%80%E7%9D%80%EF%BC%8C%E5%8F%AA%E6%9C%89%E6%98%BE%E5%BC%8F%E9%85%8D%E7%BD%AE%20CORS%20%E5%93%8D%E5%BA%94%E5%A4%B4%E6%97%B6%E6%89%8D%E4%BC%9A%E6%9C%89%E9%99%90%E6%94%BE%E8%A1%8C%E8%B7%A8%E6%BA%90%E8%AF%BB%E5%8F%96%E3%80%82">
+        <span class="k">C</span>
+        <span>因为现代浏览器默认关闭了同源策略</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E7%9B%B8%E5%8F%8D%EF%BC%8CXSS%20%E7%9A%84%E3%80%8C%E6%89%A7%E8%A1%8C%E3%80%8D%E4%B8%80%E5%AE%9A%E5%8F%91%E7%94%9F%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%87%8C%EF%BC%9B%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%8F%AA%E6%98%AF%E6%8A%8A%E6%95%B0%E6%8D%AE%E5%86%99%E8%BF%9B%E5%93%8D%E5%BA%94%EF%BC%8C%E7%9C%9F%E6%AD%A3%E8%B7%91%E8%84%9A%E6%9C%AC%E7%9A%84%E6%98%AF%E5%8F%97%E5%AE%B3%E8%80%85%E7%9A%84%E6%B5%8F%E8%A7%88%E5%99%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>因为 XSS 只发生在服务端，不在浏览器里</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22--data-urlencode%22%5D" data-explain="-G%20%E6%8A%8A%E6%95%B0%E6%8D%AE%E6%94%B9%E6%94%BE%E5%88%B0%20URL%20%E6%9F%A5%E8%AF%A2%E4%B8%B2%EF%BC%8C--data-urlencode%20%E8%B4%9F%E8%B4%A3%E6%8A%8A%20%3C%20%3E%20%E7%A9%BA%E6%A0%BC%E8%BF%99%E4%BA%9B%E5%AD%97%E7%AC%A6%E7%BC%96%E7%A0%81%E6%88%90%20%253C%20%E4%B9%8B%E7%B1%BB%E3%80%82%E5%B0%91%E4%BA%86%E5%AE%83%EF%BC%8Cshell%20%E4%B8%8E%20HTTP%20%E5%90%84%E8%A7%A3%E9%87%8A%E4%B8%80%E9%81%8D%EF%BC%8C%E5%8F%91%E5%87%BA%E5%8E%BB%E7%9A%84%E4%B8%9C%E8%A5%BF%E5%92%8C%E4%BD%A0%E4%BB%A5%E4%B8%BA%E7%9A%84%E4%B8%8D%E4%B8%80%E6%A0%B7%EF%BC%8C%E6%B5%8B%E5%87%BA%E6%9D%A5%E7%9A%84%E7%BB%93%E8%AE%BA%E4%B9%9F%E4%B8%8D%E5%8F%AF%E4%BF%A1%E3%80%82%E5%8F%A6%E5%A4%96%E6%95%B4%E4%B8%AA%20payload%20%E8%A6%81%E7%94%A8%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%8C%85%E4%BD%8F%EF%BC%8C%E5%90%A6%E5%88%99%20shell%20%E4%BC%9A%E5%85%88%E6%8A%8A%20%3C%20%E5%BD%93%E6%88%90%E9%87%8D%E5%AE%9A%E5%90%91%E7%AC%A6%EF%BC%8C%E5%91%BD%E4%BB%A4%E7%9B%B4%E6%8E%A5%E6%8A%A5%E9%94%99%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 4</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要用 curl 把含 &lt; &gt; 的 payload 当查询参数发出去，并且让服务端收到的就是原文。补上缺的那个参数：</div>
+  <pre class="ex-code"><code>LAB='http://127.0.0.1:8080'
+curl -s -G ____ &quot;q=&lt;script&gt;alert(1)&lt;/script&gt;&quot; &quot;$LAB/search&quot; | grep -c 'alert(1)'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个参数让 curl 对值做 URL 编码；还要配合 -G，数据才会放到查询串里而不是请求体里。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E6%94%B9%E5%AE%8C%E8%BE%93%E5%87%BA%E6%98%AF%20%3Cp%3E%26lt%3Bscript%26gt%3Balert(1)%26lt%3B%2Fscript%26gt%3B%3C%2Fp%3E%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E6%98%BE%E7%A4%BA%E5%AD%97%E9%9D%A2%E6%96%87%E5%AD%97%EF%BC%8C%E4%B8%8D%E6%89%A7%E8%A1%8C%E3%80%82%E8%A6%81%E7%82%B9%E6%9C%89%E4%B8%89%E4%B8%AA%EF%BC%9A%E7%94%A8%E6%A0%87%E5%87%86%E5%BA%93%20html.escape%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E8%87%AA%E5%B7%B1%E5%86%99%20replace%EF%BC%88%E6%89%8B%E5%86%99%E9%A1%BA%E5%BA%8F%E5%AE%B9%E6%98%93%E9%94%99%EF%BC%8C%26%20%E5%BF%85%E9%A1%BB%E5%85%88%E8%BD%AC%EF%BC%8C%E5%90%A6%E5%88%99%E4%BC%9A%E6%8A%8A%E5%B7%B2%E8%BD%AC%E4%B9%89%E7%9A%84%E5%86%85%E5%AE%B9%E5%86%8D%E8%BD%AC%E4%B8%80%E9%81%8D%EF%BC%89%EF%BC%9B%E7%BC%96%E7%A0%81%E5%8F%91%E7%94%9F%E5%9C%A8%E6%8B%BC%E6%8E%A5%E4%B9%8B%E5%89%8D%EF%BC%8C%E5%85%88%E7%BC%96%E7%A0%81%E6%95%B0%E6%8D%AE%E5%86%8D%E6%8B%BC%E6%A8%A1%E6%9D%BF%EF%BC%9B%E4%B8%8D%E8%A6%81%E7%94%A8%E3%80%8C%E5%88%A0%E6%8E%89%E5%B0%96%E6%8B%AC%E5%8F%B7%E3%80%8D%E4%BB%A3%E6%9B%BF%E7%BC%96%E7%A0%81%EF%BC%8C%E9%82%A3%E4%BC%9A%E6%8A%8A%E6%AD%A3%E5%B8%B8%E5%86%85%E5%AE%B9%E6%94%B9%E5%9D%8F%EF%BC%8C%E8%80%8C%E4%B8%94%E6%8D%A2%E5%88%B0%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E7%85%A7%E6%A0%B7%E8%83%BD%E7%AA%81%E7%A0%B4%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 5</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面这段把用户输入直接拼进段落，脚本会被执行。改成 HTML 文本上下文该有的编码。</div>
+  <pre class="ex-code"><code>name='&lt;script&gt;alert(1)&lt;/script&gt;'
+printf '&lt;p&gt;%s&lt;/p&gt;\n' &quot;$name&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>name='&lt;script&gt;alert(1)&lt;/script&gt;'
+safe=$(python3 -c 'import html,sys; print(html.escape(sys.argv[1], quote=True))' &quot;$name&quot;)
+printf '&lt;p&gt;%s&lt;/p&gt;\n' &quot;$safe&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%3Ca%20href%3D%22%2Fu%3Fid%3D1%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E%22%3Ebob%3C%2Fa%3E" data-explain="%E7%BB%93%E6%9E%9C%E9%87%8C%E8%83%BD%E7%9C%8B%E5%88%B0%20href%20%E7%9A%84%E5%80%BC%E5%9C%A8%20id%3D1%20%E4%B9%8B%E5%90%8E%E5%B0%B1%E8%A2%AB%E9%97%AD%E5%90%88%EF%BC%8C%E7%B4%A7%E8%B7%9F%E7%9A%84%20%3Cscript%3E%20%E5%8F%98%E6%88%90%E4%BA%86%E4%B8%80%E4%B8%AA%E7%8B%AC%E7%AB%8B%E6%A0%87%E7%AD%BE%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E6%89%A7%E8%A1%8C%E5%AE%83%E3%80%82%E8%BF%99%E8%AF%B4%E6%98%8E%E3%80%8C%E5%B1%9E%E6%80%A7%E5%8A%A0%E4%BA%86%E5%BC%95%E5%8F%B7%E3%80%8D%E4%B8%8D%E7%AD%89%E4%BA%8E%E5%AE%89%E5%85%A8%EF%BC%9A%E5%80%BC%E9%87%8C%E5%87%BA%E7%8E%B0%E5%BC%95%E5%8F%B7%E5%B0%B1%E8%83%BD%E6%8F%90%E5%89%8D%E9%97%AD%E5%90%88%E3%80%82%E4%BF%AE%E6%B3%95%E6%98%AF%E5%9C%A8%20HTML%20%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E9%87%8C%E5%90%8C%E6%A0%B7%E5%81%9A%E8%BD%AC%E4%B9%89%EF%BC%88%E5%BC%95%E5%8F%B7%E5%8F%98%20%26quot%3B%EF%BC%89%EF%BC%8C%E5%86%8D%E5%AF%B9%20href%20%E8%A1%A5%E5%8D%8F%E8%AE%AE%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 6</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户提交的 id 被拼进一个带引号的属性里。这一行打印什么？</div>
+  <pre class="ex-code"><code>id='1&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+printf '&lt;a href=&quot;/u?id=%s&quot;&gt;bob&lt;/a&gt;\n' &quot;$id&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>payload 里第一个双引号先把属性值闭合了，随后的 &gt; 结束整个 &lt;a&gt; 标签。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="resp_b.html" data-explain="%E5%8F%AA%E6%9C%89%20resp_b.html%20%E5%90%AB%20onerror%EF%BC%8C%E6%89%80%E4%BB%A5%20-l%20%E5%8F%AA%E5%88%97%E5%87%BA%E5%AE%83%E3%80%82%E8%BF%99%E4%B8%80%E6%AD%A5%E6%98%AF%E5%88%A4%E5%9E%8B%E7%9A%84%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%9A%E5%93%8D%E5%BA%94%E4%BD%93%E9%87%8C%20payload%20%E5%8E%9F%E6%A0%B7%E5%87%BA%E7%8E%B0%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8A%8A%E6%95%B0%E6%8D%AE%E5%86%99%E4%BA%86%E5%9B%9E%E6%9D%A5%EF%BC%8C%E5%B1%9E%E4%BA%8E%E5%8F%8D%E5%B0%84%E5%9E%8B%E6%88%96%E5%AD%98%E5%82%A8%E5%9E%8B%EF%BC%8C%E8%A6%81%E4%BF%AE%E6%9C%8D%E5%8A%A1%E7%AB%AF%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%EF%BC%9B%E5%A6%82%E6%9E%9C%E5%93%8D%E5%BA%94%E4%BD%93%E5%B9%B2%E5%87%80%E3%80%81%E9%A1%B5%E9%9D%A2%E5%8D%B4%E7%85%A7%E6%A0%B7%E5%BC%B9%E7%AA%97%EF%BC%8C%E9%82%A3%E6%89%8D%E6%98%AF%20DOM%20%E5%9E%8B%EF%BC%8C%E5%BE%97%E5%BE%80%E5%89%8D%E7%AB%AF%E6%B8%B2%E6%9F%93%E6%96%B9%E5%BC%8F%E4%B8%8A%E6%9F%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 7</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两个响应体文件里只有一个还带着 payload 原文。这条命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' '&lt;p&gt;q=hello&lt;/p&gt;' &gt; resp_a.html
+printf '%s\n' '&lt;p&gt;q=&lt;img src=x onerror=alert(1)&gt;&lt;/p&gt;' &gt; resp_b.html
+grep -l 'onerror' resp_a.html resp_b.html</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep 默认打印匹配到的行；-l 改成只打印文件名，不是行内容。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s2">
+  <div class="sec-head"><span class="sec-no">2</span><span class="sec-kind">知识点</span><h2>一处上下文一种编码：HTML 文本、属性、URL、JS、CSS</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b08-02-two-encoders.sh</span></div>
+    <pre class="code"><code>python3 - &lt;&lt;'PY'
+import html, urllib.parse
+s = '&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+print(html.escape(s, quote=True))
+print(urllib.parse.quote(s, safe=''))
+PY</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>&amp;quot;&amp;gt;&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;
+%22%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E</code></div>
+  </div></div>
+  
+  <p class="prose">编码（encoding）在这里的意思是：把有特殊含义的字符换成「只是字符」的表示。一句人话：你对着电话念「老板」这两个字，它就是两个字，不会有人真的跑过来。HTML 里的 &amp;lt; 就是这样的表示——浏览器解析时把它当普通字符显示，而不是当标签的开头。</p>
+    <p class="prose">关键结论：编码函数必须匹配上下文。同一个值写进五个不同位置，要五种不同处理，因为它们由浏览器的不同解析器处理。用错一种，等于没编码。五种上下文与规则：HTML 文本（&lt; &gt; &amp; &quot; ' → 实体）、HTML 属性（先加引号，再转义，href/src 额外做协议白名单）、URL 参数（percent-encoding，%XX）、JS 字符串（用 JSON 序列化，并把 &lt; &gt; &amp; 写成 \u003c 这种转义形式）、CSS 值（只允许白名单里的颜色名或校验过的数字）。</p>
+    <p class="prose">HTML 文本上下文最常见，规则也最直白：五个字符全转。&amp; 必须先转，否则后面转出来的 &amp;amp; 会被再转一次，变成 &amp;amp;amp;，页面上显示成 &amp;amp; 而不是 &amp;。这就是双重编码的坑，看着像乱码，其实是顺序问题。</p>
+    <p class="prose">属性上下文多了两条：值必须用引号包起来，然后照 HTML 文本一样转义（引号也要转）。不加引号的话，属性值到第一个空格就结束，用户输入里的一个空格就能塞进 onmouseover=alert(1) 这样的新属性。另外 href、src、action 这类「会变成 URL」的属性，光转义还不够：转义只让 javascript: 显示成文字还是可点击，取决于浏览器怎么解析协议，所以必须再加协议白名单，只放行 http、https、相对路径。</p>
+    <p class="prose">URL 参数上下文要用 percent-encoding。命令行里别手写 %XX，用 curl --data-urlencode，或者 python3 -c 调 urllib.parse.quote(v, safe='')；safe='' 表示连斜杠也编码，塞进查询参数里更稳。反过来，读参数时要解码一次，且只解一次——解两次会把用户本来写的 %25 也吃掉，属于另一类麻烦。</p>
+    <p class="prose">JS 字符串与 CSS 值最容易被人忽略。把数据拼进 &lt;script&gt; 里的字符串字面量，用户输入的双引号能闭合字符串、&lt;/script&gt; 能提前结束脚本块，所以要用 JSON 序列化再加 &lt; &gt; &amp; 的 unicode 转义。CSS 更极端：值不要拼接，只允许白名单里的颜色名和校验过的数字，因为 CSS 里有 expression、url() 这类老坑。</p>
+    <p class="prose">最后一条工程纪律：先编码数据，再拼模板，绝不编码整段模板。把整段 HTML 拿去转义，页面会变成一堆可见的标签；反过来只转一部分，剩下的那部分就是漏洞。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>编码不是删除危险字符，而是把有特殊含义的字符换成「只是字符」的表示</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>五种上下文五套规则：HTML 文本、属性、URL、JS 字符串、CSS 值，用错等于没编码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>属性值必须加引号再转义；href/src 还要加协议白名单，挡 javascript:</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>&amp; 必须先转，否则会出现 &amp;amp;amp; 这种双重编码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先编码数据再拼模板，不要编码整段模板，也不要删字符代替编码</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%26lt%3Bb%26gt%3Bx%26lt%3B%2Fb%26gt%3B" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20%26lt%3Bb%26gt%3Bx%26lt%3B%2Fb%26gt%3B%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%B8%B2%E6%9F%93%E6%97%B6%E4%BC%9A%E5%9C%A8%E9%A1%B5%E9%9D%A2%E4%B8%8A%E6%98%BE%E7%A4%BA%E5%AD%97%E9%9D%A2%E6%96%87%E5%AD%97%20%3Cb%3Ex%3C%2Fb%3E%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8A%A0%E7%B2%97%E7%9A%84%20x%E3%80%82%E6%B3%A8%E6%84%8F%20escape%20%E7%9A%84%E9%BB%98%E8%AE%A4%E5%8F%82%E6%95%B0%E5%B0%B1%E6%9C%89%20quote%3DTrue%EF%BC%8C%E5%BE%88%E5%A4%9A%E4%BA%BA%E4%BB%A5%E4%B8%BA%E8%A6%81%E9%A2%9D%E5%A4%96%E5%8A%A0%EF%BC%9B%E5%8F%8D%E8%BF%87%E6%9D%A5%E5%A6%82%E6%9E%9C%E6%98%BE%E5%BC%8F%E5%86%99%20quote%3DFalse%EF%BC%8C%E5%BC%95%E5%8F%B7%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%BD%AC%EF%BC%8C%E6%94%BE%E8%BF%9B%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B0%B1%E8%BF%98%E7%95%99%E7%9D%80%E7%AA%81%E7%A0%B4%E7%82%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 8</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令打印什么？</div>
+  <pre class="ex-code"><code>python3 -c 'import html; print(html.escape(&quot;&lt;b&gt;x&lt;/b&gt;&quot;))'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>html.escape 默认 quote=True，会把 &amp; &lt; &gt; &quot; ' 五个字符一起换成实体。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E7%9A%84%E4%B8%A4%E4%B8%AA%E5%8A%A8%E4%BD%9C%E6%98%AF%E7%BB%91%E5%AE%9A%E7%9A%84%EF%BC%9A%E5%8A%A0%E5%BC%95%E5%8F%B7%E5%AE%9A%E4%B9%89%E8%BE%B9%E7%95%8C%EF%BC%8C%E8%BD%AC%E4%B9%89%E8%AE%A9%E5%80%BC%E9%87%8C%E4%B8%8D%E5%86%8D%E5%87%BA%E7%8E%B0%E8%83%BD%E6%94%B9%E8%BE%B9%E7%95%8C%E7%9A%84%E5%AD%97%E7%AC%A6%E3%80%82%E5%8F%AA%E5%81%9A%E4%B8%80%E4%BB%B6%E9%83%BD%E7%95%99%E4%BA%86%E5%8F%A3%E5%AD%90%E2%80%94%E2%80%94%E5%8A%A0%E4%BA%86%E5%BC%95%E5%8F%B7%E4%B8%8D%E8%BD%AC%E4%B9%89%EF%BC%8C%E4%B8%80%E4%B8%AA%E5%BC%95%E5%8F%B7%E5%B0%B1%E9%97%AD%E5%90%88%EF%BC%9B%E8%BD%AC%E4%B9%89%E4%BA%86%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%E5%B0%B1%E6%96%AD%E5%BC%80%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 9</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要把用户昵称放进 &lt;input value=...&gt; 这个属性里，哪种写法正确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%BC%95%E5%8F%B7%E6%98%AF%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E7%9A%84%E5%A4%B4%E5%8F%B7%E7%AA%81%E7%A0%B4%E5%AD%97%E7%AC%A6%EF%BC%9A%E6%98%B5%E7%A7%B0%E9%87%8C%E4%B8%80%E4%B8%AA%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%B0%B1%E8%83%BD%E9%97%AD%E5%90%88%20value%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%E5%86%85%E5%AE%B9%E5%8F%98%E6%88%90%E6%96%B0%E5%B1%9E%E6%80%A7%EF%BC%8Confocus%20%E4%B9%8B%E7%B1%BB%E7%9A%84%E5%86%99%E6%B3%95%E7%AB%8B%E5%88%BB%E7%94%9F%E6%95%88%E3%80%82">
+        <span class="k">A</span>
+        <span>只把 &lt; 和 &gt; 转义，引号保持原样</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%8A%A0%E5%BC%95%E5%8F%B7%E5%9B%BA%E5%AE%9A%E4%BA%86%E5%80%BC%E7%9A%84%E8%BE%B9%E7%95%8C%EF%BC%8C%E8%BD%AC%E4%B9%89%E8%AE%A9%E5%BC%95%E5%8F%B7%E4%B8%8D%E5%86%8D%E6%9C%89%E7%BB%93%E6%9D%9F%E8%BE%B9%E7%95%8C%E7%9A%84%E8%83%BD%E5%8A%9B%EF%BC%8C%E4%B8%A4%E4%B8%AA%E5%8A%A8%E4%BD%9C%E7%BC%BA%E4%B8%80%E4%B8%8D%E5%8F%AF%E3%80%82">
+        <span class="k">B</span>
+        <span>属性值用引号包起来，并对值做 HTML 转义（引号也转）</span>
+      </button><button class="opt" data-ok="0" data-why="URL%20%E7%BC%96%E7%A0%81%E6%98%AF%E7%BB%99%20URL%20%E7%BB%84%E4%BB%B6%E7%94%A8%E7%9A%84%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%9C%A8%E5%B1%9E%E6%80%A7%E5%80%BC%E9%87%8C%E4%B8%8D%E4%BC%9A%E8%A7%A3%E7%A0%81%E5%AE%83%EF%BC%8C%E6%98%B5%E7%A7%B0%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%88%90%20%25E5%25B0%258F%25E6%2598%258E%20%E8%BF%99%E6%A0%B7%E7%9A%84%E4%B9%B1%E7%A0%81%EF%BC%9B%E4%B8%8A%E4%B8%8B%E6%96%87%E7%BC%96%E7%A0%81%E7%9A%84%E7%AC%AC%E4%B8%80%E5%8E%9F%E5%88%99%E6%98%AF%E7%BB%99%E5%AF%B9%E4%B8%8A%E4%B8%8B%E6%96%87%E7%9A%84%E9%82%A3%E4%B8%80%E7%A7%8D%E3%80%82">
+        <span class="k">C</span>
+        <span>把昵称做 URL 编码再放进属性</span>
+      </button><button class="opt" data-ok="0" data-why="%E7%A9%BA%E6%A0%BC%E5%8F%AA%E6%98%AF%E3%80%8C%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%E6%97%B6%E3%80%8D%E7%9A%84%E8%BE%B9%E7%95%8C%E5%AD%97%E7%AC%A6%EF%BC%8C%E5%BC%95%E5%8F%B7%E3%80%81%E7%AD%89%E5%8F%B7%E3%80%81%3E%20%E9%83%BD%E8%83%BD%E7%AA%81%E7%A0%B4%EF%BC%9B%E5%88%A0%E7%A9%BA%E6%A0%BC%E8%BF%98%E4%BC%9A%E6%8A%8A%E6%AD%A3%E5%B8%B8%E6%98%B5%E7%A7%B0%E6%94%B9%E6%88%90%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%90%8D%E5%AD%97%E3%80%82">
+        <span class="k">D</span>
+        <span>把昵称里的空格删掉就安全了</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22quote%22%5D" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20a%2520b%2526c%253Dd%E3%80%82safe%3D''%20%E8%A1%A8%E7%A4%BA%E8%BF%9E%E6%96%9C%E6%9D%A0%E4%B9%9F%E7%BC%96%E7%A0%81%EF%BC%8C%E5%A1%9E%E8%BF%9B%E6%9F%A5%E8%AF%A2%E5%8F%82%E6%95%B0%E6%97%B6%E6%9B%B4%E7%A8%B3%E5%A6%A5%EF%BC%9Bsafe%20%E7%95%99%E9%BB%98%E8%AE%A4%E5%80%BC%20'%2F'%20%E7%9A%84%E8%AF%9D%EF%BC%8C%E5%80%BC%E9%87%8C%E7%9A%84%E6%96%9C%E6%9D%A0%E4%BC%9A%E5%8E%9F%E6%A0%B7%E5%87%BA%E7%8E%B0%EF%BC%8C%E6%8B%BC%E8%BF%9B%E8%B7%AF%E5%BE%84%E6%97%B6%E5%8F%AF%E8%83%BD%E6%94%B9%E5%8F%98%E8%B7%AF%E7%94%B1%E3%80%82%E7%9C%9F%E5%AE%9E%E8%AF%B7%E6%B1%82%E9%87%8C%E6%9B%B4%E7%9C%81%E4%BA%8B%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E8%AE%A9%20curl%20--data-urlencode%20%E6%9B%BF%E4%BD%A0%E5%81%9A%E8%BF%99%E4%B8%80%E6%AD%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 10</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要把一个值安全地放进 URL 查询参数（连 / 和 &amp; 也要编码），补上缺的函数名：</div>
+  <pre class="ex-code"><code>python3 -c 'import urllib.parse as u; print(u.____(&quot;a b&amp;c=d&quot;, safe=&quot;&quot;))'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>urllib.parse 里做 percent-encoding 的那个函数，名字带 unquote 的是它的反操作。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E6%9D%A5%E8%BE%93%E5%87%BA%E6%98%AF%20%3Cimg%20alt%3Dx%20onmouseover%3Dalert(1)%3E%EF%BC%9Aalt%20%E7%9A%84%E5%80%BC%E5%9C%A8%E7%AC%AC%E4%B8%80%E4%B8%AA%E7%A9%BA%E6%A0%BC%E5%B0%B1%E7%BB%93%E6%9D%9F%E4%BA%86%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%20onmouseover%20%E6%88%90%E4%BA%86%E7%9C%9F%E6%AD%A3%E7%9A%84%E5%B1%9E%E6%80%A7%EF%BC%8C%E9%BC%A0%E6%A0%87%E4%B8%80%E6%89%AB%E5%B0%B1%E6%89%A7%E8%A1%8C%E3%80%82%E6%94%B9%E5%AE%8C%E8%BE%93%E5%87%BA%E6%98%AF%20%3Cimg%20alt%3D%22x%20onmouseover%3Dalert(1)%22%3E%EF%BC%8C%E6%95%B4%E4%B8%AA%E5%AD%97%E7%AC%A6%E4%B8%B2%E9%83%BD%E5%9C%A8%E5%BC%95%E5%8F%B7%E9%87%8C%EF%BC%8C%E7%A9%BA%E6%A0%BC%E5%92%8C%E7%AD%89%E5%8F%B7%E5%8F%AA%E6%98%AF%E5%80%BC%E7%9A%84%E4%B8%80%E9%83%A8%E5%88%86%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8A%8A%E5%AE%83%E5%BD%93%E8%AF%B4%E6%98%8E%E6%96%87%E5%AD%97%E6%98%BE%E7%A4%BA%E3%80%82%E6%B3%A8%E6%84%8F%E5%BC%95%E5%8F%B7%E5%92%8C%E8%BD%AC%E4%B9%89%E8%A6%81%E4%B8%80%E8%B5%B7%E5%81%9A%EF%BC%8C%E5%8F%AA%E5%8A%A0%E5%BC%95%E5%8F%B7%E4%B8%8D%E8%BD%AC%E4%B9%89%E7%9A%84%E8%AF%9D%EF%BC%8Cpayload%20%E9%87%8C%E6%8D%A2%E6%88%90%E4%B8%80%E4%B8%AA%E5%8F%8C%E5%BC%95%E5%8F%B7%E5%B0%B1%E8%83%BD%E9%97%AD%E5%90%88%E5%9B%9E%E6%9D%A5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 11</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">属性值没加引号，用户输入里的空格直接塞进了新属性。改成加引号并转义。</div>
+  <pre class="ex-code"><code>v='x onmouseover=alert(1)'
+printf '&lt;img alt=%s&gt;\n' &quot;$v&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>v='x onmouseover=alert(1)'
+safe=$(python3 -c 'import html,sys; print(html.escape(sys.argv[1], quote=True))' &quot;$v&quot;)
+printf '&lt;img alt=&quot;%s&quot;&gt;\n' &quot;$safe&quot;</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a%26amp%3Bamp%3Bb" data-explain="%E8%BE%93%E5%87%BA%20a%26amp%3Bamp%3Bb%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%E5%90%8E%E9%A1%B5%E9%9D%A2%E4%B8%8A%E6%98%BE%E7%A4%BA%E7%9A%84%E6%98%AF%20a%26amp%3Bb%20%E8%BF%99%E4%B8%AA%E5%AD%97%E9%9D%A2%E4%B8%B2%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%20a%26b%E2%80%94%E2%80%94%E7%94%A8%E6%88%B7%E4%BC%9A%E7%9C%8B%E5%88%B0%E4%B8%80%E4%B8%B2%E7%9C%8B%E4%B8%8D%E6%87%82%E7%9A%84%E5%AE%9E%E4%BD%93%EF%BC%8C%E7%82%B9%E8%BF%9B%E9%93%BE%E6%8E%A5%E3%80%81%E5%A4%8D%E5%88%B6%E5%87%BA%E5%8E%BB%E7%9A%84%E6%96%87%E6%9C%AC%E4%B9%9F%E8%B7%9F%E7%9D%80%E9%94%99%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E3%80%8C%E7%BC%96%E7%A0%81%E5%8F%AA%E8%83%BD%E5%81%9A%E4%B8%80%E6%AC%A1%E3%80%81%E4%B8%94%E5%BF%85%E9%A1%BB%E5%9C%A8%E6%8B%BC%E6%8E%A5%E5%89%8D%E5%81%9A%E3%80%8D%E7%9A%84%E5%85%B7%E4%BD%93%E5%90%8E%E6%9E%9C%E3%80%82%E5%AE%83%E5%92%8C%20XSS%20%E4%B8%80%E6%A0%B7%E5%B1%9E%E4%BA%8E%E6%95%B0%E6%8D%AE%E8%A2%AB%E5%A4%84%E7%90%86%E5%9D%8F%E4%BA%86%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%BF%99%E6%AC%A1%E5%8F%97%E5%AE%B3%E7%9A%84%E6%98%AF%E6%98%BE%E7%A4%BA%E6%95%88%E6%9E%9C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%AE%89%E5%85%A8%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 12</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个值被连续转义了两次。这条命令打印什么？</div>
+  <pre class="ex-code"><code>v='a&amp;b'
+enc=$(python3 -c 'import html,sys; print(html.escape(sys.argv[1], quote=True))' &quot;$v&quot;)
+enc2=$(python3 -c 'import html,sys; print(html.escape(sys.argv[1], quote=True))' &quot;$enc&quot;)
+printf '%s\n' &quot;$enc2&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>第一次把 &amp; 变成 &amp;amp;，第二次把 &amp;amp; 里那个 &amp; 又变成 &amp;amp;。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="JS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8A%E4%B8%8B%E6%96%87%E6%9C%89%E4%B8%A4%E4%B8%AA%E6%96%AD%E7%82%B9%E8%A6%81%E5%90%8C%E6%97%B6%E5%A0%B5%EF%BC%9A%E5%AD%97%E7%AC%A6%E4%B8%B2%E8%BE%B9%E7%95%8C%EF%BC%88%E9%9D%A0%20JSON%20%E5%BA%8F%E5%88%97%E5%8C%96%EF%BC%89%E5%92%8C%E8%84%9A%E6%9C%AC%E5%9D%97%E8%BE%B9%E7%95%8C%EF%BC%88%E9%9D%A0%E6%8A%8A%20%3C%20%3E%20%26%20%E5%86%99%E6%88%90%20unicode%20%E8%BD%AC%E4%B9%89%EF%BC%89%E3%80%82%E5%8F%AA%E5%81%9A%E5%89%8D%E4%B8%80%E5%8D%8A%EF%BC%8C%E6%98%B5%E7%A7%B0%E9%87%8C%E5%A1%9E%20%3C%2Fscript%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E%20%E4%BE%9D%E7%84%B6%E8%83%BD%E8%B7%91%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 13</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要把用户昵称交给前端 JavaScript 用，哪种做法安全？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E6%98%B5%E7%A7%B0%E9%87%8C%E7%9A%84%E5%8F%8C%E5%BC%95%E5%8F%B7%E8%83%BD%E9%97%AD%E5%90%88%E5%AD%97%E7%AC%A6%E4%B8%B2%EF%BC%8C%3C%2Fscript%3E%20%E8%83%BD%E6%8F%90%E5%89%8D%E7%BB%93%E6%9D%9F%E6%95%B4%E4%B8%AA%E8%84%9A%E6%9C%AC%E5%9D%97%EF%BC%8C%E4%B8%A4%E6%9D%A1%E8%B7%AF%E9%83%BD%E9%80%9A%E5%90%91%E6%89%A7%E8%A1%8C%E4%BB%BB%E6%84%8F%E8%84%9A%E6%9C%AC%E3%80%82">
+        <span class="k">A</span>
+        <span>直接把昵称拼进 &lt;script&gt; 里的字符串字面量</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%BA%8F%E5%88%97%E5%8C%96%E4%BF%9D%E8%AF%81%E5%BC%95%E5%8F%B7%E5%92%8C%E6%8D%A2%E8%A1%8C%E8%A2%AB%E6%AD%A3%E7%A1%AE%E8%BD%AC%E4%B9%89%EF%BC%8Cunicode%20%E8%BD%AC%E4%B9%89%E4%BF%9D%E8%AF%81%20%3C%2Fscript%3E%20%E4%B8%8D%E4%BC%9A%E6%8F%90%E5%89%8D%E7%BB%93%E6%9D%9F%E8%84%9A%E6%9C%AC%E5%9D%97%EF%BC%8C%E4%B8%A4%E5%B1%82%E9%83%BD%E8%A6%81%E6%9C%89%E3%80%82">
+        <span class="k">B</span>
+        <span>用 json.dumps 序列化后再输出，并把 &lt; &gt; &amp; 写成 \u003c 这种转义形式</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E4%BC%9A%E5%9C%A8%20JS%20%E6%BA%90%E7%A0%81%E9%87%8C%E8%A7%A3%20URL%20%E7%BC%96%E7%A0%81%EF%BC%8C%E6%98%B5%E7%A7%B0%E7%9B%B4%E6%8E%A5%E5%8F%98%E4%B9%B1%E7%A0%81%EF%BC%9B%E8%80%8C%E4%B8%94%20URL%20%E7%BC%96%E7%A0%81%E4%B8%8D%E5%A4%84%E7%90%86%20%3C%EF%BC%8C%3C%2Fscript%3E%20%E7%85%A7%E6%A0%B7%E8%83%BD%E6%96%AD%E6%8E%89%E8%84%9A%E6%9C%AC%E5%9D%97%E3%80%82">
+        <span class="k">C</span>
+        <span>把昵称 URL 编码后拼进去</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%92%8C%E7%BC%96%E7%A0%81%E6%B2%A1%E5%85%B3%E7%B3%BB%E3%80%82%E6%A3%80%E6%9F%A5%E5%86%99%E5%9C%A8%E9%A1%B5%E9%9D%A2%E9%87%8C%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E7%9A%84%20payload%20%E5%9C%A8%E6%A3%80%E6%9F%A5%E8%B7%91%E4%B9%8B%E5%89%8D%E5%B0%B1%E5%B7%B2%E7%BB%8F%E8%BF%9B%E5%85%A5%E6%96%87%E6%A1%A3%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>在昵称后面加一段 onerror 检查</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%3Cimg%20alt%3Dx%20onmouseover%3Dalert(1)%3E" data-explain="%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9C%8B%E5%88%B0%20alt%3Dx%20%E5%B0%B1%E8%AE%A4%E4%B8%BA%E5%B1%9E%E6%80%A7%E7%BB%93%E6%9D%9F%EF%BC%8C%E5%90%8E%E9%9D%A2%E7%9A%84%20onmouseover%3Dalert(1)%20%E8%A2%AB%E5%BD%93%E6%88%90%E7%AC%AC%E4%BA%8C%E4%B8%AA%E5%B1%9E%E6%80%A7%EF%BC%8C%E6%8C%87%E9%92%88%E6%89%AB%E8%BF%87%E5%9B%BE%E7%89%87%E5%B0%B1%E6%89%A7%E8%A1%8C%E3%80%82%E8%BF%99%E6%9D%A1%E5%92%8C%E4%B8%8A%E4%B8%80%E6%9D%A1%E7%9A%84%E4%BF%AE%E5%A4%8D%E6%98%AF%E5%90%8C%E6%BA%90%E9%97%AE%E9%A2%98%EF%BC%9A%E5%B1%9E%E6%80%A7%E5%BF%85%E9%A1%BB%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%8C%E5%80%BC%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%E4%B8%8E%E4%BC%9A%E5%BC%95%E8%B5%B7%E6%AD%A7%E4%B9%89%E7%9A%84%E5%AD%97%E7%AC%A6%E5%86%8D%E8%BD%AC%E4%B9%89%EF%BC%8C%E4%B8%A4%E9%81%93%E4%B8%80%E8%B5%B7%E5%81%9A%E6%89%8D%E6%88%90%E7%AB%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 14</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">属性值没加引号。这一行打印什么？</div>
+  <pre class="ex-code"><code>v='x onmouseover=alert(1)'
+printf '&lt;img alt=%s&gt;\n' &quot;$v&quot;</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>没引号时属性值的边界是空格，printf 的 %s 不会替你补引号。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s3">
+  <div class="sec-head"><span class="sec-no">3</span><span class="sec-kind">知识点</span><h2>CSP 与 HttpOnly：编码之外的两道闸</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b08-03-headers.sh</span></div>
+    <pre class="code"><code>cat &gt; hdr.txt &lt;&lt;'H'
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-r4nd0m'
+Set-Cookie: sid=abc123; HttpOnly; Secure; SameSite=Lax
+H
+grep -i 'content-security-policy' hdr.txt
+grep -i -o 'HttpOnly' hdr.txt
+grep -c -i 'unsafe-inline' hdr.txt || true</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-r4nd0m'
+HttpOnly
+0</code></div>
+  </div></div>
+  
+  <p class="prose">纵深防御（defense in depth）的意思是：不指望某一道防线永远不被绕开，而是在后面再摆几道。XSS 的第一道是输出编码；第二道是 CSP，第三道是 HttpOnly 这类 Cookie 属性。三道都摆上的项目，即使编码漏了一处，损失也被压住。</p>
+    <p class="prose">CSP（Content-Security-Policy，内容安全策略）是一个响应头，里面写一批来源白名单，浏览器拿到之后就照着执行：哪些来源的脚本能加载、能不能内联、表单能提交到哪里。人话：给页面发一张通行证名单，名单外的脚本一律不许跑。最常用的一条是 default-src 'self'; script-src 'self'，意思是默认只信本站，脚本也只信本站。</p>
+    <p class="prose">'unsafe-inline' 是 CSP 里最容易被顺手加上的一个值，它的作用是把内联脚本重新放行——而 XSS 注入的 payload 恰恰都是内联的，所以加了它，CSP 对 XSS 基本等于关掉。要用内联脚本又不想开这个口子，正确做法是 nonce：每次响应生成一个随机串，把它同时写进响应头和那个 &lt;script nonce=&quot;...&quot;&gt; 标签，只有对得上的内联脚本才执行。</p>
+    <p class="prose">CSP 不是万能的。它的白名单是域名粒度的：如果名单里有你自己的一个上传接口或 JSONP 端点，攻击者就可能借这个合法来源执行脚本；它也不管页面自己的业务逻辑被滥用。所以 CSP 的正确位置是「漏了一处时的减损」，不是「可以不做编码」。</p>
+    <p class="prose">HttpOnly 是 Cookie 的一个属性，加了它之后 document.cookie 读不到这个 Cookie。它挡的是会话被偷走——这是 XSS 最常见也最直接的变现方式；它挡不住的是「就用当前这个会话在页面里代发请求、改显示内容」，那些不需要读 Cookie。配套的两个属性：Secure 让 Cookie 只走 HTTPS，SameSite 让跨站请求不带 Cookie。</p>
+    <p class="prose">核对办法很简单：用 curl -sI 只看响应头，把它存成文件，再 grep 出 Content-Security-Policy 与 Set-Cookie 两行逐个看。检查表里这三件事要一起写：编码方案、CSP 策略、Cookie 属性。缺哪条都得标出来，不能写「已处理」。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>纵深防御：编码是第一道，CSP 是第二道，HttpOnly 等 Cookie 属性是第三道</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSP 是响应头里的来源白名单，default-src 'self'; script-src 'self' 是最小可用配置</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>'unsafe-inline' 会放行内联脚本，等于对 XSS 放水；要用内联就上 nonce</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>CSP 挡不住白名单域内的 JSONP 与业务逻辑滥用，它不能替代输出编码</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>HttpOnly 挡住偷 Cookie，挡不住在页面里代发请求；配套 Secure 与 SameSite</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="HttpOnly" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20HttpOnly%20%E8%BF%99%E4%B8%80%E8%A1%8C%E3%80%82%E4%BC%9A%E8%AF%9D%20Cookie%EF%BC%88sid%EF%BC%89%E5%8A%A0%E4%BA%86%E5%AE%83%EF%BC%8CJS%20%E8%AF%BB%E4%B8%8D%E5%88%B0%EF%BC%9B%E4%B8%BB%E9%A2%98%E5%81%8F%E5%A5%BD%E8%BF%99%E7%A7%8D%E4%B8%8D%E6%95%8F%E6%84%9F%E7%9A%84%E5%80%BC%E5%8A%A0%E4%B8%8D%E5%8A%A0%E9%83%BD%E8%A1%8C%E3%80%82%E6%A3%80%E6%9F%A5%E6%97%B6%E7%9A%84%E5%85%B3%E9%94%AE%E4%B8%8D%E6%98%AF%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E5%87%BA%E7%8E%B0%E8%BF%87%20HttpOnly%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E3%80%8C%E9%82%A3%E4%B8%AA%E7%9C%9F%E6%AD%A3%E4%BB%A3%E8%A1%A8%E7%99%BB%E5%BD%95%E6%80%81%E7%9A%84%20Cookie%20%E6%9C%89%E6%B2%A1%E6%9C%89%E5%8A%A0%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 15</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两个 Cookie 里只有一个带 HttpOnly。这条命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'Set-Cookie: sid=abc; HttpOnly; Secure' 'Set-Cookie: theme=dark' &gt; c.txt
+grep -o -i 'HttpOnly' c.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-o 只打印匹配到的那一段，-i 忽略大小写；只有第一行有这个属性。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E7%94%A8%E4%B8%8D%E7%94%A8%E5%BE%97%E4%B8%8A%E7%9A%84%E6%A0%87%E5%87%86%E6%98%AF%E3%80%8C%E5%AE%83%E5%9D%8F%E6%8E%89%E7%9A%84%E6%97%B6%E5%80%99%E4%BC%9A%E4%B8%8D%E4%BC%9A%E5%87%BA%E4%BA%8B%E3%80%8D%E3%80%82CSP%20%E4%BC%9A%E5%9B%A0%E4%B8%BA%E4%B8%80%E5%A4%84%E9%85%8D%E7%BD%AE%E9%94%99%E8%AF%AF%E6%95%B4%E9%81%93%E5%A4%B1%E6%95%88%EF%BC%8C%E7%BC%96%E7%A0%81%E4%B8%8D%E4%BC%9A%E2%80%94%E2%80%94%E6%89%80%E4%BB%A5%E7%BC%96%E7%A0%81%E6%98%AF%E6%A0%B9%E6%9C%AC%EF%BC%8CCSP%20%E6%98%AF%E5%87%8F%E6%8D%9F%E3%80%82%E4%B8%A4%E8%80%85%E9%83%BD%E6%9C%89%E7%9A%84%E9%A1%B9%E7%9B%AE%EF%BC%8C%E5%8D%B3%E4%BD%BF%E6%9F%90%E5%A4%A9%E6%96%B0%E5%8A%A0%E7%9A%84%E4%B8%80%E4%B8%AA%E9%A1%B5%E9%9D%A2%E5%BF%98%E4%BA%86%E7%BC%96%E7%A0%81%EF%BC%8C%E4%B9%9F%E8%BF%98%E6%9C%89%E4%B8%80%E6%AC%A1%E8%A2%AB%20CSP%20%E6%8B%A6%E4%B8%8B%E7%9A%84%E6%9C%BA%E4%BC%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 16</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">项目里已经配了严格的 CSP，还需要做输出编码吗？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E7%99%BD%E5%90%8D%E5%8D%95%E6%98%AF%E5%9F%9F%E5%90%8D%E7%B2%92%E5%BA%A6%E7%9A%84%EF%BC%9A%E5%90%8D%E5%8D%95%E9%87%8C%E7%9A%84%E4%B8%8A%E4%BC%A0%E6%8E%A5%E5%8F%A3%E3%80%81JSONP%20%E7%AB%AF%E7%82%B9%E9%83%BD%E5%8F%AF%E8%83%BD%E8%A2%AB%E5%80%9F%E6%9D%A5%E6%89%A7%E8%A1%8C%E8%84%9A%E6%9C%AC%EF%BC%9B%E8%80%8C%E4%B8%94%E7%AD%96%E7%95%A5%E5%86%99%E9%94%99%E4%B8%80%E4%B8%AA%E5%80%BC%EF%BC%88%E6%AF%94%E5%A6%82%20unsafe-inline%EF%BC%89%E5%B0%B1%E6%95%B4%E9%81%93%E5%A4%B1%E6%95%88%E3%80%82%E6%8A%8A%20CSP%20%E5%BD%93%E5%94%AF%E4%B8%80%E9%98%B2%E7%BA%BF%EF%BC%8C%E4%B8%80%E6%AC%A1%E9%85%8D%E7%BD%AE%E5%A4%B1%E8%AF%AF%E5%B0%B1%E5%85%A8%E7%BA%BF%E5%A4%B1%E5%AE%88%E3%80%82">
+        <span class="k">A</span>
+        <span>不需要了，CSP 白名单是终极方案</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E7%BC%96%E7%A0%81%E8%AE%A9%20payload%20%E8%BF%9B%E4%B8%8D%E4%BA%86%20HTML%20%E4%B8%8A%E4%B8%8B%E6%96%87%EF%BC%8CCSP%20%E8%AE%A9%E6%BC%8F%E8%BF%9B%E5%8E%BB%E7%9A%84%E9%82%A3%E4%B8%80%E6%9D%A1%E8%B7%91%E4%B8%8D%E8%B5%B7%E6%9D%A5%EF%BC%8C%E4%B8%A4%E8%80%85%E4%BD%9C%E7%94%A8%E7%82%B9%E4%B8%8D%E5%90%8C%EF%BC%8C%E6%98%AF%E7%BA%B5%E6%B7%B1%E8%80%8C%E4%B8%8D%E6%98%AF%E6%9B%BF%E4%BB%A3%E3%80%82">
+        <span class="k">B</span>
+        <span>需要：CSP 是第二道闸，编码才是根本；CSP 还可能被白名单内的资源绕过</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%89%E7%B1%BB%E9%83%BD%E6%98%AF%E3%80%8C%E6%95%B0%E6%8D%AE%E8%BF%9B%E4%BA%86%20HTML%20%E4%B8%8A%E4%B8%8B%E6%96%87%E3%80%8D%E7%9A%84%E5%8F%98%E4%BD%93%EF%BC%8CCSP%20%E5%AF%B9%E5%AE%83%E4%BB%AC%E7%9A%84%E4%BD%9C%E7%94%A8%E6%98%AF%E4%B8%80%E6%A0%B7%E7%9A%84%EF%BC%8C%E4%B9%9F%E4%B8%80%E6%A0%B7%E7%9A%84%E4%B8%8D%E8%B6%B3%E4%BB%A5%E5%8D%95%E7%8B%AC%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">C</span>
+        <span>只有 DOM 型需要编码，反射型和存储型交给 CSP 就行</span>
+      </button><button class="opt" data-ok="0" data-why="script-src%20%E5%B0%B1%E6%98%AF%E4%B8%93%E9%97%A8%E7%AE%A1%E8%84%9A%E6%9C%AC%E6%9D%A5%E6%BA%90%E7%9A%84%E6%8C%87%E4%BB%A4%EF%BC%8C%E8%BF%98%E6%9C%89%20default-src%20%E5%85%9C%E5%BA%95%EF%BC%8C%E6%81%B0%E6%81%B0%E6%98%AF%E5%AE%83%E6%9C%80%E6%A0%B8%E5%BF%83%E7%9A%84%E8%83%BD%E5%8A%9B%E3%80%82">
+        <span class="k">D</span>
+        <span>CSP 只管图片和样式，跟脚本无关</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22Content-Security-Policy%22%5D" data-explain="%E5%A4%B4%E5%90%8D%E6%98%AF%20Content-Security-Policy%EF%BC%8C%E5%80%BC%E9%87%8C%E7%94%A8%E5%88%86%E5%8F%B7%E5%88%86%E9%9A%94%E6%8C%87%E4%BB%A4%E3%80%82default-src%20'self'%20%E6%98%AF%E5%85%9C%E5%BA%95%EF%BC%8Cscript-src%20%E5%8D%95%E7%8B%AC%E5%86%8D%E6%94%B6%E7%B4%A7%E4%B8%80%E9%81%8D%EF%BC%9Balways%20%E8%AE%A9%E8%BF%99%E4%B8%AA%E5%A4%B4%E5%9C%A8%E9%94%99%E8%AF%AF%E5%93%8D%E5%BA%94%E9%87%8C%E4%B9%9F%E5%B8%A6%E4%B8%8A%EF%BC%8C%E5%90%A6%E5%88%99%20404%20%E9%A1%B5%E5%8F%AF%E8%83%BD%E5%B0%B1%E6%98%AF%E6%B2%A1%E9%98%B2%E6%8A%A4%E7%9A%84%E9%82%A3%E4%B8%80%E9%A1%B5%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 17</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">nginx 里要加一条响应头，让页面只允许本站脚本、并给内联脚本留一个 nonce 例外。补上头名：</div>
+  <pre class="ex-code"><code>cat &gt; csp.conf &lt;&lt;'CONF'
+add_header ____ &quot;default-src 'self'; script-src 'self' 'nonce-abc123'&quot; always;
+CONF
+grep -c 'nonce-' csp.conf</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>三个单词用连字符连起来，直译是「内容安全策略」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22HttpOnly%22%2C%22httponly%22%5D" data-explain="HttpOnly%20%E8%AE%A9%20document.cookie%20%E7%9C%8B%E4%B8%8D%E5%88%B0%E8%BF%99%E4%B8%AA%20Cookie%EF%BC%8CXSS%20%E5%B0%B1%E6%B2%A1%E6%B3%95%E6%8A%8A%E4%BC%9A%E8%AF%9D%E5%87%AD%E8%AF%81%E4%BC%A0%E5%87%BA%E5%8E%BB%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E4%B8%80%E7%A7%8D%E5%8F%98%E7%8E%B0%E6%96%B9%E5%BC%8F%E8%A2%AB%E5%A0%B5%E4%BD%8F%E3%80%82%E5%AE%83%E5%BF%85%E9%A1%BB%E5%92%8C%20Secure%EF%BC%88%E5%8F%AA%E8%B5%B0%20HTTPS%EF%BC%89%E3%80%81SameSite%EF%BC%88%E8%B7%A8%E7%AB%99%E4%B8%8D%E5%B8%A6%EF%BC%89%E4%B8%80%E8%B5%B7%E7%94%A8%EF%BC%9A%E5%B0%91%E4%BA%86%20Secure%EF%BC%8CCookie%20%E5%8F%AF%E8%83%BD%E4%BB%8E%E6%98%8E%E6%96%87%E9%93%BE%E8%B7%AF%E6%BC%8F%E5%87%BA%E5%8E%BB%EF%BC%9B%E5%B0%91%E4%BA%86%20SameSite%EF%BC%8C%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E7%85%A7%E6%A0%B7%E8%83%BD%E5%B8%A6%E4%B8%8A%E5%AE%83%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 18</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">给会话 Cookie 补上那个让 JavaScript 读不到的属性：</div>
+  <pre class="ex-code"><code>sid=$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')
+printf 'Set-Cookie: sid=%s; ____; Secure; SameSite=Lax\n' &quot;$sid&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个单词拼成一个词，字面意思是「只走 HTTP」，注意大小写写法是首字母大写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="unsafe-inline%20%E4%B8%80%E5%8A%A0%E4%B8%8A%EF%BC%8C%E6%89%80%E6%9C%89%E5%86%85%E8%81%94%E8%84%9A%E6%9C%AC%E9%83%BD%E8%83%BD%E8%B7%91%EF%BC%8C%E8%80%8C%20XSS%20%E7%9A%84%20payload%20%E5%A4%A9%E7%94%9F%E5%B0%B1%E6%98%AF%E5%86%85%E8%81%94%E7%9A%84%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BF%99%E9%81%93%E9%97%B8%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%85%B3%E3%80%82nonce%20%E7%9A%84%E5%81%9A%E6%B3%95%E6%98%AF%E6%AF%8F%E6%AC%A1%E5%93%8D%E5%BA%94%E7%94%9F%E6%88%90%E4%B8%80%E4%B8%AA%E6%96%B0%E9%9A%8F%E6%9C%BA%E4%B8%B2%EF%BC%8C%E5%90%8C%E6%97%B6%E5%86%99%E8%BF%9B%E5%93%8D%E5%BA%94%E5%A4%B4%E7%9A%84%20script-src%20%E5%92%8C%E7%9C%9F%E6%AD%A3%E5%85%81%E8%AE%B8%E7%9A%84%E9%82%A3%E4%B8%AA%20%3Cscript%20nonce%3D%22...%22%3E%20%E6%A0%87%E7%AD%BE%EF%BC%9B%E6%94%BB%E5%87%BB%E8%80%85%E6%B3%A8%E5%85%A5%E7%9A%84%20%3Cscript%3E%20%E7%8C%9C%E4%B8%8D%E5%88%B0%E8%BF%99%E4%B8%80%E6%AC%A1%E7%9A%84%20nonce%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%B0%B1%E4%B8%8D%E6%89%A7%E8%A1%8C%E3%80%82%E6%B3%A8%E6%84%8F%20heredoc%20%E8%BF%99%E6%AC%A1%E4%B8%8D%E5%8A%A0%E5%BC%95%E5%8F%B7%EF%BC%88%E5%86%99%20%3C%3CCONF%20%E8%80%8C%E4%B8%8D%E6%98%AF%20%3C%3C'CONF'%EF%BC%89%EF%BC%8Cshell%20%E6%89%8D%E4%BC%9A%E6%8A%8A%20%24nonce%20%E5%B1%95%E5%BC%80%E6%88%90%E5%AE%9E%E9%99%85%E5%80%BC%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 19</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条 CSP 为了跑通内联脚本加了 unsafe-inline，等于对 XSS 完全放水。改成 nonce 方案。</div>
+  <pre class="ex-code"><code>cat &gt; csp.txt &lt;&lt;'CONF'
+add_header Content-Security-Policy &quot;default-src 'self'; script-src 'self' 'unsafe-inline'&quot; always;
+CONF
+cat csp.txt</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>nonce=$(head -c 9 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=')
+cat &gt; csp.txt &lt;&lt;CONF
+add_header Content-Security-Policy &quot;default-src 'self'; script-src 'self' 'nonce-$nonce'&quot; always;
+CONF
+cat csp.txt</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E4%B8%89%E4%B8%AA%20Cookie%20%E5%B1%9E%E6%80%A7%E5%90%84%E8%87%AA%E7%AE%A1%E4%BB%80%E4%B9%88%E8%AE%B0%E6%88%90%E4%B8%80%E5%BC%A0%E5%B0%8F%E8%A1%A8%EF%BC%9AHttpOnly%20%E7%AE%A1%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E8%84%9A%E6%9C%AC%E8%AF%BB%E3%80%8D%EF%BC%8CSecure%20%E7%AE%A1%E3%80%8C%E8%83%BD%E4%B8%8D%E8%83%BD%E8%B5%B0%E6%98%8E%E6%96%87%E9%93%BE%E8%B7%AF%E3%80%8D%EF%BC%8CSameSite%20%E7%AE%A1%E3%80%8C%E8%B7%A8%E7%AB%99%E8%AF%B7%E6%B1%82%E5%B8%A6%E4%B8%8D%E5%B8%A6%E3%80%8D%E3%80%82%E5%AE%83%E4%BB%AC%E9%83%BD%E4%B8%8D%E7%AE%A1%E8%84%9A%E6%9C%AC%E8%83%BD%E4%B8%8D%E8%83%BD%E8%B7%91%E2%80%94%E2%80%94%E9%82%A3%E6%98%AF%E7%BC%96%E7%A0%81%E5%92%8C%20CSP%20%E7%9A%84%E4%BA%8B%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 20</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">Cookie 加上 HttpOnly 之后，哪些挡住了、哪些没挡住？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82HttpOnly%20%E7%AE%A1%E7%9A%84%E6%98%AF%20document.cookie%20%E8%BF%99%E6%9D%A1%E8%AF%BB%E5%8F%96%E9%80%9A%E9%81%93%EF%BC%8CXSS%20%E7%9A%84%E5%85%B6%E4%BB%96%E8%83%BD%E5%8A%9B%EF%BC%88%E7%94%A8%E5%BD%93%E5%89%8D%E4%BC%9A%E8%AF%9D%E5%8F%91%E8%AF%B7%E6%B1%82%E3%80%81%E6%94%B9%E9%A1%B5%E9%9D%A2%E3%80%81%E9%92%93%E9%B1%BC%E6%A1%86%EF%BC%89%E9%83%BD%E4%B8%8D%E9%9C%80%E8%A6%81%E8%AF%BB%20Cookie%E3%80%82">
+        <span class="k">A</span>
+        <span>挡住了 JS 读 Cookie（会话被偷走），但挡不住在页面里代发请求、篡改显示内容</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%84%9A%E6%9C%AC%E7%85%A7%E6%A0%B7%E5%9C%A8%E9%A1%B5%E9%9D%A2%E9%87%8C%E8%B7%91%EF%BC%8C%E5%8F%AA%E6%98%AF%E8%AF%BB%E4%B8%8D%E5%88%B0%20Cookie%E3%80%82%E7%94%A8%E6%88%B7%E8%83%BD%E7%9C%8B%E5%88%B0%E7%9A%84%E3%80%81%E8%83%BD%E7%82%B9%E5%88%B0%E7%9A%84%E9%83%BD%E8%BF%98%E6%98%AF%E8%A2%AB%E6%94%BB%E5%87%BB%E8%80%85%E6%8E%A7%E5%88%B6%E7%9A%84%E5%86%85%E5%AE%B9%E3%80%82">
+        <span class="k">B</span>
+        <span>挡住了所有 XSS，加了它就不用修编码了</span>
+      </button><button class="opt" data-ok="0" data-why="CSRF%20%E9%9D%A0%E7%9A%84%E6%98%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E8%87%AA%E5%8A%A8%E6%90%BA%E5%B8%A6%20Cookie%EF%BC%8C%E7%AE%A1%E8%BF%99%E4%BB%B6%E4%BA%8B%E7%9A%84%E6%98%AF%20SameSite%EF%BC%9BHttpOnly%20%E7%AE%A1%E7%9A%84%E6%98%AF%20JS%20%E8%AF%BB%E5%8F%96%EF%BC%8C%E4%B8%A4%E8%80%85%E9%92%88%E5%AF%B9%E7%9A%84%E9%97%AE%E9%A2%98%E4%B8%8D%E5%90%8C%E3%80%82">
+        <span class="k">C</span>
+        <span>它挡的是 CSRF，跨站请求伪造</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%82%A3%E6%98%AF%20Secure%20%E5%B1%9E%E6%80%A7%E7%9A%84%E4%BD%9C%E7%94%A8%E3%80%82HttpOnly%20%E5%92%8C%E4%BC%A0%E8%BE%93%E9%80%9A%E9%81%93%E6%97%A0%E5%85%B3%EF%BC%8C%E5%8F%AA%E5%BD%B1%E5%93%8D%E8%84%9A%E6%9C%AC%E8%83%BD%E4%B8%8D%E8%83%BD%E8%AF%BB%E3%80%82">
+        <span class="k">D</span>
+        <span>它让 Cookie 只通过 HTTPS 传输</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="a.txt" data-explain="%E5%8F%AA%E6%9C%89%20a.txt%20%E5%90%AB%20unsafe-inline%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8F%AA%E5%88%97%E5%87%BA%E5%AE%83%E3%80%82%E8%BF%99%E4%B8%AA%E6%A3%80%E6%9F%A5%E5%BE%88%E9%80%82%E5%90%88%E6%94%BE%E8%BF%9B%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%EF%BC%9ACSP%20%E6%98%AF%E4%B8%80%E6%AC%A1%E6%80%A7%E9%85%8D%E7%BD%AE%E7%9A%84%EF%BC%8C%E4%B9%8B%E5%90%8E%E6%9C%89%E4%BA%BA%E5%9C%A8%20a.txt%20%E9%82%A3%E8%A1%8C%E5%90%8E%E9%9D%A2%E8%A1%A5%E4%B8%80%E4%B8%AA%20unsafe-inline%20%E5%8F%AA%E4%B8%BA%E8%AE%A9%E6%9F%90%E4%B8%AA%E5%86%85%E8%81%94%E8%84%9A%E6%9C%AC%E8%B7%91%E8%B5%B7%E6%9D%A5%EF%BC%8C%E5%AE%89%E5%85%A8%E7%AD%89%E7%BA%A7%E5%B0%B1%E6%82%84%E6%82%84%E9%80%80%E5%9B%9E%E4%BA%86%E5%8E%9F%E7%82%B9%EF%BC%8C%E8%80%8C%E8%BF%99%E7%A7%8D%E6%94%B9%E5%8A%A8%E5%9C%A8%E4%BB%A3%E7%A0%81%E8%AF%84%E5%AE%A1%E9%87%8C%E5%BE%88%E5%AE%B9%E6%98%93%E8%A2%AB%E5%BD%93%E6%88%90%E5%B0%8F%E4%BF%AE%E6%94%B9%E6%94%BE%E8%BF%87%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 21</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">两份配置里只有一份开了 unsafe-inline。这条命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;script-src 'self' 'unsafe-inline'&quot; &gt; a.txt
+printf '%s\n' &quot;script-src 'self' 'nonce-x9'&quot; &gt; b.txt
+grep -l 'unsafe-inline' a.txt b.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>-l 只列文件名；b.txt 那行用的是 nonce，不含 unsafe-inline。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s4">
+  <div class="sec-head"><span class="sec-no">4</span><span class="sec-kind">知识点</span><h2>富文本白名单：只放行认识的结构</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b08-04-blacklist-gaps.sh</span></div>
+    <pre class="code"><code>body='&lt;b&gt;加粗&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt; &lt;a href=&quot;javascript:alert(1)&quot;&gt;点&lt;/a&gt; &lt;svg onload=alert(1)&gt;'
+printf '%s\n' &quot;$body&quot; | sed 's|&lt;/\?script[^&gt;]*&gt;||g'
+printf '%s\n' &quot;$body&quot; | grep -o -i 'onerror\|onload\|javascript:' | sort -u</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>&lt;b&gt;加粗&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt; &lt;a href=&quot;javascript:alert(1)&quot;&gt;点&lt;/a&gt; &lt;svg onload=alert(1)&gt;
+javascript:
+onerror
+onload</code></div>
+  </div></div>
+  
+  <p class="prose">富文本场景是指用户要自己排版：评论里加粗、文章里放链接、私信里插图。这时候不能把输入全转义，转义了格式就全变成可见标签。正确解法叫净化（sanitize）：先把内容按 HTML 解析成结构，只保留白名单里的标签与属性，其余一律转义成文字或直接丢弃。</p>
+    <p class="prose">为什么不能用黑名单「删掉危险标签」？因为 &lt;script&gt; 只是入口之一。还有事件属性（onerror、onload、onfocus）、SVG 里的脚本、iframe 引外部页面、data: URI 直接在地址栏执行、老浏览器的 CSS expression。黑名单永远补不完，而白名单的漏洞方向是「少放行」——少放行只是功能受限，多放行就是被接管。</p>
+    <p class="prose">白名单要写三层：标签集合（b、i、strong、em、a、ul、ol、li、p、br 这些排版用的）、属性集合（a 只留 href 和 title，img 只留 src 与 alt）、协议集合（href 只放 http、https、mailto 和相对路径）。第几层被漏掉，整层就白写：给了 href 却不查协议，javascript:alert(1) 就是一个可点击的执行按钮。</p>
+    <p class="prose">协议检查必须在解码之后做。%6a%61vascript:alert(1) 一解码就是 javascript:alert(1)，大小写混写成 JaVaScRiPt: 也一样有效。所以正确顺序是：先规范化解码、转小写、去首尾空白，再拿协议白名单比对；顺序反了，编码变体就是绕过通道。</p>
+    <p class="prose">不要用正则做这件事。正则处理不了嵌套和畸形 HTML（浏览器会替你补全标签），也无法保证「解析器和校验器看到的是同一棵树」。现成的库已经把这些坑填过了：Python 侧是 bleach，前端是 DOMPurify，服务端模板一般也自带净化工件。自己写只适合练习，不适合上线。</p>
+    <p class="prose">图片与上传要联动：img 的 src 只允许站内上传域，否则别人的图片被嵌进来，等于给了对方一个统计你访问者的探针，还可能是伪装成图片的脚本入口。最后一句边界：这些 payload 只在自己搭的靶场、CTF 或明确授权的环境里试，对真实站点做注入尝试，无论有没有造成破坏，性质都是未经允许访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>富文本不能全转义：按 HTML 解析成结构后只保留白名单标签与属性，其余转义或丢弃</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>黑名单补不完：事件属性、SVG、iframe、data: URI、CSS expression 都是入口</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>白名单三层：标签集合、属性集合、协议集合，漏一层等于整层白写</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>协议检查要先解码、转小写再比对，否则 %6a%61vascript: 和大小写混写就能过</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>别用正则做净化，用成熟库（bleach、DOMPurify）；img 只许站内上传域</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 7</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="data%3Atext%2Fhtml%0Ajavascript%3A" data-explain="%E4%B8%A4%E4%B8%AA%E6%A8%A1%E5%BC%8F%E9%83%BD%E5%91%BD%E4%B8%AD%EF%BC%8C%E6%89%80%E4%BB%A5%E8%BE%93%E5%87%BA%E4%B8%A4%E8%A1%8C%E3%80%82%E6%B3%A8%E6%84%8F%20grep%20-o%20%E6%89%93%E5%8D%B0%E7%9A%84%E6%98%AF%E5%8E%9F%E6%96%87%E7%89%87%E6%AE%B5%EF%BC%8C%E5%8E%9F%E6%96%87%E9%87%8C%E5%86%99%E7%9A%84%E6%98%AF%20JaVaScRiPt%3A%EF%BC%8C%E5%A6%82%E6%9E%9C%E4%B8%8D%E5%8A%A0%20tr%20%E7%BB%9F%E4%B8%80%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8C%E8%BE%93%E5%87%BA%E5%B0%B1%E6%98%AF%20JaVaScRiPt%3A%EF%BC%8C%E7%9C%8B%E8%B5%B7%E6%9D%A5%E8%B7%9F%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E7%9A%84%E8%A7%84%E5%88%99%E5%AF%B9%E4%B8%8D%E4%B8%8A%E2%80%94%E2%80%94%E8%BF%99%E6%AD%A3%E6%98%AF%E3%80%8C%E6%A0%A1%E9%AA%8C%E5%89%8D%E5%BF%85%E9%A1%BB%E5%85%88%E8%A7%84%E8%8C%83%E5%8C%96%E3%80%8D%E7%9A%84%E7%8E%B0%E5%9C%BA%E6%BC%94%E7%A4%BA%EF%BC%9A%E5%90%8C%E4%B8%80%E6%AE%B5%E5%8D%8F%E8%AE%AE%E5%90%8D%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E5%8F%AF%E4%BB%A5%E7%BB%99%E4%BD%A0%E6%97%A0%E6%95%B0%E7%A7%8D%E5%A4%A7%E5%B0%8F%E5%86%99%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 22</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段内容里混了 data: URI 和大小写混写的伪协议。命令打印什么？</div>
+  <pre class="ex-code"><code>body='&lt;iframe src=&quot;data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;&quot;&gt;&lt;/iframe&gt; &lt;a href=&quot;JaVaScRiPt:alert(1)&quot;&gt;x&lt;/a&gt;'
+printf '%s\n' &quot;$body&quot; | grep -o -i 'javascript:\|data:text/html' | tr 'A-Z' 'a-z' | sort -u</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep -o -i 按出现顺序输出匹配片段；tr 把它们统一成小写，sort -u 再去重排序。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AF%8C%E6%96%87%E6%9C%AC%E7%9A%84%E4%B8%89%E5%B1%82%E6%98%AF%E8%A7%A3%E6%9E%90%E3%80%81%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%81%E5%8D%8F%E8%AE%AE%E6%A0%A1%E9%AA%8C%E3%80%82%E5%B0%91%E4%B8%80%E5%B1%82%E4%BC%9A%E6%80%8E%E6%A0%B7%EF%BC%9A%E4%B8%8D%E8%A7%A3%E6%9E%90%E5%B0%B1%E6%98%AF%E6%8B%BF%E6%AD%A3%E5%88%99%E7%8C%9C%E7%BB%93%E6%9E%84%EF%BC%9B%E6%B2%A1%E6%9C%89%E7%99%BD%E5%90%8D%E5%8D%95%E5%B0%B1%E6%98%AF%E5%88%A0%E6%A0%87%E7%AD%BE%EF%BC%9B%E6%B2%A1%E6%9C%89%E5%8D%8F%E8%AE%AE%E6%A0%A1%E9%AA%8C%EF%BC%8Chref%3D%22javascript%3A...%22%20%E4%BE%9D%E6%97%A7%E6%98%AF%E4%B8%80%E4%B8%AA%E5%8F%AF%E7%82%B9%E5%87%BB%E7%9A%84%E6%89%A7%E8%A1%8C%E6%8C%89%E9%92%AE%E2%80%94%E2%80%94%E4%B8%89%E5%B1%82%E9%83%BD%E6%98%AF%E5%BF%85%E9%9C%80%E9%A1%B9%EF%BC%8C%E4%B8%8D%E6%98%AF%E5%8F%AF%E9%80%89%E9%A1%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 23</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">用户要在评论里写加粗和链接，下面哪种方案正确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="0" data-why="%E5%AE%89%E5%85%A8%E4%BD%86%E5%8A%9F%E8%83%BD%E6%B2%A1%E4%BA%86%EF%BC%9A%E5%8A%A0%E7%B2%97%E5%92%8C%E9%93%BE%E6%8E%A5%E4%BC%9A%E5%8F%98%E6%88%90%E9%A1%B5%E9%9D%A2%E4%B8%8A%E5%8F%AF%E8%A7%81%E7%9A%84%20****%20%E5%92%8C%E6%A0%87%E7%AD%BE%E5%8E%9F%E6%96%87%EF%BC%8C%E7%94%A8%E6%88%B7%E4%B8%8D%E4%BC%9A%E6%8E%A5%E5%8F%97%EF%BC%8C%E6%9C%80%E5%90%8E%E4%B8%80%E5%AE%9A%E6%9C%89%E4%BA%BA%E6%8A%8A%E8%BD%AC%E4%B9%89%E5%85%B3%E6%8E%89%E3%80%82">
+        <span class="k">A</span>
+        <span>把整段内容做 HTML 转义，格式就安全了</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%8B%E4%BB%B6%E5%B1%9E%E6%80%A7%EF%BC%88onerror%E3%80%81onload%EF%BC%89%E3%80%81SVG%E3%80%81iframe%E3%80%81data%3A%20URI%20%E5%85%A8%E9%83%BD%E8%83%BD%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%88%A0%20script%20%E5%8F%AA%E6%98%AF%E5%A0%B5%E4%BA%86%E6%9C%80%E6%98%BE%E7%9C%BC%E7%9A%84%E4%B8%80%E4%B8%AA%E5%8F%A3%E5%AD%90%E3%80%82">
+        <span class="k">B</span>
+        <span>只删掉 &lt;script&gt; 标签，其他都留着</span>
+      </button><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E8%A7%A3%E6%9E%90%E4%BF%9D%E8%AF%81%E7%BB%93%E6%9E%84%E5%8F%AF%E4%BF%A1%EF%BC%8C%E7%99%BD%E5%90%8D%E5%8D%95%E4%BF%9D%E8%AF%81%E5%8F%AA%E6%94%BE%E8%A1%8C%E8%AE%A4%E8%AF%86%E7%9A%84%E5%86%99%E6%B3%95%EF%BC%8C%E5%8D%8F%E8%AE%AE%E7%99%BD%E5%90%8D%E5%8D%95%E4%BF%9D%E8%AF%81%E9%93%BE%E6%8E%A5%E4%B8%8D%E4%BC%9A%E5%8F%98%E6%88%90%E6%89%A7%E8%A1%8C%E5%85%A5%E5%8F%A3%E3%80%82">
+        <span class="k">C</span>
+        <span>用 HTML 解析器把内容拆成结构，白名单保留 b、i、a 等标签与 href 属性，其余转义或丢弃，并对 href 做协议白名单</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%AD%A3%E5%88%99%E5%A4%84%E7%90%86%E4%B8%8D%E4%BA%86%E5%B5%8C%E5%A5%97%E4%B8%8E%E7%95%B8%E5%BD%A2%20HTML%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%BC%9A%E6%9B%BF%E6%94%BB%E5%87%BB%E8%80%85%E8%A1%A5%E5%85%A8%E6%A0%87%E7%AD%BE%EF%BC%9B%E5%88%A0%E5%B0%96%E6%8B%AC%E5%8F%B7%E8%BF%98%E4%BC%9A%E6%8A%8A%E6%AD%A3%E5%B8%B8%E5%86%85%E5%AE%B9%E6%94%B9%E5%9D%8F%EF%BC%8C%E6%AF%94%E5%A6%82%E6%95%B0%E5%AD%A6%E9%87%8C%E7%9A%84%20a%20%3C%20b%E3%80%82">
+        <span class="k">D</span>
+        <span>用正则把所有尖括号删掉，剩下的就是纯文本</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22https%3F%3A%2F%2F%22%5D" data-explain="%E5%A1%AB%20%5Ehttps%3F%3A%2F%2F%20%E4%B9%8B%E5%90%8E%EF%BC%8Chttps%3A%2F%2Fa.example%20%E4%B8%8E%20http%3A%2F%2Fa.example%20%E9%83%BD%E8%83%BD%E5%8C%B9%E9%85%8D%EF%BC%8Cjavascript%3Aalert(1)%20%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%EF%BC%8C%E6%89%93%E5%8D%B0%E3%80%8C%E6%8B%92%E7%BB%9D%E3%80%8D%E3%80%82%E6%B3%A8%E6%84%8F%E8%BF%99%E9%87%8C%E7%9A%84%20%5E%20%E6%98%AF%E5%85%B3%E9%94%AE%EF%BC%9A%E4%B8%8D%E5%86%99%E5%AE%83%E5%B0%B1%E5%8F%98%E6%88%90%E3%80%8C%E4%BB%BB%E6%84%8F%E4%BD%8D%E7%BD%AE%E5%8C%85%E5%90%AB%20http%3A%2F%2F%E3%80%8D%EF%BC%8Cpayload%20%E9%87%8C%E5%A1%9E%E4%B8%80%E4%B8%AA%20https%3A%2F%2F%20%E5%BD%93%E5%B9%8C%E5%AD%90%E5%B0%B1%E8%83%BD%E6%B7%B7%E8%BF%87%E6%A3%80%E6%9F%A5%E3%80%82%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E9%87%8C%E8%BF%98%E8%A6%81%E5%85%88%20urllib.parse.unquote%20%E8%A7%A3%E7%A0%81%E3%80%81%E5%86%8D%20lower()%20%E8%BD%AC%E5%B0%8F%E5%86%99%EF%BC%8C%E6%89%8D%E5%81%9A%E8%BF%99%E6%AC%A1%E6%AF%94%E5%AF%B9%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 24</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">只放行 http、https 两种协议开头的链接。补上那条匹配规则（grep -E 写法，问号表示前一个字符可选）：</div>
+  <pre class="ex-code"><code>href='javascript:alert(1)'
+if printf '%s' &quot;$href&quot; | grep -Eq '^____'; then printf '允许\n'; else printf '拒绝\n'; fi</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>协议名后面跟着冒号和两个斜杠；s 是可选的，所以要写成 s?。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E6%9D%A5%E9%82%A3%E6%9D%A1%20sed%20%E5%8F%AA%E8%AE%A4%20script%20%E6%A0%87%E7%AD%BE%EF%BC%8Cimg%20%E7%9A%84%20onerror%20%E5%92%8C%20a%20%E7%9A%84%20javascript%3A%20%E5%85%A8%E9%83%BD%E5%9C%A8%EF%BC%8C%E5%BC%B9%E7%AA%97%E7%85%A7%E6%A0%B7%E4%BC%9A%E8%A7%A6%E5%8F%91%E3%80%82%E6%94%B9%E6%B3%95%E6%8A%8A%E4%B8%89%E4%BB%B6%E4%BA%8B%E8%A1%A5%E9%BD%90%EF%BC%9A%E7%94%A8%20HTMLParser%20%E6%8C%89%E7%BB%93%E6%9E%84%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%A0%87%E7%AD%BE%E4%B8%8D%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E5%B0%B1%E6%95%B4%E4%B8%AA%E4%B8%A2%E6%8E%89%EF%BC%88img%20%E7%9B%B4%E6%8E%A5%E6%B6%88%E5%A4%B1%EF%BC%89%EF%BC%8C%E5%B1%9E%E6%80%A7%E5%8F%AA%E7%95%99%20a%20%E7%9A%84%20href%20%E4%B8%8E%20title%EF%BC%8Chref%20%E7%9A%84%E5%8D%8F%E8%AE%AE%E4%B8%8D%E5%9C%A8%E7%99%BD%E5%90%8D%E5%8D%95%E9%87%8C%E5%B0%B1%E4%B8%A2%E6%8E%89%E8%BF%99%E4%B8%AA%E5%B1%9E%E6%80%A7%EF%BC%88%E5%89%A9%E4%B8%8B%20%3Ca%3E%E7%82%B9%3C%2Fa%3E%EF%BC%8C%E8%BF%98%E6%98%AF%E5%8F%AF%E7%82%B9%E7%9A%84%E6%96%87%E5%AD%97%E4%BD%86%E6%B2%A1%E6%9C%89%E6%89%A7%E8%A1%8C%E8%83%BD%E5%8A%9B%EF%BC%89%EF%BC%8C%E6%96%87%E6%9C%AC%E7%BB%9F%E4%B8%80%E5%81%9A%20HTML%20%E8%BD%AC%E4%B9%89%E3%80%82%E8%BE%93%E5%87%BA%E6%98%AF%20%3Cb%3E%E5%8A%A0%E7%B2%97%3C%2Fb%3E%20%20%3Ca%3E%E7%82%B9%3C%2Fa%3E%EF%BC%8C%E6%A0%BC%E5%BC%8F%E8%BF%98%E5%9C%A8%E3%80%81%E6%89%A7%E8%A1%8C%E5%85%A5%E5%8F%A3%E6%B2%A1%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 25</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段只删了 script 标签，事件属性和伪协议都留着。改成解析加白名单的做法。</div>
+  <pre class="ex-code"><code>body='&lt;b&gt;加粗&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt; &lt;a href=&quot;javascript:alert(1)&quot;&gt;点&lt;/a&gt;'
+printf '%s\n' &quot;$body&quot; | sed 's|&lt;/\?script[^&gt;]*&gt;||g'</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>body='&lt;b&gt;加粗&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt; &lt;a href=&quot;javascript:alert(1)&quot;&gt;点&lt;/a&gt;'
+python3 - &quot;$body&quot; &lt;&lt;'PY'
+import html, sys
+from html.parser import HTMLParser
+
+TAGS = {'b', 'i', 'strong', 'em', 'a', 'p', 'br', 'ul', 'ol', 'li'}
+ATTR = {'a': {'href', 'title'}}
+SCHEME = ('https://', 'http://', 'mailto:')
+
+class Clean(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out = []
+    def handle_starttag(self, tag, attrs):
+        if tag not in TAGS:
+            return
+        keep = []
+        for k, v in attrs:
+            if k not in ATTR.get(tag, set()) or v is None:
+                continue
+            if k == 'href' and not v.strip().lower().startswith(SCHEME):
+                continue
+            keep.append('%s=&quot;%s&quot;' % (k, html.escape(v, quote=True)))
+        self.out.append('&lt;' + tag + ('' if not keep else ' ' + ' '.join(keep)) + '&gt;')
+    def handle_endtag(self, tag):
+        if tag in TAGS:
+            self.out.append('&lt;/' + tag + '&gt;')
+    def handle_data(self, data):
+        self.out.append(html.escape(data, quote=True))
+
+c = Clean()
+c.feed(sys.argv[1])
+print(''.join(c.out))
+PY</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E6%96%AD%E9%BB%91%E5%90%8D%E5%8D%95%E8%BF%98%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%8C%E7%9C%8B%E3%80%8C%E8%A7%84%E5%88%99%E6%BC%8F%E5%86%99%E6%97%B6%E7%BB%93%E6%9E%9C%E5%BE%80%E5%93%AA%E8%BE%B9%E5%80%92%E3%80%8D%E3%80%82%E7%99%BD%E5%90%8D%E5%8D%95%E6%BC%8F%E5%86%99%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%98%AF%E5%B0%91%E6%94%BE%E8%A1%8C%E3%80%81%E5%8A%9F%E8%83%BD%E5%8F%97%E9%99%90%E3%80%81%E4%BC%9A%E8%A2%AB%E4%BA%BA%E6%8A%A5%20bug%EF%BC%9B%E9%BB%91%E5%90%8D%E5%8D%95%E6%BC%8F%E5%86%99%EF%BC%8C%E7%BB%93%E6%9E%9C%E6%98%AF%E6%94%BE%E8%A1%8C%E4%BA%86%E6%94%BB%E5%87%BB%EF%BC%8C%E5%AE%89%E9%9D%99%E5%9C%B0%E8%BF%87%E3%80%82%E8%BF%99%E4%B8%A4%E7%A7%8D%E9%94%99%E8%AF%AF%E4%BB%A3%E4%BB%B7%E5%B7%AE%E5%A4%AA%E8%BF%9C%EF%BC%8C%E6%89%80%E4%BB%A5%E5%AF%8C%E6%96%87%E6%9C%AC%E5%9C%BA%E6%99%AF%E4%B8%80%E5%BE%8B%E7%94%A8%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 26</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">为什么富文本净化不用「删掉已知危险标签」的黑名单？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E9%BB%91%E5%90%8D%E5%8D%95%E6%BC%8F%E4%B8%80%E6%9D%A1%E5%B0%B1%E7%AD%89%E4%BA%8E%E6%B2%A1%E5%81%9A%EF%BC%8C%E8%80%8C%E5%AE%83%E7%9A%84%E6%BC%8F%E6%B3%95%E5%8F%96%E5%86%B3%E4%BA%8E%E6%94%BB%E5%87%BB%E8%80%85%E6%83%B3%E5%88%B0%E4%BB%80%E4%B9%88%EF%BC%8C%E4%BD%A0%E6%B0%B8%E8%BF%9C%E6%85%A2%E4%B8%80%E6%AD%A5%E3%80%82">
+        <span class="k">A</span>
+        <span>因为危险入口不止 script 一个：事件属性、SVG、iframe、data: URI 都能执行，黑名单永远补不完</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%80%A7%E8%83%BD%E4%B8%8D%E6%98%AF%E9%97%AE%E9%A2%98%E6%89%80%E5%9C%A8%E3%80%82%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%9B%BF%E6%8D%A2%E7%9A%84%E5%BC%80%E9%94%80%E5%BE%88%E5%B0%8F%EF%BC%8C%E9%97%AE%E9%A2%98%E5%9C%A8%E4%BA%8E%E5%AE%83%E6%8C%A1%E4%B8%8D%E4%BD%8F%E6%B2%A1%E6%83%B3%E5%88%B0%E7%9A%84%E5%86%99%E6%B3%95%E3%80%82">
+        <span class="k">B</span>
+        <span>因为黑名单跑得慢，性能不够</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E5%92%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E6%97%A0%E5%85%B3%EF%BC%8C%E5%87%80%E5%8C%96%E6%98%AF%E5%9C%A8%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%88%96%E5%89%8D%E7%AB%AF%E6%8B%BF%E5%88%B0%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%97%B6%E5%81%9A%E7%9A%84%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E6%98%AF%E6%9C%80%E7%BB%88%E6%B8%B2%E6%9F%93%E3%80%82">
+        <span class="k">C</span>
+        <span>因为浏览器不支持删除标签</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%AC%A1%E8%A6%81%E7%BC%BA%E7%82%B9%EF%BC%8C%E7%9C%9F%E6%AD%A3%E7%9A%84%E9%97%AE%E9%A2%98%E6%98%AF%E6%BC%8F%E3%80%82%E7%99%BD%E5%90%8D%E5%8D%95%E5%90%8C%E6%A0%B7%E4%BC%9A%E4%B8%A2%E6%A0%BC%E5%BC%8F%EF%BC%8C%E4%BD%86%E5%AE%83%E4%B8%A2%E7%9A%84%E6%98%AF%E3%80%8C%E4%B8%8D%E8%AE%A4%E8%AF%86%E7%9A%84%E4%B8%9C%E8%A5%BF%E3%80%8D%EF%BC%8C%E6%96%B9%E5%90%91%E6%98%AF%E5%AE%89%E5%85%A8%E7%9A%84%E3%80%82">
+        <span class="k">D</span>
+        <span>因为黑名单会把正常内容也删掉</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="0%0A1" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%95%B0%E5%87%BA%200%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%95%B0%E5%87%BA%201%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%E4%B8%BA%E4%BB%80%E4%B9%88%E7%94%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%8C%B9%E9%85%8D%E5%86%99%E9%BB%91%E5%90%8D%E5%8D%95%E5%BF%85%E7%84%B6%E6%BC%8F%EF%BC%9AHTML%20%E6%A0%87%E7%AD%BE%E5%90%8D%E4%B8%8D%E5%88%86%E5%A4%A7%E5%B0%8F%E5%86%99%EF%BC%8C%E6%94%BB%E5%87%BB%E8%80%85%E9%9A%8F%E6%89%8B%E6%8D%A2%E4%B8%AA%E5%86%99%E6%B3%95%E5%B0%B1%E7%BB%95%E8%BF%87%E4%BA%86%E4%BD%A0%E7%9A%84%E6%A3%80%E6%9F%A5%EF%BC%8C%E8%80%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E7%85%A7%E6%97%A7%E6%89%A7%E8%A1%8C%E3%80%82%E7%94%A8%E8%A7%A3%E6%9E%90%E5%99%A8%E5%B0%B1%E6%B2%A1%E8%BF%99%E4%B8%AA%E9%97%AE%E9%A2%98%E2%80%94%E2%80%94%E5%AE%83%E6%8C%89%20HTML%20%E8%A7%84%E8%8C%83%E5%81%9A%E8%AF%8D%E6%B3%95%E5%88%86%E6%9E%90%EF%BC%8C%3CScRiPt%3E%20%E8%A7%A3%E6%9E%90%E5%87%BA%E6%9D%A5%E7%9A%84%E6%A0%87%E7%AD%BE%E5%90%8D%E5%B0%B1%E6%98%AF%20script%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 27</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">同一个标签写了两种大小写。两条 grep 分别数出几行？</div>
+  <pre class="ex-code"><code>printf '%s\n' '&lt;ScRiPt&gt;alert(1)&lt;/ScRiPt&gt;' &gt; u.txt
+grep -c '&lt;script&gt;' u.txt
+grep -c -i '&lt;script&gt;' u.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>grep 默认区分大小写；-i 才是忽略大小写。HTML 本来就无视标签大小写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22unquote%22%5D" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20javascript%3Aalert(1)%E3%80%82%E9%A1%BA%E5%BA%8F%E5%BF%85%E9%A1%BB%E6%98%AF%E3%80%8C%E5%85%88%E8%A7%A3%E7%A0%81%E3%80%81%E5%86%8D%E8%BD%AC%E5%B0%8F%E5%86%99%E3%80%81%E5%86%8D%E6%AF%94%E5%AF%B9%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%8D%EF%BC%9A%E7%9B%B4%E6%8E%A5%E6%8B%BF%20%256a%2561vascript%3A%20%E5%8E%BB%E6%AF%94%E5%AF%B9%EF%BC%8C%E5%AE%83%E4%B8%8D%E4%BB%A5%20javascript%3A%20%E5%BC%80%E5%A4%B4%EF%BC%8C%E6%A3%80%E6%9F%A5%E9%80%9A%E8%BF%87%EF%BC%8C%E5%8F%AF%E6%B5%8F%E8%A7%88%E5%99%A8%E6%8A%8A%20href%20%E5%BD%93%20URL%20%E5%A4%84%E7%90%86%E6%97%B6%E4%BC%9A%E8%A7%A3%E7%A0%81%EF%BC%8C%E6%9C%80%E5%90%8E%E6%89%A7%E8%A1%8C%E7%9A%84%E8%BF%98%E6%98%AF%E8%84%9A%E6%9C%AC%E3%80%82%E6%B3%A8%E6%84%8F%E5%8F%AA%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%8F%8D%E5%A4%8D%E8%A7%A3%E7%A0%81%E5%8F%88%E4%BC%9A%E9%80%A0%E5%87%BA%E6%96%B0%E7%9A%84%E7%BB%95%E8%BF%87%E8%B7%AF%E5%BE%84%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 28</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">协议检查之前要先把 %6a%61vascript: 解开。补上缺的函数名：</div>
+  <pre class="ex-code"><code>python3 -c 'import urllib.parse as u; print(u.____(&quot;%6a%61vascript:alert(1)&quot;))'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>quote 的反操作，去掉前面的 un 就是编码，加上 un 就是解码。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+<section class="sec" id="s5">
+  <div class="sec-head"><span class="sec-no">5</span><span class="sec-kind">知识点</span><h2>三个输出点，三套编码方案，一份可复跑的测试</h2></div>
+  
+  
+  <div class="demo"><div class="codecard">
+    <div class="codecard-bar"><i></i><i></i><i></i><span>b08-05-three-sinks.sh</span></div>
+    <pre class="code"><code>python3 - &lt;&lt;'PY'
+import html, json, urllib.parse
+q    = '&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;'
+url  = 'javascript:alert(1)'
+nick = 'a&quot;;alert(1);//'
+print('HTML文本 :', html.escape(q, quote=True))
+print('URL参数  :', urllib.parse.quote(q, safe=''))
+print('跳转校验 :', url.startswith(('https://', '/')))
+print('JS字符串 :', json.dumps(nick))
+PY</code></pre>
+    <div class="output"><span class="label">运行结果</span><code>HTML文本 : &amp;lt;/p&amp;gt;&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;
+URL参数  : %3C%2Fp%3E%3Cscript%3Ealert%281%29%3C%2Fscript%3E
+跳转校验 : False
+JS字符串 : &quot;a\&quot;;alert(1);//&quot;</code></div>
+  </div></div>
+  
+  <p class="prose">输出点（sink）指的是页面上每一处把数据写进去的位置：标题回显、属性值、跳转链接、脚本里的初始值、URL 里的参数。做防御的第一步不是写代码，是把输出点列出来——漏列一个，后面所有编码都白做。列表用四栏写：位置、上下文、编码函数、反例 payload。</p>
+    <p class="prose">现代模板引擎默认自动转义：Jinja2 的 {{ }}、React 的 JSX、Go 的 html/template 都替你转。真正的风险在「主动关掉转义」的那几个写法：Jinja2 的 |safe 过滤器、React 的 dangerouslySetInnerHTML、Vue 的 v-html。人话：安全是默认值，你得亲手去拧掉它才会出事，而拧它的人通常是为了「让格式生效」。</p>
+    <p class="prose">三个最典型的输出点，配三套方案。第一处是搜索关键词回显，属于 HTML 文本上下文，用 html.escape(q, quote=True)。第二处是登录后的 return_url 跳转，属于「URL + 属性」双上下文：先做协议白名单（只放 http、https、相对路径），再做 URL 编码与 HTML 属性编码。第三处是用户昵称要初始化进前端 JS，属于 JS 字符串上下文：json.dumps 之后再把 &lt; &gt; &amp; 换成 unicode 转义，避免 &lt;/script&gt; 提前结束脚本块。</p>
+    <p class="prose">编码要集中在一处实现。如果每个页面各写一遍转义函数，迟早有一个页面写漏或者写错顺序；反过来，把「所有输出都经过同一个转义入口」变成项目约定，漏的可能性就小得多。模板引擎的自动转义本质上就是这个约定，所以能不关就别关。</p>
+    <p class="prose">最后把 payload 变成回归测试用例。最低限度四条：&lt;script&gt;alert(1)&lt;/script&gt;、&quot;&gt;&lt;img src=x onerror=alert(1)&gt;、javascript:alert(1)、%6a%61vascript:alert(1)。断言写成「输出里不出现可执行形态」：没有未转义的 &lt;，没有裸的 javascript: 前缀。测试要能一条命令跑完并给出 PASS/FAIL 汇总，这样每次改完都能复跑。</p>
+    <p class="prose">边界说明放在最前面也说不嫌多：这些 payload 只写进你自己的文件、只打你自建靶场或明确授权的目标。对别人的站点做注入尝试，即使只是一个 alert(1)，性质也不是「学习」而是未经允许的访问。</p>
+  
+  
+  <div class="kpoints"><h3 class="kp-title">要点速记</h3><ul><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>先列输出点再谈编码，四栏写法：位置、上下文、编码函数、反例</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>风险在「关掉自动转义」：Jinja2 |safe、React dangerouslySetInnerHTML、Vue v-html</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>三个典型输出点：HTML 文本回显、return_url 跳转（URL + 协议）、JS 里的昵称</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>JS 字符串上下文除 json.dumps 还要把 &lt; &gt; &amp; 换成 unicode 转义，防 &lt;/script&gt; 断链</span></li><li><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#dbf8c5"/><path d="M5.6 10.4l3 3 5.8-6" stroke="#58a700" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>把 payload 变成可复跑的回归用例，断言「输出里没有可执行形态」</span></li></ul></div>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>动手练</h3><span class="cnt js-practice-cnt">0 / 6</span><span class="note">答对才算过，答错会说明为什么</span></div>
+    <article class="ex" data-type="predict" data-expected="%22x%5C%22y%22" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20%22x%5C%22y%22%EF%BC%9A%E5%A4%96%E5%B1%82%E4%B8%A4%E4%B8%AA%E5%BC%95%E5%8F%B7%E6%98%AF%20JSON%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%9A%84%E5%AE%9A%E7%95%8C%E7%AC%A6%EF%BC%8C%E4%B8%AD%E9%97%B4%E9%82%A3%E4%B8%AA%20%5C%22%20%E6%98%AF%E5%8E%9F%E6%9D%A5%E7%9A%84%E5%8F%8C%E5%BC%95%E5%8F%B7%E8%A2%AB%E8%BD%AC%E4%B9%89%E5%90%8E%E7%9A%84%E6%A0%B7%E5%AD%90%E3%80%82%E6%94%BE%E8%BF%9B%20JS%20%E4%BB%A3%E7%A0%81%E9%87%8C%EF%BC%8C%E5%AE%83%E5%B0%B1%E6%98%AF%E5%90%88%E6%B3%95%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%AD%97%E9%9D%A2%E9%87%8F%EF%BC%8C%E6%98%B5%E7%A7%B0%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%E4%B8%8D%E4%BC%9A%E9%97%AD%E5%90%88%E5%AD%97%E7%AC%A6%E4%B8%B2%E3%80%82%E4%BD%86%E5%BA%8F%E5%88%97%E5%8C%96%E5%8F%AA%E8%A7%A3%E5%86%B3%E4%BA%86%E5%AD%97%E7%AC%A6%E4%B8%B2%E8%BE%B9%E7%95%8C%EF%BC%8C%3C%2Fscript%3E%20%E8%BF%99%E6%9D%A1%E8%84%9A%E6%9C%AC%E5%9D%97%E8%BE%B9%E7%95%8C%E8%BF%98%E6%B2%A1%E7%AE%A1%EF%BC%8C%E6%89%80%E4%BB%A5%E7%9C%9F%E5%AE%9E%E6%96%B9%E6%A1%88%E8%BF%98%E8%A6%81%E6%8A%8A%20%3C%20%3E%20%26%20%E6%8D%A2%E6%88%90%20unicode%20%E8%BD%AC%E4%B9%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 29</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">昵称里有双引号，交给 json.dumps 之后打印什么？</div>
+  <pre class="ex-code"><code>python3 - &lt;&lt;'PY'
+import json
+print(json.dumps('x&quot;y'))
+PY</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>json.dumps 输出的是一个带引号的 JSON 字符串，里面的双引号会被转义成反斜杠加引号。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E9%80%89%E7%BC%96%E7%A0%81%E5%87%BD%E6%95%B0%E7%9A%84%E6%96%B9%E6%B3%95%E5%8F%AA%E6%9C%89%E4%B8%80%E6%9D%A1%EF%BC%9A%E5%85%88%E7%A1%AE%E5%AE%9A%E8%BF%99%E5%A4%84%E6%95%B0%E6%8D%AE%E6%9C%80%E7%BB%88%E8%A2%AB%E5%93%AA%E4%B8%AA%E8%A7%A3%E6%9E%90%E5%99%A8%E5%A4%84%E7%90%86%E3%80%82HTML%20%E8%A7%A3%E6%9E%90%E5%99%A8%E8%A6%81%E5%AE%9E%E4%BD%93%E7%BC%96%E7%A0%81%EF%BC%8CURL%20%E8%A7%A3%E6%9E%90%E5%99%A8%E8%A6%81%20percent-encoding%EF%BC%8CJS%20%E8%A7%A3%E6%9E%90%E5%99%A8%E8%A6%81%E5%AD%97%E7%AC%A6%E4%B8%B2%E8%BD%AC%E4%B9%89%E5%8A%A0%E8%84%9A%E6%9C%AC%E5%9D%97%E8%BD%AC%E4%B9%89%E3%80%82%E4%B8%8A%E4%B8%8B%E6%96%87%E5%AE%9A%E4%BA%86%EF%BC%8C%E5%87%BD%E6%95%B0%E5%B0%B1%E5%AE%9A%E4%BA%86%EF%BC%8C%E5%89%A9%E4%B8%8B%E7%9A%84%E5%8F%AA%E6%98%AF%E5%88%AB%E5%86%99%E9%94%99%E9%A1%BA%E5%BA%8F%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 30</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三个输出点：① 搜索结果标题回显 ② 登录后 return_url 跳转 ③ 昵称初始化进前端 JS。正确的方案组合是？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E4%B8%89%E5%A4%84%E6%AD%A3%E5%A5%BD%E5%AF%B9%E5%BA%94%20HTML%20%E6%96%87%E6%9C%AC%E3%80%81URL%20%E4%B8%8E%E5%B1%9E%E6%80%A7%E3%80%81JS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%89%E7%A7%8D%E4%B8%8A%E4%B8%8B%E6%96%87%EF%BC%8C%E5%90%84%E8%87%AA%E7%9A%84%E7%BC%96%E7%A0%81%E5%87%BD%E6%95%B0%E4%B8%8D%E5%90%8C%EF%BC%8C%E8%BF%99%E6%98%AF%E6%9C%AC%E8%AF%BE%E7%9A%84%E6%A0%B8%E5%BF%83%E7%BB%93%E8%AE%BA%E3%80%82">
+        <span class="k">A</span>
+        <span>① HTML 转义 ② URL 编码加协议白名单 ③ json.dumps 并把 &lt; &gt; &amp; 写成 unicode 转义</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%85%A8%E9%83%A8%E9%94%99%E4%BD%8D%E3%80%82%E6%A0%87%E9%A2%98%E5%9B%9E%E6%98%BE%E5%9C%A8%20HTML%20%E6%96%87%E6%9C%AC%E9%87%8C%EF%BC%8CURL%20%E7%BC%96%E7%A0%81%E4%BC%9A%E8%A2%AB%E6%98%BE%E7%A4%BA%E6%88%90%20%25E6%2590%259C%20%E8%BF%99%E6%A0%B7%E7%9A%84%E4%B9%B1%E7%A0%81%EF%BC%9Breturn_url%20%E6%98%AF%E9%93%BE%E6%8E%A5%EF%BC%8C%E5%85%89%E8%BD%AC%E4%B9%89%E6%8C%A1%E4%B8%8D%E4%BD%8F%20javascript%3A%EF%BC%9Bbase64%20%E4%B8%8D%E6%98%AF%E7%BC%96%E7%A0%81%E6%96%B9%E6%A1%88%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E4%B8%8D%E4%BC%9A%E8%A7%A3%E7%A0%81%EF%BC%8C%E6%98%B5%E7%A7%B0%E5%8F%98%E6%88%90%E4%B9%B1%E7%A0%81%E8%80%8C%E4%B8%94%E7%85%A7%E6%A0%B7%E8%83%BD%E8%A2%AB%E9%97%AD%E5%90%88%E3%80%82">
+        <span class="k">B</span>
+        <span>① URL 编码 ② HTML 转义 ③ base64 编码</span>
+      </button><button class="opt" data-ok="0" data-why="HTML%20%E8%BD%AC%E4%B9%89%E5%8F%AA%E5%9C%A8%20HTML%20%E6%96%87%E6%9C%AC%E4%B8%8A%E4%B8%8B%E6%96%87%E6%9C%89%E6%95%88%E3%80%82%E6%94%BE%E8%BF%9B%E9%93%BE%E6%8E%A5%E6%97%B6%E5%8D%8F%E8%AE%AE%E9%97%AE%E9%A2%98%E8%BF%98%E5%9C%A8%EF%BC%8C%E6%94%BE%E8%BF%9B%20JS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%97%B6%E5%BC%95%E5%8F%B7%E4%B8%8E%20%3C%2Fscript%3E%20%E9%97%AE%E9%A2%98%E8%BF%98%E5%9C%A8%EF%BC%8C%E4%B8%80%E5%A5%97%E5%87%BD%E6%95%B0%E9%80%9A%E7%94%A8%E6%98%AF%E9%94%99%E8%A7%89%E3%80%82">
+        <span class="k">C</span>
+        <span>三处都做 HTML 转义，一套函数通用</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%88%A0%E5%AD%97%E7%AC%A6%E4%BC%9A%E6%94%B9%E5%9D%8F%E6%AD%A3%E5%B8%B8%E5%86%85%E5%AE%B9%E4%B8%94%E6%8D%A2%E4%B8%AA%E4%B8%8A%E4%B8%8B%E6%96%87%E7%85%A7%E6%A0%B7%E7%AA%81%E7%A0%B4%EF%BC%9B%E5%8F%AA%E6%A0%A1%E9%AA%8C%E9%95%BF%E5%BA%A6%E5%92%8C%E6%B3%A8%E5%85%A5%E6%97%A0%E5%85%B3%EF%BC%9B%E5%89%8D%E7%AB%AF%20replace%20%E5%9C%A8%20payload%20%E5%B7%B2%E7%BB%8F%E8%BF%9B%E5%85%A5%E6%96%87%E6%A1%A3%E4%B9%8B%E5%90%8E%E6%89%8D%E8%B7%91%EF%BC%8C%E6%9D%A5%E4%B8%8D%E5%8F%8A%E3%80%82">
+        <span class="k">D</span>
+        <span>① 删掉尖括号 ② 只校验长度 ③ 直接拼接后在前端用 replace 处理</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22safe%22%5D" data-explain="%E5%A1%AB%20safe%E3%80%82%7B%7B%20q%20%7D%7D%20%E4%BC%9A%E6%8C%89%E8%87%AA%E5%8A%A8%E8%BD%AC%E4%B9%89%E8%BE%93%E5%87%BA%EF%BC%8Cq%20%E9%87%8C%E7%9A%84%20%3C%20%E5%8F%98%E6%88%90%20%26lt%3B%EF%BC%9B%7B%7B%20q%20%7C%20safe%20%7D%7D%20%E7%9B%B4%E6%8E%A5%E6%8A%8A%E5%8E%9F%E4%B8%B2%E5%86%99%E8%BF%9B%20HTML%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E8%BF%99%E4%B8%80%E5%A4%84%E8%BE%93%E5%87%BA%E7%82%B9%E7%9A%84%E6%89%8B%E5%8A%A8%E8%BD%AC%E4%B9%89%E8%B4%A3%E4%BB%BB%E5%85%A8%E4%BA%A4%E7%BB%99%E8%B0%83%E7%94%A8%E6%96%B9%E2%80%94%E2%80%94%E8%80%8C%E8%BF%99%E6%AD%A3%E6%98%AF%E5%A4%A7%E9%83%A8%E5%88%86%E6%A8%A1%E6%9D%BF%E7%B1%BB%20XSS%20%E7%9A%84%E6%9D%A5%E6%BA%90%E3%80%82%E5%90%8C%E7%B1%BB%E5%86%99%E6%B3%95%E8%BF%98%E6%9C%89%20React%20%E7%9A%84%20dangerouslySetInnerHTML%20%E4%B8%8E%20Vue%20%E7%9A%84%20v-html%EF%BC%8C%E5%90%8D%E5%AD%97%E9%87%8C%E5%B8%A6%20danger%20%E7%9A%84%E9%82%A3%E4%B8%AA%E7%9C%9F%E7%9A%84%E8%AF%A5%E8%B0%A8%E6%85%8E%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 31</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">Jinja2 模板里这两行只有一行会关掉自动转义。补上那个过滤器名：</div>
+  <pre class="ex-code"><code>printf '%s\n' '{{ q }}' '{{ q | ____ }}'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>这个单词的意思是「安全的」，它告诉模板引擎「这段内容别再转义了」。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%E5%8E%9F%E6%9D%A5%E9%82%A3%E8%A1%8C%E8%BE%93%E5%87%BA%20%3Ca%20href%3D%22javascript%3Aalert(1)%22%3E%E7%BB%A7%E7%BB%AD%3C%2Fa%3E%EF%BC%8C%E7%94%A8%E6%88%B7%E7%82%B9%E4%B8%80%E4%B8%8B%E5%B0%B1%E6%89%A7%E8%A1%8C%E3%80%82%E4%BF%AE%E6%B3%95%E5%88%86%E4%B8%A4%E6%AD%A5%E4%B8%94%E9%A1%BA%E5%BA%8F%E4%B8%8D%E8%83%BD%E5%8F%8D%EF%BC%9A%E5%85%88%E5%81%9A%E5%8D%8F%E8%AE%AE%E7%99%BD%E5%90%8D%E5%8D%95%EF%BC%8C%E5%80%BC%E4%B8%8D%E4%BB%A5%20http%3A%2F%2F%E3%80%81https%3A%2F%2F%20%E6%88%96%20%2F%20%E5%BC%80%E5%A4%B4%E5%B0%B1%E5%B9%B2%E8%84%86%E6%8D%A2%E6%88%90%E9%A6%96%E9%A1%B5%EF%BC%9B%E6%A0%A1%E9%AA%8C%E9%80%9A%E8%BF%87%E4%B9%8B%E5%90%8E%E6%89%8D%E5%81%9A%20HTML%20%E5%B1%9E%E6%80%A7%E7%BC%96%E7%A0%81%EF%BC%8C%E9%98%B2%E6%AD%A2%E5%80%BC%E9%87%8C%E7%9A%84%E5%BC%95%E5%8F%B7%E6%8F%90%E5%89%8D%E9%97%AD%E5%90%88%E5%B1%9E%E6%80%A7%E3%80%82%E5%85%88%E7%BC%96%E7%A0%81%E5%86%8D%E6%A0%A1%E9%AA%8C%E6%98%AF%E9%94%99%E7%9A%84%E2%80%94%E2%80%94%E7%BC%96%E7%A0%81%E4%BC%9A%E6%8A%8A%20javascript%3A%20%E5%8F%98%E6%88%90%E4%B8%80%E5%A0%86%20%256a%20%E4%B9%8B%E7%B1%BB%EF%BC%8C%E4%BD%A0%E7%9A%84%20startswith%20%E5%8F%8D%E8%80%8C%E7%9C%8B%E4%B8%8D%E5%87%BA%E9%97%AE%E9%A2%98%E3%80%82%E7%9C%9F%E5%AE%9E%E5%AE%9E%E7%8E%B0%E9%87%8C%E6%A0%A1%E9%AA%8C%E5%89%8D%E8%BF%98%E8%A6%81%E5%85%88%20urllib.parse.unquote%20%E8%A7%A3%E7%A0%81%E4%B8%80%E6%AC%A1%EF%BC%8C%E5%A0%B5%E4%BD%8F%20%256a%2561vascript%3A%20%E8%BF%99%E7%A7%8D%E5%86%99%E6%B3%95%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 32</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">登录后的 return_url 被原样写进按钮，用户可以被带去执行伪协议。改成协议白名单加编码。</div>
+  <pre class="ex-code"><code>next='javascript:alert(1)'
+printf '&lt;a href=&quot;%s&quot;&gt;继续&lt;/a&gt;\n' &quot;$next&quot;</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>next='javascript:alert(1)'
+if printf '%s' &quot;$next&quot; | grep -Eq '^https?://|^/'; then
+  enc=$(python3 -c 'import html,sys; print(html.escape(sys.argv[1], quote=True))' &quot;$next&quot;)
+  printf '&lt;a href=&quot;%s&quot;&gt;继续&lt;/a&gt;\n' &quot;$enc&quot;
+else
+  printf '&lt;a href=&quot;/&quot;&gt;继续&lt;/a&gt;\n'
+fi</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="PASS" data-explain="%E8%BE%93%E5%87%BA%E9%87%8C%E5%8F%AA%E6%9C%89%20%26lt%3Bscript%26gt%3B%EF%BC%8C%E6%B2%A1%E6%9C%89%E8%A3%B8%E7%9A%84%20%3Cscript%EF%BC%8C%E6%89%80%E4%BB%A5%E5%8C%B9%E9%85%8D%E4%B8%8D%E4%B8%8A%E6%A8%A1%E5%BC%8F%EF%BC%8C%E8%B5%B0%20*%20%E5%88%86%E6%94%AF%E6%89%93%E5%8D%B0%20PASS%E3%80%82%E8%BF%99%E6%98%AF%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E9%87%8C%E6%9C%80%E6%9C%B4%E7%B4%A0%E4%B9%9F%E6%9C%80%E6%9C%89%E6%95%88%E7%9A%84%E4%B8%80%E6%9D%A1%E6%96%AD%E8%A8%80%EF%BC%9A%E4%B8%8D%E7%9C%8B%E5%AE%83%E3%80%8C%E6%9C%89%E6%B2%A1%E6%9C%89%E8%A2%AB%E5%88%A0%E6%8E%89%E3%80%8D%EF%BC%8C%E5%8F%AA%E7%9C%8B%E5%AE%83%E3%80%8C%E8%BF%98%E4%BC%9A%E4%B8%8D%E4%BC%9A%E8%A2%AB%E6%89%A7%E8%A1%8C%E3%80%8D%E2%80%94%E2%80%94%E8%BD%AC%E4%B9%89%E5%90%8E%E7%9A%84%E6%96%87%E6%9C%AC%E9%87%8C%E5%87%BA%E7%8E%B0%20script%20%E8%BF%99%E4%B8%AA%E8%AF%8D%E5%AE%8C%E5%85%A8%E6%97%A0%E5%AE%B3%EF%BC%8C%E8%A2%AB%E5%88%A0%E6%8E%89%E5%8F%8D%E8%80%8C%E8%AF%B4%E6%98%8E%E5%A4%84%E7%90%86%E6%96%B9%E5%BC%8F%E9%94%99%E4%BA%86%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 33</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段断言检查输出里有没有危险的 script 起始。它打印什么？</div>
+  <pre class="ex-code"><code>out='&amp;lt;script&amp;gt;alert(1)&amp;lt;/script&amp;gt;'
+case &quot;$out&quot; in
+  *'&lt;script'*) printf 'FAIL\n' ;;
+  *) printf 'PASS\n' ;;
+esac</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>case 的模式 *'&lt;script'* 要求子串里真的出现小于号加 script；这里的输出已经把 &lt; 转义成 &amp;lt; 了。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%A5%BD%E7%9A%84%E5%9B%9E%E5%BD%92%E7%94%A8%E4%BE%8B%E9%9B%86%E6%98%AF%E3%80%8C%E6%8C%89%E4%B8%8A%E4%B8%8B%E6%96%87%E5%88%92%E5%88%86%E3%80%8D%E7%9A%84%EF%BC%8C%E4%B8%8D%E6%98%AF%E6%8C%89%E9%95%BF%E5%BA%A6%E6%88%96%E9%9A%8F%E6%9C%BA%E6%80%A7%E3%80%82%E5%9B%9B%E6%9D%A1%20payload%20%E5%90%84%E6%89%93%E4%B8%80%E5%A4%84%EF%BC%9A%E5%B0%96%E6%8B%AC%E5%8F%B7%E6%89%93%20HTML%20%E6%96%87%E6%9C%AC%EF%BC%8C%E5%BC%95%E5%8F%B7%E6%89%93%E5%B1%9E%E6%80%A7%EF%BC%8Cjavascript%3A%20%E6%89%93%E9%93%BE%E6%8E%A5%E5%8D%8F%E8%AE%AE%EF%BC%8C%256a%20%E6%89%93%E3%80%8C%E6%A0%A1%E9%AA%8C%E5%89%8D%E5%BF%98%E4%BA%86%E8%A7%A3%E7%A0%81%E3%80%8D%E3%80%82%E5%8A%A0%E4%B8%80%E6%9D%A1%20%3C%2Fscript%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E%20%E5%B0%B1%E8%83%BD%E6%8A%8A%20JS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8A%E4%B8%8B%E6%96%87%E7%9A%84%E8%84%9A%E6%9C%AC%E5%9D%97%E8%BE%B9%E7%95%8C%E4%B9%9F%E6%B5%8B%E5%88%B0%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 34</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要给三个输出点写回归测试，下面哪组 payload 最能暴露上下文错误？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%9B%9B%E6%9D%A1%E5%88%86%E5%88%AB%E6%89%93%20HTML%20%E6%96%87%E6%9C%AC%E3%80%81%E5%B1%9E%E6%80%A7%E7%AA%81%E7%A0%B4%E3%80%81%E4%BC%AA%E5%8D%8F%E8%AE%AE%E3%80%81%E7%BC%96%E7%A0%81%E5%8F%98%E4%BD%93%E5%9B%9B%E4%B8%AA%E7%82%B9%EF%BC%8C%E8%83%BD%E8%A6%86%E7%9B%96%E4%B8%89%E7%A7%8D%E4%B8%8A%E4%B8%8B%E6%96%87%E6%9C%80%E5%B8%B8%E8%A7%81%E7%9A%84%E5%A4%B1%E6%89%8B%E6%96%B9%E5%BC%8F%E3%80%82">
+        <span class="k">A</span>
+        <span class="mono">&lt;script&gt;alert(1)&lt;/script&gt;、&quot;&gt;&lt;img src=x onerror=alert(1)&gt;、javascript:alert(1)、%6a%61vascript:alert(1)</span>
+      </button><button class="opt" data-ok="0" data-why="alert(1)%20%E6%9C%AC%E8%BA%AB%E4%B8%8D%E5%90%AB%E4%BB%BB%E4%BD%95%E7%89%B9%E6%AE%8A%E5%AD%97%E7%AC%A6%EF%BC%8C%E5%AE%83%E6%B5%8B%E4%B8%8D%E5%87%BA%E4%B8%8A%E4%B8%8B%E6%96%87%E6%98%AF%E5%90%A6%E5%A4%84%E7%90%86%E6%AD%A3%E7%A1%AE%E2%80%94%E2%80%94%E7%9C%9F%E6%AD%A3%E5%8D%B1%E9%99%A9%E7%9A%84%E6%98%AF%E5%B0%96%E6%8B%AC%E5%8F%B7%E3%80%81%E5%BC%95%E5%8F%B7%E3%80%81%E5%8D%8F%E8%AE%AE%E5%89%8D%E7%BC%80%E8%BF%99%E4%BA%9B%E5%88%86%E9%9A%94%E7%AC%A6%E3%80%82">
+        <span class="k">B</span>
+        <span class="mono">alert(1) 一条就够，其余都是它的变体</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AE%83%E5%8F%AA%E8%83%BD%E6%89%93%20HTML%20%E6%96%87%E6%9C%AC%E4%B8%8A%E4%B8%8B%E6%96%87%E3%80%82%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E3%80%81URL%20%E4%B8%8A%E4%B8%8B%E6%96%87%E3%80%81JS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8A%E4%B8%8B%E6%96%87%E9%83%BD%E6%8B%A6%E4%B8%8D%E4%BD%8F%E6%88%96%E9%9C%80%E8%A6%81%E4%B8%8D%E5%90%8C%E5%A4%84%E7%90%86%EF%BC%8C%E5%8F%AA%E6%B5%8B%E4%B8%80%E6%9D%A1%E4%BC%9A%E7%BB%99%E5%87%BA%E8%99%9A%E5%81%87%E7%9A%84%E5%AE%89%E5%85%A8%E6%84%9F%E3%80%82">
+        <span class="k">C</span>
+        <span class="mono">只用 &lt;script&gt;alert(1)&lt;/script&gt;，因为它是标准写法</span>
+      </button><button class="opt" data-ok="0" data-why="%E9%9A%8F%E6%9C%BA%E4%B8%B2%E4%B8%8D%E9%92%88%E5%AF%B9%E4%BB%BB%E4%BD%95%E8%A7%A3%E6%9E%90%E8%A7%84%E5%88%99%EF%BC%8C%E8%B7%91%E5%87%BA%E6%9D%A5%E5%BF%85%E7%84%B6%E9%80%9A%E8%BF%87%EF%BC%8C%E4%BD%86%E4%BB%80%E4%B9%88%E4%B9%9F%E6%B2%A1%E9%AA%8C%E8%AF%81%E3%80%82%E6%B5%8B%E8%AF%95%E7%94%A8%E4%BE%8B%E8%A6%81%E9%92%88%E5%AF%B9%E4%B8%8A%E4%B8%8B%E6%96%87%E7%9A%84%E5%88%86%E9%9A%94%E5%AD%97%E7%AC%A6%E8%AE%BE%E8%AE%A1%E3%80%82">
+        <span class="k">D</span>
+        <span>用一段随机字符串，越乱越好</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <section class="sec" id="review">
+  <div class="sec-head"><span class="sec-no">✦</span><span class="sec-kind">综合练习</span><h2>本课 11 道综合题</h2></div>
+  <p class="prose">混着本课全部知识点。做完再进项目。</p>
+  <div class="practice" data-practice>
+    <div class="practice-head"><h3>综合练习</h3><span class="cnt js-practice-cnt">0 / 11</span><span class="note">答对才算过</span></div>
+    <article class="ex" data-type="predict" data-expected="2%0A1" data-explain="%E4%B8%89%E6%9D%A1%E9%87%8C%E4%B8%A4%E6%9D%A1%20PASS%20%E4%B8%80%E6%9D%A1%20FAIL%EF%BC%8C%E6%89%80%E4%BB%A5%E5%85%88%E6%89%93%E5%8D%B0%202%20%E5%86%8D%E6%89%93%E5%8D%B0%201%E3%80%82%E5%9B%9E%E5%BD%92%E6%B5%8B%E8%AF%95%E7%9A%84%E6%B1%87%E6%80%BB%E8%A1%8C%E5%B0%B1%E8%AF%A5%E6%98%AF%E8%BF%99%E7%A7%8D%E5%BD%A2%E6%80%81%EF%BC%9A%E4%B8%80%E4%B8%AA%E8%83%BD%E4%B8%80%E7%9C%BC%E7%9C%8B%E5%87%BA%E3%80%8C%E8%BF%98%E6%9C%89%E5%87%A0%E6%9D%A1%E6%B2%A1%E8%BF%87%E3%80%8D%E7%9A%84%E6%95%B0%E5%AD%97%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E4%B8%80%E5%B1%8F%E6%96%87%E5%AD%97%E3%80%82%E6%B3%A8%E6%84%8F%20grep%20-c%20%E6%B2%A1%E5%8C%B9%E9%85%8D%E6%97%B6%E4%BC%9A%E6%89%93%E5%8D%B0%200%20%E5%B9%B6%E8%BF%94%E5%9B%9E%E9%80%80%E5%87%BA%E7%A0%81%201%EF%BC%8C%E8%84%9A%E6%9C%AC%E9%87%8C%E8%A6%81%E7%94%A8%20%60%7C%7C%20true%60%20%E6%88%96%E8%80%85%E7%9B%B4%E6%8E%A5%E7%9C%8B%E8%BE%93%E5%87%BA%E6%95%B0%E5%AD%97%EF%BC%8C%E5%88%AB%E8%AE%A9%20set%20-e%20%E6%8A%8A%E8%84%9A%E6%9C%AC%E6%8E%90%E6%96%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 35</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">三条断言结果写在一个文件里。这段命令打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' 'PASS 输出点1' 'FAIL 输出点2' 'PASS 输出点3' &gt; r.txt
+grep -c '^PASS' r.txt
+grep -c '^FAIL' r.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>^ 表示行首，所以只数以 PASS 或 FAIL 开头的行。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="%26lt%3Bimg%20src%3Dx%20onerror%3Dalert(1)%26gt%3B" data-explain="%E8%BE%93%E5%87%BA%E9%87%8C%E5%8F%AA%E5%89%A9%E4%B8%A4%E7%AB%AF%E8%A2%AB%E8%BD%AC%E4%B9%89%E6%88%90%E5%AE%9E%E4%BD%93%E7%9A%84%E5%B0%96%E6%8B%AC%E5%8F%B7%EF%BC%8C%E4%B8%AD%E9%97%B4%E7%9A%84%20src%3Dx%20onerror%3Dalert(1)%20%E5%8E%9F%E6%A0%B7%E4%BF%9D%E7%95%99%E2%80%94%E2%80%94%E8%BF%99%E6%B2%A1%E9%97%AE%E9%A2%98%EF%BC%8C%E5%9B%A0%E4%B8%BA%E6%B2%A1%E6%9C%89%E5%8F%AF%E7%94%A8%E7%9A%84%E6%A0%87%E7%AD%BE%E7%BB%93%E6%9E%84%EF%BC%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E5%8F%AA%E4%BC%9A%E6%8A%8A%E6%95%B4%E4%B8%B2%E5%BD%93%E6%96%87%E5%AD%97%E6%98%BE%E7%A4%BA%E3%80%82%E5%88%A4%E6%96%AD%E7%BC%96%E7%A0%81%E5%AF%B9%E4%B8%8D%E5%AF%B9%EF%BC%8C%E7%9C%8B%E7%9A%84%E4%B8%8D%E6%98%AF%E3%80%8C%E5%8D%B1%E9%99%A9%E8%AF%8D%E6%9C%89%E6%B2%A1%E6%9C%89%E6%B6%88%E5%A4%B1%E3%80%8D%EF%BC%8C%E8%80%8C%E6%98%AF%E3%80%8C%E5%AE%83%E8%BF%98%E6%9C%89%E6%B2%A1%E6%9C%89%E7%BB%93%E6%9E%84%E3%80%8D%E3%80%82%E8%BF%99%E6%AD%A3%E6%98%AF%E7%99%BD%E5%90%8D%E5%8D%95%E6%80%9D%E7%BB%B4%E4%B8%8E%E9%BB%91%E5%90%8D%E5%8D%95%E6%80%9D%E7%BB%B4%E7%9A%84%E5%B7%AE%E5%88%AB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 36</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这条命令打印什么？</div>
+  <pre class="ex-code"><code>python3 -c 'import html; print(html.escape(&quot;&lt;img src=x onerror=alert(1)&gt;&quot;))'</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>html.escape 只转五个字符：&amp; &lt; &gt; &quot; '，空格、等号、字母都不动。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%88%A4%E5%9E%8B%E9%A1%BA%E5%BA%8F%E6%98%AF%E5%9B%BA%E5%AE%9A%E7%9A%84%EF%BC%9A%E5%85%88%E7%9C%8B%E5%93%8D%E5%BA%94%E4%BD%93%E9%87%8C%E6%9C%89%E6%B2%A1%E6%9C%89%20payload%E3%80%82%E6%9C%89%EF%BC%8C%E5%B0%B1%E6%98%AF%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%9B%9E%E6%98%BE%E5%9E%8B%EF%BC%88%E5%86%8D%E5%88%86%E5%8F%8D%E5%B0%84%E4%B8%8E%E5%AD%98%E5%82%A8%EF%BC%8C%E9%9D%A0%E5%88%B7%E6%96%B0%E5%92%8C%E6%8D%A2%E6%B5%8F%E8%A7%88%E5%99%A8%E5%88%A4%E6%96%AD%E6%9C%89%E6%B2%A1%E6%9C%89%E8%90%BD%E5%BA%93%EF%BC%89%EF%BC%9B%E6%B2%A1%E6%9C%89%E4%BD%86%E9%A1%B5%E9%9D%A2%E6%89%A7%E8%A1%8C%EF%BC%8C%E5%B0%B1%E6%98%AF%20DOM%20%E5%9E%8B%EF%BC%8C%E5%8E%BB%E6%9F%A5%20innerHTML%E3%80%81document.write%E3%80%81eval%20%E5%92%8C%E5%89%8D%E7%AB%AF%E8%B7%AF%E7%94%B1%E3%80%82%E6%9F%A5%E9%94%99%E4%BA%86%E5%9C%B0%E6%96%B9%EF%BC%8C%E6%94%B9%E4%B8%80%E5%91%A8%E4%B9%9F%E6%94%B9%E4%B8%8D%E6%8E%89%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 37</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">一个页面刷新后照样弹窗，但 curl 拿到的响应体里完全找不到 payload。最可能是哪一类？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E5%93%8D%E5%BA%94%E4%BD%93%E5%B9%B2%E5%87%80%E8%80%8C%E9%A1%B5%E9%9D%A2%E7%85%A7%E6%A0%B7%E6%89%A7%E8%A1%8C%EF%BC%8C%E8%AF%B4%E6%98%8E%E6%95%B0%E6%8D%AE%E6%B2%A1%E6%9C%89%E7%BB%8F%E8%BF%87%E6%9C%8D%E5%8A%A1%E7%AB%AF%E5%9B%9E%E6%98%BE%EF%BC%8C%E6%98%AF%E5%89%8D%E7%AB%AF%20JS%20%E6%8A%8A%20location.hash%E3%80%81location.search%20%E6%88%96%E6%9C%AC%E5%9C%B0%E5%AD%98%E5%82%A8%E7%9A%84%E5%86%85%E5%AE%B9%E5%BD%93%20HTML%20%E7%94%A8%E4%BA%86%E3%80%82">
+        <span class="k">A</span>
+        <span>DOM 型：payload 停在地址栏或前端存储里，由页面脚本自己写进 DOM</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%89%E8%BF%99%E4%B8%AA%E5%8F%AF%E8%83%BD%EF%BC%8C%E4%BD%86%E8%A6%81%E5%85%88%E6%8E%92%E9%99%A4%E3%80%82%E5%88%A4%E5%9E%8B%E8%A6%81%E6%B1%82%E7%94%A8%E5%B8%A6%20--data-urlencode%20%E7%9A%84%20curl%20%E5%A4%8D%E6%B5%8B%E4%B8%80%E6%AC%A1%EF%BC%9B%E5%A6%82%E6%9E%9C%E6%AD%A3%E7%A1%AE%E7%BC%96%E7%A0%81%E5%90%8E%E5%93%8D%E5%BA%94%E4%BD%93%E4%BB%8D%E7%84%B6%E5%B9%B2%E5%87%80%EF%BC%8C%E5%8F%8D%E5%B0%84%E5%9E%8B%E5%B0%B1%E4%B8%8D%E6%88%90%E7%AB%8B%E3%80%82">
+        <span class="k">B</span>
+        <span>反射型：服务端一定把 payload 写回来了，只是 curl 参数没带对</span>
+      </button><button class="opt" data-ok="0" data-why="%E5%AD%98%E5%82%A8%E5%9E%8B%E7%9A%84%20payload%20%E6%9C%80%E7%BB%88%E8%BF%98%E6%98%AF%E8%A6%81%E8%A2%AB%E5%8F%96%E5%87%BA%E6%9D%A5%E5%86%99%E8%BF%9B%E5%93%8D%E5%BA%94%EF%BC%8C%E5%93%8D%E5%BA%94%E4%BD%93%E9%87%8C%E5%BA%94%E8%AF%A5%E8%83%BD%E7%9C%8B%E5%88%B0%EF%BC%88%E5%8F%AA%E6%98%AF%E5%8F%AF%E8%83%BD%E8%A2%AB%E8%BD%AC%E4%B9%89%EF%BC%89%E3%80%82%E5%AE%8C%E5%85%A8%E7%9C%8B%E4%B8%8D%E5%88%B0%E5%B0%B1%E8%AF%B4%E6%98%8E%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%E6%B2%A1%E8%B5%B0%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%B8%B2%E6%9F%93%E3%80%82">
+        <span class="k">C</span>
+        <span>存储型：payload 存在数据库里，所以响应体里看不到</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E4%B8%AA%E7%BB%93%E8%AE%BA%E8%A6%81%E5%9C%A8%E6%B5%8F%E8%A7%88%E5%99%A8%E9%9A%90%E7%A7%81%E6%A8%A1%E5%BC%8F%E3%80%81%E7%A6%81%E7%94%A8%E6%89%A9%E5%B1%95%E5%90%8E%E5%A4%8D%E7%8E%B0%E4%B8%80%E6%AC%A1%E6%89%8D%E6%88%90%E7%AB%8B%E3%80%82%E7%9B%B4%E6%8E%A5%E8%B7%B3%E5%88%B0%E3%80%8C%E6%B2%A1%E6%9C%89%E6%BC%8F%E6%B4%9E%E3%80%8D%EF%BC%8C%E7%AD%89%E4%BA%8E%E6%8A%8A%E6%9C%80%E9%9C%80%E8%A6%81%E6%9F%A5%E7%9A%84%20DOM%20%E5%9E%8B%E6%94%BE%E8%BF%87%E4%BA%86%E3%80%82">
+        <span class="k">D</span>
+        <span>说明这个站根本没有 XSS，弹窗是浏览器插件</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E6%8A%8A%E3%80%8C%E4%B8%8A%E4%B8%8B%E6%96%87%20%E2%86%92%20%E5%87%BD%E6%95%B0%E3%80%8D%E8%BF%99%E5%BC%A0%E5%AF%B9%E5%BA%94%E8%A1%A8%E8%83%8C%E4%B8%8B%E6%9D%A5%E6%AF%94%E8%AE%B0%E4%BB%BB%E4%BD%95%E5%B7%A5%E5%85%B7%E5%90%8D%E9%83%BD%E6%9C%89%E7%94%A8%EF%BC%9AHTML%20%E6%96%87%E6%9C%AC%E7%94%A8%E5%AE%9E%E4%BD%93%E7%BC%96%E7%A0%81%EF%BC%8C%E5%B1%9E%E6%80%A7%E7%94%A8%E5%BC%95%E5%8F%B7%E5%8A%A0%E5%AE%9E%E4%BD%93%E7%BC%96%E7%A0%81%EF%BC%8CURL%20%E7%94%A8%20percent-encoding%EF%BC%8CJS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E7%94%A8%E5%BA%8F%E5%88%97%E5%8C%96%E5%8A%A0%20unicode%20%E8%BD%AC%E4%B9%89%EF%BC%8CCSS%20%E5%80%BC%E5%8F%AA%E5%85%81%E8%AE%B8%E7%99%BD%E5%90%8D%E5%8D%95%E3%80%82%E5%B7%A5%E5%85%B7%E4%BC%9A%E6%8D%A2%EF%BC%8C%E5%AF%B9%E5%BA%94%E5%85%B3%E7%B3%BB%E4%B8%8D%E4%BC%9A%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 38</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">下面哪个组合把三个输出点的上下文都配对了？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E4%B8%89%E5%A4%84%E5%AF%B9%E5%BA%94%E4%B8%89%E7%A7%8D%E8%A7%A3%E6%9E%90%E5%99%A8%EF%BC%8C%E5%87%BD%E6%95%B0%E4%B8%8E%E9%A1%BA%E5%BA%8F%E9%83%BD%E5%AF%B9%EF%BC%9A%E9%93%BE%E6%8E%A5%E8%A6%81%E5%85%88%E6%A0%A1%E9%AA%8C%E5%8D%8F%E8%AE%AE%E5%86%8D%E7%BC%96%E7%A0%81%EF%BC%8CJS%20%E8%A6%81%E5%90%8C%E6%97%B6%E7%AE%A1%E5%AD%97%E7%AC%A6%E4%B8%B2%E8%BE%B9%E7%95%8C%E5%92%8C%E8%84%9A%E6%9C%AC%E5%9D%97%E8%BE%B9%E7%95%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>标题回显用 html.escape；链接属性用协议白名单加 HTML 转义；JS 初始值用 json.dumps 加 unicode 转义</span>
+      </button><button class="opt" data-ok="0" data-why="quote%20%E5%8F%AA%E9%80%82%E7%94%A8%E4%BA%8E%20URL%20%E7%BB%84%E4%BB%B6%E3%80%82%E6%94%BE%E8%BF%9B%20HTML%20%E6%96%87%E6%9C%AC%E4%BC%9A%E6%98%BE%E7%A4%BA%E6%88%90%20%25E6%25A0%2587%20%E8%BF%99%E7%A7%8D%E4%B9%B1%E7%A0%81%EF%BC%8C%E6%94%BE%E8%BF%9B%20JS%20%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B9%9F%E4%B8%8D%E4%BC%9A%E8%A2%AB%E8%A7%A3%E7%A0%81%E3%80%82">
+        <span class="k">B</span>
+        <span>三处都用 urllib.parse.quote，因为它是标准的编码函数</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%B8%89%E5%A4%84%E9%83%BD%E6%98%AF%E9%BB%91%E5%90%8D%E5%8D%95%E6%88%96%E9%9D%9E%E7%BC%96%E7%A0%81%E6%96%B9%E6%A1%88%EF%BC%9A%E5%88%A0%E5%AD%97%E7%AC%A6%E6%94%B9%E5%9D%8F%E5%86%85%E5%AE%B9%E4%B8%94%E6%8D%A2%E4%B8%AA%E4%B8%8A%E4%B8%8B%E6%96%87%E5%B0%B1%E7%AA%81%E7%A0%B4%EF%BC%8Creplace%20%E5%8C%BA%E5%88%86%E4%B8%8D%E4%BA%86%E5%A4%A7%E5%B0%8F%E5%86%99%E4%B8%8E%E7%BC%96%E7%A0%81%E5%8F%98%E4%BD%93%EF%BC%8Cbase64%20%E4%B8%8D%E6%98%AF%E7%BB%99%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9C%8B%E7%9A%84%E7%BC%96%E7%A0%81%E3%80%82">
+        <span class="k">C</span>
+        <span>标题用去掉尖括号，链接用 replace 去掉 javascript，JS 初始值用 base64</span>
+      </button><button class="opt" data-ok="0" data-why="DOMPurify%20%E6%98%AF%E5%AF%8C%E6%96%87%E6%9C%AC%E5%87%80%E5%8C%96%E7%9A%84%E5%A5%BD%E5%B7%A5%E5%85%B7%EF%BC%8C%E4%BD%86%E5%AE%83%E6%98%AF%E7%BB%99%E3%80%8C%E8%A6%81%E4%BF%9D%E7%95%99%20HTML%E3%80%8D%E7%9A%84%E5%9C%BA%E6%99%AF%E7%94%A8%E7%9A%84%EF%BC%9B%E7%BA%AF%E6%96%87%E6%9C%AC%E5%9B%9E%E6%98%BE%E3%80%81URL%20%E5%8F%82%E6%95%B0%E3%80%81JS%20%E5%88%9D%E5%A7%8B%E5%80%BC%E9%83%BD%E8%AF%A5%E5%9C%A8%E7%94%9F%E6%88%90%E5%86%85%E5%AE%B9%E6%97%B6%E5%B0%B1%E7%94%A8%E5%AF%B9%E5%BA%94%E7%BC%96%E7%A0%81%E5%A4%84%E7%90%86%EF%BC%8C%E4%B8%8D%E8%83%BD%E5%AF%84%E6%9C%9B%E5%89%8D%E7%AB%AF%E5%86%8D%E6%B4%97%E4%B8%80%E9%81%8D%E3%80%82">
+        <span class="k">D</span>
+        <span>全部交给前端 DOMPurify 处理，服务端不用管</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="CSP%20%E7%9A%84%E4%BB%B7%E5%80%BC%E5%9C%A8%E4%BA%8E%E3%80%8C%E5%8D%B3%E4%BD%BF%E6%9F%90%E5%A4%A9%E6%9C%89%E4%B8%80%E5%A4%84%E5%BF%98%E4%BA%86%E7%BC%96%E7%A0%81%EF%BC%8C%E4%B9%9F%E8%BF%98%E6%9C%89%E4%B8%80%E6%AC%A1%E8%A2%AB%E6%8B%A6%E4%B8%8B%E7%9A%84%E6%9C%BA%E4%BC%9A%E3%80%8D%EF%BC%8C%E8%80%8C%E5%AE%83%E7%9A%84%E9%A3%8E%E9%99%A9%E5%9C%A8%E4%BA%8E%E3%80%8C%E9%85%8D%E9%94%99%E4%B8%80%E4%B8%AA%E5%80%BC%E5%B0%B1%E6%95%B4%E9%81%93%E5%A4%B1%E6%95%88%E3%80%8D%E3%80%82%E6%89%80%E4%BB%A5%E5%AE%83%E8%BF%9B%E6%A3%80%E6%9F%A5%E8%A1%A8%E6%97%B6%E8%A6%81%E5%86%99%E5%85%B7%E4%BD%93%E7%AD%96%E7%95%A5%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%86%99%E4%B8%80%E5%8F%A5%E3%80%8C%E5%B7%B2%E5%BC%80%E5%90%AF%20CSP%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 39</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">关于 CSP，下面哪个说法正确？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82CSP%20%E6%98%AF%E7%BA%B5%E6%B7%B1%E9%98%B2%E5%BE%A1%E7%9A%84%E7%AC%AC%E4%BA%8C%E9%81%93%E9%97%B8%EF%BC%8C%E4%BD%9C%E7%94%A8%E7%82%B9%E5%9C%A8%E3%80%8C%E8%84%9A%E6%9C%AC%E8%83%BD%E4%B8%8D%E8%83%BD%E8%B7%91%E3%80%8D%EF%BC%8C%E8%BE%93%E5%87%BA%E7%BC%96%E7%A0%81%E7%9A%84%E4%BD%9C%E7%94%A8%E7%82%B9%E5%9C%A8%E3%80%8Cpayload%20%E8%83%BD%E4%B8%8D%E8%83%BD%E8%BF%9B%E7%BB%93%E6%9E%84%E3%80%8D%EF%BC%8C%E4%B8%A4%E4%BB%B6%E4%BA%8B%E4%B8%8D%E8%83%BD%E4%BA%92%E7%9B%B8%E9%A1%B6%E6%9B%BF%E3%80%82">
+        <span class="k">A</span>
+        <span>它是响应头里的来源白名单，能降低漏网一处时的损失，但不能替代输出编码</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%AF%B4%E5%8F%8D%E4%BA%86%E3%80%82%E9%BB%98%E8%AE%A4%E4%B8%8D%E4%BF%A1%E4%BB%BB%E5%86%85%E8%81%94%E8%84%9A%E6%9C%AC%E6%AD%A3%E6%98%AF%20CSP%20%E6%9C%80%E6%A0%B8%E5%BF%83%E7%9A%84%E6%94%B6%E7%B4%A7%EF%BC%8C%E8%80%81%E4%BB%A3%E7%A0%81%E8%A6%81%E6%89%A7%E8%A1%8C%E5%86%85%E8%81%94%E8%84%9A%E6%9C%AC%E5%BF%85%E9%A1%BB%E6%98%BE%E5%BC%8F%E5%8A%A0%20unsafe-inline%20%E6%88%96%E6%94%B9%E7%94%A8%20nonce%E3%80%82">
+        <span class="k">B</span>
+        <span>加上 CSP 之后，页面里的内联 &lt;script&gt; 默认还能执行，所以不影响老代码</span>
+      </button><button class="opt" data-ok="0" data-why="unsafe-inline%20%E6%94%BE%E8%A1%8C%E7%9A%84%E6%98%AF%E5%86%85%E8%81%94%E8%84%9A%E6%9C%AC%E4%B8%8E%E5%86%85%E8%81%94%E4%BA%8B%E4%BB%B6%E5%A4%84%E7%90%86%E5%99%A8%EF%BC%8C%E5%92%8C%E5%9B%BE%E7%89%87%E6%97%A0%E5%85%B3%EF%BC%9B%E5%BD%B1%E5%83%8F%E6%9D%A5%E6%BA%90%E7%94%B1%20img-src%20%E7%AE%A1%E3%80%82">
+        <span class="k">C</span>
+        <span>CSP 里的 unsafe-inline 是给图片用的例外</span>
+      </button><button class="opt" data-ok="0" data-why="CSP%20%E7%AE%A1%E8%84%9A%E6%9C%AC%E6%9D%A5%E6%BA%90%EF%BC%8CHttpOnly%20%E7%AE%A1%20Cookie%20%E8%83%BD%E4%B8%8D%E8%83%BD%E8%A2%AB%E8%84%9A%E6%9C%AC%E8%AF%BB%EF%BC%8C%E4%B8%80%E4%B8%AA%E9%98%B2%E6%89%A7%E8%A1%8C%E3%80%81%E4%B8%80%E4%B8%AA%E5%87%8F%E6%8D%9F%E5%A4%B1%EF%BC%8C%E5%8A%9F%E8%83%BD%E4%B8%8D%E9%87%8D%E5%8F%A0%EF%BC%8C%E8%A6%81%E4%B8%80%E8%B5%B7%E7%94%A8%E3%80%82">
+        <span class="k">D</span>
+        <span>CSP 可以替代 HttpOnly，两者功能重复</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="choice" data-explain="%E5%AF%8C%E6%96%87%E6%9C%AC%E7%9A%84%E9%9A%BE%E7%82%B9%E4%B8%8D%E5%9C%A8%E3%80%8C%E5%88%A0%E4%BB%80%E4%B9%88%E3%80%8D%EF%BC%8C%E8%80%8C%E5%9C%A8%E3%80%8C%E6%80%8E%E4%B9%88%E4%BF%9D%E8%AF%81%E4%BD%A0%E7%9C%8B%E5%88%B0%E7%9A%84%E7%BB%93%E6%9E%84%E5%92%8C%E6%B5%8F%E8%A7%88%E5%99%A8%E7%9C%8B%E5%88%B0%E7%9A%84%E6%98%AF%E5%90%8C%E4%B8%80%E4%B8%AA%E3%80%8D%E3%80%82%E8%A7%A3%E6%9E%90%E5%99%A8%E5%8A%A0%E4%B8%89%E5%B1%82%E7%99%BD%E5%90%8D%E5%8D%95%E8%83%BD%E7%BB%99%E5%87%BA%E8%BF%99%E4%B8%AA%E4%BF%9D%E8%AF%81%EF%BC%8C%E5%AD%97%E7%AC%A6%E4%B8%B2%E6%9B%BF%E6%8D%A2%E4%B8%8D%E8%83%BD%E3%80%82%E6%89%80%E4%BB%A5%E5%93%AA%E6%80%95%E8%A6%81%E5%A4%9A%E5%BC%95%E4%B8%80%E4%B8%AA%E4%BE%9D%E8%B5%96%EF%BC%8C%E4%B9%9F%E6%AF%94%E8%87%AA%E5%B7%B1%E5%86%99%E6%AD%A3%E5%88%99%E5%BC%BA%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 40</span><span class="ex-type t-choice">选择题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">要给富文本评论做净化，下面哪个做法最靠得住？</div>
+  
+  <div class="opts"><button class="opt" data-ok="1" data-why="%E6%AD%A3%E7%A1%AE%E3%80%82%E4%B8%89%E5%B1%82%E9%83%BD%E5%88%B0%E4%BD%8D%E6%89%8D%E6%B2%A1%E6%9C%89%E7%BC%BA%E5%8F%A3%EF%BC%9A%E6%A0%87%E7%AD%BE%E5%86%B3%E5%AE%9A%E8%83%BD%E6%9C%89%E4%BB%80%E4%B9%88%E7%BB%93%E6%9E%84%EF%BC%8C%E5%B1%9E%E6%80%A7%E5%86%B3%E5%AE%9A%E8%83%BD%E5%B8%A6%E4%BB%80%E4%B9%88%E6%95%B0%E6%8D%AE%EF%BC%8C%E5%8D%8F%E8%AE%AE%E5%86%B3%E5%AE%9A%E9%93%BE%E6%8E%A5%E6%8C%87%E5%90%91%E5%93%AA%E9%87%8C%E3%80%82">
+        <span class="k">A</span>
+        <span>解析成结构后按标签、属性、协议三层白名单过滤，用成熟库实现</span>
+      </button><button class="opt" data-ok="0" data-why="%E4%BA%8B%E4%BB%B6%E5%B1%9E%E6%80%A7%E6%9E%9A%E4%B8%BE%E4%B8%8D%E5%AE%8C%EF%BC%88%E8%BF%98%E6%9C%89%20onfocus%E3%80%81onanimationstart%20%E7%AD%89%E7%AD%89%EF%BC%89%EF%BC%8C%E8%80%8C%E4%B8%94%E5%A4%A7%E5%B0%8F%E5%86%99%E3%80%81%E6%8D%A2%E8%A1%8C%E3%80%81%E7%BC%96%E7%A0%81%E5%8F%98%E4%BD%93%E9%83%BD%E8%83%BD%E7%BB%95%E8%BF%87%E7%BA%AF%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%8C%B9%E9%85%8D%E3%80%82">
+        <span class="k">B</span>
+        <span>把 onerror、onclick 这些事件属性从字符串里删掉</span>
+      </button><button class="opt" data-ok="0" data-why="%E8%BF%99%E6%98%AF%E6%9C%80%E5%AE%89%E5%85%A8%E7%9A%84%E5%81%9A%E6%B3%95%EF%BC%8C%E4%BD%86%E4%B8%9A%E5%8A%A1%E8%A6%81%E7%9A%84%E6%98%AF%E6%8E%92%E7%89%88%EF%BC%8C%E8%AF%84%E5%AE%A1%E6%97%B6%E4%B8%80%E5%AE%9A%E8%A2%AB%E8%A6%81%E6%B1%82%E6%94%BE%E5%BC%80%E3%80%82%E7%9C%9F%E8%A6%81%E5%81%9A%E7%BA%AF%E6%96%87%E6%9C%AC%EF%BC%8C%E9%82%A3%E5%B0%B1%E4%B8%8D%E8%AF%A5%E8%B5%B0%E5%AF%8C%E6%96%87%E6%9C%AC%E8%BF%99%E6%9D%A1%E9%93%BE%E8%B7%AF%EF%BC%8C%E6%94%B9%E7%94%A8%E7%BA%AF%E6%96%87%E6%9C%AC%E5%AD%97%E6%AE%B5%E3%80%82">
+        <span class="k">C</span>
+        <span>只允许纯文本，一个标签都不留</span>
+      </button><button class="opt" data-ok="0" data-why="%E6%9C%8D%E5%8A%A1%E7%AB%AF%E6%8A%8A%E6%9C%AA%E5%87%80%E5%8C%96%E7%9A%84%E5%86%85%E5%AE%B9%E5%AD%98%E8%BF%9B%E5%BA%93%EF%BC%8C%E4%BB%BB%E4%BD%95%E7%BB%95%E8%BF%87%E5%89%8D%E7%AB%AF%E7%9B%B4%E8%BF%9E%E6%8E%A5%E5%8F%A3%E7%9A%84%E5%86%99%E5%85%A5%E9%83%BD%E8%83%BD%E7%A7%8D%E4%B8%8B%E5%AD%98%E5%82%A8%E5%9E%8B%20payload%EF%BC%8C%E6%89%80%E6%9C%89%E8%AF%BB%E8%BF%99%E4%B8%AA%E5%AD%97%E6%AE%B5%E7%9A%84%E5%9C%B0%E6%96%B9%E9%83%BD%E5%BE%97%E4%B8%AD%E6%8B%9B%E3%80%82%E5%87%80%E5%8C%96%E5%BF%85%E9%A1%BB%E8%90%BD%E5%9C%A8%E5%8F%AF%E4%BF%A1%E7%9A%84%E4%B8%80%E4%BE%A7%E3%80%82">
+        <span class="k">D</span>
+        <span>让前端先用 DOMPurify 洗一遍，服务端就存原样</span>
+      </button></div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22script-src%22%5D" data-explain="script-src%20%E6%98%AF%E4%B8%93%E9%97%A8%E7%AE%A1%E8%84%9A%E6%9C%AC%E6%9D%A5%E6%BA%90%E7%9A%84%E6%8C%87%E4%BB%A4%EF%BC%8C%E6%AF%94%20default-src%20%E6%9B%B4%E7%B2%BE%E7%A1%AE%E3%80%82object-src%20'none'%20%E9%A1%BA%E6%89%8B%E6%8A%8A%E6%8F%92%E4%BB%B6%E7%B1%BB%E5%86%85%E5%AE%B9%E5%85%A8%E5%85%B3%E6%8E%89%EF%BC%8C%E6%98%AF%E5%AE%89%E5%85%A8%E5%9F%BA%E7%BA%BF%E9%87%8C%E6%80%A7%E4%BB%B7%E6%AF%94%E5%BE%88%E9%AB%98%E7%9A%84%E4%B8%80%E6%9D%A1%E3%80%82%E5%86%99%E7%AD%96%E7%95%A5%E6%97%B6%E5%B0%BD%E9%87%8F%E9%80%90%E9%A1%B9%E6%94%B6%E7%B4%A7%E8%80%8C%E4%B8%8D%E6%98%AF%E5%8F%AA%E9%9D%A0%20default-src%EF%BC%8C%E5%9B%A0%E4%B8%BA%20default-src%20%E4%B8%80%E8%A2%AB%E6%94%BE%E5%AE%BD%EF%BC%8C%E6%89%80%E6%9C%89%E6%B2%A1%E5%8D%95%E7%8B%AC%E6%8C%87%E5%AE%9A%E7%9A%84%E6%8C%87%E4%BB%A4%E4%BC%9A%E8%B7%9F%E7%9D%80%E4%B8%80%E8%B5%B7%E6%9D%BE%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 41</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">补上这条 CSP 里管脚本来源的指令名（不是保底的 default-src）：</div>
+  <pre class="ex-code"><code>printf '%s\n' &quot;Content-Security-Policy: ____ 'self' 'nonce-abc123'; object-src 'none'&quot;</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两个单词用连字符接起来：前面是 script，后面是 src（source 的缩写）。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fill" data-accept="%5B%22%26lt%3B%22%5D" data-explain="%E8%BE%93%E5%87%BA%E6%98%AF%20%26lt%3B%EF%BC%8Cgt%20%E5%AF%B9%E5%BA%94%E5%A4%A7%E4%BA%8E%E5%8F%B7%20%26gt%3B%EF%BC%8C%26amp%3B%20%E5%AF%B9%E5%BA%94%20%26%20%E6%9C%AC%E8%BA%AB%EF%BC%8Cquote%3DTrue%20%E6%97%B6%E8%BF%98%E6%9C%89%20%26quot%3B%20%E5%92%8C%20%26%2339%3B%E3%80%82%E4%BA%94%E4%B8%AA%E5%AE%9E%E4%BD%93%E6%98%AF%20HTML%20%E6%96%87%E6%9C%AC%E4%B8%8E%E5%B1%9E%E6%80%A7%E4%B8%8A%E4%B8%8B%E6%96%87%E7%9A%84%E5%9F%BA%E7%A1%80%EF%BC%8C%E8%AE%B0%E4%BD%8F%E5%AE%83%E4%BB%AC%E7%9A%84%E5%8F%A6%E4%B8%80%E4%B8%AA%E5%A5%BD%E5%A4%84%E6%98%AF%EF%BC%9A%E4%BD%A0%E5%9C%A8%E6%97%A5%E5%BF%97%E6%88%96%E5%93%8D%E5%BA%94%E4%BD%93%E9%87%8C%E7%9C%8B%E5%88%B0%E8%BF%99%E4%BA%9B%E5%AE%9E%E4%BD%93%EF%BC%8C%E5%B0%B1%E7%9F%A5%E9%81%93%E9%82%A3%E4%B8%80%E5%A4%84%E5%81%9A%E8%BF%87%E7%BC%96%E7%A0%81%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 42</span><span class="ex-type t-fill">填空题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">HTML 文本上下文里，小于号要变成哪个实体？补上 print 的内容：</div>
+  <pre class="ex-code"><code>python3 -c 'import html; print(html.escape(&quot;&lt;&quot;, quote=True))'</code></pre>
+  <div class="ans-row">
+      <input class="js-input" type="text" placeholder="填入空格处的代码" aria-label="你的答案" autocomplete="off" spellcheck="false">
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>四个字符：&amp;、l、t 和分号，lt 是 less than 的缩写。</div>
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="innerHTML%20%E4%BC%9A%E6%8A%8A%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%BD%93%20HTML%20%E8%A7%A3%E6%9E%90%EF%BC%8C%E6%89%80%E4%BB%A5%20%3Fq%3D%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E%20%E9%87%8C%E7%9A%84%E5%9B%BE%E7%89%87%E4%BC%9A%E8%A2%AB%E5%88%9B%E5%BB%BA%E3%80%81onerror%20%E4%BC%9A%E6%89%A7%E8%A1%8C%E3%80%82%E6%94%B9%E6%88%90%20textContent%20%E4%B9%8B%E5%90%8E%EF%BC%8C%E5%90%8C%E6%A0%B7%E7%9A%84%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%8F%AA%E4%BC%9A%E4%BD%9C%E4%B8%BA%E6%96%87%E6%9C%AC%E8%8A%82%E7%82%B9%E6%8F%92%E8%BF%9B%E9%A1%B5%E9%9D%A2%EF%BC%8C%E5%B0%96%E6%8B%AC%E5%8F%B7%E6%98%AF%E5%AD%97%E9%9D%A2%E5%AD%97%E7%AC%A6%EF%BC%8C%E4%B8%8D%E4%BC%9A%E7%94%9F%E6%88%90%E5%85%83%E7%B4%A0%E3%80%82%E8%BF%99%E5%B0%B1%E6%98%AF%20DOM%20%E5%9E%8B%20XSS%20%E7%9A%84%E4%BF%AE%E6%B3%95%E6%A0%B8%E5%BF%83%EF%BC%9A%E6%8D%A2%E6%8E%89%E9%82%A3%E4%B8%AA%E3%80%8C%E6%8A%8A%E5%AD%97%E7%AC%A6%E4%B8%B2%E5%BD%93%E7%BB%93%E6%9E%84%E3%80%8D%E7%9A%84%E8%B5%8B%E5%80%BC%E6%96%B9%E5%BC%8F%EF%BC%8C%E8%80%8C%E4%B8%8D%E6%98%AF%E5%9C%A8%E5%AD%97%E7%AC%A6%E4%B8%B2%E4%B8%8A%E5%81%9A%E8%BF%87%E6%BB%A4%E2%80%94%E2%80%94%E8%BF%87%E6%BB%A4%E6%B0%B8%E8%BF%9C%E5%9C%A8%E8%B7%9F%E8%A7%A3%E6%9E%90%E5%99%A8%E8%B5%8C%E7%BB%86%E8%8A%82%EF%BC%8C%E6%8D%A2%20API%20%E6%89%8D%E6%98%AF%E6%A0%B9%E6%B2%BB%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 43</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这段前端代码把地址栏参数直接塞进 innerHTML，属于典型的 DOM 型 XSS。改成不解析 HTML 的写法。</div>
+  <pre class="ex-code"><code>cat &gt; page.html &lt;&lt;'HTML'
+&lt;div id=&quot;out&quot;&gt;&lt;/div&gt;
+&lt;script&gt;
+  const q = new URLSearchParams(location.search).get('q');
+  document.getElementById('out').innerHTML = q;
+&lt;/script&gt;
+HTML
+grep -n 'innerHTML' page.html</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cat &gt; page.html &lt;&lt;'HTML'
+&lt;div id=&quot;out&quot;&gt;&lt;/div&gt;
+&lt;script&gt;
+  const q = new URLSearchParams(location.search).get('q');
+  document.getElementById('out').textContent = q;
+&lt;/script&gt;
+HTML
+grep -n 'textContent' page.html</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="fix" data-explain="%7Csafe%20%E5%91%8A%E8%AF%89%E6%A8%A1%E6%9D%BF%E5%BC%95%E6%93%8E%E3%80%8C%E8%BF%99%E6%AE%B5%E5%88%AB%E5%86%8D%E8%BD%AC%E4%B9%89%E4%BA%86%E3%80%8D%EF%BC%8C%E4%BA%8E%E6%98%AF%E6%90%9C%E7%B4%A2%E8%AF%8D%E9%87%8C%E7%9A%84%20%3Cscript%3E%20%E4%BC%9A%E5%8E%9F%E6%A0%B7%E8%BF%9B%E5%85%A5%20HTML%EF%BC%8C%E5%8F%8D%E5%B0%84%E5%9E%8B%20XSS%20%E6%88%90%E7%AB%8B%E3%80%82%E5%8E%BB%E6%8E%89%E5%AE%83%E4%B9%8B%E5%90%8E%20%7B%7B%20q%20%7D%7D%20%E8%B5%B0%E8%87%AA%E5%8A%A8%E8%BD%AC%E4%B9%89%EF%BC%8C%E5%B0%96%E6%8B%AC%E5%8F%B7%E5%8F%98%E5%AE%9E%E4%BD%93%E3%80%82%E5%A6%82%E6%9E%9C%E4%B8%9A%E5%8A%A1%E7%A1%AE%E5%AE%9E%E9%9C%80%E8%A6%81%E6%98%BE%E7%A4%BA%E5%AF%8C%E6%96%87%E6%9C%AC%EF%BC%8C%E9%82%A3%E4%B8%8D%E6%98%AF%E5%9C%A8%E8%BF%99%E4%B8%80%E5%A4%84%E5%8A%A0%20safe%EF%BC%8C%E8%80%8C%E6%98%AF%E8%AE%A9%E9%82%A3%E6%AE%B5%E5%86%85%E5%AE%B9%E5%85%88%E7%BB%8F%E8%BF%87%E7%99%BD%E5%90%8D%E5%8D%95%E5%87%80%E5%8C%96%E5%86%8D%E8%BE%93%E5%87%BA%E2%80%94%E2%80%94%E9%A1%BA%E5%BA%8F%E6%98%AF%E3%80%8C%E5%87%80%E5%8C%96%E5%90%8E%E6%A0%87%E4%B8%BA%E5%8F%AF%E4%BF%A1%E3%80%8D%EF%BC%8C%E4%B8%8D%E6%98%AF%E3%80%8C%E6%A0%87%E4%B8%BA%E5%8F%AF%E4%BF%A1%E5%90%8E%E9%9A%8F%E4%BE%BF%E6%94%BE%E8%A1%8C%E3%80%8D%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 44</span><span class="ex-type t-fix">找错题</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">模板里为了显示格式加了 safe 过滤器，等于这一处输出完全裸奔。改成保留自动转义。</div>
+  <pre class="ex-code"><code>cat &gt; tpl.html &lt;&lt;'HTML'
+&lt;p&gt;搜索：{{ q | safe }}&lt;/p&gt;
+&lt;p&gt;你的昵称：{{ nick }}&lt;/p&gt;
+HTML
+grep -n 'safe' tpl.html</code></pre>
+  <div class="fixbox">
+      <button class="btn-ghost js-reveal">看正确写法</button>
+      <div class="goodcode"><div class="cap">正确写法</div>
+        <pre class="ex-code"><code>cat &gt; tpl.html &lt;&lt;'HTML'
+&lt;p&gt;搜索：{{ q }}&lt;/p&gt;
+&lt;p&gt;你的昵称：{{ nick }}&lt;/p&gt;
+HTML
+grep -c 'safe' tpl.html || true</code></pre></div>
+      <label class="accept" style="margin-top:14px">
+        <input type="checkbox" class="js-selfcheck"><span>我照正确写法改好了，并且跑通了</span>
+      </label>
+    </div>
+  
+  <div class="fb"></div>
+</article>
+<article class="ex" data-type="predict" data-expected="1%0A0" data-explain="%E7%AC%AC%E4%B8%80%E6%9D%A1%E6%95%B0%E5%87%BA%201%EF%BC%88Set-Cookie%20%E9%82%A3%E8%A1%8C%EF%BC%89%EF%BC%8C%E7%AC%AC%E4%BA%8C%E6%9D%A1%E6%95%B0%E5%87%BA%200%EF%BC%88%E7%AD%96%E7%95%A5%E9%87%8C%E6%B2%A1%E6%9C%89%20unsafe-inline%EF%BC%89%E3%80%82%E6%8A%8A%E8%BF%99%E4%B8%A4%E6%9D%A1%20grep%20%E5%8A%A0%E4%B8%8A%E5%93%8D%E5%BA%94%E5%A4%B4%E6%8A%93%E5%8F%96%EF%BC%8C%E5%B0%B1%E6%98%AF%E4%B8%80%E4%B8%AA%E6%9C%80%E5%B0%8F%E7%9A%84%E3%80%8CCSP%20%E4%B8%8E%20Cookie%20%E5%B1%9E%E6%80%A7%E3%80%8D%E6%A3%80%E6%9F%A5%E8%84%9A%E6%9C%AC%EF%BC%9A%E8%83%BD%E7%A8%B3%E5%AE%9A%E8%B7%91%E5%87%BA%201%20%E5%92%8C%200%EF%BC%8C%E8%AF%B4%E6%98%8E%E7%AD%96%E7%95%A5%E6%B2%A1%E6%9C%89%E8%A2%AB%E9%A1%BA%E6%89%8B%E6%94%BE%E5%AE%BD%E3%80%82%E6%B3%A8%E6%84%8F%E7%AC%AC%E4%BA%8C%E6%9D%A1%E8%BF%94%E5%9B%9E%200%20%E6%97%B6%20grep%20%E7%9A%84%E9%80%80%E5%87%BA%E7%A0%81%E6%98%AF%201%EF%BC%8C%E8%84%9A%E6%9C%AC%E9%87%8C%E5%88%AB%E8%AE%A9%E5%AE%83%E6%8A%8A%E6%95%B4%E4%B8%AA%E6%B5%81%E7%A8%8B%E6%8E%90%E6%96%AD%E3%80%82">
+  <div class="ex-top"><span class="ex-no">题 45</span><span class="ex-type t-predict">预测输出</span><span class="ex-state">未完成</span></div>
+  <div class="ex-q">这份响应头里有几条统计结果？两条 grep -c 分别打印什么？</div>
+  <pre class="ex-code"><code>printf '%s\n' \
+  'HTTP/1.1 200 OK' \
+  &quot;Content-Security-Policy: default-src 'self'; script-src 'self'&quot; \
+  'Set-Cookie: sid=abc; HttpOnly; Secure; SameSite=Lax' &gt; h.txt
+grep -c -i 'httponly' h.txt
+grep -c -i 'unsafe-inline' h.txt</code></pre>
+  <div class="ans-row">
+      <textarea class="js-input" rows="2" placeholder="把你认为的输出写在这里" aria-label="你的答案"></textarea>
+           <button class="btn btn-primary btn-sm js-check">检查</button>
+    </div>
+  <div class="hint show"><b>思路提示：</b>两条都加了 -i 忽略大小写；第二份模式在文件里根本没出现过。</div>
+  <div class="fb"></div>
+</article>
+  </div>
+</section>
+  <div class="lab">
+  <div class="lab-head"><span class="lab-tag">动手实验</span><h2>为 3 个输出点各写一套编码方案，并用一段可复跑的脚本证明它挡住了 payload</h2></div>
+  <p class="prose"><b>准备：</b>本机有 bash 与 python3（标准库就够，不需要装任何包）。新建一个空目录，全程只操作本地文件，不向任何外部地址发请求。所有 payload 都只写进你自己的实验文件里。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要完成的任务</h3><ol><li>建 b08_lab 目录，把 4 个 payload 写进 payloads.txt：&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;、&quot;&gt;&lt;img src=x onerror=alert(1)&gt;、javascript:alert(1)、a&quot;;alert(1);//</li><li>输出点 1（搜索词回显，HTML 文本上下文）：用 html.escape(v, quote=True)，断言结果里既没有 &lt; 也没有 &quot;</li><li>输出点 2（登录后 return_url 跳转，URL 加协议）：用 urllib.parse.quote(v, safe='') 编码，并对 javascript: 开头的值直接拒绝</li><li>输出点 3（昵称初始化进前端 JS，JS 字符串上下文）：用 json.dumps 序列化，断言结果以引号开头且含转义后的引号</li><li>写断言脚本 encode.py，4 条断言全 PASS、FAIL 数为 0、退出码为 0</li><li>把三个输出点的「位置 / 上下文 / 编码函数 / 反例」四栏写进 notes.md</li></ol></div>
+    <div class="proj-box"><h3>验收标准 · 自己打勾</h3><ul class="accept"><li><input type="checkbox"><span>python3 encode.py 打印 4 行 PASS，接着打印 FAIL 数: 0，最后 echo 的退出码是 0</span></li><li><input type="checkbox"><span>把输出点 1 那行改成 o1 = p1（原样拼接）后重跑，该条变 FAIL、FAIL 数变 1、退出码变 1，说明断言真的在起作用</span></li><li><input type="checkbox"><span>payloads.txt 里 4 个 payload 都能在 notes.md 里找到它对应的输出点，没有一条「不知道该放哪儿」</span></li><li><input type="checkbox"><span>notes.md 四栏齐全：位置、上下文、编码函数、反例，且三个输出点分别对应 HTML 文本 / URL 与协议 / JS 字符串三种上下文</span></li><li><input type="checkbox"><span>输出点 2 对 javascript: 开头返回「拒绝」，而 https://example.com 这样的值会走编码分支</span></li><li><input type="checkbox"><span>全程只读写本地文件，没有任何一条命令向外部地址发请求</span></li></ul></div>
+  </div>
+  <div class="demo codecard"><div class="codecard-bar"><i></i><i></i><i></i><span>参考命令 / 代码</span></div><pre class="code"><code>mkdir -p b08_lab &amp;&amp; cd b08_lab
+
+cat &gt; payloads.txt &lt;&lt;'TXT'
+&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;
+&quot;&gt;&lt;img src=x onerror=alert(1)&gt;
+javascript:alert(1)
+a&quot;;alert(1);//
+TXT
+
+cat &gt; encode.py &lt;&lt;'PY'
+import html, json, sys, urllib.parse
+
+BS = chr(92)          # 反斜杠，省得在源码里写转义
+fails = 0
+
+def check(name, cond, got):
+    global fails
+    if not cond:
+        fails += 1
+    print(('PASS' if cond else 'FAIL'), name, '-&gt;', got)
+
+p1, p2, p3, p4 = [l.rstrip('\n') for l in open('payloads.txt', encoding='utf-8')]
+
+# 输出点 1：搜索词回显 —— HTML 文本上下文
+o1 = html.escape(p1, quote=True)
+check('输出点1 HTML 文本', ('&lt;' not in o1) and ('&quot;' not in o1), o1)
+
+# 输出点 2：跳转链接 —— URL 参数编码 + 协议白名单
+o2 = urllib.parse.quote(p2, safe='')
+check('输出点2 URL 编码', ('&lt;' not in o2) and ('&quot;' not in o2), o2)
+check('输出点2 协议白名单', not p3.strip().lower().startswith(('https://', 'http://', '/')), '拒绝 ' + p3)
+
+# 输出点 3：昵称进 JS —— JS 字符串上下文
+o3 = json.dumps(p4)
+check('输出点3 JS 字符串', o3.startswith('&quot;') and (BS + '&quot;') in o3, o3)
+
+print('FAIL 数:', fails)
+sys.exit(1 if fails else 0)
+PY
+
+python3 encode.py
+echo &quot;退出码=$?&quot;</code></pre></div>
+  <div class="hintbox" style="margin-top:16px"><b>卡住了？</b>输出点 2 有两件事，顺序别反：先做协议白名单再编码。反过来的话，编码会把 javascript: 变成 javascript%3A 之类，你的 startswith 反而看不出问题；真实实现里校验前还要先 urllib.parse.unquote 解码一次，才挡得住 %6a%61vascript: 这种写法。</div>
+</div>
+  <div class="proj">
+  <div class="proj-head"><span class="proj-tag">课末项目</span><h2>三个输出点的编码方案与回归测试表</h2></div>
+  <p class="brief">给你手上这个站点的三处输出点逐个定上下文、定编码函数、写反例，再把 payload 变成一张一条命令就能跑完的回归测试表，最后出一份带结论的四节报告。全程只用本地文件与自建靶场。</p>
+  <div class="proj-grid">
+    <div class="proj-box"><h3>要实现的功能</h3><ul><li>sinks.tsv 列出至少 3 个输出点，每行四栏：编号|位置|上下文|编码函数|反例 payload</li><li>覆盖 HTML 文本、属性或 URL、JS 字符串三种上下文，缺一种不算完成</li><li>每个输出点至少 2 条回归用例，其中必须有一条是编码变体（%6a%61vascript: 或大小写混写）</li><li>cases.tsv 四栏：编号|输出点|payload|期望结果，共 6 条</li><li>judge.py 逐条比对期望与实际，打印 PASS/FAIL，并在末尾打印「共 N 条，与期望不一致 M 条」</li><li>JS 字符串上下文的编码必须同时处理字符串边界（序列化）与脚本块边界（把 &lt; &gt; &amp; 写成 unicode 转义）</li><li>report.md 四节：输出点清单、编码方案、回归结果、结论；编码方案一节点名三种「关掉自动转义」的写法</li><li>报告开头写明安全边界：只打自己的文件与自建靶场，不对真实站点做注入尝试</li></ul></div>
+    <div class="proj-box"><h3>分步做法</h3><ol><li>先建目录，写 sinks.tsv 三行，每行问一遍：这处数据最终被谁解析？答案决定上下文与编码函数</li><li>写 cases.tsv 六条：三个输出点各两条，其中一条必须是编码变体</li><li>写 judge.py：三个 enc 函数 + 一个 judge(sink, payload) 函数，返回「是否安全」和输出片段</li><li>跑一遍 judge.py，确认六条全 PASS、汇总行显示不一致 0 条、退出码 0</li><li>故意把 enc_js 里的 unicode 转义去掉，重跑，确认 C6 变 FAIL —— 这一步证明测试真的在测东西，不是摆设</li><li>把 cases.tsv 与 judge.py 的输出拼进 report.md 的四节，最后 echo 出章节数与条数</li></ol></div>
+  </div>
+  <div class="demo codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>起始骨架</span></div>
+      <pre class="code"><code>ROOT=b08_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 输出点清单 TODO: 写 sinks.tsv 三行
+#    格式 编号|位置|上下文|编码函数|反例
+
+# 2) 回归用例 TODO: 写 cases.tsv 六行
+#    格式 编号|输出点|payload|期望结果(PASS)
+
+# 3) 判定脚本 TODO: 写 judge.py
+#    要三个编码函数: enc_html / enc_url(含协议白名单) / enc_js(序列化 + unicode 转义)
+#    judge(sink, payload) 返回 (是否安全, 输出片段)
+#    末尾打印汇总行并以非零退出码表示有不一致
+
+# 4) 报告 TODO: 生成 report.md 四节
+#    输出点清单 / 编码方案 / 回归结果 / 结论
+
+# 5) 收尾 TODO: 打印报告章节数与用例条数
+grep -c '^## ' report.md</code></pre>
+    </div>
+  <details><summary>卡住了？看参考解法（建议先自己写 20 分钟）</summary>
+    <div class="inner"><div class="codecard">
+      <div class="codecard-bar"><i></i><i></i><i></i><span>solution</span></div>
+      <pre class="code"><code>ROOT=b08_project
+rm -rf &quot;$ROOT&quot;
+mkdir -p &quot;$ROOT&quot;
+cd &quot;$ROOT&quot; || exit 1
+
+# 1) 输出点清单：编号|位置|上下文|编码函数|反例
+cat &gt; sinks.tsv &lt;&lt;'TSV'
+S1|搜索结果标题回显|HTML 文本|html.escape(quote=True)|&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;
+S2|登录后 return_url 跳转|URL 参数加属性|quote(safe='') 且只放 http/https/相对路径|%6a%61vascript:alert(1)
+S3|昵称初始化进前端 JS|JS 字符串|json.dumps 加 &lt; &gt; &amp; 的 unicode 转义|&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;
+TSV
+
+# 2) 回归用例：编号|输出点|payload|期望结果
+cat &gt; cases.tsv &lt;&lt;'TSV'
+C1|S1|&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;|PASS
+C2|S1|&quot;&gt;&lt;img src=x onerror=alert(1)&gt;|PASS
+C3|S2|javascript:alert(1)|PASS
+C4|S2|%6a%61vascript:alert(1)|PASS
+C5|S3|a&quot;;alert(1);//|PASS
+C6|S3|&lt;/script&gt;&lt;script&gt;alert(1)&lt;/script&gt;|PASS
+TSV
+
+# 3) 判定脚本
+cat &gt; judge.py &lt;&lt;'PY'
+import html, json, sys, urllib.parse
+
+BS = chr(92)
+
+def enc_html(v):
+    return html.escape(v, quote=True)
+
+def enc_url(v):
+    return urllib.parse.quote(v, safe='')
+
+def url_ok(v):
+    d = urllib.parse.unquote(v).strip().lower()
+    return d.startswith(('https://', 'http://', '/'))
+
+def enc_js(v):
+    s = json.dumps(v, ensure_ascii=False)
+    s = s.replace('&lt;', BS + 'u003c').replace('&gt;', BS + 'u003e').replace('&amp;', BS + 'u0026')
+    return s
+
+def judge(sink, payload):
+    if sink == 'S1':
+        out = enc_html(payload)
+        return (('&lt;' not in out) and ('&quot;' not in out)), out
+    if sink == 'S2':
+        if not url_ok(payload):
+            return True, '拒绝跳转'
+        out = enc_url(payload)
+        return (('&lt;' not in out) and ('&quot;' not in out)), out
+    if sink == 'S3':
+        out = enc_js(payload)
+        return (out.startswith('&quot;') and ('&lt;' not in out) and ('&gt;' not in out)), out
+    return False, '未知输出点'
+
+rows = [l.rstrip('\n').split('|') for l in open('cases.tsv', encoding='utf-8') if l.strip()]
+bad = 0
+lines = []
+for cid, sink, payload, want in rows:
+    ok, out = judge(sink, payload)
+    got = 'PASS' if ok else 'FAIL'
+    if got != want:
+        bad += 1
+    lines.append('%s %s %s -&gt; %s | %s' % (cid, sink, got, want, out))
+print('\n'.join(lines))
+print('共 %d 条，与期望不一致 %d 条' % (len(rows), bad))
+sys.exit(1 if bad else 0)
+PY
+
+JUDGE_OUT=$(python3 judge.py)
+RESULT=$?
+printf '%s\n' &quot;$JUDGE_OUT&quot;
+echo &quot;退出码=$RESULT&quot;
+
+# 4) 报告四节
+{
+  printf '%s\n' '# 三个输出点的编码方案与回归测试'
+  printf '%s\n' ''
+  printf '%s\n' '安全边界：以下 payload 只写入本地实验文件，只用于自建靶场与本地脚本核对，不对任何真实站点发送注入请求。'
+  printf '%s\n' ''
+  printf '%s\n' '## 一、输出点清单'
+  awk -F'|' '{ printf &quot;- %s %s｜上下文：%s｜编码：%s｜反例：%s\n&quot;, $1, $2, $3, $4, $5 }' sinks.tsv
+  printf '%s\n' ''
+  printf '%s\n' '## 二、编码方案'
+  printf '%s\n' '- HTML 文本：html.escape(v, quote=True)，&amp; 必须先转，避免双重编码'
+  printf '%s\n' '- 属性与 URL：值加引号并转义；href 先解码再转小写做协议白名单，只放 http/https/相对路径'
+  printf '%s\n' '- JS 字符串：json.dumps 管字符串边界，&lt; &gt; &amp; 换 unicode 转义管脚本块边界'
+  printf '%s\n' '- 三种必须避免的「关掉自动转义」写法：Jinja2 的 |safe、React 的 dangerouslySetInnerHTML、Vue 的 v-html'
+  printf '%s\n' ''
+  printf '%s\n' '## 三、回归结果'
+  printf '%s\n' &quot;$JUDGE_OUT&quot;
+  printf '%s\n' ''
+  printf '%s\n' '## 四、结论'
+  echo &quot;共 $(grep -c . cases.tsv) 条用例，判定脚本退出码 $RESULT（0 表示全部与期望一致）。&quot;
+  printf '%s\n' '去掉 enc_js 里的 unicode 转义后，C6 会变成 FAIL，说明脚本块边界这一层不能省。'
+} &gt; report.md
+
+# 5) 收尾
+echo &quot;报告章节数: $(grep -c '^## ' report.md)&quot;
+echo &quot;用例条数: $(grep -c . cases.tsv)&quot;</code></pre>
+    </div></div>
+  </details>
+  <div class="proj-box" style="margin-top:18px">
+    <h3>验收标准 · 自己打勾</h3>
+    <ul class="accept"><li><input type="checkbox"><span>python3 judge.py 打印 6 行、每行都含 PASS，汇总行是「共 6 条，与期望不一致 0 条」，退出码 0</span></li><li><input type="checkbox"><span>C4（%6a%61vascript:）结果是「拒绝跳转」，说明协议检查发生在解码之后</span></li><li><input type="checkbox"><span>C6（&lt;/script&gt;&lt;script&gt;...）通过，说明 JS 字符串上下文同时守住了字符串边界与脚本块边界</span></li><li><input type="checkbox"><span>把 enc_js 里那行 unicode 替换删掉重跑，C6 变 FAIL、汇总行不一致 1 条、退出码非 0</span></li><li><input type="checkbox"><span>report.md 四个小节齐全（grep -c '^## ' 输出 4），结论一节写明了条数与退出码</span></li><li><input type="checkbox"><span>sinks.tsv 三行分别覆盖 HTML 文本、URL 与属性、JS 字符串三种上下文，没有两行写同一种</span></li><li><input type="checkbox"><span>报告开头有安全边界那句话，全文没有任何对外部地址的请求</span></li></ul>
+    <button class="btn btn-primary btn-sm" data-project-done style="margin-top:14px">我做完这个项目了（+40 XP）</button>
+  </div>
+  <div class="extend"><h3>还有余力就试试</h3><ul><li>给 cases.tsv 再加两条：一条打属性上下文（&quot;&gt;&lt;img src=x onerror=alert(1)&gt; 放进 S1 看看结果），一条打 CSS 值上下文，自己补 judge 分支</li><li>把 judge.py 的判定改成正则断言：输出里不能出现未转义的 &lt; 与裸的 javascript: 前缀，用 re.search 统一写</li><li>做一个 fail-demo：故意用 |safe 或 innerHTML 写第四处输出点，让回归表多出一条 FAIL，再把修法写进报告第五节</li></ul></div>
+</div>
+  <div class="finish">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#58cc02"/><path d="M11 20.5l6 6 12-13" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><h3>本课 45 道练习全部完成！</h3><p>进度已保存。别忘了把项目写出来。</p></div>
+  </div>
+  <div class="lesson-nav">
+    <div class="side">
+      <a class="btn btn-secondary" href="../../modules/websec/index.html">← Web 安全目录</a>
+      <a class="btn btn-secondary" href="B07.html">← 第 7 课</a>
+    </div>
+    <div class="side">
+      <a class="btn btn-primary" href="B09.html">第 9 课：CSRF 与点击劫持 →</a>
+    </div>
+  </div>
+</main>
+<footer><div class="wrap">
+  <div class="foot-strip"><a href="../../courses.html#basic">1. Python 基础启航</a><a href="../../courses.html#inter">2. Python 中级启航</a><a href="../../modules/sql/index.html">3. SQL 启航</a><a href="../../modules/network/index.html">4. 网络启航</a><a href="../../modules/linux/index.html">5. Linux 启航</a><a href="../../modules/security/index.html">6. 安全启航</a><a href="../../modules/websec/index.html">7. Web 安全启航</a><a href="../../roadmap.html">学习路线</a><a href="../../shop.html">经验商店</a></div>
+  <div class="foot-in">
+    <span>璃月实验室 · 6 个模块 · 学习进度与经验自动保存</span>
+    <span>所有安全实践仅限自有实验环境 / CTF / 明确授权靶场</span>
+  </div>
+</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/lesson.js"></script>
+
+</body>
+</html>
