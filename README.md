@@ -10,7 +10,7 @@
 部署在 GitHub Pages 上，仓库根目录即为站点根目录：
 
 ```
-https://<你的用户名>.github.io/<仓库名>/
+https://<你的用户名>.github.io/<仓库名>/](https://senri1248.github.io/Cybersecurity_Tutroials/
 ```
 
 ## 内容结构
