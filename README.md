@@ -105,3 +105,4 @@ python scripts/check_project_code.py
 - 基础视觉语言参考 **Duolingo 公开设计体系文档**（色板、4px 厚底阴影、圆角与字重规则）。**未使用其吉祥物与专有字体**：吉祥物为本站自绘的绿色小蟒，字体以 Nunito / JetBrains Mono 替代。
 - 「故障艺术」「像素艺术」「机甲仪表」三套皮肤按用户提供的 `design.md` 风格参考实现。
 - 字体经 Google Fonts 加载（Nunito、JetBrains Mono、Press Start 2P 等），遵循其各自许可。
+- 作者是 DeepSeek 4.1 flash
